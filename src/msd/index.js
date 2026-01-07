@@ -9,41 +9,134 @@ import "./hud/MsdHudUtilities.js";
 // Main exports
 export { initMsdPipeline, processMsdConfig };
 
-// Debug exposure - IMMEDIATE execution at module load time
-(function attachDebug() {
+/**
+ * MSD Production Namespace & Debug Interface Setup
+ * 
+ * ARCHITECTURE CHANGE (v1.17.0+):
+ * - Production APIs: window.lcards.cards.msd.*
+ * - Debug tools: window.lcards.debug.msd.*
+ * 
+ * This matches the core architecture pattern where production
+ * systems live under window.lcards.core.* and MSD is a card
+ * system under window.lcards.cards.*
+ */
+(function attachMsdNamespaces() {
   if (typeof window === 'undefined') return;
 
-  // Safely create nested namespace structure
+  // ============================================================================
+  // PRODUCTION NAMESPACE: window.lcards.cards.msd.*
+  // ============================================================================
+  
   window.lcards = window.lcards || {};
+  window.lcards.cards = window.lcards.cards || {};
+  window.lcards.cards.msd = window.lcards.cards.msd || {};
+
+  // Multi-instance registry (Map of card instances by GUID)
+  const instanceRegistry = new Map();
+
+  // Production API methods
+  Object.assign(window.lcards.cards.msd, {
+    /**
+     * Register a new MSD card instance
+     * @param {string} guid - Card instance GUID
+     * @param {Object} cardInstance - Card element reference
+     * @param {Object} pipelineInstance - Pipeline API reference
+     */
+    registerInstance(guid, cardInstance, pipelineInstance) {
+      if (!guid) {
+        console.warn('[MSD] Cannot register instance without GUID');
+        return;
+      }
+
+      instanceRegistry.set(guid, {
+        guid,
+        cardInstance,
+        pipelineInstance,
+        registeredAt: new Date().toISOString()
+      });
+
+      console.log(`[MSD] ✅ Registered instance: ${guid}`);
+      console.log(`[MSD] Total instances: ${instanceRegistry.size}`);
+    },
+
+    /**
+     * Unregister an MSD card instance
+     * @param {string} guid - Card instance GUID
+     */
+    unregisterInstance(guid) {
+      const removed = instanceRegistry.delete(guid);
+      if (removed) {
+        console.log(`[MSD] 🗑️ Unregistered instance: ${guid}`);
+        console.log(`[MSD] Remaining instances: ${instanceRegistry.size}`);
+      }
+    },
+
+    /**
+     * Get instance data by GUID
+     * @param {string} guid - Card instance GUID
+     * @returns {Object|null} Instance data
+     */
+    getInstance(guid) {
+      return instanceRegistry.get(guid) || null;
+    },
+
+    /**
+     * List all registered instances
+     * @returns {Array} Array of instance data
+     */
+    listInstances() {
+      const instances = Array.from(instanceRegistry.values());
+      console.group(`📊 MSD Instances (${instances.length})`);
+      instances.forEach(inst => {
+        console.log(`${inst.guid}:`, {
+          hasCard: !!inst.cardInstance,
+          hasPipeline: !!inst.pipelineInstance,
+          registeredAt: inst.registeredAt
+        });
+      });
+      console.groupEnd();
+      return instances;
+    },
+
+    /**
+     * Get instance registry (read-only access)
+     * @returns {Map} Instance registry
+     */
+    getInstanceRegistry() {
+      return instanceRegistry;
+    }
+  });
+
+  console.log('[MSD index.js] ✅ Production namespace initialized: window.lcards.cards.msd');
+
+  // ============================================================================
+  // DEBUG NAMESPACE: window.lcards.debug.msd.*
+  // ============================================================================
+  
   window.lcards.debug = window.lcards.debug || {};
   window.lcards.debug.msd = window.lcards.debug.msd || {};
 
-  // CRITICAL: Attach MsdInstanceManager FIRST before anything else
+  // CRITICAL: Attach MsdInstanceManager FIRST
   window.lcards.debug.msd.MsdInstanceManager = MsdInstanceManager;
 
-  // NEW: Multi-instance support - Map of card instances by GUID
-  window.lcards.debug.msd.instances = window.lcards.debug.msd.instances || new Map();
+  console.log('[MSD index.js] ✅ MsdInstanceManager attached to window.lcards.debug.msd');
 
-  console.log('[MSD index.js] ✅ MsdInstanceManager attached to window.lcards.debug.msd:', !!window.lcards.debug.msd.MsdInstanceManager);
-  console.log('[MSD index.js] ✅ Multi-instance map initialized');
-
-  // CRITICAL FIX: Single Object.assign to preserve MsdInstanceManager
-  // Previous bug: Two Object.assign calls caused the second to overwrite the first
+  // Debug tools and helpers
   Object.assign(window.lcards.debug.msd, {
-    // Core functions (preserve from first Object.assign)
+    // Core functions
     mergePacks,
     buildCardModel,
     initMsdPipeline,
 
-    // Authoritative pipeline instance
+    // Legacy single-instance reference (for backward compatibility)
     pipelineInstance: null,
 
-    // Initialize MSD pipeline (overrides imported function with enhanced version)
-    async initMsdPipeline(mergedConfig, mount, hass) {
+    // Initialize MSD pipeline (wrapper with debug logging)
+    async initMsdPipeline(mergedConfig, svgContent, mount, hass, cardGuid) {
       try {
-        const pipelineApi = await initMsdPipeline(mergedConfig, mount, hass);
+        const pipelineApi = await initMsdPipeline(mergedConfig, svgContent, mount, hass, cardGuid);
 
-        // Set the authoritative pipelineInstance property
+        // Set the authoritative pipelineInstance property (legacy compatibility)
         this.pipelineInstance = pipelineApi;
 
         return pipelineApi;
@@ -53,13 +146,12 @@ export { initMsdPipeline, processMsdConfig };
       }
     },
 
-    // ✅ NEW: Enhanced provenance debug helpers
+    // ============================================================================
+    // PROVENANCE DEBUG HELPERS
+    // ============================================================================
 
     /**
      * Get theme provenance information
-     * Shows which theme is active, where it came from, and what was requested
-     *
-     * @returns {Object|null} Theme provenance data
      */
     getThemeProvenance() {
       const config = this.pipelineInstance?.config;
@@ -89,9 +181,6 @@ export { initMsdPipeline, processMsdConfig };
 
     /**
      * Get pack loading information
-     * Shows which packs were loaded and their capabilities
-     *
-     * @returns {Object|null} Pack information
      */
     getPackInfo() {
       const config = this.pipelineInstance?.config;
@@ -119,10 +208,6 @@ export { initMsdPipeline, processMsdConfig };
 
     /**
      * Get style resolution provenance for an overlay
-     * (Will be populated by renderers in future update)
-     *
-     * @param {string} overlayId - Overlay ID to get style provenance for
-     * @returns {Object|null} Style resolution provenance
      */
     getStyleProvenance(overlayId) {
       const config = this.pipelineInstance?.config;
@@ -152,10 +237,6 @@ export { initMsdPipeline, processMsdConfig };
 
     /**
      * Get renderer information for an overlay
-     * (Will be populated by renderers in future update)
-     *
-     * @param {string} overlayId - Overlay ID to get renderer info for
-     * @returns {Object|null} Renderer information
      */
     getRendererInfo(overlayId) {
       const config = this.pipelineInstance?.config;
@@ -183,10 +264,6 @@ export { initMsdPipeline, processMsdConfig };
 
     /**
      * Get complete provenance for an overlay
-     * Shows all tracked information for a single overlay
-     *
-     * @param {string} overlayId - Overlay ID to get complete provenance for
-     * @returns {Object|null} Complete provenance data
      */
     getOverlayProvenance(overlayId) {
       const config = this.pipelineInstance?.config;
@@ -230,8 +307,6 @@ export { initMsdPipeline, processMsdConfig };
 
     /**
      * List all tracked overlays with provenance
-     *
-     * @returns {Array<string>|null} Array of overlay IDs
      */
     listTrackedOverlays() {
       const config = this.pipelineInstance?.config;
@@ -257,72 +332,37 @@ export { initMsdPipeline, processMsdConfig };
       return overlayIds;
     },
 
-    // NEW: Multi-instance support methods
+    // ============================================================================
+    // MULTI-INSTANCE DEBUG HELPERS (delegate to production namespace)
+    // ============================================================================
 
-    /**
-     * Register a new MSD card instance
-     * @param {string} guid - Card instance GUID
-     * @param {Object} cardInstance - Card element reference
-     * @param {Object} pipelineInstance - Pipeline API reference
-     */
-    registerInstance(guid, cardInstance, pipelineInstance) {
-      if (!guid) {
-        console.warn('[MSD Debug] Cannot register instance without GUID');
-        return;
-      }
-
-      window.lcards.debug.msd.instances.set(guid, {
-        guid,
-        cardInstance,
-        pipelineInstance,
-        registeredAt: new Date().toISOString()
-      });
-
-      console.log(`[MSD Debug] ✅ Registered instance: ${guid}`);
-      console.log(`[MSD Debug] Total instances: ${window.lcards.debug.msd.instances.size}`);
+    registerInstance(...args) {
+      return window.lcards.cards.msd.registerInstance(...args);
     },
 
-    /**
-     * Unregister an MSD card instance
-     * @param {string} guid - Card instance GUID
-     */
-    unregisterInstance(guid) {
-      const removed = window.lcards.debug.msd.instances.delete(guid);
-      if (removed) {
-        console.log(`[MSD Debug] 🗑️ Unregistered instance: ${guid}`);
-        console.log(`[MSD Debug] Remaining instances: ${window.lcards.debug.msd.instances.size}`);
-      }
+    unregisterInstance(...args) {
+      return window.lcards.cards.msd.unregisterInstance(...args);
     },
 
-    /**
-     * Get instance data by GUID
-     * @param {string} guid - Card instance GUID
-     * @returns {Object|null} Instance data
-     */
-    getInstance(guid) {
-      return window.lcards.debug.msd.instances.get(guid) || null;
+    getInstance(...args) {
+      return window.lcards.cards.msd.getInstance(...args);
     },
 
-    /**
-     * List all registered instances
-     * @returns {Array} Array of instance data
-     */
-    listInstances() {
-      const instances = Array.from(window.lcards.debug.msd.instances.values());
-      console.group(`📊 MSD Instances (${instances.length})`);
-      instances.forEach(inst => {
-        console.log(`${inst.guid}:`, {
-          hasCard: !!inst.cardInstance,
-          hasPipeline: !!inst.pipelineInstance,
-          registeredAt: inst.registeredAt
-        });
-      });
-      console.groupEnd();
-      return instances;
+    listInstances(...args) {
+      return window.lcards.cards.msd.listInstances(...args);
+    },
+
+    // Legacy instance map access (read-only)
+    get instances() {
+      return window.lcards.cards.msd.getInstanceRegistry();
     }
   });
 
-  // DataSourceManager property with getter (backward compatibility - uses last registered instance)
+  // ============================================================================
+  // BACKWARD COMPATIBILITY PROPERTIES
+  // ============================================================================
+
+  // DataSourceManager property with getter (uses last registered instance)
   Object.defineProperty(window.lcards.debug.msd, 'dataSourceManager', {
     get() {
       // Try to get from pipelineInstance (legacy single-instance reference)
@@ -334,17 +374,17 @@ export { initMsdPipeline, processMsdConfig };
       }
       
       // Fallback: Get from any registered instance
-      const instances = Array.from(window.lcards.debug.msd.instances.values());
+      const instances = Array.from(window.lcards.cards.msd.getInstanceRegistry().values());
       if (instances.length > 0) {
         return instances[0].pipelineInstance?.systemsManager?.dataSourceManager;
       }
       
       return null;
     },
-    configurable: true  // Allow it to be redefined if needed
+    configurable: true
   });
 
-  // Backward compatibility: cardInstance property (uses last set value or first registered instance)
+  // cardInstance property (uses last set value or first registered instance)
   Object.defineProperty(window.lcards.debug.msd, 'cardInstance', {
     get() {
       // If explicitly set, use that
@@ -353,7 +393,7 @@ export { initMsdPipeline, processMsdConfig };
       }
       
       // Otherwise, return first registered instance
-      const instances = Array.from(window.lcards.debug.msd.instances.values());
+      const instances = Array.from(window.lcards.cards.msd.getInstanceRegistry().values());
       if (instances.length > 0) {
         return instances[0].cardInstance;
       }
@@ -365,4 +405,31 @@ export { initMsdPipeline, processMsdConfig };
     },
     configurable: true
   });
+
+  console.log('[MSD index.js] ✅ Debug namespace initialized with backward compatibility');
+
+  // ============================================================================
+  // GLOBAL DEBUG HELPERS
+  // ============================================================================
+
+  if (!window.__msdStatus) {
+    window.__msdStatus = () => {
+      const instances = window.lcards.cards.msd.listInstances();
+      const status = {
+        'Multi-Instance Mode': 'Enabled',
+        'Active Instances': instances.length,
+        'Production API': 'window.lcards.cards.msd',
+        'Debug API': 'window.lcards.debug.msd',
+        'Timestamp': new Date().toISOString()
+      };
+
+      console.table(status);
+      console.log('💡 Production API: window.lcards.cards.msd.listInstances()');
+      console.log('💡 Debug tools: window.lcards.debug.msd.getThemeProvenance()');
+      console.log('💡 Inspect cards: Use browser DevTools Elements tab');
+      return status;
+    };
+  }
+
+  console.log('[MSD index.js] ✅ Global debug helpers initialized');
 })();
