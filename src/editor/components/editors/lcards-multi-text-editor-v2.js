@@ -10,8 +10,9 @@
  *
  * @example
  * <lcards-multi-text-editor-v2
- *   .editor=${this}
- *   .hass=${this.hass}>
+ *   .text=${this.config.text || {}}
+ *   .hass=${this.hass}
+ *   @text-changed=${(e) => this._updateConfig({ text: e.detail.value })}>
  * </lcards-multi-text-editor-v2>
  */
 
@@ -21,12 +22,14 @@ import '../shared/lcards-form-section.js';
 import { LCARdSFormFieldHelper as FormField } from '../shared/lcards-form-field.js';
 import './lcards-color-section-v2.js';
 import './lcards-padding-editor.js';
+import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 export class LCARdSMultiTextEditorV2 extends LitElement {
 
     static get properties() {
         return {
-            editor: { type: Object },         // Parent editor reference
+            editor: { type: Object },         // Parent editor reference (for child components)
+            text: { type: Object },           // Text configuration object (our managed state)
             hass: { type: Object },           // Home Assistant instance
             _expandedFields: { type: Object, state: true }, // Track which fields are expanded
             _showAddDialog: { type: Boolean, state: true },
@@ -37,10 +40,25 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
     constructor() {
         super();
         this.editor = null;
+        this.text = {};
         this.hass = null;
         this._expandedFields = {};
         this._showAddDialog = false;
         this._newFieldName = '';
+    }
+
+    /**
+     * Lifecycle: called when properties change
+     * Sync internal state when .text property is updated externally
+     */
+    updated(changedProps) {
+        super.updated(changedProps);
+
+        // If .text property changed externally (from parent editor updates via FormField/padding/color components)
+        // we need to re-render to show the updated values
+        if (changedProps.has('text')) {
+            this.requestUpdate();
+        }
     }
 
     static get styles() {
@@ -96,6 +114,19 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                     flex: 1;
                 }
 
+                .empty-state {
+                    text-align: center;
+                    padding: 32px 16px;
+                    color: var(--secondary-text-color);
+                }
+
+                .empty-state ha-icon {
+                    font-size: 48px;
+                    opacity: 0.3;
+                    margin-bottom: 12px;
+                    display: block;
+                }
+
                 .inherited-hint {
                     font-size: 11px;
                     color: var(--secondary-text-color);
@@ -119,12 +150,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
     }
 
     render() {
-        if (!this.editor) {
-            return html`<div>Multi-text editor requires 'editor' property</div>`;
-        }
-
-        const textConfig = this.editor.config?.text || {};
-        const fieldNames = Object.keys(textConfig).filter(key => key !== 'default');
+        const fieldNames = Object.keys(this.text).filter(key => key !== 'default');
 
         return html`
             <!-- Text Defaults Section -->
@@ -147,18 +173,6 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                 ?outlined=${true}
                 headerLevel="4">
 
-                ${fieldNames.length === 0 ? html`
-                    <div class="empty-state">
-                        <ha-icon icon="mdi:text-box-outline"></ha-icon>
-                        <div class="empty-state-title">No text fields</div>
-                        <div class="empty-state-subtitle">Add a text field to get started</div>
-                    </div>
-                ` : html`
-                    <div class="editor-list">
-                        ${fieldNames.map((fieldName) => this._renderFieldItem(fieldName))}
-                    </div>
-                `}
-
                 <!-- Add Button -->
                 <ha-button class="add-button" @click=${this._toggleAddDialog}>
                     <ha-icon icon="mdi:plus" slot="icon"></ha-icon>
@@ -167,6 +181,17 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
 
                 <!-- Add Dialog -->
                 ${this._showAddDialog ? this._renderAddDialog() : ''}
+
+                ${fieldNames.length === 0 ? html`
+                    <div class="empty-state">
+                        <ha-icon icon="mdi:text-box-outline"></ha-icon>
+                        <p>No text fields defined. Click "Add Text Field" to create one.</p>
+                    </div>
+                ` : html`
+                    <div class="editor-list">
+                        ${fieldNames.map((fieldName) => this._renderFieldItem(fieldName))}
+                    </div>
+                `}
             </lcards-form-section>
         `;
     }
@@ -264,8 +289,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
      * @private
      */
     _renderFieldItem(fieldName) {
-        const textConfig = this.editor.config?.text || {};
-        const fieldConfig = textConfig[fieldName] || {};
+        const fieldConfig = this.text[fieldName] || {};
         const isExpanded = this._expandedFields[fieldName] || false;
 
         // Get field content for subtitle preview
@@ -310,8 +334,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
      * @private
      */
     _renderFieldConfig(fieldName, fieldConfig) {
-        const textConfig = this.editor.config?.text || {};
-        const hasDefaults = textConfig.default !== undefined;
+        const hasDefaults = this.text.default !== undefined;
 
         return html`
             <!-- Show Toggle -->
@@ -422,8 +445,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
      * @private
      */
     _renderAddDialog() {
-        const textConfig = this.editor.config?.text || {};
-        const existingFields = Object.keys(textConfig).filter(k => k !== 'default');
+        const existingFields = Object.keys(this.text).filter(k => k !== 'default');
         const commonFields = ['name', 'label', 'state'];
         const availableCommonFields = commonFields.filter(f => !existingFields.includes(f));
 
@@ -517,10 +539,8 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
             return;
         }
 
-        const textConfig = this.editor.config?.text || {};
-
         // Check if field already exists
-        if (textConfig[fieldName]) {
+        if (this.text[fieldName]) {
             alert(`Field "${fieldName}" already exists!`);
             return;
         }
@@ -531,13 +551,11 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
             show: true
         };
 
-        // Update config
+        // Update text config
         const updatedText = {
-            ...textConfig,
+            ...this.text,
             [fieldName]: newField
         };
-
-        this.editor._setConfigValue('text', updatedText);
 
         // Auto-expand the newly added field
         this._expandedFields = {
@@ -549,7 +567,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
         this._showAddDialog = false;
         this._newFieldName = '';
 
-        this.requestUpdate();
+        this._emitChange(updatedText);
     }
 
     /**
@@ -560,16 +578,54 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
      */
     _deleteField(e, fieldName) {
         e.stopPropagation();
+        e.preventDefault();
 
-        if (!confirm(`Remove "${fieldName}" field?`)) {
-            return;
-        }
+        lcardsLog.debug(`[MultiTextEditorV2] Deleting field: ${fieldName}`);
 
-        const textConfig = { ...(this.editor.config?.text || {}) };
+        // Clone config and remove field
+        const textConfig = { ...this.text };
         delete textConfig[fieldName];
         delete this._expandedFields[fieldName];
 
-        this.editor._setConfigValue('text', textConfig);
+        this._emitChange(textConfig);
+    }
+
+    /**
+     * Update a field property
+     * @param {string} fieldName - Field name
+     * @param {string} property - Property name
+     * @param {*} value - New value
+     * @private
+     */
+    _updateField(fieldName, property, value) {
+        const updatedText = { ...this.text };
+        updatedText[fieldName] = {
+            ...updatedText[fieldName],
+            [property]: value
+        };
+        this._emitChange(updatedText);
+    }
+
+    /**
+     * Emit text change event (follows animation/filter editor pattern)
+     * @param {Object} text - Updated text configuration
+     * @private
+     */
+    _emitChange(text) {
+        lcardsLog.info('[MultiTextEditorV2] _emitChange called');
+        lcardsLog.debug('[MultiTextEditorV2] New text value:', text);
+        lcardsLog.debug('[MultiTextEditorV2] Event will bubble:', true, 'composed:', true);
+
+        this.text = text;
+
+        const event = new CustomEvent('text-changed', {
+            detail: { value: text },
+            bubbles: true,
+            composed: true
+        });
+
+        lcardsLog.info('[MultiTextEditorV2] Dispatching text-changed event');
+        this.dispatchEvent(event);
         this.requestUpdate();
     }
 }
