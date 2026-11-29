@@ -119,6 +119,7 @@ Many LCARdS users also run **HA-LCARS**, the LCARS theme for all of Home Assista
 ## What's here
 
 - `references/features.md`: what LCARdS can do, grouped by goal, with ideas per entity type; read it when proposing a design or when the user asks what's possible.
+- `references/kiosk-satellite.md`: wall tablets in the Kiosk Satellite app (screensavers pause the dashboard, recommended settings, collecting console output without DevTools); read it when a user's dashboard runs on a kiosk tablet and animations stop, effects draw nothing or cards stop updating.
 - `references/schema/`: `index.json`; `cards/`, `views/`, `strategies/` (one JSON Schema each); `shared/`; `registries.json` (built-in names).
 - `references/docs/`: the user docs as markdown, by section (`getting-started/`, `configuration/`, `cards/`, `core/`).
 - `references/gallery/`: complete example dashboards (they use `lcards_test_*` placeholder helpers).

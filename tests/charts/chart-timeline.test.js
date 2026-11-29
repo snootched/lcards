@@ -37,6 +37,8 @@ test('stateActive: Home Assistant\'s split, per domain', () => {
     assert.equal(stateActive({ entity_id: 'alert.x' }, 'off'), true, 'an acknowledged alert is still active');
     assert.equal(stateActive({ entity_id: 'vacuum.v' }, 'docked'), false);
     assert.equal(stateActive({ entity_id: 'person.p' }, 'not_home'), false);
+    assert.equal(stateActive({ entity_id: 'timer_list.kitchen' }, '0'), false, 'timer_list: the number of running timers');
+    assert.equal(stateActive({ entity_id: 'timer_list.kitchen' }, '2'), true);
     assert.equal(stateActive({ entity_id: 'scene.s' }, '2026-11-13T10:00:00'), true, 'timestamp domains: active unless unavailable');
     assert.equal(stateActive({ entity_id: 'sensor.t' }, '21.5'), true);
 });
