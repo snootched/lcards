@@ -928,6 +928,54 @@ test('E8 planets: built-in maps load, fill_effect planet types and the Saturn ri
     await expectNoErrors(page);
 });
 
+/**
+ * The share (0-1) of bright pixels (any channel above 60) inside the middle
+ * 80% of an object's disc on the canvas: the object's centre and a point one
+ * radius to its right, projected.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} id
+ * @param {number} radius - in scene units
+ */
+const discLit = (page, id, radius) => page.evaluate(([oid, r]) => {
+    const card = /** @type {any} */ (document.querySelector('#mount > *'));
+    const s = card._scene.debug();
+    const canvas = card.renderRoot.querySelector('.astro-scene canvas');
+    const V = s.rig.camera.position.constructor;
+    const c = s.world.objects.get(oid).node.getWorldPosition(new V());
+    const toPx = (v) => [(v.x + 1) / 2 * canvas.width, (1 - v.y) / 2 * canvas.height];
+    const [cx, cy] = toPx(c.clone().project(s.rig.camera));
+    const [ex] = toPx(c.clone().add(new V(r, 0, 0)).project(s.rig.camera));
+    const rp = Math.abs(ex - cx) * 0.8;
+    const d = canvas.getContext('2d').getImageData(Math.round(cx - rp), Math.round(cy - rp), Math.round(2 * rp), Math.round(2 * rp));
+    let lit = 0, all = 0;
+    for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) {
+        if ((x - d.width / 2) ** 2 + (y - d.height / 2) ** 2 > rp * rp) continue;
+        const i = (y * d.width + x) * 4;
+        all++;
+        if (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) > 60) lit++;
+    }
+    return all ? lit / all : 0;
+}, [id, radius]);
+
+test('mapped planets in the diagram look are wire globes, also with their grid hidden over the map; mixed shows the map', async ({ page }) => {
+    await mountCase(page, 'astro-planet-diagram', { width: '800' });
+    await sceneReady(page);
+    // line_width: 0 hides the grid over the map, so the diagram look draws its own wire globe
+    const parts = await page.evaluate(() => {
+        const w = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world;
+        return ['mars', 'moon'].map((id) => w.objects.get(id).lookParts.diagramOnly.length);
+    });
+    expect(parts).toEqual([2, 1]);
+    // both read as globes: lines over the dark body, not a dark ball (black on black)
+    await expect.poll(async () => [await discLit(page, 'mars', 10), await discLit(page, 'moon', 10)].map((v) => v > 0.03), { timeout: 5000 })
+        .toEqual([true, true]);
+    expect(await discLit(page, 'mars', 10)).toBeLessThan(0.6);
+    // mixed: the map shows (most of the disc is lit), with no wire globe over Mars
+    await page.evaluate(() => window.__reconfigure({ ...(/** @type {any} */ (document.querySelector('#mount > *')).config), look: 'mixed' }));
+    await expect.poll(() => discLit(page, 'mars', 10), { timeout: 10_000 }).toBeGreaterThan(0.6);
+    await expectNoErrors(page);
+});
+
 test('E8 belt: one instanced draw of rocks, moving (period, tumble), held by reduced motion', async ({ page }) => {
     await mountCase(page, 'astro-belt', { width: '800' });
     await sceneReady(page);

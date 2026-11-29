@@ -97,7 +97,7 @@ objects:
 
 | Object | Diagram look | Realistic look |
 |---|---|---|
-| `sphere` with an `image` or a `fill.effect` | Its lines over a plain body (its `fill.color`) | The bare map or painted surface |
+| `sphere` with an `image` or a `fill.effect` | Its lines over a plain body (its `fill.color`); with `line_width: 0` (no lines over the map), lines of the default width | The bare map or painted surface |
 | `grid` with a `fill.effect` | Its lines | Its fill |
 | `model` with `material: original` | A hologram | Its own materials |
 | `glow` | A ring marker with four ticks, facing the camera | The glow |

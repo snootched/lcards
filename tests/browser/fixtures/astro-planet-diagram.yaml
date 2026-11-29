@@ -1,0 +1,13 @@
+# Mapped planets in the diagram look (astrometrics.spec.js): with its grid hidden
+# over the map (line_width: 0) a planet still draws as a wire globe in the
+# diagram look, not as a dark ball; mixed shows the bare map.
+type: custom:lcards-astrometrics-card
+height: 400
+look: diagram
+camera:
+  view: v
+  views:
+    v: { target: [0, 0, 0], yaw: 0, tilt: 12, distance: 80 }
+objects:
+  - { type: sphere, id: mars, at: [-15, 0, 0], radius: 10, image: builtin:mars_viking, line_width: 0 }
+  - { type: sphere, id: moon, at: [15, 0, 0], radius: 10, image: builtin:moon_lroc, line_width: 0.5 }
