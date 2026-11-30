@@ -146,7 +146,11 @@ class ChromeHost {
     async setting() { throw new Error('Kiosk Satellite settings: host ks only'); }
     async load() {
         if (this.name === 'local') await this.page.goto(HA_URL + LAB_PATH);
-        else await this.page.goto(new URL(LAB_PATH, this.page.url()).href);
+        else {
+            // the loader stub keeps its ?v= across dev builds, so a cached stub imports the old main chunk
+            await this.cdp.send('Network.clearBrowserCache');
+            await this.page.goto(new URL(LAB_PATH, this.page.url()).href);
+        }
         await this.page.waitForFunction(() => customElements.get('lcards-button'), null, { timeout: 60000 });
     }
     async close() { if (this.name === 'local') await this.browser.close(); else await this.browser.close().catch(() => {}); }
