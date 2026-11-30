@@ -164,6 +164,7 @@ const ENTITY_ID = /^(light|switch|sensor|binary_sensor|input_boolean|input_numbe
  * @param {Record<string, object>} [opts.extraStates]
  * @param {Record<string, number>} [opts.historyDelay] - entity id -> ms before its history/stream answer
  * @param {((template: string, variables: any, states: Record<string, any>) => string) | null} [opts.renderTemplate] - answers render_template subscriptions (Jinja2; the docs pass tests/helpers/ha-jinja.js); without it they get no answer
+ * @param {boolean} [opts.trapEnumeration] - cards get hass.states behind a Proxy that records every enumeration (ownKeys) with its stack in window.__statesEnumerations: a kiosk app filtering updates per view (Kiosk Satellite) switches its filter off on one (K4)
  */
 /** Domains whose history is their current value (nothing changes them but the reader) */
 const HELPER_DOMAINS = new Set(['input_number', 'input_boolean', 'input_select', 'number']);
@@ -198,7 +199,28 @@ export const SAMPLE_LABELS = [
 /** Domains Home Assistant gives no toggle, turn_on or turn_off service: a tap's default toggle does nothing there */
 const NO_ONOFF_DOMAINS = new Set(['input_number', 'number', 'input_select', 'select', 'input_text', 'text', 'sensor', 'binary_sensor', 'input_datetime']);
 
-export function createDemoEnv({ sample, now = Date.now(), simulateServices = false, extraStates = {}, historyDelay = {}, renderTemplate = null }) {
+export function createDemoEnv({ sample, now = Date.now(), simulateServices = false, extraStates = {}, historyDelay = {}, renderTemplate = null, trapEnumeration = false }) {
+    /** @type {WeakMap<object, any>} one wrapped hass per hass snapshot, so identity comparisons still hold */
+    const trapped = new WeakMap();
+    /** @type {string[]} */
+    const enumerations = [];
+    if (trapEnumeration) /** @type {any} */ (window).__statesEnumerations = enumerations;
+    /** The hass a card is given (with trapEnumeration: states behind the recording Proxy) */
+    const deliver = (/** @type {any} */ h) => {
+        if (!trapEnumeration || !h?.states) return h;
+        let w = trapped.get(h);
+        if (!w) {
+            const states = new Proxy(h.states, {
+                ownKeys(target) {
+                    enumerations.push(String(new Error('hass.states enumerated').stack));
+                    return Reflect.ownKeys(target);
+                },
+            });
+            w = { ...h, states };
+            trapped.set(h, w);
+        }
+        return w;
+    };
     const { SAMPLE_ENTITIES, samplePoints, sampleStatistics, sampleStates } = sample;
     // A helper (a slider, a toggle) holds the value it has until someone changes it:
     // its history is that value (sample sensor curves by name would put a 0 to 100
@@ -241,6 +263,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
         'input_number.demo_level': { state: '40', attributes: { friendly_name: 'Demo Level', min: 0, max: 100, step: 1 } },
         'input_select.demo_mode': { state: 'Auto', attributes: { friendly_name: 'Demo Mode', options: ['Auto', 'Cool', 'Heat', 'Off'] } },
         'sun.sun': { state: 'above_horizon', attributes: { friendly_name: 'Sun', elevation: 30 } },
+        // every Home Assistant has it (utils/hass-states.js reads it to know the states are in)
+        'zone.home': { state: '0', attributes: { friendly_name: 'Home', latitude: 52.37, longitude: 4.89, radius: 100 } },
         ...extraStates,
     });
 
@@ -318,7 +342,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
     const stateListeners = new Set();
     const env = {
         /** The latest hass snapshot (a new object after every setState). */
-        get hass() { return current; },
+        get hass() { return deliver(current); },
         /** Every service call made by any mounted card. */
         serviceCalls: base.serviceCalls,
         cards,
@@ -359,7 +383,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                     sub.cb({ states: { [entityId]: [{ s: String(newState.state), lu: Date.now() / 1000 }] } });
                 }
             }
-            for (const card of cards) card.hass = current;
+            for (const card of cards) card.hass = deliver(current);
             for (const fn of stateListeners) fn(current, entityId);
             return current;
         },
@@ -371,7 +395,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
          */
         setRegistries(next) {
             current = { ...current, ...next };
-            for (const card of cards) card.hass = current;
+            for (const card of cards) card.hass = deliver(current);
             return current;
         },
 
@@ -398,7 +422,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
             const card = document.createElement(tag);
             cards.add(card);
             if (connectFirst) {
-                card.hass = current;
+                card.hass = deliver(current);
                 container.appendChild(card);
                 await card.updateComplete;
             }
@@ -409,7 +433,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                 setConfigError = error.message;
             }
             if (!connectFirst) {
-                card.hass = current;
+                card.hass = deliver(current);
                 container.appendChild(card);
             }
             await card.updateComplete;
@@ -433,7 +457,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
             })(config);
             if (!missing.size) return;
             current = { ...current, states: { ...current.states, ...makeStates(Object.fromEntries([...missing].map(id => [id, sampleState(id)]))) } };
-            for (const card of cards) card.hass = current;
+            for (const card of cards) card.hass = deliver(current);
         },
 
         /** Detach a card and stop pushing hass to it. */

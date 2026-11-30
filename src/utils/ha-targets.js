@@ -62,10 +62,11 @@ export function resolveTarget(hass, target) {
     const out = new Set([...direct].filter(id => id in states));
     for (const [id, entry] of Object.entries(entities)) {
         if (entry?.hidden || entry?.entity_category) continue;
-        if (!(id in states)) continue;
-        if ((entry?.device_id && deviceIds.has(entry.device_id))
+        // The state check comes last: a kiosk app watching hass.states reads
+        // (Kiosk Satellite's update filter) counts each one as an entity in use
+        if (((entry?.device_id && deviceIds.has(entry.device_id))
             || areaIds.has(/** @type {string} */ (entityArea(hass, id)))
-            || list(entry?.labels).some(l => labelIds.has(l))) out.add(id);
+            || list(entry?.labels).some(l => labelIds.has(l))) && id in states) out.add(id);
     }
     return [...out];
 }

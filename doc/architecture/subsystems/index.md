@@ -46,7 +46,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | # | Step | Notes |
 |---|------|-------|
 | 1 | `injectPalette()` | Writes the LCARdS palette as `--lcards-*` CSS variables, before any theme exists |
-| 2 | `systemsManager` created, `initialize(hass)` | Entity cache and overlay registry |
+| 2 | `systemsManager` created, `initialize(hass)` | Entity cache (watched entities only) and overlay registry |
 | 3 | `dataSourceManager` created with `hass` | Sources are created later by cards (`createDataSource()`) or MSD (`initializeFromConfig()`) |
 | 4 | `rulesManager` created | `rulesManager.systemsManager` is set so rules can reach the overlay registry |
 | 5 | `themeManager` created | Themes arrive with the packs in step 15 |

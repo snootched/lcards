@@ -22,6 +22,7 @@
  */
 
 import { BaseService } from '../BaseService.js';
+import { hassStatesLoaded } from '../../utils/hass-states.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import {
@@ -1530,7 +1531,7 @@ export class SoundManager extends BaseService {
     // the helper's options (Home Assistant refuses the config change otherwise);
     // a missing helper once Home Assistant's states are in is simply not set up.
     const hass = helperManager.hass;
-    const statesLoaded = !!hass?.states && Object.keys(hass.states).length > 0;
+    const statesLoaded = hassStatesLoaded(hass);
     if (statesLoaded && (hass.user && hass.user.is_admin === false || !helperManager.helperExists('sound_scheme'))) {
       lcardsLog.debug('[SoundManager] sound_scheme options sync skipped', {
         admin: hass.user?.is_admin ?? null,

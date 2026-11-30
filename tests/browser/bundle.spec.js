@@ -93,7 +93,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // E1.2's rangeBar timeline (Home Assistant's state colours, state runs, schema) took it to 503.4 KB br.
     // 510,000 until 2026-11-16: the layout card's Visibility fallback outside Home Assistant
     // and the section strategy registration took it to 510.4 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(520_000);
+    // 520,000 until 2026-11-29: the K4 kiosk fixes (WebGL restore, keyed entity scan,
+    // backgrounds that degrade instead of stopping) took it to 520.3 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(530_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {
