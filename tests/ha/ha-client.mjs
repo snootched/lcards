@@ -320,6 +320,29 @@ export async function ensureDashboard(client) {
     return config;
 }
 
+export const TABLET_LAB_DASHBOARD = 'lcards-tablet-lab';
+
+/**
+ * Create (when missing) and save the tablet lab dashboard (tests/tablet/dashboard.yaml),
+ * which `npm run lab:tablet` points the lab tablet at. Hidden from the sidebar.
+ */
+export async function ensureTabletLabDashboard(client) {
+    const dashboards = await client.call({ type: 'lovelace/dashboards/list' });
+    if (!dashboards.some(d => d.url_path === TABLET_LAB_DASHBOARD)) {
+        await client.call({
+            type: 'lovelace/dashboards/create',
+            url_path: TABLET_LAB_DASHBOARD,
+            title: 'LCARdS Tablet Lab',
+            mode: 'storage',
+            require_admin: false,
+            show_in_sidebar: false,
+        });
+    }
+    const config = yaml.load(readFileSync(resolve(root, 'tests/tablet/dashboard.yaml'), 'utf8'));
+    await client.call({ type: 'lovelace/config/save', url_path: TABLET_LAB_DASHBOARD, config });
+    return config;
+}
+
 /**
  * Change an lcards_test input_number's `max` attribute (drives the entity_attr rule test).
  * Uses the helper collection API, so the attribute change is a real state change.
