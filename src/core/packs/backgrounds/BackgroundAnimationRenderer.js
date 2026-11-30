@@ -22,7 +22,7 @@ import { mapRangeOutput } from '../../../utils/linearMap.js';
 import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 import { animate, utils } from 'animejs';
 import { EffectHandle } from './effect-handle.js';
-import { webglAvailable } from './webgl/webgl-support.js';
+import { webglAvailable, WEBGL_RESTORED_EVENT } from './webgl/webgl-support.js';
 
 /** Default glide for an entity-bound value, in ms (`background_animation[].transition`) */
 export const DEFAULT_BINDING_TRANSITION = 500;
@@ -60,6 +60,8 @@ export class BackgroundAnimationRenderer {
     /** @type {ResizeObserver | null} keeps the canvas buffer at the container's size */
     this._resizeObserver = null;
     this._resizeFrame = 0;
+    /** @type {(() => void) | null} lcards:webgl-restored listener (while a canvas exists) */
+    this._webglRestoredHandler = null;
     this.canvas = null;
     /** @type {{ top: number, right: number, bottom: number, left: number }} */
     this.inset = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -161,6 +163,8 @@ export class BackgroundAnimationRenderer {
 
       // Create renderer — forward the per-card FPS cap from config.
       this.renderer = new Canvas2DRenderer(this.canvas, { targetFps: this._targetFps });
+      this._webglRestoredHandler ??= () => this._onWebGLRestored();
+      window.addEventListener(WEBGL_RESTORED_EVENT, this._webglRestoredHandler);
 
       // Load effects from preset or config
       const success = this._loadEffects();
@@ -466,6 +470,11 @@ export class BackgroundAnimationRenderer {
     // WebGL, or after a failure: a `fallback` preset, or the preset's own
     // createEffects next to its createWebGLEffects
     const canvasOnly = effectConfig.renderer === 'canvas' || handle.forceFallback || !webglAvailable();
+    // Drawing the fallback only because WebGL is lost or this entry's context was:
+    // rebuilt on WebGL when lcards:webgl-restored fires (_onWebGLRestored)
+    // (both kinds of WebGL preset: a `fallback` preset id, or createWebGLEffects beside createEffects)
+    handle.awaitingWebGL = preset?.renderer === 'webgl' && effectConfig.renderer !== 'canvas' && !!(preset.fallback || preset.createWebGLEffects) &&
+      (handle.fallbackForLoss || (!handle.forceFallback && !webglAvailable()));
     if (preset?.renderer === 'webgl' && canvasOnly && preset.fallback) {
       lcardsLog.debug(`[BackgroundAnimation] ${presetId}: drawing ${preset.fallback} (Canvas2D)`);
       presetId = preset.fallback;
@@ -539,7 +548,7 @@ export class BackgroundAnimationRenderer {
       if ('host' in effect) {
         effect.host = {
           requestFrame: () => this.renderer?.requestFrame(),
-          fail: () => this._fallbackEntry(handle)
+          fail: (/** @type {string} */ reason) => this._fallbackEntry(handle, reason)
         };
       }
     }
@@ -837,10 +846,12 @@ export class BackgroundAnimationRenderer {
    * Canvas2D fallback in its place from now on.
    * @private
    * @param {EffectHandle} handle
+   * @param {string} [reason] - 'context lost' comes back on WebGL once restored
    */
-  _fallbackEntry(handle) {
+  _fallbackEntry(handle, reason) {
     if (handle.forceFallback) return;
     handle.forceFallback = true;
+    handle.fallbackForLoss = reason === 'context lost';
     // Not inside the draw loop that reported it
     queueMicrotask(() => {
       const entry = this._reactiveEffects.find((e) => e.handle === handle);
@@ -849,6 +860,23 @@ export class BackgroundAnimationRenderer {
       if (fresh) this._swapEntry(handle, fresh);
       lcardsLog.debug(`[BackgroundAnimation] ${handle.presetId}: drawing its Canvas2D fallback`);
     });
+  }
+
+  /**
+   * WebGL works again after a context loss: entries drawing their Canvas2D
+   * fallback only because of the loss go back to their three.js scene.
+   * @private
+   */
+  _onWebGLRestored() {
+    for (const entry of this._reactiveEffects) {
+      const handle = entry.handle;
+      if (!handle.awaitingWebGL || !this.renderer || handle.effects.length === 0) continue;
+      handle.forceFallback = false;
+      handle.fallbackForLoss = false;
+      const fresh = this._buildEntry(entry.effectConfig, handle);
+      if (fresh) this._swapEntry(handle, fresh);
+      lcardsLog.debug(`[BackgroundAnimation] ${handle.presetId}: WebGL is back, drawing the three.js scene again`);
+    }
   }
 
   /**
@@ -871,6 +899,7 @@ export class BackgroundAnimationRenderer {
    */
   _teardown() {
     this.handles.forEach((h) => h?.detach());
+    if (this._webglRestoredHandler) window.removeEventListener(WEBGL_RESTORED_EVENT, this._webglRestoredHandler);
     if (this._intersectionObserver) {
       this._intersectionObserver.disconnect();
       this._intersectionObserver = null;

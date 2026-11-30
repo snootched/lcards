@@ -102,7 +102,8 @@ Tools for the three.js background tier, which renders every WebGL background on 
 |---|---|
 | `await webgl.stats()` | Users of the shared context, the context, how many contexts were created (loads the three.js chunk if needed) |
 | `webgl.frameStats(reset?)` | Background frame cost on this page: `{ cards, meanMsPerCardFrame, maxMs, perCard }`; `true` resets the counters after reading |
-| `await webgl.loseContext()` | Simulates the browser dropping the context, to test the Canvas2D fallback |
+| `await webgl.loseContext()` | Simulates the browser dropping the context, to test the Canvas2D fallback; WebGL is retried after 1 s, and cards go back to their three.js scenes |
+| `webgl.setMode(mode)` | How renders reach the cards, for A/B tests on a device: `'bitmap'` (OffscreenCanvas and ImageBitmap, the default) or `'blit'` (a DOM canvas); `null` goes back to the default. Kept in localStorage and applied on the next page load; `stats().mode` shows the one in use |
 
 Details: [Animation API: three.js background scenes](./anim-api#three-js-background-scenes).
 
