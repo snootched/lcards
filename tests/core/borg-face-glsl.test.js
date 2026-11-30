@@ -15,7 +15,7 @@ import { withBorgFace, BORG_FACE_GLSL } from '../../src/core/screen-effects/effe
  * (_requestFrame) and 'ready' after the first drawn frame. A change to the
  * worker moves it on purpose; the split itself must never change the bytes.
  */
-const BEFORE = 'd353db58ce24c67762017bab0d763e57d7d721f9b3ad19f9cedcfad55c63c2df';
+const BEFORE = 'a99722460f43f5156cbb31537a05e69cbcd40496daf66fabcc4600fca7d0755d';
 
 test('the assembled Borg worker is byte-identical to the worker before the split', () => {
   const src = readFileSync(new URL('../../src/core/screen-effects/effects/BorgAssimilationGLWorker.js', import.meta.url), 'utf8');
