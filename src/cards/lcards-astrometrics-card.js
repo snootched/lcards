@@ -38,6 +38,7 @@ import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
+import { WEBGL_RESTORED_EVENT, webglLost } from '../core/packs/backgrounds/webgl/webgl-support.js';
 import { WarpDrive, warpOn } from '../core/astrometrics/warp-drive.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
@@ -95,7 +96,7 @@ const SCENE_KEYS = ['camera', 'backdrop', 'labels', 'points', 'objects', 'units'
 /** Shown when the scene cannot draw, by the runtime's failure reason */
 const FAILURES = {
     'no webgl': 'This browser has no WebGL, which the 3D view needs.',
-    'context lost': 'The graphics context was lost. Reload the page to restart the view.',
+    'context lost': 'The graphics context was lost. The view restarts once graphics are back; if it does not, reload the page.',
     'render failed': 'The scene could not be drawn. Reload the page to try again.',
     'load failed': 'The 3D view could not be loaded. Reload the page to try again.'
 };
@@ -571,6 +572,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._backgroundRenderer = null;
         /** @type {string | null} why the scene cannot draw (a FAILURES key) */
         this._failure = null;
+        /** @type {(() => void) | null} waits for lcards:webgl-restored after a context loss */
+        this._webglRestoreListener = null;
         /** `buttons.hide: idle`: the camera buttons have faded out */
         this._buttonsIdle = false;
         /** `buttons.hide: toggle`: folded away */
@@ -801,7 +804,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             resolveColor,
             onTap: (hit) => this._onSceneAction(hit, 'tap_action'),
             onHold: (hit) => { this._onSceneAction(hit, 'hold_action'); },
-            onFail: (reason) => { this._failure = reason in FAILURES ? reason : 'render failed'; },
+            onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
             onClock: (c) => this._onClock(c),
             onModelScale: (mode, has) => {
@@ -836,6 +839,32 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._sceneWaiters = [];
         for (const w of waiters) w(this._scene);
         lcardsLog.debug(`[LCARdSAstrometricsCard] Scene created for ${this.config?.id || this._cardGuid}`);
+    }
+
+    /**
+     * The scene could not draw. A lost context (or no WebGL while a loss is
+     * being waited out) restarts the scene once WebGL is back.
+     * @param {string} reason
+     * @private
+     */
+    _onSceneFail(reason) {
+        const lostNow = reason === 'context lost' || (reason === 'no webgl' && webglLost());
+        this._failure = lostNow ? 'context lost' : reason in FAILURES ? reason : 'render failed';
+        if (lostNow) this._awaitWebGLRestore();
+    }
+
+    /** @private */
+    _awaitWebGLRestore() {
+        if (this._webglRestoreListener) return;
+        this._webglRestoreListener = () => {
+            this._webglRestoreListener = null;
+            if (!this.isConnected || this._failure !== 'context lost') return;
+            lcardsLog.debug(`[LCARdSAstrometricsCard] WebGL is back: restarting the scene for ${this.config?.id || this._cardGuid}`);
+            this._stopScene();
+            this._failure = null;
+            this._startScene();
+        };
+        window.addEventListener(WEBGL_RESTORED_EVENT, this._webglRestoreListener, { once: true });
     }
 
     /**
@@ -2068,6 +2097,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._buttonsTimer = undefined;
         unregisterAstrometricsCard(this);
         this._endPick(null);
+        if (this._webglRestoreListener) window.removeEventListener(WEBGL_RESTORED_EVENT, this._webglRestoreListener);
+        this._webglRestoreListener = null;
         this._stopScene();
         // the base drops every entity subscription: follow them again on reconnect
         this._entityUnsubs = [];

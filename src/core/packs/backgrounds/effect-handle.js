@@ -49,6 +49,10 @@ export class EffectHandle {
     this.seed = undefined;
     /** A WebGL entry that failed: built from its Canvas2D fallback from now on */
     this.forceFallback = false;
+    /** The failure was a context loss: back on WebGL once it is restored */
+    this.fallbackForLoss = false;
+    /** Drawing the fallback only until WebGL is back (BackgroundAnimationRenderer._onWebGLRestored) */
+    this.awaitingWebGL = false;
     this._alive = true;
   }
 

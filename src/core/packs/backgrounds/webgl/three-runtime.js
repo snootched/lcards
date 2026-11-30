@@ -16,7 +16,7 @@
 import { WebGLRenderer } from 'three';
 import 'animejs/adapters/three';
 import { lcardsLog } from '../../../../utils/lcards-logging.js';
-import { markWebGLBroken } from './webgl-support.js';
+import { markWebGLLost } from './webgl-support.js';
 
 /** @type {WebGLRenderer | null} */
 let renderer = null;
@@ -29,20 +29,27 @@ let created = 0;
  * How a render reaches the card: 'bitmap' renders on an OffscreenCanvas and
  * hands over an ImageBitmap (transferToImageBitmap, stays on the GPU where
  * the browser can); 'blit' copies straight from a DOM canvas. Default bitmap
- * where OffscreenCanvas exists. Switchable for the C2 benchmark.
+ * where OffscreenCanvas exists. Switchable for the C2 benchmark and from the
+ * console (debug.webgl.setMode, read once at load).
  * @type {'bitmap' | 'blit'}
  */
 let mode = typeof OffscreenCanvas !== 'undefined' ? 'bitmap' : 'blit';
+// window.lcards.debug.webgl.setMode(): an A/B switch kept across reloads
+try {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('lcards.webglMode') : null;
+  if (stored === 'blit' || (stored === 'bitmap' && typeof OffscreenCanvas !== 'undefined')) mode = stored;
+} catch { /* storage blocked */ }
 
 /**
  * The browser took the context away (too many contexts, GPU reset): every
- * scene falls back to Canvas2D, and so do later ones.
+ * scene falls back to Canvas2D until a new context works again
+ * (webgl-support.js retries, then fires lcards:webgl-restored).
  * @param {Event} ev
  */
 function onContextLost(ev) {
   ev.preventDefault();
-  lcardsLog.warn('[ThreeRuntime] WebGL context lost: background scenes fall back to Canvas2D');
-  markWebGLBroken();
+  lcardsLog.warn('[ThreeRuntime] WebGL context lost: background scenes fall back to Canvas2D until it can be restored');
+  markWebGLLost();
   const lost = [...users];
   users.clear();
   disposeRenderer();

@@ -193,13 +193,19 @@ test('alert mode recolours the scene (WebGL colours re-resolved), and green rest
     await expectNoErrors(page);
 });
 
-test('a lost context shows the card message; disconnect gives the context back', async ({ page }) => {
+// K4 (tablet lab K3 bug 2): a loss used to leave the message until a reload
+test('a lost context shows the card message, then the scene comes back; disconnect gives the context back', async ({ page }) => {
     await mountCase(page, 'astro-actions', { width: '800' });
     await sceneReady(page);
     expect(await webglStats(page)).toMatchObject({ users: 1, context: true });
     await page.evaluate(() => window.lcards.debug.webgl.loseContext());
     await expect(page.locator('lcards-astrometrics-card .astro-failure')).toContainText('3D VIEW UNAVAILABLE');
     await expect(page.locator('lcards-astrometrics-card .astro-failure')).toContainText('graphics context was lost');
+    // webgl-support retries after 1 s; the card rebuilds its scene
+    await expect(page.locator('lcards-astrometrics-card .astro-failure')).toHaveCount(0, { timeout: 8000 });
+    await sceneReady(page);
+    await expect.poll(() => litPixels(page), { timeout: 8000 }).toBeGreaterThan(500);
+    expect(await webglStats(page)).toMatchObject({ users: 1, context: true });
 
     await mountCase(page, 'astro-actions', { width: '800' });
     await sceneReady(page);

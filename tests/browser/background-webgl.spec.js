@@ -151,14 +151,33 @@ test('10 remove/re-add cycles (view switches): the context is given back each ti
     await expectNoErrors(page);
 });
 
-test('a lost context swaps the entry for its Canvas2D fallback', async ({ page }) => {
+test('a lost context swaps the entry for its Canvas2D fallback, then back to WebGL', async ({ page }) => {
     await mountCase(page, 'button-warp-starfield');
     await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'WarpStarfieldEffect', ready: true }]);
     await page.evaluate(() => window.lcards.debug.webgl.loseContext());
-    await expect.poll(() => entries(page)).toEqual([{ type: 'StarfieldEffect', ready: undefined }]);
+    await expect.poll(() => entries(page), { intervals: [50] }).toEqual([{ type: 'StarfieldEffect', ready: undefined }]);
     // The handle still drives it: the warp animation lands on the fallback
     await page.evaluate(() => window.__setState('input_select.demo_mode', 'Heat'));
     await expect.poll(() => effectField(page, 'speed'), { timeout: 3000 }).toBe(8);
+    // K4: WebGL is retried after 1 s, and the entry goes back to its scene with the same values
+    await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'WarpStarfieldEffect', ready: true }]);
+    expect(await effectField(page, 'speed')).toBe(8);
+    expect(await webglStats(page)).toMatchObject({ users: 1, context: true });
+});
+
+test('a context lost three times in two minutes stays on the Canvas2D fallback', async ({ page }) => {
+    await mountCase(page, 'button-warp-starfield');
+    for (let i = 0; i < 2; i++) {
+        await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'WarpStarfieldEffect', ready: true }]);
+        await page.evaluate(() => window.lcards.debug.webgl.loseContext());
+        await expect.poll(() => entries(page), { intervals: [50] }).toEqual([{ type: 'StarfieldEffect', ready: undefined }]);
+    }
+    await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'WarpStarfieldEffect', ready: true }]);
+    await page.evaluate(() => window.lcards.debug.webgl.loseContext());
+    await expect.poll(() => entries(page), { intervals: [50] }).toEqual([{ type: 'StarfieldEffect', ready: undefined }]);
+    await page.waitForTimeout(3000);
+    expect(await entries(page)).toEqual([{ type: 'StarfieldEffect', ready: undefined }]);
+    expect(await webglStats(page)).toMatchObject({ users: 0, context: false });
 });
 
 /** RGBA bytes of the background canvas */
@@ -346,11 +365,13 @@ for (const [name, entry] of Object.entries(GRID_CASES)) {
     });
 }
 
-test('contour-field: a lost context swaps to its own Canvas2D version', async ({ page }) => {
+test('contour-field: a lost context swaps to its own Canvas2D version, then back', async ({ page }) => {
     await mountCase(page, 'button-webgl-contour-field');
     await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'ContourFieldGLEffect', ready: true }]);
     await page.evaluate(() => window.lcards.debug.webgl.loseContext());
-    await expect.poll(() => entries(page)).toEqual([{ type: 'ContourFieldEffect', ready: undefined }]);
+    await expect.poll(() => entries(page), { intervals: [50] }).toEqual([{ type: 'ContourFieldEffect', ready: undefined }]);
+    await expect.poll(() => litPixels(page)).toBeGreaterThan(100);
+    await expect.poll(() => entries(page), { timeout: 10_000 }).toEqual([{ type: 'ContourFieldGLEffect', ready: true }]);
     await expect.poll(() => litPixels(page)).toBeGreaterThan(100);
 });
 
@@ -374,7 +395,7 @@ test('a frame drawn after the context is lost but before the event arrives keeps
         }
     });
     expect(threw, 'draw threw (it would end the card frame loop)').toBe(false);
-    await expect.poll(() => entries(page)).toEqual([{ type: 'ContourFieldEffect', ready: undefined }]);
+    await expect.poll(() => entries(page), { intervals: [50] }).toEqual([{ type: 'ContourFieldEffect', ready: undefined }]);
     await expect.poll(() => litPixels(page)).toBeGreaterThan(100);
     expect(pageErrors).toEqual([]);
 });

@@ -247,8 +247,22 @@ async function initializeCustomCard() {
     // three.js background tier: the shared WebGL context (loads the chunk if needed)
     window.lcards.debug.webgl = {
         stats: async () => (await loadThreeRuntime()).stats(),
-        /** Simulate the browser taking the context away (fallback testing) */
+        /** Simulate the browser taking the context away (fallback testing; WebGL is retried after 1 s) */
         loseContext: async () => (await loadThreeRuntime())._canvas()?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(),
+        /**
+         * How renders reach the cards, for A/B tests on a device: 'bitmap'
+         * (OffscreenCanvas + ImageBitmap, the default) or 'blit' (a DOM canvas);
+         * null goes back to the default. Kept in localStorage, applied on the next
+         * page load.
+         * @param {'bitmap' | 'blit' | null} mode
+         */
+        setMode: (mode) => {
+            try {
+                if (mode === 'bitmap' || mode === 'blit') localStorage.setItem('lcards.webglMode', mode);
+                else localStorage.removeItem('lcards.webglMode');
+            } catch { /* storage blocked */ }
+            return `${mode ?? 'default'} from the next page load`;
+        },
         /**
          * Background frame cost on this page: every card's update+draw time per
          * frame since the last reset (pass true to reset after reading).
