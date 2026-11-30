@@ -9,6 +9,9 @@ import { prefersReducedMotion, onReducedMotionChange } from '../../../../utils/r
  *
  * @class Canvas2DRenderer
  */
+/** Placement styles the direct layer copies from the 2D canvas */
+const DIRECT_LAYER_STYLES = /** @type {const} */ (['position', 'top', 'left', 'right', 'bottom', 'width', 'height', 'pointerEvents', 'zIndex', 'mixBlendMode', 'borderRadius']);
+
 export class Canvas2DRenderer {
   /**
    * @param {HTMLCanvasElement} canvas  - Canvas element to render to
@@ -60,6 +63,15 @@ export class Canvas2DRenderer {
     this._pmPaused = false;            // true when we have decremented the PerformanceMonitor ref count
     /** Update+draw time per rendered frame (window.lcards.debug.webgl.frameStats) */
     this.frameStats = { frames: 0, workMs: 0, maxMs: 0 };
+
+    /**
+     * The direct layer: a `bitmaprenderer` canvas beside `canvas`, shown while
+     * the stack is one three.js scene (see _drawEffects)
+     * @type {HTMLCanvasElement | null}
+     */
+    this._directCanvas = null;
+    /** @type {ImageBitmapRenderingContext | null} */
+    this._directCtx = null;
 
     // Over-budget throttle: extra minimum ms between drawn frames while effect
     // frames take longer than _hardFrameBudgetMs (0 = normal)
@@ -142,6 +154,10 @@ export class Canvas2DRenderer {
     lcardsLog.debug('[Canvas2DRenderer] Clearing all effects');
     this.effects.forEach(effect => effect.destroy());
     this.effects = [];
+    this._directCanvas?.remove();
+    this._directCanvas = null;
+    this._directCtx = null;
+    this.canvas.style.display = '';
     this.stop();
   }
 
@@ -443,6 +459,21 @@ export class Canvas2DRenderer {
     const { ctx, canvas } = this;
     const w = canvas.width;
     const h = canvas.height;
+
+    // One three.js scene and nothing else: show it on the direct layer, with no
+    // 2D copy. On a Kiosk Satellite tablet, 2D canvases made after an overlay
+    // page copy GPU frames slowly (the lab view fell to 20 fps, K3 bug 4);
+    // the bitmap hand-off kept full speed.
+    const solo = this.effects.length === 1 ? /** @type {any} */ (this.effects[0]) : null;
+    if (solo && typeof solo.drawDirect === 'function' && solo.isActive() && solo.canDrawDirect()) {
+      if (deltaTime > 0) solo.update(deltaTime, w, h);
+      this._drawDirect(solo, w, h);
+      return;
+    }
+    if (this._directCanvas && this._directCanvas.style.display !== 'none') {
+      this._directCanvas.style.display = 'none';
+      canvas.style.display = '';
+    }
     ctx.clearRect(0, 0, w, h);
 
     let inactive = null;
@@ -467,6 +498,47 @@ export class Canvas2DRenderer {
       }
     }
     inactive?.forEach((effect) => this.removeEffect(effect));
+  }
+
+  /**
+   * Draw a lone three.js scene on the direct layer (created on first use).
+   * The effect's `_xform` becomes a CSS transform around the centre.
+   * @param {any} effect
+   * @param {number} w
+   * @param {number} h
+   * @private
+   */
+  _drawDirect(effect, w, h) {
+    let layer = this._directCanvas;
+    if (!layer || !this._directCtx) {
+      layer = document.createElement('canvas');
+      layer.style.cssText = this.canvas.style.cssText;
+      layer.dataset.lcardsDirect = '';
+      this.canvas.after(layer);
+      this._directCanvas = layer;
+      this._directCtx = /** @type {ImageBitmapRenderingContext} */ (layer.getContext('bitmaprenderer'));
+    }
+    if (layer.width !== w || layer.height !== h) {
+      layer.width = w;
+      layer.height = h;
+    }
+    // follow the canvas's placement (the background's inset can change)
+    const from = this.canvas.style;
+    for (const key of DIRECT_LAYER_STYLES) {
+      if (layer.style[key] !== from[key]) layer.style[key] = from[key];
+    }
+    if (layer.style.display === 'none' || this.canvas.style.display !== 'none') {
+      layer.style.display = '';
+      this.canvas.style.display = 'none';
+    }
+    const xf = effect._xform;
+    let transform = '';
+    if (xf && (xf.x || xf.y || xf.rotate || xf.scale !== 1)) {
+      const k = (layer.clientWidth || w) / w;
+      transform = `translate(${xf.x * k}px, ${xf.y * k}px) rotate(${xf.rotate || 0}deg) scale(${xf.scale})`;
+    }
+    if (layer.style.transform !== transform) layer.style.transform = transform;
+    effect.drawDirect(this._directCtx, layer, w, h);
   }
 
   /**

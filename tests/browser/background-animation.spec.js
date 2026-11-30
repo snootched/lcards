@@ -79,7 +79,7 @@ test('the first background entry is the bottom layer', async ({ page }) => {
     const pixel = () => page.evaluate(() => {
         const card = /** @type {any} */ (document.querySelector('#mount > *'));
         const canvas = card._backgroundRenderer.canvas;
-        const [r, g, b] = canvas.getContext('2d').getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
+        const [r, g, b] = window.__canvas2d(canvas).getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
         return [r, g, b];
     });
     await expect.poll(pixel).toEqual([0, 0, 255]);
@@ -110,7 +110,8 @@ test('setConfig rebuilds the background when background_animation changes, and k
     const card = () => page.evaluate(() => {
         const c = /** @type {any} */ (document.querySelector('#mount > *'));
         const e = c._backgroundRenderer?.getHandles()[0]?.effects[0];
-        return { effect: e?.constructor.name ?? null, layers: c.shadowRoot.querySelectorAll('.button-container > div > canvas').length };
+        // the direct layer beside the canvas (a lone three.js scene, K4) is part of the same background
+        return { effect: e?.constructor.name ?? null, layers: c.shadowRoot.querySelectorAll('.button-container > div > canvas:not([data-lcards-direct])').length };
     });
     await expect.poll(card).toEqual({ effect: 'GridGLEffect', layers: 1 });
     const mark = () => page.evaluate(() => { /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.__mark = 1; });
@@ -137,7 +138,9 @@ test('setConfig rebuilds the background when background_animation changes, and k
 test('the canvas buffer follows the card when it changes size (no squashed background)', async ({ page }) => {
     await mountCase(page, 'button-background', { width: '400' });
     const size = () => page.evaluate(() => {
-        const c = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
+        const bg = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
+        // the canvas on screen: the direct layer while it shows a lone three.js scene (K4)
+        const c = bg.style.display === 'none' && bg.nextElementSibling?.dataset?.lcardsDirect !== undefined ? bg.nextElementSibling : bg;
         const r = c.getBoundingClientRect();
         return { buffer: c.width, shown: Math.round(r.width), bufferH: c.height, shownH: Math.round(r.height) };
     });

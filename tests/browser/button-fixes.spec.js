@@ -85,7 +85,7 @@ test('shape_texture preset pulse draws a breathing glow', async ({ page }) => {
     const painted = () => card(page).evaluate(el => {
         const canvas = /** @type {any} */ (el).shadowRoot.querySelector('canvas');
         if (!canvas || !canvas.width || !canvas.height) return false;
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return true;
         return false;
     });
