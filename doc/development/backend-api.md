@@ -78,7 +78,7 @@ All 23 commands, registered by `async_setup_ws()` (`websocket_api.py:123-164`). 
 
 **The backend probe: is the integration there, which version, which options and capabilities.**
 
-- Any user. `IntegrationService` sends it once per page load (with retries) and exposes the result as `available`, `version`, `storageKeyCount`, `options` and `capabilities`; call it yourself only from diagnostic tooling, or use `await window.lcards.refreshOptions()` to re-read the options.
+- Any user. `IntegrationService` sends it once per page load (with retries) and again after each reconnect and exposes the result as `available`, `version`, `storageKeyCount`, `options` and `capabilities`; call it yourself only from diagnostic tooling, or use `await window.lcards.refreshOptions()` to re-read the options.
 - Handler `ws_lcards_info` (`websocket_api.py:167-217`).
 
 ```javascript
@@ -139,7 +139,7 @@ Every field is described in [Home Assistant Integration: Support and Diagnostics
 
 - Any user. Home Assistant's own `subscribe_events` is admin-only for custom event types, so LCARdS registers this one for everyone (`ws_subscribe`, `websocket_api.py:407-436`).
 - Each event arrives as the event's data dict, with no envelope: `{ action, ...fields, target_device_ids?, target_user_ids? }`.
-- The subscription ends when the client unsubscribes or the WebSocket closes; `home-assistant-js-websocket` re-subscribes on reconnect.
+- The subscription ends when the client unsubscribes or the WebSocket closes. Don't rely on `home-assistant-js-websocket`'s resubscribe for it: after a Home Assistant restart the page can reconnect before the integration has registered the command, and the library drops a resubscribe that fails (#426). `IntegrationService` subscribes with `{ resubscribe: false }` and subscribes again on each `ready`, with retries.
 - `IntegrationService._startEventListener()` already holds one subscription per page and dispatches every action in `_handleLcardsEvent()`. Add a new action there rather than opening a second subscription.
 
 ```javascript

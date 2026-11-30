@@ -14,6 +14,8 @@
  * - #410: on a view whose only LCARdS card is the alert overlay (the
  *   `issue-410` view), the overlay shows an alert raised after a page refresh
  *   (core reads HASS from <home-assistant> while no card feeds it).
+ * - #426: after a reconnect that came before the LCARdS integration was set up
+ *   (Home Assistant restarting), `lcards.*` actions reach the page again once it is.
  *
  * Measurements go to reports/ha-issues/<ISSUE_RUN_LABEL or "run">.json for the
  * issue replies (run once on a build without the fixes as "before").
@@ -315,5 +317,54 @@ test('#410: an alert overlay alone on a view shows an alert raised after a refre
     report.issue410 = await state();
     await client.callService('lcards', 'clear_alert');
     await expect.poll(async () => (await state()).shown, { timeout: 15_000 }).toBe(false);
+    expect(problems).toEqual([]);
+});
+
+test('#426: after a reconnect that beat the LCARdS integration, lcards.* actions reach the page again', async ({ page }) => {
+    // Home Assistant restarting: the page reconnects while LCARdS is not set up yet,
+    // so its commands are unknown for a while. Played here by answering lcards/*
+    // with unknown_command until `blocked` is cleared (deterministic; a real
+    // restart only hits the window sometimes).
+    let blocked = false;
+    let refused = 0;
+    await page.routeWebSocket(/\/api\/websocket/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((raw) => {
+            let msg = null;
+            try { msg = JSON.parse(String(raw)); } catch { /* binary */ }
+            if (blocked && typeof msg?.type === 'string' && msg.type.startsWith('lcards/')) {
+                refused++;
+                ws.send(JSON.stringify({ id: msg.id, type: 'result', success: false, error: { code: 'unknown_command', message: 'Unknown command.' } }));
+                return;
+            }
+            server.send(raw);
+        });
+    });
+    const problems = await open(page, 'issue-410');
+    await page.waitForFunction(() => !!window.lcards?.core?.integrationService?._eventUnsubscribe, null, { timeout: 30_000 });
+    await page.evaluate(() => {
+        const svc = /** @type {any} */ (window).lcards.core.integrationService;
+        const w = /** @type {any} */ (window);
+        w.__lcardsEvents = [];
+        const handle = svc._handleLcardsEvent.bind(svc);
+        svc._handleLcardsEvent = (/** @type {any} */ msg) => { w.__lcardsEvents.push(msg?.action); handle(msg); };
+    });
+    const events = () => page.evaluate(() => /** @type {any} */ (window).__lcardsEvents);
+    const send = () => client.callService('lcards', 'clear_effect', { target_device_ids: [TEST_DEVICE_ID] });
+
+    await send();
+    await expect.poll(events, { timeout: 10_000 }).toEqual(['clear_effect']);
+
+    blocked = true;
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('home-assistant')).hass.connection.socket.close());
+    await page.waitForFunction(() => /** @type {any} */ (document.querySelector('home-assistant')).hass?.connection?.connected === true, null, { timeout: 30_000 });
+    await expect.poll(() => refused, { timeout: 10_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(3000);
+    blocked = false;   // LCARdS is set up now
+
+    // the retries pick it up (1, 2, 5 s ...); without them the page never hears again
+    await expect.poll(async () => { await send(); return (await events()).length; }, { timeout: 30_000, intervals: [2000] }).toBeGreaterThan(1);
+    report.issue426 = { refused, events: await events() };
+    console.log('#426', JSON.stringify(report.issue426));
     expect(problems).toEqual([]);
 });
