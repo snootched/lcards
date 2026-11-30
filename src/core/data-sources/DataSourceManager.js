@@ -15,10 +15,30 @@ import { BaseService } from '../../core/BaseService.js';
  */
 export const SOURCE_RELEASE_DELAY_MS = 30000;
 
+/**
+ * `states` with a few entities replaced, by key (get/has): a copy of
+ * hass.states would enumerate it, which switches off a kiosk app's per-view
+ * update filter (Kiosk Satellite, tablet lab 2026-11-29). `base` is always the
+ * real hass.states, so wrappers never stack.
+ * @param {Record<string, any>} base
+ * @param {Map<string, any>} overlay
+ * @returns {Record<string, any>}
+ */
+function overlayStates(base, overlay) {
+  return new Proxy(base, {
+    get: (target, key, receiver) => (typeof key === 'string' && overlay.has(key) ? overlay.get(key) : Reflect.get(target, key, receiver)),
+    has: (target, key) => (typeof key === 'string' && overlay.has(key)) || Reflect.has(target, key),
+  });
+}
+
 export class DataSourceManager extends BaseService {
   constructor(hass) {
     super();
     this.hass = hass;
+    /** the real hass.states of the last ingest, under the data sources' newer states */
+    this._liveStates = hass?.states ?? null;
+    /** @type {Map<string, any>} newer states the data sources saw since that ingest */
+    this._stateOverlay = new Map();
     this.sources = new Map();
 
     // NEW: Entity runtime compatibility
@@ -150,7 +170,9 @@ export class DataSourceManager extends BaseService {
         // state, and a card that finds the new state already there sees no change
         // and keeps its old text.
         if (this.hass && this.hass.states && source._lastOriginalState) {
-          this.hass = { ...this.hass, states: { ...this.hass.states, [enrichedConfig.entity]: source._lastOriginalState } };
+          this._liveStates ??= this.hass.states;
+          this._stateOverlay.set(enrichedConfig.entity, source._lastOriginalState);
+          this.hass = { ...this.hass, states: overlayStates(/** @type {Record<string, any>} */ (this._liveStates), new Map(this._stateOverlay)) };
           lcardsLog.debug(`[DataSourceManager] 🔄 Updated hass.states['${enrichedConfig.entity}'] to: ${source._lastOriginalState.state}`);
         }
 
@@ -536,6 +558,8 @@ export class DataSourceManager extends BaseService {
 
     const previousStates = this.hass?.states;
     this.hass = hass;
+    this._liveStates = hass.states;
+    this._stateOverlay = new Map();
 
     // Release data sources waiting for a connected HASS (createDataSource)
     if (hass.connection && this._connectedWaiters?.length) {

@@ -67,13 +67,8 @@ export class CoreSystemsManager {
     this._hass = hass;
     this._initialized = true;
 
-    // Initialize entity state cache from current HASS state
-    if (hass && hass.states) {
-      Object.entries(hass.states).forEach(([entityId, state]) => {
-        this._entityStates.set(entityId, state);
-      });
-      lcardsLog.debug(`[CoreSystemsManager] ✅ Initialized with ${this._entityStates.size} entity states`);
-    }
+    // The entity cache fills as entities are read (getEntityState) or
+    // subscribed: hass.states is never enumerated (see updateHass)
 
     lcardsLog.debug('[CoreSystemsManager] Core Systems Manager initialized');
   }
@@ -109,48 +104,50 @@ export class CoreSystemsManager {
     const changedEntities = new Set();
 
     if (hass.states) {
-      // Home Assistant keeps an entity's state object until that entity changes, so
-      // the same object means no change: checked first, it makes this scan over every
-      // entity cheap (2026-11-17: 0.56 ms per update at 2000 entities on desktop before)
-      let count = 0;
-      for (const entityId in hass.states) {
-        const newState = hass.states[entityId];
-        count++;
+      // Only the entities something here uses: the ones read (the cache) and the
+      // ones subscribed. Never enumerate hass.states: a kiosk app (Kiosk Satellite's
+      // "Filter dashboard updates", on by default) watches the page's reads and
+      // sends only the updates for entities the view uses, and an enumeration
+      // makes it pass every entity's update instead (tablet lab, 2026-11-29). It is
+      // cheaper too: a view checks its 50 entities, not 900.
+      // Home Assistant keeps an entity's state object until that entity changes,
+      // so the same object means no change.
+      const states = hass.states;
+      /** @param {string} entityId */
+      const check = (entityId) => {
         const oldState = this._entityStates.get(entityId);
-        if (oldState === newState) continue;
-
+        const newState = states[entityId];
+        if (oldState === newState) return;
+        if (newState === undefined) {
+          // Gone from hass.states (deleted or renamed in Home Assistant): it leaves
+          // the cache and subscribers get (id, null, oldState); otherwise
+          // getEntityState() kept answering with its last state forever
+          if (!this._entityStates.has(entityId)) return;
+          this._entityStates.delete(entityId);
+          this._oldEntityStates?.set(entityId, oldState);
+          changedEntities.add(entityId);
+          return;
+        }
         // last_changed only bumps when the state STRING transitions; last_updated
         // bumps on any change including attribute-only updates (e.g. brightness on
         // an already-"on" light). Checking last_changed alone silently drops
-        // attribute-only changes — entity subscribers (on_entity_change animations
+        // attribute-only changes: entity subscribers (on_entity_change animations
         // watching an `attribute`, e.g. brightness_pct) never fire for them.
         if (!oldState || oldState.state !== newState.state ||
             oldState.last_changed !== newState.last_changed ||
             oldState.last_updated !== newState.last_updated) {
           changedEntities.add(entityId);
-          // Trace log for subscribed entities
           if (this._entitySubscriptions.has(entityId)) {
             lcardsLog.trace(`[CoreSystemsManager] 🔍 Tracked entity changed: ${entityId} (${oldState?.state} → ${newState.state})`);
           }
-          // Save old state before updating
-          if (oldState) {
-            this._oldEntityStates?.set(entityId, oldState);
-          }
-          this._entityStates.set(entityId, newState);
+          if (oldState) this._oldEntityStates?.set(entityId, oldState);
         }
-      }
-
-      // An entity gone from hass.states (deleted or renamed in Home Assistant)
-      // leaves the cache, and subscribers get (id, null, oldState): otherwise
-      // getEntityState() kept answering with its last state forever. Every id in
-      // hass.states is cached by now, so a larger cache means some are gone.
-      if (this._entityStates.size > count) {
-        for (const [entityId, oldState] of this._entityStates) {
-          if (entityId in hass.states) continue;
-          this._entityStates.delete(entityId);
-          this._oldEntityStates?.set(entityId, oldState);
-          changedEntities.add(entityId);
-        }
+        // A new object with the same timestamps still replaces the cached one
+        this._entityStates.set(entityId, newState);
+      };
+      for (const entityId of [...this._entityStates.keys()]) check(entityId);
+      for (const entityId of this._entitySubscriptions.keys()) {
+        if (!this._entityStates.has(entityId)) check(entityId);
       }
     }
 
@@ -389,7 +386,9 @@ export class CoreSystemsManager {
   }
 
   /**
-   * Get all entity states
+   * Get all entity states. A full read of hass.states (an enumeration, which
+   * switches off a kiosk app's per-view update filter): nothing on a dashboard
+   * calls it; it stays for the card context and the console.
    *
    * @returns {Map} Map of entityId -> state
    */
@@ -424,6 +423,13 @@ export class CoreSystemsManager {
     }
 
     const entries = this._entitySubscriptions.get(entityId);
+
+    // Watched from now on: cache its current state, so the next update
+    // reports real changes only (updateHass checks cached and subscribed ids)
+    if (!this._entityStates.has(entityId)) {
+      const current = this._hass?.states?.[entityId];
+      if (current) this._entityStates.set(entityId, current);
+    }
 
     // Avoid duplicate subscription of the same function
     if (!entries.find(entry => entry.fn === callback)) {
