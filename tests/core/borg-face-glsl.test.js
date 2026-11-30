@@ -12,10 +12,10 @@ import { withBorgFace, BORG_FACE_GLSL } from '../../src/core/screen-effects/effe
 /**
  * sha256 of the assembled worker: first pinned at 568855c1 (before the face GLSL
  * moved out, 968865cc...); moved 2026-11-29 for the K4 frame watchdog
- * (_requestFrame) and 'ready' after the first drawn frame. A change to the
+ * (_requestFrame), 'ready' after the first drawn frame and the diag messages. A change to the
  * worker moves it on purpose; the split itself must never change the bytes.
  */
-const BEFORE = 'a99722460f43f5156cbb31537a05e69cbcd40496daf66fabcc4600fca7d0755d';
+const BEFORE = '991fabc1504de19758686cec5dd392bbe7e691b3bd4ffdcdb1afb1bc3cbe00d2';
 
 test('the assembled Borg worker is byte-identical to the worker before the split', () => {
   const src = readFileSync(new URL('../../src/core/screen-effects/effects/BorgAssimilationGLWorker.js', import.meta.url), 'utf8');

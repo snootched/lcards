@@ -203,6 +203,13 @@ let _requestDraw = null;
 // working rAF (a busy GPU right after a screensaver) starved the whole page.
 
 let _rafWorks = false;
+// Diagnostics (window.lcards.debug.borg.report()): frames drawn on rAF and on
+// timers, posted once a second while the loop runs; timers keep running when
+// frames stall, so a silent rAF still shows up
+let _rafFrames = 0;
+let _timerFrames = 0;
+let _diagTimer = null;
+const _diagT0 = performance.now();
 let _lastRafAt = performance.now();
 let _pendingRaf = null;
 let _pendingCb = null;
@@ -215,18 +222,21 @@ function _onRaf(t) {
     if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
     const cb = _pendingCb;
     _pendingCb = null;
-    if (cb) cb(t);
+    if (cb) { _rafFrames++; cb(t); }
 }
 
 function _onFrameTimer() {
     _frameTimer = null;
     const cb = _pendingCb;
     _pendingCb = null;
-    if (cb) cb(performance.now());
+    if (cb) { _timerFrames++; cb(performance.now()); }
 }
 
 function _requestFrame(cb) {
     _pendingCb = cb;
+    if (_diagTimer === null) {
+        _diagTimer = setInterval(() => self.postMessage({ type: 'diag', t: Math.round(performance.now() - _diagT0), raf: _rafFrames, timer: _timerFrames }), 1000);
+    }
     if (_pendingRaf === null) _pendingRaf = requestAnimationFrame(_onRaf);
     if (!_rafWorks && _frameTimer === null) {
         const stalled = performance.now() - _lastRafAt >= 250;
@@ -237,6 +247,7 @@ function _requestFrame(cb) {
 
 function _cancelFrame(_id) {
     _pendingCb = null;
+    if (_diagTimer !== null) { clearInterval(_diagTimer); _diagTimer = null; }
     if (_pendingRaf !== null) { cancelAnimationFrame(_pendingRaf); _pendingRaf = null; }
     if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
 }
