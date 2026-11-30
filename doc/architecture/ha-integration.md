@@ -326,7 +326,7 @@ The user commands always take the user ID from `connection.user.id`, never from 
 
 ### `lcards/info`
 
-The backend probe. `IntegrationService` sends it on the first HASS update with a connection, retries after 1, 3 and 8 seconds, and settles into degraded mode only when all four attempts fail (see [Integration Service: Lifecycle](subsystems/integration-service#lifecycle)).
+The backend probe. `IntegrationService` sends it on the first HASS update with a connection, retries after 1, 3 and 8 seconds, and settles into degraded mode only when all four attempts fail (see [Integration Service: Lifecycle](subsystems/integration-service#lifecycle)). It asks again after every reconnect, and for 10 minutes after a degraded start, until the integration answers ([Integration Service: Reconnects](subsystems/integration-service#reconnects)).
 
 | Field | Value |
 |---|---|
@@ -495,7 +495,7 @@ WebSocket closes (tab closed, page reload, connection lost)
                                              connection.subscriptions[...] unsub
 ```
 
-The probe and the subscription happen once per page load (the `_probed` and `_eventUnsubscribe` guards in `src/core/services/IntegrationService.js`). After a lost connection (a Home Assistant restart, for example) `home-assistant-js-websocket` sends `lcards/subscribe` again on reconnect (`subscribeMessage` re-subscribes by default), so events keep arriving without a page reload. Unloading the config entry does not touch existing subscriptions: `ws_subscribe` is registered in `async_setup()` and stays.
+The probe and the first subscription happen once per page load (the `_probed` and `_eventUnsubscribe` guards in `src/core/services/IntegrationService.js`). After a lost connection (a Home Assistant restart, for example) `IntegrationService` subscribes again itself on the connection's `ready` event, retrying until `lcards/info` answers: the page often reconnects before the integration has registered its commands, and `home-assistant-js-websocket`'s own resubscribe tries once and drops a failure (#426), so the subscription is made with `{ resubscribe: false }`. Unloading the config entry does not touch existing subscriptions: `ws_subscribe` is registered in `async_setup()` and stays.
 
 ---
 
