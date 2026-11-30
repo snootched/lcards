@@ -105,7 +105,7 @@ export const SCENARIOS = [
     },
     { id: 'ss-black', title: 'Black screensaver 10 s, then wake', ...screensaver('black', 10000) },
     { id: 'ss-black-long', title: 'Black screensaver 90 s (connection may suspend), then wake', ...screensaver('black', 90000) },
-    { id: 'ss-black-long-wait', title: 'Black screensaver 90 s, then 6 min after wake (the 5 min background recovery probe)', optIn: true, ...screensaver('black', 90000, 360000) },
+    { id: 'ss-black-long-wait', title: 'Black screensaver 90 s, then 6 min after wake (backgrounds must stay on)', optIn: true, ...screensaver('black', 90000, 360000) },
     { id: 'ss-dim', title: 'Dim screensaver 10 s, then wake', ...screensaver('dim', 10000) },
     {
         id: 'overlay-page', title: 'overlay page over the dashboard 10 s, then hide', hosts: ['ks'],

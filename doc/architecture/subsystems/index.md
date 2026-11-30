@@ -214,7 +214,7 @@ Consult this when creating new packs, adding component types, or understanding h
 
 **`window.lcards.core.performanceMonitor`** · No page of its own; see [Animation Manager](./animation-manager.md)
 
-`AnimationPerformanceMonitor` measures frames per second while at least one `Canvas2DRenderer` (canvas background animations) has called `start()` (reference counted; `stop()` ends the loop when the last one leaves). Readings in the first 5 s after a renderer joins are ignored. Each check dispatches a `lcards:performance-check` window event with `fps`, `shouldReduceEffects` (below `reduceEffects`, 24 fps) and `shouldDisable3D` (three consecutive checks below `disable3D`, 12 fps); `Canvas2DRenderer._onPerfCheck()` then skips frames or stops. Console access: `window.lcards.debug.perf` (`fps()`, `status()`, `thresholds`; see [Debug API: `perf`](../../development/debug-api.md#perf-performance-monitor)).
+`AnimationPerformanceMonitor` measures frames per second while at least one `Canvas2DRenderer` (canvas background animations) has called `start()` (reference counted; `stop()` ends the loop when the last one leaves). Readings in the first 5 s after a renderer joins are ignored. Each check dispatches a `lcards:performance-check` window event with `fps`, `shouldReduceEffects` (below `reduceEffects`, 24 fps) and `shouldDisable3D` (three consecutive checks below `disable3D`, 12 fps); `Canvas2DRenderer._onPerfCheck()` then skips frames until a normal reading; it never stops. A frame gap over 250 ms counts as a pause, not a low reading. Console access: `window.lcards.debug.perf` (`fps()`, `status()`, `thresholds`; see [Debug API: `perf`](../../development/debug-api.md#perf-performance-monitor)).
 
 ---
 

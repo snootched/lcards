@@ -26,27 +26,17 @@ export class Canvas2DRenderer {
    *   displays where smoother animation is preferred.
    * @param {number}            [options.hardFrameBudgetMs=500]
    *   Hard per-frame time limit, in ms, independent of the FPS-averaged
-   *   PerformanceMonitor.  If a single frame's effect update+draw pass exceeds
-   *   this, the renderer disables itself immediately (same backoff/recovery
-   *   path as a PerformanceMonitor-triggered disable) rather than waiting for
-   *   an FPS average to converge, which can take tens of seconds to minutes
-   *   when individual frames are already this slow.
+   *   PerformanceMonitor. A frame whose effect update+draw pass exceeds this
+   *   slows the loop at once (one drawn frame per second, doubling to one per
+   *   8 s while frames stay over budget) instead of waiting for an FPS average
+   *   to converge. The first frame back under budget restores the normal rate.
+   *   The renderer never stops on its own (2026-11-29, K4).
    * @param {number}            [options.coldStartGraceFrames=3]
    *   Number of frames right after start() that are exempt from
-   *   hardFrameBudgetMs (still logged as a warning, never silently ignored).
-   *   Reported live: a card whose own initialization does heavy synchronous
-   *   work immediately before calling start() (e.g. MSD's routing pipeline)
-   *   can leave enough GC pressure/main-thread backlog that the very FIRST
-   *   frame's own update+draw measurement gets contaminated by an unrelated
-   *   GC pause or catch-up cost — not a sign the effect itself is slow, just
-   *   that nothing yielded to the browser between "did a lot of unrelated
-   *   work" and "start timing this effect." Tripping the hard limit on that
-   *   one-off cold-start frame cost 5-30 minutes of disabled animation (the
-   *   same exponential-backoff recovery path a GENUINELY slow effect gets),
-   *   which is a wildly disproportionate response to a single cold-start
-   *   artifact. A persistently slow effect is still caught immediately once
-   *   the grace window is spent — this only ever delays detection by a
-   *   handful of frames, it doesn't weaken it.
+   *   hardFrameBudgetMs (still logged as a warning). A card whose own
+   *   initialization does heavy synchronous work just before start() (e.g.
+   *   MSD's routing pipeline) can leave GC pressure that lands in the first
+   *   measured frame without the effect itself being slow.
    */
   constructor(canvas, options = {}) {
     this.canvas = canvas;
@@ -71,10 +61,9 @@ export class Canvas2DRenderer {
     /** Update+draw time per rendered frame (window.lcards.debug.webgl.frameStats) */
     this.frameStats = { frames: 0, workMs: 0, maxMs: 0 };
 
-    // Performance recovery state
-    this._disabledByPerformance = false; // true when stopped by PerformanceMonitor (not deliberately)
-    this._recoveryAttempts = 0;          // backoff counter — increments on each kill, resets on clean start
-    this._recoveryTimer = null;          // setTimeout handle for the next recovery probe
+    // Over-budget throttle: extra minimum ms between drawn frames while effect
+    // frames take longer than _hardFrameBudgetMs (0 = normal)
+    this._budgetThrottleMs = 0;
 
     // FPS cap: compute the minimum interval between rendered frames.
     // targetFps=0 disables the cap (render at the native browser rate).
@@ -82,14 +71,9 @@ export class Canvas2DRenderer {
     this._minFrameInterval = this._targetFps > 0 ? 1000 / this._targetFps : 0;
 
     // Hard per-frame time budget (ms): a backstop independent of the FPS-averaged
-    // PerformanceMonitor below, which needs 60 rAF samples to compute one FPS
-    // reading and 3 consecutive low readings before it disables anything — tens
-    // of seconds at best, and if a single frame is pathologically slow (a buggy
-    // effect, an unbounded per-pixel loop), one FPS reading alone can take
-    // minutes. This trips on the very frame that goes wrong instead of waiting
-    // on that average to converge. 500ms is generous enough not to false-positive
-    // on legitimate one-off jank (e.g. a texture re-bake) but small enough that
-    // the page never sits pathologically slow for long before mitigating.
+    // PerformanceMonitor, which needs 60 frames for one reading. A pathologically
+    // slow frame (a buggy effect, an unbounded per-pixel loop) throttles the loop
+    // on the frame that goes wrong.
     this._hardFrameBudgetMs = options.hardFrameBudgetMs ?? 500;
     // See this constructor's own coldStartGraceFrames param doc. Set to 0
     // here (not coldStartGraceFrames) — the grace window only applies
@@ -158,14 +142,6 @@ export class Canvas2DRenderer {
     lcardsLog.debug('[Canvas2DRenderer] Clearing all effects');
     this.effects.forEach(effect => effect.destroy());
     this.effects = [];
-    // Cancel any pending performance-recovery probe so a destroyed renderer
-    // cannot be accidentally restarted by its own timer.
-    if (this._recoveryTimer) {
-      clearTimeout(this._recoveryTimer);
-      this._recoveryTimer = null;
-    }
-    this._disabledByPerformance = false;
-    this._recoveryAttempts = 0;
     this.stop();
   }
 
@@ -173,12 +149,6 @@ export class Canvas2DRenderer {
    * Start animation loop
    */
   start() {
-    // Clear the performance-stop flag on any explicit start() so that a
-    // deliberate restart is treated as a clean start.
-    // _recoveryAttempts is intentionally NOT reset here — it persists across
-    // recovery probes so the exponential backoff grows correctly.
-    this._disabledByPerformance = false;
-
     if (this._isRunning) {
       lcardsLog.warn('[Canvas2DRenderer] Already running, ignoring start()');
       return;
@@ -187,6 +157,8 @@ export class Canvas2DRenderer {
     this._isRunning = true;
     this._lastFrameTime = performance.now();
     this._coldStartFramesRemaining = this._coldStartGraceFrames;
+    this._budgetThrottleMs = 0;
+    this._shouldReduceEffects = false;
 
     // Wire up PerformanceMonitor for adaptive quality (opt-out via constructor option)
     if (this._monitorPerformance && window.lcards?.core?.performanceMonitor) {
@@ -291,78 +263,27 @@ export class Canvas2DRenderer {
     this._unsubscribeReducedMotion = null;
     this._pausedForReducedMotion = false;
 
-    // If this is a deliberate stop (not triggered by the PerformanceMonitor),
-    // cancel any pending recovery probe and reset the backoff counter so the
-    // renderer starts fresh if it is ever restarted.
-    if (!this._disabledByPerformance) {
-      if (this._recoveryTimer) {
-        clearTimeout(this._recoveryTimer);
-        this._recoveryTimer = null;
-      }
-      this._recoveryAttempts = 0;
-    }
-
     lcardsLog.debug('[Canvas2DRenderer] Animation stopped');
   }
 
   /**
-   * Handle performance check events from PerformanceMonitor
-   * Adapts rendering quality based on measured FPS
+   * Handle performance check events from PerformanceMonitor: low frame rates
+   * put the loop in reduced mode (every other frame), a normal reading takes it
+   * out again. The renderer never stops for performance: a frozen kiosk page
+   * reads exactly like a slow device, and users expect backgrounds to run at
+   * full speed again the moment the dashboard is back (K3 bug 1, 2026-11-29).
    * @private
    */
   _onPerfCheck({ fps, shouldDisable3D, shouldReduceEffects }) {
-    // Ignore performance checks while the animation is intentionally paused.
-    // The PerformanceMonitor's own RAF loop continues running when we suspend,
-    // but with no frames being drawn it measures near-zero FPS.  Acting on those
-    // readings would permanently kill the renderer via stop().
+    // Ignore checks while the animation is intentionally paused: with no frames
+    // drawn they say nothing about this renderer.
     if (this._pausedForVisibility || this._isSuspended) return;
 
-    this._shouldReduceEffects = shouldReduceEffects;
-
-    if (shouldDisable3D && this._isRunning) {
-      lcardsLog.warn(`[Canvas2DRenderer] FPS too low (${fps.toFixed(1)}fps), pausing animation`);
-      this._disabledByPerformance = true;
-      this._recoveryAttempts++;
-      this.stop(); // stop() skips recovery cleanup because _disabledByPerformance is true
-      this._scheduleRecovery();
-    } else if (shouldReduceEffects) {
-      lcardsLog.debug(`[Canvas2DRenderer] Reduced quality mode (${fps.toFixed(1)}fps)`);
+    const reduce = !!(shouldReduceEffects || shouldDisable3D);
+    if (reduce !== this._shouldReduceEffects) {
+      lcardsLog.debug(`[Canvas2DRenderer] ${reduce ? 'Reduced quality mode' : 'Full quality again'} (${Math.round(fps)}fps)`);
     }
-  }
-
-  /**
-   * Schedule a performance-recovery probe after an exponential backoff delay.
-   * On success the renderer restarts with a fresh PM settle window; if FPS is
-   * still too low the PM will fire shouldDisable3D again and another probe is
-   * scheduled (with a longer backoff).
-   *
-   * Backoff schedule: 5 min → 10 min → 20 min, capped at 30 min.
-   * @private
-   */
-  _scheduleRecovery() {
-    if (this._recoveryTimer) return; // already scheduled
-
-    const delayMin = Math.min(5 * Math.pow(2, this._recoveryAttempts - 1), 30);
-    const delayMs = delayMin * 60_000;
-
-    lcardsLog.debug(`[Canvas2DRenderer] Performance recovery probe in ${delayMin}min (attempt ${this._recoveryAttempts})`);
-
-    this._recoveryTimer = setTimeout(() => {
-      this._recoveryTimer = null;
-
-      if (document.hidden || this._isSuspended) {
-        // Tab is hidden or card is off-screen — defer without consuming the
-        // backoff budget so the full delay is applied next time.
-        lcardsLog.debug('[Canvas2DRenderer] Recovery deferred — tab hidden or card off-screen');
-        this._recoveryAttempts = Math.max(1, this._recoveryAttempts - 1);
-        this._scheduleRecovery();
-        return;
-      }
-
-      lcardsLog.debug(`[Canvas2DRenderer] Attempting performance recovery (attempt ${this._recoveryAttempts})`);
-      this._disabledByPerformance = false; // allow stop() to do full cleanup if needed
-      this.start(); // PM settle window resets — fresh FPS evaluation after 5s
-    }, delayMs);
+    this._shouldReduceEffects = reduce;
   }
 
   /**
@@ -453,12 +374,15 @@ export class Canvas2DRenderer {
 
     // FPS cap: if not enough time has elapsed since the last rendered frame,
     // skip this tick but keep the RAF loop alive for the next check.
-    if (this._minFrameInterval > 0 && currentTime - this._lastFrameTime < this._minFrameInterval) {
+    const minInterval = Math.max(this._minFrameInterval, this._budgetThrottleMs);
+    if (minInterval > 0 && currentTime - this._lastFrameTime < minInterval) {
       this._animationId = requestAnimationFrame(() => this._animate());
       return;
     }
 
-    const deltaTime = currentTime - this._lastFrameTime;
+    // Clamped, so effects step normally after a freeze or a throttled stretch
+    // (while over budget the throttle interval itself is the step)
+    const deltaTime = Math.min(currentTime - this._lastFrameTime, Math.max(100, this._budgetThrottleMs));
     this._lastFrameTime = currentTime;
 
     // Update and draw each effect, timing the whole pass for the hard
@@ -471,34 +395,27 @@ export class Canvas2DRenderer {
     stats.workMs += frameWorkMs;
     if (frameWorkMs > stats.maxMs) stats.maxMs = frameWorkMs;
 
-    // Hard backstop: a single pathologically slow frame trips the same
-    // disable+recovery-backoff path the FPS-averaged PerformanceMonitor uses,
-    // without waiting for that average to converge (see _hardFrameBudgetMs).
-    // Exempted for the first `_coldStartGraceFrames` real (measured) frames
-    // after start() — see that option's own constructor doc for why: a
-    // heavy synchronous initialization immediately before start() can leave
-    // GC/main-thread backlog that contaminates only the very first
-    // measurement, not a sign this effect is actually slow. Still logged
-    // (a warning, not silence) so a genuinely slow effect that ALSO happens
-    // to start slow isn't hidden — it simply gets caught on whichever frame
-    // first runs after the grace window is spent, same as always.
+    // Hard backstop: a pathologically slow frame throttles the loop (one drawn
+    // frame per second, doubling to one per 8 s while it stays over budget);
+    // the first frame back under budget restores the normal rate. Frames in the
+    // cold-start grace window after start() are only logged (see the
+    // constructor's coldStartGraceFrames).
     if (frameWorkMs > this._hardFrameBudgetMs) {
       if (this._coldStartFramesRemaining > 0) {
-        lcardsLog.warn(`[Canvas2DRenderer] Frame took ${frameWorkMs.toFixed(0)}ms (> ${this._hardFrameBudgetMs}ms hard limit) during cold-start grace window (${this._coldStartFramesRemaining} of ${this._coldStartGraceFrames} remaining) — logging only, not pausing`, {
+        lcardsLog.warn(`[Canvas2DRenderer] Frame took ${frameWorkMs.toFixed(0)}ms (> ${this._hardFrameBudgetMs}ms hard limit) during cold-start grace window (${this._coldStartFramesRemaining} of ${this._coldStartGraceFrames} remaining): logging only`, {
           effectCount: this.effects.length,
           effectTypes: this.effects.map(e => e.constructor.name)
         });
       } else {
-        lcardsLog.error(`[Canvas2DRenderer] Frame took ${frameWorkMs.toFixed(0)}ms (> ${this._hardFrameBudgetMs}ms hard limit) — pausing immediately to protect the browser`, {
+        this._budgetThrottleMs = Math.min(Math.max(this._budgetThrottleMs * 2, 1000), 8000);
+        lcardsLog.warn(`[Canvas2DRenderer] Frame took ${frameWorkMs.toFixed(0)}ms (> ${this._hardFrameBudgetMs}ms hard limit): drawing once per ${this._budgetThrottleMs / 1000}s`, {
           effectCount: this.effects.length,
           effectTypes: this.effects.map(e => e.constructor.name)
         });
-        this._disabledByPerformance = true;
-        this._recoveryAttempts++;
-        this.stop(); // stop() skips recovery cleanup because _disabledByPerformance is true
-        this._scheduleRecovery();
-        return;
       }
+    } else if (this._budgetThrottleMs) {
+      this._budgetThrottleMs = 0;
+      lcardsLog.debug('[Canvas2DRenderer] Frames back under budget: normal rate');
     }
     if (this._coldStartFramesRemaining > 0) this._coldStartFramesRemaining--;
 
