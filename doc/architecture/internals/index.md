@@ -21,7 +21,7 @@ This section documents lower-level implementation details under the [core subsys
 
 [Full reference →](./background-animation-system.md)
 
-How the `background_animation` layer of buttons, elbows, MSD and astrometrics cards is drawn: one `<canvas>` and one Canvas2D loop per card, preset effects stacked in config order, optional zoom layers, and a WebGL (three.js) version for many presets, drawn on one WebGL context shared by the page with the Canvas2D version as the fallback. On slow devices `AnimationPerformanceMonitor` makes the renderer skip frames, then stop it with a recovery probe.
+How the `background_animation` layer of buttons, elbows, MSD and astrometrics cards is drawn: one `<canvas>` and one Canvas2D loop per card, preset effects stacked in config order, optional zoom layers, and a WebGL (three.js) version for many presets, drawn on one WebGL context shared by the page with the Canvas2D version as the fallback. On slow devices `AnimationPerformanceMonitor` makes the renderer skip frames until the frame rate is back; a paused or throttled page never counts as slow.
 
 Consult this when implementing a new background effect, configuring background animations on cards, or investigating performance degradation.
 

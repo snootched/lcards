@@ -92,8 +92,9 @@ Each entry's `EffectHandle` is the stable anime.js target for `target: backgroun
 4. _drawEffects(deltaTime): clear the canvas, then for each effect in array order
    (first = bottom): update(deltaTime, width, height), then draw(ctx, width, height),
    inside the effect's x/y/rotate/scale transform when one is set
-5. Hard frame budget: a pass over 500 ms (after 3 cold-start frames) stops the loop
-   and schedules a recovery probe
+5. Hard frame budget: a pass over 500 ms (after 3 cold-start frames) throttles the loop
+   to one drawn frame per second (doubling to one per 8 s); a pass under budget restores it.
+   deltaTime is clamped to 100 ms, so effects step normally after a freeze
 6. Under prefers-reduced-motion: keep this frame and schedule no more
 7. requestAnimationFrame(next frame)
 ```
@@ -426,39 +427,23 @@ Canvas uses **source-over compositing** by default, allowing layers to blend.
 ### How It Works
 
 1. Maintains a rolling 60-frame window of inter-frame deltas
-2. Once every 60 frames (about once a second at 60 fps) computes the average FPS over the window and, after the settle window, emits a `lcards:performance-check` window event (`fps`, `shouldReduceEffects`, `shouldDisable3D`). A restart of the loop begins a new window, so the time it was stopped never counts as a frame
-3. Each `Canvas2DRenderer` subscribes to this event and acts on the payload
-4. A 5-second settle window is applied on start/restart to discard startup jank
+2. Once every 60 frames (about once a second at 60 fps) computes the average FPS over the window and emits a `lcards:performance-check` window event (`fps`, `shouldReduceEffects`, `shouldDisable3D`). A restart of the loop begins a new window, so the time it was stopped never counts as a frame
+3. A frame gap over 250 ms (`_pauseGapMs`) is a **pause**, not a slow frame: the window is dropped and a new settle window starts. A kiosk app throttles a hidden dashboard to 1.5 fps without a `visibilitychange` (Kiosk Satellite screensavers), and that must never read as a slow device
+4. A 5-second settle window on start, restart and after a pause holds back **low** readings (startup and catch-up jank); a normal reading is reported at once, so a renderer degraded before a pause recovers within a second
+5. Each `Canvas2DRenderer` subscribes to this event and acts on the payload
 
 ### Thresholds
 
 | Threshold | Default | Behaviour |
 |-----------|---------|----------|
 | `reduceEffects` | 24 fps | `Canvas2DRenderer` skips every other render frame, halves draw work while keeping the RAF loop alive |
-| `disable3D` | 12 fps | `Canvas2DRenderer.stop()` is called after **3 consecutive** checks below this level (below 12 fps, 60 frames take over 5 s, so at least 15 s of low frame rate); recovery probe is scheduled automatically (see below) |
+| `disable3D` | 12 fps | `shouldDisable3D` after **3 consecutive** checks below this level. `Canvas2DRenderer` treats it like `shouldReduceEffects`: a background never stops for performance |
 
-Besides these thresholds, `Canvas2DRenderer` has its own **hard frame budget**: one update and draw pass over 500 ms (`hardFrameBudgetMs`) stops the loop at once and takes the same recovery path, except during the first 3 frames after `start()` (`coldStartGraceFrames`), which are only logged.
+The first normal reading (60 frames, under a second at 60 to 90 fps) takes the renderer back to full quality. There is no recovery timer: until 2026.12 a disable stopped the renderer and a probe restarted it after 5 to 30 minutes, which left kiosk backgrounds off long after every screensaver (tablet lab, K3).
+
+Besides these thresholds, `Canvas2DRenderer` has its own **hard frame budget**: one update and draw pass over 500 ms (`hardFrameBudgetMs`) throttles the loop at once (one drawn frame per second, doubling to one per 8 s while passes stay over budget); the first pass under budget restores the normal rate. The first 3 frames after `start()` (`coldStartGraceFrames`) are only logged.
 
 Note: these thresholds measure **device-level FPS** (the PM's own RAF loop), not the per-card capped output rate configured via `fps:`. A card capped at 30fps on a 60fps device will show 60fps in the PM.
-
-### Recovery Mechanism
-
-When `shouldDisable3D` triggers, the animation does not stop permanently. A recovery probe is scheduled automatically using exponential backoff:
-
-| Attempt | Delay before probe |
-|---------|--------------------|
-| 1st kill | 5 min |
-| 2nd kill | 10 min |
-| 3rd kill | 20 min |
-| 4th+ kill | 30 min (cap) |
-
-When the probe fires:
-- If the tab is hidden or the card is off-screen, the probe is deferred (without consuming the backoff slot) and rescheduled at the same delay.
-- Otherwise, `start()` is called; the PM's 5-second settle window resets so stale low-FPS readings are discarded, and the device gets a fresh evaluation.
-- If FPS recovers: the renderer runs normally and the backoff counter resets on the next `clear()` / card destruction.
-- If FPS is still too low: PM fires `shouldDisable3D` again → another stop + the next (longer) backoff delay.
-
-This means a device that temporarily spikes under load (e.g. a heavy page load on an Android tablet) will automatically resume animations 5 minutes later, while a device that is genuinely overloaded will progressively back off to a 30-minute retry cadence rather than hammering start/stop.
 
 ### Relationship to the per-card `fps:` cap
 
@@ -484,16 +469,10 @@ window.lcards.core.performanceMonitor.setThresholds({ reduceEffects: 50, disable
 // Number of active Canvas2DRenderer subscribers
 window.lcards.core.performanceMonitor._refCount
 
-// Check / inspect recovery state on a renderer instance
+// Degradation state on a renderer instance
 // (renderer = card._backgroundRenderer.renderer, the Canvas2DRenderer)
-renderer._disabledByPerformance  // true = currently stopped by PM, recovery pending
-renderer._recoveryAttempts        // how many times PM has killed this renderer
-renderer._recoveryTimer           // non-null = probe is scheduled
-
-// Force an immediate recovery restart (cancels any pending timer)
-if (renderer._recoveryTimer) { clearTimeout(renderer._recoveryTimer); renderer._recoveryTimer = null; }
-renderer._disabledByPerformance = false;
-renderer.start();
+renderer._shouldReduceEffects  // true = drawing every other frame (low FPS)
+renderer._budgetThrottleMs     // > 0 = frames over the hard budget, drawing once per N ms
 
 // Enable verbose animation logging to trace PM events
 window.lcards.setGlobalLogLevel('debug')

@@ -24,6 +24,8 @@ function fakeFrames(frameMs) {
         checks,
         /** frames queued right now: one per running loop */
         pending: () => queue.length,
+        /** @param {number} ms */
+        setFrameMs(ms) { frameMs = ms; },
         run(frames) {
             for (let i = 0; i < frames; i++) {
                 now += frameMs;
@@ -99,6 +101,50 @@ test('hide/show cycles keep one measurement loop and a true FPS', () => {
         assert.equal(clock.checks.at(-1).shouldReduceEffects, true);
         monitor.stop();
         assert.equal(clock.pending(), 0, 'stop cancels the queued frame');
+    } finally {
+        clock.restore();
+    }
+});
+
+// K4 (2026-11-29): a kiosk app throttles a hidden dashboard to 1.5 fps without a
+// visibilitychange. Read as a slow device, that switched backgrounds off for 5 to
+// 30 minutes. A gap over 250 ms is a pause now: the window starts over.
+test('K4: long frame gaps are a pause, not a slow device', () => {
+    const clock = fakeFrames(16);
+    try {
+        const monitor = new AnimationPerformanceMonitor();
+        monitor._settleMs = 0;
+        monitor.start();
+        clock.run(60);
+        const before = clock.checks.length;
+        // 3 minutes at 1.5 fps (667 ms gaps), like a kiosk screensaver
+        clock.setFrameMs(667);
+        clock.run(270);
+        assert.equal(clock.checks.length, before, 'no check while paused');
+        assert.equal(monitor.frames.length, 0, 'window dropped');
+        clock.setFrameMs(16);
+        clock.run(60);
+        assert.ok(clock.checks.length > before, 'checks resume');
+        assert.ok(clock.checks.every((c) => !c.shouldDisable3D && !c.shouldReduceEffects), 'never low');
+        monitor.stop();
+    } finally {
+        clock.restore();
+    }
+});
+
+test('K4: during the settle window a good reading is reported, a low one is held back', () => {
+    const clock = fakeFrames(100); // 10 fps
+    try {
+        const monitor = new AnimationPerformanceMonitor();
+        monitor._settleMs = 60_000;
+        monitor.start();
+        clock.run(120);
+        assert.equal(clock.checks.length, 0, 'low readings wait for the settle window');
+        clock.setFrameMs(16);
+        clock.run(60);
+        assert.equal(clock.checks.length, 1, 'a good reading goes out at once');
+        assert.equal(clock.checks[0].shouldReduceEffects, false);
+        monitor.stop();
     } finally {
         clock.restore();
     }
