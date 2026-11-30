@@ -440,6 +440,7 @@ doc/.vitepress/cache/
 
 # Local HA long-lived token for npm run test:ha (never commit)
 .ha-token
+.kiosk-satellite
 # Playwright output
 test-results/
 playwright-report/

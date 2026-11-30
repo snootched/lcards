@@ -75,6 +75,7 @@
     "test:browser:changed": "node scripts/test-browser-changed.mjs",
     "test:visual": "playwright test --project=visual",
     "test:ha": "playwright test -c playwright.ha.config.js",
+    "lab:tablet": "node tests/tablet/lab.mjs",
     "docs:check-anchors": "node scripts/check-doc-anchors.js",
     "docs:check-base": "node scripts/check-docs-base.js",
     "docs:llms-txt": "node scripts/generate-llms-txt.js",

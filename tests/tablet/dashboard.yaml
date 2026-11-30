@@ -1,0 +1,76 @@
+# LCARdS tablet lab dashboard (K3, reports/kiosk-tablet-plan.md).
+# Pushed to the dev Home Assistant as `lcards-tablet-lab` by tests/tablet/lab.mjs.
+# The `lab` view keeps one of each animation kind running at once, so the probe
+# (tests/tablet/probe.js) can count them side by side. The Borg intro, screen
+# effects and alert transitions are started by the driver through lcards.* actions.
+# `other` is a plain view for the navigate-away-and-back scenario.
+# Only lcards_test_* helpers (tests/ha/ha-client.mjs).
+title: LCARdS Tablet Lab
+views:
+  - title: Lab
+    path: lab
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:lcards-elbow
+            elbow:
+              type: frame
+              segment: { color: theme:colors.card.topColor }
+              frame: { bar_width: 4, bar_height: 4, outer_curve: 10 }
+            background_animation:
+              inset: auto
+              effects:
+                - { preset: warp-starfield, config: { count: 300 } }
+            text: { label: { content: CANVAS2D, show: true, color: var(--lcards-blue) } }
+            grid_options: { columns: 6, rows: 3 }
+          - type: custom:lcards-elbow
+            elbow:
+              type: frame
+              segment: { color: theme:colors.card.topColor }
+              frame: { bar_width: 4, bar_height: 4, outer_curve: 10 }
+            background_animation:
+              inset: auto
+              effects:
+                - preset: plasma
+            text: { label: { content: WEBGL, show: true, color: var(--lcards-blue) } }
+            grid_options: { columns: 6, rows: 3 }
+          - type: custom:lcards-button
+            preset: lozenge
+            text: { name: { content: ANIME, show: true } }
+            tap_action: { action: none }
+            animations: [ { trigger: on_load, preset: pulse, loop: true } ]
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_power
+            preset: picard-gauge-vertical
+            grid_options: { columns: 6, rows: 4 }
+          - type: custom:lcards-astrometrics-card
+            height: 300
+            camera: { views: { v: { target: [ 0, 0, 0 ], yaw: 0, tilt: 12, distance: 60 } } }
+            objects:
+              - { type: sphere, at: [ 0, 0, 0 ], radius: 12, image: builtin:earth_blue_marble, line_width: 0.5, spin: 20 }
+            grid_options: { columns: full }
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:lcards-alert-overlay
+            display: band
+            dismiss_mode: reset
+            band: { position: 70%, dash_radius: pill, grow: 1.6, phase: 180, speed: 0.75 }
+            conditions: { red_alert: { display: overlay } }
+  - title: Other
+    path: other
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:lcards-button
+            preset: lozenge
+            text: { name: { content: OTHER VIEW, show: true } }
+            tap_action: { action: navigate, navigation_path: /lcards-tablet-lab/lab }
+            grid_options: { columns: 6, rows: 1 }

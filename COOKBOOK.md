@@ -143,7 +143,7 @@ All in `.github/workflows/`.
 - Required files present.
 - Validate Build (`build:integration` and output checks), after the others pass.
 
-Not in CI (local only): `test:visual`, `test:ha`, `check:ha-impact`, `release:shots`.
+Not in CI (local only): `test:visual`, `test:ha`, `lab:tablet`, `check:ha-impact`, `release:shots`.
 
 ---
 
@@ -191,6 +191,7 @@ Not in CI (local only): `test:visual`, `test:ha`, `check:ha-impact`, `release:sh
 | `test:browser:changed` | Layer A, only what the files changed since `origin/dev` (committed, uncommitted, new) need: each card's own spec files and its `cards.spec.js` tests, plus the size budget. Shared code (`src/base`, `src/core`, `src/utils`, the button, the editor's shared components, the build config, the harness) and any file the map doesn't know run the full suite. The map is `scripts/lib/browser-test-select.js` (guarded by `tests/core/browser-test-select.test.js`). `-- --dry-run` shows the pick, `-- --base <ref>` compares with another ref, `-- --all` runs everything; other arguments go to Playwright (`--workers=2`, `--reporter=dot`). |
 | `test:visual` | Layer B: screenshot baselines (local; `-- --update-snapshots` after an intended change). |
 | `test:ha` | Layer C: smoke tests on the dev HA (local; `.ha-token`). |
+| `lab:tablet` | Tablet lab (local, by hand): pushes the `lcards-tablet-lab` dashboard (`tests/tablet/dashboard.yaml`), injects `tests/tablet/probe.js` and runs the scenarios in `tests/tablet/scenarios.mjs` (screensaver, screen off, Borg under a screensaver, context loss, ...), counting frames per animation kind. `-- --host ks` (Kiosk Satellite remote API, `.kiosk-satellite`), `chrome` (Chrome on the tablet over `adb forward tcp:9222 localabstract:chrome_devtools_remote`) or `local` (Chromium here); `--only a,b`, `--manual` (power button, rotation), `--list`, `--only long-run --hours N`. Results in `tmp/tablet-lab/<date>/`; findings in `reports/kiosk/lab-results.md`. |
 | `test:docs` | Live demos, galleries, playgrounds and labs on the built docs site (after `docs:build`). With `CI` set it skips the `@gpu` tests (the astrometrics pages after the first and the astrometrics demo view: CI has no GPU and draws WebGL on the CPU); run them all locally before a push. The tests ask the preview server for uncompressed files (`vitepress preview` brotli-compresses each response at full quality, about 4 s for the main chunk). |
 
 **Docs**
@@ -251,6 +252,7 @@ Not in CI (local only): `test:visual`, `test:ha`, `check:ha-impact`, `release:sh
 | A: browser components | `npm run test:browser` (local: `test:browser:changed`) | CI + local | `npm run build` |
 | B: visual baselines | `npm run test:visual` | local | `npm run build` |
 | C: real HA | `npm run test:ha` | local | `npm run build`, dev HA at `localhost:8123`, `.ha-token` |
+| Tablet lab | `npm run lab:tablet` | local, with the lab tablet | dev HA, `.ha-token`, `.kiosk-satellite` for Kiosk Satellite |
 | Docs site | `npm run test:docs` | CI (without `@gpu` tests) + local (all) | `npm run docs:build` |
 
 **Editor and studio round trips** (`tests/browser/editor-roundtrip.spec.js`, `studio-roundtrip.spec.js`, helpers in `support-roundtrip.js`; about 9 minutes in all. `test:browser:changed` runs a card's own fixtures here when that card's files change, and all of them when shared code changes): every fixture opens in its card editor (and, for chart, data grid, MSD, layout and a spread of astrometrics fixtures, its studio), every tab and section is visited, and each control is set to the value it shows. No key of the config may vanish or change, and a studio's Save must return it intact. Dropdowns and booleans are skipped (Home Assistant's never fire for their current value); a few equivalent forms are allowed by name in each spec. A failure names the tab and control. Add a fixture to cover a new option.
