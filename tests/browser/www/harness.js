@@ -72,6 +72,28 @@ for (const type of ['hass-more-info', 'show-dialog', 'location-changed', 'hass-a
 }
 
 window.__setState = (entityId, value) => { env.setState(entityId, value); };
+/**
+ * A 2D context holding what a card canvas shows, for reading pixels: three.js
+ * frames reach the screen on `bitmaprenderer` canvases (no 2D context), and a
+ * background shows a lone scene on its direct layer beside the hidden 2D canvas
+ * (Canvas2DRenderer._drawDirect, K4). The layer's CSS opacity is applied.
+ * @param {HTMLCanvasElement} canvas
+ * @returns {CanvasRenderingContext2D}
+ */
+window.__canvas2d = (canvas) => {
+    let src = canvas;
+    const next = /** @type {HTMLCanvasElement | null} */ (canvas.nextElementSibling);
+    if (canvas.style.display === 'none' && next?.dataset?.lcardsDirect !== undefined) src = next;
+    const own = src === canvas && src.getContext('2d');
+    if (own) return own;
+    const copy = document.createElement('canvas');
+    copy.width = src.width;
+    copy.height = src.height;
+    const ctx = /** @type {CanvasRenderingContext2D} */ (copy.getContext('2d', { willReadFrequently: true }));
+    if (src !== canvas) ctx.globalAlpha = Number(src.style.opacity || 1);
+    ctx.drawImage(src, 0, 0);
+    return ctx;
+};
 window.__setRegistries = (next) => { env.setRegistries(next); };
 
 /** Give the live card a new config, deep-frozen like HA does (editor changes, refreshes). */

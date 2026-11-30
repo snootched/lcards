@@ -32,7 +32,7 @@ const entries = (page) => page.evaluate(() => {
 /** Pixels on the background canvas that are not fully transparent */
 const litPixels = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let lit = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
     return lit;
@@ -64,7 +64,7 @@ test('warp-starfield camera_yaw: the stars stream from a point to the left when 
         bg.getHandles(0)[0].setProp('camera_yaw', y);
         bg.renderer._drawEffects(0);
         const c = bg.canvas;
-        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const d = window.__canvas2d(c).getImageData(0, 0, c.width, c.height).data;
         let sx = 0, n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { sx += ((i - 3) / 4) % c.width; n++; }
         return n ? sx / n / c.width : 0.5;
@@ -183,7 +183,7 @@ test('a context lost three times in two minutes stays on the Canvas2D fallback',
 /** RGBA bytes of the background canvas */
 const canvasBytes = (page) => page.evaluate(() => {
     const c = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
-    return Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+    return Array.from(window.__canvas2d(c).getImageData(0, 0, c.width, c.height).data);
 });
 
 /** Grid floor view, mean alpha of the band under the horizon: 0.42 without the crowd fade, 0.19 with it (2026-10-24) */
@@ -271,7 +271,7 @@ test('grid floor view: lines fade out where they crowd, so the horizon band is n
     /** Mean alpha per row */
     const rows = await page.evaluate(() => {
         const c = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
-        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const d = window.__canvas2d(c).getImageData(0, 0, c.width, c.height).data;
         const sums = [];
         for (let y = 0; y < c.height; y++) {
             let sum = 0;
@@ -457,7 +457,7 @@ test.describe('reduced motion', () => {
 /** Alpha of every pixel of the background canvas, with its size */
 const alphaMap = (page) => page.evaluate(() => {
     const c = /** @type {any} */ (document.querySelector('#mount > *'))._backgroundRenderer.canvas;
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const d = window.__canvas2d(c).getImageData(0, 0, c.width, c.height).data;
     const a = [];
     for (let i = 3; i < d.length; i += 4) a.push(d[i]);
     return { w: c.width, h: c.height, a };

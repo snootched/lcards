@@ -27,7 +27,7 @@ const probe = (page) => page.evaluate(() => {
 
 const litPixels = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let lit = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
     return lit;

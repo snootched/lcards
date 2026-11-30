@@ -169,7 +169,7 @@ sequenceDiagram
         RT->>RT: frame(now): clock, live values, fades, looks, motion, camera, layout
         RT->>GL: render(scene, camera, W, H, drawPasses)
         GL-->>RT: bitmap
-        RT->>RT: drawImage into the card canvas, update labels and cards
+        RT->>RT: hand the frame to the card canvas (present), update labels and cards
     end
     HA->>Card: hass
     Card->>RT: setHass, updatePoints, setLive, setClock, patch, setLabelValues
@@ -244,7 +244,7 @@ flowchart TD
     J --> K["followFrame(): change frame if needed<br/>world.layout(): placements, objects on points, facing, light<br/>stepFollow(), rig.apply()"]
     K --> L["magnifyModels(), warp streaks, line dashes,<br/>lod(), fader.begin()"]
     L --> M["sharedRender(): prerender hooks, drawPasses() per depth slice"]
-    M --> N["drawImage into the card canvas"]
+    M --> N["present: crop and hand to the card canvas"]
     N --> O["captureDepth(), updateLabels(), outline editor"]
     O --> Q{"moving, flying, fading or labels fading?"}
     Q -- yes --> A
@@ -446,7 +446,7 @@ User options: [Live Data](../cards/astrometrics/data.md).
 
 ## Rendering details
 
-- **One shared WebGL context.** Browsers keep about 16 live contexts per page, so every astrometrics card and every three.js background renders through one offscreen renderer in `three-runtime.js` (`acquire`, `release`, `render`). `render()` grows the shared canvas as needed, draws into its bottom-left `w x h`, and returns an `ImageBitmap` (`transferToImageBitmap`, the default where `OffscreenCanvas` exists) or the canvas itself (`blit` mode); the runtime copies it into the card's own 2D canvas. A context loss fails every user (`onContextLost`) and starts the retry in `webgl-support.js` (1, 3, 10 s); when a new context works, `lcards:webgl-restored` fires and the card rebuilds its scene (`_onSceneFail()`, `_awaitWebGLRestore()`). `window.lcards.debug.webgl.stats()` reports users, contexts created and the canvas size.
+- **One shared WebGL context.** Browsers keep about 16 live contexts per page, so every astrometrics card and every three.js background renders through one offscreen renderer in `three-runtime.js` (`acquire`, `release`, `render`). `render()` grows the shared canvas as needed, draws into its bottom-left `w x h`, and returns an `ImageBitmap` (`transferToImageBitmap`, the default where `OffscreenCanvas` exists) or the canvas itself (`blit` mode); in bitmap mode the card's canvas is a `bitmaprenderer` one and `present()` crops the card's frame on the GPU and hands it over (no 2D copy: 2D canvases made after a Kiosk Satellite overlay page copy GPU frames slowly, tablet lab K3 bug 4); in `blit` mode the runtime copies it into the card's own 2D canvas. A context loss fails every user (`onContextLost`) and starts the retry in `webgl-support.js` (1, 3, 10 s); when a new context works, `lcards:webgl-restored` fires and the card rebuilds its scene (`_onSceneFail()`, `_awaitWebGLRestore()`). `window.lcards.debug.webgl.stats()` reports users, contexts created and the canvas size.
 - **On demand.** See [The frame loop](#the-frame-loop): an idle scene draws nothing, and `tests/browser/astrometrics.spec.js` checks that a static scene stops drawing. The device pixel ratio is capped at 2. `resize()` uses the layout size (`clientWidth`), not the bounding box, so a dialog opening from a CSS scale (the Studio's) does not leave a small, stretched canvas.
 - **Depth slices.** A true-scale view (a station a few km away, a planet 40,000 km behind, the Sun 150 million km further) exceeds one depth buffer. `depthSlices()` splits the view into slices of at most `SLICE_RATIO` (2e4) near to far from each object's distance range; `drawPasses()` draws them far to near, clearing depth between. The star shell draws first in its own pass once objects reach past it (`starsBehind`).
 - **Precision.** Fat lines keep 64-bit positions and draw relative to an anchor near the camera (`lines.js`), and frames keep a system's contents in its own units, so a route ending at Sol in a galaxy in light years does not jump when seen from inside the Sol system.

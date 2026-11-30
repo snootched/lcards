@@ -42,7 +42,7 @@ const pointOnPage = (page, id) => page.evaluate((pid) => {
 /** Pixels on the scene canvas that are not fully transparent */
 const litPixels = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let lit = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
     return lit;
@@ -51,7 +51,7 @@ const litPixels = (page) => page.evaluate(() => {
 /** Sum of the canvas's red channel (changes when the palette changes) */
 const redSum = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let r = 0;
     for (let i = 0; i < data.length; i += 4) r += data[i];
     return r;
@@ -722,7 +722,7 @@ test('nebula render: volume: the gas draws from outside and from inside', async 
     /** Bright blue pixels (the gas; the grid and the planet are orange) */
     const gas = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 40 && data[i + 2] > data[i] + 15) n++;
         return n / (data.length / 4);
@@ -741,7 +741,7 @@ test('nebula render: volume: a solid in front of the gas hides it (the solid dep
     const probe = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const mid = [0, 0, 0];
         let n = 0;
         for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
@@ -775,7 +775,7 @@ test('NB1 nebula shapes: each shape and the dusty band draw their gas (no shader
     const lit = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const share = (/** @type {number} */ x0, /** @type {number} */ x1, /** @type {number} */ y0, /** @type {number} */ y1) => {
             let n = 0, all = 0;
             for (let y = Math.round(y0 * height); y < y1 * height; y++) for (let x = Math.round(x0 * width); x < x1 * width; x++) {
@@ -799,7 +799,7 @@ test('NB2c Badlands: both presets draw their layers and columns (no shader error
     const lit = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const share = (/** @type {number} */ x0, /** @type {number} */ x1) => {
             let n = 0, all = 0;
             for (let y = Math.round(0.2 * height); y < 0.8 * height; y++) for (let x = Math.round(x0 * width); x < x1 * width; x++) {
@@ -829,7 +829,7 @@ test('NB3 Nexus: the wake trails up from the ribbon, discharges crawl off it, th
     const lit = (/** @type {number} */ y0, /** @type {number} */ y1) => page.evaluate(([a, b]) => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let n = 0, all = 0;
         for (let y = Math.round(a * height); y < b * height; y++) for (let x = Math.round(0.2 * width); x < 0.8 * width; x++) {
             const i = (y * width + x) * 4;
@@ -861,13 +861,12 @@ test('NB2c lightning: strikes flash and light the gas round them', async ({ page
     const seen = await page.evaluate(() => new Promise((resolve) => {
         const card = /** @type {any} */ (document.querySelector('#mount > *'));
         const canvas = card.renderRoot.querySelector('.astro-scene canvas');
-        const ctx = canvas.getContext('2d');
         const on = /** @type {number[]} */ ([]);
         const off = /** @type {number[]} */ ([]);
         const end = performance.now() + 3000;
         const frame = () => {
             const bolt = card._scene.debug().world.list.find((/** @type {any} */ b) => b.id === 'bolts');
-            const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const { data } = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
             let sum = 0;
             for (let i = 0; i < data.length; i += 16) sum += data[i] + data[i + 1] + data[i + 2];
             const mean = sum / (data.length / 16);
@@ -892,7 +891,7 @@ test('NB1 nebula dust: a dark lane hides the gas behind it', async ({ page }) =>
     const mid = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let sum = 0, n = 0;
         for (let y = Math.round(height * 0.48); y < height * 0.52; y++) for (let x = Math.round(width * 0.35); x < width * 0.65; x++) {
             const i = (y * width + x) * 4;
@@ -952,7 +951,7 @@ const discLit = (page, id, radius) => page.evaluate(([oid, r]) => {
     const [cx, cy] = toPx(c.clone().project(s.rig.camera));
     const [ex] = toPx(c.clone().add(new V(r, 0, 0)).project(s.rig.camera));
     const rp = Math.abs(ex - cx) * 0.8;
-    const d = canvas.getContext('2d').getImageData(Math.round(cx - rp), Math.round(cy - rp), Math.round(2 * rp), Math.round(2 * rp));
+    const d = window.__canvas2d(canvas).getImageData(Math.round(cx - rp), Math.round(cy - rp), Math.round(2 * rp), Math.round(2 * rp));
     let lit = 0, all = 0;
     for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) {
         if ((x - d.width / 2) ** 2 + (y - d.height / 2) ** 2 > rp * rp) continue;
@@ -1038,7 +1037,7 @@ test('E8 cube: the Borg cube draws green machinery and hides the label behind it
     expect(cube).toEqual({ type: 'cube', occluder: 'depth', material: 'lcards-borg-cube' });
     const green = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 1] > 40 && data[i + 1] > data[i] + 8) n++;
         return n;
@@ -1778,7 +1777,7 @@ test('NB2b colours from entities: a state map (state, active / inactive, above:N
     // orange pixels on the canvas: the deck's lines, drawn in the colour
     const orange = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i + 1] > 90 && data[i + 1] < 190 && data[i + 2] < 90) n++;
         return n;
@@ -1878,7 +1877,7 @@ test('AC1 asteroid: one rock, the half toward its light bright, the far half dar
     const halves = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let left = 0, right = 0;
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
@@ -1927,7 +1926,7 @@ test('AC1 comet: the tails light the side away from the star; tail_length eases 
     const halves = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let left = 0, right = 0;
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
@@ -2055,7 +2054,7 @@ test('look parts: a mapped sphere is lines over a plain body in the diagram look
     /** pixels that read as the map (red-brown) and as the lines (green) */
     const parts = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let map = 0, lines = 0;
         for (let i = 0; i < data.length; i += 4) {
             const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
@@ -2226,7 +2225,7 @@ test('depth dust fills the view round the camera wherever it is, and looks the s
     const outer = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width: w, height: h } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, w, h).data;
         let lit = 0;
         let hash = 0;
         for (let y = 0; y < h; y++) {
@@ -2344,7 +2343,7 @@ test('W1 wormhole pieces: the swirl turns, tube lines are shaded, a path at a po
     const lit = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(Math.floor(width * 0.3), Math.floor(height * 0.3), Math.floor(width * 0.4), Math.floor(height * 0.4)).data;
+        const data = window.__canvas2d(canvas).getImageData(Math.floor(width * 0.3), Math.floor(height * 0.3), Math.floor(width * 0.4), Math.floor(height * 0.4)).data;
         let sum = 0;
         for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
         return sum / (data.length / 4);
@@ -2361,7 +2360,7 @@ test('CE1 crystalline: the spine lights the middle column, branches reach both s
     const bands = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const out = [0, 0, 0, 0, 0];
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;

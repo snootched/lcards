@@ -131,6 +131,51 @@ export function render(scene, camera, w, h, draw) {
 }
 
 /**
+ * Whether cards can show renders without a 2D copy: in bitmap mode a card's
+ * frame is cropped from the shared canvas on the GPU (createImageBitmap) and
+ * handed to a `bitmaprenderer` canvas. The 2D copy (drawImage into the card's
+ * 2D canvas) fell to 20 fps on a Kiosk Satellite tablet once a view was made
+ * again after an overlay page: 2D canvases made then lose the fast path, while
+ * the crop and hand-off kept 85 fps (tablet lab K3 bug 4, 2026-11-29).
+ * @returns {boolean}
+ */
+export function directSupported() {
+  return mode === 'bitmap' && typeof createImageBitmap === 'function' && typeof ImageBitmapRenderingContext !== 'undefined';
+}
+
+/** Per target: the newest frame started and the newest shown */
+/** @type {WeakMap<ImageBitmapRenderingContext, { started: number, shown: number }>} */
+const presented = new WeakMap();
+
+/**
+ * Show a render() result on a `bitmaprenderer` canvas of size `w x h`. The
+ * crop resolves a task later; a frame that resolves after a newer one was
+ * shown is dropped. Calls `out.done` once the shared bitmap is no longer needed.
+ * @param {ImageBitmapRenderingContext} target
+ * @param {{ source: CanvasImageSource, sy: number, done?: () => void }} out
+ * @param {number} w
+ * @param {number} h
+ */
+export function present(target, out, w, h) {
+  const state = presented.get(target) ?? { started: 0, shown: 0 };
+  presented.set(target, state);
+  const seq = ++state.started;
+  const source = /** @type {ImageBitmap} */ (out.source);
+  // The whole shared canvas is this frame: hand it over as it is
+  if (out.sy === 0 && source.width === w && source.height === h) {
+    state.shown = seq;
+    target.transferFromImageBitmap(source);
+    return;
+  }
+  createImageBitmap(source, 0, out.sy, w, h).then((frame) => {
+    out.done?.();
+    if (seq < state.shown) { frame.close(); return; }
+    state.shown = seq;
+    target.transferFromImageBitmap(frame);
+  }, () => out.done?.());
+}
+
+/**
  * Benchmark only: switch how renders reach the cards (takes effect for
  * scenes built after the shared context is next created).
  * @param {'bitmap' | 'blit'} next
