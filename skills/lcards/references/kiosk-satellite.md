@@ -17,7 +17,14 @@ Use this file when a user shows LCARdS dashboards on a wall tablet in Kiosk Sate
 - **The Dim screensaver and the Home Assistant Dashboard screensaver keep the page drawing** at full rate, animations included. On a slow tablet, suggest an opaque screensaver over Dim.
 - **The page has no keyboard focus until someone touches the screen.** That's normal here and not a fault.
 
-If an LCARdS animation or screen effect stays stopped after the screensaver or an overlay is dismissed, treat it as an LCARdS bug: collect the diagnostics below and help the user file an issue.
+**From LCARdS 2026.12, everything comes back at full speed within about two seconds** of the dashboard returning: backgrounds, astrometrics, anime.js loops, the Borg intro, and views opened again after an overlay page. Older versions could leave canvas backgrounds off for 5 to 30 minutes after a screensaver, show "3D view unavailable" after a graphics reset, draw no Borg intro on some tablets, or run at about 20 fps after an overlay page until a reload; the fix for all of these is updating LCARdS.
+
+If an LCARdS animation or screen effect stays stopped after the screensaver or an overlay is dismissed on 2026.12 or later, treat it as an LCARdS bug: collect the diagnostics below and help the user file an issue.
+
+## Android's animation settings
+
+- **Android's "Remove animations" (Settings > Accessibility; "Reduce animations" on Samsung) doesn't reach the dashboard.** The WebView never reports it as `prefers-reduced-motion`, in Kiosk Satellite or in Chrome (checked on a Galaxy Tab A9+, WebView 158), so LCARdS keeps animating.
+- **To calm a dashboard on a tablet,** change its config instead: fewer animated backgrounds, `fps:` caps on backgrounds, no looping `animations:`.
 
 ## Settings that matter for LCARdS
 
@@ -26,7 +33,7 @@ If an LCARdS animation or screen effect stays stopped after the screensaver or a
 | Pause dashboard during screensaver | on | saves most of the GPU and battery while the screensaver shows |
 | Screensaver | Black, Clock or photos on slow tablets | Dim keeps every animation running |
 | Keep connected in the background | on (default) | avoids reconnecting to Home Assistant after the screen turns off |
-| Filter dashboard updates | off while a card doesn't update | it can hide entities that LCARdS reads through templates or data sources |
+| Filter dashboard updates | on (default) | sends the tablet only the updates for entities on the view. From LCARdS 2026.12 LCARdS reads entities by id, so the filter learns every entity it uses. Earlier versions switched the filter off for any view with an LCARdS card. A `[[[ ]]]` template that loops over `states` still switches it off: the Web Console then shows "Dashboard filtering disabled" with the reason |
 | Legacy WebView renderer, Legacy renderer | off | only for old GPUs that crash at start; they cost frames |
 
 ## Collecting diagnostics
@@ -39,6 +46,8 @@ If an LCARdS animation or screen effect stays stopped after the screensaver or a
 - **Things worth asking the user to run when an effect or animation stops:**
   - `JSON.stringify(await kioskSatellite.getKioskState())`: whether a screensaver or overlay is up and whether the screen is on;
   - `window.__ksVisibilityMasked`: whether the dashboard is paused;
-  - `navigator.userAgent`: the WebView version.
+  - `navigator.userAgent`: the WebView version;
+  - for a Borg intro that draws nothing or freezes (LCARdS 2026.12 or later): `await window.lcards.debug.borg.report()`, the last five intros with a one-line verdict each (`OK`, `DRAWING ON TIMERS`, `NO WORKER FRAMES`, ...), the GPU and the WebView;
+  - for a slow dashboard: `JSON.stringify(await window.lcards.debug.webgl.stats())` (the shared 3D context) and `JSON.stringify(window.lcards.debug.webgl.frameStats())` (time per background frame).
 - **For an issue report,** ask for the App logs and Web Console logs, the tablet model, the Android System WebView version and the Kiosk Satellite version.
 - **Chrome on the same tablet** has DevTools and runs the same browser engine, so it's useful to check whether a problem is in LCARdS at all. It doesn't pause for screensavers, so it won't reproduce problems that only happen around them.

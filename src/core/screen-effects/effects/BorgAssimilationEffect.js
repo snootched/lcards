@@ -31,6 +31,50 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/reduced-motion.js';
 
 /**
+ * The last intro runs, for window.lcards.debug.borg.report(): what was
+ * launched, what the worker said, and frames drawn on the worker's rAF, on its
+ * timers and on the page, once a second (K4: replaces the pasted
+ * reports/kiosk/borg-diag.js).
+ * @type {any[]}
+ */
+const runs = [];
+
+/** One line per run: what the numbers mean */
+function runVerdict(/** @type {any} */ run) {
+    const last = run.samples[run.samples.length - 1];
+    if (run.errors.length) return `WORKER ERROR: ${run.errors[0]}`;
+    if (!last) return 'WORKER SILENT: no report from the worker';
+    const frames = last.raf + last.timer;
+    if (frames === 0) return last.page > 10 ? `NO WORKER FRAMES: the page drew ${last.page} frames, the worker none` : `PAGE NOT PAINTING (${last.page} page frames)`;
+    if (last.timer > 0 && last.raf === 0) return `DRAWING ON TIMERS: the worker's rAF never fired, ${last.timer} timer frames`;
+    return `OK: ${frames} worker frames in ${Math.round(last.t / 1000)} s (${last.raf} rAF, ${last.timer} timer), page ${last.page}`;
+}
+
+/**
+ * The Borg intro report (window.lcards.debug.borg.report()): environment and
+ * the last runs, as JSON text to paste into an issue.
+ * @returns {string}
+ */
+export function borgReport() {
+    let gpu = null;
+    try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+        gpu = gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL2';
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (e) { gpu = `error: ${e}`; }
+    const env = {
+        lcards: /** @type {any} */ (window).lcards?.version ?? null,
+        ua: navigator.userAgent,
+        gpu,
+        offscreenCanvas: typeof OffscreenCanvas !== 'undefined',
+        reducedMotion: prefersReducedMotion(),
+        kiosk: /** @type {any} */ (window).kioskSatellite ? { masked: !!(/** @type {any} */ (window).__ksVisibilityMasked) } : null,
+    };
+    return JSON.stringify({ env, runs: runs.map((run) => ({ verdict: runVerdict(run), ...run })) }, null, 1);
+}
+
+/**
  * A resolved colour as 0-1 floats for the shaders.
  * @param {unknown} value
  * @param {number[]} fallback
@@ -148,6 +192,24 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         );
         const worker = new Worker(blobUrl);
         current = { worker, blobUrl, canvas: ownCanvas };
+        // the report's record of this run (debug.borg.report())
+        const run = {
+            at: new Date().toISOString(), renderer: kind, size: `${W}x${H}`, visibility: document.visibilityState,
+            kioskMasked: !!(/** @type {any} */ (window).__ksVisibilityMasked), readyMs: /** @type {number|null} */ (null),
+            fallback: /** @type {string|null} */ (null), errors: /** @type {string[]} */ ([]), samples: /** @type {any[]} */ ([]),
+        };
+        runs.push(run);
+        if (runs.length > 5) runs.shift();
+        const runT0 = performance.now();
+        let pageFrames = 0;
+        const countPage = () => { pageFrames++; if (current?.worker === worker && run.samples.length < 30) requestAnimationFrame(countPage); };
+        requestAnimationFrame(countPage);
+        const onDiag = (/** @type {any} */ msg) => {
+            if (msg?.type !== 'diag' || run.samples.length >= 30) return;
+            run.samples.push({ t: msg.t, raf: msg.raf, timer: msg.timer, page: pageFrames });
+        };
+        worker.addEventListener('message', (e) => onDiag(e.data));
+        worker.addEventListener('error', (e) => { run.errors.push(String(e.message || e)); });
 
         // Transfer our sibling canvas to the worker thread.
         const offscreen = ownCanvas.transferControlToOffscreen();
@@ -162,6 +224,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         worker.onmessage = (e) => {
             const msg = e.data ?? {};
             if (msg.type === 'fallback') {
+                run.fallback = String(msg.reason);
                 lcardsLog.info(`[BorgAssimilationEffect] WebGL intro unavailable (${msg.reason}): playing the classic intro`);
                 if (stopped || current?.worker !== worker) return;
                 dispose(current);
@@ -171,6 +234,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
                 lcardsLog.debug(`[BorgAssimilationEffect] WebGL intro: ${msg.fps} fps`);
             } else if (msg.type === 'ready') {
                 ownCanvas.dataset.lcardsReady = 'true';
+                run.readyMs = Math.round(performance.now() - runT0);
             }
         };
         worker.postMessage({

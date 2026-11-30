@@ -93,3 +93,22 @@ test('classic intro draws with colours that do not resolve', async ({ page }) =>
     expect(r.drawn, 'something is drawn').toBe(true);
     expect(r.moves, 'frames differ').toBe(true);
 });
+
+// K4: debug.borg.report() says what the worker did, so a report from a user's
+// tablet needs no pasted script (reports/kiosk/borg-diag.js)
+test('debug.borg.report() tells timer frames from rAF frames', async ({ page }) => {
+    await drawsWithoutWorkerRaf(page, {});
+    const stalled = JSON.parse(await page.evaluate(() => window.lcards.debug.borg.report()));
+    expect(stalled.env.gpu).toBeTruthy();
+    expect(stalled.runs.at(-1).verdict).toMatch(/^DRAWING ON TIMERS/);
+    expect(stalled.runs.at(-1).samples.length).toBeGreaterThan(1);
+});
+
+test('debug.borg.report() reads OK for a normal intro', async ({ page }) => {
+    await drawsWithWorkerRaf(page, {});
+    const report = JSON.parse(await page.evaluate(() => window.lcards.debug.borg.report()));
+    const run = report.runs.at(-1);
+    expect(run.verdict).toMatch(/^OK/);
+    expect(run.renderer).toBe('webgl');
+    expect(run.readyMs).not.toBeNull();
+});

@@ -290,6 +290,11 @@ async function initializeCustomCard() {
         }
     };
 
+    // Borg intro: the last runs (frames on the worker's rAF, its timers and the page), to paste into an issue
+    window.lcards.debug.borg = {
+        report: async () => (await import('./core/screen-effects/effects/BorgAssimilationEffect.js')).borgReport(),
+    };
+
     // === PERFORMANCE MONITOR DEBUG SHORTCUT ===
     window.lcards.debug.perf = {
       fps() {
