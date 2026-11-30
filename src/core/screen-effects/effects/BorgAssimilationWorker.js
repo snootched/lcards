@@ -196,36 +196,48 @@ let _requestDraw = null;
 // ─── Frame scheduling ─────────────────────────────────────────────────────────
 // A worker's requestAnimationFrame can stall while the page itself still draws
 // (Android WebView kiosks under screensavers and overlays; tablet lab K3 bug 3:
-// "NO WORKER FRAMES"). Every frame is also covered by a timer: when rAF has not
-// fired within 250 ms the timer draws it, and the loop runs on ~30 fps timers
-// until rAF fires again.
+// "NO WORKER FRAMES": its one rAF never fired). Until this worker's rAF has
+// fired once, a timer draws a frame whenever rAF has not come for 250 ms, and
+// the loop runs on ~20 fps timers while it stays silent. Once rAF has fired it
+// is trusted and the timers stop: on the tablet, timer frames beside a slow but
+// working rAF (a busy GPU right after a screensaver) starved the whole page.
 
-let _rafStalled = false;
+let _rafWorks = false;
+let _lastRafAt = performance.now();
+let _pendingRaf = null;
+let _pendingCb = null;
 let _frameTimer = null;
 
-function _requestFrame(cb) {
-    let fired = false;
-    const id = requestAnimationFrame((t) => {
-        if (fired) return;
-        fired = true;
-        if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
-        _rafStalled = false;
-        cb(t);
-    });
-    if (_frameTimer !== null) clearTimeout(_frameTimer);
-    _frameTimer = setTimeout(() => {
-        _frameTimer = null;
-        if (fired) return;
-        fired = true;
-        _rafStalled = true;
-        cancelAnimationFrame(id);
-        cb(performance.now());
-    }, _rafStalled ? 33 : 250);
-    return id;
+function _onRaf(t) {
+    _pendingRaf = null;
+    _rafWorks = true;
+    _lastRafAt = performance.now();
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) cb(t);
 }
 
-function _cancelFrame(id) {
-    if (id !== null) cancelAnimationFrame(id);
+function _onFrameTimer() {
+    _frameTimer = null;
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) cb(performance.now());
+}
+
+function _requestFrame(cb) {
+    _pendingCb = cb;
+    if (_pendingRaf === null) _pendingRaf = requestAnimationFrame(_onRaf);
+    if (!_rafWorks && _frameTimer === null) {
+        const stalled = performance.now() - _lastRafAt >= 250;
+        _frameTimer = setTimeout(_onFrameTimer, stalled ? 50 : 250);
+    }
+    return 1;
+}
+
+function _cancelFrame(_id) {
+    _pendingCb = null;
+    if (_pendingRaf !== null) { cancelAnimationFrame(_pendingRaf); _pendingRaf = null; }
     if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
 }
 
