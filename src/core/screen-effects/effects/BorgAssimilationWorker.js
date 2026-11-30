@@ -193,6 +193,42 @@ let _reduced = false;
 /** Schedule one draw of the running effect (set by _runEffect). @type {(() => void)|null} */
 let _requestDraw = null;
 
+// ─── Frame scheduling ─────────────────────────────────────────────────────────
+// A worker's requestAnimationFrame can stall while the page itself still draws
+// (Android WebView kiosks under screensavers and overlays; tablet lab K3 bug 3:
+// "NO WORKER FRAMES"). Every frame is also covered by a timer: when rAF has not
+// fired within 250 ms the timer draws it, and the loop runs on ~30 fps timers
+// until rAF fires again.
+
+let _rafStalled = false;
+let _frameTimer = null;
+
+function _requestFrame(cb) {
+    let fired = false;
+    const id = requestAnimationFrame((t) => {
+        if (fired) return;
+        fired = true;
+        if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+        _rafStalled = false;
+        cb(t);
+    });
+    if (_frameTimer !== null) clearTimeout(_frameTimer);
+    _frameTimer = setTimeout(() => {
+        _frameTimer = null;
+        if (fired) return;
+        fired = true;
+        _rafStalled = true;
+        cancelAnimationFrame(id);
+        cb(performance.now());
+    }, _rafStalled ? 33 : 250);
+    return id;
+}
+
+function _cancelFrame(id) {
+    if (id !== null) cancelAnimationFrame(id);
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+}
+
 // ─── Effect runner ────────────────────────────────────────────────────────────
 
 function _runEffect(canvas, params) {
@@ -393,7 +429,7 @@ function _runEffect(canvas, params) {
                 ctx.fillStyle = g;
                 ctx.fillRect(0, y - 8, W, 28);
             });
-            _rafId = requestAnimationFrame(draw);
+            _rafId = _requestFrame(draw);
             return;
         }
 
@@ -547,14 +583,14 @@ function _runEffect(canvas, params) {
             });
         }
 
-        _rafId = _reduced ? null : requestAnimationFrame(draw);
+        _rafId = _reduced ? null : _requestFrame(draw);
     }
 
     _requestDraw = () => {
-        if (_rafId !== null) cancelAnimationFrame(_rafId);
-        _rafId = requestAnimationFrame(draw);
+        if (_rafId !== null) _cancelFrame(_rafId);
+        _rafId = _requestFrame(draw);
     };
-    _rafId = requestAnimationFrame(draw);
+    _rafId = _requestFrame(draw);
 }
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -589,7 +625,7 @@ self.onmessage = (e) => {
     if (type === 'stop') {
         _running = false;
         if (_rafId !== null) {
-            cancelAnimationFrame(_rafId);
+            _cancelFrame(_rafId);
             _rafId = null;
         }
         // Clear the last rendered frame before the worker is terminated.

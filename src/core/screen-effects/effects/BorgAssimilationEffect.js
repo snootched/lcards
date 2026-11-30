@@ -42,6 +42,19 @@ function colorFloats(value, fallback) {
 }
 
 /**
+ * A resolved colour as `rgb(r, g, b)` for the classic worker, whose gradient
+ * stops throw on anything but hex and rgb(): an unresolved `var(--lcars-martian)`
+ * (no HA-LCARS theme) froze the intro on its first frame.
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string}
+ */
+function colorRgb(value, fallback) {
+    const c = parseColor(typeof value === 'string' ? value : '');
+    return c ? `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})` : fallback;
+}
+
+/**
  * Borg assimilation intro animation for a `<canvas>` slot element.
  *
  * @param {HTMLCanvasElement} canvas - The managed canvas slot element (not transferred).
@@ -141,7 +154,8 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         // The worker has no matchMedia: it gets the reduced-motion setting here and on change
         const reducedMotion = prefersReducedMotion();
         if (kind === 'canvas') {
-            worker.postMessage({ type: 'start', canvas: offscreen, params, reducedMotion }, [offscreen]);
+            const classicParams = { ...params, color: colorRgb(params.color, '#00cc44'), glowColor: colorRgb(params.glowColor, '#00ff66') };
+            worker.postMessage({ type: 'start', canvas: offscreen, params: classicParams, reducedMotion }, [offscreen]);
             return;
         }
 

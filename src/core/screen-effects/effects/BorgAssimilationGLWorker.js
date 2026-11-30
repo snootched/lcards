@@ -647,6 +647,42 @@ function _rotation(t, cornerOn = false) {
     return new Float32Array(mul(rz, mul(rx, ry)));
 }
 
+// ─── Frame scheduling ─────────────────────────────────────────────────────────
+// A worker's requestAnimationFrame can stall while the page itself still draws
+// (Android WebView kiosks under screensavers and overlays; tablet lab K3 bug 3:
+// "NO WORKER FRAMES"). Every frame is also covered by a timer: when rAF has not
+// fired within 250 ms the timer draws it, and the loop runs on ~30 fps timers
+// until rAF fires again.
+
+let _rafStalled = false;
+let _frameTimer = null;
+
+function _requestFrame(cb) {
+    let fired = false;
+    const id = requestAnimationFrame((t) => {
+        if (fired) return;
+        fired = true;
+        if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+        _rafStalled = false;
+        cb(t);
+    });
+    if (_frameTimer !== null) clearTimeout(_frameTimer);
+    _frameTimer = setTimeout(() => {
+        _frameTimer = null;
+        if (fired) return;
+        fired = true;
+        _rafStalled = true;
+        cancelAnimationFrame(id);
+        cb(performance.now());
+    }, _rafStalled ? 33 : 250);
+    return id;
+}
+
+function _cancelFrame(id) {
+    if (id !== null) cancelAnimationFrame(id);
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+}
+
 // ─── Worker state ─────────────────────────────────────────────────────────────
 
 let _canvas = null;
@@ -659,7 +695,7 @@ let _resize = null;
 
 function _fallback(reason) {
     _running = false;
-    if (_rafId !== null) { cancelAnimationFrame(_rafId); _rafId = null; }
+    if (_rafId !== null) { _cancelFrame(_rafId); _rafId = null; }
     self.postMessage({ type: 'fallback', reason: String(reason) });
 }
 
@@ -726,6 +762,8 @@ function _start(canvas, layout, colors, options) {
     const pulses = Math.min(6, Math.max(0, Math.round(options.particleCount)));
     const startT = performance.now();
     let frames = 0, statsAt = startT;
+    // 'ready' goes out once a frame is drawn (data-lcards-ready means pixels)
+    let readySent = false;
 
     const setCommon = (u, w, h, time) => {
         gl.uniform2f(u.u_res, w, h);
@@ -803,23 +841,23 @@ function _start(canvas, layout, colors, options) {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindVertexArray(null);
 
+        if (!readySent) { readySent = true; self.postMessage({ type: 'ready' }); }
         if (_reduced) { _rafId = null; return; }
         frames++;
         if (now - statsAt >= 5000) {
             self.postMessage({ type: 'stats', fps: Math.round((frames * 1000) / (now - statsAt)) });
             frames = 0; statsAt = now;
         }
-        _rafId = requestAnimationFrame(_draw);
+        _rafId = _requestFrame(_draw);
     };
 
-    self.postMessage({ type: 'ready' });
-    _rafId = requestAnimationFrame(_draw);
+    _rafId = _requestFrame(_draw);
 }
 
 function _redraw() {
     if (!_running || !_draw) return;
-    if (_rafId !== null) cancelAnimationFrame(_rafId);
-    _rafId = requestAnimationFrame(_draw);
+    if (_rafId !== null) _cancelFrame(_rafId);
+    _rafId = _requestFrame(_draw);
 }
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -857,7 +895,7 @@ self.onmessage = (e) => {
 
     if (type === 'stop') {
         _running = false;
-        if (_rafId !== null) { cancelAnimationFrame(_rafId); _rafId = null; }
+        if (_rafId !== null) { _cancelFrame(_rafId); _rafId = null; }
         if (_gl && !_gl.isContextLost()) {
             _gl.bindFramebuffer(_gl.FRAMEBUFFER, null);
             _gl.clearColor(0, 0, 0, 0);

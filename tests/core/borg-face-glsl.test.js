@@ -9,8 +9,13 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { withBorgFace, BORG_FACE_GLSL } from '../../src/core/screen-effects/effects/borg-face-glsl.js';
 
-/** sha256 of BorgAssimilationGLWorker.js at 568855c1, before the face GLSL moved out */
-const BEFORE = '968865cc939296620cfc80c57df4ac516d49d9759ffbed2bebf10eb8a355ad2c';
+/**
+ * sha256 of the assembled worker: first pinned at 568855c1 (before the face GLSL
+ * moved out, 968865cc...); moved 2026-11-29 for the K4 frame watchdog
+ * (_requestFrame) and 'ready' after the first drawn frame. A change to the
+ * worker moves it on purpose; the split itself must never change the bytes.
+ */
+const BEFORE = 'd353db58ce24c67762017bab0d763e57d7d721f9b3ad19f9cedcfad55c63c2df';
 
 test('the assembled Borg worker is byte-identical to the worker before the split', () => {
   const src = readFileSync(new URL('../../src/core/screen-effects/effects/BorgAssimilationGLWorker.js', import.meta.url), 'utf8');
