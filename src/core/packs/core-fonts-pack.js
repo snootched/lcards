@@ -8,7 +8,7 @@
  * Pack key:  core_fonts
  * Registry:  AssetManager → font_assets.*
  *
- * Fonts included: Antonio (external), Jeffries, Microgramma,
+ * Fonts included: Antonio, Jeffries, Microgramma,
  * Tungsten, and all other fonts defined in core_fonts.json.
  *
  * Pack system guide: doc/architecture/subsystems/pack-system.md

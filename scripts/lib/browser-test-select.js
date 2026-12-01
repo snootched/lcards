@@ -50,7 +50,7 @@ export const AREAS = {
 export const FULL_ONLY = [
     'bundle-base', 'button-fixes', 'colours', 'editor-roundtrip', 'studio-roundtrip', 'core-audit', 'fire-dom-event',
     'ha-labels-editor', 'jinja-live', 'picker-pictures', 'listener-leaks', 'new-presets', 'presets-theme', 'provenance', 'render-count',
-    'states-enumeration',
+    'states-enumeration', 'fonts',
 ].map((n) => `${n}.spec.js`);
 
 /**
