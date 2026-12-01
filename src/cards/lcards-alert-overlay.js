@@ -379,7 +379,8 @@ export class LCARdSAlertOverlay extends LitElement {
             position,
             width:     size.width,
             height:    size.height,
-            dismiss:   true,
+            // dismiss_mode none (#425): the backdrop lets clicks through and closes nothing
+            dismiss:   this.config?.dismiss_mode !== 'none',
             onDismiss: () => this._handleDismiss(),
             content:   resolvedConfig,
             layers,
@@ -408,6 +409,7 @@ export class LCARdSAlertOverlay extends LitElement {
                 condition,
                 band: resolveBandConfig(this.config, condition),
                 emblem,
+                dismiss: this.config?.dismiss_mode !== 'none',
             },
             layers: bandLayers(this.config, condition),
         });
@@ -418,7 +420,7 @@ export class LCARdSAlertOverlay extends LitElement {
     _listenForBandDismiss() {
         if (this._bandDismissHandler) return;
         this._bandDismissHandler = () => {
-            if (!this._isActive || this._isSuppressed) return;
+            if (!this._isActive || this._isSuppressed || this.config?.dismiss_mode === 'none') return;
             this._handleDismiss();
             window.lcards?.core?.portalOverlayManager?.hide('alert-overlay');
         };

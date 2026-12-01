@@ -70,11 +70,12 @@ data:
 
 ## Dismiss
 
-**`dismiss_mode` sets what happens when someone taps outside the symbol: hide the alert on this screen, or clear it everywhere.** The auto modes do the same on a timer.
+**`dismiss_mode` sets what happens when someone taps outside the symbol: hide the alert on this screen, clear it everywhere, or nothing at all.** The auto modes do the same on a timer.
 
 - `dismiss` and `auto-dismiss` hide the overlay on this dashboard only: the alert mode stays active, other dashboards still show it, and it shows again when the mode changes.
 - `reset` and `auto-reset` also set `lcards_alert_mode` back to `green_alert`, clearing the alert everywhere. A targeted alert (on this device only) is cleared on this device.
 - With an auto mode the user can still tap to dismiss early. In `display: band` the tap is on the symbol.
+- `none` keeps the alert on screen until the alert mode changes (set from an automation, another dashboard or `lcards.clear_alert`). No tap closes it, and taps outside the symbol reach the dashboard underneath, as with `dismiss: false` on `lcards.show_portal_card`.
 
 ```yaml live
 # Hides after 30 seconds and clears the alert; red alerts after 15
@@ -94,7 +95,7 @@ conditions:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `dismiss_mode` | string | `dismiss` | `dismiss`, `reset`, `auto-dismiss` or `auto-reset` |
+| `dismiss_mode` | string | `dismiss` | `dismiss`, `reset`, `auto-dismiss`, `auto-reset` or `none` (stays until the alert clears) |
 | `auto_dismiss_seconds` | number | - | Seconds before an auto mode hides the alert, at least 1. Needed for `auto-dismiss` and `auto-reset`; a condition can set its own |
 
 ## Transition effects
