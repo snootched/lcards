@@ -88,12 +88,13 @@ A dev build with no page at all still publishes, with GitHub's generated notes o
    - runs the checks.
 2. **A different version number:** say so (for example "ship it as 2026.12.0"). The page, its picture folder and the shot list are renamed to match; the tests fail until the file name, `version:` and image paths agree.
 3. **Review**, then `npm run build` (copies the new version into `const.py` and `manifest.json`), `npm run plugin:tree` (the Claude plugin claude.ai reads from `main`) and `npm test` (it fails while `plugins/lcards/` is stale).
-4. **Commit on `dev`** (`package.json`, `const.py`, `manifest.json`, `plugins/lcards/`, the release page and pictures), **push, open a PR from `dev` to `main`, merge.**
-5. **Wait for the Docs workflow on `main`.**
-6. **Publish:** Actions, then Release, then Run workflow, branch **main**. It stops before tagging if the page is missing (exit 2) or still `status: testing` (exit 3).
-7. **Check the release on GitHub,** including the commit list's "Full Changelog" range. GitHub picks the previous tag itself and may compare against the last dev tag.
-8. **Branch flow:** `dev` goes to `main` one way, by the release pull request; nothing needs merging back after a release (everything on `main` came from `dev`). Only when a change lands on `main` directly (a pull request from a branch cut off `main`, a hotfix, an edit on GitHub), merge `main` into `dev` right after it (`git merge origin/main`), not a cherry-pick: the branches then share `main`'s tip, so the next release pull request shows only `dev`'s new work.
-9. **Next cycle:** the next `npm run bump-version:dev` starts a new version; the first "update the release notes" then creates its page. Right after a stable release, still in its month, name the next release so `dev` (and the `/dev/` docs) move ahead of stable: `npm run bump-version:dev -- 2026.12.0` gives `2026.12.0-dev.1` (without a target it would be `2026.11.1-dev.1`).
+4. **Kiosk Satellite check** (wall tablets): with the lab tablet on Kiosk Satellite, run `npm run lab:tablet -- --host ks --tag release` (automatic scenarios, about 10 minutes; every kind recovers within about 2 s, as in `reports/kiosk/lab-results.md`). Check the Kiosk Satellite releases since the last check for engine, WebView or remote API changes, and update `skills/lcards/references/kiosk-satellite.md` (the version it was checked against) when something changed.
+5. **Commit on `dev`** (`package.json`, `const.py`, `manifest.json`, `plugins/lcards/`, the release page and pictures), **push, open a PR from `dev` to `main`, merge.**
+6. **Wait for the Docs workflow on `main`.**
+7. **Publish:** Actions, then Release, then Run workflow, branch **main**. It stops before tagging if the page is missing (exit 2) or still `status: testing` (exit 3).
+8. **Check the release on GitHub,** including the commit list's "Full Changelog" range. GitHub picks the previous tag itself and may compare against the last dev tag.
+9. **Branch flow:** `dev` goes to `main` one way, by the release pull request; nothing needs merging back after a release (everything on `main` came from `dev`). Only when a change lands on `main` directly (a pull request from a branch cut off `main`, a hotfix, an edit on GitHub), merge `main` into `dev` right after it (`git merge origin/main`), not a cherry-pick: the branches then share `main`'s tip, so the next release pull request shows only `dev`'s new work.
+10. **Next cycle:** the next `npm run bump-version:dev` starts a new version; the first "update the release notes" then creates its page. Right after a stable release, still in its month, name the next release so `dev` (and the `/dev/` docs) move ahead of stable: `npm run bump-version:dev -- 2026.12.0` gives `2026.12.0-dev.1` (without a target it would be `2026.11.1-dev.1`).
 
 ### When something goes wrong
 
