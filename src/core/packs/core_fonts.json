@@ -8,8 +8,7 @@
     "Antonio": {
       "displayName": "Antonio (Default)",
       "category": "Core",
-      "url": "https://fonts.googleapis.com/css2?family=Antonio:wght@100..700&display=swap",
-      "external": true,
+      "cssFile": "lcards_antonio.css",
       "autoLoad": true,
       "description": "Primary LCARS display font"
     },
