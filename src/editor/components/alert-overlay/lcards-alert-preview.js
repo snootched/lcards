@@ -167,7 +167,7 @@ export class LCARdSAlertPreview extends LitElement {
         const wrap = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.wrap'));
         if (!box || !wrap) return;
         const cardConfig = band
-            ? { type: 'custom:lcards-alert-band', condition, band: resolveBandConfig(config, condition), emblem: resolved }
+            ? { type: 'custom:lcards-alert-band', condition, band: resolveBandConfig(config, condition), emblem: resolved, dismiss: config?.dismiss_mode !== 'none' }
             : resolved;
         const pos = POSITION_MAP[band ? 'top-left' : overlayPosition(config, condition)] ?? POSITION_MAP.center;
         const size = band ? { width: '100%', height: '100%' } : overlayContentSize(config, condition);
@@ -204,6 +204,7 @@ export class LCARdSAlertPreview extends LitElement {
 
     /** A click on the backdrop (overlay) dismisses; so does the band's symbol. Both only here. */
     _onBackdropClick() {
+        if (this.config?.dismiss_mode === 'none') return;
         if (displayFor(this.config, this.condition) === 'overlay') this._dismissed = true;
     }
 

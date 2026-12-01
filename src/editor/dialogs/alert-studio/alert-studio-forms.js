@@ -124,12 +124,14 @@ export const AlertStudioForms = (Base) => class extends Base {
                             'reset':        'Reset: hides the overlay AND sets input_select back to green_alert',
                             'auto-dismiss': 'Auto-Dismiss: overlay hides automatically after the configured timeout',
                             'auto-reset':   'Auto-Reset: overlay hides automatically AND resets alert_mode after the configured timeout',
+                            'none':         'None: no click or tap closes it; it stays until the alert clears. Clicks on the backdrop reach the dashboard',
                         }[dismissMode] ?? '',
                         selectorOverride: { select: { mode: 'dropdown', options: [
                             { value: 'dismiss',      label: 'Dismiss (hide overlay only)' },
                             { value: 'reset',        label: 'Reset (hide + set alert_mode to green_alert)' },
                             { value: 'auto-dismiss', label: 'Auto-Dismiss (hide after timeout)' },
                             { value: 'auto-reset',   label: 'Auto-Reset (hide + reset alert_mode after timeout)' },
+                            { value: 'none',         label: 'None (stays until the alert clears)' },
                         ]}},
                     })}
 

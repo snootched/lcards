@@ -144,3 +144,22 @@ test('phase locks the band to the symbol bar sweep', async ({ page }) => {
     // 180 degrees of the 2000 ms cycle, less the 8% keyframe offset of the sweep peak.
     await expect.poll(offsets, { timeout: 5000 }).toEqual([840, 840, 840, 840, 840]);
 });
+
+// #425: with dismiss_mode none the symbol is not a button and closes nothing.
+test('dismiss_mode none: the band stays when its symbol is clicked; clicks still pass through', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await mountCase(page, 'button-lozenge');
+    await showBand(page, { dismiss_mode: 'none' });
+    await expect.poll(async () => (await band(page))?.emblemCard ?? false, { timeout: 10_000 }).toBe(true);
+    const b = await band(page);
+    await page.mouse.click(b.emblem.x + b.emblem.width / 2, b.emblem.y + b.emblem.height / 2);
+    await page.mouse.click(600, 100);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.lcards.core.portalOverlayManager.has('alert-overlay'))).toBe(true);
+    expect(await page.evaluate(() => window.__clicks)).toBe(1);
+    expect(await page.evaluate(() => {
+        const root = window.lcards.core.portalOverlayManager._slots.get('alert-overlay').contentElement.renderRoot;
+        return root.querySelector('.emblem').getAttribute('role');
+    })).toBe(null);
+    await expectNoErrors(page);
+});

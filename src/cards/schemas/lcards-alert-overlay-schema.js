@@ -132,12 +132,13 @@ export const alertOverlaySchema = {
         },
         dismiss_mode: {
             type: 'string',
-            enum: ['dismiss', 'reset', 'auto-dismiss', 'auto-reset'],
+            enum: ['dismiss', 'reset', 'auto-dismiss', 'auto-reset', 'none'],
             description:
                 'dismiss = hide overlay only; ' +
                 'reset = hide + set alert_mode back to green_alert; ' +
                 'auto-dismiss = automatically hide after auto_dismiss_seconds; ' +
-                'auto-reset = automatically hide and reset alert_mode after auto_dismiss_seconds',
+                'auto-reset = automatically hide and reset alert_mode after auto_dismiss_seconds; ' +
+                'none = no click or tap closes it (the backdrop lets clicks through to the dashboard, as with lcards.show_portal_card dismiss: false); it stays until the alert clears',
             default: 'dismiss',
         },
         auto_dismiss_seconds: {
