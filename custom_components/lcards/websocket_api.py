@@ -36,6 +36,11 @@ Provides the lcards/* WebSocket command namespace:
 
   lcards/fire_event: admin, except a non-admin's reload_connection_config
   targeted at their own user id (see _own_user_event_allowed).
+
+  lcards/palette/get: the palette a dashboard stored in the device record
+  of the given LCARdS device name (any signed-in user, only the palette is
+  returned, see palette.py). A device write that changes what it returns
+  fires ``lcards_event {action: palette_changed, device_name}``.
 """
 import logging
 import probatio as vol
@@ -45,6 +50,7 @@ from homeassistant.components import websocket_api
 
 from .support import async_collect_backend_diagnostics
 from .device_access import OWNER_KEY, device_read_allowed, device_write_data, record_owner
+from .palette import palette_change, palette_for_name
 
 from .const import (
     DOMAIN,
@@ -156,6 +162,8 @@ def async_setup_ws(hass: HomeAssistant) -> None:
         ws_storage_devices_clear,
         # Browser-to-all-browsers event relay
         ws_fire_event,
+        # Device palettes for native apps on the same kiosk
+        ws_palette_get,
         # Support / diagnostics (admin)
         ws_lcards_diagnostics,
     )
@@ -216,7 +224,8 @@ async def ws_lcards_info(
             # own_user_reload: a non-admin may relay reload_connection_config to
             # their own sessions through lcards/fire_event.
             # storage_get_many: lcards/storage/get_many reads several global keys at once.
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many"],
+            # kiosk_palette: lcards/palette/get and the palette_changed event.
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette"],
         },
     )
 
@@ -809,6 +818,7 @@ async def ws_storage_device_set(
     user = connection.user
     data = device_write_data(record, msg["data"], user.id, user.is_admin, await _owner_exists(hass, record))
     await storage.async_deep_set(STORAGE_NS_DEVICE, device_id, data, replace=msg["replace"])
+    await _announce_palette(hass, storage, device_id, record)
     connection.send_result(msg["id"], {"ok": True, "device_id": device_id, "keys": [k for k in data if k != OWNER_KEY]})
 
 
@@ -966,5 +976,47 @@ async def ws_storage_devices_set(
         return
 
     device_id = msg["device_id"]
+    record = await storage.async_get(f"{STORAGE_NS_DEVICE}_{device_id}")
     await storage.async_deep_set(STORAGE_NS_DEVICE, device_id, msg["data"], replace=msg["replace"])
+    await _announce_palette(hass, storage, device_id, record)
     connection.send_result(msg["id"], {"ok": True, "device_id": device_id, "keys": list(msg["data"].keys())})
+
+
+# ---------------------------------------------------------------------------
+# Device palettes (a dashboard's resolved colours, for native kiosk apps)
+# ---------------------------------------------------------------------------
+
+async def _announce_palette(hass: HomeAssistant, storage, device_id: str, before) -> None:
+    """Fire ``palette_changed`` when a device write changed what palette/get returns for it."""
+    after = await storage.async_get(f"{STORAGE_NS_DEVICE}_{device_id}")
+    name = palette_change(before, after)
+    if name:
+        hass.bus.async_fire("lcards_event", {"action": "palette_changed", "device_name": name})
+        _LOGGER.debug("LCARdS: palette_changed for device %r", name)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/palette/get",
+        vol.Required("device_name"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_palette_get(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Handle lcards/palette/get.
+
+    Returns ``{device_name, palette, last_seen}`` for the device whose LCARdS
+    display name matches *device_name* (case and surrounding spaces ignored;
+    the most recently seen wins). ``palette`` is None when no such device
+    stored one. Open to every signed-in user: only the cleaned palette leaves
+    the record (see palette.py).
+    """
+    storage = _check_storage(hass, connection, msg)
+    if storage is None:
+        return
+    records = storage.get_namespaced_entities(STORAGE_NS_DEVICE)
+    connection.send_result(msg["id"], palette_for_name(records, msg["device_name"]))

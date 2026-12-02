@@ -20,7 +20,7 @@ graph TB
         subgraph Integration["custom_components/lcards/ (Python)"]
             Init["__init__.py<br/>async_setup / async_setup_entry<br/>async_unload_entry"]
             Frontend["frontend.py<br/>static paths, JS injection,<br/>Lovelace resource"]
-            WS["websocket_api.py<br/>23 lcards/* commands"]
+            WS["websocket_api.py<br/>25 lcards/* commands"]
             Services["services.py<br/>18 lcards.* actions"]
             Storage["storage.py<br/>LCARdSStorage"]
             Media["media_source.py<br/>LCARdS media folder"]
@@ -80,7 +80,8 @@ graph TB
 | `__init__.py` | Entry point: the minimum Home Assistant version gate, static paths and WebSocket commands (`async_setup`), then log level, storage, actions, JS injection, sidebar panel and the options listener (`async_setup_entry`), and the matching cleanup (`async_unload_entry`) |
 | `frontend.py` | Registers the two static paths, injects `lcards.js?v=<version>&log=<level>` with `add_extra_js_url`, keeps one Lovelace module resource for Cast, and removes legacy resource entries |
 | `config_flow.py` | Single-instance setup flow (no input) and the options flow (panel, title, icon, log level, preview features) |
-| `websocket_api.py` | Registers the 23 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, diagnostics) |
+| `websocket_api.py` | Registers the 25 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, diagnostics) |
+| `palette.py` | Pure rules for device palettes: cleaning, lookup by device name, when a write announces `palette_changed` ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)) |
 | `services.py` | Registers the 18 `lcards.*` actions: alert modes, frontend control, screen effects, sound, astrometrics, portal overlays and the Borg Easter egg |
 | `services.yaml` | Action names, descriptions and field selectors shown in Developer tools > Actions and the automation editor |
 | `storage.py` | `LCARdSStorage`: a flat key/value store on Home Assistant's `Store` helper (`.storage/lcards`), with the `_user_<id>` / `_device_<id>` record helpers |
@@ -127,7 +128,7 @@ sequenceDiagram
     Init->>Init: version gate (MIN_HA_VERSION), return False if older
     Init->>FE: async_register_static_path()
     FE->>Core: async_register_static_paths([/lcards, /lcards-user])
-    Init->>WS: async_setup_ws() (23 commands)
+    Init->>WS: async_setup_ws() (25 commands)
     Init->>Init: hass.data.setdefault("lcards", {})
     Core->>Init: async_setup_entry(hass, entry)
     Init->>Init: set custom_components.lcards log level
@@ -146,7 +147,7 @@ sequenceDiagram
 
 1. **Version gate**: returns `False` below `MIN_HA_VERSION` (see above).
 2. **Static paths**: `async_register_static_path(hass)` registers `/lcards` and `/lcards-user` (see [Static Paths](#static-paths)). It creates `<config>/www/lcards/models` first if it is missing.
-3. **WebSocket commands**: `async_setup_ws(hass)` registers all 23 `lcards/*` commands (`websocket_api.py:123-164`), so `lcards/info` answers even before a config entry exists. Commands that need storage answer `storage_unavailable` until Phase 2 has run.
+3. **WebSocket commands**: `async_setup_ws(hass)` registers all 25 `lcards/*` commands (`websocket_api.py:123-164`), so `lcards/info` answers even before a config entry exists. Commands that need storage answer `storage_unavailable` until Phase 2 has run.
 4. **`hass.data["lcards"]`** is created (`setdefault`), so storage and `frontend.py` can write into it later.
 
 ### Phase 2: `async_setup_entry()` (config entry active)
@@ -293,7 +294,7 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 
 ## WebSocket API
 
-`async_setup_ws()` (`websocket_api.py:123-164`) registers 23 commands in `async_setup()`. Each handler is `@websocket_api.async_response`; schemas use `probatio` (imported as `vol`, the voluptuous successor Home Assistant uses since 2026.10). Two error codes are LCARdS's own: `unauthorized` ("Admin access required", from `_require_admin()`) and `storage_unavailable` ("LCARdS storage is not initialised", from `_check_storage()`, before `async_setup_entry` has run). Admin checks always run before the storage check.
+`async_setup_ws()` (`websocket_api.py:123-164`) registers 25 commands in `async_setup()`. Each handler is `@websocket_api.async_response`; schemas use `probatio` (imported as `vol`, the voluptuous successor Home Assistant uses since 2026.10). Two error codes are LCARdS's own: `unauthorized` ("Admin access required", from `_require_admin()`) and `storage_unavailable` ("LCARdS storage is not initialised", from `_check_storage()`, before `async_setup_entry` has run). Admin checks always run before the storage check.
 
 | Command | Auth | Handler (`websocket_api.py`) | Request fields | Result |
 |---|---|---|---|---|
@@ -320,6 +321,7 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 | `lcards/storage/devices/list` | admin | `ws_storage_devices_list` (`:840-874`) | none | `{ devices: { <id>: { display_name, last_seen, user_agent, owner_user_id, key_count } } }` |
 | `lcards/storage/devices/get` | admin | `ws_storage_devices_get` (`:877-902`) | `device_id` | `{ device_id, value }` |
 | `lcards/storage/devices/set` | admin (`data.owner_user_id` sets the owner) | `ws_storage_devices_set` (`:905-934`) | `device_id`, `data`, `replace?` | `{ ok, device_id, keys }` |
+| `lcards/palette/get` | any user (only the cleaned palette) | `ws_palette_get` | `device_name` | `{ device_name, palette, last_seen }` (see [Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)) |
 | `lcards/storage/devices/clear` | admin | `ws_storage_devices_clear` (`:810-834`) | `device_id` | `{ ok, removed, device_id }` |
 
 The user commands always take the user ID from `connection.user.id`, never from the request. A device ID is a routing key the browser chooses (a UUID in `localStorage`), not a credential. What each storage command does to the store, and the `replace` semantics, are in [Persistent Storage](internals/storage); the client wrapper is [Scoped Settings](subsystems/scoped-settings#websocket-commands); call examples are in [Backend API](../development/backend-api).
@@ -432,7 +434,7 @@ The alert actions write `input_select.lcards_alert_mode` only without targeting:
 
 ## Python to JS Push Channel
 
-Eleven actions (`reload`, `set_log_level`, `trigger_effect`, `clear_effect`, `play_sound`, `fly_to`, `set_clock`, `show_portal_card`, `clear_portal_card`, `borg_assimilate`, `borg_deassimilate`) always reach the browsers through `_fire_targeted_event()` (`services.py:171-188`). The seven alert actions use it only when targeting is given. `lcards/fire_event` puts browser-originated events on the same channel.
+Eleven actions (`reload`, `set_log_level`, `trigger_effect`, `clear_effect`, `play_sound`, `fly_to`, `set_clock`, `show_portal_card`, `clear_portal_card`, `borg_assimilate`, `borg_deassimilate`) always reach the browsers through `_fire_targeted_event()` (`services.py:171-188`). The seven alert actions use it only when targeting is given. `lcards/fire_event` puts browser-originated events on the same channel. A device write that changes a stored palette fires `palette_changed` (`device_name`) on it too, for native Kiosk Satellite apps; dashboards ignore it ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)).
 
 ```mermaid
 sequenceDiagram

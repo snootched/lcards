@@ -49,6 +49,7 @@ export class IntegrationService extends BaseService {
          * Known capabilities:
          *   - ``scoped_storage`` — per-user / per-device namespaced WS commands
          *   - ``storage_get_many``: lcards/storage/get_many reads several global keys at once
+         *   - ``kiosk_palette``: lcards/palette/get and the palette_changed event (KioskSatelliteBridge)
          *
          * @type {Set<string>}
          */
@@ -753,6 +754,10 @@ export class IntegrationService extends BaseService {
                 }
                 break;
             }
+
+            case 'palette_changed':
+                // For native Kiosk Satellite apps (KioskSatelliteBridge writes it); dashboards ignore it.
+                break;
 
             default:
                 lcardsLog.debug('[IntegrationService] Unknown lcards_event action:', payload.action);

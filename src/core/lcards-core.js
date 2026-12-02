@@ -80,6 +80,7 @@ class LCARdSCore {
         this.borgAssimilationManager = null;    // Borg assimilation Easter egg orchestrator
         this.integrationService = null;         // HA integration probe (available / version)
         this.deviceIdentityManager = null; // Per-browser stable UUID + display name
+        this.kioskSatelliteBridge = null;  // Shares the resolved palette with Kiosk Satellite apps
         this.scopedSettingsService = null; // Per-user / per-device settings waterfall
         this.connectionOverlayService = null; // Connection-lost overlay (Phase 2h)
         this.portalOverlayManager     = null;  // Shared portal overlay lifecycle engine
@@ -298,6 +299,20 @@ class LCARdSCore {
             // Create DeviceIdentityManager — initialises on first updateHass() call.
             this.deviceIdentityManager = new DeviceIdentityManager();
             lcardsLog.debug('[LCARdSCore] ✅ DeviceIdentityManager created');
+
+            // KioskSatelliteBridge: inside Kiosk Satellite only (a lazy chunk, so other
+            // dashboards never load it), it writes the resolved palette into this
+            // device's record for native kiosk apps. Null everywhere else.
+            if (/** @type {any} */ (window).kioskSatellite) {
+                import('./services/KioskSatelliteBridge.js').then(({ KioskSatelliteBridge }) => {
+                    const bridge = new KioskSatelliteBridge();
+                    if (this._currentHass) bridge.updateHass(this._currentHass);
+                    this.kioskSatelliteBridge = bridge;
+                    return bridge.start();
+                }).catch(err => {
+                    lcardsLog.warn('[LCARdSCore] KioskSatelliteBridge start failed:', err);
+                });
+            }
 
             // Create ScopedSettingsService — depends on integration + device identity.
             this.scopedSettingsService = new ScopedSettingsService();
@@ -559,6 +574,10 @@ class LCARdSCore {
 
         if (this.deviceIdentityManager) {
             this.deviceIdentityManager.updateHass(hass);
+        }
+
+        if (this.kioskSatelliteBridge) {
+            this.kioskSatelliteBridge.updateHass(hass);
         }
 
         if (this.scopedSettingsService) {
