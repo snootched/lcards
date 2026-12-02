@@ -92,6 +92,29 @@ The plugin is in early development and not published yet. Settings may still cha
 
 ---
 
+## Kiosk Satellite Settings
+
+**Some of Kiosk Satellite's own voice settings change the skin too: which look shows, the backdrop, the text size and which text appears.** They are under **Voice Satellite > Appearance** and **Voice Satellite > Conversation** on the kiosk, not in the plugin's settings.
+
+- **Overlay mode** picks the look: Full screen draws the [full screen](#full-screen) preset, Docked the [docked](#docked) one.
+- Kiosk Satellite's **Theme** (auto, light or dark) does not change the skin: LCARS screens are always drawn on black, in the dashboard's colours.
+- The [preview](./voice-skin-preview) has these settings too, under **Voice Satellite**.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| Assistant 1 skin | select | `Kiosk Satellite` | Pick **LCARdS Voice Skin**. **Assistant 2 skin** does the same for the second assistant |
+| Overlay mode | select | `Full screen` | **Full screen** for the full screen look, **Docked** for the docked bar |
+| Background | number | `-1` | How dark the full screen backdrop is over the dashboard, `0` (clear) to `100` (black). `-1` is the skin's own, `86` |
+| Text size | number | `100` | Scales your command, the answer and the tool lines, `50` to `200` percent |
+| Reactive activity bar | boolean | on | Off keeps the voice level at rest instead of following the voices |
+| Show what you said | boolean | on | Off leaves the command out |
+| Show the answer | boolean | on | Off leaves the answer out; the state still shows |
+| Show tool use | boolean | on | Off leaves the tool lines out |
+| Keep the answer on screen | number | `0` | Seconds the skin stays after the answer is spoken |
+| Announcement time | number | `5` | Seconds the skin stays after an announcement |
+
+---
+
 ## Colours
 
 **The skin draws with your dashboard's LCARdS colours and follows its alert mode; each colour can also be changed.**
