@@ -15,7 +15,7 @@ The [Voice Skin Preview](./voice-skin-preview) draws every preset and setting li
 :::
 
 ::: warning Early development
-The plugin is in early development and not published yet. Settings may still change between builds.
+The plugin is in early development: test builds are on its [GitHub releases](https://github.com/snootched/lcards-ks-voice-skin/releases), and it is not in Kiosk Satellite's plugin directory yet. Settings may still change between builds.
 :::
 
 ---
@@ -24,9 +24,9 @@ The plugin is in early development and not published yet. Settings may still cha
 
 **Install the plugin's ZIP in Kiosk Satellite, then pick it as the assistant's skin.** Kiosk Satellite 2026.11.14 or later is needed.
 
-1. In Kiosk Satellite's Remote Admin, open **Plugins**, then **Developer Tools**, and choose **Install from ZIP**.
+1. Download `lcards-voice-skin-<version>.zip` from the plugin's [releases](https://github.com/snootched/lcards-ks-voice-skin/releases). In Kiosk Satellite's Remote Admin, open **Plugin Manager**, then **Developer Tools**, and choose **Install from ZIP**.
 2. On the kiosk, open **Voice Satellite > Appearance** and pick **LCARdS Voice Skin** as the skin. **Preview** there shows the skin for a few seconds, in its idle state.
-3. Open the plugin's settings (**Plugins > LCARdS Voice Skin**) to choose presets and colours.
+3. Open the plugin's settings (Remote Admin > **Plugin Manager > LCARdS Voice Skin**) to choose presets and colours.
 
 - A conversation needs an Assist pipeline in Home Assistant with speech to text and text to speech. The skin only draws it; any pipeline works.
 - Kiosk Satellite's Preview always shows the idle state with the voice level at rest. Listening, processing and the moving level only appear in a real conversation, or in the [preview page](./voice-skin-preview).

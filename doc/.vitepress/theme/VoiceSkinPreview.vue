@@ -241,7 +241,7 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
     <div class="vsp-out">
       <strong>Settings to set in Kiosk Satellite</strong>
       <button type="button" @click="reset">Reset</button>
-      <p class="vsp-where">Voice Satellite settings are under Voice Satellite &gt; Appearance and Conversation on the kiosk; the others under Plugins &gt; LCARdS Voice Skin.</p>
+      <p class="vsp-where">Voice Satellite settings are under Voice Satellite &gt; Appearance and Conversation on the kiosk; the others under Remote Admin &gt; Plugin Manager &gt; LCARdS Voice Skin.</p>
       <p v-if="!changed.length">None: these are the defaults.</p>
       <ul v-else><li v-for="[g, t, v] in changed" :key="g + t">{{ g }} › {{ t }}: <code>{{ v }}</code></li></ul>
     </div>
