@@ -156,6 +156,8 @@ export default {
     app.component('ConfigChecker', defineAsyncComponent(() => import('./ConfigChecker.vue')))
     // The preview page: YAML from the link or pasted, as real cards (getting-started/preview.md).
     app.component('PreviewBoard', defineAsyncComponent(() => import('./PreviewBoard.vue')))
+    // Kiosk Satellite voice skin preview (configuration/kiosk-satellite/voice-skin-preview)
+    app.component('VoiceSkinPreview', defineAsyncComponent(() => import('./VoiceSkinPreview.vue')))
   },
 
   Layout() {

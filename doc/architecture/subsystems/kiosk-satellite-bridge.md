@@ -30,7 +30,7 @@ The bridge runs only when `window.kioskSatellite` exists and the integration adv
 | `dark` | `theme:colors.ui.quaternary` | Inactive blocks, empty segments |
 | `emphasis` | `theme:colors.ui.tertiary` | Accent: titles, the lit phase |
 | `data` | `theme:colors.grid.cascadeStart` | Live readings, the voice level while listening |
-| `data2` | `var(--lcars-orange, var(--lcards-orange-medium))` | Readings while the assistant answers |
+| `data2` | `var(--lcars-ui-accent-color, var(--lcars-orange, var(--lcards-orange-medium)))` | Readings while the assistant answers: the theme accent (orange in the classic themes, the accent colour in the LCARdS Picard variants) |
 | `text` | `theme:colors.grid.cascadeEnd` | The conversation |
 | `alert` | `theme:colors.alert.red` | The warning end of a band |
 

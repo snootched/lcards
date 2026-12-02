@@ -107,5 +107,8 @@ test('the real resolver path reads CSS variables from the page', async () => {
     await bridge.start();
     const palette = bridge.resolve();
     assert.equal(palette?.colors?.data2, '#ff9900');
+    // A theme accent (the LCARdS Picard variants) wins over the plain orange.
+    document.documentElement.style.setProperty('--lcars-ui-accent-color', '#2266ff');
+    assert.equal(bridge.resolve()?.colors?.data2, '#2266ff');
     bridge.destroy();
 });

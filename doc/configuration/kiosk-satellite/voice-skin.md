@@ -1,0 +1,117 @@
+---
+description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistant screen with presets for full screen and docked looks, every part changeable, in your dashboard's LCARdS colours."
+---
+
+# Voice Skin
+
+**The LCARdS Voice Skin is a Kiosk Satellite plugin that draws the voice assistant as an LCARS screen: what you said, the answer, the assistant's state and a live voice level, in your dashboard's colours.**
+
+- Pick a preset for each look: **full screen** covers the dashboard during a conversation, **docked** is a bar at the bottom of the screen. Every part of a preset can then be changed on its own.
+- The skin takes its colours from the LCARdS dashboard on the same kiosk, alert modes included, so a red alert turns the voice screen red too.
+- The answer is the point of the screen: frames and readouts are decoration round it, and the state (listening, processing, responding) is always clear.
+
+::: tip Try it
+The [Voice Skin Preview](./voice-skin-preview) draws every preset and setting live, with a turn playing, and lists the settings to copy into Kiosk Satellite. Kiosk Satellite's own settings page has no preview.
+:::
+
+::: warning Early development
+The plugin is in early development and not published yet. Settings may still change between builds.
+:::
+
+---
+
+## Installing
+
+**Install the plugin's ZIP in Kiosk Satellite, then pick it as the assistant's skin.** Kiosk Satellite 2026.11.14 or later is needed.
+
+1. In Kiosk Satellite's Remote Admin, open **Plugins**, then **Developer Tools**, and choose **Install from ZIP**.
+2. On the kiosk, open **Voice Satellite > Appearance** and pick **LCARdS Voice Skin** as the skin. **Preview** there shows the skin for a few seconds, in its idle state.
+3. Open the plugin's settings (**Plugins > LCARdS Voice Skin**) to choose presets and colours.
+
+- A conversation needs an Assist pipeline in Home Assistant with speech to text and text to speech. The skin only draws it; any pipeline works.
+- Kiosk Satellite's Preview always shows the idle state with the voice level at rest. Listening, processing and the moving level only appear in a real conversation, or in the [preview page](./voice-skin-preview).
+
+---
+
+## Presets
+
+**A preset is a frame with a style in each of its places: the starting point you pick for each look.** The Picard presets follow the newer LCARS screens (thin sweeps, readouts), the classic ones the TNG era (elbows and blocks).
+
+| Preset | Look | Frame | Style |
+|--------|------|-------|-------|
+| Comm wave | Full screen | Comm-wave deck | Picard |
+| Crystal lattice | Full screen | Comm-wave deck | Picard |
+| Briefing | Full screen | Briefing bracket | Picard |
+| Helix | Full screen | Briefing bracket | Picard |
+| Vital scan | Full screen | Scan display | Classic |
+| Matrix scan | Full screen | Scan display | Classic |
+| Console | Full screen | Classic frame | Classic |
+| Header bar | Docked | Header bar | Picard |
+| Bracket bar | Docked | Bracket bar | Picard |
+| Pill bar | Docked | Pill bar | Classic |
+| Strip | Docked | Strip | Classic |
+
+---
+
+## Full Screen
+
+**The full screen look covers the dashboard while you talk to the assistant.** Choose a preset, then change any part; a part left at **From preset** keeps the preset's style.
+
+- Picking another **Frame** than the preset's starts from that frame's own styles, so the parts you have not changed still fit the frame.
+- Not every frame has every place: only the scan display has a **Scope**, and **Tools** shows on the comm-wave deck and the briefing bracket on larger screens. A setting for a place the frame lacks is ignored.
+- Portrait screens stack the parts; tall voice level styles turn on their side to fit.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| Preset | select | `Comm wave` | One of the full screen [presets](#presets) |
+| Frame | select | `From preset` | Comm-wave deck, Briefing bracket, Scan display or Classic frame |
+| Voice level | select | `From preset` | Comb, Spectrum, Matrix scan, Helix, Segmented meter, Ladder, Marker band or Fill block. On the scan display, the band under the header |
+| Scope | select | `From preset` | The scan display's second level, above the conversation: the same styles as Voice level, or Hidden |
+| State | select | `From preset` | Word pair, Phase blocks, Square and word or Pill |
+| Command | select | `From preset` | How what you said is shown: Light bar, Line or Label and command |
+| Answer | select | `From preset` | Fade (the newest lines stay in view, older ones fade toward the top), Pages (a long answer in pages with a counter) or Ticker (one scrolling line) |
+| Tools | select | `From preset` | What the assistant ran: Readout rows, Step counter, Dot row or Hidden |
+| Number decoration | boolean | on | The frame's decorative number cascades and coded segments |
+| Title | text | `VOICE INTERFACE` | The title in the frame's header, shown in capitals |
+
+---
+
+## Docked
+
+**The docked look is a bar at the bottom of the screen that leaves the dashboard in view.** It works like the full screen look, with fewer parts.
+
+- The bar is at most 760 dp wide and sits centred on wider screens.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| Preset | select | `Header bar` | One of the docked [presets](#presets) |
+| Frame | select | `From preset` | Header bar, Bracket bar, Pill bar or Strip |
+| Voice level | select | `From preset` | The same styles as the full screen Voice level |
+| State | select | `From preset` | Word pair, Phase blocks, Square and word or Pill |
+| Answer | select | `From preset` | Fade, Pages or Ticker |
+
+---
+
+## Colours
+
+**The skin draws with your dashboard's LCARdS colours and follows its alert mode; each colour can also be changed.**
+
+- LCARdS running in Kiosk Satellite stores the dashboard's colours with this kiosk's [device record](../users-devices) whenever the theme, a token override or the alert mode changes. The plugin reads them through Home Assistant and redraws.
+- The plugin finds the record by the kiosk's name. If the LCARdS device name is different, use **Use kiosk name** in [Users & Devices](../users-devices#this-session), or enter the LCARdS name in **LCARdS device name**.
+- Each colour setting is **From dashboard**, another of the dashboard's colours by name, or **Custom**. A dashboard colour still changes with the alert mode; a custom colour stays fixed.
+- Without LCARdS on the kiosk, or before it has stored any colours, the skin uses the LCARdS defaults.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| LCARdS device name | text | the kiosk's name | The LCARdS device name of this kiosk's dashboard |
+| Frame | select | `From dashboard` | Sweeps, elbows and the main bars. Dashboard: `theme:colors.ui.primary` |
+| Frame 2 | select | `From dashboard` | Bands, labels and quieter bars. Dashboard: `theme:colors.ui.secondary` |
+| Inactive | select | `From dashboard` | Unlit blocks and empty segments. Dashboard: `theme:colors.ui.quaternary` |
+| Accent | select | `From dashboard` | Highlights, such as the title and the processing blink. Dashboard: `theme:colors.ui.tertiary` |
+| Readings | select | `From dashboard` | Scopes, readouts and number cascades. Dashboard: `theme:colors.grid.cascadeStart` |
+| Readings 2 | select | `From dashboard` | Mixed in with Readings. Dashboard: the theme's accent, `var(--lcars-ui-accent-color)` (orange in the classic themes) |
+| Text | select | `From dashboard` | Your command and the answer. Dashboard: `theme:colors.grid.cascadeEnd` |
+| Alert | select | `From dashboard` | The warning end of meters and bands. Dashboard: `theme:colors.alert.red` |
+| Voice level: you | select | `From dashboard` | The voice level and state while you speak. Dashboard: the Readings colour |
+| Voice level: assistant | select | `From dashboard` | The voice level and state while the assistant speaks. Dashboard: the Readings 2 colour |
+| *colour*: custom colour | colour | the LCARdS default | Shown when that colour is Custom: the fixed colour to use |
