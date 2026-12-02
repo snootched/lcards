@@ -42,7 +42,12 @@ const TEXT = {
 const presetsFor = (look) => Object.values(PRESETS).filter((p) => FRAMES[p.frame].look === look);
 const framesFor = (look) => Object.entries(FRAMES).filter(([, f]) => f.look === look);
 
-const view = reactive({ look: 'full', screen: '1005x600', customW: 1280, customH: 720, turn: 'cycle', theme: 'picardBlue', alert: '', text: 'long' });
+/** Every preset, full screen first, for the All presets view. */
+const ALL = Object.entries(PRESETS).map(([key, p]) => ({ key, ...p, look: FRAMES[p.frame].look, era: FRAMES[p.frame].era }))
+  .sort((a, b) => (a.look === b.look ? 0 : a.look === 'full' ? -1 : 1));
+const gridCanvases = [];
+
+const view = reactive({ mode: 'one', look: 'full', screen: '1005x600', customW: 1280, customH: 720, turn: 'cycle', theme: 'picardBlue', alert: '', text: 'long' });
 const blank = () => ({ preset: '', frame: 'From preset', ...Object.fromEntries(PARTS.full.map(([k]) => [k, 'From preset'])) });
 const settings = reactive({
   full: { ...blank(), preset: 'Comm wave', numbers: true, title: 'VOICE INTERFACE' },
@@ -102,7 +107,7 @@ let lvl = 0, avg = 0, last = 0, start = 0, lastState = '', since0 = 0;
 
 function draw(now) {
   raf = requestAnimationFrame(draw);
-  if (!visible || !canvas.value || !wrap.value) return;
+  if (!visible || !wrap.value || (view.mode === 'one' && !canvas.value)) return;
   start ||= now; last ||= now;
   const dt = Math.min(0.1, (now - last) / 1000), t = (now - start) / 1000;
   last = now;
@@ -122,27 +127,51 @@ function draw(now) {
     tools: state === 'listening' ? [] : state === 'processing' ? txt.tools.slice(0, Math.floor(since / 1.2)) : txt.tools,
   };
   const [W, H] = view.screen === 'custom' ? [dp(view.customW, 1280), dp(view.customH, 720)] : view.screen.split('x').map(Number);
-  const cssW = wrap.value.clientWidth, scale = cssW / W, dpr = (window.devicePixelRatio || 1) * scale;
-  const cv = canvas.value;
+  const p = applyColours(palette(view.theme, view.alert), settings.colours);
+  const o = { title: (settings.full.title.trim() || 'VOICE INTERFACE').toUpperCase(), decor: settings.full.numbers };
+  if (view.mode === 'all') {
+    ALL.forEach((pr, i) => {
+      const cv = gridCanvases[i];
+      if (!cv) return;
+      const f = FRAMES[pr.frame];
+      // A docked bar gets a short canvas round it rather than a whole screen
+      const h = f.look === 'docked' ? f.layout(W, H, o).bh + 48 : H;
+      paint(cv, cv.parentElement.clientWidth, W, h, pr.frame, (name, sl) => pr.slots[name] ?? sl.def, p, o, s);
+    });
+    return;
+  }
+  const fk = frameKey.value;
+  paint(canvas.value, wrap.value.clientWidth, W, H, fk, (name, sl) => moduleFor(fk, name, sl), p, o, s);
+}
+
+/** Draw one frame and its parts onto a canvas cssW wide, laid out at W x H dp. */
+function paint(cv, cssW, W, H, fk, moduleKey, p, o, s) {
+  const scale = cssW / W, dpr = (window.devicePixelRatio || 1) * scale;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = cssW + 'px'; cv.style.height = H * scale + 'px';
   }
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  const p = applyColours(palette(view.theme, view.alert), settings.colours);
-  const o = { title: (settings.full.title.trim() || 'VOICE INTERFACE').toUpperCase(), decor: settings.full.numbers };
-  const fk = frameKey.value, f = FRAMES[fk], g = f.layout(W, H, o);
+  const f = FRAMES[fk], g = f.layout(W, H, o);
   try {
     f.draw(c, W, H, s, p, g, o);
     for (const [name, sl] of Object.entries(g.slots)) {
       if (!sl) continue;
-      const key = moduleFor(fk, name, sl);
+      const key = moduleKey(name, sl);
       const mod = key && REG[sl.kinds[0]][key];
       if (!mod) continue;
       c.save(); c.beginPath(); c.rect(sl.x, sl.y, sl.w, sl.h); c.clip(); mod.draw(c, sl, s, p); c.restore();
     }
   } catch (e) { console.error('[VoiceSkinPreview]', e); }
+}
+
+/** Open a preset from the All presets view, with its own settings. */
+function pick(pr) {
+  view.look = pr.look;
+  settings[pr.look].preset = pr.name;
+  settings[pr.look].frame = 'From preset';
+  view.mode = 'one';
 }
 
 function onPreset() { look.value.frame = 'From preset'; }
@@ -165,6 +194,9 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 <template>
   <div class="vsp">
     <div class="vsp-bar">
+      <label>View
+        <select v-model="view.mode"><option value="one">One screen</option><option value="all">All presets</option></select>
+      </label>
       <label>Screen
         <select v-model="view.screen"><option v-for="(t, k) in SCREENS" :key="k" :value="k">{{ t }}</option></select>
       </label>
@@ -192,7 +224,22 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
       </label>
     </div>
 
-    <div ref="wrap" class="vsp-screen"><canvas ref="canvas" role="img" :aria-label="`Voice skin preview: ${look.preset}`" /></div>
+    <div ref="wrap">
+      <div v-if="view.mode === 'one'" class="vsp-screen"><canvas ref="canvas" role="img" :aria-label="`Voice skin preview: ${look.preset}`" /></div>
+      <template v-else>
+        <template v-for="lk in ['full', 'docked']" :key="lk">
+          <p class="vsp-group">{{ lk === 'full' ? 'Full screen' : 'Docked' }}</p>
+          <div class="vsp-grid" :class="{ 'vsp-grid-docked': lk === 'docked' }">
+            <template v-for="(pr, i) in ALL" :key="pr.key">
+              <button v-if="pr.look === lk" type="button" class="vsp-cell" :title="`Open ${pr.name}`" @click="pick(pr)">
+                <span class="vsp-screen"><canvas :ref="(el) => { gridCanvases[i] = el; }" role="img" :aria-label="`Voice skin preset ${pr.name}`" /></span>
+                <span class="vsp-cap"><strong>{{ pr.name }}</strong> · {{ pr.era }}</span>
+              </button>
+            </template>
+          </div>
+        </template>
+      </template>
+    </div>
 
     <div class="vsp-groups">
       <fieldset>
@@ -255,7 +302,15 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 .vsp-bar { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
 /* A stand-in dashboard behind the skin, so Background shows how much comes through */
 .vsp-screen { border-radius: 8px; overflow: hidden; background: repeating-linear-gradient(135deg, var(--vp-c-default-3) 0 24px, var(--vp-c-bg-alt) 24px 48px); }
+.vsp-screen { display: block; }
 .vsp-screen canvas { display: block; }
+.vsp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.vsp-grid-docked { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+.vsp-group { margin: 4px 0 8px; font-weight: 600; color: var(--vp-c-text-1); }
+.vsp-group + .vsp-grid ~ .vsp-group { margin-top: 18px; }
+.vsp-cell { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--vp-c-text-2); font-size: 0.8rem; }
+.vsp-cell:hover .vsp-screen, .vsp-cell:focus-visible .vsp-screen { outline: 2px solid var(--vp-c-brand-1); }
+.vsp-cap strong { color: var(--vp-c-text-1); }
 .vsp-groups { display: grid; gap: 14px; margin-top: 14px; }
 .vsp fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--vp-c-divider); border-radius: 8px; }
 .vsp legend { padding: 0 6px; font-weight: 600; color: var(--vp-c-text-1); }

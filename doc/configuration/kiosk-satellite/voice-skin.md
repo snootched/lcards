@@ -6,6 +6,8 @@ description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistan
 
 **The LCARdS Voice Skin is a Kiosk Satellite plugin that draws the voice assistant as an LCARS screen: what you said, the answer, the assistant's state and a live voice level, in your dashboard's colours.**
 
+![Voice Skin, Comm wave preset: a Picard-style frame with a moving voice level along the top, the state RESPONDING, the question in capitals and the answer below it, in grey and blue](/img/voice-skin/comm-wave.webp)
+
 - Pick a preset for each look: **full screen** covers the dashboard during a conversation, **docked** is a bar at the bottom of the screen. Every part of a preset can then be changed on its own.
 - The skin takes its colours from the LCARdS dashboard on the same kiosk, alert modes included, so a red alert turns the voice screen red too.
 - The answer is the point of the screen: frames and readouts are decoration round it, and the state (listening, processing, responding) is always clear.
@@ -37,19 +39,33 @@ The plugin is in early development: test builds are on its [GitHub releases](htt
 
 **A preset is a frame with a style in each of its places: the starting point you pick for each look.** The Picard presets follow the newer LCARS screens (thin sweeps, readouts), the classic ones the TNG era (elbows and blocks).
 
-| Preset | Look | Frame | Style |
-|--------|------|-------|-------|
-| Comm wave | Full screen | Comm-wave deck | Picard |
-| Crystal lattice | Full screen | Comm-wave deck | Picard |
-| Briefing | Full screen | Briefing bracket | Picard |
-| Helix | Full screen | Briefing bracket | Picard |
-| Vital scan | Full screen | Scan display | Classic |
-| Matrix scan | Full screen | Scan display | Classic |
-| Console | Full screen | Classic frame | Classic |
-| Header bar | Docked | Header bar | Picard |
-| Bracket bar | Docked | Bracket bar | Picard |
-| Pill bar | Docked | Pill bar | Classic |
-| Strip | Docked | Strip | Classic |
+**Full screen.**
+
+| | |
+|---|---|
+| ![Comm wave preset: a moving comb of bars along the top of a Picard frame, answer below](/img/voice-skin/comm-wave.webp) | ![Crystal lattice preset: a fine spectrum with ring markers along the top, the state in a square-and-word block](/img/voice-skin/crystal.webp) |
+| **Comm wave** · Comm-wave deck · Picard | **Crystal lattice** · Comm-wave deck · Picard |
+| ![Briefing preset: a bracket frame with a ladder level on the left and the question on a light bar](/img/voice-skin/briefing.webp) | ![Helix preset: a bracket frame with a turning double helix on the left](/img/voice-skin/helix.webp) |
+| **Briefing** · Briefing bracket · Picard | **Helix** · Briefing bracket · Picard |
+| ![Vital scan preset: a classic frame with number cascades, a coloured band and a scope with a voice comb](/img/voice-skin/vital-scan.webp) | ![Matrix scan preset: a classic frame with a scope showing a matrix scan with brackets](/img/voice-skin/matrix-scan.webp) |
+| **Vital scan** · Scan display · Classic | **Matrix scan** · Scan display · Classic |
+| ![Console preset: a classic elbow frame with phase blocks on the left and a segmented meter at the bottom](/img/voice-skin/console.webp) | |
+| **Console** · Classic frame · Classic | |
+
+**Docked.**
+
+| |
+|---|
+| ![Header bar preset: a black bar with the state and a segmented meter above the answer](/img/voice-skin/header-bar.webp) |
+| **Header bar** · Picard |
+| ![Bracket bar preset: a bar with a bracket and a ladder on the left, the state and the answer](/img/voice-skin/bracket-bar.webp) |
+| **Bracket bar** · Picard |
+| ![Pill bar preset: a classic pill-shaped bar with the state on the left and the answer as a scrolling line](/img/voice-skin/pill-bar.webp) |
+| **Pill bar** · Classic |
+| ![Strip preset: a classic bar with rounded ends, the state as a word pair and the answer beside it](/img/voice-skin/strip.webp) |
+| **Strip** · Classic |
+
+The pictures show each preset mid-answer on a tablet in landscape: Picard presets in the LCARS Picard (blue accent) colours, classic ones in LCARS Classic. On a kiosk they take the dashboard's colours.
 
 ---
 

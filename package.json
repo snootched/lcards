@@ -33,6 +33,7 @@
     "picker:pictures": "node scripts/picker-pictures.mjs",
     "pictures:theme": "node scripts/capture-picture-theme.mjs",
     "gallery:shots": "node --no-maglev scripts/dashboard-shots.mjs doc/gallery/dashboards/*.yaml --video",
+    "shots:voice-skin": "node scripts/voice-skin-shots.mjs",
     "demo:push": "node --no-maglev scripts/demo-push.mjs",
     "video:showcase": "node scripts/marketing-video.mjs --record",
     "video:hero": "node scripts/hero-video.mjs --record",
