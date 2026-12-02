@@ -1,4 +1,4 @@
-// Snapshot of lcards-ks-voice-skin/preview/modules.js at 18bb69a.
+// Snapshot of lcards-ks-voice-skin/preview/modules.js at f3fb58f.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
 // Modules: each draws itself in any box of its size class.
 //   draw(c, b, s, p): c canvas 2D, b {x, y, w, h} in dp, s turn snapshot, p palette (roles)
@@ -6,7 +6,7 @@
 //      avg slow average, hist [levels, newest last], dt }
 // Motion rules: listening follows the voice; processing has its own idle motion (KS sends
 // level 0 while thinking); responding follows the answer audio; idle is still.
-import { K, rgba, lerp, hash } from './kit.js';
+import { K, rgba, lerp, hash, speakerColour } from './kit.js';
 
 const talking = (s) => s.state === 'listening' || s.state === 'responding' || s.state === 'announcement';
 const v = (s) => Math.min(1, s.lvl * 1.4); // speech rarely reaches 1
@@ -203,7 +203,8 @@ export const STATE = {
     draw(c, b, s, p) {
       K.rect(c, b.x, b.y, 6, b.h, s.state === 'idle' ? p.dark : p.text);
       const size = Math.min(b.h * 0.42, 40);
-      K.text(c, 'COMM LINK', b.x + 16, b.y + size * 0.85, size * 0.7, p.structure, 'left', 400, b.w - 20);
+      const who = s.nameOnState && s.speaker; // a frame without a command place names the speaker here
+      K.text(c, who ? s.speaker.toUpperCase() : 'COMM LINK', b.x + 16, b.y + size * 0.85, size * 0.7, who ? speakerColour(s, p) : p.structure, 'left', who ? 500 : 400, b.w - 20);
       K.text(c, WORD[s.state], b.x + 16, b.y + size * 0.85 + size * 1.05, size, blinkOn(s) ? (s.state === 'idle' ? p.structure2 : p.emphasis) : p.structure2, 'left', 400, b.w - 20);
     },
   },
@@ -231,7 +232,8 @@ export const STATE = {
     title: 'Square + word',
     draw(c, b, s, p) {
       const col = s.state === 'idle' ? p.structure2 : s.state === 'processing' ? (blinkOn(s) ? p.emphasis : p.structure2) : s.state === 'listening' ? p.listen : p.speak;
-      const word = WORD[s.state]; c.font = '400 100px Antonio'; const per = c.measureText(word).width / 100; // width per dp of size
+      const who = s.nameOnState && s.speaker ? s.speaker.toUpperCase() + ' › ' : ''; // the speaker, in a frame without a command place
+      const word = WORD[s.state]; c.font = '400 100px Antonio'; const per = c.measureText(who + word).width / 100; // width per dp of size
       const side = Math.min(b.h * 0.7, 44), sideSize = Math.min(side, (b.w - side * 0.5) / per);
       if (b.h > b.w * 0.6 && sideSize < side * 0.75) { // narrow: a bar over the word, the word at full width
         const bar = Math.min(10, b.h * 0.15), size = Math.min(b.h * 0.5, b.w / per);
@@ -241,7 +243,9 @@ export const STATE = {
       }
       const q = Math.min(sideSize * 0.72, b.h * 0.5), gap = Math.max(6, q * 0.4), y = b.y + (b.h + sideSize * 0.7) / 2;
       K.rect(c, b.x, y - q, q, q, col);
-      K.text(c, word, b.x + q + gap, y, sideSize, col, 'left', 400, b.w - q - gap);
+      let wx = b.x + q + gap;
+      if (who) { c.font = `400 ${sideSize}px Antonio`; const ww = c.measureText(who).width; K.text(c, who, wx, y, sideSize, speakerColour(s, p), 'left', 400); wx += ww; }
+      K.text(c, word, wx, y, sideSize, col, 'left', 400, b.x + b.w - wx);
     },
   },
   // Pill (classic end cap) holding the word
@@ -250,7 +254,8 @@ export const STATE = {
     draw(c, b, s, p) {
       const h = Math.min(b.h, 60), y = b.y + (b.h - h) / 2;
       K.pill(c, b.x, y, b.w, h, s.state === 'idle' ? p.structure2 : blinkOn(s) ? p.emphasis : p.structure, true, false);
-      K.text(c, WORD[s.state], b.x + b.w - 10, y + h - 10, Math.min(24, h * 0.42), '#000', 'right', 500, b.w - h / 2 - 14);
+      const who = s.nameOnState && s.speaker ? s.speaker.toUpperCase() + ' › ' : '';
+      K.text(c, who + WORD[s.state], b.x + b.w - 10, y + h - 10, Math.min(24, h * 0.42), '#000', 'right', 500, b.w - h / 2 - 14);
     },
   },
 };
@@ -321,9 +326,17 @@ export const COMMAND = {
       const h = Math.min(b.h, 48 * s.sc), y = b.y + (b.h - h) / 2;
       K.rect(c, b.x, y, b.w - 20, h, s.cmd ? p.structure : p.dark); K.rect(c, b.x + b.w - 14, y, 14, h, s.cmd ? p.data : p.dark);
       K.rect(c, b.x + 8, y + 8, 6, 6, '#000');
+      let tab = 0;
+      if (s.cmd && s.speaker) { // who is talking: a tab in their colour at the start of the bar
+        const ns = Math.min(h * 0.5, 22 * s.sc); c.font = `500 ${ns}px Antonio`;
+        tab = Math.min(c.measureText(s.speaker.toUpperCase()).width + 28, b.w * 0.4);
+        K.rect(c, b.x, y, tab, h, speakerColour(s, p));
+        K.text(c, s.speaker.toUpperCase(), b.x + 12, y + h * 0.5 + ns * 0.36, ns, '#000', 'left', 500, tab - 18);
+        tab += 6;
+      }
       if (s.cmd) {
         // one line: shrink to fit down to 70%, then keep the end of the command after an ellipsis
-        const full = Math.min(h * 0.55, 26 * s.sc), room = b.w - 50; let str = s.cmd.toUpperCase(), size = full;
+        const full = Math.min(h * 0.55, 26 * s.sc), room = b.w - 50 - tab; let str = s.cmd.toUpperCase(), size = full;
         c.font = `400 ${size}px Antonio`; const w = c.measureText(str).width;
         if (w > room) size = Math.max(full * 0.7, full * room / w);
         c.font = `400 ${size}px Antonio`;
@@ -337,9 +350,12 @@ export const COMMAND = {
     title: 'Command: line',
     draw(c, b, s, p) {
       if (!s.cmd) return;
-      const size = cmdSize(b, s) * 0.8, lines = wrap(c, s.cmd.toUpperCase(), b.w - 22, size);
-      K.rect(c, b.x, b.y + size * 0.2, 8, size * 0.8, p.emphasis);
-      lines.slice(0, Math.max(1, Math.floor(b.h / (size * 1.2)))).forEach((l, i) => K.text(c, l, b.x + 18, b.y + size * (1 + i * 1.2), size, p.emphasis));
+      const size = cmdSize(b, s) * 0.8;
+      K.rect(c, b.x, b.y + size * 0.2, 8, size * 0.8, s.speaker ? speakerColour(s, p) : p.emphasis);
+      let name = 0; // who is talking, before the command in their colour
+      if (s.speaker) { const n = s.speaker.toUpperCase() + ' ›'; c.font = `500 ${size}px Antonio`; name = c.measureText(n).width + size * 0.4; K.text(c, n, b.x + 18, b.y + size, size, speakerColour(s, p), 'left', 500); }
+      const lines = wrap(c, s.cmd.toUpperCase(), b.w - 22 - name, size);
+      lines.slice(0, Math.max(1, Math.floor(b.h / (size * 1.2)))).forEach((l, i) => K.text(c, l, b.x + 18 + name, b.y + size * (1 + i * 1.2), size, p.emphasis));
     },
   },
   // A label over the command, as in the word-pair state
@@ -348,7 +364,8 @@ export const COMMAND = {
     draw(c, b, s, p) {
       if (!s.cmd) return;
       const size = cmdSize(b, s); K.rect(c, b.x, b.y, 4, b.h, p.structure2);
-      K.text(c, 'COMMAND', b.x + 12, b.y + size * 0.6, size * 0.55, p.structure2);
+      // The label names who is talking, in their colour, when Kiosk Satellite knows
+      K.text(c, s.speaker ? s.speaker.toUpperCase() : 'COMMAND', b.x + 12, b.y + size * 0.6, size * 0.55, s.speaker ? speakerColour(s, p) : p.structure2, 'left', s.speaker ? 500 : 400);
       const lines = wrap(c, s.cmd, b.w - 14, size), fit = Math.max(1, Math.floor((b.h - size * 0.8) / (size * 1.15)));
       const shown = lines.slice(0, fit); if (lines.length > fit) shown[fit - 1] = shown[fit - 1].replace(/\s*\S+$/, '') + ' …';
       shown.forEach((l, i) => K.text(c, l, b.x + 12, b.y + size * 0.8 + (i + 1) * size * 1.1, size, p.structure));

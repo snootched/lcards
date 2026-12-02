@@ -1,4 +1,4 @@
-// Snapshot of lcards-ks-voice-skin/preview/frames.js at 18bb69a.
+// Snapshot of lcards-ks-voice-skin/preview/frames.js at f3fb58f.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
 // Frames: the structure (sweeps, elbows, rails, title) plus named slots modules plug into.
 //   layout(w, h, o) -> { slots: { name: { x, y, w, h, kinds, def, optional } }, ...geometry }

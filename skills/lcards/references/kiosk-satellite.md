@@ -50,6 +50,22 @@ Checked 2026-12-01 with Kiosk Satellite 2026.11.38 and plugin 0.4.1.
 - **Colour settings:** each colour role (Frame, Frame 2, Inactive, Accent, Readings, Readings 2, Text, Alert) and the two voice level colours (**Voice level: you**, **Voice level: assistant**) can be **From dashboard**, another dashboard colour by name (still follows alerts) or **Custom** (fixed). The assistant's voice level defaults to the theme's accent (`--lcars-ui-accent-color`: orange in the classic HA-LCARS themes, the accent in the LCARdS Picard variants).
 - **To try looks before setting a kiosk up,** point the user to the Voice Skin Preview page in the LCARdS docs (Configuration > Kiosk Satellite): every preset and setting with a conversation playing, and the list of settings to copy. Kiosk Satellite's own **Preview** button only shows the idle state for a few seconds.
 
+## Ground Control (who is talking, who is there)
+
+Checked 2026-12-02 with Ground Control 2026.11.19 and Kiosk Satellite 2026.11.38.
+
+- **Kiosk Satellite Ground Control is a companion service from Kiosk Satellite's author** that does the voice and vision work a tablet can't: a Home Assistant app or a Docker container (CPU, NVIDIA, Intel or AMD images), at port 10900. The kiosk connects to it under Kiosk Satellite > **Ground Control**, and each kiosk is approved on Ground Control's **Kiosks** page.
+- **Voice Match** recognizes enrolled people by voice (each person reads a text aloud once per device model, on the **People** page). With it on, the kiosk has:
+  - a **Speaker** sensor, usually `sensor.<kiosk node name>_speaker`: the name of the person talking, set about a second into a command and empty when a command starts or the voice isn't enrolled;
+  - the `esphome.kiosk_satellite_speaker` event (`event_type` `recognized` or `unknown`, `name`, `person` such as `person.ana`, `score`, `by`, `device_id`);
+  - **Show who is talking** (the name before the command on Kiosk Satellite's own overlay), **Answer: Chosen people** (ignore everyone else), and personal commands ("my calendar", "my playlist") for LLM agents.
+- **Vision Match** recognizes faces with the kiosk's camera: a **Face** sensor (the person looking at the kiosk, cleared 3 seconds after they leave), a **People in view** sensor, and the `esphome.kiosk_satellite_face` event (`arrived`, `left`, `pin_skipped`, `lockdown_off`, with `name` and `person`).
+- **Using them with LCARdS:**
+  - Show the Speaker or Face sensor like any text sensor: a button or a data grid cell with the sensor as its entity.
+  - Drive LCARdS from automations on those events, aimed at that kiosk's dashboard with `target_device_names` (the LCARdS device name): `lcards.play_sound` for a greeting chime when someone arrives, or an alert mode for a person.
+  - The LCARdS Voice Skin names the person talking: its **Show who is talking** setting (on by default) reads the Speaker sensor, with a **Speaker sensor** setting for a kiosk whose entity has another name. Kiosk Satellite does not pass Ground Control's colour for the person to skins yet, so the name uses the skin's **Who is talking** colour.
+- **Face and voice recognition are not security.** A photo or a recording of an enrolled person can be recognized as them; never unlock doors or disarm alarms from these sensors or events.
+
 ## Collecting diagnostics
 
 - **Browser DevTools can't attach** to Kiosk Satellite (`chrome://inspect` doesn't list it).

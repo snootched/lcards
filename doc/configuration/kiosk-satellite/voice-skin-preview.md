@@ -9,6 +9,7 @@ description: "Try the LCARdS Voice Skin for Kiosk Satellite live: every preset, 
 
 - The controls under the screen are the settings with the names Kiosk Satellite shows: **Voice Satellite** holds Kiosk Satellite's own [voice settings](./voice-skin#kiosk-satellite-settings) (overlay mode, background, text size), the other groups the plugin's. **Settings to set in Kiosk Satellite** lists the ones you changed, ready to copy to the kiosk.
 - **Dashboard theme** and **Alert mode** stand in for the colours your dashboard gives the skin. On a kiosk they come from LCARdS itself.
+- **Who is talking** shows how the name of the person talking appears, as Ground Control's Voice Match gives it.
 - **View: All presets** plays every preset side by side; click one to open it with its settings.
 - **Turn** plays a whole conversation (listening, processing, the answer, then idle) or holds one state. **Screen** shows the layout on other screen sizes, portrait included, or any size in dp with **Custom size**: a dp is a pixel divided by the screen's scale, so a 1920 × 1200 tablet at 2× scale is 960 × 600 dp.
 

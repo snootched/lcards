@@ -47,7 +47,7 @@ const ALL = Object.entries(PRESETS).map(([key, p]) => ({ key, ...p, look: FRAMES
   .sort((a, b) => (a.look === b.look ? 0 : a.look === 'full' ? -1 : 1));
 const gridCanvases = [];
 
-const view = reactive({ mode: 'one', look: 'full', screen: '1005x600', customW: 1280, customH: 720, turn: 'cycle', theme: 'picardBlue', alert: '', text: 'long' });
+const view = reactive({ speaker: 'name', mode: 'one', look: 'full', screen: '1005x600', customW: 1280, customH: 720, turn: 'cycle', theme: 'picardBlue', alert: '', text: 'long' });
 const blank = () => ({ preset: '', frame: 'From preset', ...Object.fromEntries(PARTS.full.map(([k]) => [k, 'From preset'])) });
 const settings = reactive({
   full: { ...blank(), preset: 'Comm wave', numbers: true, title: 'VOICE INTERFACE' },
@@ -57,6 +57,8 @@ const settings = reactive({
 /** Kiosk Satellite's own Voice Satellite options that change the skin (Appearance, Conversation). */
 const KS_DEFAULTS = { background: -1, textSize: 100, reactive: true, showCommand: true, showAnswer: true, showTools: true };
 const ks = reactive({ ...KS_DEFAULTS });
+/** The plugin's Who is talking settings (Ground Control Voice Match). */
+const who = reactive({ show: true });
 const KS_TITLES = { background: 'Background', textSize: 'Text size', reactive: 'Reactive activity bar', showCommand: 'Show what you said', showAnswer: 'Show the answer', showTools: 'Show tool use' };
 const look = computed(() => settings[view.look]);
 const preset = computed(() => presetsFor(view.look).find((p) => p.name === look.value.preset) ?? presetsFor(view.look)[0]);
@@ -80,6 +82,7 @@ function moduleFor(fk, slotName, sl) {
 const changed = computed(() => {
   const out = [];
   if (view.look !== 'full') out.push(['Voice Satellite', 'Overlay mode', 'Docked']);
+  if (!who.show) out.push(['Who is talking', 'Show who is talking', 'off']);
   for (const [k, t] of Object.entries(KS_TITLES)) {
     if (ks[k] === KS_DEFAULTS[k]) continue;
     out.push(['Voice Satellite', t, typeof ks[k] === 'boolean' ? (ks[k] ? 'on' : 'off') : String(ks[k])]);
@@ -125,6 +128,9 @@ function draw(now) {
     cmd: state === 'announcement' ? '' : state === 'listening' ? txt.cmd.slice(0, Math.floor(since * 18)) : txt.cmd,
     ans: state === 'listening' || state === 'processing' ? '' : state === 'responding' ? txt.ans.slice(0, Math.floor(since * 30)) : txt.ans,
     tools: state === 'listening' ? [] : state === 'processing' ? txt.tools.slice(0, Math.floor(since / 1.2)) : txt.tools,
+    // Ground Control names the speaker about a second into the command
+    speaker: who.show && view.speaker && state !== 'idle' && !(state === 'listening' && since < 1) ? 'Ana' : '',
+    speakerColor: view.speaker === 'gc' ? '#e8a33d' : null,
   };
   const [W, H] = view.screen === 'custom' ? [dp(view.customW, 1280), dp(view.customH, 720)] : view.screen.split('x').map(Number);
   const p = applyColours(palette(view.theme, view.alert), settings.colours);
@@ -154,6 +160,7 @@ function paint(cv, cssW, W, H, fk, moduleKey, p, o, s) {
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
   const f = FRAMES[fk], g = f.layout(W, H, o);
+  s.nameOnState = !g.slots.command; // no command place: the state names the speaker
   try {
     f.draw(c, W, H, s, p, g, o);
     for (const [name, sl] of Object.entries(g.slots)) {
@@ -180,6 +187,7 @@ function reset() {
   Object.assign(settings.docked, { ...blank(), preset: 'Header bar' });
   for (const [key] of COLOURS) settings.colours[key] = 'From dashboard';
   Object.assign(ks, KS_DEFAULTS);
+  who.show = true;
   view.look = 'full';
 }
 
@@ -215,6 +223,13 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
       </label>
       <label>Answer length
         <select v-model="view.text"><option value="long">Long</option><option value="short">Short</option></select>
+      </label>
+      <label>Who is talking
+        <select v-model="view.speaker">
+          <option value="">Nobody known</option>
+          <option value="name">Ana (Who is talking colour)</option>
+          <option value="gc">Ana (Ground Control colour)</option>
+        </select>
       </label>
       <label>Dashboard theme
         <select v-model="view.theme"><option v-for="(t, k) in THEMES" :key="k" :value="k">{{ t }}</option></select>
@@ -257,6 +272,10 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
         <label class="vsp-check"><input v-model="ks.showCommand" type="checkbox"> Show what you said</label>
         <label class="vsp-check"><input v-model="ks.showAnswer" type="checkbox"> Show the answer</label>
         <label class="vsp-check"><input v-model="ks.showTools" type="checkbox"> Show tool use</label>
+      </fieldset>
+      <fieldset>
+        <legend>Who is talking</legend>
+        <label class="vsp-check"><input v-model="who.show" type="checkbox"> Show who is talking</label>
       </fieldset>
       <fieldset>
         <legend>{{ view.look === 'full' ? 'Full screen' : 'Docked' }}</legend>
