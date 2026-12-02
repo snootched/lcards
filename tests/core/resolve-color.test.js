@@ -121,3 +121,17 @@ test('no module hand-rolls resolver + resolveCssVariable (use resolveColor)', ()
     });
     assert.deepEqual(strays, [], 'use resolveColor(value, { concrete: true }) from core/themes/resolve-color.js');
 });
+
+test('var() fallbacks nest to any depth, whichever level is set', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const chain = 'var(--nest-a, var(--nest-b, var(--nest-c, #010203)))';
+    assert.equal(resolveColor(chain, { concrete: true, element: el }), '#010203');
+    el.style.setProperty('--nest-b', '#0a0b0c');
+    assert.equal(resolveColor(chain, { concrete: true, element: el }), '#0a0b0c');
+    el.style.setProperty('--nest-a', '#2266ff');
+    assert.equal(resolveColor(chain, { concrete: true, element: el }), '#2266ff');
+    // Text round a nested var() is kept.
+    assert.equal(ColorUtils.resolveCssVariable(`1px solid ${chain}`, '', el), '1px solid #2266ff');
+    el.remove();
+});
