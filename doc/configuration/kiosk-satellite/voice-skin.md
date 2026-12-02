@@ -131,6 +131,23 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 
 ---
 
+## Who Is Talking
+
+**With Kiosk Satellite Ground Control's Voice Match, the skin names the person talking: before the command, or before the state word in the docked looks.**
+
+- Ground Control is a companion service from Kiosk Satellite's author (a Home Assistant app or a Docker container) that recognizes enrolled voices. With Voice Match on, the kiosk's **Speaker** sensor holds the name of the person talking, about a second into the command, and the skin reads it.
+- The name is cleared when each command starts, so a name from an earlier conversation never shows.
+- The name is drawn in Ground Control's colour for the person when Kiosk Satellite passes it to skins; today it doesn't, so the name uses the **Who is talking** colour (the dashboard's Accent unless set in [Colours](#colours)).
+- Try it in the [preview](./voice-skin-preview) with **Who is talking**.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| Show who is talking | boolean | on | Names the person talking. Plugin settings, **Who is talking** group |
+| Speaker sensor | entity | `sensor.<kiosk name>_speaker` | The kiosk's Speaker sensor. Set it only when the kiosk's entities use another name |
+| Voice Match (Kiosk Satellite) | setting | off | Voice Satellite > **Ground Control Voice Match** on the kiosk; needs Ground Control connected and people enrolled |
+
+---
+
 ## Colours
 
 **The skin draws with your dashboard's LCARdS colours and follows its alert mode; each colour can also be changed.**
@@ -153,4 +170,5 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 | Alert | select | `From dashboard` | The warning end of meters and bands. Dashboard: `theme:colors.alert.red` |
 | Voice level: you | select | `From dashboard` | The voice level and state while you speak. Dashboard: the Readings colour |
 | Voice level: assistant | select | `From dashboard` | The voice level and state while the assistant speaks. Dashboard: the Readings 2 colour |
+| Who is talking | select | `From dashboard` | The name of the person talking, when Ground Control's colour for them isn't known. Dashboard: the Accent colour |
 | *colour*: custom colour | colour | the LCARdS default | Shown when that colour is Custom: the fixed colour to use |

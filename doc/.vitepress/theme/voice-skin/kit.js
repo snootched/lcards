@@ -1,9 +1,11 @@
-// Snapshot of lcards-ks-voice-skin/preview/kit.js at 18bb69a.
+// Snapshot of lcards-ks-voice-skin/preview/kit.js at f3fb58f.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
 // Drawing kit shared by the preview pages. Only what android.graphics.Canvas has
 // (rects, paths with arcs, text, clip, alpha), so modules port to Java 1:1. Sizes in dp.
 // Colours are roles: structure, structure2, dark, emphasis, data, data2, text, alert, plus listen and
-// speak (the voice level while the user / the assistant speaks; data and data2 unless a setting picks others).
+// speak (the voice level while the user / the assistant speaks; data and data2 unless a setting picks others)
+// and speaker (the name of the person talking, emphasis unless a setting picks another; Ground Control's
+// colour for the person wins when Kiosk Satellite gives one, see speakerColour).
 
 export const THEMES = {
   // HA-LCARS LCARS Picard I (ui-primary, ui-secondary, card-bottom, ui-tertiary); data = lcars-ice
@@ -42,7 +44,7 @@ export function palette(theme, alert) {
   const p = { ...THEMES[theme] };
   const shift = alert === 'gray' || alert === 'black' ? (hex) => grey(hex, alert === 'black') : alert ? (hex) => tint(hex, ALERT_TINT[alert]) : null;
   if (shift) for (const k of ['structure', 'structure2', 'dark', 'emphasis', 'data', 'data2']) p[k] = shift(p[k]);
-  p.listen = p.data; p.speak = p.data2;
+  p.listen = p.data; p.speak = p.data2; p.speaker = p.emphasis;
   return p;
 }
 
@@ -52,7 +54,10 @@ export const COLOURS = [
   ['color_accent', 'Accent', 'emphasis'], ['color_readings', 'Readings', 'data'], ['color_readings2', 'Readings 2', 'data2'],
   ['color_text', 'Text', 'text'], ['color_alert', 'Alert', 'alert'],
   ['color_listen', 'Voice level: you', 'listen'], ['color_speak', 'Voice level: assistant', 'speak'],
+  ['color_speaker', 'Who is talking', 'speaker'],
 ];
+// The colour of the speaker's name: Ground Control's colour for the person when there is one, else the speaker role.
+export const speakerColour = (s, p) => s.speakerColor || p.speaker;
 // Apply colour settings ({ key: 'From dashboard' | a title of the first eight | 'Custom', key_custom: '#rrggbb' })
 // over a dashboard palette, as SkinConfig.colours does: a dashboard name takes that dashboard colour.
 export function applyColours(dash, settings = {}) {
