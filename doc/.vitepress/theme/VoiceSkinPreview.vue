@@ -49,6 +49,10 @@ const settings = reactive({
   docked: { ...blank(), preset: 'Header bar' },
   colours: Object.fromEntries(COLOURS.flatMap(([key]) => [[key, 'From dashboard'], [key + '_custom', '#ffffff']])),
 });
+/** Kiosk Satellite's own Voice Satellite options that change the skin (Appearance, Conversation). */
+const KS_DEFAULTS = { background: -1, textSize: 100, reactive: true, showCommand: true, showAnswer: true, showTools: true };
+const ks = reactive({ ...KS_DEFAULTS });
+const KS_TITLES = { background: 'Background', textSize: 'Text size', reactive: 'Reactive activity bar', showCommand: 'Show what you said', showAnswer: 'Show the answer', showTools: 'Show tool use' };
 const look = computed(() => settings[view.look]);
 const preset = computed(() => presetsFor(view.look).find((p) => p.name === look.value.preset) ?? presetsFor(view.look)[0]);
 const frameKey = computed(() => framesFor(view.look).find(([, f]) => f.name === look.value.frame)?.[0] ?? preset.value.frame);
@@ -70,6 +74,11 @@ function moduleFor(fk, slotName, sl) {
 /** Settings that differ from the plugin's defaults, as Kiosk Satellite names them. */
 const changed = computed(() => {
   const out = [];
+  if (view.look !== 'full') out.push(['Voice Satellite', 'Overlay mode', 'Docked']);
+  for (const [k, t] of Object.entries(KS_TITLES)) {
+    if (ks[k] === KS_DEFAULTS[k]) continue;
+    out.push(['Voice Satellite', t, typeof ks[k] === 'boolean' ? (ks[k] ? 'on' : 'off') : String(ks[k])]);
+  }
   for (const lk of ['full', 'docked']) {
     const s = settings[lk], group = lk === 'full' ? 'Full screen' : 'Docked';
     if (s.preset !== (lk === 'full' ? 'Comm wave' : 'Header bar')) out.push([group, 'Preset', s.preset]);
@@ -101,12 +110,13 @@ function draw(now) {
   if (state === 'cycle') { const ph = t % 22; state = ph < 4 ? 'listening' : ph < 8 ? 'processing' : ph < 19 ? 'responding' : 'idle'; }
   if (state !== lastState) { lastState = state; since0 = t; }
   const talking = state === 'listening' || state === 'responding' || state === 'announcement';
-  const raw = talking ? Math.max(0, 0.32 + 0.3 * Math.sin(t * 7) * Math.sin(t * 2.3) + 0.14 * Math.sin(t * 17)) : 0;
+  const raw = talking && ks.reactive ? Math.max(0, 0.32 + 0.3 * Math.sin(t * 7) * Math.sin(t * 2.3) + 0.14 * Math.sin(t * 17)) : 0;
   lvl += (raw - lvl) * Math.min(1, dt * 18); avg += (lvl - avg) * Math.min(1, dt * 2);
   hist.push(lvl); if (hist.length > 600) hist.shift();
-  const txt = TEXT[view.text], since = t - since0;
+  const base = TEXT[view.text], since = t - since0;
+  const txt = { cmd: ks.showCommand ? base.cmd : '', ans: ks.showAnswer ? base.ans : '', tools: ks.showTools ? base.tools : [] };
   const s = {
-    t, dt, state, lvl, avg, hist, bg: 0.86, sc: 1, streaming: state === 'responding' && since * 30 < txt.ans.length,
+    t, dt, state, lvl, avg, hist, bg: ks.background < 0 ? 0.86 : ks.background / 100, sc: ks.textSize / 100, streaming: state === 'responding' && since * 30 < txt.ans.length,
     cmd: state === 'announcement' ? '' : state === 'listening' ? txt.cmd.slice(0, Math.floor(since * 18)) : txt.cmd,
     ans: state === 'listening' || state === 'processing' ? '' : state === 'responding' ? txt.ans.slice(0, Math.floor(since * 30)) : txt.ans,
     tools: state === 'listening' ? [] : state === 'processing' ? txt.tools.slice(0, Math.floor(since / 1.2)) : txt.tools,
@@ -140,6 +150,8 @@ function reset() {
   Object.assign(settings.full, { ...blank(), preset: 'Comm wave', numbers: true, title: 'VOICE INTERFACE' });
   Object.assign(settings.docked, { ...blank(), preset: 'Header bar' });
   for (const [key] of COLOURS) settings.colours[key] = 'From dashboard';
+  Object.assign(ks, KS_DEFAULTS);
+  view.look = 'full';
 }
 
 onMounted(() => {
@@ -153,9 +165,6 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 <template>
   <div class="vsp">
     <div class="vsp-bar">
-      <label>Look
-        <select v-model="view.look"><option value="full">Full screen</option><option value="docked">Docked</option></select>
-      </label>
       <label>Screen
         <select v-model="view.screen"><option v-for="(t, k) in SCREENS" :key="k" :value="k">{{ t }}</option></select>
       </label>
@@ -187,6 +196,22 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 
     <div class="vsp-groups">
       <fieldset>
+        <legend>Voice Satellite</legend>
+        <label>Overlay mode
+          <select v-model="view.look"><option value="full">Full screen</option><option value="docked">Docked</option></select>
+        </label>
+        <label>Background: {{ ks.background < 0 ? 'skin default' : ks.background }}
+          <input v-model.number="ks.background" type="range" min="-1" max="100" step="1">
+        </label>
+        <label>Text size: {{ ks.textSize }}
+          <input v-model.number="ks.textSize" type="range" min="50" max="200" step="5">
+        </label>
+        <label class="vsp-check"><input v-model="ks.reactive" type="checkbox"> Reactive activity bar</label>
+        <label class="vsp-check"><input v-model="ks.showCommand" type="checkbox"> Show what you said</label>
+        <label class="vsp-check"><input v-model="ks.showAnswer" type="checkbox"> Show the answer</label>
+        <label class="vsp-check"><input v-model="ks.showTools" type="checkbox"> Show tool use</label>
+      </fieldset>
+      <fieldset>
         <legend>{{ view.look === 'full' ? 'Full screen' : 'Docked' }}</legend>
         <label>Preset
           <select v-model="look.preset" @change="onPreset"><option v-for="p in presetsFor(view.look)" :key="p.name">{{ p.name }}</option></select>
@@ -216,7 +241,8 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
     <div class="vsp-out">
       <strong>Settings to set in Kiosk Satellite</strong>
       <button type="button" @click="reset">Reset</button>
-      <p v-if="!changed.length">None: these are the plugin's defaults.</p>
+      <p class="vsp-where">Voice Satellite settings are under Voice Satellite &gt; Appearance and Conversation on the kiosk; the others under Plugins &gt; LCARdS Voice Skin.</p>
+      <p v-if="!changed.length">None: these are the defaults.</p>
       <ul v-else><li v-for="[g, t, v] in changed" :key="g + t">{{ g }} › {{ t }}: <code>{{ v }}</code></li></ul>
     </div>
   </div>
@@ -227,7 +253,8 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 .vsp label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--vp-c-text-2); }
 .vsp select, .vsp input[type="text"], .vsp input[type="number"] { padding: 4px 6px; border: 1px solid var(--vp-c-divider); border-radius: 6px; background: var(--vp-c-bg); color: var(--vp-c-text-1); font-size: 0.85rem; }
 .vsp-bar { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
-.vsp-screen { border-radius: 8px; overflow: hidden; background: #12161c; }
+/* A stand-in dashboard behind the skin, so Background shows how much comes through */
+.vsp-screen { border-radius: 8px; overflow: hidden; background: repeating-linear-gradient(135deg, var(--vp-c-default-3) 0 24px, var(--vp-c-bg-alt) 24px 48px); }
 .vsp-screen canvas { display: block; }
 .vsp-groups { display: grid; gap: 14px; margin-top: 14px; }
 .vsp fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--vp-c-divider); border-radius: 8px; }
@@ -241,5 +268,7 @@ onUnmounted(() => { cancelAnimationFrame(raf); observer?.disconnect(); });
 .vsp-out { margin-top: 14px; font-size: 0.85rem; }
 .vsp-out button { margin-left: 12px; padding: 2px 12px; border: 1px solid var(--vp-c-brand-1); border-radius: 999px; color: var(--vp-c-brand-2); font-size: 0.8rem; }
 .vsp-out button:hover { background: var(--vp-c-brand-soft); }
+.vsp-where { color: var(--vp-c-text-2); font-size: 0.8rem; }
+.vsp input[type="range"] { width: 100%; accent-color: var(--vp-c-brand-1); }
 .vsp-out ul, .vsp-out p { margin: 6px 0 0; }
 </style>
