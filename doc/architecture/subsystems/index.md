@@ -2,7 +2,7 @@
 
 LCARdS exposes a set of singleton services on `window.lcards.core.*`. `window.lcards.core` is the `LCARdSCore` instance itself (`src/lcards-main.js` assigns `window.lcards.core = lcardsCore`), so every service below is a property of that object, created once by `LCARdSCore._performInitialization()` (`src/core/lcards-core.js`). Cards never instantiate core subsystems themselves; they read them from `window.lcards.core` (or from the `_singletons` map `LCARdSCard` builds from it).
 
-Fourteen services extend `BaseService` (`src/core/BaseService.js`): `themeManager`, `rulesManager`, `dataSourceManager`, `animationManager`, `assetManager`, `helperManager`, `soundManager`, `screenEffectManager`, `borgAssimilationManager`, `integrationService`, `deviceIdentityManager`, `scopedSettingsService`, `portalOverlayManager` and `connectionOverlayService`. The rest are plain classes: `systemsManager` (`CoreSystemsManager`), `validationService`, `configManager`, `stylePresetManager`, `componentManager`, `packManager` and `performanceMonitor`. Being a `BaseService` only gives a class no-op `updateHass()` / `ingestHass()` defaults and `getServiceInfo()`; whether a service actually receives HASS is decided by the list in `LCARdSCore._updateHass()` (see [HASS distribution](#hass-distribution)).
+Fifteen services extend `BaseService` (`src/core/BaseService.js`): `themeManager`, `rulesManager`, `dataSourceManager`, `animationManager`, `assetManager`, `helperManager`, `soundManager`, `screenEffectManager`, `borgAssimilationManager`, `integrationService`, `deviceIdentityManager`, `kioskSatelliteBridge`, `scopedSettingsService`, `portalOverlayManager` and `connectionOverlayService`. The rest are plain classes: `systemsManager` (`CoreSystemsManager`), `validationService`, `configManager`, `stylePresetManager`, `componentManager`, `packManager` and `performanceMonitor`. Being a `BaseService` only gives a class no-op `updateHass()` / `ingestHass()` defaults and `getServiceInfo()`; whether a service actually receives HASS is decided by the list in `LCARdSCore._updateHass()` (see [HASS distribution](#hass-distribution)).
 
 To inspect any of them from the browser console, use `window.lcards.debug.singleton('<name>')` (it calls that service's `getDebugInfo()`) and `window.lcards.debug.singletons()` (every service that has one). See [Debug API: `debug.singleton(manager)`](../../development/debug-api.md#debug-singleton-manager).
 
@@ -21,6 +21,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [DataSource System](#datasource-system) | `dataSourceManager` | `DataSourceManager` (`core/data-sources/DataSourceManager.js`) | Named entity buffers with processor pipelines |
 | [Device Identity](#device-identity) | `deviceIdentityManager` | `DeviceIdentityManager` (`core/services/DeviceIdentityManager.js`) | Stable per-browser UUID and display name |
 | [Helper Manager](#helper-manager) | `helperManager` | `LCARdSHelperManager` (`core/helpers/lcards-helper-manager.js`) | LCARdS `input_*` helper entities: create, read, write, watch |
+| [Kiosk Satellite Bridge](#kiosk-satellite-bridge) | `kioskSatelliteBridge` | `KioskSatelliteBridge` (`core/services/KioskSatelliteBridge.js`) | Shares the resolved palette with native Kiosk Satellite apps |
 | [Integration Service](#integration-service) | `integrationService` | `IntegrationService` (`core/services/IntegrationService.js`) | Backend probe, global storage helpers, push events |
 | [Pack System](#pack-system) | `packManager` | `PackManager` (`core/PackManager.js`) | Loads built-in packs into the registries |
 | [Performance Monitor](#performance-monitor) | `performanceMonitor` | `AnimationPerformanceMonitor` (`core/animation/PerformanceMonitor.js`) | FPS watch for canvas background animations |
@@ -177,6 +178,16 @@ Consult this when cards need derived sensor data, statistics-based displays, or 
 Provides a stable browser-profile identity: a UUID kept in `localStorage` and a display name stored in the backend. This identity is the key for device-scoped settings in the Scoped Settings waterfall and for device targeting of LCARdS actions.
 
 Consult this when implementing per-device configuration or device-specific features like kiosk overrides.
+
+---
+
+## Kiosk Satellite Bridge
+
+**`window.lcards.core.kioskSatelliteBridge`** · [Full reference →](./kiosk-satellite-bridge.md)
+
+Inside Kiosk Satellite only: resolves the dashboard's colours (theme, overrides, view theme, alert mode) to concrete values and stores them in this device's record, where native kiosk apps such as the LCARdS voice skin read them with `lcards/palette/get` by the LCARdS device name.
+
+Consult this when changing which colours native apps get, or when the voice skin shows the wrong colours.
 
 ---
 

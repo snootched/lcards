@@ -263,6 +263,7 @@ const devSidebar = [
         { text: 'Device Identity',      link: '/architecture/subsystems/device-identity' },
         { text: 'Helper Manager',       link: '/architecture/subsystems/helper-manager' },
         { text: 'Integration Service',  link: '/architecture/subsystems/integration-service' },
+        { text: 'Kiosk Satellite Bridge', link: '/architecture/subsystems/kiosk-satellite-bridge' },
         { text: 'Pack System',          link: '/architecture/subsystems/pack-system' },
         { text: 'Portal Overlay Manager', link: '/architecture/subsystems/portal-overlay-manager' },
         { text: 'Rules Engine',         link: '/architecture/subsystems/rules-engine' },
