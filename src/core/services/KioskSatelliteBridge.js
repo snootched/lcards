@@ -38,7 +38,7 @@ export const PALETTE_SOURCES = Object.freeze({
     dark:       'theme:colors.ui.quaternary',
     emphasis:   'theme:colors.ui.tertiary',
     data:       'theme:colors.grid.cascadeStart',
-    data2:      'var(--lcars-orange, var(--lcards-orange-medium))',
+    data2:      'var(--lcars-ui-accent-color, var(--lcars-orange, var(--lcards-orange-medium)))',
     text:       'theme:colors.grid.cascadeEnd',
     alert:      'theme:colors.alert.red',
 });

@@ -493,6 +493,13 @@ export default withMermaid(defineConfig({
               { text: 'Connectivity',      link: '/configuration/connectivity' },
             ],
           },
+          {
+            text: 'Kiosk Satellite',
+            items: [
+              { text: 'Voice Skin',         link: '/configuration/kiosk-satellite/voice-skin' },
+              { text: 'Voice Skin Preview', link: '/configuration/kiosk-satellite/voice-skin-preview' },
+            ],
+          },
         ],
       },
       {
@@ -852,6 +859,13 @@ export default withMermaid(defineConfig({
             { text: 'Home Assistant Actions',        link: '/configuration/ha-actions' },
             { text: 'Using browser_mod', link: '/configuration/browser-mod' },
             { text: 'Connectivity',      link: '/configuration/connectivity' },
+          ],
+        },
+        {
+          text: 'Kiosk Satellite',
+          items: [
+            { text: 'Voice Skin',         link: '/configuration/kiosk-satellite/voice-skin' },
+            { text: 'Voice Skin Preview', link: '/configuration/kiosk-satellite/voice-skin-preview' },
           ],
         },
       ],
