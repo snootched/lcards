@@ -36,6 +36,20 @@ If an LCARdS animation or screen effect stays stopped after the screensaver or a
 | Filter dashboard updates | on (default) | sends the tablet only the updates for entities on the view. From LCARdS 2026.12 LCARdS reads entities by id, so the filter learns every entity it uses. Earlier versions switched the filter off for any view with an LCARdS card. A `[[[ ]]]` template that loops over `states` still switches it off: the Web Console then shows "Dashboard filtering disabled" with the reason |
 | Legacy WebView renderer, Legacy renderer | off | only for old GPUs that crash at start; they cost frames |
 
+## The LCARdS Voice Skin
+
+Checked 2026-12-01 with Kiosk Satellite 2026.11.38 and plugin 0.4.1.
+
+- **A Kiosk Satellite plugin that draws the voice assistant as an LCARS screen:** your command, the answer, the state (listening, processing, responding) and a live voice level. It is in early development and not published yet; when a user asks for it, say so.
+- **Turning it on:** install the plugin, then pick **LCARdS Voice Skin** in Voice Satellite > Appearance > **Assistant 1 skin** (or Assistant 2). The plugin's own settings (Plugins > LCARdS Voice Skin) pick a preset for each look (**Full screen**: Comm wave, Crystal lattice, Briefing, Helix, Vital scan, Matrix scan, Console; **Docked**: Header bar, Bracket bar, Pill bar, Strip) and can change each part of it.
+- **Kiosk Satellite's own voice settings still apply:** **Overlay mode** picks the look, **Background** the backdrop (`-1` is the skin's own), **Text size**, **Reactive activity bar**, and the **Show what you said / the answer / tool use** switches. Kiosk Satellite's **Theme** has no effect on it.
+- **Its colours come from the LCARdS dashboard on the same kiosk.** LCARdS 2026.12 or later, running inside Kiosk Satellite, stores the dashboard's colours (theme, token overrides, alert mode) with that browser's LCARdS device record; the plugin reads them by name and redraws when they change, so a red alert turns the voice screen red too.
+- **If the skin stays in the plain LCARdS defaults (orange and grey):**
+  - The plugin looks the record up by the kiosk's name. In the LCARdS Config Panel > Users & Devices on that tablet, a **Use kiosk name** button shows when the names differ; or the user enters the LCARdS name in the plugin's **LCARdS device name** setting.
+  - The dashboard must have loaded once on that kiosk with LCARdS 2026.12 or later.
+- **Colour settings:** each colour role (Frame, Frame 2, Inactive, Accent, Readings, Readings 2, Text, Alert) and the two voice level colours (**Voice level: you**, **Voice level: assistant**) can be **From dashboard**, another dashboard colour by name (still follows alerts) or **Custom** (fixed). The assistant's voice level defaults to the theme's accent (`--lcars-ui-accent-color`: orange in the classic HA-LCARS themes, the accent in the LCARdS Picard variants).
+- **To try looks before setting a kiosk up,** point the user to the Voice Skin Preview page in the LCARdS docs (Configuration > Kiosk Satellite): every preset and setting with a conversation playing, and the list of settings to copy. Kiosk Satellite's own **Preview** button only shows the idle state for a few seconds.
+
 ## Collecting diagnostics
 
 - **Browser DevTools can't attach** to Kiosk Satellite (`chrome://inspect` doesn't list it).
