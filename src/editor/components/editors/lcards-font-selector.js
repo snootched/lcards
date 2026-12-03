@@ -22,6 +22,7 @@ import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { searchableSelectStyles } from '../shared/searchable-select-styles.js';
 import { docsUrl, DOCS } from '../../../utils/docs-url.js';
+import { fontOptions } from '../../../utils/font-options.js';
 
 export class LCARdSFontSelector extends LitElement {
 
@@ -34,6 +35,7 @@ export class LCARdSFontSelector extends LitElement {
             label: { type: String },
             helper: { type: String },
             _isCustomMode: { type: Boolean, state: true },
+            _installed: { attribute: false, state: true },
             _displayValue: { type: String, state: true }
         };
     }
@@ -49,6 +51,8 @@ export class LCARdSFontSelector extends LitElement {
         this.helper = '';
         this._isCustomMode = false;
         this._displayValue = '';
+        /** @type {Set<string>} BYOF keys with a copy in /config/www/lcards/fonts/ */
+        this._installed = new Set();
     }
 
     static get styles() {
@@ -125,20 +129,14 @@ export class LCARdSFontSelector extends LitElement {
             return;
         }
 
-        // Build options from AssetManager: shipped fonts by category, then the
-        // bring-your-own ones (not included with LCARdS) after them
-        const fontsByCategory = core.assetManager.getFontsByCategory();
-        const shipped = [];
-        const byof = [];
-
-        ['Core', 'Standard', 'Alien'].forEach(category => {
-            (fontsByCategory[category] || []).forEach(font => {
-                if (font.byof) byof.push({ value: font.key, label: `${font.displayName} (BYOF)` });
-                else shipped.push({ value: font.key, label: font.displayName });
-            });
+        // Options: Core, the shipped fonts A to Z, then bring-your-own fonts the
+        // user has a copy of, then the ones they don't (utils/font-options.js)
+        this._fontOptions = fontOptions(core.assetManager.listFonts(), this._installed);
+        core.assetManager.listInstalledUserFonts(this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass).then((installed) => {
+            if (!installed.size && !this._installed.size) return;
+            this._installed = installed;
+            this._fontOptions = fontOptions(core.assetManager.listFonts(), installed);
         });
-
-        this._fontOptions = [...shipped, ...byof];
 
         // Migrate legacy font name if needed
         const migratedValue = this._migrateFontName(this.value);
@@ -242,6 +240,14 @@ export class LCARdSFontSelector extends LitElement {
         const font = this._fontInfo(this._displayValue);
         if (!font?.byof) return '';
         const fallback = this._fontInfo(font.fallback)?.displayName?.replace(/\s*\(Default\)$/, '') || font.fallback;
+        if (this._installed.has(font.key)) {
+            return html`
+                <div class="helper-text byof-note">
+                    Not included with LCARdS; your own copy in <code>/config/www/lcards/fonts/</code> is used.
+                    <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
+                </div>
+            `;
+        }
         return html`
             <div class="helper-text byof-note">
                 Not included with LCARdS for licensing reasons. Put your own copy in
