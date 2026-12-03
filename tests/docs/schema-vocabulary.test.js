@@ -5,7 +5,7 @@
  * map_range (animations, background animations), the rules' map_range_cond
  * and astrometrics settings; R4b had shipped `range` / `to` for the same thing
  * before this test. A new key should be checked against the other cards'
- * schemas first (the lcards-card-option skill, step 1).
+ * schemas first (doc/development/adding-a-card-option.md, step 1).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

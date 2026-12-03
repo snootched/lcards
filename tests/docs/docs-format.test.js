@@ -1,5 +1,5 @@
 /**
- * The user-facing docs formula (reports/d2-pilot-compare.md, "The formula"):
+ * The user-facing docs formula (.claude/skills/lcards-docs-writer/references/format.md):
  * block-style YAML in examples, one key-table shape, and the example before
  * the table in every section. Pages join FORMATTED as they are reworked.
  */

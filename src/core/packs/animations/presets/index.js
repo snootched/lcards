@@ -1654,7 +1654,7 @@ registerAnimationPreset('morph', (def) => {
  *   'at' can be:
  *     - absolute time in ms (e.g., 500)
  *     - relative offset (e.g., '+=500')
- *     - '<' for previous step start time
+ *     - '<<' together with the previous step (its start), '<' after it (its end)
  * - duration (default: 2000) - Not used if steps have individual durations
  * - loop (default: false) - Loop entire sequence
  * - ease (default: 'outQuad') - Default easing for steps without ease
@@ -1666,7 +1666,7 @@ registerAnimationPreset('morph', (def) => {
  *     steps: [
  *       { opacity: [0, 1], duration: 500, at: 0 },
  *       { scale: [1, 1.2], duration: 300, at: 500 },
- *       { rotate: [0, 360], duration: 1000, at: '<' }
+ *       { rotate: [0, 360], duration: 1000, at: '<<' }   // with the scale
  *     ]
  *   }
  * }

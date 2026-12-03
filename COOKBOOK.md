@@ -268,7 +268,7 @@ Run one node test file: `node --no-maglev --import ./tests/setup/browser-shims.j
 
 - VitePress in `doc/`, deployed by the Docs workflow. Nav and sidebars are in `doc/.vitepress/config.mts`; the Releases sidebar and the home page's "What's new" button come from the release pages' frontmatter.
 - Build gates: no em dashes; "Home Assistant" in full, never bare "HA" (HA-LCARS stays); YAML examples schema-valid (strict); no dead links; no missing `#anchors` (VitePress slugs turn `_` into `-`).
-- Live demos (` ```yaml live `) mount the real cards from the last build; see `CLAUDE.md`.
+- Live demos (` ```yaml live `) mount the real cards from the last build; see `.claude/rules/docs-site.md`.
 
 ---
 
