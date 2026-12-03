@@ -100,13 +100,17 @@ export function mapProse(markdown, fn, onFence = null) {
 
 // ── Docs page -> GitHub markdown ────────────────────────────────────────────
 
-/** Site-relative path to its published URL ('/core/actions#x' -> '.../core/actions.html#x'). */
-export function absoluteSiteUrl(path) {
+/**
+ * Site-relative path to its published URL ('/core/actions#x' -> '.../core/actions.html#x').
+ * base is the docs channel: '' for the stable root, '/dev' for the dev docs (where a page
+ * in testing, and the features it describes, are published until the stable release).
+ */
+export function absoluteSiteUrl(path, base = '') {
     const [p, hash] = path.split('#');
     let page = p.replace(/\.md$/, '');
     // Release pages end in a version ('/releases/2026.09.0'), so only real asset extensions count as files.
     if (!page.endsWith('/') && !ASSET_EXT.test(page)) page += '.html';
-    return SITE_URL + page + (hash !== undefined ? `#${hash}` : '');
+    return SITE_URL + base + page + (hash !== undefined ? `#${hash}` : '');
 }
 
 const ASSET_EXT = /\.(html|webp|png|jpe?g|gif|svg|webm|mp4|json|xml|txt|zip|pdf)$/i;
@@ -280,6 +284,8 @@ export function toGithubMarkdown(page, opts = {}) {
     const slim = Array.isArray(data.highlights) && data.highlights.length && !opts.full;
     const body = slim ? slimReleaseBody(fm.body, { highlights: data.highlights, tag: baseVersion(tag) }).body : fm.body;
     const fileExists = opts.fileExists ?? (p => existsSync(join(PUBLIC_DIR, p)));
+    // A dev build's notes and the pages they link exist only on the dev docs until the stable release.
+    const absolute = (p) => absoluteSiteUrl(p, data.status === 'testing' ? '/dev' : '');
     const lines = body.split('\n');
 
     // Drop the page title (GitHub shows the release name) and leading blank lines.
@@ -329,14 +335,14 @@ export function toGithubMarkdown(page, opts = {}) {
         .replace(/<video\b[^>]*\bsrc="([^"]+)"[^>]*>(?:\s*<\/video>)?/g, (tag, src) => {
             const gif = src.replace(/\.(webm|mp4)$/, '.gif');
             const alt = /\btitle="([^"]*)"/.exec(tag)?.[1] ?? '';
-            const clip = src.startsWith('/') ? absoluteSiteUrl(src) : src;
-            if (src.startsWith('/') && gif !== src && fileExists(gif)) return `<img src="${absoluteSiteUrl(gif)}" alt="${alt}" />`;
+            const clip = src.startsWith('/') ? absolute(src) : src;
+            if (src.startsWith('/') && gif !== src && fileExists(gif)) return `<img src="${absolute(gif)}" alt="${alt}" />`;
             const poster = /\bposter="(\/[^"]+)"/.exec(tag)?.[1];
-            if (poster && fileExists(poster)) return `<a href="${clip}"><img src="${absoluteSiteUrl(poster)}" alt="${alt}" /></a>\n\n[Watch the clip](${clip})`;
+            if (poster && fileExists(poster)) return `<a href="${clip}"><img src="${absolute(poster)}" alt="${alt}" /></a>\n\n[Watch the clip](${clip})`;
             return `[Watch the clip](${clip})`;
         })
         // Site-relative links and images -> absolute.
-        .replace(/(\]\(|\b(?:src|href)=")(\/(?!\/)[^)"\s]*)/g, (_, pre, path) => pre + absoluteSiteUrl(path))
+        .replace(/(\]\(|\b(?:src|href)=")(\/(?!\/)[^)"\s]*)/g, (_, pre, path) => pre + absolute(path))
         // Linked handles and issue/PR numbers back to GitHub's own short forms.
         .replace(/\[@([\w-]+)\]\(https:\/\/github\.com\/\1\)/g, '@$1')
         .replace(/\[#(\d+)\]\(https:\/\/github\.com\/snootched\/lcards\/(?:issues|pull)\/\1\)/g, '#$1'),
@@ -348,7 +354,7 @@ export function toGithubMarkdown(page, opts = {}) {
             `> Dev build of the upcoming LCARdS ${baseVersion(tag)}. These notes grow with each dev build; the final notes ship with the stable release.`,
             '');
     }
-    const link = absoluteSiteUrl(releaseLink(baseVersion(tag)));
+    const link = absolute(releaseLink(baseVersion(tag)));
     parts.push(md.trimEnd(), '', '---', '',
         slim ? `**Full release notes**, with every improvement and fix and more pictures: ${link}` : `Read these notes on the docs site: ${link}`, '');
     return parts.join('\n');
@@ -408,7 +414,7 @@ export function importGithubBody(body, { tag }) {
         t = t.replace(/!\[([^\]]*)\]\((https:\/\/github\.com\/user-attachments\/assets\/[^)\s]+)\)/g,
             (_, alt, url) => `<img class="release-shot" alt="${alt}" src="${imageFor(url, alt)}" />`);
         // Own docs site: absolute -> site-relative so the anchor checker sees them.
-        t = t.replace(/https?:\/\/lcards\.unimatrix01\.ca(\/[^)\s"]*)/g, (_, p) => p.replace(/\.html(?=#|$)/, ''));
+        t = t.replace(/https?:\/\/lcards\.unimatrix01\.ca(?:\/dev(?=\/))?(\/[^)\s"]*)/g, (_, p) => p.replace(/\.html(?=#|$)/, ''));
         // Bare GitHub issue/PR/discussion URLs -> short links.
         t = t.replace(/(?<!\]\(|["=])https:\/\/github\.com\/snootched\/lcards\/(issues|pull|discussions)\/(\d+)\b/g,
             (_, kind, n) => `[${kind === 'discussions' ? 'discussion ' : ''}#${n}](${REPO_URL}/${kind}/${n})`);
