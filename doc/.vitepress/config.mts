@@ -483,6 +483,7 @@ export default withMermaid(defineConfig({
               { text: 'HA-LCARS Theme Lab', link: '/configuration/ha-lcars-theme-lab' },
               { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
               { text: 'Sound Configuration', link: '/configuration/sounds' },
+              { text: 'Fonts', link: '/configuration/fonts' },
             ],
           },
           {
@@ -851,6 +852,7 @@ export default withMermaid(defineConfig({
             { text: 'HA-LCARS Theme Lab', link: '/configuration/ha-lcars-theme-lab' },
             { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
             { text: 'Sound Configuration', link: '/configuration/sounds' },
+            { text: 'Fonts', link: '/configuration/fonts' },
           ],
         },
         {

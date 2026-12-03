@@ -61,3 +61,14 @@ test('the BYOF CSS is what scripts/generate-font-css.js writes', () => {
 test('Core is Antonio alone: no built-in default or component depends on a BYOF font', () => {
     assert.deepEqual(Object.entries(pack).filter(([, f]) => f.category === 'Core').map(([k]) => k), ['Antonio']);
 });
+
+test('the Fonts docs page lists every shipped font and every BYOF key with its fallback', () => {
+    const page = readFileSync(join(root, 'doc/configuration/fonts.md'), 'utf8');
+    const section = (title) => page.split(`## ${title}`)[1].split('\n## ')[0];
+    const rows = (text) => Object.fromEntries([...text.matchAll(/^\| [^|]+ \| `([^`]+)` \|([^\n]*)$/gm)].map((m) => [m[1], m[2]]));
+    const included = rows(section('Included Fonts'));
+    const own = rows(section('Bring Your Own Fonts'));
+    assert.deepEqual(Object.keys(included).sort(), shipped.map(([k]) => k).sort());
+    assert.deepEqual(Object.keys(own).sort(), byof.map(([k]) => k).sort());
+    for (const [key, f] of byof) assert.match(own[key], new RegExp(`^ ${f.fallback} \\|$`), key);
+});
