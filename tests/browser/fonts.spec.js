@@ -73,3 +73,38 @@ test('a BYOF key loads and draws as Antonio when the user has no copy', async ({
     expect(r.byof).toBeCloseTo(r.antonio, 0);
     expect(r.listed).toMatchObject({ byof: true, fallback: 'Antonio' });
 });
+
+/**
+ * The font picker every editor uses (lcards-font-selector): fonts LCARdS ships
+ * first, then the bring-your-own ones labelled "(BYOF)", and a note with the
+ * folder and the fallback when one is picked.
+ */
+test('font picker: BYOF fonts come last, labelled, with a note when picked', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const st = await page.evaluate(async () => {
+        await customElements.get('lcards-button').getConfigElement();
+        await customElements.whenDefined('lcards-font-selector');
+        const read = async (value) => {
+            const el = /** @type {any} */ (document.createElement('lcards-font-selector'));
+            el.value = value;
+            document.body.appendChild(el);
+            await el.updateComplete;
+            const options = el.renderRoot.querySelector('ha-selector').selector.select.options;
+            const note = el.renderRoot.querySelector('.byof-note');
+            el.remove();
+            return { options, note: note?.textContent.replace(/\s+/g, ' ').trim() ?? null, link: note?.querySelector('a')?.href ?? null };
+        };
+        return { antonio: await read('Antonio'), handel: await read('lcards_handel_gothic') };
+    });
+    const labels = st.antonio.options.map((o) => o.label);
+    const firstByof = labels.findIndex((l) => l.endsWith('(BYOF)'));
+    expect(firstByof).toBeGreaterThan(0);
+    expect(labels.slice(firstByof).every((l) => l.endsWith('(BYOF)'))).toBe(true);
+    expect(st.antonio.options.find((o) => o.value === 'Antonio').label).not.toContain('BYOF');
+    expect(st.antonio.options.find((o) => o.value === 'lcards_michroma').label).toBe('Michroma');
+    expect(st.antonio.options.find((o) => o.value === 'lcards_handel_gothic').label).toBe('Handel Gothic (BYOF)');
+    expect(st.antonio.note).toBeNull();
+    expect(st.handel.note).toContain('/config/www/lcards/fonts/lcards_handel_gothic.otf');
+    expect(st.handel.note).toContain('Antonio is used');
+    expect(st.handel.link).toMatch(/\/configuration\/fonts\.html#bring-your-own-fonts$/);
+});

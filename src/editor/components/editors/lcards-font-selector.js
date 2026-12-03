@@ -2,7 +2,8 @@
  * @fileoverview LCARdS Font Selector Component
  *
  * Specialized selector for font-family properties with:
- * - Categorized dropdown (Core, Standard, Alien)
+ * - Categorized dropdown (Core, Standard, Alien), then the bring-your-own (BYOF)
+ *   fonts LCARdS doesn't ship, labelled "(BYOF)", with a note when one is picked
  * - Custom external font support
  * - Auto-loading of selected fonts via AssetManager
  * - Preview text (optional)
@@ -20,6 +21,7 @@
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { searchableSelectStyles } from '../shared/searchable-select-styles.js';
+import { docsUrl, DOCS } from '../../../utils/docs-url.js';
 
 export class LCARdSFontSelector extends LitElement {
 
@@ -99,6 +101,10 @@ export class LCARdSFontSelector extends LitElement {
                 padding: 0 8px;
             }
 
+            .byof-note code {
+                font-family: var(--ha-font-family-code);
+            }
+
             .migration-notice {
                 font-size: var(--ha-font-size-s);
                 color: var(--warning-color, #ff9800);
@@ -119,22 +125,20 @@ export class LCARdSFontSelector extends LitElement {
             return;
         }
 
-        // Build options from AssetManager
+        // Build options from AssetManager: shipped fonts by category, then the
+        // bring-your-own ones (not included with LCARdS) after them
         const fontsByCategory = core.assetManager.getFontsByCategory();
-        const options = [];
+        const shipped = [];
+        const byof = [];
 
         ['Core', 'Standard', 'Alien'].forEach(category => {
-            if (fontsByCategory[category]) {
-                fontsByCategory[category].forEach(font => {
-                    options.push({
-                        value: font.key,
-                        label: font.displayName
-                    });
-                });
-            }
+            (fontsByCategory[category] || []).forEach(font => {
+                if (font.byof) byof.push({ value: font.key, label: `${font.displayName} (BYOF)` });
+                else shipped.push({ value: font.key, label: font.displayName });
+            });
         });
 
-        this._fontOptions = options;
+        this._fontOptions = [...shipped, ...byof];
 
         // Migrate legacy font name if needed
         const migratedValue = this._migrateFontName(this.value);
@@ -183,6 +187,7 @@ export class LCARdSFontSelector extends LitElement {
                 ` : ''}
 
                 ${this.helper ? html`<div class="helper-text">${this.helper}</div>` : ''}
+                ${this._renderByofNote()}
                 ${this.showPreview ? this._renderPreview() : ''}
             </div>
         `;
@@ -226,6 +231,36 @@ export class LCARdSFontSelector extends LitElement {
                 @value-changed=${this._handleTextChange}>
             </ha-selector>
         `;
+    }
+
+    /**
+     * The note under a bring-your-own font: not included, where the user's copy
+     * goes, and what shows until then.
+     * @private
+     */
+    _renderByofNote() {
+        const font = this._fontInfo(this._displayValue);
+        if (!font?.byof) return '';
+        const fallback = this._fontInfo(font.fallback)?.displayName?.replace(/\s*\(Default\)$/, '') || font.fallback;
+        return html`
+            <div class="helper-text byof-note">
+                Not included with LCARdS for licensing reasons. Put your own copy in
+                <code>/config/www/lcards/fonts/${font.key}.otf</code> (or .ttf, .woff2), then
+                refresh the browser; until then ${fallback} is used.
+                <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
+            </div>
+        `;
+    }
+
+    /**
+     * The registry entry of a font key (or legacy name), or undefined.
+     * @param {string} key
+     * @private
+     */
+    _fontInfo(key) {
+        if (!key) return undefined;
+        const fonts = window.lcards?.core?.assetManager?.listFonts() || [];
+        return fonts.find(f => f.key === key || f.legacyName === key);
     }
 
     /**
