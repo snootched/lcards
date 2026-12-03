@@ -43,3 +43,21 @@ test('installed keys come from the My fonts listing: top-level font files, named
     assert.deepEqual([...keys].sort(), ['lcards_handel_gothic', 'lcards_swiss_911']);
     assert.equal(installedFontKeys(undefined).size, 0);
 });
+
+test('each option has its picker section and a plain name', () => {
+    const opts = fontOptions(fonts, new Set(['lcards_swiss_911']));
+    const by = Object.fromEntries(opts.map((o) => [o.value, o]));
+    assert.equal(by.Antonio.section, 'Default');
+    assert.equal(by.Antonio.name, 'Antonio');
+    assert.equal(by.lcards_michroma.section, 'Standard');
+    assert.equal(by.lcards_borg.section, 'Alien scripts');
+    assert.equal(by.lcards_borg.name, 'Borg');
+    assert.equal(by.lcards_swiss_911.section, 'Bring your own: installed');
+    assert.equal(by.lcards_klingon.section, 'Bring your own: not installed');
+    assert.equal(by.lcards_klingon.name, 'Klingon');
+    assert.equal(by.lcards_klingon.alien, true);
+    // sections never repeat once left
+    const seen = [];
+    for (const o of opts) if (seen.at(-1) !== o.section) seen.push(o.section);
+    assert.deepEqual(seen, ['Default', 'Standard', 'Alien scripts', 'Bring your own: installed', 'Bring your own: not installed']);
+});

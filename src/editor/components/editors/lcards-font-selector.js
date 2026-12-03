@@ -192,28 +192,89 @@ export class LCARdSFontSelector extends LitElement {
     }
 
     /**
-     * Render dropdown with categorized fonts
+     * The dropdown. Home Assistant's generic picker (what a searchable select
+     * selector renders) takes section headers as plain strings among its items, so
+     * the fonts sit under Default, Standard, Alien scripts and the two bring-your-own
+     * groups, and the closed field shows the font's name rather than its key. That
+     * element is defined once Home Assistant has loaded a select selector; until
+     * then the plain select selector shows (and loads it), and the picker takes over.
      * @private
      */
     _renderDropdown() {
         const options = this._fontOptions || [];
+        const value = this._displayValue || 'Antonio';
+
+        if (!customElements.get('ha-generic-picker')) {
+            customElements.whenDefined('ha-generic-picker').then(() => this.requestUpdate());
+            return html`
+                <ha-selector
+                    .hass=${this.hass}
+                    .selector=${{
+                        select: {
+                            mode: 'dropdown',
+                            custom_value: options.length >= 10,
+                            options: options.map(({ value: v, label }) => ({ value: v, label }))
+                        }
+                    }}
+                    .value=${value}
+                    .disabled=${this.disabled}
+                    @value-changed=${this._handleDropdownChange}>
+                </ha-selector>
+            `;
+        }
 
         return html`
-            <ha-selector
+            <ha-generic-picker
+                no-sort
+                allow-custom-value
                 .hass=${this.hass}
-                .selector=${{
-                    select: {
-                        mode: 'dropdown',
-                        custom_value: options.length >= 10,
-                        options: options
-                    }
-                }}
-                .value=${this._displayValue || 'Antonio'}
+                .getItems=${this._pickerItems(options)}
+                .valueRenderer=${this._valueRenderer}
+                .value=${value}
                 .disabled=${this.disabled}
                 @value-changed=${this._handleDropdownChange}>
-            </ha-selector>
+            </ha-generic-picker>
         `;
     }
+
+    /**
+     * The generic picker's items: a header string before each section, then its fonts.
+     * Kept per options array, so the picker gets the same function while nothing changed.
+     * @param {Array<{value: string, label: string, name: string, section: string, alien: boolean}>} options
+     * @private
+     */
+    _pickerItems(options) {
+        if (this._itemsFor?.options === options) return this._itemsFor.getItems;
+        const items = [];
+        let section = '';
+        for (const o of options) {
+            if (o.section !== section) {
+                section = o.section;
+                items.push(section);
+            }
+            const byof = o.label !== o.name && /\(BYOF/.test(o.label);
+            items.push({
+                id: o.value,
+                primary: o.name,
+                secondary: byof && o.alien ? 'Alien script' : undefined,
+                sorting_label: o.name
+            });
+        }
+        const getItems = () => items;
+        this._itemsFor = { options, getItems };
+        return getItems;
+    }
+
+    /**
+     * The closed field: the font's full label ("Handel Gothic (BYOF)"), or the
+     * value itself for a custom font.
+     * @param {string} value
+     * @private
+     */
+    _valueRenderer = (value) => {
+        const option = (this._fontOptions || []).find((o) => o.value === value);
+        return html`<span slot="headline">${option?.label ?? value}</span>`;
+    };
 
     /**
      * Render custom font text input
@@ -295,7 +356,10 @@ export class LCARdSFontSelector extends LitElement {
      * @private
      */
     async _handleDropdownChange(ev) {
+        ev.stopPropagation();
         const newValue = ev.detail.value;
+        // Clearing the field (the picker's clear button) keeps the current font
+        if (!newValue) return;
         this.value = newValue;
         this._displayValue = newValue;
 
