@@ -1,6 +1,7 @@
 ---
 description: Check LCARdS YAML (a file, or YAML pasted after the command) and explain every problem
 argument-hint: "[file.yaml, or paste YAML]"
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/lcards/scripts/*), Read, Write
 ---
 
 Use the `lcards` skill to check this LCARdS configuration: $ARGUMENTS

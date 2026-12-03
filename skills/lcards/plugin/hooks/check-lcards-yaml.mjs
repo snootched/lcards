@@ -3,7 +3,8 @@
  * LCARdS plugin hook (PostToolUse on Write/Edit/MultiEdit): when Claude writes a YAML
  * file that holds LCARdS config, run the bundled config checker on it and hand the
  * result back. Errors block (Claude must fix them); warnings come back as context.
- * Any other file, or a checker that cannot run, is a silent no-op.
+ * Any other file is a silent no-op. A checker that crashes or times out on LCARdS YAML
+ * says so (context, not a block), so Claude doesn't take silence for a pass.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,16 @@ try { text = readFileSync(file, 'utf8'); } catch { process.exit(0); }
 if (!/custom:(lcards-|lcars-shell)/.test(text)) process.exit(0);
 
 const run = spawnSync(process.execPath, [checker, '--json', file], { encoding: 'utf8', timeout: 30000 });
+/** The checker didn't produce a result: tell Claude instead of passing silently. */
+const notRun = (why) => {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse',
+    additionalContext: `The LCARdS config checker did not run on ${file} (${why}). Don't treat that as a pass: run /lcards:check on the file, or check the keys against the skill's references/schema/.` } }));
+  process.exit(0);
+};
+if (run.error) notRun(run.error.code === 'ETIMEDOUT' ? 'timed out after 30 s' : run.error.message);
 let issues;
-try { issues = JSON.parse(run.stdout); } catch { process.exit(0); }
+// a non-zero exit with JSON is the normal "errors found" result; no JSON at all means it failed
+try { issues = JSON.parse(run.stdout); } catch { notRun(`exit ${run.status}${run.stderr ? `: ${run.stderr.trim().split('\n').pop()}` : ''}`); }
 if (!Array.isArray(issues) || !issues.length) process.exit(0);
 
 const line = (i) => `- ${i.severity} ${i.path || '(root)'} [${i.tag}]: ${i.message}`;

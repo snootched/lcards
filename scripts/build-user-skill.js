@@ -222,7 +222,8 @@ theme and UIX styling references, and the config checker.
 
 ## What runs on your computer
 
-The plugin is mostly text Claude reads. These parts run code, all with Node.js (Python for one), all offline:
+The plugin is mostly text Claude reads. These parts run code, all with Node.js 20 or newer (Python for one), all offline.
+Without Node.js the hook stays quiet and Claude checks keys against the references instead:
 
 - **The hook** (Claude Code only): after Claude writes or edits a file, \`hooks/check-lcards-yaml.mjs\` looks at it. If it is a YAML
   file with LCARdS config, it runs the config checker on it and hands the result back to Claude: errors must be fixed, warnings are
