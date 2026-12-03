@@ -8,7 +8,7 @@
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, statSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -129,6 +129,16 @@ test('schemas for every card, view and strategy; docs for every card', () => {
     for (const { tag } of getSchemaEntries()) {
         const entry = index.cards[tag] ?? index.views[tag] ?? index.strategies[tag];
         assert.ok(entry && existsSync(join(skill, 'references/schema', entry.file)), tag);
+        // its docs page, and a size that is the file's (SKILL.md tells Claude to trust it)
+        assert.ok(entry.docs && existsSync(join(skill, 'references', entry.docs)), `${tag}: docs ${entry.docs}`);
+        assert.equal(entry.bytes, statSync(join(skill, 'references/schema', entry.file)).size, `${tag}: bytes`);
+    }
+    // Schemas are indented (2026-12-02): no line long enough for the Read tool to cut
+    for (const dir of ['cards', 'shared']) {
+        for (const f of readdirSync(join(skill, 'references/schema', dir))) {
+            const longest = Math.max(...readFileSync(join(skill, 'references/schema', dir, f), 'utf8').split('\n').map(l => l.length));
+            assert.ok(longest < 2000, `${dir}/${f}: a ${longest}-character line`);
+        }
     }
     const cards = readdirSync(join(skill, 'references/docs/cards'));
     for (const card of ['button', 'elbow', 'slider-card', 'chart', 'data-grid', 'select-menu', 'msd', 'layout-view']) assert.ok(cards.includes(card), card);
