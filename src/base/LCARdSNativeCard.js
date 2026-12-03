@@ -7,9 +7,8 @@
  * protected lifecycle hook pattern consumed by {@link LCARdSCard}.
  */
 
-import { LitElement, html, css, unsafeCSS } from 'lit';
+import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
-import { bundleUrl } from '../utils/bundle-url.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 
 /**
@@ -136,19 +135,6 @@ export class LCARdSNativeCard extends LitElement {
                 justify-content: center;
                 min-height: 64px;
                 color: var(--primary-text-color, var(--lcards-moonlight, #d3d3d3));
-            }
-
-            /* LCARS font loading */
-            @font-face {
-                font-family: 'lcards_jeffries';
-                src: url('${unsafeCSS(bundleUrl('/lcards/fonts/jeffries.woff2'))}') format('woff2'),
-                     url('${unsafeCSS(bundleUrl('/lcards/fonts/jeffries.woff'))}') format('woff');
-            }
-
-            @font-face {
-                font-family: 'lcards_microgramma';
-                src: url('${unsafeCSS(bundleUrl('/lcards/fonts/microgramma.woff2'))}') format('woff2'),
-                     url('${unsafeCSS(bundleUrl('/lcards/fonts/microgramma.woff'))}') format('woff');
             }
         `;
     }

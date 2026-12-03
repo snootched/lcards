@@ -46,3 +46,30 @@ test('the bundled Antonio keeps the official metrics and its weight axis', async
     // A variable font: bold is wider than regular, not the same single weight.
     expect(m.bold).toBeGreaterThan(m.thin * 1.05);
 });
+
+/**
+ * A bring-your-own font (not shipped, 2026-12) keeps its key: with no copy of the
+ * user's own in /lcards-user/fonts/, its face loads the shipped Antonio, so text
+ * never drops to the browser's default font.
+ */
+test('a BYOF key loads and draws as Antonio when the user has no copy', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const r = await page.evaluate(async () => {
+        await window.lcards.core.assetManager.loadFont('lcards_handel_gothic');
+        const link = /** @type {HTMLLinkElement | null} */ (document.getElementById('lcards-font-lcards_handel_gothic'));
+        if (link && !link.sheet) await new Promise((done) => link.addEventListener('load', done, { once: true }));
+        await document.fonts.load("40px 'lcards_handel_gothic'");
+        await document.fonts.load('40px Antonio');
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = "40px 'lcards_handel_gothic'";
+        const byof = c.measureText('LCARS 47').width;
+        c.font = '40px Antonio';
+        const antonio = c.measureText('LCARS 47').width;
+        const listed = window.lcards.core.assetManager.listFonts().find((f) => f.key === 'lcards_handel_gothic');
+        return { loaded: document.fonts.check("40px 'lcards_handel_gothic'"), href: link?.href, byof, antonio, listed };
+    });
+    expect(r.loaded).toBe(true);
+    expect(r.href).toMatch(/lcards_handel_gothic\.css\?v=/);
+    expect(r.byof).toBeCloseTo(r.antonio, 0);
+    expect(r.listed).toMatchObject({ byof: true, fallback: 'Antonio' });
+});

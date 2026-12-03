@@ -21,6 +21,8 @@ test('every built-in font is a bundled CSS file whose font files exist; none is 
         const css = readFileSync(resolve(fontsDir, font.cssFile), 'utf8');
         assert.ok(!/https?:/.test(css), `${key}: the CSS reaches the network`);
         for (const [, file] of css.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
+            // A bring-your-own font tries the user's copy first (served by Home Assistant)
+            if (file.startsWith('/lcards-user/fonts/')) continue;
             assert.ok(existsSync(resolve(fontsDir, file)), `${key}: ${file} missing`);
         }
     }

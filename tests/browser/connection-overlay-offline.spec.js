@@ -90,11 +90,11 @@ test('Borg mode: after the warm-up the intro plays and the Borg font shows offli
 
 test('text mode: the message font is downloaded ahead', async ({ page }) => {
     await mountCase(page, 'button-on-show');
-    await configure(page, { message: { mode: 'text', text: 'Connection Lost', font: 'lcards_jeffries' } });
-    expect(await faceLoaded(page, 'lcards_jeffries')).toBe(false);
+    await configure(page, { message: { mode: 'text', text: 'Connection Lost', font: 'lcards_michroma' } });
+    expect(await faceLoaded(page, 'lcards_michroma')).toBe(false);
     const { failed } = await warmUp(page);
     expect(failed).toEqual([]);
-    expect(await faceLoaded(page, 'lcards_jeffries')).toBe(true);
+    expect(await faceLoaded(page, 'lcards_michroma')).toBe(true);
 
     const blocked = await disconnect(page);
     await expect(page.getByText('Connection Lost')).toBeVisible();

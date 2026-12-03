@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "help": "node scripts/help.js",
-    "build": "node --no-maglev scripts/validate-doc-examples.js --strict && node scripts/check-schema-descriptions.js && node scripts/check-doc-em-dashes.js && node scripts/check-doc-ha-name.js && node scripts/validate-css-vars.js && node scripts/validate-ha-compat.js && npm run typecheck && node scripts/set-version.js && vite build --mode integration && node scripts/copy-assets.js && node scripts/generate-third-party-notices.js",
+    "build": "node --no-maglev scripts/validate-doc-examples.js --strict && node scripts/check-schema-descriptions.js && node scripts/check-doc-em-dashes.js && node scripts/check-doc-ha-name.js && node scripts/validate-css-vars.js && node scripts/validate-ha-compat.js && npm run typecheck && node scripts/set-version.js && node scripts/generate-font-css.js && vite build --mode integration && node scripts/copy-assets.js && node scripts/generate-third-party-notices.js",
     "validate:css-vars": "node scripts/validate-css-vars.js",
     "validate:css-vars:verbose": "node scripts/validate-css-vars.js --verbose",
     "validate:ha-compat": "node scripts/validate-ha-compat.js",

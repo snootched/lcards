@@ -385,6 +385,8 @@ export class AssetManager extends BaseService {
             description: def.description,
             external: def.external,
             autoLoad: def.autoLoad,
+            byof: def.byof,
+            fallback: def.fallback,
             family: def.family,
             weight: def.weight,
             style: def.style
@@ -757,7 +759,10 @@ export class AssetManager extends BaseService {
       const link = document.createElement('link');
       link.id = linkId;
       link.rel = 'stylesheet';
-      link.href = bundleUrl(fontAsset.url);
+      // ?v=: /lcards/ is served with cache headers, so after an update the
+      // browser could keep an old font CSS that names deleted files.
+      const href = bundleUrl(fontAsset.url);
+      link.href = `${href}${href.includes('?') ? '&' : '?'}v=${encodeURIComponent(__LCARDS_VERSION__)}`;
       document.head.appendChild(link);
 
       lcardsLog.debug(`[AssetManager] Loaded font: ${migratedKey} from ${fontAsset.url}`);
@@ -845,7 +850,9 @@ export class AssetManager extends BaseService {
         category: asset.metadata.category,
         legacyName: asset.metadata.legacyName,
         description: asset.metadata.description,
-        pack: asset.metadata.pack
+        pack: asset.metadata.pack,
+        byof: asset.metadata.byof || false,
+        fallback: asset.metadata.fallback
       });
     }
 
