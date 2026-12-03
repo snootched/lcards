@@ -11,6 +11,7 @@
  */
 
 import { BaseService } from '../BaseService.js';
+import { installedFontKeys } from '../../utils/font-options.js';
 import { sanitizeSvg } from '../../utils/lcards-svg-helpers.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
@@ -162,6 +163,8 @@ export class AssetManager extends BaseService {
     this.registries = new Map();
     this.config = ASSET_TYPES;
     this._hass = null;
+    /** @type {{at: number, promise: Promise<Set<string>>} | null} listInstalledUserFonts() cache */
+    this._userFonts = null;
     // media_content_id -> { url, mimeType, resolvedAt }
     this._mediaSourceCache = new Map();
 
@@ -857,6 +860,28 @@ export class AssetManager extends BaseService {
     }
 
     return fonts;
+  }
+
+  /**
+   * The bring-your-own font keys the user has a copy of in /config/www/lcards/fonts/
+   * (the LCARdS media source's "My fonts" folder). One media_source call, kept for a
+   * short while so several pickers on one editor share it. Empty without Home
+   * Assistant (docs, tests) or on any error.
+   * @param {any} hass
+   * @returns {Promise<Set<string>>}
+   */
+  async listInstalledUserFonts(hass) {
+    if (typeof hass?.callWS !== 'function') return new Set();
+    const now = Date.now();
+    if (this._userFonts && now - this._userFonts.at < 10_000) return this._userFonts.promise;
+    const promise = hass.callWS({ type: 'media_source/browse_media', media_content_id: 'media-source://lcards/my_fonts' })
+      .then((/** @type {any} */ listing) => installedFontKeys(listing))
+      .catch((/** @type {any} */ err) => {
+        lcardsLog.debug('[AssetManager] My fonts not listed:', err?.message || err);
+        return new Set();
+      });
+    this._userFonts = { at: now, promise };
+    return promise;
   }
 
   /**

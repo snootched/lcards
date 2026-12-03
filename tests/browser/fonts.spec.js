@@ -75,36 +75,47 @@ test('a BYOF key loads and draws as Antonio when the user has no copy', async ({
 });
 
 /**
- * The font picker every editor uses (lcards-font-selector): fonts LCARdS ships
- * first, then the bring-your-own ones labelled "(BYOF)", and a note with the
- * folder and the fallback when one is picked.
+ * The font picker every editor uses (lcards-font-selector): Antonio, the shipped
+ * fonts A to Z, then the bring-your-own fonts the user has a copy of ("My fonts",
+ * from the media source) labelled "(BYOF, installed)", then the others "(BYOF)",
+ * with a note when one is picked.
  */
-test('font picker: BYOF fonts come last, labelled, with a note when picked', async ({ page }) => {
+test('font picker: order, BYOF labels, installed copies and the note', async ({ page }) => {
     await mountCase(page, 'button-lozenge');
     const st = await page.evaluate(async () => {
         await customElements.get('lcards-button').getConfigElement();
         await customElements.whenDefined('lcards-font-selector');
+        // A fake Home Assistant whose My fonts folder holds a Swiss 911 copy
+        const hass = { callWS: async (msg) => (msg.media_content_id === 'media-source://lcards/my_fonts'
+            ? { children: [{ media_content_id: 'media-source://lcards/my_fonts/lcards_swiss_911.otf', can_expand: false }] }
+            : { children: [] }) };
         const read = async (value) => {
             const el = /** @type {any} */ (document.createElement('lcards-font-selector'));
+            el.hass = hass;
             el.value = value;
             document.body.appendChild(el);
+            await el.updateComplete;
+            await new Promise((r) => setTimeout(r, 50));
             await el.updateComplete;
             const options = el.renderRoot.querySelector('ha-selector').selector.select.options;
             const note = el.renderRoot.querySelector('.byof-note');
             el.remove();
             return { options, note: note?.textContent.replace(/\s+/g, ' ').trim() ?? null, link: note?.querySelector('a')?.href ?? null };
         };
-        return { antonio: await read('Antonio'), handel: await read('lcards_handel_gothic') };
+        return { antonio: await read('Antonio'), handel: await read('lcards_handel_gothic'), swiss: await read('lcards_swiss_911') };
     });
     const labels = st.antonio.options.map((o) => o.label);
+    expect(labels[0]).toBe('Antonio (Default)');
+    const installed = labels.indexOf('Swiss 911 (BYOF, installed)');
     const firstByof = labels.findIndex((l) => l.endsWith('(BYOF)'));
-    expect(firstByof).toBeGreaterThan(0);
+    expect(installed).toBeGreaterThan(0);
+    expect(installed).toBeLessThan(firstByof);
     expect(labels.slice(firstByof).every((l) => l.endsWith('(BYOF)'))).toBe(true);
-    expect(st.antonio.options.find((o) => o.value === 'Antonio').label).not.toContain('BYOF');
+    expect(labels.slice(0, installed).some((l) => /BYOF/.test(l))).toBe(false);
     expect(st.antonio.options.find((o) => o.value === 'lcards_michroma').label).toBe('Michroma');
-    expect(st.antonio.options.find((o) => o.value === 'lcards_handel_gothic').label).toBe('Handel Gothic (BYOF)');
     expect(st.antonio.note).toBeNull();
     expect(st.handel.note).toContain('/config/www/lcards/fonts/lcards_handel_gothic.otf');
     expect(st.handel.note).toContain('Antonio is used');
     expect(st.handel.link).toMatch(/\/configuration\/fonts\.html#bring-your-own-fonts$/);
+    expect(st.swiss.note).toContain('your own copy in /config/www/lcards/fonts/ is used');
 });
