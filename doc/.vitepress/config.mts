@@ -143,8 +143,11 @@ function vPreBracesRule(md: any) {
 const BUNDLE_DIR = resolve(new URL('../../custom_components/lcards', import.meta.url).pathname)
 const GALLERY_YAML_DIR = resolve(new URL('../gallery/dashboards', import.meta.url).pathname)
 const MIME: Record<string, string> = {
-  '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg',
+  '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.map': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.glb': 'model/gltf-binary',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8',
 }
 function devBundlePlugin() {
   return {
