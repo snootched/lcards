@@ -16,6 +16,7 @@ Checkouts and services next to the repo; contributors skip them.
 - `../uix` (optional; `sync:uix` shallow-clones without it).
 - `../lcards-ks-voice-skin`: the Kiosk Satellite voice skin plugin; `sync:voice-skin` snapshots its preview kit for the docs.
 - Dev Home Assistant at `localhost:8123` with a token in `.ha-token`: `test:ha`, `demo:push`, `gallery:shots`, `release:shots`. A Tab A9+ in the lab runs Kiosk Satellite on it.
+- `reports/` (gitignored, local only): plans (`reports/*.md`, one folder per topic) and session handoffs; `reports/handoffs/index.md` holds "Next up" and the backlog. Write plans there, not in the docs.
 
 ---
 
@@ -266,6 +267,9 @@ window.lcards.debug.msd.overlays.tree('card-id')          // dump the resolved o
 window.lcards.debug.msd.routing.inspect('line-id')   // cached route + meta.debug (resolved stubLength/gridResolution/cornerRadiusMode/cornerRadius)
 window.lcards.debug.msd.routing.inspectAll()         // like inspect(), for every overlay in the route cache at once
 window.lcards.debug.msd.routing.trunks('card-id')    // every discovered/configured trunk row
+window.lcards.debug.webgl.stats()                    // shared three.js renderer: users, contexts created, canvas size
+window.lcards.debug.webgl.loseContext()              // simulate a WebGL context loss (the cards should recover)
+window.lcards.debug.borg.report()                    // Borg effect diagnostics: worker frames, renderer, kiosk state
 ```
 
 For one misbehaving card, select it in the element inspector (`$0`) and follow "Diagnosing a Card" in `doc/development/debug-api.md` (`$0._singletons`, entity, subscriptions, rule patches, templates, provenance, size, data sources).
