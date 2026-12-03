@@ -21,6 +21,10 @@ USER_DIR = "www/lcards"
 USER_URL = "/lcards-user"
 MY_MODELS_DIR = f"{USER_DIR}/models"
 MY_MODELS_URL = f"{USER_URL}/models"
+# The user's own copies of bring-your-own fonts, named after the font key
+# (lcards_handel_gothic.otf); the font CSS tries them before its fallback.
+MY_FONTS_DIR = f"{USER_DIR}/fonts"
+MY_FONTS_URL = f"{USER_URL}/fonts"
 DOMAIN_VERSION = "2026.12.0-dev.1"
 
 # Options

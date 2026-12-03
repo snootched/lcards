@@ -17,7 +17,7 @@ from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 
-from .const import DOMAIN, FRONTEND_SCRIPT_URL, DOMAIN_VERSION, DEFAULT_LOG_LEVEL, MY_MODELS_DIR, USER_DIR, USER_URL
+from .const import DOMAIN, FRONTEND_SCRIPT_URL, DOMAIN_VERSION, DEFAULT_LOG_LEVEL, MY_FONTS_DIR, MY_MODELS_DIR, USER_DIR, USER_URL
 
 # Legacy resource URL prefixes that were manually added by users following the
 # old installation docs (HACS frontend plugin path). The integration removes
@@ -47,8 +47,8 @@ async def async_register_static_path(hass: HomeAssistant) -> None:
     directory, covering the main JS bundle, source map, and all asset
     subdirectories (fonts/, sounds/, msd/, images/, brand/).
 
-    Also the LCARdS user folder (USER_DIR, with MY_MODELS_DIR created here if
-    missing) under USER_URL, without cache headers so a replaced file shows on
+    Also the LCARdS user folder (USER_DIR, with MY_MODELS_DIR and MY_FONTS_DIR
+    created here if missing) under USER_URL, without cache headers so a replaced file shows on
     the next load.
 
     Called from async_setup() so all paths are available from HA start,
@@ -62,11 +62,16 @@ async def async_register_static_path(hass: HomeAssistant) -> None:
         # images/, and brand/ in one registration.
         StaticPathConfig(f"/{DOMAIN}", integration_dir, True),
     ]
-    my_models_dir = hass.config.path(MY_MODELS_DIR)
+    user_dirs = [hass.config.path(MY_MODELS_DIR), hass.config.path(MY_FONTS_DIR)]
+
+    def _make_user_dirs() -> None:
+        for path in user_dirs:
+            Path(path).mkdir(parents=True, exist_ok=True)
+
     try:
-        await hass.async_add_executor_job(lambda: Path(my_models_dir).mkdir(parents=True, exist_ok=True))
+        await hass.async_add_executor_job(_make_user_dirs)
     except OSError as err:
-        _LOGGER.warning("LCARdS: could not create %s (%s); My models is unavailable", my_models_dir, err)
+        _LOGGER.warning("LCARdS: could not create %s (%s); My models and My fonts are unavailable", hass.config.path(USER_DIR), err)
     else:
         paths.append(StaticPathConfig(USER_URL, hass.config.path(USER_DIR), False))
     try:

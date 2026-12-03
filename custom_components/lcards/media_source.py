@@ -8,7 +8,9 @@ as a browsable "LCARdS" folder in Home Assistant's native media browser
 ``media``). Beside them, "My models": the user's own glTF files in
 ``MY_MODELS_DIR`` (served on ``MY_MODELS_URL``). Home Assistant's own media
 library only holds audio, video and images, so this is where a media picker
-finds 3D models (``accept: ['model/*']``).
+finds 3D models (``accept: ['model/*']``). "My fonts" lists the user's own
+copies of bring-your-own fonts in ``MY_FONTS_DIR`` (served on ``MY_FONTS_URL``),
+so they can see what they have added.
 
 This is auto-discovered by HA's own ``media_source`` integration via its
 generic "integration platform" scan (see
@@ -17,7 +19,7 @@ generic "integration platform" scan (see
 no manifest.json changes or explicit registration call are required.
 
 Read-only by design: the bundled files ship with the integration, and the
-user copies their own models into the folder themselves (File editor, Samba),
+user copies their own models and fonts into the folders themselves (File editor, Samba),
 so there is no upload/delete machinery here (contrast with HA core's
 ``local_source.py``, which manages a writable directory).
 """
@@ -37,28 +39,38 @@ from homeassistant.components.media_source import (
 )
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, MY_MODELS_DIR, MY_MODELS_URL
+from .const import DOMAIN, MY_FONTS_DIR, MY_FONTS_URL, MY_MODELS_DIR, MY_MODELS_URL
 
 _LOGGER = logging.getLogger(__name__)
 
-# Top-level browsable directories. All but my_models are bundled, served by
-# the /{DOMAIN} static path registered in frontend.py; my_models is the user's
-# folder (MY_MODELS_DIR, on MY_MODELS_URL).
-_ROOT_DIRS = ("images", "sounds", "msd", "models", "my_models")
-_ROOT_TITLES = {"images": "Images", "sounds": "Sounds", "msd": "Ship Blueprints", "models": "Models", "my_models": "My models"}
+# Top-level browsable directories. The bundled ones are served by the /{DOMAIN}
+# static path registered in frontend.py; the my_* roots are the user's folders
+# (_USER_ROOTS: directory, URL), which updates never touch.
+_ROOT_DIRS = ("images", "sounds", "msd", "models", "my_models", "my_fonts")
+_USER_ROOTS = {"my_models": (MY_MODELS_DIR, MY_MODELS_URL), "my_fonts": (MY_FONTS_DIR, MY_FONTS_URL)}
+_ROOT_TITLES = {
+    "images": "Images", "sounds": "Sounds", "msd": "Ship Blueprints", "models": "Models",
+    "my_models": "My models", "my_fonts": "My fonts",
+}
 _ROOT_MEDIA_CLASS = {
     "images": MediaClass.IMAGE, "sounds": MediaClass.MUSIC, "msd": MediaClass.IMAGE,
-    "models": MediaClass.APP, "my_models": MediaClass.APP,
+    "models": MediaClass.APP, "my_models": MediaClass.APP, "my_fonts": MediaClass.APP,
 }
 # Which files each root lists, by the first part of their MIME type
-_ROOT_KINDS = {"images": ("image",), "sounds": ("audio",), "msd": ("image",), "models": ("model",), "my_models": ("model",)}
-# glTF types, not in every Python's mimetypes table
-_MODEL_TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json"}
+_ROOT_KINDS = {
+    "images": ("image",), "sounds": ("audio",), "msd": ("image",), "models": ("model",),
+    "my_models": ("model",), "my_fonts": ("font",),
+}
+# glTF and font types, not in every Python's mimetypes table
+_EXTRA_TYPES = {
+    ".glb": "model/gltf-binary", ".gltf": "model/gltf+json",
+    ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2",
+}
 
 
 def _mime_type(path: Path) -> str | None:
-    """The MIME type of a file: glTF by extension, the rest from mimetypes."""
-    return _MODEL_TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0]
+    """The MIME type of a file: glTF and fonts by extension, the rest from mimetypes."""
+    return _EXTRA_TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0]
 
 
 async def async_get_media_source(hass: HomeAssistant) -> LCARdSMediaSource:
@@ -77,17 +89,17 @@ class LCARdSMediaSource(MediaSource):
         super().__init__(DOMAIN)
         self.hass = hass
         self._base_dir = Path(hass.config.path(f"custom_components/{DOMAIN}")).resolve()
-        self._my_models_dir = Path(hass.config.path(MY_MODELS_DIR)).resolve()
+        self._user_dirs = {root: Path(hass.config.path(path)).resolve() for root, (path, _) in _USER_ROOTS.items()}
 
     def _root_dir(self, root: str) -> Path:
-        """The directory a root browses: the user's models folder, or a bundled one."""
-        return self._my_models_dir if root == "my_models" else self._base_dir / root
+        """The directory a root browses: one of the user's folders, or a bundled one."""
+        return self._user_dirs.get(root) or self._base_dir / root
 
     @staticmethod
     def _url(identifier: str) -> str:
         """The URL a file is served on."""
         root, _, rest = identifier.partition("/")
-        return f"{MY_MODELS_URL}/{rest}" if root == "my_models" else f"/{DOMAIN}/{identifier}"
+        return f"{_USER_ROOTS[root][1]}/{rest}" if root in _USER_ROOTS else f"/{DOMAIN}/{identifier}"
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         """Resolve an identifier to a playable/displayable URL."""
