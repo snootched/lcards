@@ -26,7 +26,7 @@
  *
  *   lcards-plugin.zip    .claude-plugin/plugin.json (version = package.json) + skills/lcards/,
  *                        plus hooks/ (run the checker on LCARdS YAML Claude writes) and
- *                        commands/ (/lcards:check, /lcards:dashboard) from skills/lcards/plugin/
+ *                        commands/ (/lcards:check, /lcards:dashboard, /lcards:issue) from skills/lcards/plugin/
  *                        plus icon.png (the integration's brand icon) and a README
  *   marketplace.json     one plugin entry with an `archive` source: <site><DOCS_BASE>tools/lcards-plugin.zip.
  *                        Named per docs channel (DOCS_BASE / -> lcards, /dev/ -> lcards-dev,
@@ -174,7 +174,7 @@ execFileSync(process.execPath, [join(ROOT, 'scripts/build-validator.js'), `--ent
 // The preview link maker, pointed at this docs channel's preview page.
 for (const name of ['lcards-preview-link.mjs', 'lcards-preview-link.py']) {
   writeFileSync(join(skill, 'scripts', name), readFileSync(join(ROOT, 'skills/lcards/scripts', name), 'utf8')
-    .replace('__PREVIEW_URL__', previewUrl));
+    .replaceAll('__PREVIEW_URL__', previewUrl));
 }
 
 const zipDir = (cwd, out, ...entries) => {
@@ -249,6 +249,9 @@ or your setup is sent anywhere.
   \`\`\`
   /plugin install lcards --marketplace snootched/lcards
   \`\`\`
+
+  On an older Claude Code: \`/plugin marketplace add snootched/lcards\`, then \`/plugin install lcards@lcards\`.
+- **claude.ai without the marketplace:** upload \`lcards-plugin.zip\` under **Plugins** (**Add**, then **Upload plugin**), or \`lcards-skill.zip\` as a custom skill (no slash commands). Both are on the docs site and each release.
 
 More, including updates and the dev channel: ${SITE_URL}/getting-started/ai-assistance
 
