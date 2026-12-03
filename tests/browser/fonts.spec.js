@@ -102,7 +102,23 @@ test('font picker: order, BYOF labels, installed copies and the note', async ({ 
             el.remove();
             return { options, note: note?.textContent.replace(/\s+/g, ' ').trim() ?? null, link: note?.querySelector('a')?.href ?? null };
         };
-        return { antonio: await read('Antonio'), handel: await read('lcards_handel_gothic'), swiss: await read('lcards_swiss_911') };
+        const before = { antonio: await read('Antonio'), handel: await read('lcards_handel_gothic'), swiss: await read('lcards_swiss_911') };
+        // With Home Assistant's generic picker (a stand-in here: the harness has no
+        // Home Assistant elements) the fonts sit under section headers
+        if (!customElements.get('ha-generic-picker')) customElements.define('ha-generic-picker', class extends HTMLElement {});
+        const el = /** @type {any} */ (document.createElement('lcards-font-selector'));
+        el.hass = hass;
+        el.value = 'lcards_klingon';
+        document.body.appendChild(el);
+        await el.updateComplete;
+        await new Promise((r) => setTimeout(r, 50));
+        await el.updateComplete;
+        const picker = el.renderRoot.querySelector('ha-generic-picker');
+        const items = picker.getItems().map((i) => (typeof i === 'string' ? `# ${i}` : `${i.primary}${i.secondary ? ` / ${i.secondary}` : ''}`));
+        const closed = picker.valueRenderer('lcards_klingon').strings.join('').includes('headline');
+        const closedLabel = picker.valueRenderer('lcards_klingon').values[0];
+        el.remove();
+        return { ...before, items, closed, closedLabel };
     });
     const labels = st.antonio.options.map((o) => o.label);
     expect(labels[0]).toBe('Antonio (Default)');
@@ -118,4 +134,13 @@ test('font picker: order, BYOF labels, installed copies and the note', async ({ 
     expect(st.handel.note).toContain('Antonio is used');
     expect(st.handel.link).toMatch(/\/configuration\/fonts\.html#bring-your-own-fonts$/);
     expect(st.swiss.note).toContain('your own copy in /config/www/lcards/fonts/ is used');
+
+    expect(st.items.filter((i) => i.startsWith('# '))).toEqual(['# Default', '# Standard', '# Alien scripts', '# Bring your own: installed', '# Bring your own: not installed']);
+    expect(st.items[0]).toBe('# Default');
+    expect(st.items[1]).toBe('Antonio');
+    expect(st.items).toContain('Borg');
+    expect(st.items).toContain('Klingon / Alien script');
+    expect(st.items.indexOf('Swiss 911')).toBe(st.items.indexOf('# Bring your own: installed') + 1);
+    expect(st.closed).toBe(true);
+    expect(st.closedLabel).toBe('[Alien] Klingon (BYOF)');
 });
