@@ -98,6 +98,29 @@ for (const name of readdirSync(handRefs).filter(f => f.endsWith('.md'))) {
 // Schemas and registries.
 const { files, index } = buildSchemaSet(getSchemaEntries(), { version });
 index.registries = { file: 'registries.json' };
+// Schema files are written indented (one key per line), so Claude can grep a key and read
+// just that range; one compact line per file was cut off or loaded whole (2026-12-02). Each
+// entry's `bytes` is the size of the file written here, and `docs` its user docs page.
+const schemaText = new Map([...files].map(([rel, doc]) => [rel, JSON.stringify(doc, null, 1)]));
+/** The docs page for a card, view or strategy, relative to references/. */
+function docsPageFor(group, tag) {
+  const tries = group === 'strategies'
+    ? [['lcars-shell', 'lcars-shell-picard'].includes(tag) ? 'getting-started/dashboard-strategies.md' : 'getting-started/section-strategies.md']
+    : [tag.replace(/^lcards-/, '').replace(/-card$/, ''), tag.replace(/^lcards-/, ''), `${tag.replace(/^lcards-/, '').replace(/-card$/, '')}-card`]
+        .map((name) => `cards/${name}/index.md`);
+  const hit = tries.find((t) => existsSync(join(ROOT, 'doc', t)));
+  if (!hit) throw new Error(`build-user-skill: no docs page for ${tag} (tried ${tries.join(', ')})`);
+  return `docs/${hit}`;
+}
+for (const group of ['cards', 'views', 'strategies']) {
+  for (const [tag, entry] of Object.entries(index[group] ?? {})) {
+    entry.docs = docsPageFor(group, tag);
+    if (schemaText.has(entry.file)) entry.bytes = Buffer.byteLength(schemaText.get(entry.file));
+  }
+}
+for (const entry of Object.values(index.shared ?? {})) {
+  if (schemaText.has(entry.file)) entry.bytes = Buffer.byteLength(schemaText.get(entry.file));
+}
 // The committed plugin tree keeps its old date when the schemas haven't changed, so a
 // rebuild with nothing new leaves the folder as it is.
 const indexFile = PLUGIN_DIR && join(PLUGIN_DIR, 'skills/lcards/references/schema/index.json');
@@ -106,7 +129,7 @@ if (indexFile && existsSync(indexFile)) {
   if (JSON.stringify({ ...old, generated_at: null }) === JSON.stringify({ ...index, generated_at: null })) index.generated_at = old.generated_at;
 }
 write('references/schema/index.json', JSON.stringify(index, null, 1));
-for (const [rel, doc] of files) write(`references/schema/${rel}`, JSON.stringify(doc));
+for (const [rel, text] of schemaText) write(`references/schema/${rel}`, text);
 write('references/schema/registries.json', JSON.stringify(await buildRegistries(), null, 1));
 
 // User docs, cleaned (frontmatter, Vue components and anchors removed; file includes inlined).
