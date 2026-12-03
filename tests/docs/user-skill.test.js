@@ -8,7 +8,7 @@
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, statSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, statSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -290,4 +290,21 @@ test('the plugin hook runs the checker on LCARdS YAML only: errors block, warnin
     assert.equal(runHook('clean.yaml', 'type: custom:lcards-button\npreset: lozenge\n'), null);
     assert.equal(runHook('stock.yaml', 'type: markdown\ncontent: hi\n'), null, 'non-LCARdS YAML is left alone');
     assert.equal(runHook('notes.md', 'type: custom:lcards-button\nbogus: 1\n'), null, 'only .yaml/.yml files');
+
+    // A checker that crashes without output is reported, not taken for a pass (2026-12-02)
+    const broken = mkdtempSync(join(tmpdir(), 'lcards-hook-broken-'));
+    mkdirSync(join(broken, 'skills/lcards/scripts'), { recursive: true });
+    writeFileSync(join(broken, 'skills/lcards/scripts/lcards-validate.mjs'), "console.error('boom'); process.exit(3);\n");
+    const yamlFile = join(work, 'crash.yaml');
+    writeFileSync(yamlFile, 'type: custom:lcards-button\n');
+    const r = spawnSync(process.execPath, [join(plugin, 'hooks/check-lcards-yaml.mjs')], {
+        input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: yamlFile } }),
+        encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: broken },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /did not run .*exit 3: boom/);
+    // the commands pre-approve only the plugin's own scripts
+    for (const c of ['check.md', 'dashboard.md', 'issue.md']) {
+        assert.match(readFileSync(join(plugin, 'commands', c), 'utf8'), /^allowed-tools: Bash\(node "\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/lcards\/scripts\/\*\)/m, c);
+    }
 });
