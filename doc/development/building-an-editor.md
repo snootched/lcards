@@ -55,7 +55,7 @@ flowchart TD
 - **Styles:** `studioDialogStyles` (`src/editor/dialogs/studio-dialog-styles.js`) fixes the dialog at 90vh and 95vw, keeps `.dialog-content` in the flex chain so only `.tab-content` scrolls, draws `.studio-layout` as the black inset (`var(--primary-background-color)`), and styles the tab group, the floating `.canvas-toolbar`, `.zoom-controls` and `.placeholder-content`. It also sets `font-family: var(--ha-font-family-body)` on `.dialog-content`, so LCARdS text follows the theme font like Home Assistant's controls do. Add `editorStyles` (`src/editor/base/editor-styles.js`, which includes the info guide styles) and `messageStyles` (`src/editor/base/surface-styles.js`, for `.hint` and `.banner`).
 - **Split:** `.studio-layout` is 50/50 and stacks into two rows below 1024px. A studio changes only `grid-template-columns`, and when it does it must set `grid-template-rows: minmax(0, 1fr)` in the same rule, or the shared narrow-screen rule leaves an empty second row (`tests/editor/studio-layout-css.test.js`). Don't set heights on `.dialog-content`, `.tab-content` or the panels.
 - **Sections:** group fields in `lcards-form-section` (`src/editor/components/shared/lcards-form-section.js`), the outlined section card built on `ha-expansion-panel`. Every section has an `icon`, nested sections included (`nested` gives the tighter spacing). Don't add tinted containers, accent borders or your own card styles around them: the section is the container.
-- **Help:** one way for each kind (`.claude/rules/editor.md`, "Messages and explainers"): `renderInfoGuide()` for explanations, the section's `description` for one line about a section, the field's `helper` for one line about a field, `lcards-message` for something to notice now (at most 200 characters for an info message).
+- **Help:** one way for each kind ([Help Text and Messages](#help-text-and-messages)): `renderInfoGuide()` for explanations, the section's `description` for one line about a section, the field's `helper` for one line about a field, `lcards-message` for something to notice now (at most 200 characters for an info message).
 - **Preview:** the real card element (chart, data grid, astrometrics, layout) or a dedicated preview element (`lcards-alert-preview`, the MSD canvas), fed from the working copy.
 - **Footer:** `<ha-dialog-footer slot="footer">` with Cancel (`slot="secondaryAction"`, `appearance="plain"`) then Save (`slot="primaryAction"`, `variant="brand"`, an `mdi:check` icon). Documentation and Reset go first, in a `<div class="footer-start" slot="secondaryAction">`, which `studioDialogStyles` pushes to the left. `tests/editor/dialog-footer-guards.test.js` fails on a hand-built `div slot="footer"` and on a Cancel that isn't plain.
 - **YAML:** the last tab is `lcards-studio-yaml-tab` (`src/editor/components/yaml/lcards-studio-yaml-tab.js`) with the icon `mdi:code-braces`.
@@ -393,7 +393,7 @@ export class LCARdSMyCardStudioDialog extends LitElement {
 - **Reuse the shared controls** before writing new ones (`src/editor/components/shared/`): `lcards-color-picker` and `lcards-color-list` for colours (FormField renders the colour picker for a schema with `x-ui-hints.widget: 'lcards-color-picker'`), `lcards-form-section` and `lcards-collapsible-section`, `renderInfoGuide()`, `renderFilterChips()` for a single-choice row of pills, `lcards-message`, `lcards-asset-source-picker`, and `lcards-zone-list-editor` (in `src/editor/components/`). The Alert Studio edits a content card with that card's own editor instead of rebuilding its fields.
 - **No added decoration.** No accent-coloured panels, tinted boxes, gradient headers, emoji or badges: the section card, its icon and Home Assistant's controls are the look. Colours come from theme variables (`var(--primary-color)`, `var(--divider-color)`, `var(--secondary-text-color)`), never hex values or a new palette.
 - **Spacing, radius and motion** use Home Assistant's variables: `var(--ha-space-N)`, `var(--ha-border-radius-*)`, `var(--ha-border-width-*)`, `var(--ha-box-shadow-s/m/l)` (never a hand-written shadow), `var(--ha-animation-duration-*)` and `var(--ha-font-size-*)`. See the [Home Assistant CSS Variable Reference](ha-css-vars.md).
-- **Home Assistant elements:** `ha-input` and `ha-textarea` (with `hint`, not `helper-text`) for text that isn't a schema field, `ha-button` with `variant="brand"`, `"danger"` or `"warning"` and `appearance="plain"` for cancel-like actions, `ha-spinner size="small"` while loading (`ha-circular-progress` no longer exists), `ha-switch` with its label inside, `ha-icon-button` with `.label`. The full list of approved and dead elements is in the approved elements section of `.claude/rules/editor.md`, and `npm run validate:ha-compat` fails the build on the dead ones. `ha-button` sizes are `xs`, `s`, `m`, `l` and `xl`: any other value (`small`, `large`) is ignored, and `validate:ha-compat` flags it; `?loading` shows a spinner and blocks clicks.
+- **Home Assistant elements:** `ha-input` and `ha-textarea` (with `hint`, not `helper-text`) for text that isn't a schema field, `ha-button` with `variant="brand"`, `"danger"` or `"warning"` and `appearance="plain"` for cancel-like actions, `ha-spinner size="small"` while loading (`ha-circular-progress` no longer exists), `ha-switch` with its label inside, `ha-icon-button` with `.label`. The dead elements are listed in [Home Assistant Elements](#home-assistant-elements), and `npm run validate:ha-compat` fails the build on the dead ones. `ha-button` sizes are `xs`, `s`, `m`, `l` and `xl`: any other value (`small`, `large`) is ignored, and `validate:ha-compat` flags it; `?loading` shows a spinner and blocks clicks.
 - **Text:** sentence case for new labels, "Home Assistant" in full, no em dashes. Delete is permanent, Remove is reversible.
 
 ### 4. The Live Preview
@@ -757,6 +757,61 @@ static async getConfigElement() {
 - **Never import an editor or a studio statically from a card or `src/lcards-main.js`.** That pulls it into the main chunk every dashboard loads. Studios are imported only from their editor (statically or with `import()`), so they ride in, or after, the editor chunk.
 - **`tests/browser/bundle.spec.js` guards it:** every card's `getConfigElement()` defines its editor, rendering cards loads no editor chunk, an editor chunk reuses the same core, and the main chunk stays under its size ceiling.
 - **`getStubConfig()`** on the card gives Home Assistant's card picker a starting config; the card side (schema registration, `registerSchema()`, registration in `src/lcards-main.js`) is in [Building a Custom Card](custom-card.md).
+
+## Editor UI Conventions
+
+**The studios (chart, data grid, layout, MSD, data source) and the config panel are the reference look for every editor surface.** New or reworked UI follows them, and older dialogs are brought in line when they are touched. The short rules are in `.claude/rules/editor.md`; this section explains them.
+
+### Help Text and Messages
+
+**There is one way to show each kind of help.** `tests/editor/editor-guards.test.js` keeps the old patterns out of `src/editor/` and `src/panels/`.
+
+| Need | Use |
+|---|---|
+| How something works, a reference, tips, examples | **Info guide**: `renderInfoGuide({ header, icon, body })` (`src/editor/components/shared/info-guide.js`), an `lcards-form-section variant="guide"`: the section's shape, dark, primary colour on border and header, closed by default |
+| One line about a section | the section's `description` |
+| One line about a field | the field's `helper` (or a `.hint` from `messageStyles`) |
+| Something to notice now (warning, error, "has no effect while...") | `lcards-message` warning or error, one or two sentences |
+| A short contextual note | `lcards-message` info, at most 200 characters (the guard's `MESSAGE_LIMIT`); anything longer is an info guide |
+| A status bar at the top of a panel tab | `.banner` from `messageStyles` (`info`, `warning`, `error`, `success`) |
+
+- **Info guide body classes:** `.info-guide-example` (code), `.info-guide-tip`, `.info-guide-note` and `.info-guide-links` (`src/editor/components/shared/info-guide-styles.js`). A section that is itself an explainer, such as a reference diagram, takes `variant="guide"` directly.
+- **Messages stay plain:** no headings, bullet characters, emoji or inline styles inside an `lcards-message`. Lists and examples belong in an info guide.
+- **`ha-alert` directly** appears only in the `lcards-message` wrapper, in developer errors inside shared components and in the theme lab's previews of Home Assistant's own alerts (the guard's `HA_ALERT_ALLOWED` list).
+- **Surfaces:** panel tabs take `surfaceStyles` (`src/editor/base/surface-styles.js`: the inset area `.studio-layout` / `.inset-surface` and its `.scrollable-body` / `.scroll-body`) and never copy that CSS. Studio dialogs import `messageStyles` instead, because their own `.studio-layout` is the split grid.
+- **Code** always goes in a code editor: `lcards-yaml-editor` or `lcards-studio-yaml-tab` for LCARdS YAML (they add schema completion), `ha-code-editor` for any other text (`mode="yaml"` also suits JSON, `jinja2` for templates).
+
+### Plain Dialogs
+
+**A dialog without a preview is a plain `ha-dialog` with `header-title`; there is no LCARdS wrapper.** Mount it with `mountDialogNearHomeAssistant()` like a studio (see [Dialogs and Portals](#dialogs-and-portals)).
+
+- **Footer:** `<ha-dialog-footer slot="footer">` with Cancel (`appearance="plain"`) in `secondaryAction`, then the main action (`variant="brand"`) in `primaryAction`. Imperative dialogs build it with `createDialogFooter({ secondary, primary })` (`src/utils/lcards-shared-helpers.js`). A lone Close is the `primaryAction` with the default appearance. `tests/editor/dialog-footer-guards.test.js` checks footers and button appearance.
+- **Closing:** stop the dialog's `closed` event (`e.stopPropagation()`) so it doesn't close the editor around it, and act only when `e.target === e.currentTarget`, because pickers inside fire their own `closed`.
+- **Focus:** put `autofocus` on the first field. A destructive confirm focuses Cancel; any other confirm focuses its main button, as Home Assistant's own dialog box does. Tabbed dialogs need neither.
+- **Deletes and resets** confirm with `showConfirmDeleteDialog` (`src/views/layout-edit-dialogs.js`), not an inline banner.
+
+### Panel Typography and Controls
+
+**Text in editors and panels follows the theme font and Home Assistant's type scale.**
+
+- **Font:** the config panel host sets `font-family: var(--ha-font-family-body)`, as Home Assistant's `haStyle` does. Without it LCARdS text inherits the page's hardcoded Roboto while Home Assistant's controls follow the theme font (Antonio or Tungsten under HA-LCARS).
+- **Sizes:** use the `--ha-font-size-*` steps (or `em`), never fixed `px` or `rem`, and keep Home Assistant's sizes. A theme that wants larger text sets `ha-font-size-scale`, which scales all of Home Assistant together ([Home Assistant CSS Variable Reference](ha-css-vars.md)).
+- **Labels:** label a control with the selector's own `label` and `helper`, never a separate label div beside a label-less control.
+- **Buttons:** no raw `<button>`; `ha-button` for actions. A single-choice row (category filter, scope picker) is `renderFilterChips()` (`src/editor/components/shared/filter-chips.js`): default-size `ha-button` pills, the selected one solid (brand, accent), the rest grey (neutral, filled).
+- **Choices and sliders:** a choice is an `ha-selector` with a `select` selector (`mode: 'dropdown'`, `'list'`, or `'box'` for tiles with a description), never a raw `<select>`; a number slider is a `number` selector with `mode: 'slider'`.
+- **No emoji** in labels, headings, options or messages: put an `ha-icon` (mdi) beside the text, or nothing. The one exception is the 🖖 on the Main Engineering tab; log messages may keep theirs.
+
+### Home Assistant Elements
+
+**LCARdS requires Home Assistant 2026.11 or later, so several older elements and CSS hooks are gone.** `npm run build` runs `scripts/validate-ha-compat.js`, which fails on the known-dead ones.
+
+- **Gone:** `ha-textfield` (use `ha-input`, `ha-textarea` or an `ha-selector` text or number selector), `ha-formfield`, `ha-circular-progress` (renders as an unregistered 0×0 element, with no error), `mwc-icon-button`, `ha-md-list`, `ha-md-list-item` and every `md-*` tag. Since 2026.12 the MWC list elements `ha-list`, `ha-list-item`, `ha-check-list-item` and `ha-radio-list-item` are gone too: use `ha-list-base` / `ha-list-selectable` with `ha-list-item-base`, `-button`, `-option`, `-switch` or `-value`, or `ha-row-item`.
+- **`helper-text` is ignored.** It was the MDC / `ha-textfield` attribute and exists on no current component, so the text silently never renders. Use `hint` on `ha-input` and `ha-textarea`, `helper` on `ha-selector`.
+- **`ha-switch` and `ha-checkbox`** are WebAwesome components with a clickable default-slot label: put the label text inside the control, as Home Assistant's `ha-form-boolean.ts` does.
+- **`ha-icon-button`** takes a `.path` (an mdi/js SVG path) or an `<ha-icon icon="mdi:...">` child; it has no `icon` property, so `icon="mdi:x"` renders an empty button. Always set `.label`. Size it with `--ha-icon-button-size` and colour the icon with `color:` (the icon uses `currentColor`); `--md-icon-button-*` and `--mdc-icon-button-size` are dead.
+- **Chips** (`ha-assist-chip`, `ha-filter-chip`, `ha-input-chip`, `ha-chip-set`) read only `--ha-*` names, such as `--ha-assist-chip-filled-container-color`, `--ha-assist-chip-label-text-color`, `--ha-assist-chip-outline-color`, `--ha-filter-chip-selected-container-color` and `--ha-input-chip-selected-container-color`. Size them with `--ha-button-height` (chip height) and `--ha-chip-label-size`. Every `--md-*-chip-*` and `--md-sys-*` variable is dead, and `--ha-assist-chip-container-height` does nothing. `ha-filter-chip` toggles its own `selected` on click: in a radio-style group, call `e.preventDefault()` on the click when the chip is already active, or it shows deselected.
+- **`ha-spinner`** takes `size` `tiny`, `small`, `medium` or `large` and has no `indeterminate` or `active` attribute. Since 2026.12 it subclasses `HacSpinner` from Home Assistant's `@home-assistant/components` package: an `inline-flex` host sized per `size`, with a default "Loading" accessible label. Style it with `--hac-spinner-size`, `--hac-spinner-indicator-color`, `--hac-spinner-track-color` and `--hac-spinner-track-width` (the `--ha-spinner-*` names are only temporary fallbacks), and pass `accessible-label` when a spinner marks a specific task.
+- **`ha-button`** colour comes from `variant` (`brand`, `danger`, `warning`, `neutral`, `success`), and `appearance` is only `accent`, `filled`, `outlined` or `plain`. `--mdc-theme-primary` overrides are dead.
 
 ## Related
 

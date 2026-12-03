@@ -2,6 +2,7 @@
 paths:
   - "src/cards/**"
   - "src/base/**"
+  - "src/charts/**"
 ---
 
 # LCARdS Card Development Rules

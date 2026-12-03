@@ -1,11 +1,13 @@
 ---
 paths:
-  - "src/cards/**"
+  - "src/core/themes/**"
+  - "src/core/astrometrics/**"
+  - "src/core/packs/**"
+  - "src/cards/*.js"
+  - "src/base/**"
   - "src/editor/**"
-  - "src/core/**"
   - "src/msd/**"
   - "src/charts/**"
-  - "src/base/**"
 ---
 
 # LCARdS State-Based Color & Token Resolution Rules
