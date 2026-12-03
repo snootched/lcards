@@ -20,7 +20,7 @@ Dynamically injects a font stylesheet into the document. Safe to call multiple t
 window.lcards.loadFont('lcards_antonio');
 
 // 2. Comma-separated list (e.g. from a font-family CSS value)
-window.lcards.loadFont('lcards_microgramma, lcards_handel_gothic');
+window.lcards.loadFont('lcards_michroma, lcards_borg');
 
 // 3. Remote URL - injects a <link> directly
 window.lcards.loadFont('https://fonts.googleapis.com/css2?family=Roboto');
@@ -131,7 +131,7 @@ Available on `window.lcards.anchorHelpers.*`:
 Clears the internal canvas-based text measurement cache used by the MSD renderer. The cache is keyed by the text itself, so it keeps only the 2000 most recently used entries (`TEXT_MEASURE_CACHE_MAX`, `src/msd/renderer/RendererUtils.js:9`). Call this after a font is loaded or changed to ensure subsequent text layout measurements use the new font metrics.
 
 ```javascript
-window.lcards.loadFont('lcards_microgramma');
+window.lcards.loadFont('lcards_michroma');
 window.lcards.clearTextMeasureCache();
 ```
 
