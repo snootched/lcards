@@ -3,10 +3,11 @@ name: animejs
 description: anime.js v4 (4.5.0, the version LCARdS ships) API reference plus LCARdS animation-engine rules. Use when writing or changing code that calls anime.js in this repo: AnimationManager, TriggerManager, animation presets and packs, resolveEasing / lcards-anim-helpers, window.lcards.anim, slider/button/MSD animations, timelines, stagger, springs, SVG draw/morph/motion paths, splitText, or when converting v3 examples (anime({ targets }), anime.timeline(), easeInOutQuad) to v4.
 ---
 
-# anime.js v4 for LCARdS
+# anime.js v4 for LCARdS <!-- lcards -->
 
-Vendored from BowTiedSwan/animejs-skills (MIT) and patched for 4.5.0; see `references/UPSTREAM.md`. What changed in 4.4 and 4.5 (the vendored text predates both): `references/changes-4.4-4.5.md`. The generic API reference starts at "Core Concepts" below. Read the LCARdS rules first.
+Vendored from BowTiedSwan/animejs-skills (MIT) and patched for 4.5.0; see `references/UPSTREAM.md`. What changed in 4.4 and 4.5 (the vendored text predates both): `references/changes-4.4-4.5.md`. The generic API reference starts at "Core Concepts" below. Read the LCARdS rules first. <!-- lcards -->
 
+<!-- lcards:begin -->
 ## LCARdS rules (read first)
 
 - **Exact version is 4.5.0.** When a signature matters, the ground truth is `node_modules/animejs/dist/modules/**/*.d.ts`, not this file or online examples (most of the web is v3). Check runtime names with `node --input-type=module -e "import * as a from 'animejs'; console.log(Object.keys(a))"`.
@@ -22,6 +23,7 @@ Vendored from BowTiedSwan/animejs-skills (MIT) and patched for 4.5.0; see `refer
 - **Reduced motion**: HA's `--ha-animation-duration-*` variables collapse under `prefers-reduced-motion: reduce`, but anime.js never reads them. `AnimationManager.playAnimation()` gates every animation it creates: a finite one jumps to its end state (`complete()`), a looping one is reverted; switching the setting on settles running ones. Code that animates outside the manager (direct `anim.anime()`, WAAPI `el.animate()`, a `requestAnimationFrame` loop) asks `prefersReducedMotion()` from `src/utils/reduced-motion.js` itself (`onReducedMotionChange()` to follow a live change); `Canvas2DRenderer` and the screen effects hold one static frame. An animation with `essential_motion: true` (YAML) skips the gate; it is meant for alert-style motion only.
 - **A new or renamed YAML key** (a preset param, a trigger) follows the `lcards-card-option` skill.
 - Logging via `lcardsLog`, never `console.log`. No em dashes in user-facing text.
+<!-- lcards:end -->
 
 ## Core Concepts
 
@@ -126,9 +128,9 @@ The complete anime.js v4 documentation structure:
 - Chain-able utilities
 
 ### Easings
-- **Built-in (string names)**: `linear`, `in`, `out`, `inOut`, `outIn`, each with Quad, Cubic, Quart, Quint, Sine, Expo, Circ, Back, Elastic, Bounce variants (`'outExpo'`, never v3 `'easeOutExpo'`). Parametric ones are callable: `eases.outBack(1.7)`, `eases.outElastic(1, 0.3)`.
-- **Custom generators (top-level exports, NOT on `eases`)**: `cubicBezier(x1, y1, x2, y2)`, `linear(...points)`, `steps(count, fromStart)`, `irregular(steps, randomness)`. Pass the returned function; the string forms (`'steps(5)'`) were removed in v4.3.
-- **Spring**: `spring({ stiffness, damping, mass, velocity })` or `spring({ duration, bounce })` (`createSpring` is a deprecated alias)
+- **Built-in (string names)**: `linear`, `in`, `out`, `inOut`, `outIn`, each with Quad, Cubic, Quart, Quint, Sine, Expo, Circ, Back, Elastic, Bounce variants (`'outExpo'`, never v3 `'easeOutExpo'`). Parametric ones are callable: `eases.outBack(1.7)`, `eases.outElastic(1, 0.3)`. <!-- lcards -->
+- **Custom generators (top-level exports, NOT on `eases`)**: `cubicBezier(x1, y1, x2, y2)`, `linear(...points)`, `steps(count, fromStart)`, `irregular(steps, randomness)`. Pass the returned function; the string forms (`'steps(5)'`) were removed in v4.3. <!-- lcards -->
+- **Spring**: `spring({ stiffness, damping, mass, velocity })` or `spring({ duration, bounce })` (`createSpring` is a deprecated alias) <!-- lcards -->
 
 ### WAAPI (Web Animation API)
 - When to use WAAPI vs JS animation
@@ -162,7 +164,7 @@ import { createTimeline } from 'animejs';
 
 const tl = createTimeline({ defaults: { duration: 500 } });
 tl.add('.box1', { x: 100 })
-  .add('.box2', { x: 100 }, '<')  // Start with previous
+  .add('.box2', { x: 100 }, '<<')  // Start with previous ('<' is its end) // lcards
   .add('.box3', { x: 100 }, '-=200');  // 200ms before end
 ```
 
@@ -204,19 +206,19 @@ animate(createDrawable('path'), {
 
 ### Draggable
 ```javascript
-import { createDraggable, spring } from 'animejs';
+import { createDraggable, spring } from 'animejs'; // lcards
 
 createDraggable('.draggable', {
   container: '.container',
-  releaseEase: spring({ stiffness: 200, damping: 20 })
+  releaseEase: spring({ stiffness: 200, damping: 20 }) // lcards
 });
 ```
 
 ### Function-Based Values
 ```javascript
 animate('.element', {
-  translateX: (el, i, targets) => i * 50,       // 3rd arg is the targets array since 4.4 (was the count); 4th is the previous tween
-  rotate: (el, i) => utils.random(-180, 180),   // import { utils } from 'animejs'
+  translateX: (el, i, targets) => i * 50,       // 3rd arg is the targets array since 4.4 (was the count); 4th is the previous tween // lcards
+  rotate: (el, i) => utils.random(-180, 180),   // import { utils } from 'animejs' // lcards
   delay: (el, i) => i * 100
 });
 ```
@@ -232,6 +234,7 @@ animate('.element', {
 });
 ```
 
+<!-- lcards:begin -->
 ## Lit / Shadow DOM Integration
 
 String selectors resolve against `document`, so they cannot reach inside a shadow root. Pass elements, or give `createScope` a `root` so selectors inside `.add()` resolve against it.
@@ -251,6 +254,7 @@ class MyCard extends LitElement {
   }
 }
 ```
+<!-- lcards:end -->
 
 ## Additional Resources
 

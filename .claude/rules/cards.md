@@ -9,6 +9,8 @@ paths:
 
 These rules apply to card files (`src/cards/`) and their base classes (`src/base/`). They complement CLAUDE.md with precise API-level detail. When a card misbehaves, the console checklist is in `doc/development/debug-api.md` ("Diagnosing a Card").
 
+When building or reviewing card UI against Home Assistant conventions (`ha-button`, `ha-alert`, dialogs, `--ha-*` tokens, events, loading states, UI strings), load the `lcards-ha-frontend` project skill: it says which Home Assistant frontend rules apply to a custom card bundle and maps HA-internal patterns to their LCARdS equivalents.
+
 ---
 
 ## Required Static Members
