@@ -1,8 +1,14 @@
 ---
 paths:
   - "src/core/data-sources/**"
-  - "src/cards/**"
-  - "src/base/**"
+  - "src/charts/**"
+  - "src/data-grid/**"
+  - "src/msd/pipeline/**"
+  - "src/base/LCARdSCard.js"
+  - "src/cards/lcards-chart.js"
+  - "src/cards/lcards-slider.js"
+  - "src/cards/lcards-msd.js"
+  - "src/cards/lcards-data-grid.js"
 ---
 
 # LCARdS DataSource System Rules
@@ -109,16 +115,7 @@ When the last card leaves a source (`removeCardFromSource()`, called by `LCARdSC
 
 ## Using DataSources in Templates
 
-Reference them in any template string evaluated by `UnifiedTemplateEvaluator`:
-
-```
-{datasource:cpu_temp}            — current value, locale-formatted, with the entity's unit
-{datasource:cpu_temp:.1f}°C     — formatted float (number only, no unit)
-{datasource:cpu_temp:.0f}%      — formatted int
-{ds:cpu_temp}                    — short alias
-```
-
-The evaluator resolves these synchronously via `dataSource.getCurrentData()`. If the source doesn't exist or has no value yet, the `{ds:...}` text is left in place.
+`{datasource:name}` / `{ds:name}` tokens (with an optional format spec) are template syntax: `.claude/rules/templates.md` owns it. Without a spec the value is locale-formatted with the entity's unit (`DataSourceTemplateEvaluator.js`); a missing source or value leaves the token text in place.
 
 ---
 

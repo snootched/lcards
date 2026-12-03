@@ -99,7 +99,6 @@ npm run release:commits                   # commits the notes don't cover yet
 npm run release:check                     # every page: frontmatter, images, no components
 npm run release:notes -- 2026.11.0        # print the GitHub body (as the workflow makes it)
 npm run release:shots -- 2026.11.0 --gif  # capture the pictures
-node scripts/release-notes.mjs import     # backfill from GitHub releases (done once, 2026-10-12)
 ```
 
 `tests/docs/releases.test.js` (in `npm test`) runs the check and covers the export and import transforms.
