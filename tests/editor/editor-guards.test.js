@@ -123,3 +123,17 @@ test('imperative dialog `closed` listeners go through onDialogClosed (a bubbling
         .flatMap(({ path, text }) => [...code(text).matchAll(/addEventListener\(\s*['"]closed['"]/g)].map(() => path));
     assert.deepEqual(hits, []);
 });
+
+test('card editors commit through the base editor, never by dispatching config-changed themselves', () => {
+    // _updateConfig (merge), _setConfigValue, _removeConfigPath and _replaceConfig
+    // (a whole new config) validate, sync the YAML tab and tell Home Assistant with
+    // fireEvent. A hand-built event skipped some of that (2026-12-02: the select
+    // menu's "clear options" had no bubbles/composed and never reached Home
+    // Assistant). Studios dispatching to their own opener are not card editors.
+    const offenders = [];
+    for (const file of files('src/editor/cards')) {
+        const src = readFileSync(file, 'utf8');
+        if (/new CustomEvent\(\s*['"]config-changed['"]/.test(src)) offenders.push(relative(process.cwd(), file));
+    }
+    assert.deepEqual(offenders, []);
+});

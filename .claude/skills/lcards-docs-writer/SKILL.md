@@ -37,7 +37,7 @@ A section that only lists values (built-in models, planet maps, presets) may use
 ## Examples
 
 - **Block-style YAML.** No `{ }` maps and no list of maps on one line. Short lists of plain values stay inline (`[0, 0, 0]`, `[var(--a), var(--b)]`). Keep `"y":` quoted as a key (Home Assistant's editor reads YAML 1.1).
-- **Colours:** only `var(--lcars-*)` names in the HA-LCARS snapshot (`scripts/data/ha-lcars/snapshot.json`), `var(--lcards-*)` from `src/lcards-vars.js`, the Home Assistant variables the docs site defines (`HA_DEMO_VARS` in `card-demo-runtime.js`), or `theme:` tokens. No hex, no new palettes.
+- **Colours:** only `var(--lcars-*)` names in the HA-LCARS snapshot (`scripts/data/ha-lcars/snapshot.json`), `var(--lcards-*)` registered as `GREEN_ALERT_PALETTE` keys (`src/core/themes/paletteInjector.js`) or in `LCARDS_COMPONENT_VARS` (`scripts/validate-css-vars.js`), the Home Assistant variables the docs site defines (`HA_DEMO_VARS` in `card-demo-runtime.js`), or `theme:` tokens. No hex, no new palettes.
 - **Use sample entities** the docs demos know (`card-demo-runtime.js` sample hass), so the card renders with sensible values.
 - **Look at every new or changed example.** Run `npm run docs:serve`, then `node scripts/docs-demo-shots.mjs <outdir> <page path> <prefix> --url http://127.0.0.1:<port>` and Read each PNG. Fix examples that are empty, clipped, too dark, unreadable or that do not show what the section is about. If a card draws outside itself (the slider drag badge), the demo is padded in `card-demo-runtime.js` `mountRoom`, not the example.
 - Slider text fields without `zone` go in the first border cap; use `zone: track` for text over the track.

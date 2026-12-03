@@ -34,7 +34,7 @@ Ask for dimensions up front; in M2 the first pass guessed proportions from still
 1. Convert stills to PNG and make one contact sheet per model (`magick montage`); read the sheet, then the two or three best plates full size.
 2. Write the plan (`reports/astro-<session>-plan.md`): per model, what is wrong or needed, the measurements, the part list.
 3. **Measure from orthographic plates in pixels**, convert with one scale factor anchored on a canon dimension (the overall width), and write profiles as `[radius, y]` pairs in metres. Check every published sub-dimension against the result.
-4. Build, run `node scripts/make-starbases.mjs <id>`, render with `render-model.mjs` from the same angles as the plates, montage stills and renders side by side, compare silhouettes. Iterate before showing the user.
+4. Build, run `node scripts/make-starbases.mjs <id>` (stations) or `node scripts/make-ships.mjs <id>` (ships; `--meshopt` also writes the test fixture `astro-model.test.js` reads), render with `render-model.mjs` from the same angles as the plates, montage stills and renders side by side, compare silhouettes. Iterate before showing the user.
 5. Check against ships: the model's own dimensions must be canon, since `size` (largest extent, scene units) scales each model per scene. Any scene with a ship next to a station must use matching ratios (ship size = station size x ship metres / station metres). Say so when a starter is deliberately not to scale.
 6. Pack entry, docs table, size test, starters, demo view, fixtures; `npm run build`, `npm test`, `npm run test:browser`; `npm run demo:push` for the user's review.
 
@@ -65,7 +65,7 @@ Users load third-party or self-made GLB files; LCARdS never ships or links to th
 
 The format is glTF 2.0 binary (GLB); the loader (`src/core/astrometrics/model/index.js`) takes plain or meshopt-compressed files (not Draco), named nodes, PBR materials, textures and animation clips. `material: hologram` (the default) ignores materials and textures and draws rim glow, scanlines and edges; `material: original` shows them lit.
 
-- **Windows and lights**: emissive materials on thin bands or small boxes (as now). Cheap, and they read at a distance. Real light sources in the scene are costly; prefer emissive geometry.
+- **Windows and lights**: emissive materials on thin bands or window quads (`windowQuads`; a box per window costs nine times the bytes). Cheap, and they read at a distance. Real light sources in the scene are costly; prefer emissive geometry.
 - **Textures**: possible in GLB (a window pattern or panel lines as an emissive or colour map). Made in code (a generated canvas or pixel buffer, e.g. a window grid) they stay our own work; they cost file size (a 1024 px PNG is 100 KB or more) and need UVs (`lean()` drops UVs today: keep them on parts that get a texture).
 - **Animation clips**: the ships' `bussards` clip (a pulse); `animation:` plays them.
-- **Hand-authored models**: a model made in Blender or similar and exported as GLB works the same way (`src:` a `/local/...` file for users; a built-in if it is our own work and the user agrees to ship it). Keep the conventions above: Y up, metres, origin in the middle, named nodes for parts, no Draco, a few hundred KB.
+- **Hand-authored models**: a model made in Blender or similar and exported as GLB works the same way (`src:` a file in `/config/www/lcards/models/`, picked under My models, for users; a built-in if it is our own work and the user agrees to ship it). Keep the conventions above: Y up, metres, origin in the middle, named nodes for parts, no Draco, a few hundred KB.

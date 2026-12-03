@@ -227,14 +227,13 @@ await this.hass.callService('light', 'turn_on', { ... });
 
 ```javascript
 // CORRECT v4
-anime.animate(targets, { x: 100 });
+anime.animate(targets, { x: 100, ease: 'inOutQuad' });
 anime.createTimeline();
-// easing: 'inOutQuad'
 
 // WRONG v3 syntax
 anime({ targets, translateX: 100 });
 anime.timeline();
-// easing: 'easeInOutQuad'
+// easing: 'easeInOutQuad' (v4's key is `ease`)
 ```
 
 ---
