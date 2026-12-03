@@ -276,12 +276,16 @@ fireEvent(this, 'config-changed', { config: this.config });
 
 ## Firing HA Events
 
-Always use `fireEvent` from `custom-card-helpers`. Never use `dispatchEvent(new CustomEvent(...))` for HA-facing events:
+Events Home Assistant listens for (`hass-more-info`, `config-changed` from a card editor, ...) go through `fireEvent` from `custom-card-helpers`, which bubbles and crosses shadow roots:
 
 ```javascript
 import { fireEvent } from 'custom-card-helpers';
 fireEvent(this, 'hass-more-info', { entityId: this.config.entity });
 ```
+
+- **Card editors never fire `config-changed` themselves.** Commit through the base editor: `_updateConfig(updates)` (merge), `_setConfigValue(path, value)`, `_removeConfigPath(path)`, or `_replaceConfig(newConfig)` for a whole new config with keys removed. They validate, sync the YAML tab and notify Home Assistant. `tests/editor/editor-guards.test.js` fails on `new CustomEvent('config-changed'` in `src/editor/cards/`.
+- **Exception: a studio dialog talking to its own opener.** Studios dispatch `config-changed` (or their own event) as a `CustomEvent` on themselves, and the card editor that opened them listens (`dialog.addEventListener('config-changed', ...)`) and commits through the methods above. That event never goes to Home Assistant directly.
+- Section and dashboard strategy editors (`src/strategies/`) live in the main chunk, where `custom-card-helpers` must not land (it stays in the lazy editor chunks), so they dispatch `new CustomEvent('config-changed', { detail, bubbles: true, composed: true })`, which is what `fireEvent` does.
 
 ---
 

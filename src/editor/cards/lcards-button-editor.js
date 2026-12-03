@@ -10,7 +10,6 @@ import { keyed } from 'lit/directives/keyed.js';
 import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
 import { editorComponentStyles } from '../base/editor-component-styles.js';
-import { configToYaml } from '../utils/yaml-utils.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { getComponent, getComponentNames, getComponentsForCard } from '../../core/packs/components/index.js';
 import '../components/shared/lcards-message.js';
@@ -992,14 +991,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         newConfig.component = newComponent;
         newConfig[newComponent] = { segments: {} };
 
-        const oldConfig = this.config;
-        this.config = newConfig;
-        this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this.config },
-            bubbles: true,
-            composed: true
-        }));
-        this.requestUpdate('config', oldConfig);
+        this._replaceConfig(newConfig);
 
         lcardsLog.debug(`[LCARdSButtonEditor] Component type changed: ${oldComponent} → ${newComponent}`);
     }
@@ -1058,18 +1050,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         Object.assign(newConfig, modeSpecificConfig);
 
         // Replace config and notify Home Assistant
-        this.config = newConfig;
-        this._yamlValue = configToYaml(this.config);
-        this._validateConfig();
-
-        // Fire config-changed event for Home Assistant
-        this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this.config },
-            bubbles: true,
-            composed: true
-        }));
-
-        this.requestUpdate();
+        this._replaceConfig(newConfig);
     }
 
     _handleActionsChange(event) {
@@ -1104,16 +1085,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         }
 
         // Update entire config with cleaned version
-        this.config = newConfig;
-        this._validateConfig();
-        this._yamlValue = configToYaml(this.config);
-
-        // Fire config-changed event
-        this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this.config },
-            bubbles: true,
-            composed: true
-        }));
+        this._replaceConfig(newConfig);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1649,10 +1621,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
             }
             if (preset.text && !Object.keys(preset.text).length) delete preset.text;
         }
-        const oldConfig = this.config;
-        this.config = newConfig;
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this.config }, bubbles: true, composed: true }));
-        this.requestUpdate('config', oldConfig);
+        this._replaceConfig(newConfig);
     }
 
     _renameCustomPreset(oldName, newName) {
@@ -1669,10 +1638,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         const newConfig = JSON.parse(JSON.stringify(this.config ?? {}));
         if (!newConfig.alert) newConfig.alert = {};
         newConfig.alert.custom_presets = newPresets;
-        const oldConfig = this.config;
-        this.config = newConfig;
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this.config }, bubbles: true, composed: true }));
-        this.requestUpdate('config', oldConfig);
+        this._replaceConfig(newConfig);
 
         // Keep the row expanded under the new name
         const expanded = { ...(this._expandedCustomPresets ?? {}) };
