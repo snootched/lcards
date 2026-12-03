@@ -287,7 +287,10 @@ test('the plugin hook runs the checker on LCARdS YAML only: errors block, warnin
     const warn = runHook('warn.yaml', 'type: custom:lcards-button\nstyle:\n  card:\n    color:\n      background:\n        default: var(--lcars-ui-primery)\n', 'Edit');
     assert.equal(warn.decision, undefined);
     assert.match(warn.hookSpecificOutput.additionalContext, /did you mean "--lcars-ui-primary"/);
-    assert.equal(runHook('clean.yaml', 'type: custom:lcards-button\npreset: lozenge\n'), null);
+    // A clean pass is reported too, so Claude knows a fixed file was rechecked (2026-12-03)
+    const clean = runHook('clean.yaml', 'type: custom:lcards-button\npreset: lozenge\n');
+    assert.equal(clean.decision, undefined);
+    assert.match(clean.hookSpecificOutput.additionalContext, /passed \(no errors, no warnings\)/);
     assert.equal(runHook('stock.yaml', 'type: markdown\ncontent: hi\n'), null, 'non-LCARdS YAML is left alone');
     assert.equal(runHook('notes.md', 'type: custom:lcards-button\nbogus: 1\n'), null, 'only .yaml/.yml files');
 

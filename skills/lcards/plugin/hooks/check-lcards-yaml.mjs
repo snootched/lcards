@@ -2,7 +2,7 @@
 /**
  * LCARdS plugin hook (PostToolUse on Write/Edit/MultiEdit): when Claude writes a YAML
  * file that holds LCARdS config, run the bundled config checker on it and hand the
- * result back. Errors block (Claude must fix them); warnings come back as context.
+ * result back. Errors block (Claude must fix them); warnings, and a clean pass, come back as context.
  * Any other file is a silent no-op. A checker that crashes or times out on LCARdS YAML
  * says so (context, not a block), so Claude doesn't take silence for a pass.
  */
@@ -33,7 +33,12 @@ if (run.error) notRun(run.error.code === 'ETIMEDOUT' ? 'timed out after 30 s' : 
 let issues;
 // a non-zero exit with JSON is the normal "errors found" result; no JSON at all means it failed
 try { issues = JSON.parse(run.stdout); } catch { notRun(`exit ${run.status}${run.stderr ? `: ${run.stderr.trim().split('\n').pop()}` : ''}`); }
-if (!Array.isArray(issues) || !issues.length) process.exit(0);
+if (!Array.isArray(issues) || !issues.length) {
+  // Say so: after a fix, silence would leave Claude unsure the file was rechecked
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse',
+    additionalContext: `LCARdS config checker on ${file}: passed (no errors, no warnings).` } }));
+  process.exit(0);
+}
 
 const line = (i) => `- ${i.severity} ${i.path || '(root)'} [${i.tag}]: ${i.message}`;
 const errors = issues.filter(i => i.severity === 'error');

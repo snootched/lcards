@@ -34,8 +34,11 @@ const passthrough = process.argv.slice(2);
 const args = ['plugin', 'eval', plugin, '--trust-plugin', '--no-publish',
   ...(passthrough.includes('--runs') ? [] : ['--runs', '2']),
   ...passthrough,
-  // Last: --allow-tools takes a list. Write/Edit for the YAML files, node for the checker.
-  '--allow-tools', 'Write', 'Edit', 'Bash(node *)'];
+  // Last: --allow-tools takes a list. Write/Edit for the YAML files, node for the checker,
+  // and read-only commands Claude reaches for when it looks around (a user would get a
+  // prompt for them; the eval refuses unlisted ones outright).
+  '--allow-tools', 'Write', 'Edit', 'Bash(node *)', 'Bash(cd *)', 'Bash(jq *)', 'Bash(ls *)', 'Bash(head *)',
+  'Bash(cat *)', 'Bash(grep *)', 'Bash(wc *)'];
 console.log(`\n▶ claude ${args.join(' ')}\n`);
 const r = spawnSync('claude', args, { stdio: 'inherit' });
 console.log(`\nPlugin and results: ${plugin} (evals/results/)`);
