@@ -44,7 +44,7 @@ People who use LCARdS on their dashboards, not people who work on its code. Read
 - A new feature is one item, however many commits built it ("new model", "new nebula shape" are details of the feature, not entries of their own).
 - Show config only when the user has to type it. Keep it short and valid (YAML blocks are schema-checked like every docs page).
 - No internal names: no file paths, class or function names, batch or session ids, subsystem jargon ("ConfigProcessor", "B3", "the S8 runner"). Say what the user sees: "the data source dialog", "Main Engineering".
-- Link to the docs page for details instead of repeating it: `[Series and time](/cards/chart/series)`. Root-relative links; the export makes them absolute.
+- Link to the docs page for details instead of repeating it: `[Series and time](/cards/chart/series)`. Root-relative links; the export makes them absolute (on the dev docs, `/dev/`, while the page is in testing, since the pages it links are published there until the stable release).
 - Credit people: `[@handle](https://github.com/handle)` and issues as `[#123](https://github.com/snootched/lcards/issues/123)`. The export turns both back into GitHub's short forms.
 - House punctuation: no em dashes anywhere (the docs build fails on them).
 - One line per paragraph. Don't put `---` before a `##` heading (the site already draws a rule there).

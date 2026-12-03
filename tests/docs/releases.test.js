@@ -137,6 +137,19 @@ test('GitHub export of an in-testing page leads with the dev build note', () => 
     assert.match(md, /^> \[!NOTE\]\n> Dev build of the upcoming LCARdS 2026\.11\.0\./);
 });
 
+test('an in-testing page links the dev docs, a released page the stable root (2026-12-03)', () => {
+    const body = 'See [Fonts](/configuration/fonts#bring-your-own-fonts).\n\n<img class="release-shot" alt="x" src="/img/a.webp" />';
+    const dev = toGithubMarkdown(page({ status: 'testing', date: null, body }), { fileExists: () => false });
+    assert.match(dev, /\(https:\/\/lcards\.unimatrix01\.ca\/dev\/configuration\/fonts\.html#bring-your-own-fonts\)/);
+    assert.match(dev, /src="https:\/\/lcards\.unimatrix01\.ca\/dev\/img\/a\.webp"/);
+    assert.match(dev, /https:\/\/lcards\.unimatrix01\.ca\/dev\/releases\/2026\.11\.0\.html/);
+    const stable = toGithubMarkdown(page({ body }), { fileExists: () => false });
+    assert.match(stable, /\(https:\/\/lcards\.unimatrix01\.ca\/configuration\/fonts\.html#bring-your-own-fonts\)/);
+    assert.doesNotMatch(stable, /unimatrix01\.ca\/dev\//);
+    // Importing a dev build's body back gives site-relative links again
+    assert.match(importGithubBody(dev, { tag: '2026.11.0' }).markdown, /\]\(\/configuration\/fonts#bring-your-own-fonts\)/);
+});
+
 /** A two-tier page: intro, before you update, three features, improvements and fixes. */
 function twoTier({ highlights = ['Big card', 'Charts, rebuilt'], extraWords = 0 } = {}) {
     const body = [
