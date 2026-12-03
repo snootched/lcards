@@ -14,85 +14,123 @@
     },
     "lcards_jeffries": {
       "displayName": "Jeffries",
-      "category": "Core",
+      "category": "Standard",
       "cssFile": "lcards_jeffries.css",
-      "description": "Technical display font"
+      "description": "Technical display font",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_microgramma": {
       "displayName": "Microgramma",
-      "category": "Core",
+      "category": "Standard",
       "cssFile": "lcards_microgramma.css",
-      "description": "Bold extended variant"
+      "description": "Bold extended variant",
+      "byof": true,
+      "fallback": "Antonio"
+    },
+    "lcards_michroma": {
+      "displayName": "Michroma",
+      "category": "Standard",
+      "description": "Wide sans in the Eurostile tradition",
+      "cssFile": "lcards_michroma.css"
     },
     "lcards_tungsten": {
       "displayName": "Tungsten",
       "category": "Standard",
-      "cssFile": "lcards_tungsten.css"
+      "cssFile": "lcards_tungsten.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_microgramma_regular": {
       "displayName": "Microgramma Regular",
       "category": "Standard",
-      "cssFile": "lcards_microgramma_regular.css"
+      "cssFile": "lcards_microgramma_regular.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_context_ultra_condensed": {
       "displayName": "Context Ultra Condensed",
       "category": "Standard",
-      "cssFile": "lcards_context_ultra_condensed.css"
+      "cssFile": "lcards_context_ultra_condensed.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_crillee": {
       "displayName": "Crillee",
       "category": "Standard",
-      "cssFile": "lcards_crillee.css"
+      "cssFile": "lcards_crillee.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_eurostile": {
       "displayName": "Eurostile",
       "category": "Standard",
-      "cssFile": "lcards_eurostile.css"
+      "cssFile": "lcards_eurostile.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_eurostile_oblique": {
       "displayName": "Eurostile Oblique",
       "category": "Standard",
-      "cssFile": "lcards_eurostile_oblique.css"
+      "cssFile": "lcards_eurostile_oblique.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_federation": {
       "displayName": "Federation",
       "category": "Standard",
-      "cssFile": "lcards_federation.css"
+      "cssFile": "lcards_federation.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_galaxy": {
       "displayName": "Galaxy",
       "category": "Standard",
-      "cssFile": "lcards_galaxy.css"
+      "cssFile": "lcards_galaxy.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_handel_gothic": {
       "displayName": "Handel Gothic",
       "category": "Standard",
-      "cssFile": "lcards_handel_gothic.css"
+      "cssFile": "lcards_handel_gothic.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_millenium_extended_bold": {
       "displayName": "Millennium Extended Bold",
       "category": "Standard",
-      "cssFile": "lcards_millenium_extended_bold.css"
+      "cssFile": "lcards_millenium_extended_bold.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_sonic": {
       "displayName": "Sonic",
       "category": "Standard",
-      "cssFile": "lcards_sonic.css"
+      "cssFile": "lcards_sonic.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_sqaure_721": {
       "displayName": "Square 721",
       "category": "Standard",
-      "cssFile": "lcards_sqaure_721.css"
+      "cssFile": "lcards_sqaure_721.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_stellar": {
       "displayName": "Stellar",
       "category": "Standard",
-      "cssFile": "lcards_stellar.css"
+      "cssFile": "lcards_stellar.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_swiss_911": {
       "displayName": "Swiss 911",
       "category": "Standard",
-      "cssFile": "lcards_swiss_911.css"
+      "cssFile": "lcards_swiss_911.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_trekarrowcaps": {
       "displayName": "Trek Arrow Caps",
@@ -127,7 +165,9 @@
     "lcards_changeling": {
       "displayName": "[Alien] Changeling",
       "category": "Alien",
-      "cssFile": "lcards_changeling.css"
+      "cssFile": "lcards_changeling.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_dominion": {
       "displayName": "[Alien] Dominion",
@@ -137,7 +177,9 @@
     "lcards_fabrini": {
       "displayName": "[Alien] Fabrini",
       "category": "Alien",
-      "cssFile": "lcards_fabrini.css"
+      "cssFile": "lcards_fabrini.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_ferengi_left": {
       "displayName": "[Alien] Ferengi (Left)",
@@ -152,12 +194,16 @@
     "lcards_klingon": {
       "displayName": "[Alien] Klingon",
       "category": "Alien",
-      "cssFile": "lcards_klingon.css"
+      "cssFile": "lcards_klingon.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_romulan": {
       "displayName": "[Alien] Romulan",
       "category": "Alien",
-      "cssFile": "lcards_romulan.css"
+      "cssFile": "lcards_romulan.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_tellarite": {
       "displayName": "[Alien] Tellarite",
@@ -167,7 +213,9 @@
     "lcards_tholian": {
       "displayName": "[Alien] Tholian",
       "category": "Alien",
-      "cssFile": "lcards_tholian.css"
+      "cssFile": "lcards_tholian.css",
+      "byof": true,
+      "fallback": "Antonio"
     },
     "lcards_trill": {
       "displayName": "[Alien] Trill",

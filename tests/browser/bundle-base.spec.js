@@ -41,10 +41,10 @@ test('astrometrics: a built-in model and picture load from the bundle folder, no
     // A built-in font: its stylesheet comes from the bundle folder, and the
     // stylesheet's relative url() pulls the font file from there too
     await page.evaluate(async () => {
-        await window.lcards.core.assetManager.loadFont('lcards_microgramma');
-        const link = /** @type {HTMLLinkElement | null} */ (document.getElementById('lcards-font-lcards_microgramma'));
+        await window.lcards.core.assetManager.loadFont('lcards_michroma');
+        const link = /** @type {HTMLLinkElement | null} */ (document.getElementById('lcards-font-lcards_michroma'));
         if (link && !link.sheet) await new Promise((done) => link.addEventListener('load', done, { once: true }));
-        await document.fonts.load("16px 'lcards_microgramma'");
+        await document.fonts.load("16px 'lcards_michroma'");
     });
     await expect.poll(() => seen.under.some((p) => p.startsWith(`${BASE}fonts/`) && /\.(woff2?|otf|ttf)$/.test(p)), { timeout: 10_000 }).toBe(true);
 

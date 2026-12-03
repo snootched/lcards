@@ -1,0 +1,8 @@
+/* Michroma (SIL Open Font License 1.1, see LICENSES/OFL-Michroma.txt), a wide
+   sans in the Eurostile tradition. Source: fonts.json. */
+@font-face {
+    font-family: 'lcards_michroma';
+    src: url('michroma-regular.woff2') format('woff2');
+    font-weight: normal;
+    font-style: normal;
+}

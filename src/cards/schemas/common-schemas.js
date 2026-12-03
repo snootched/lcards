@@ -1348,7 +1348,7 @@ export function textFieldProperties(options = {}) {
             type: 'string',
             format: 'font-family',
             description: 'CSS font-family (single font, comma-separated stack, or CSS variable)',
-            examples: ['Arial', 'lcards_eurostile', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
+            examples: ['Arial', 'lcards_michroma', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
         },
         text_transform: {
             type: 'string',
@@ -1629,7 +1629,7 @@ export function getTextSchema(options = {}) {
                         type: 'string',
                         format: 'font-family',
                         description: 'CSS font-family (single font, comma-separated stack, or CSS variable)',
-                        examples: ['Arial', 'lcards_eurostile', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
+                        examples: ['Arial', 'lcards_michroma', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
                     },
                     text_transform: {
                         type: 'string',

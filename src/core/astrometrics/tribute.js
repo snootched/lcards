@@ -26,8 +26,8 @@ import { PORTRAIT } from './tribute-portrait.js';
 /** The dedication */
 export const DEDICATION = 'TO BOLDLY GO · SIR PATRICK STEWART · 1940–2026';
 
-/** The TNG lettering of the text */
-export const FONT = 'lcards_crillee';
+/** The lettering of the text (Michroma, a shipped OFL font; was Crillee, now bring your own) */
+export const FONT = 'lcards_michroma';
 
 /** The raised fingertip, px in the portrait's frame (it flares at "ENGAGE") */
 export const FINGERTIP = [115, 132];
