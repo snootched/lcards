@@ -183,7 +183,7 @@ The static paths, the WebSocket commands and the storage instance in `hass.data`
 | URL | Folder | Cache headers | Purpose |
 |---|---|---|---|
 | `/lcards` | `<config>/custom_components/lcards/` | yes (`public, max-age` of 31 days) | The whole integration folder: the bundle and everything it loads |
-| `/lcards-user` | `<config>/www/lcards/` (`USER_DIR`) | no | The LCARdS user folder: files users add themselves, today `models/` (`MY_MODELS_URL` = `/lcards-user/models`) |
+| `/lcards-user` | `<config>/www/lcards/` (`USER_DIR`) | no | The LCARdS user folder: files users add themselves, `models/` (`MY_MODELS_URL` = `/lcards-user/models`) and `fonts/` (`MY_FONTS_URL` = `/lcards-user/fonts`, bring-your-own fonts named after their key, which the font CSS tries before its fallback) |
 
 What `/lcards` serves (everything except the Python files, `brand/` and `translations/` is build output and gitignored, so a fresh checkout has none of it until `npm run build` runs):
 
@@ -196,7 +196,7 @@ What `/lcards` serves (everything except the Python files, `brand/` and `transla
 | `/lcards/brand/` | committed | Integration icons and logo |
 | `/lcards/THIRD_PARTY_NOTICES.txt` | `scripts/generate-third-party-notices.js` | Licence texts |
 
-Static paths in Home Assistant are served without authentication, so everything in both folders can be fetched by anyone who can reach the Home Assistant HTTP server (including the Python sources in the integration folder). The user folder is also public on `/local/lcards/...`, since it is inside `<config>/www`, whenever `www` existed at Home Assistant start. The user folder is outside `custom_components/` on purpose: HACS replaces `custom_components/lcards/` on every update, but never touches `www/`, so no `persistent_directory` is needed (`const.py:12-23`). It has its own path instead of `/local/lcards` because `/local/` only exists if `<config>/www` existed when Home Assistant started. The `/lcards-user` path is not registered (and "My models" is unavailable) when the models folder cannot be created; a warning is logged.
+Static paths in Home Assistant are served without authentication, so everything in both folders can be fetched by anyone who can reach the Home Assistant HTTP server (including the Python sources in the integration folder). The user folder is also public on `/local/lcards/...`, since it is inside `<config>/www`, whenever `www` existed at Home Assistant start. The user folder is outside `custom_components/` on purpose: HACS replaces `custom_components/lcards/` on every update, but never touches `www/`, so no `persistent_directory` is needed (`const.py:12-23`). It has its own path instead of `/local/lcards` because `/local/` only exists if `<config>/www` existed when Home Assistant started. The `/lcards-user` path is not registered (and "My models" and "My fonts" are unavailable) when the models or fonts folder cannot be created; a warning is logged.
 
 ---
 
@@ -258,10 +258,10 @@ sequenceDiagram
 graph LR
     Discover["media_source integration<br/>async_process_integration_platforms()"] -->|"finds media_source.py"| Get["async_get_media_source(hass)"]
     Get --> Src["LCARdSMediaSource"]
-    Src -->|"async_browse_media()"| Browse["LCARdS > Images, Sounds, Ship Blueprints,<br/>Models, My models > files"]
+    Src -->|"async_browse_media()"| Browse["LCARdS > Images, Sounds, Ship Blueprints,<br/>Models, My models, My fonts > files"]
     Src -->|"async_resolve_media()"| Resolve["PlayMedia(url)"]
     Resolve -->|"bundled roots"| Static["/lcards/&lt;identifier&gt;"]
-    Resolve -->|"my_models"| User["/lcards-user/models/&lt;path&gt;"]
+    Resolve -->|"my_models, my_fonts"| User["/lcards-user/models|fonts/&lt;path&gt;"]
 ```
 
 | Root (identifier prefix) | Folder | Title | Lists files whose MIME type starts with |
@@ -271,8 +271,9 @@ graph LR
 | `msd` | `custom_components/lcards/msd/` | Ship Blueprints | `image` |
 | `models` | `custom_components/lcards/models/` | Models | `model` |
 | `my_models` | `<config>/www/lcards/models/` | My models | `model` |
+| `my_fonts` | `<config>/www/lcards/fonts/` | My fonts | `font` |
 
-(`media_source.py:47-56`.) `.glb` and `.gltf` get `model/gltf-binary` / `model/gltf+json` by extension because not every Python's `mimetypes` table knows them; everything else uses `mimetypes.guess_type`. `async_resolve_media()` does not serve files: it returns a URL on one of the two static paths. Browsing and resolving run in the executor and resolve the requested path, then check it stays under its root (`Path.relative_to()`), the same traversal guard as Home Assistant core's `local_source.py`. There is no upload or delete: users copy their models into `www/lcards/models/` themselves (File editor, Samba).
+(`media_source.py`, `_ROOT_DIRS` and `_USER_ROOTS`.) `.glb`, `.gltf`, `.ttf`, `.otf`, `.woff` and `.woff2` get their `model/*` and `font/*` types by extension because not every Python's `mimetypes` table knows them; everything else uses `mimetypes.guess_type`. `async_resolve_media()` does not serve files: it returns a URL on one of the two static paths. Browsing and resolving run in the executor and resolve the requested path, then check it stays under its root (`Path.relative_to()`), the same traversal guard as Home Assistant core's `local_source.py`. There is no upload or delete: users copy their models and fonts into `www/lcards/models/` and `www/lcards/fonts/` themselves (File editor, Samba). The font picker reads My fonts (`AssetManager.listInstalledUserFonts()`) to mark the bring-your-own fonts a user has installed.
 
 ---
 

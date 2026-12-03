@@ -64,10 +64,10 @@ export const MY_PACK = {
 ```
 
 - Entries without `url` are skipped for every type except SVG (inline string or `content`).
-- Font entries keep `displayName`, `category`, `legacyName`, `description`, `external`, `autoLoad`, `family`, `weight`, `style`; image entries `label`, `category`, `description`; model entries `label`, `description`, `parts`; audio entries `description`.
-- The built-in font pack (`core_fonts`, `src/core/packs/core-fonts-pack.js`) builds its entries from `core_fonts.json`: `url` is the external URL for external fonts, else `/lcards/fonts/<cssFile>`.
+- Font entries keep `displayName`, `category`, `legacyName`, `description`, `external`, `autoLoad`, `byof`, `fallback`, `family`, `weight`, `style`; image entries `label`, `category`, `description`; model entries `label`, `description`, `parts`; audio entries `description`.
+- The built-in font pack (`core_fonts`, `src/core/packs/core-fonts-pack.js`) builds its entries from `core_fonts.json`: `url` is the external URL for external fonts, else `/lcards/fonts/<cssFile>`. Keys marked `byof` (bring your own font, not shipped: their licence can't be confirmed) have a generated CSS (`scripts/generate-font-css.js`, from `src/assets/fonts/fonts.json`) that tries `/lcards-user/fonts/<key>.woff2|.otf|.ttf` (the user's `/config/www/lcards/fonts/`, the media source's My fonts) and then `fallback`'s shipped file (Antonio).
 
-**Font loading.** After all packs register, `LCARdSCore._performInitialization()` calls `loadFont(key)` for every font whose metadata has `autoLoad: true` (only Antonio today, from its bundled `lcards_antonio.css`: WOFF2, WOFF and a TTF for native clients, so it loads without internet). Other fonts load when something asks for them: the font selector in the editors, `borgFontAssimilation`, or a card whose config has a `font_family` naming an `lcards_*` key (`_loadFonts()` in `LCARdSNativeCard`). `autoLoad` is read only once, for the packs registered at startup. `loadFont(key)` maps a legacy CB-LCARS name (`legacyName`) to its key, then appends `<link id="lcards-font-<key>" rel="stylesheet" href="<url>">` to `document.head` once.
+**Font loading.** After all packs register, `LCARdSCore._performInitialization()` calls `loadFont(key)` for every font whose metadata has `autoLoad: true` (only Antonio today, from its bundled `lcards_antonio.css`: WOFF2, WOFF and a TTF for native clients, so it loads without internet). Other fonts load when something asks for them: the font selector in the editors, `borgFontAssimilation`, or a card whose config has a `font_family` naming an `lcards_*` key (`_loadFonts()` in `LCARdSNativeCard`). `autoLoad` is read only once, for the packs registered at startup. `loadFont(key)` maps a legacy CB-LCARS name (`legacyName`) to its key, then appends `<link id="lcards-font-<key>" rel="stylesheet" href="<url>?v=<version>">` to `document.head` once (the version query because `/lcards/` is served with cache headers: an updated browser must not keep an old font CSS).
 
 **Images at runtime.** `register('image', key, null, { url, label })` adds an entry from code; the `builtin:<key>` reference then resolves like a pack image. There is no image library UI that does this: users point a `source` at their own file (`/local/...`, a URL or `media-source://...`) or ship a pack with `image_assets`.
 
@@ -175,7 +175,8 @@ card config: source = 'media-source://media_source/local/bedroom.jpg'
 | `resolveMediaSourceUrl(mediaContentId)` | `Promise<string\|null>` | `media_source/resolve_media`, cached 15 minutes |
 | `loadFont(fontKey)` | `Promise<void>` | Inject the font's CSS `<link>` once; accepts legacy names |
 | `preloadFont(fontKey)` | `Promise<boolean>` | `loadFont()`, wait for the stylesheet, then download the face (`document.fonts.load()`); a name outside the registry is still asked for. `false` when it failed (a failed `<link>` is removed so the next call adds it again). Used by the [connection overlay warm-up](connection-overlay.md#warm-up) |
-| `listFonts()` | `Object[]` | `{ key, displayName, category, legacyName, description, pack }` per font |
+| `listFonts()` | `Object[]` | `{ key, displayName, category, legacyName, description, pack, byof, fallback }` per font |
+| `listInstalledUserFonts(hass)` | `Promise<Set<string>>` | Font keys with a copy in the user's fonts folder (one `media_source/browse_media` of `my_fonts`, kept 10 s; empty without Home Assistant or on error). The font picker uses it to order and label bring-your-own fonts |
 | `getFontsByCategory()` | `Object` | `listFonts()` grouped by `category` (`'Other'` when missing) |
 | `listImages()` | `string[]` | Image keys, sorted |
 | `listAssets(type)` | `string[]` | Keys of one type, sorted |

@@ -180,7 +180,7 @@ objects:
 
 ::: details More about label text
 - **Templates** in `content` are evaluated with the point's `entity`, and with `sky` and `point` as well: see [Live data: templates](./data#templates).
-- **Fonts:** `font_family` takes the LCARdS fonts (`lcards_eurostile`, `lcards_microgramma`, ...), loaded when used. The default is the theme's LCARS font (Antonio).
+- **Fonts:** `font_family` takes the LCARdS [fonts](../../configuration/fonts) (`lcards_michroma`, `lcards_borg`, ...), loaded when used. The default is the theme's LCARS font (Antonio).
 - **Selected points:** a `selected` key in a `color` map colours the field while the point is selected. Without one, a selected point's label takes the theme's alert colour.
 :::
 

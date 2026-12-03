@@ -1,12 +1,12 @@
 ---
-description: "Fonts in LCARdS: the fonts included and their licences, using a font in a card (font_family), and bringing your own copy of a font LCARdS doesn't include (/config/www/lcards/fonts/)."
+description: "Fonts in LCARdS: the fonts included and their licenses, using a font in a card (font_family), and bringing your own copy of a font LCARdS doesn't include (/config/www/lcards/fonts/)."
 ---
 
 # Fonts
 
 **LCARdS includes the fonts below, and every font name you can pick works in your YAML.** Antonio is the default LCARS font. A card uses another one through `font_family`.
 
-- LCARdS only includes fonts whose licence it can confirm from the original author: the SIL Open Font License, or the author's own terms in the font file.
+- LCARdS only includes fonts whose license it can confirm from the original author: the SIL Open Font License, or the author's own terms in the font file.
 - Fonts marked **(BYOF)** in the card editors are "bring your own font": not included, but their names still work. Until you add your own copy they show in Antonio.
 - Fonts load when a card asks for them, from LCARdS itself, so they work without internet.
 
@@ -41,12 +41,12 @@ grid_options:
 
 ## Included Fonts
 
-**These fonts ship with LCARdS, with their licences.** The licence texts and the notices copied from the font files are in `custom_components/lcards/fonts/LICENSES/`, and the [Credits](../credits) page lists them too.
+**These fonts ship with LCARdS, with their licenses.** The license texts and the notices copied from the font files are in `custom_components/lcards/fonts/LICENSES/`, and the [Credits](../credits) page lists them too.
 
 - The alien scripts draw their symbols on the ordinary letters: type `ABC` and you see three symbols.
 - The two Ferengi fonts are one script, written left or right; pick the one that reads the way you want.
 
-| Font | Key | Group | Author | Licence |
+| Font | Key | Group | Author | License |
 |---|---|---|---|---|
 | Antonio | `Antonio` | Core | The Antonio Project Authors | SIL Open Font License 1.1 |
 | Michroma | `lcards_michroma` | Standard | The Michroma Project Authors | SIL Open Font License 1.1 |
@@ -101,5 +101,5 @@ grid_options:
 - **Bold:** until your copy is there, `font_weight: bold` gives Antonio Bold.
 - **Size:** your copy shows at its own size. Some symbol fonts draw small; raise `font_size` or `font_size_percent` on those cards.
 - **Several files:** LCARdS tries `.woff2`, then `.otf`, then `.ttf`, and uses the first one it finds.
-- **Adding a font to LCARdS:** a font can be included when its author publishes a licence that allows sharing it, such as the SIL Open Font License. Open an issue with a link to the author's own download page.
+- **Adding a font to LCARdS:** a font can be included when its author publishes a license that allows sharing it, such as the SIL Open Font License. Open an issue with a link to the author's own download page.
 :::
