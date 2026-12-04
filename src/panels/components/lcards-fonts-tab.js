@@ -1,16 +1,19 @@
 /**
  * @fileoverview LCARdS Fonts tab: the font manager (LCARdS Config > Fonts).
  *
- * Users add font files and say which font each one is, with no file copying or YAML:
+ * Users work with fonts, not files; no file copying or YAML:
  * - HA-LCARS theme fonts: Antonio comes with LCARdS; "Add Tungsten" uploads the theme's
  *   preferred font and sets it up with HA-LCARS's own weights and size.
- * - Upload (admin): .ttf .otf .woff .woff2, up to 10 MB, to /config/www/lcards/fonts/.
- * - Files in the folder: family, style, size, which fonts use each, delete.
- * - Included fonts: the shipped ones, read-only, with their keys and a sample.
- * - Bring your own fonts (the ones LCARdS can't include): give each its file(s).
- * - My fonts: any other font under a key of its own (lcards_user_*).
- * Each font: its files (weight and style), other names (so themes find it, like
- * "Tungsten"), size and spacing, and a preview beside Antonio.
+ * - Add fonts (admin): .ttf .otf .woff .woff2, up to 10 MB. Each file becomes a font by
+ *   itself: named after a bring-your-own key, it is that font; the family of one of your
+ *   fonts, it joins it (another weight); else a new font named after its family.
+ * - Your fonts: every font the user has, their own (lcards_user_*) and the bring-your-own
+ *   fonts given a file. Each: preview beside Antonio, key, "Use as" (a font of its own
+ *   or a bring-your-own font), name, files (weight, style), other names (like Tungsten),
+ *   size and spacing.
+ * - Bring your own fonts: the checklist of the ones LCARdS can't include, each set or
+ *   stood in for by one of your fonts.
+ * - Included fonts (read-only) and the files in the folder (housekeeping, Make a font).
  *
  * Every change saves at once (lcards/fonts/save); the backend makes the stylesheet every
  * page links (/api/lcards/fonts.css) and tells open dashboards (fonts_changed). The
@@ -27,7 +30,7 @@ import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { copyTextToClipboard } from '../../utils/clipboard-utils.js';
 // lcards-message renders HTML; errors can repeat what the user typed (an alias, a file name)
 import { escapeHtml } from '../../utils/StringUtils.js';
-import { showConfirmDeleteDialog, showPromptDialog } from '../../views/layout-edit-dialogs.js';
+import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import {
     checkFonts, filesUsed, safeFileName, slugKey, FONT_EXTENSIONS, MAX_FONT_BYTES, METRICS, USER_KEY_PREFIX,
@@ -232,11 +235,13 @@ export class LCARdSFontsTab extends LitElement {
     }
 
     /**
-     * Upload files to the fonts folder; returns the ones that arrived.
+     * Upload files to the fonts folder; returns the ones that arrived. With `assign`
+     * (the Add fonts box) each becomes a font by itself (_autoAssign).
      * @param {File[]} files
+     * @param {{assign?: boolean}} [opts]
      * @returns {Promise<FontFileInfo[]>}
      */
-    async _upload(files) {
+    async _upload(files, { assign = true } = {}) {
         /** @type {FontFileInfo[]} */
         const done = [];
         for (const file of files) {
@@ -270,6 +275,14 @@ export class LCARdSFontsTab extends LitElement {
             done.push(res.body);
         }
         await this._load();
+        if (assign && done.length) {
+            const result = await this._autoAssign(done);
+            for (const u of this._uploads) {
+                const info = done.find((d) => d.file === safeFileName(u.name));
+                if (u.state === 'done' && info && result[info.file]) u.message = `${info.file} ${result[info.file]}`;
+            }
+            this._uploads = [...this._uploads];
+        }
         return done;
     }
 
@@ -330,22 +343,6 @@ export class LCARdSFontsTab extends LitElement {
     /** @param {string} name */
     _present(name) { return this._files.some((f) => f.file === name); }
 
-    /**
-     * What a bring-your-own key draws with today.
-     * @param {string} key
-     */
-    _byofStatus(key) {
-        const faces = this._fonts[key]?.faces ?? [];
-        if (faces.length) {
-            const missing = faces.filter((f) => !this._present(f.file));
-            if (missing.length === faces.length) return { text: 'File missing: shows Antonio', set: false, warn: true };
-            return { text: `Using ${faces.map((f) => f.file).join(', ')}${missing.length ? ` (${missing.length} missing)` : ''}`, set: true, warn: missing.length > 0 };
-        }
-        const own = ['woff2', 'otf', 'ttf'].map((ext) => `${key}.${ext}`).find((f) => this._present(f));
-        if (own) return { text: `Using a file named after the font (${own})`, set: true, warn: false };
-        return { text: 'Not set: shows Antonio', set: false, warn: false };
-    }
-
     /** A face for a newly picked file: its weight and style from the file, else regular. */
     /** @param {FontFileInfo | undefined} info */
     _faceFor(info) {
@@ -353,26 +350,93 @@ export class LCARdSFontsTab extends LitElement {
         return { file: info?.file ?? '', weight, style: /** @type {'normal'|'italic'} */ (info?.style === 'italic' ? 'italic' : 'normal') };
     }
 
-    async _addUserFont() {
-        const unused = this._files.filter((f) => f.valid !== false && !this._usedBy(f));
-        const name = await showPromptDialog({
-            title: 'Add a font',
-            message: 'Give the font a name. LCARdS makes its YAML key from it once; the key stays the same if you rename the font later.',
-            label: 'Name',
-            value: unused[0]?.family ?? '',
-            confirmText: 'Add',
-        });
-        if (!name) return;
-        const key = slugKey(name, Object.keys(this._fonts));
-        const family = unused[0]?.family;
-        const faces = family ? unused.filter((f) => f.family === family).map((f) => this._faceFor(f)) : [];
-        const fonts = { ...this._fonts, [key]: { name, aliases: [], faces: dedupeFaces(faces) } };
-        if (await this._save(fonts)) this.updateComplete.then(() => this.renderRoot.querySelector(`[data-key="${key}"]`)?.scrollIntoView?.({ block: 'nearest' }));
+    /**
+     * A bring-your-own key's file named after it (the old way: lcards_swiss_911.otf), if any.
+     * @param {string} key
+     */
+    _ownFile(key) {
+        if (MANIFEST[key]?.status !== 'byof') return undefined;
+        return ['woff2', 'otf', 'ttf'].map((ext) => `${key}.${ext}`).find((f) => this._present(f));
+    }
+
+    /** @param {string | undefined} file */
+    _familyOf(file) { return this._files.find((f) => f.file === file)?.family ?? undefined; }
+
+    /**
+     * Every font the user has: their own (lcards_user_*) and the bring-your-own fonts
+     * given a file (in the record, or a file named after the key), by name.
+     */
+    _yourFontKeys() {
+        const keys = new Set(Object.keys(this._fonts).filter((k) => {
+            const e = this._fonts[k];
+            return k.startsWith(USER_KEY_PREFIX) || (e.faces ?? []).length || (e.aliases ?? []).length || Object.keys(e.metrics ?? {}).length;
+        }));
+        for (const [k, f] of Object.entries(MANIFEST)) if (f.status === 'byof' && this._ownFile(k)) keys.add(k);
+        return [...keys].sort((a, b) => this._fontName(a).localeCompare(this._fontName(b)));
+    }
+
+    /**
+     * Uploaded files become fonts: a file named after a bring-your-own key is that font;
+     * a file whose family one of your fonts has joins it (another weight); any other
+     * starts a new font named after its family (key from the name, made once).
+     * @param {FontFileInfo[]} added
+     * @returns {Promise<Record<string, string>>} per file, what became of it
+     */
+    async _autoAssign(added) {
+        const fonts = { ...this._fonts };
+        /** @type {Record<string, string>} */
+        const result = {};
+        let changed = false;
+        for (const a of added) {
+            const stem = a.file.replace(/\.(woff2?|otf|ttf)$/i, '');
+            if (MANIFEST[stem]?.status === 'byof') { result[a.file] = `is ${MANIFEST[stem].displayName} (a bring-your-own font, by its file name)`; continue; }
+            const using = Object.keys(fonts).filter((k) => (fonts[k].faces ?? []).some((f) => f.file === a.file));
+            if (using.length) { result[a.file] = `replaced the file of ${using.map((k) => nameIn(fonts, k)).join(', ')}`; continue; }
+            const family = (a.family || stem.replace(/[-_ ]?(regular|bold|italic|medium|light|black|thin|semibold|extrabold|oblique)$/i, '').replace(/[-_]+/g, ' ')).trim().slice(0, 60) || stem.slice(0, 60);
+            const lower = family.toLowerCase();
+            let key = Object.keys(fonts).find((k) => (fonts[k].name ?? '').toLowerCase() === lower
+                || (fonts[k].faces ?? []).some((f) => (this._familyOf(f.file) ?? '').toLowerCase() === lower));
+            if (key) {
+                fonts[key] = { ...fonts[key], faces: dedupeFaces([...(fonts[key].faces ?? []), this._faceFor(a)]) };
+                result[a.file] = `added to your font ${nameIn(fonts, key)}`;
+            } else {
+                key = slugKey(family, Object.keys(fonts));
+                fonts[key] = { name: family, aliases: [], faces: [this._faceFor(a)] };
+                result[a.file] = `added as your font ${family} (${key})`;
+            }
+            changed = true;
+        }
+        if (changed && !(await this._save(fonts))) return {};
+        return result;
+    }
+
+    /**
+     * Use a font as another: one of your own fonts as a bring-your-own font (Ubuntu Mono
+     * as Swiss 911), a bring-your-own font as a font of its own, or as another.
+     * @param {string} key
+     * @param {string} target - 'own' or a bring-your-own key
+     */
+    async _useAs(key, target) {
+        if (target === key || (target === 'own' && key.startsWith(USER_KEY_PREFIX))) return;
+        const entry = this._fonts[key] ?? { aliases: [], faces: [] };
+        const fonts = { ...this._fonts };
+        delete fonts[key];
+        let faces = entry.faces ?? [];
+        const own = this._ownFile(key);
+        if (!faces.length && own) faces = [this._faceFor(this._files.find((f) => f.file === own) ?? { file: own, size: 0, mtime: 0 })];
+        const rest = { aliases: entry.aliases ?? [], faces, ...(entry.metrics ? { metrics: entry.metrics } : {}) };
+        if (target === 'own') {
+            const name = (entry.name || this._familyOf(faces[0]?.file) || MANIFEST[key]?.displayName || 'My font').slice(0, 60);
+            fonts[slugKey(name, Object.keys(fonts))] = { name, ...rest };
+        } else {
+            fonts[target] = rest;
+        }
+        await this._save(fonts);
     }
 
     async _addTungsten() {
         this._pickFiles(async (files) => {
-            const added = await this._upload(files);
+            const added = await this._upload(files, { assign: false });
             if (!added.length) return;
             const entry = this._fonts[TUNGSTEN.key] ?? { aliases: [], faces: [] };
             const faces = dedupeFaces([
@@ -389,60 +453,17 @@ export class LCARdSFontsTab extends LitElement {
     render() {
         if (!this._loaded) return html`<div class="studio-layout"><div class="scrollable-body"><ha-spinner size="small" aria-label="Loading fonts"></ha-spinner></div></div>`;
         const admin = this._admin;
-        const byofKeys = Object.entries(MANIFEST).filter(([, f]) => f.status === 'byof').map(([k]) => k)
-            .sort((a, b) => this._fontName(a).localeCompare(this._fontName(b)));
-        const userKeys = Object.keys(this._fonts).filter((k) => k.startsWith(USER_KEY_PREFIX))
-            .sort((a, b) => this._fontName(a).localeCompare(this._fontName(b)));
         return html`
             <div class="studio-layout"><div class="scrollable-body">
                 <input id="file-input" type="file" multiple hidden accept=${FONT_EXTENSIONS.join(',')} @change=${this._onPicked}>
                 ${admin ? nothing : html`<lcards-message type="info" message="Only an administrator can change fonts."></lcards-message>`}
                 ${this._error ? html`<lcards-message type="error" .message=${escapeHtml(this._error)}></lcards-message>` : nothing}
                 ${this._renderHaLcars(admin)}
+                ${admin ? this._renderAdd() : nothing}
+                ${this._renderYourFonts(admin)}
+                ${this._renderByofChecklist(admin)}
                 ${this._renderIncluded()}
-                ${this._renderIntro(admin)}
                 ${this._renderFiles(admin)}
-                <ha-selector class="sample"
-                    .hass=${this.hass} .required=${false}
-                    .label=${'Preview text'}
-                    .helper=${'Shown in every font below'}
-                    .selector=${{ text: {} }}
-                    .value=${this._sample}
-                    @value-changed=${(/** @type {CustomEvent} */ e) => { this._sample = e.detail.value || DEFAULT_SAMPLE; }}
-                ></ha-selector>
-                <lcards-form-section
-                    header="Bring your own fonts"
-                    icon="mdi:format-font"
-                    description="Fonts LCARdS can't include. Give each the file you have; until then it shows Antonio."
-                    ?expanded=${true} ?outlined=${true}>
-                    <div class="nested-sections">
-                        ${byofKeys.map((key) => {
-                            const status = this._byofStatus(key);
-                            return html`
-                                <lcards-form-section data-key=${key}
-                                    header=${this._fontName(key)}
-                                    secondary=${status.text}
-                                    icon=${status.warn ? 'mdi:alert-outline' : status.set ? 'mdi:check-circle-outline' : 'mdi:circle-outline'}
-                                    ?outlined=${true}>
-                                    <div class="key-row"><code>${key}</code></div>
-                                    ${this._renderFontEditor(key, admin)}
-                                    ${admin && this._fonts[key] ? html`
-                                        <div class="actions"><ha-button appearance="plain" @click=${() => this._change(key, null)}>Clear</ha-button></div>` : nothing}
-                                </lcards-form-section>`;
-                        })}
-                    </div>
-                </lcards-form-section>
-                <lcards-form-section
-                    header="My fonts"
-                    icon="mdi:folder-star-outline"
-                    description="Any other font, under a YAML key of its own. Pick it in the card editors, or copy the key into YAML."
-                    ?expanded=${true} ?outlined=${true}>
-                    <div class="nested-sections">
-                        ${userKeys.length ? nothing : html`<div class="empty-hint">No fonts of your own yet.</div>`}
-                        ${userKeys.map((key) => this._renderUserFont(key, admin))}
-                    </div>
-                    ${admin ? html`<div class="actions"><ha-button @click=${this._addUserFont}><ha-icon slot="start" icon="mdi:plus"></ha-icon>Add a font</ha-button></div>` : nothing}
-                </lcards-form-section>
             </div></div>
         `;
     }
@@ -501,34 +522,165 @@ export class LCARdSFontsTab extends LitElement {
         `;
     }
 
-    /** @param {boolean} admin */
-    _renderIntro(admin) {
+    /** Upload: the files become fonts by themselves (_autoAssign). Admins only. */
+    _renderAdd() {
         return html`
-            <lcards-form-section header="Your fonts" icon="mdi:upload-outline"
-                description="Add font files here, then say which font each one is. Cards, themes and other dashboards can use them right away."
+            <lcards-form-section header="Add fonts" icon="mdi:upload-outline"
+                description="Add font files: each becomes a font you can pick in the card editors, named after the font in the file. Several weights of one font join it."
                 ?expanded=${true} ?outlined=${true}>
-                <div class="folder-row">
-                    <span>Files go in <code>${FOLDER}</code></span>
-                    <ha-button appearance="plain" size="s" @click=${() => copyTextToClipboard(FOLDER)}>Copy</ha-button>
-                    <ha-button appearance="plain" size="s" href=${docsUrl(DOCS.fonts)} target="_blank" rel="noopener noreferrer">Docs</ha-button>
+                <div class="drop-zone ${this._dragging ? 'dragging' : ''}"
+                    @dragover=${(/** @type {DragEvent} */ e) => { e.preventDefault(); this._dragging = true; }}
+                    @dragleave=${() => { this._dragging = false; }}
+                    @drop=${this._onDrop}>
+                    <ha-icon icon="mdi:tray-arrow-up"></ha-icon>
+                    <span>Drop .ttf, .otf, .woff or .woff2 files here (up to 10 MB each), or</span>
+                    <ha-button @click=${() => this._pickFiles((files) => this._upload(files))}>Add font files</ha-button>
                 </div>
-                <lcards-message type="warning" message="Only add fonts you have a license to use. Anyone who can reach your Home Assistant can download the files in this folder."></lcards-message>
-                ${admin ? html`
-                    <div class="drop-zone ${this._dragging ? 'dragging' : ''}"
-                        @dragover=${(/** @type {DragEvent} */ e) => { e.preventDefault(); this._dragging = true; }}
-                        @dragleave=${() => { this._dragging = false; }}
-                        @drop=${this._onDrop}>
-                        <ha-icon icon="mdi:tray-arrow-up"></ha-icon>
-                        <span>Drop .ttf, .otf, .woff or .woff2 files here (up to 10 MB each), or</span>
-                        <ha-button @click=${() => this._pickFiles((files) => this._upload(files))}>Add font files</ha-button>
-                    </div>
-                    <div class="hint">A .ttf or .otf also works in the voice skin and other Android apps; .woff and .woff2 work in browsers only.</div>
-                ` : nothing}
                 ${this._uploads.map((u) => html`
                     <div class="upload ${u.state}">
                         ${u.state === 'uploading' ? html`<ha-spinner size="small" aria-label="Uploading"></ha-spinner>` : html`<ha-icon icon=${u.state === 'done' ? 'mdi:check' : 'mdi:alert-circle-outline'}></ha-icon>`}
                         <span>${u.state === 'uploading' ? `Adding ${u.name}` : u.message}</span>
                     </div>`)}
+                <lcards-message type="warning" message="Only add fonts you have a license to use. Anyone who can reach your Home Assistant can download them."></lcards-message>
+                <div class="hint">A .ttf or .otf also works in the voice skin and other Android apps; .woff and .woff2 work in browsers only.
+                    The files go in <code>${FOLDER}</code>. <a href=${docsUrl(DOCS.fonts)} target="_blank" rel="noopener noreferrer">Fonts docs</a></div>
+            </lcards-form-section>
+        `;
+    }
+
+    /** @param {boolean} admin */
+    _renderYourFonts(admin) {
+        const keys = this._yourFontKeys();
+        return html`
+            <lcards-form-section header="Your fonts" icon="mdi:folder-star-outline" secondary=${String(keys.length)}
+                description="Pick them in the card editors, or copy the key into YAML. A font can also stand in for a bring-your-own font."
+                ?expanded=${true} ?outlined=${true}>
+                <ha-selector class="sample"
+                    .hass=${this.hass} .required=${false}
+                    .label=${'Preview text'}
+                    .selector=${{ text: {} }}
+                    .value=${this._sample}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => { this._sample = e.detail.value || DEFAULT_SAMPLE; }}
+                ></ha-selector>
+                <div class="nested-sections">
+                    ${keys.length ? keys.map((key) => this._renderFontCard(key, admin, keys.length <= 3))
+                        : html`<div class="empty-hint">No fonts of your own yet.${admin ? ' Add a font file above.' : ''}</div>`}
+                </div>
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * One of your fonts: preview, key, what it's used as, its files, other names, size.
+     * @param {string} key
+     * @param {boolean} admin
+     * @param {boolean} open
+     */
+    _renderFontCard(key, admin, open) {
+        const entry = this._fonts[key] ?? { aliases: [], faces: [] };
+        const byof = MANIFEST[key]?.status === 'byof';
+        const faces = entry.faces ?? [];
+        const missing = faces.filter((f) => !this._present(f.file)).length;
+        const present = faces.length - missing;
+        // with none of its own files there, a bring-your-own font falls back to the file
+        // named after it (as the stylesheet does), then Antonio
+        const own = !present ? this._ownFile(key) : undefined;
+        const noFile = !present && !own;
+        const status = noFile ? (faces.length ? 'File missing: shows Antonio' : 'No file yet: shows Antonio')
+            : own && missing ? `File missing: uses ${own} instead`
+            : missing ? `${missing} file${missing > 1 ? 's' : ''} missing` : byof ? 'Bring-your-own font' : 'Your font';
+        const unset = Object.keys(MANIFEST).filter((k) => MANIFEST[k].status === 'byof' && !this._yourFontKeys().includes(k));
+        const useAs = [
+            ...(key.startsWith(USER_KEY_PREFIX) ? [{ value: 'own', label: `Its own font (${key})` }] : [{ value: 'own', label: 'A font of its own (lcards_user_...)' }]),
+            ...(byof ? [{ value: key, label: `${this._fontName(key)} (bring your own)` }] : []),
+            ...unset.map((k) => ({ value: k, label: `${MANIFEST[k].displayName} (bring your own)` }))
+                .sort((a, b) => a.label.localeCompare(b.label)),
+        ];
+        return html`
+            <lcards-form-section data-key=${key} header=${this._fontName(key)} secondary=${status}
+                icon=${noFile || missing ? 'mdi:alert-outline' : 'mdi:check-circle-outline'}
+                ?expanded=${open} ?outlined=${true}>
+                <div class="preview" aria-label="Preview">
+                    <div class="preview-line" style="font-family: '${key}', monospace"><span>${this._sample}</span></div>
+                    <div class="preview-line antonio"><span>${this._sample}</span></div>
+                    <div class="hint">Above: ${this._fontName(key)}. Below: Antonio at the same size, to compare. The shaded boxes show each line's height.</div>
+                </div>
+                <div class="key-row">
+                    <span>YAML key <code>${key}</code></span>
+                    <ha-button appearance="plain" size="s" @click=${() => copyTextToClipboard(key)}>Copy</ha-button>
+                </div>
+                ${admin ? html`
+                    <ha-selector .hass=${this.hass} .required=${false}
+                        .label=${'Use as'}
+                        .helper=${'A font of its own, or one of the fonts LCARdS no longer includes (cards using that font then draw this one)'}
+                        .selector=${{ select: { mode: 'dropdown', options: useAs } }}
+                        .value=${byof ? key : 'own'}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => e.detail.value && this._useAs(key, e.detail.value)}></ha-selector>` : nothing}
+                ${key.startsWith(USER_KEY_PREFIX) ? html`
+                    <ha-selector .hass=${this.hass} .required=${false}
+                        .label=${'Name'}
+                        .helper=${'Shown in the font pickers. Renaming keeps the key.'}
+                        .selector=${{ text: {} }}
+                        .value=${entry.name ?? ''}
+                        ?disabled=${!admin}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => this._change(key, { name: e.detail.value ?? '' }, { later: true })}
+                    ></ha-selector>` : nothing}
+                ${own ? html`<div class="hint">Uses <code>${own}</code>, named after the font${missing ? ', because its own file is missing' : ''}. Choose other files below to use them instead.</div>` : nothing}
+                ${this._renderFontEditor(key, admin)}
+                ${admin && this._fonts[key] ? html`<div class="actions"><ha-button appearance="plain" variant="danger" @click=${() => this._removeFont(key)}>Remove</ha-button></div>` : nothing}
+            </lcards-form-section>
+        `;
+    }
+
+    /** @param {string} key */
+    async _removeFont(key) {
+        const byof = MANIFEST[key]?.status === 'byof';
+        const ok = await showConfirmDialog({
+            title: `Remove ${this._fontName(key)}?`,
+            message: byof
+                ? `Cards using ${key} show Antonio again${this._ownFile(key) ? ` (or ${this._ownFile(key)}, named after it)` : ''}. The files stay in the fonts folder.`
+                : `Cards using ${key} show Antonio afterwards. The files stay in the fonts folder.`,
+            confirmText: 'Remove',
+            destructive: true,
+            startEl: this,
+        });
+        if (ok) this._change(key, null);
+    }
+
+    /**
+     * The fonts LCARdS no longer includes, at a glance: which have a file, and one of
+     * your fonts to stand in for each that hasn't.
+     * @param {boolean} admin
+     */
+    _renderByofChecklist(admin) {
+        const keys = Object.entries(MANIFEST).filter(([, f]) => f.status === 'byof').map(([k]) => k)
+            .sort((a, b) => this._fontName(a).localeCompare(this._fontName(b)));
+        const yours = this._yourFontKeys();
+        const mine = yours.filter((k) => k.startsWith(USER_KEY_PREFIX));
+        const set = keys.filter((k) => yours.includes(k)).length;
+        return html`
+            <lcards-form-section header="Bring your own fonts" icon="mdi:format-font" secondary=${`${set} of ${keys.length} set`}
+                description="Fonts LCARdS can't include. Cards using one show Antonio until you give it a file: upload a file named after it, or use one of your fonts as it."
+                ?outlined=${true}>
+                <div class="checklist" role="table" aria-label="Bring your own fonts">
+                    ${keys.map((key) => {
+                        const isSet = yours.includes(key);
+                        return html`
+                            <div class="check-row" role="row">
+                                <ha-icon role="cell" class=${isSet ? 'ok' : ''} icon=${isSet ? 'mdi:check-circle-outline' : 'mdi:circle-outline'}></ha-icon>
+                                <div role="cell" class="check-name"><span>${this._fontName(key)}</span><code class="muted">${key}</code></div>
+                                <div role="cell" class="check-status">${isSet
+                                    ? html`<span>Set: see it under Your fonts</span>`
+                                    : admin && mine.length ? html`
+                                        <ha-selector .hass=${this.hass} .required=${false}
+                                            .label=${'Use one of your fonts'}
+                                            .selector=${{ select: { mode: 'dropdown', options: mine.map((k) => ({ value: k, label: this._fontName(k) })) } }}
+                                            .value=${''}
+                                            @value-changed=${(/** @type {CustomEvent} */ e) => e.detail.value && this._useAs(e.detail.value, key)}></ha-selector>`
+                                    : html`<span class="muted">Not set: shows Antonio</span>`}</div>
+                            </div>`;
+                    })}
+                </div>
             </lcards-form-section>
         `;
     }
@@ -537,10 +689,14 @@ export class LCARdSFontsTab extends LitElement {
     _renderFiles(admin) {
         return html`
             <lcards-form-section header="Files in your fonts folder" icon="mdi:folder-outline"
-                secondary=${String(this._files.length)} ?expanded=${this._files.length > 0} ?outlined=${true}>
+                secondary=${String(this._files.length)}
+                description=${`Housekeeping: every file in ${FOLDER}, and the fonts that use it.`}
+                ?outlined=${true}>
                 ${this._files.length ? html`
                     <div class="file-table" role="table" aria-label="Font files">
-                        ${this._files.map((f) => html`
+                        ${this._files.map((f) => {
+                            const usedBy = this._usedBy(f);
+                            return html`
                             <div class="file-row ${f.valid === false ? 'invalid' : ''}" role="row">
                                 <div class="file-name" role="cell">
                                     <span>${f.file}</span>
@@ -548,57 +704,15 @@ export class LCARdSFontsTab extends LitElement {
                                         ? (f.error === 'collection' ? 'Font collection: not supported' : f.error === 'too_large' ? 'Larger than 10 MB' : 'Not a font file')
                                         : [f.family, f.subfamily].filter(Boolean).join(' ') || ''}${f.size ? ` · ${size(f.size)}` : ''}${f.native === false ? ' · browsers only' : ''}</span>
                                 </div>
-                                <div class="file-used" role="cell">${this._usedBy(f) || html`<span class="muted">Not used</span>`}</div>
+                                <div class="file-used" role="cell">${usedBy ? `Font: ${usedBy}` : f.valid === false ? '' : html`<span class="muted">Not part of any font</span>
+                                    ${admin ? html`<ha-button appearance="plain" size="s" @click=${() => this._autoAssign([f])}>Make a font</ha-button>` : nothing}`}</div>
                                 ${admin ? html`<ha-button role="cell" appearance="plain" variant="danger" size="s" @click=${() => this._deleteFile(f)}>Delete</ha-button>` : nothing}
-                            </div>`)}
-                    </div>` : html`<div class="empty-hint">No font files yet. Add some above, or copy them into <code>${FOLDER}</code>.</div>`}
+                            </div>`;
+                        })}
+                    </div>` : html`<div class="empty-hint">No font files yet.</div>`}
                 ${admin ? html`<div class="actions"><ha-button appearance="plain" @click=${() => this._load()}>Rescan</ha-button></div>` : nothing}
             </lcards-form-section>
         `;
-    }
-
-    /**
-     * @param {string} key
-     * @param {boolean} admin
-     */
-    _renderUserFont(key, admin) {
-        const entry = this._fonts[key];
-        const faces = entry.faces ?? [];
-        const missing = faces.filter((f) => !this._present(f.file)).length;
-        return html`
-            <lcards-form-section data-key=${key} header=${entry.name || key}
-                secondary=${!faces.length ? 'No file yet: shows Antonio' : missing === faces.length ? 'File missing: shows Antonio' : missing ? `${missing} file${missing > 1 ? 's' : ''} missing` : `${faces.length} file${faces.length > 1 ? 's' : ''}`}
-                icon=${missing || !faces.length ? 'mdi:alert-outline' : 'mdi:check-circle-outline'}
-                ?outlined=${true}>
-                <ha-selector
-                    .hass=${this.hass} .required=${false}
-                    .label=${'Name'}
-                    .helper=${'Shown in the font pickers. Renaming keeps the key.'}
-                    .selector=${{ text: {} }}
-                    .value=${entry.name ?? ''}
-                    ?disabled=${!admin}
-                    @value-changed=${(/** @type {CustomEvent} */ e) => this._change(key, { name: e.detail.value ?? '' }, { later: true })}
-                ></ha-selector>
-                <div class="key-row">
-                    <span>YAML key <code>${key}</code></span>
-                    <ha-button appearance="plain" size="s" @click=${() => copyTextToClipboard(key)}>Copy</ha-button>
-                </div>
-                ${this._renderFontEditor(key, admin)}
-                ${admin ? html`<div class="actions"><ha-button appearance="plain" variant="danger" @click=${() => this._removeUserFont(key)}>Remove</ha-button></div>` : nothing}
-            </lcards-form-section>
-        `;
-    }
-
-    /** @param {string} key */
-    async _removeUserFont(key) {
-        const ok = await showConfirmDialog({
-            title: `Remove ${this._fontName(key)}?`,
-            message: `Cards using ${key} show Antonio afterwards. The files stay in the fonts folder.`,
-            confirmText: 'Remove',
-            destructive: true,
-            startEl: this,
-        });
-        if (ok) this._change(key, null);
     }
 
     /**
@@ -673,11 +787,7 @@ export class LCARdSFontsTab extends LitElement {
                 </div>
                 ${admin && Object.keys(metrics).length ? html`<div class="actions"><ha-button appearance="plain" size="s" @click=${() => this._change(key, { metrics: {} })}>Reset</ha-button></div>` : nothing}
             </lcards-form-section>
-            <div class="preview" aria-label="Preview">
-                <div class="preview-line" style="font-family: '${key}', monospace"><span>${this._sample}</span></div>
-                <div class="preview-line antonio"><span>${this._sample}</span></div>
-                <div class="hint">Above: ${this._fontName(key)}. Below: Antonio at the same size, to match them. The shaded boxes show each line's height.</div>
-            </div>
+
         `;
     }
 
@@ -739,6 +849,18 @@ export class LCARdSFontsTab extends LitElement {
         .file-row.invalid .file-name > span:first-child { color: var(--error-color); }
         .file-name { display: grid; min-width: 0; overflow-wrap: anywhere; }
         .file-used { overflow-wrap: anywhere; }
+        .checklist { display: grid; }
+        .check-row {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr);
+            gap: var(--ha-space-3);
+            align-items: center;
+            padding: var(--ha-space-1) 0;
+            border-bottom: var(--ha-border-width-sm) solid color-mix(in srgb, var(--divider-color) 50%, transparent);
+        }
+        .check-row:last-child { border-bottom: none; }
+        .check-name { display: grid; min-width: 0; }
+        .check-name code { font-size: var(--ha-font-size-s); }
         .included { display: grid; }
         .included-row {
             display: grid;
@@ -789,9 +911,21 @@ export class LCARdSFontsTab extends LitElement {
             .file-row { grid-template-columns: 1fr auto; }
             .file-used { grid-column: 1 / -1; grid-row: 2; }
             .included-row { grid-template-columns: minmax(0, 1fr) auto; }
+            .preview-line { font-size: var(--ha-font-size-l); }
+            .check-row { grid-template-columns: auto minmax(0, 1fr); }
+            .check-status { grid-column: 2; }
             .included-sample { grid-column: 1 / -1; grid-row: 2; }
         }
     `];
+}
+
+/**
+ * A font's name in a fonts map: its own name, else the bring-your-own display name.
+ * @param {Record<string, FontEntry>} fonts
+ * @param {string} key
+ */
+function nameIn(fonts, key) {
+    return fonts[key]?.name || MANIFEST[key]?.displayName || key;
 }
 
 /**
