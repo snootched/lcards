@@ -99,7 +99,10 @@ for (const [url, tags] of PAGES) {
         expect(missing, 'colour variables the docs site does not define').toEqual([]);
         // No text is drawn outside its card (a caption above a one-row card is clipped).
         // Astrometrics labels follow the camera and may leave the view by design.
-        const clipped = await page.locator('.card-demo-mount > *').evaluateAll(els => els.flatMap((el, i) => {
+        // Polled: a card first lays out at its min_height and grows to its grid row a moment
+        // later (the lcars-patterns dot row: 24 px, then 56 px), so an early read sees its text
+        // spill over (2026-12-04).
+        await expect.poll(() => page.locator('.card-demo-mount > *').evaluateAll(els => els.flatMap((el, i) => {
             if (el.localName === 'lcards-astrometrics-card') return [];
             const box = el.getBoundingClientRect();
             const texts = [];
@@ -130,8 +133,7 @@ for (const [url, tags] of PAGES) {
                 const inside = (w * h) / (r.width * r.height);
                 return inside < 0.6 ? [`demo ${i + 1} (${el.localName}): "${t.textContent.trim().slice(0, 30)}" ${Math.round(inside * 100)}% inside`] : [];
             });
-        }));
-        expect(clipped, 'text drawn outside its card').toEqual([]);
+        })), { timeout: 10_000, message: 'text drawn outside its card' }).toEqual([]);
         expect(errors).toEqual([]);
     });
 }
