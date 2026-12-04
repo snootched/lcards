@@ -43,7 +43,7 @@ window.draw = async (key) => {
     cmd: 'What is on the calendar today', ans: 'You have two events today: the team briefing at 10 in the morning and dinner with Sam at 7 in the evening.',
     tools: ['Read calendar.family', 'Read calendar.work'] };
   const p = palette(f.era === 'Picard' ? 'picardBlue' : 'classic', '');
-  const o = { title: 'VOICE INTERFACE', decor: true }, g = f.layout(W, H, o);
+  const o = { title: 'LCARS ACCESS', decor: true }, g = f.layout(W, H, o);
   c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   f.draw(c, W, H, s, p, g, o);
   for (const [name, sl] of Object.entries(g.slots)) {

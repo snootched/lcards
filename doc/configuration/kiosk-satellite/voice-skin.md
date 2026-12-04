@@ -94,7 +94,7 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 | Answer | select | `From preset` | Fade (the newest lines stay in view, older ones fade toward the top), Pages (a long answer in pages with a counter) or Ticker (one scrolling line) |
 | Tools | select | `From preset` | What the assistant ran: Readout rows, Step counter, Dot row or Hidden |
 | Number decoration | boolean | on | The frame's decorative number cascades and coded segments |
-| Title | text | `VOICE INTERFACE` | The title in the frame's header, shown in capitals |
+| Title | text | `LCARS ACCESS` | The title in the frame's header, shown in capitals |
 | Preview | button | | Plays a sample conversation in the full screen look on the kiosk |
 
 ---
