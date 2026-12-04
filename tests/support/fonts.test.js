@@ -1,0 +1,225 @@
+/**
+ * The font manager's rules (custom_components/lcards/fonts.py): file names, font
+ * formats, metadata from font files, the fonts record and the user fonts stylesheet.
+ * Pure Python run in python3 like palette.test.js. The Fonts tab checks the same
+ * record rules in JS before it saves (src/utils/font-settings.js); the parity cases
+ * run both and expect the same answer.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { checkFonts, safeFileName, slugKey, filesUsed } from '../../src/utils/font-settings.js';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const MODULE = join(ROOT, 'custom_components/lcards/fonts.py');
+const FONTS = join(ROOT, 'src/assets/fonts');
+const MANIFEST = JSON.parse(readFileSync(join(FONTS, 'fonts.json'), 'utf8')).fonts;
+const python = spawnSync('python3', ['--version']);
+const skip = python.status !== 0 && 'python3 not available';
+const hasBrotli = !skip && spawnSync('python3', ['-I', '-c', 'import brotli']).status === 0;
+
+/** Run `expr` (with `m` the module and `a` each case) over the cases in python3. */
+function run(expr, cases) {
+    const script = [
+        'import importlib.util, json, sys',
+        'spec = importlib.util.spec_from_file_location("fonts", sys.argv[1])',
+        'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+        'cases = json.loads(sys.stdin.read())',
+        'def call(f):',
+        '    try: return f()',
+        '    except m.RecordError as e: return {"error": str(e)}',
+        `print(json.dumps([call(lambda: ${expr}) for a in cases]))`,
+    ].join('\n');
+    const r = spawnSync('python3', ['-I', '-c', script, MODULE], { input: JSON.stringify(cases), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+}
+
+const jsCheck = (fonts) => { try { return { fonts: checkFonts(fonts, MANIFEST) }; } catch (e) { return { error: e.message }; } };
+
+test('file kinds by their first bytes; collections and other files are refused', { skip }, () => {
+    const heads = ['00010000', '74727565', '4f54544f', '774f4646', '774f4632', '74746366', '3c68746d'];
+    assert.deepEqual(run('m.font_kind(bytes.fromhex(a))', heads), ['truetype', 'truetype', 'opentype', 'woff', 'woff2', null, null]);
+});
+
+test('file names: base name only, safe characters, a font extension (Python and JS agree)', { skip }, () => {
+    const names = ['Okuda.otf', '../../etc/x.ttf', 'C:\\fonts\\Swiss 911.TTF', '.hidden.woff2', 'a<b>"c.woff', 'notes.txt', 'x'.repeat(96) + '.otf', 'x'.repeat(97) + '.woff2', '', 'Tungsten-Medium.woff2'];
+    const py = run('m.safe_file_name(a)', names);
+    assert.deepEqual(py, ['Okuda.otf', 'x.ttf', 'Swiss 911.TTF', 'hidden.woff2', 'abc.woff', null, 'x'.repeat(96) + '.otf', null, null, 'Tungsten-Medium.woff2']);
+    assert.deepEqual(names.map(safeFileName), py);
+});
+
+test('a path that leaves the fonts folder is refused', { skip }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lcards-fonts-'));
+    const [ok, up, abs] = run('m.inside(a[0], a[1])', [[dir, 'a.ttf'], [dir, '../a.ttf'], [dir, '/etc/passwd']]);
+    assert.equal(ok, join(dir, 'a.ttf'));
+    assert.equal(up, null);
+    assert.equal(abs, null);
+});
+
+test('metadata from the shipped fonts: TTF, OTF, WOFF (and WOFF2 with brotli)', { skip }, () => {
+    const files = ['antonio-variablefont_wght.ttf', 'antonio-variablefont_wght-webfont.woff', 'michroma-regular.ttf', 'tellarite.otf', 'trekarrowcaps.otf'];
+    if (hasBrotli) files.push('antonio-variablefont_wght-webfont.woff2', 'michroma-regular.woff2');
+    const metas = run('m.read_font_meta(open(a, "rb").read())', files.map((f) => join(FONTS, f)));
+    const families = metas.map((x) => x.family);
+    assert.deepEqual(families.slice(0, 5), ['Antonio', 'Antonio', 'Michroma', 'Tellarite', 'Trek Arrowcaps']);
+    for (const meta of metas) assert.deepEqual([meta.weight, meta.style], [400, 'normal']);
+    if (hasBrotli) assert.deepEqual(families.slice(5), ['Antonio', 'Michroma']);
+    // a damaged file gives no metadata and never raises
+    assert.deepEqual(run('m.read_font_meta(bytes.fromhex(a))', ['4f54544f0005']), [{ family: null, subfamily: null, weight: null, style: null }]);
+});
+
+test('describe_file: a valid font, a renamed text file, a collection, a too-large file', { skip }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lcards-fonts-'));
+    writeFileSync(join(dir, 'Antonio.ttf'), readFileSync(join(FONTS, 'antonio-variablefont_wght.ttf')));
+    writeFileSync(join(dir, 'fake.otf'), 'hello');
+    writeFileSync(join(dir, 'set.ttf'), Buffer.concat([Buffer.from('ttcf'), Buffer.alloc(20)]));
+    writeFileSync(join(dir, 'big.woff2'), Buffer.alloc(10 * 1024 * 1024 + 1));
+    const [ok, fake, ttc, big] = run('m.describe_file(a)', ['Antonio.ttf', 'fake.otf', 'set.ttf', 'big.woff2'].map((f) => join(dir, f)));
+    assert.equal(ok.valid, true);
+    assert.equal(ok.family, 'Antonio');
+    assert.equal(ok.native, true);
+    assert.deepEqual([fake.valid, fake.error], [false, 'not_a_font']);
+    assert.deepEqual([ttc.valid, ttc.error], [false, 'collection']);
+    assert.deepEqual([big.valid, big.error], [false, 'too_large']);
+});
+
+test('user keys: a slug of the name, unique with a suffix (Python and JS agree)', { skip }, () => {
+    const cases = [['Okuda', []], ['Okuda', ['lcards_user_okuda']], ['Okuda', ['lcards_user_okuda', 'lcards_user_okuda_2']], ['Swiss 911 Ultra-Compressed!', []], ['!!!', []], ['Ä'.repeat(3) + 'x'.repeat(60), []]];
+    const py = run('m.slug_key(a[0], set(a[1]))', cases);
+    assert.deepEqual(py.slice(0, 5), ['lcards_user_okuda', 'lcards_user_okuda_2', 'lcards_user_okuda_3', 'lcards_user_swiss_911_ultra_compressed', 'lcards_user_font']);
+    assert.ok(/^lcards_user_[a-z0-9_]{1,40}$/.test(py[5]));
+    assert.deepEqual(cases.map(([n, t]) => slugKey(n, t)), py);
+});
+
+// One case per rule; each is run by fonts.py and font-settings.js.
+const RECORD_CASES = [
+    { lcards_tungsten: { aliases: ['Tungsten'], faces: [{ file: 'Tungsten-Medium.woff2', weight: 400 }, { file: 'Tungsten-Bold.woff2', weight: 700, style: 'normal' }], metrics: { size_adjust: 120, ascent: 96, descent: 12.5, line_gap: null } } },
+    { lcards_user_okuda: { name: ' Okuda ', faces: [{ file: 'Okuda.otf', weight: 400, style: 'italic' }] } },
+    { lcards_antonio_fake: { faces: [] } },
+    { Antonio: { faces: [] } },
+    { 'lcards_user_okuda\n': { name: 'x' } },
+    { lcards_user_okuda: { faces: [] } },
+    { lcards_swiss_911: { aliases: ['Antonio'] } },
+    { lcards_swiss_911: { aliases: ['michroma'] } },
+    { lcards_swiss_911: { aliases: ['sans-serif'] } },
+    { lcards_swiss_911: { aliases: ['lcards_x'] } },
+    { lcards_swiss_911: { aliases: ['Bad;name'] } },
+    { lcards_swiss_911: { aliases: ['Swiss'] }, lcards_jeffries: { aliases: ['swiss'] } },
+    { lcards_swiss_911: { faces: [{ file: '../x.ttf' }] } },
+    { lcards_swiss_911: { faces: [{ file: 'a.ttf' }, { file: 'b.ttf' }] } },
+    { lcards_swiss_911: { faces: [{ file: 'a.ttf', weight: 1200 }] } },
+    { lcards_swiss_911: { faces: [{ file: 'a.ttf', style: 'oblique' }] } },
+    { lcards_swiss_911: { metrics: { size_adjust: 300 } } },
+    { lcards_swiss_911: { metrics: { zoom: 1 } } },
+    { lcards_swiss_911: { metrics: { ascent: '96' } } },
+];
+
+test('the record rules: Python and JS give the same result for every case', { skip }, () => {
+    const script = (cases) => {
+        const r = spawnSync('python3', ['-I', '-c', [
+            'import importlib.util, json, sys',
+            'spec = importlib.util.spec_from_file_location("fonts", sys.argv[1])',
+            'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+            'manifest = json.loads(sys.argv[2])',
+            'out = []',
+            'for a in json.loads(sys.stdin.read()):',
+            '    try: out.append({"fonts": m.clean_record(a, manifest)["fonts"]})',
+            '    except m.RecordError as e: out.append({"error": str(e)})',
+            'print(json.dumps(out))',
+        ].join('\n'), MODULE, JSON.stringify(MANIFEST)], { input: JSON.stringify(cases), encoding: 'utf8' });
+        assert.equal(r.status, 0, r.stderr);
+        return JSON.parse(r.stdout);
+    };
+    const py = script(RECORD_CASES);
+    const js = RECORD_CASES.map(jsCheck);
+    for (let i = 0; i < RECORD_CASES.length; i++) assert.deepEqual(js[i], py[i], `case ${i}: ${JSON.stringify(RECORD_CASES[i])}`);
+    // the outcomes themselves
+    assert.deepEqual(py[0].fonts.lcards_tungsten, {
+        aliases: ['Tungsten'],
+        faces: [{ file: 'Tungsten-Medium.woff2', weight: 400, style: 'normal' }, { file: 'Tungsten-Bold.woff2', weight: 700, style: 'normal' }],
+        metrics: { size_adjust: 120, ascent: 96, descent: 12.5 },
+    });
+    assert.equal(py[1].fonts.lcards_user_okuda.name, 'Okuda');
+    const errors = py.slice(2).map((r) => r.error);
+    assert.ok(errors.every(Boolean), JSON.stringify(py.slice(2)));
+    assert.match(errors[4], /a font LCARdS includes/);
+    assert.match(errors[5], /a font LCARdS includes/);
+    assert.match(errors[6], /CSS keyword/);
+    assert.match(errors[9], /already used by lcards_swiss_911/);
+    assert.match(errors[11], /two files for weight 400 normal/);
+});
+
+test('a stored record of another version, or one broken by hand, reads as empty', { skip }, () => {
+    const r = spawnSync('python3', ['-I', '-c', [
+        'import importlib.util, json, sys',
+        'spec = importlib.util.spec_from_file_location("fonts", sys.argv[1])',
+        'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+        'man = json.loads(sys.argv[2])',
+        'print(json.dumps([m.read_record(a, man) for a in json.loads(sys.stdin.read())]))',
+    ].join('\n'), MODULE, JSON.stringify(MANIFEST)], {
+        input: JSON.stringify([
+            { version: 2, revision: 3, fonts: {} },
+            { version: 1, revision: 3, fonts: { lcards_user_x: { faces: [{ file: '/etc/passwd' }] } } },
+            { version: 1, revision: 3, fonts: { lcards_user_x: { name: 'X', faces: [{ file: 'x.ttf' }] } } },
+        ]), encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const [v2, bad, ok] = JSON.parse(r.stdout);
+    assert.deepEqual(v2, { version: 1, revision: 0, fonts: {} });
+    assert.deepEqual(bad, { version: 1, revision: 0, fonts: {} });
+    assert.equal(ok.revision, 3);
+    assert.equal(ok.fonts.lcards_user_x.faces[0].file, 'x.ttf');
+});
+
+test('the stylesheet: a face per file under the key and each alias, metrics, cache-busting mtime, missing files', { skip }, () => {
+    const record = {
+        version: 1, revision: 4, fonts: {
+            lcards_tungsten: { aliases: ['Tungsten'], faces: [{ file: 'Tungsten Medium.woff2', weight: 400, style: 'normal' }, { file: 'gone.woff2', weight: 700, style: 'normal' }], metrics: { size_adjust: 120, descent: 12.5 } },
+            lcards_user_okuda: { name: 'Okuda', aliases: [], faces: [{ file: 'missing.otf', weight: 400, style: 'normal' }] },
+            lcards_swiss_911: { aliases: [], faces: [{ file: 'missing.ttf', weight: 400, style: 'normal' }] },
+        },
+    };
+    const files = { 'Tungsten Medium.woff2': { size: 1, mtime: 1700000000 } };
+    const [css] = run('m.fonts_css(a[0], a[1], "/lcards-user/fonts", "/lcards/fonts/antonio.woff2?v=1")', [[record, files]]);
+    const blocks = css.split('@font-face').slice(1);
+    const fam = (b) => b.match(/font-family: '([^']+)'/)[1];
+    // Tungsten: one existing face, under its key and its alias, with the metrics
+    const tungsten = blocks.filter((b) => b.includes('Tungsten%20Medium.woff2?m=1700000000'));
+    assert.deepEqual(tungsten.map(fam), ['lcards_tungsten', 'Tungsten']);
+    for (const b of tungsten) {
+        assert.match(b, /size-adjust: 120%;/);
+        assert.match(b, /descent-override: 12\.5%;/);
+        assert.match(b, /font-weight: 400;/);
+    }
+    assert.ok(!css.includes('gone.woff2'));
+    // a user font with no file left draws as Antonio; a BYOF key with none is left to its own CSS
+    const okuda = blocks.filter((b) => fam(b) === 'lcards_user_okuda');
+    assert.equal(okuda.length, 1);
+    assert.match(okuda[0], /antonio\.woff2\?v=1/);
+    assert.ok(!blocks.some((b) => fam(b) === 'lcards_swiss_911'));
+    assert.match(css, /revision 4/);
+});
+
+test('an alias or file name with a quote cannot break out of the stylesheet', { skip }, () => {
+    const record = { version: 1, revision: 1, fonts: { lcards_user_x: { name: 'X', aliases: [], faces: [{ file: "it's.ttf", weight: 400, style: 'normal' }] } } };
+    const [css] = run('m.fonts_css(a[0], a[1], "/u", "/a")', [[record, { "it's.ttf": { size: 1, mtime: 1 } }]]);
+    assert.match(css, /url\('\/u\/it%27s\.ttf\?m=1'\)/);
+});
+
+test('filesUsed lists the fonts that use each file (Python and JS agree)', { skip }, () => {
+    const record = { fonts: { lcards_swiss_911: { faces: [{ file: 'a.ttf' }] }, lcards_user_x: { faces: [{ file: 'a.ttf' }, { file: 'b.ttf' }] } } };
+    const [py] = run('m.files_used(a)', [record]);
+    assert.deepEqual(py, { 'a.ttf': ['lcards_swiss_911', 'lcards_user_x'], 'b.ttf': ['lcards_user_x'] });
+    assert.deepEqual(filesUsed(record), py);
+});
+
+test('the BYOF keys the backend accepts are the bring-your-own fonts in fonts.json', { skip }, () => {
+    const [keys] = run('sorted(m.byof_keys(a))', [MANIFEST]);
+    assert.deepEqual(keys, Object.entries(MANIFEST).filter(([, f]) => f.status === 'byof').map(([k]) => k).sort());
+    assert.equal(keys.length, 21);
+});

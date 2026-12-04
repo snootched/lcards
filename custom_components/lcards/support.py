@@ -15,6 +15,7 @@ from typing import Any
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 
+from .font_store import async_summary as async_fonts_summary
 from .const import (
     DOMAIN,
     DOMAIN_VERSION,
@@ -108,4 +109,21 @@ async def async_collect_backend_diagnostics(hass: HomeAssistant) -> dict[str, An
         },
         "config_entry": {"present": bool(entries), "options": options},
         "storage": storage_info,
+        "fonts": await _fonts_summary(hass),
+    }
+
+
+async def _fonts_summary(hass: HomeAssistant) -> dict[str, Any] | None:
+    """The font manager: which keys use which files, the folder listing (names and
+    sizes, no font data) and files the record names that are gone."""
+    try:
+        summary = await async_fonts_summary(hass)
+    except Exception:  # noqa: BLE001 (diagnostics never fail on one section)
+        return None
+    record = summary["record"]
+    return {
+        "revision": record.get("revision", 0),
+        "fonts": {k: [f["file"] for f in v.get("faces", [])] for k, v in record.get("fonts", {}).items()},
+        "files": {name: info["size"] for name, info in summary["files"].items()},
+        "missing": summary["missing"],
     }
