@@ -278,3 +278,28 @@ test('the stylesheet: a user font standing in for bring-your-own fonts draws the
     }
     assert.match(of('lcards_swiss_911')[0], /\/a\.woff2/, 'not stood in for: Antonio');
 });
+
+test('native fonts (the voice skin): TTF/OTF only, resolved like the stylesheet, My fonts first, Antonio left out', { skip }, () => {
+    const record = { version: 1, revision: 5, fonts: {
+        lcards_user_mono: { name: 'Mono', aliases: [], faces: [{ file: 'Mono R.ttf', weight: 400, style: 'normal' }, { file: 'Mono-B.woff2', weight: 700, style: 'normal' }], metrics: { size_adjust: 110 }, stands_in_for: ['lcards_galaxy'] },
+        lcards_user_web: { name: 'Web Only', aliases: [], faces: [{ file: 'web.woff2', weight: 400, style: 'normal' }] },
+        lcards_swiss_911: { aliases: [], faces: [{ file: 'Swiss.otf', weight: 700, style: 'normal' }] },
+    } };
+    const files = { 'Mono R.ttf': { size: 1, mtime: 7 }, 'Mono-B.woff2': { size: 1, mtime: 7 }, 'web.woff2': { size: 1, mtime: 1 }, 'Swiss.otf': { size: 1, mtime: 2 }, 'lcards_jeffries.otf': { size: 1, mtime: 3 }, 'lcards_klingon.woff2': { size: 1, mtime: 3 } };
+    const [out] = run('m.native_fonts(a[0], a[1], a[2], "/lcards-user/fonts", "/lcards/fonts", "2026.12.0")', [[record, files, MANIFEST]]);
+    const by = Object.fromEntries(out.map((f) => [f.key, f]));
+    assert.equal(out[0].key, 'lcards_user_mono');
+    assert.deepEqual(by.lcards_user_mono, { key: 'lcards_user_mono', name: 'Mono', group: 'My fonts', size_adjust: 110,
+        faces: [{ url: '/lcards-user/fonts/Mono%20R.ttf?m=7', weight: 400, style: 'normal' }] });
+    assert.equal(by.lcards_user_web, undefined, 'WOFF only: browsers only');
+    assert.deepEqual(by.lcards_galaxy.faces, by.lcards_user_mono.faces, 'a stand-in draws with the user font');
+    assert.equal(by.lcards_galaxy.size_adjust, 110);
+    assert.equal(by.lcards_swiss_911.faces[0].weight, 700);
+    assert.match(by.lcards_jeffries.faces[0].url, /lcards_jeffries\.otf\?m=3$/, 'a file named after the key');
+    assert.equal(by.lcards_klingon, undefined);
+    assert.equal(by.Antonio, undefined);
+    assert.deepEqual(by.lcards_michroma.faces, [{ url: '/lcards/fonts/michroma-regular.ttf?v=2026.12.0', weight: 400, style: 'normal' }]);
+    assert.equal(by.lcards_michroma.group, 'Included');
+    const groups = out.map((f) => f.group);
+    assert.deepEqual(groups, [...groups].sort((a, b) => ['My fonts', 'Bring your own', 'Included'].indexOf(a) - ['My fonts', 'Bring your own', 'Included'].indexOf(b)));
+});

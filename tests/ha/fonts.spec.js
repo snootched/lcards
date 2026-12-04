@@ -114,6 +114,15 @@ test('fonts: save checks the record, bumps the revision, tells dashboards and fe
     // the file the stylesheet names is served (no login, like every font file)
     const fileUrl = faces[0].match(/url\('([^']+)'\)/)?.[1];
     expect((await fetch(`${HA_URL}${fileUrl}`)).status).toBe(200);
+
+    // the list for native apps (the voice skin): the font with its TTF, a URL that downloads,
+    // and the fonts LCARdS ships after the user's own
+    const native = await client.call({ type: 'lcards/fonts/native' });
+    const mine = native.fonts.find((f) => f.key === KEY);
+    expect(mine).toMatchObject({ name: 'LCARdS test', group: 'My fonts', size_adjust: 110 });
+    expect((await fetch(`${HA_URL}${mine.faces[0].url}`)).status).toBe(200);
+    expect(native.fonts.find((f) => f.key === 'lcards_michroma')?.faces[0].url).toMatch(/^\/lcards\/fonts\/michroma-regular\.ttf\?v=/);
+    expect(native.fonts.some((f) => f.key === 'Antonio')).toBe(false);
 });
 
 test('fonts: deleting a file a font uses needs force; the font then draws as Antonio', async () => {
