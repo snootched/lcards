@@ -1,0 +1,97 @@
+# Fonts (2026.12, reports/fonts/font-manager-plan.md): the fonts LCARdS ships, and the
+# bring-your-own fonts, which follow LCARdS Config > Fonts live (Antonio until set).
+title: Fonts
+path: fonts
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "ANTONIO", show: true, font_family: Antonio, font_size: 15 }
+          state: { content: "Antonio", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "MICHROMA", show: true, font_family: lcards_michroma, font_size: 15 }
+          state: { content: "lcards_michroma", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "TREK ARROWCAPS", show: true, font_family: lcards_trekarrowcaps, font_size: 15 }
+          state: { content: "lcards_trekarrowcaps", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "TELLARITE", show: true, font_family: lcards_tellarite, font_size: 15 }
+          state: { content: "lcards_tellarite", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "BORG", show: true, font_family: lcards_borg, font_size: 15 }
+          state: { content: "lcards_borg", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "VULCAN", show: true, font_family: lcards_vulcan, font_size: 15 }
+          state: { content: "lcards_vulcan", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "CARDASSIAN", show: true, font_family: lcards_cardassian, font_size: 15 }
+          state: { content: "lcards_cardassian", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "BAJORAN", show: true, font_family: lcards_bajoran_ancient, font_size: 15 }
+          state: { content: "lcards_bajoran_ancient", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "SWISS 911", show: true, font_family: lcards_swiss_911, font_size: 15 }
+          state: { content: "lcards_swiss_911 (bring your own)", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "HANDEL GOTHIC", show: true, font_family: lcards_handel_gothic, font_size: 15 }
+          state: { content: "lcards_handel_gothic (bring your own)", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "MICROGRAMMA", show: true, font_family: lcards_microgramma, font_size: 15 }
+          state: { content: "lcards_microgramma (bring your own)", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: "TUNGSTEN", show: true, font_family: lcards_tungsten, font_size: 15 }
+          state: { content: "lcards_tungsten (bring your own)", show: true, font_family: Antonio, font_size: 12 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }

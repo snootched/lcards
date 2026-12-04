@@ -79,6 +79,8 @@ topics:
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
         views: [sections-strategies, section-bracket-ratios]
+      - title: Fonts
+        views: [fonts]
   - id: data
     title: Data and rules
     views: [rules, labels, templates, data-sources]
@@ -95,6 +97,16 @@ topics:
 releases:
   - version: "2026.12.0"
     views:
+      - file: fonts
+        summary: "Fonts: the fonts LCARdS ships, and the bring-your-own fonts following LCARdS Config > Fonts live"
+        description:
+          - "The first rows draw each label in a font LCARdS ships; the small line names its key."
+          - "SWISS 911, HANDEL GOTHIC, MICROGRAMMA and TUNGSTEN are bring-your-own fonts: Antonio until they have a file."
+          - "In LCARdS Config > Fonts, drop a font file and add Swiss 911 to its Stands in for: SWISS 911 switches to it within seconds, no reload. Clear switches it back."
+          - "Add Tungsten (Medium and Bold files) and TUNGSTEN follows, and so does the HA-LCARS theme on every page."
+        session: "Font manager 2026-12-03"
+        docs: /configuration/fonts
+        public: true
       - file: labels
         summary: "Home Assistant labels: rules target cards by a label, conditions check every labelled entity"
         description:

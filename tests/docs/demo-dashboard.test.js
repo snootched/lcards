@@ -41,7 +41,8 @@ test('view paths are unique and match their file names', () => {
 });
 
 test('every view: valid config, no warnings', async () => {
-    const issues = await validateTexts(viewTexts(demo));
+    // info notes (a bring-your-own font on the fonts view) are not mistakes
+    const issues = (await validateTexts(viewTexts(demo))).filter((i) => i.severity !== 'info');
     assert.deepEqual(issues.map(i => `${i.severity} ${i.file.split('/').pop()} ${i.path}: ${i.message}`), []);
 });
 
@@ -78,7 +79,7 @@ for (const board of Object.keys(BOARDS)) {
         const targets = [...new Set((JSON.stringify(config.views[0]).match(/"navigation_path":"[^"]+"/g) ?? []).map(t => t.split('/').pop().slice(0, -1)))];
         assert.deepEqual([...targets].sort(), [...expected].sort(), 'the index links every view');
         assert.ok(JSON.stringify(config.views[0]).includes(`"/${BOARDS[board].urlPath}/`), 'links stay on this board');
-        const issues = await validateTexts([{ name: board, text: yaml.dump(config) }]);
+        const issues = (await validateTexts([{ name: board, text: yaml.dump(config) }])).filter((i) => i.severity !== 'info');
         assert.deepEqual(issues.map(i => `${i.severity} ${i.path}: ${i.message}`), []);
     });
 }
