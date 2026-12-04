@@ -50,7 +50,7 @@ const gridCanvases = [];
 const view = reactive({ speaker: 'name', mode: 'one', look: 'full', screen: '1005x600', customW: 1280, customH: 720, turn: 'cycle', theme: 'picardBlue', alert: '', text: 'long' });
 const blank = () => ({ preset: '', frame: 'From preset', ...Object.fromEntries(PARTS.full.map(([k]) => [k, 'From preset'])) });
 const settings = reactive({
-  full: { ...blank(), preset: 'Comm wave', numbers: true, title: 'VOICE INTERFACE' },
+  full: { ...blank(), preset: 'Comm wave', numbers: true, title: 'LCARS ACCESS' },
   docked: { ...blank(), preset: 'Header bar' },
   colours: Object.fromEntries(COLOURS.flatMap(([key]) => [[key, 'From dashboard'], [key + '_custom', '#ffffff']])),
 });
@@ -95,7 +95,7 @@ const changed = computed(() => {
       ...PARTS[lk].filter(([k]) => s[k] !== 'From preset').map(([k, t]) => [group, t, s[k]])];
     if (parts.length) out.push([group, 'Change parts of the preset', 'on'], ...parts);
     if (lk === 'full' && !s.numbers) out.push([group, 'Number decoration', 'off']);
-    if (lk === 'full' && s.title.trim().toUpperCase() !== 'VOICE INTERFACE') out.push([group, 'Title', s.title.trim().toUpperCase() || 'VOICE INTERFACE']);
+    if (lk === 'full' && s.title.trim().toUpperCase() !== 'LCARS ACCESS') out.push([group, 'Title', s.title.trim().toUpperCase() || 'LCARS ACCESS']);
   }
   for (const [key, t] of COLOURS) {
     const v = settings.colours[key];
@@ -136,7 +136,7 @@ function draw(now) {
   };
   const [W, H] = view.screen === 'custom' ? [dp(view.customW, 1280), dp(view.customH, 720)] : view.screen.split('x').map(Number);
   const p = applyColours(palette(view.theme, view.alert), settings.colours);
-  const o = { title: (settings.full.title.trim() || 'VOICE INTERFACE').toUpperCase(), decor: settings.full.numbers };
+  const o = { title: (settings.full.title.trim() || 'LCARS ACCESS').toUpperCase(), decor: settings.full.numbers };
   if (view.mode === 'all') {
     ALL.forEach((pr, i) => {
       const cv = gridCanvases[i];
@@ -185,7 +185,7 @@ function pick(pr) {
 
 function onPreset() { look.value.frame = 'From preset'; }
 function reset() {
-  Object.assign(settings.full, { ...blank(), preset: 'Comm wave', numbers: true, title: 'VOICE INTERFACE' });
+  Object.assign(settings.full, { ...blank(), preset: 'Comm wave', numbers: true, title: 'LCARS ACCESS' });
   Object.assign(settings.docked, { ...blank(), preset: 'Header bar' });
   for (const [key] of COLOURS) settings.colours[key] = 'From dashboard';
   Object.assign(ks, KS_DEFAULTS);
