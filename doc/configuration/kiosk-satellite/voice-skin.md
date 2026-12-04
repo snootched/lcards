@@ -11,6 +11,7 @@ description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistan
 - Pick a preset for each look: **full screen** covers the dashboard during a conversation, **docked** is a bar at the bottom of the screen. Every part of a preset can then be changed on its own.
 - The skin takes its colours from the LCARdS dashboard on the same kiosk, alert modes included, so a red alert turns the voice screen red too.
 - The answer is the point of the screen: frames and readouts are decoration round it, and the state (listening, processing, responding) is always clear.
+- It draws in Antonio, or in any TTF or OTF font from [LCARdS Config > Fonts](#font).
 
 ::: tip Try it
 The [Voice Skin Preview](./voice-skin-preview) draws every preset and setting live, with a turn playing, and lists the settings to copy into Kiosk Satellite. Kiosk Satellite's own settings page has no preview.
@@ -145,6 +146,22 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 | Show who is talking | boolean | on | Names the person talking. Plugin settings, **Who is talking** group |
 | Speaker sensor | entity | `sensor.<kiosk name>_speaker` | The kiosk's Speaker sensor. Set it only when the kiosk's entities use another name |
 | Voice Match (Kiosk Satellite) | setting | off | Voice Satellite > **Ground Control Voice Match** on the kiosk; needs Ground Control connected and people enrolled |
+
+---
+
+## Font
+
+**The skin draws in Antonio unless you pick another font: any font in [LCARdS Config > Fonts](../fonts), your own included.**
+
+- The **Font** setting lists the fonts LCARdS has for apps, under **My fonts**, **Bring your own** and **Included**, with Antonio first. **Refresh** beside it reads the list again after you add a font in LCARdS.
+- Only TTF and OTF fonts work here: Android can't read WOFF or WOFF2. Upload a TTF or OTF to LCARdS to use a font in the skin; a bring-your-own font works when its file is one, or when one of your fonts stands in for it.
+- The font's files download from Home Assistant once and stay on the kiosk, under the plugin's **Storage**. A font changed in LCARdS downloads again by itself.
+- The font's **Size** from the Fonts tab applies, so a font that draws small matches Antonio. Its bold file draws the headings when it has one.
+- If the font can't be loaded (Home Assistant out of reach, a file that isn't a font), the skin keeps Antonio.
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| Font | choice | Antonio | The font the skin draws with. Plugin settings, **Font** group. Needs LCARdS 2026.12 and Kiosk Satellite 2026.12.1 or later |
 
 ---
 

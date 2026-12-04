@@ -522,3 +522,68 @@ def fonts_css(
         elif key.startswith(USER_KEY_PREFIX):
             lines += _face(key, antonio, "100 700", "normal", [])
     return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# Fonts for native apps (the LCARdS Voice Skin for Kiosk Satellite)
+# ---------------------------------------------------------------------------
+
+NATIVE_EXTENSIONS = (".ttf", ".otf")
+
+
+def native_fonts(
+    record: dict[str, Any],
+    files: dict[str, dict[str, Any]],
+    manifest: dict[str, Any],
+    user_url: str,
+    bundle_fonts_url: str,
+    version: str,
+) -> list[dict[str, Any]]:
+    """Every LCARdS font an Android app can draw (TTF or OTF files), for lcards/fonts/native.
+
+    ``[{key, name, group, faces: [{url, weight, style}], size_adjust}]`` in the order a
+    picker lists them: My fonts, Bring your own, Included. A face's ``url`` is site
+    relative. Each font resolves as the stylesheet does: its own files, else the user
+    font standing in for it, else the file named after a bring-your-own key. Antonio
+    is left out (apps ship it); a font with only WOFF or WOFF2 files too.
+    """
+    fonts = record.get("fonts", {})
+    stand_in = {t: k for k, e in fonts.items() for t in e.get("stands_in_for", [])}
+    byof = byof_keys(manifest)
+
+    def user_faces(entry: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            {"url": f"{user_url}/{quote(f['file'])}?m={files[f['file']]['mtime']}", "weight": f["weight"], "style": f["style"]}
+            for f in entry.get("faces", [])
+            if f["file"] in files and f["file"].lower().endswith(NATIVE_EXTENSIONS)
+        ]
+
+    def size(entry: dict[str, Any]) -> Any:
+        return entry.get("metrics", {}).get("size_adjust")
+
+    out: list[dict[str, Any]] = []
+    for key in sorted((k for k in fonts if k.startswith(USER_KEY_PREFIX)), key=lambda k: fonts[k].get("name", k).lower()):
+        faces = user_faces(fonts[key])
+        if faces:
+            out.append({"key": key, "name": fonts[key].get("name", key), "group": "My fonts", "faces": faces, "size_adjust": size(fonts[key])})
+    for key in sorted(byof, key=lambda k: str(manifest[k].get("displayName", k)).lower()):
+        entry = fonts.get(key, {})
+        faces, metrics_from = user_faces(entry), entry
+        if not faces and key in stand_in:
+            faces, metrics_from = user_faces(fonts[stand_in[key]]), fonts[stand_in[key]]
+        if not faces:
+            own = next((f"{key}.{ext}" for ext in ("otf", "ttf") if f"{key}.{ext}" in files), None)
+            if own:
+                faces = [{"url": f"{user_url}/{quote(own)}?m={files[own]['mtime']}", "weight": 400, "style": "normal"}]
+        if faces:
+            out.append({"key": key, "name": manifest[key].get("displayName", key), "group": "Bring your own", "faces": faces, "size_adjust": size(metrics_from)})
+    for key in sorted((k for k, f in manifest.items() if f.get("status") == "shipped" and k != "Antonio"),
+                      key=lambda k: str(manifest[k].get("displayName", k)).lower()):
+        native = [f for f in manifest[key].get("files", []) if f.lower().endswith(NATIVE_EXTENSIONS)]
+        if native:
+            out.append({
+                "key": key, "name": manifest[key].get("displayName", key), "group": "Included",
+                "faces": [{"url": f"{bundle_fonts_url}/{quote(native[0])}?v={quote(version)}", "weight": 400, "style": "normal"}],
+                "size_adjust": None,
+            })
+    return out

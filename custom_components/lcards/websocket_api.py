@@ -48,6 +48,7 @@ Provides the lcards/* WebSocket command namespace:
   lcards/fonts/scan   : every file with its family, weight, style, used_by (admin)
   lcards/fonts/save   : replace the record's fonts after checking them   (admin)
   lcards/fonts/delete : delete a file; in_use unless force               (admin)
+  lcards/fonts/native : the fonts an Android app can draw, with file URLs (any user)
   Each change fires ``lcards_event {action: fonts_changed, revision}``.
 """
 import logging
@@ -72,6 +73,7 @@ from .fonts import (
     inside,
     is_bare_file_name,
     list_folder,
+    native_fonts,
 )
 
 from .const import (
@@ -191,6 +193,7 @@ def async_setup_ws(hass: HomeAssistant) -> None:
         ws_fonts_scan,
         ws_fonts_save,
         ws_fonts_delete,
+        ws_fonts_native,
         # Support / diagnostics (admin)
         ws_lcards_diagnostics,
     )
@@ -252,7 +255,7 @@ async def ws_lcards_info(
             # their own sessions through lcards/fire_event.
             # storage_get_many: lcards/storage/get_many reads several global keys at once.
             # kiosk_palette: lcards/palette/get and the palette_changed event.
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts"],
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native"],
         },
     )
 
@@ -1177,3 +1180,20 @@ async def ws_fonts_delete(
         return
     revision = await font_store.async_touch(hass)
     connection.send_result(msg["id"], {"ok": True, "file": name, "used_by": used, "revision": revision})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/fonts/native"})
+@websocket_api.async_response
+async def ws_fonts_native(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict,
+) -> None:
+    """Handle lcards/fonts/native (any signed-in user): every LCARdS font an Android app
+    can draw (TTF/OTF), resolved as the stylesheet resolves them, for the LCARdS Voice
+    Skin's font picker (fonts.native_fonts)."""
+    record = await font_store.async_read(hass)
+    files = await font_store.async_folder(hass)
+    manifest = await font_store.async_manifest(hass)
+    fonts = native_fonts(record, files, manifest, font_store.user_url(), f"/{DOMAIN}/fonts", DOMAIN_VERSION)
+    connection.send_result(msg["id"], {"revision": record.get("revision", 0), "fonts": fonts})

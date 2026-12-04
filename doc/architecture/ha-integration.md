@@ -20,7 +20,7 @@ graph TB
         subgraph Integration["custom_components/lcards/ (Python)"]
             Init["__init__.py<br/>async_setup / async_setup_entry<br/>async_unload_entry"]
             Frontend["frontend.py<br/>static paths, JS injection,<br/>Lovelace resource"]
-            WS["websocket_api.py<br/>29 lcards/* commands"]
+            WS["websocket_api.py<br/>30 lcards/* commands"]
             Services["services.py<br/>18 lcards.* actions"]
             Storage["storage.py<br/>LCARdSStorage"]
             Media["media_source.py<br/>LCARdS media folder"]
@@ -80,7 +80,7 @@ graph TB
 | `__init__.py` | Entry point: the minimum Home Assistant version gate, static paths and WebSocket commands (`async_setup`), then log level, storage, actions, JS injection, sidebar panel and the options listener (`async_setup_entry`), and the matching cleanup (`async_unload_entry`) |
 | `frontend.py` | Registers the two static paths, injects `lcards.js?v=<version>&log=<level>` with `add_extra_js_url`, keeps one Lovelace module resource for Cast, and removes legacy resource entries |
 | `config_flow.py` | Single-instance setup flow (no input) and the options flow (panel, title, icon, log level, preview features) |
-| `websocket_api.py` | Registers the 29 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics) |
+| `websocket_api.py` | Registers the 30 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics) |
 | `fonts.py` | Pure rules for the font manager: file names and formats, font metadata (family, weight, style from TTF, OTF, WOFF and WOFF2), the fonts record and the user fonts stylesheet ([Font Manager](#font-manager)) |
 | `font_store.py` | The fonts record in storage, the fonts folder listing, the `fonts_changed` event |
 | `font_views.py` | HTTP views: the user fonts stylesheet (`/api/lcards/fonts.css`) and the admin upload (`/api/lcards/fonts/upload`) |
@@ -131,7 +131,7 @@ sequenceDiagram
     Init->>Init: version gate (MIN_HA_VERSION), return False if older
     Init->>FE: async_register_static_path()
     FE->>Core: async_register_static_paths([/lcards, /lcards-user])
-    Init->>WS: async_setup_ws() (29 commands)
+    Init->>WS: async_setup_ws() (30 commands)
     Init->>Init: hass.data.setdefault("lcards", {})
     Core->>Init: async_setup_entry(hass, entry)
     Init->>Init: set custom_components.lcards log level
@@ -150,7 +150,7 @@ sequenceDiagram
 
 1. **Version gate**: returns `False` below `MIN_HA_VERSION` (see above).
 2. **Static paths**: `async_register_static_path(hass)` registers `/lcards` and `/lcards-user` (see [Static Paths](#static-paths)). It creates `<config>/www/lcards/models` first if it is missing.
-3. **WebSocket commands**: `async_setup_ws(hass)` registers all 29 `lcards/*` commands (`websocket_api.py:123-164`), so `lcards/info` answers even before a config entry exists. Commands that need storage answer `storage_unavailable` until Phase 2 has run.
+3. **WebSocket commands**: `async_setup_ws(hass)` registers all 30 `lcards/*` commands (`websocket_api.py:123-164`), so `lcards/info` answers even before a config entry exists. Commands that need storage answer `storage_unavailable` until Phase 2 has run.
 4. **Font views**: `async_register_font_views(hass)` registers the user fonts stylesheet and the upload view (see [Font Manager](#font-manager)).
 5. **`hass.data["lcards"]`** is created (`setdefault`), so storage and `frontend.py` can write into it later.
 
@@ -299,7 +299,7 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 
 ## WebSocket API
 
-`async_setup_ws()` (`websocket_api.py:123-164`) registers 29 commands in `async_setup()`. Each handler is `@websocket_api.async_response`; schemas use `probatio` (imported as `vol`, the voluptuous successor Home Assistant uses since 2026.10). Two error codes are LCARdS's own: `unauthorized` ("Admin access required", from `_require_admin()`) and `storage_unavailable` ("LCARdS storage is not initialised", from `_check_storage()`, before `async_setup_entry` has run). Admin checks always run before the storage check.
+`async_setup_ws()` (`websocket_api.py:123-164`) registers 30 commands in `async_setup()`. Each handler is `@websocket_api.async_response`; schemas use `probatio` (imported as `vol`, the voluptuous successor Home Assistant uses since 2026.10). Two error codes are LCARdS's own: `unauthorized` ("Admin access required", from `_require_admin()`) and `storage_unavailable` ("LCARdS storage is not initialised", from `_check_storage()`, before `async_setup_entry` has run). Admin checks always run before the storage check.
 
 | Command | Auth | Handler (`websocket_api.py`) | Request fields | Result |
 |---|---|---|---|---|
@@ -332,6 +332,7 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 | `lcards/fonts/scan` | admin | `ws_fonts_scan` | none | `{ record, files: [ { file, size, mtime, kind, valid, native, family, subfamily, weight, style, error?, used_by } ], missing, max_bytes }` |
 | `lcards/fonts/save` | admin | `ws_fonts_save` | `fonts` | `{ record }`; `bad_record` with the reason |
 | `lcards/fonts/delete` | admin | `ws_fonts_delete` | `file`, `force?` | `{ ok, file, used_by, revision }`; `invalid_file`, `not_found`, `in_use` (without `force`) |
+| `lcards/fonts/native` | any user | `ws_fonts_native` | none | `{ revision, fonts: [ { key, name, group, faces: [ { url, weight, style } ], size_adjust } ] }`: the fonts an Android app can draw (TTF/OTF), resolved like the stylesheet; for the LCARdS Voice Skin's Font setting (`fonts.native_fonts()`) |
 
 The user commands always take the user ID from `connection.user.id`, never from the request. A device ID is a routing key the browser chooses (a UUID in `localStorage`), not a credential. What each storage command does to the store, and the `replace` semantics, are in [Persistent Storage](internals/storage); the client wrapper is [Scoped Settings](subsystems/scoped-settings#websocket-commands); call examples are in [Backend API](../development/backend-api).
 
@@ -345,7 +346,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `version` | `DOMAIN_VERSION`, the full version with any `-dev.N` suffix |
 | `storage_key_count` | number of top-level keys in the store (scoped records included), or `null` before `async_setup_entry` |
 | `options` | the five options with defaults filled in, or `null` when there is no config entry |
-| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts"]` |
+| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native"]` |
 
 | Capability | Meaning |
 |---|---|
@@ -354,6 +355,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `storage_get_many` | `lcards/storage/get_many` reads several global keys in one call; `IntegrationService.readStorageMany()` falls back to one `storage/get` per key without it. `ScopedSettingsService.readMany()` uses it to read the connection overlay's settings in one call per scope (2026-11-18) |
 | `own_user_reload` | A non-admin may send `reload_connection_config` to their own sessions through `lcards/fire_event` |
 | `fonts` | The font manager: `lcards/fonts/*`, `/api/lcards/fonts.css` and the upload view |
+| `fonts_native` | `lcards/fonts/native`, the font list for native apps |
 
 Capabilities let a newer frontend run against an older backend: the frontend checks for a capability before using the feature ([Integration Service: capabilities](subsystems/integration-service#capabilities)).
 
