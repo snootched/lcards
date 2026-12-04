@@ -1,6 +1,7 @@
 ---
 description: Draft an LCARdS bug report or feature request with you, ready to paste into the GitHub form (never files it)
 argument-hint: "[what went wrong, or the feature you want]"
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/skills/lcards/scripts/*), Read, Write, AskUserQuestion
 ---
 
 Use the `lcards` skill's "Reporting a problem or a feature request" section to help the user write a report the maintainer can verify, fix and test. Their description: $ARGUMENTS

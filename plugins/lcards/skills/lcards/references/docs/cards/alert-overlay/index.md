@@ -104,7 +104,7 @@ conditions:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `type` | string | required | `custom:lcards-alert-overlay` |
-| `dismiss_mode` | string | `dismiss` | What a dismiss does: `dismiss`, `reset`, `auto-dismiss` or `auto-reset`. See [Dismiss](./raising#dismiss) |
+| `dismiss_mode` | string | `dismiss` | What a dismiss does: `dismiss`, `reset`, `auto-dismiss`, `auto-reset`, or `none` (no tap closes it). See [Dismiss](./raising#dismiss) |
 | `auto_dismiss_seconds` | number | - | Seconds before an `auto-dismiss` or `auto-reset` hides the alert, at least 1 |
 | `display` | string | `overlay` | `overlay`: the symbol over a backdrop, the dashboard blocked until dismissed. `band`: see [Alert Band](./band) |
 | `band` | object | - | Band settings for `display: band`; see [Alert Band](./band) |
