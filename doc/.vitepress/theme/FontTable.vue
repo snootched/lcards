@@ -5,7 +5,7 @@
 import { withBase } from 'vitepress'
 import manifest from '../../../src/assets/fonts/fonts.json'
 
-type Font = { displayName: string; status: string; author?: string | null; licence?: string; source?: string | null }
+type Font = { displayName: string; status: string; author?: string | null; credit?: string; licence?: string; source?: string | null }
 const LICENCE: Record<string, string> = {
   'OFL-1.1': 'SIL Open Font License 1.1',
   charityware: 'Charityware (notice in the font)',
@@ -35,7 +35,7 @@ const fontsPage = withBase('/configuration/fonts')
           <span v-else>{{ r.displayName }}</span>
         </td>
         <td><code>{{ r.key }}</code></td>
-        <td>{{ r.author || 'not named in the file' }}</td>
+        <td>{{ r.author || 'not named in the file' }}<template v-if="r.credit"><br><small>{{ r.credit }}</small></template></td>
         <td>{{ LICENCE[r.licence ?? ''] ?? r.licence }}</td>
       </tr>
     </tbody>

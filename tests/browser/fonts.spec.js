@@ -75,6 +75,26 @@ test('a BYOF key loads and draws as Antonio when the user has no copy', async ({
 });
 
 /**
+ * The upgrade from 2026.11.0 (F0): cards loaded fonts through a second loader that
+ * linked /lcards/fonts/<key>.css without ?v=. /lcards/ is served with long cache
+ * headers, so a browser kept 2026.11.0's CSS, which names the deleted font file,
+ * and drew the text in its default font. Every font CSS a card asks for now
+ * carries the version, so a cached copy is never reused after an update.
+ */
+test('a card naming a font key requests only versioned font CSS, one link per key', async ({ page }) => {
+    const css = [];
+    page.on('request', (r) => { if (/\/lcards\/fonts\/[^/]+\.css/.test(r.url())) css.push(r.url()); });
+    await mountCase(page, 'button-byof-font');
+    await expect.poll(() => page.evaluate(() => !!document.getElementById('lcards-font-lcards_microgramma')), { timeout: 10_000 }).toBe(true);
+    await page.evaluate(() => window.lcards.loadFont('lcards_microgramma, Antonio'));
+    const links = await page.evaluate(() => [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.getAttribute('href')).filter((h) => h?.includes('/fonts/')));
+    expect(css.length).toBeGreaterThan(0);
+    for (const url of css) expect(url).toMatch(/\.css\?v=/);
+    expect(links.filter((h) => h.includes('lcards_microgramma'))).toHaveLength(1);
+    await expectNoErrors(page);
+});
+
+/**
  * The font picker every editor uses (lcards-font-selector): Antonio, the shipped
  * fonts A to Z, then the bring-your-own fonts the user has a copy of ("My fonts",
  * from the media source) labelled "(BYOF, installed)", then the others "(BYOF)",

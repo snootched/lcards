@@ -167,6 +167,12 @@ export class AssetManager extends BaseService {
     this._userFonts = null;
     // media_content_id -> { url, mimeType, resolvedAt }
     this._mediaSourceCache = new Map();
+    // Resolved by fontsRegistered() once the built-in packs are in: a card can ask for
+    // a font before then, while the core is still starting.
+    /** @type {() => void} */
+    this._markFontsRegistered = () => {};
+    /** @type {Promise<void>} */
+    this._fontsRegistered = new Promise((resolve) => { this._markFontsRegistered = resolve; });
 
     lcardsLog.debug('[AssetManager] Initialized');
   }
@@ -731,45 +737,88 @@ export class AssetManager extends BaseService {
   }
 
   /**
-   * Load a font CSS file (lazy-load if needed)
-   * Handles legacy font name migration automatically.
+   * Called by the core once the built-in packs (and their fonts) are registered.
+   */
+  fontsRegistered() {
+    this._markFontsRegistered();
+  }
+
+  /**
+   * Load fonts: one font key, or a CSS font stack (`lcards_swiss_911, Antonio, sans-serif`).
+   * The only font loader (window.lcards.loadFont points here). For each name:
+   * - an `http(s)` URL is linked as a stylesheet, once;
+   * - an `lcards_*` key (or a legacy `cb-lcars_*` name) links its font CSS, once,
+   *   with `?v=<version>` so an update never reuses a cached CSS that names deleted files;
+   * - another registered key (`Antonio`, a pack's own font) the same way;
+   * - anything else (a theme's own family, `sans-serif`) is left alone.
    *
-   * @param {string} fontKey - Font key (e.g., 'lcards_borg' or 'cb-lcars_borg')
+   * @param {string} input - Font key, CSS font stack or stylesheet URL
    * @returns {Promise<void>}
    */
-  async loadFont(fontKey) {
+  async loadFont(input) {
+    if (typeof input !== 'string' || typeof document === 'undefined') return;
+    const names = input.split(',').map((f) => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+    await Promise.all(names.map((name) => {
+      if (/^https?:\/\//.test(name)) return this._linkFontStylesheet(name);
+      if (name.startsWith('lcards_') || name.startsWith('cb-lcars_')) return this._loadFontKey(name);
+      // A registered key without the prefix (Antonio, a pack's own font).
+      if (this.getRegistry('font').assets.has(name)) return this._loadFontKey(name);
+      return undefined;
+    }));
+  }
+
+  /**
+   * Link a remote font stylesheet once.
+   * @param {string} href
+   * @private
+   */
+  _linkFontStylesheet(href) {
+    const existing = [...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.getAttribute('href') === href);
+    if (existing) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+    lcardsLog.debug(`[AssetManager] Loaded font stylesheet: ${href}`);
+  }
+
+  /**
+   * Link one font key's CSS (`lcards-font-<key>`, one link per key).
+   * @param {string} fontKey - Font key (e.g., 'lcards_borg' or 'cb-lcars_borg')
+   * @private
+   */
+  async _loadFontKey(fontKey) {
     try {
-      // Migrate legacy names
-      const migratedKey = this._migrateLegacyFontName(fontKey);
-
-      // Get font asset (triggers lazy load if needed)
-      const fontRegistry = this.getRegistry('font');
-      const fontAsset = fontRegistry.assets.get(migratedKey);
-
+      let fontAsset = this.getRegistry('font').assets.get(this._migrateLegacyFontName(fontKey));
       if (!fontAsset) {
-        lcardsLog.warn(`[AssetManager] Font not found: ${migratedKey}`);
+        // Asked before the packs are in (a card mounting while the core starts): wait
+        // for them, but not forever (a page whose core never finishes starting).
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let timer;
+        await Promise.race([this._fontsRegistered, new Promise((r) => { timer = setTimeout(r, 10000); })]);
+        clearTimeout(timer);
+        fontAsset = this.getRegistry('font').assets.get(this._migrateLegacyFontName(fontKey));
+      }
+      const key = this._migrateLegacyFontName(fontKey);
+      if (!fontAsset) {
+        lcardsLog.warn(`[AssetManager] Font not found: ${key}`);
         return;
       }
 
-      // Check if already injected
-      const linkId = `lcards-font-${migratedKey}`;
-      if (document.getElementById(linkId)) {
-        lcardsLog.debug(`[AssetManager] Font already loaded: ${migratedKey}`);
-        return;
-      }
+      const linkId = `lcards-font-${key}`;
+      if (document.getElementById(linkId)) return;
 
-      // Inject CSS link
       const link = document.createElement('link');
       link.id = linkId;
       link.rel = 'stylesheet';
       // ?v=: /lcards/ is served with cache headers, so after an update the
       // browser could keep an old font CSS that names deleted files.
       const href = bundleUrl(fontAsset.url);
-      link.href = `${href}${href.includes('?') ? '&' : '?'}v=${encodeURIComponent(__LCARDS_VERSION__)}`;
+      link.href = fontAsset.external ? fontAsset.url
+        : `${href}${href.includes('?') ? '&' : '?'}v=${encodeURIComponent(__LCARDS_VERSION__)}`;
       document.head.appendChild(link);
 
-      lcardsLog.debug(`[AssetManager] Loaded font: ${migratedKey} from ${fontAsset.url}`);
-
+      lcardsLog.debug(`[AssetManager] Loaded font: ${key} from ${fontAsset.url}`);
     } catch (error) {
       lcardsLog.error(`[AssetManager] Failed to load font ${fontKey}:`, error);
     }
@@ -790,7 +839,7 @@ export class AssetManager extends BaseService {
     const key = this._migrateLegacyFontName(fontKey);
     const asset = this.getRegistry('font').assets.get(key);
     if (asset) {
-      await this.loadFont(key);
+      await this._loadFontKey(key);
       const link = /** @type {HTMLLinkElement|null} */ (document.getElementById(`lcards-font-${key}`));
       if (link && !link.sheet) {
         // A link that failed before never fires again: give up after a while.

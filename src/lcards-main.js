@@ -36,7 +36,6 @@ lcardsLogBanner();
 import * as anime from 'animejs';
 import { registerEffectAdapter } from './core/packs/backgrounds/effect-adapter.js';
 import { loadSVGToCache, getSVGFromCache } from './utils/lcards-fileutils.js';
-import { loadFont } from './utils/lcards-theme.js';
 
 import * as animHelpers from './utils/lcards-anim-helpers.js';
 import { listAnimationPresets, getAnimationPreset } from './core/animation/presets.js';
@@ -227,7 +226,12 @@ async function initializeCustomCard() {
     //window.lcards.getSvgAspectRatio = anchorHelpers.getSvgAspectRatio;
 
 
-    window.lcards.loadFont = loadFont;
+    // The one font loader (AssetManager.loadFont: keys, stacks, stylesheet URLs; ?v=).
+    // The asset manager exists once the core has started, which begins at module load.
+    window.lcards.loadFont = async (/** @type {string} */ input) => {
+        if (!lcardsCore.assetManager) await lcardsCore._coreInitPromise?.catch(() => undefined);
+        return lcardsCore.assetManager?.loadFont(input);
+    };
     window.lcards.loadUserSVG = async function(key, url) {
         return await loadSVGToCache(key, url);
     };

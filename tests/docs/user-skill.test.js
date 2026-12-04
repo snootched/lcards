@@ -173,6 +173,10 @@ test('the bundled starter tool lists every starter and links a setting to an ent
     const bad = spawnSync(process.execPath, [tool, 'build', 'wormhole', 'power=banana'], { encoding: 'utf8' });
     assert.notEqual(bad.status, 0);
     assert.match(bad.stderr, /not an entity id/);
+    // a missing --into file is one plain line, not a stack trace
+    const missing = spawnSync(process.execPath, [tool, 'build', 'planet', '--into', join(dir, 'nope.yaml')], { encoding: 'utf8' });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /^--into: no file .*nope\.yaml\n$/);
 });
 
 test('the plugin zip is the same skill with a plugin.json for this version', () => {

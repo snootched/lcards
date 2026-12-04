@@ -30,6 +30,14 @@ test('every shipped font has a licence and a licence file that exists', () => {
         assert.ok(f.licence, `${key}: no licence`);
         assert.ok(f.licence_file && existsSync(join(fontsDir, f.licence_file)), `${key}: licence file ${f.licence_file} missing`);
         assert.ok(f.files?.length, `${key}: no files`);
+        if (f.readme_file) assert.ok(existsSync(join(fontsDir, f.readme_file)), `${key}: readme ${f.readme_file} missing`);
+    }
+});
+
+test('the Pixel Sagas fonts link their exact download and keep the readme it comes with', () => {
+    for (const key of ['lcards_tellarite', 'lcards_trekarrowcaps']) {
+        assert.match(manifest[key].source, /^https:\/\/www\.pixelsagas\.com\/\?download=[a-z-]+$/, key);
+        assert.equal(manifest[key].readme_file, 'LICENSES/PixelSagas-README.txt', key);
     }
 });
 

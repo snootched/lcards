@@ -282,14 +282,14 @@ export function fontNotices({ root = ROOT } = {}) {
     'listed with its files, author and licence; the licence texts and the notices copied from',
     'the font files follow, and ship in fonts/LICENSES/.',
     '',
-    ...shipped.map(([key, f]) => `  ${f.displayName} (${key}): ${f.files.join(', ')}; ${f.author || 'author not named in the file'}; ${f.licence} (${f.licence_file})`),
+    ...shipped.map(([key, f]) => `  ${f.displayName} (${key}): ${f.files.join(', ')}; ${f.author || 'author not named in the file'}${f.credit ? `, ${f.credit.toLowerCase()}` : ''}; ${f.licence} (${f.licence_file})`),
     '',
     'Bring your own fonts (not included; their names still work and show the fallback until',
     'a copy is put in /config/www/lcards/fonts/):',
     '',
     ...byof.map(([key, f]) => `  ${f.displayName} (${key}): ${f.fallback}`),
   ];
-  const texts = [...new Set(shipped.map(([, f]) => f.licence_file))].sort();
+  const texts = [...new Set(shipped.flatMap(([, f]) => [f.licence_file, f.readme_file].filter(Boolean)))].sort();
   for (const t of texts) lines.push('', '-'.repeat(78), `fonts/${t}`, '', readFileSync(join(dir, t), 'utf8').trim());
   return lines.join('\n');
 }

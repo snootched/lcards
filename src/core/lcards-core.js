@@ -235,6 +235,7 @@ class LCARdSCore {
             // PackManager is the ONLY place that loads builtin packs
             this.packManager = new PackManager(this);
             await this.packManager.loadBuiltinPacks();
+            this.assetManager.fontsRegistered();
             lcardsLog.debug('[LCARdSCore] PackManager loaded all packs and registered to managers');
 
             // Load fonts flagged autoLoad:true in core_fonts.json (currently just Antonio).
