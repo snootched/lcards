@@ -26,6 +26,7 @@ import '../editor/components/theme-browser/lcards-theme-token-browser-tab.js';
 import '../editor/components/pack-explorer/lcards-pack-explorer-tab.js';
 import '../editor/components/shared/lcards-form-section.js';
 import './components/lcards-sound-config-tab.js';
+import './components/lcards-fonts-tab.js';
 import './components/lcards-storage-explorer-tab.js';
 import './components/lcards-about-tab.js';
 import './components/lcards-users-devices-tab.js';
@@ -43,7 +44,7 @@ const CATEGORY_ICONS = {
 
 export class LCARdSConfigPanel extends LitElement {
   /** Tab names for links (?tab=theme); the value is the tab index. */
-  static TAB_NAMES = { welcome: 0, helpers: 1, theme: 2, connectivity: 3, sounds: 4, users: 5, packs: 6, storage: 7 };
+  static TAB_NAMES = { welcome: 0, helpers: 1, theme: 2, connectivity: 3, sounds: 4, fonts: 5, users: 6, packs: 7, storage: 8 };
 
   static properties = {
     hass: { type: Object },
@@ -653,15 +654,19 @@ export class LCARdSConfigPanel extends LitElement {
             Sounds
           </ha-tab-group-tab>
           <ha-tab-group-tab value="5" ?active=${this._selectedTab === 5}>
+            <ha-icon icon="mdi:format-font"></ha-icon>
+            Fonts
+          </ha-tab-group-tab>
+          <ha-tab-group-tab value="6" ?active=${this._selectedTab === 6}>
             <ha-icon icon="mdi:account-multiple-outline"></ha-icon>
             Users & Devices
           </ha-tab-group-tab>
-          <ha-tab-group-tab value="6" ?active=${this._selectedTab === 6}>
+          <ha-tab-group-tab value="7" ?active=${this._selectedTab === 7}>
             <ha-icon icon="mdi:package-variant"></ha-icon>
             Pack Explorer
           </ha-tab-group-tab>
           ${this._isAdmin() ? html`
-          <ha-tab-group-tab value="7" ?active=${this._selectedTab === 7}>
+          <ha-tab-group-tab value="8" ?active=${this._selectedTab === 8}>
             <ha-icon icon="mdi:database-cog"></ha-icon>
             Storage
           </ha-tab-group-tab>
@@ -709,10 +714,12 @@ export class LCARdSConfigPanel extends LitElement {
       case 4:
         return this._renderSoundTab();
       case 5:
-        return this._renderUsersDevicesTab();
+        return html`<lcards-fonts-tab .hass=${this.hass}></lcards-fonts-tab>`;
       case 6:
-        return this._renderPackExplorerTab();
+        return this._renderUsersDevicesTab();
       case 7:
+        return this._renderPackExplorerTab();
+      case 8:
         return this._isAdmin() ? this._renderStorageTab() : html``;
       default:
         return html`<div>Unknown tab</div>`;

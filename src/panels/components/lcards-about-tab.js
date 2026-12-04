@@ -198,13 +198,19 @@ export class LCARdSAboutTab extends LitElement {
         desc: 'Select sound schemes and customize/preview sounds for alert modes and interactions types',
       },
       {
-        index: 6,
+        index: 5,
+        icon: 'mdi:format-font',
+        label: 'Fonts',
+        desc: 'See the included fonts, add your own font files, give the bring-your-own fonts their files, and set up Tungsten for the HA-LCARS theme',
+      },
+      {
+        index: 7,
         icon: 'mdi:package-variant',
         label: 'Pack Explorer',
         desc: 'Browse the pre-built content packs that add cards styles, fonts, sounds, images and more',
       },
       {
-        index: 7,
+        index: 8,
         icon: 'mdi:database-cog',
         label: 'Storage',
         desc: 'Advanced: Inspect and manage the raw key/value data LCARdS stores for persistent configuration (data that is not stored in Home Assistant helpers - use with caution)',

@@ -491,8 +491,12 @@ def fonts_css(
                     lines += _face(family, [_file_url(user_url, face["file"], files)], face["weight"], face["style"], extra)
         elif key in byof:
             own = [f"{key}.{ext}" for ext in ("woff2", "otf", "ttf") if f"{key}.{ext}" in files]
-            srcs = [_file_url(user_url, own[0], files)] if own else []
-            lines += _face(key, srcs + antonio, "100 700", "normal", [])
+            if own:
+                # the old way (a file named after the key): its other names, size and spacing apply too
+                for family in [key, *entry.get("aliases", [])]:
+                    lines += _face(family, [_file_url(user_url, own[0], files), *antonio], "100 700", "normal", extra)
+            else:
+                lines += _face(key, antonio, "100 700", "normal", [])
         elif key.startswith(USER_KEY_PREFIX):
             lines += _face(key, antonio, "100 700", "normal", [])
     return "\n".join(lines) + "\n"
