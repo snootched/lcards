@@ -47,15 +47,35 @@ async function openTab(page, token) {
 
 const record = async () => (await client.call({ type: 'lcards/fonts/get' })).record.fonts;
 
-test('fonts tab: add a file, Add Tungsten, Add a font; the page uses them', async ({ page }) => {
+test('fonts tab: a file becomes a font, Use as makes it a bring-your-own font, Add Tungsten; the page uses them', async ({ page }) => {
     const tab = await openTab(page, TOKEN);
 
-    // add a file through "Add font files"
+    // add a file: it becomes a font by itself, named after its family
     const chooser = page.waitForEvent('filechooser');
     await tab.locator('ha-button', { hasText: 'Add font files' }).click();
     await (await chooser).setFiles([{ name: FILES[0], mimeType: 'font/ttf', buffer: MICHROMA }]);
-    await expect(tab.locator('.upload.done', { hasText: `${FILES[0]} added (Michroma Regular)` })).toBeVisible({ timeout: 15_000 });
-    await expect(tab.locator('.file-row', { hasText: FILES[0] })).toContainText('Not used');
+    await expect(tab.locator('.upload.done', { hasText: `${FILES[0]} added as your font Michroma (lcards_user_michroma)` })).toBeVisible({ timeout: 15_000 });
+    await expect.poll(async () => (await record()).lcards_user_michroma, { timeout: 15_000 }).toMatchObject({
+        name: 'Michroma', faces: [{ file: FILES[0], weight: 400, style: 'normal' }],
+    });
+    const card = tab.locator('lcards-form-section[data-key="lcards_user_michroma"]');
+    await expect(card).toBeVisible();
+    await expect(tab.locator('.file-row', { hasText: FILES[0] })).toContainText('Font: Michroma');
+    // the pickers' list knows it
+    await expect.poll(() => page.evaluate(() => window.lcards.core.assetManager.listFonts().find((f) => f.key === 'lcards_user_michroma')?.displayName), { timeout: 15_000 }).toBe('Michroma');
+
+    // Use as: Swiss 911 (the user's own copy of a bring-your-own font)
+    await card.evaluate((el) => { /** @type {any} */ (el).expanded = true; });
+    await card.evaluate((el) => {
+        const sel = [...el.querySelectorAll('ha-selector')].find((s) => /** @type {any} */ (s).label === 'Use as');
+        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'lcards_swiss_911' } }));
+    });
+    await expect.poll(async () => {
+        const r = await record();
+        return { swiss: r.lcards_swiss_911?.faces, mine: r.lcards_user_michroma };
+    }, { timeout: 15_000 }).toEqual({ swiss: [{ file: FILES[0], weight: 400, style: 'normal' }], mine: undefined });
+    await expect(tab.locator('lcards-form-section[data-key="lcards_swiss_911"]')).toBeVisible();
+    await expect(tab.locator('.check-row', { hasText: 'Swiss 911' })).toContainText('Set');
 
     // Add Tungsten: Medium and Bold, HA-LCARS's weights, its other name and size
     const tungstenChooser = page.waitForEvent('filechooser');
@@ -69,28 +89,11 @@ test('fonts tab: add a file, Add Tungsten, Add a font; the page uses them', asyn
         faces: [{ file: FILES[1], weight: 400, style: 'normal' }, { file: FILES[2], weight: 700, style: 'normal' }],
         metrics: { size_adjust: 120, ascent: 96, descent: 12.5 },
     });
+    // the Tungsten files did not also become fonts of their own
+    expect(Object.keys(await record()).filter((k) => k.startsWith('lcards_user_'))).toEqual([]);
     await expect(tab.locator('.status-row', { hasText: 'Tungsten (yours)' })).toBeVisible({ timeout: 15_000 });
     // the page (any page) now has a family named Tungsten
     await expect.poll(() => page.evaluate(async () => { await document.fonts.load('20px Tungsten'); return document.fonts.check('20px Tungsten'); }), { timeout: 15_000 }).toBe(true);
-
-    // Add a font: from the unused file, under a key made from the name
-    await tab.locator('ha-button', { hasText: 'Add a font' }).click();
-    const dialog = page.locator('ha-dialog', { hasText: 'Add a font' });
-    await expect(dialog).toBeAttached();
-    await expect(dialog.locator('ha-input')).toBeAttached();
-    // ha-dialog draws in the top layer: set the field and press its Add button directly
-    await dialog.evaluate((d) => {
-        /** @type {any} */ (d.querySelector('ha-input')).value = 'LCARdS Okuda';
-        /** @type {HTMLElement} */ ([...d.querySelectorAll('ha-button')].find((b) => b.textContent.trim() === 'Add')).click();
-    });
-    await expect.poll(async () => (await record()).lcards_user_lcards_okuda, { timeout: 15_000 }).toMatchObject({
-        name: 'LCARdS Okuda', faces: [{ file: FILES[0], weight: 400, style: 'normal' }],
-    });
-    const mine = tab.locator('lcards-form-section[data-key="lcards_user_lcards_okuda"]');
-    await expect(mine).toBeVisible();
-    await expect(tab.locator('.file-row', { hasText: FILES[0] })).toContainText('LCARdS Okuda');
-    // the pickers' list knows it
-    await expect.poll(() => page.evaluate(() => window.lcards.core.assetManager.listFonts().find((f) => f.key === 'lcards_user_lcards_okuda')?.displayName), { timeout: 15_000 }).toBe('LCARdS Okuda');
 });
 
 /**
