@@ -150,10 +150,11 @@ test('font picker: order, BYOF labels, installed copies and the note', async ({ 
     expect(labels.slice(0, installed).some((l) => /BYOF/.test(l))).toBe(false);
     expect(st.antonio.options.find((o) => o.value === 'lcards_michroma').label).toBe('Michroma');
     expect(st.antonio.note).toBeNull();
-    expect(st.handel.note).toContain('/config/www/lcards/fonts/lcards_handel_gothic.otf');
+    expect(st.handel.note).toContain('Add your file in LCARdS Config > Fonts');
+    expect(st.handel.note).toContain('lcards_handel_gothic.otf');
     expect(st.handel.note).toContain('Antonio is used');
     expect(st.handel.link).toMatch(/\/configuration\/fonts\.html#bring-your-own-fonts$/);
-    expect(st.swiss.note).toContain('your own copy in /config/www/lcards/fonts/ is used');
+    expect(st.swiss.note).toContain('your own file in /config/www/lcards/fonts/ is used');
 
     expect(st.items.filter((i) => i.startsWith('# '))).toEqual(['# Default', '# Standard', '# Alien scripts', '# Bring your own: installed', '# Bring your own: not installed']);
     expect(st.items[0]).toBe('# Default');
@@ -241,4 +242,59 @@ test('the user fonts stylesheet: a BYOF key draws the user file at its size; fon
         return Math.round((m.byof / m.michroma) * 100);
     }, { timeout: 10_000 }).toBe(150);
     await expectNoErrors(page);
+});
+
+/**
+ * My fonts in the picker (font manager step 5): the user's own fonts from the fonts
+ * record get their section, a font whose file is gone says so, an admin gets a link
+ * to the Fonts tab, and a change in the Fonts tab (lcards-fonts-changed) reaches an
+ * open picker without a reload.
+ */
+test('font picker: My fonts, a missing file, the Manage fonts link, live changes', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const st = await page.evaluate(async () => {
+        await customElements.get('lcards-button').getConfigElement();
+        await customElements.whenDefined('lcards-font-selector');
+        if (!customElements.get('ha-generic-picker')) customElements.define('ha-generic-picker', class extends HTMLElement {});
+        const am = window.lcards.core.assetManager;
+        am.linkFontSheets({ userSheet: true });
+        const record = (fonts) => ({ record: { version: 1, revision: 1, fonts }, files: { 'Okuda.otf': { size: 1, mtime: 1 } } });
+        await am.loadUserFontSettings({ callWS: async () => record({
+            lcards_user_okuda: { name: 'Okuda', aliases: [], faces: [{ file: 'Okuda.otf', weight: 400, style: 'normal' }] },
+            lcards_user_lost: { name: 'Lost Font', aliases: [], faces: [{ file: 'Gone.otf', weight: 400, style: 'normal' }] },
+        }) });
+        const hass = { user: { is_admin: true }, callWS: async () => record({}) };
+        const el = /** @type {any} */ (document.createElement('lcards-font-selector'));
+        el.hass = hass;
+        el.value = 'lcards_user_lost';
+        document.body.appendChild(el);
+        await el.updateComplete;
+        await new Promise((r) => setTimeout(r, 50));
+        await el.updateComplete;
+        const items = () => el.renderRoot.querySelector('ha-generic-picker').getItems()
+            .map((i) => (typeof i === 'string' ? `# ${i}` : `${i.primary}${i.secondary ? ` / ${i.secondary}` : ''}`));
+        const first = items();
+        const note = el.renderRoot.querySelector('.byof-note')?.textContent.replace(/\s+/g, ' ').trim();
+        const link = el.renderRoot.querySelector('a[href*="lcards-config"]')?.getAttribute('href');
+        const custom = el._isCustomMode;
+        // the Fonts tab adds a font: the open picker follows
+        await am.reloadUserFonts({ callWS: async () => record({
+            lcards_user_okuda: { name: 'Okuda', aliases: [], faces: [{ file: 'Okuda.otf', weight: 400, style: 'normal' }] },
+            lcards_user_new: { name: 'Brand New', aliases: [], faces: [{ file: 'Okuda.otf', weight: 700, style: 'normal' }] },
+        }) }, 2);
+        await new Promise((r) => setTimeout(r, 50));
+        await el.updateComplete;
+        const after = items();
+        el.remove();
+        return { first, note, link, custom, after };
+    });
+    const my = st.first.indexOf('# My fonts');
+    expect(my).toBeGreaterThan(st.first.indexOf('# Alien scripts'));
+    expect(my).toBeLessThan(st.first.indexOf('# Bring your own: not installed'));
+    expect(st.first.slice(my + 1, my + 3)).toEqual(['Lost Font / File missing', 'Okuda']);
+    expect(st.note).toContain('Its file is missing, so Antonio is used');
+    expect(st.link).toBe('/lcards-config?tab=fonts');
+    expect(st.custom).toBe(false);
+    expect(st.after).toContain('Brand New');
+    expect(st.after).not.toContain('Lost Font / File missing');
 });
