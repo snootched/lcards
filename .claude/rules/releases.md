@@ -5,7 +5,7 @@ paths:
 
 # Release notes
 
-Each release has one page on the docs site, `doc/releases/<tag>.md`. That page is the source of truth: the `Release` workflow exports it as the GitHub release body (`node scripts/release-notes.mjs export <version>`), and GitHub appends its own commit list underneath. Never write notes on GitHub by hand; edit the page.
+Each release has one page on the docs site, `doc/releases/<tag>.md`. That page is the source of truth: the `Release` workflow exports it as the GitHub release body (`node scripts/release-notes.mjs export <version>`), with no GitHub-generated commit list (turned off 2026-12-04: GitHub picked the wrong previous tag). Never write notes on GitHub by hand; edit the page.
 
 ## Lifecycle
 
