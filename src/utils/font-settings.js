@@ -29,7 +29,7 @@ export const METRICS = Object.freeze({
 });
 
 /** @typedef {{file: string, weight: number, style: 'normal'|'italic'}} FontFaceEntry */
-/** @typedef {{name?: string, aliases: string[], faces: FontFaceEntry[], metrics?: Record<string, number>}} FontEntry */
+/** @typedef {{name?: string, aliases: string[], faces: FontFaceEntry[], metrics?: Record<string, number>, stands_in_for?: string[]}} FontEntry */
 /** @typedef {{displayName?: string, status?: string}} ManifestFont */
 
 /**
@@ -99,6 +99,8 @@ export function checkFonts(fonts, manifest) {
     const reserved = reservedFamilyNames(manifest);
     /** @type {Map<string, string>} */
     const seen = new Map();
+    /** @type {Map<string, string>} bring-your-own key -> the user font standing in for it */
+    const standing = new Map();
     /** @type {Record<string, FontEntry>} */
     const out = {};
     for (const [key, entry] of Object.entries(fonts)) {
@@ -147,7 +149,23 @@ export function checkFonts(fonts, manifest) {
             cleanMetrics[m] = number(value, lo, hi, `${key}: ${m}`);
         }
         if (Object.keys(cleanMetrics).length) clean.metrics = cleanMetrics;
+        if (key.startsWith(USER_KEY_PREFIX)) {
+            const stands = entry.stands_in_for ?? [];
+            if (!Array.isArray(stands)) throw new Error(`${key}: stands_in_for must be a list of bring-your-own font keys`);
+            /** @type {string[]} */
+            const cleanStands = [];
+            for (const target of stands) {
+                if (!byof.has(target)) throw new Error(`${key}: ${target} is not a bring-your-own font`);
+                if (standing.has(target)) throw new Error(`${key}: ${target} already uses ${standing.get(target)}`);
+                standing.set(target, key);
+                cleanStands.push(target);
+            }
+            if (cleanStands.length) clean.stands_in_for = cleanStands;
+        }
         out[key] = clean;
+    }
+    for (const [target, user] of standing) {
+        if (out[target]?.faces?.length) throw new Error(`${user}: ${target} has files of its own; remove them first`);
     }
     return out;
 }
@@ -167,3 +185,21 @@ export function filesUsed(record) {
     }
     return used;
 }
+
+/** Free slots for another file of a font, in the order people add them. */
+const SLOTS = [[400, 'normal'], [700, 'normal'], [400, 'italic'], [700, 'italic'], [300, 'normal'], [500, 'normal'],
+    [600, 'normal'], [800, 'normal'], [900, 'normal'], [100, 'normal'], [200, 'normal']];
+
+/**
+ * Add a file to a font without replacing one: in its own weight and style when that
+ * is free, else the next free slot (the user can change it in the row).
+ * @param {{file: string, weight: number, style: 'normal'|'italic'}[]} faces
+ * @param {{file: string, weight: number, style: 'normal'|'italic'}} face
+ */
+export function placeFace(faces, face) {
+    const taken = new Set(faces.map((f) => `${f.weight} ${f.style}`));
+    if (!taken.has(`${face.weight} ${face.style}`)) return [...faces, face];
+    const slot = SLOTS.find(([w, st]) => !taken.has(`${w} ${st}`));
+    return slot ? [...faces, { ...face, weight: /** @type {number} */ (slot[0]), style: /** @type {'normal'|'italic'} */ (slot[1]) }] : faces;
+}
+

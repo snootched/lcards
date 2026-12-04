@@ -1020,7 +1020,11 @@ export class AssetManager extends BaseService {
   fontStatus(key) {
     const settings = this._fontSettings;
     if (!settings) return { assigned: false, installed: false, missingFiles: 0 };
-    const entry = settings.record.fonts?.[key];
+    const fonts = settings.record.fonts ?? {};
+    let entry = fonts[key];
+    // a bring-your-own key one of the user's fonts stands in for draws with that font's files
+    const standIn = !entry?.faces?.length && Object.values(fonts).find((/** @type {any} */ e) => (e.stands_in_for ?? []).includes(key));
+    if (standIn) entry = standIn;
     const faces = entry?.faces ?? [];
     const present = faces.filter((/** @type {any} */ f) => settings.files[f.file]).length;
     const ownFile = ['woff2', 'otf', 'ttf'].some((ext) => settings.files[`${key}.${ext}`]);

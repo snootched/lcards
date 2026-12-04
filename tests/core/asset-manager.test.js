@@ -138,7 +138,7 @@ const RECORD = {
     record: {
         version: 1, revision: 3, fonts: {
             lcards_swiss_911: { aliases: [], faces: [{ file: 'Swiss911.ttf', weight: 400, style: 'normal' }] },
-            lcards_user_okuda: { name: 'Okuda', aliases: ['Okuda'], faces: [{ file: 'Okuda.otf', weight: 400, style: 'normal' }, { file: 'Okuda-Bold.otf', weight: 700, style: 'normal' }] },
+            lcards_user_okuda: { name: 'Okuda', aliases: ['Okuda'], faces: [{ file: 'Okuda.otf', weight: 400, style: 'normal' }, { file: 'Okuda-Bold.otf', weight: 700, style: 'normal' }], stands_in_for: ['lcards_changeling'] },
         },
     },
     files: { 'Swiss911.ttf': { size: 1, mtime: 1 }, 'Okuda.otf': { size: 1, mtime: 1 }, 'lcards_jeffries.otf': { size: 1, mtime: 1 } },
@@ -189,6 +189,7 @@ test('the fonts record: user fonts join the registry; BYOF installed and missing
     );
     assert.equal(fonts.lcards_swiss_911.installed, true);
     assert.equal(fonts.lcards_jeffries.installed, true, 'a file named after the key still counts');
+    assert.equal(fonts.lcards_changeling?.installed ?? am.fontStatus('lcards_changeling').installed, true, 'a user font standing in counts');
     assert.deepEqual([...(await am.listInstalledUserFonts(hass))].sort(), ['lcards_jeffries', 'lcards_swiss_911']);
     // a user font asks for nothing: the user fonts stylesheet declares it
     await am.loadFont('lcards_user_okuda, lcards_user_unknown');

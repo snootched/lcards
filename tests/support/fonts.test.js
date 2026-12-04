@@ -12,7 +12,7 @@ import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { checkFonts, safeFileName, slugKey, filesUsed } from '../../src/utils/font-settings.js';
+import { checkFonts, safeFileName, slugKey, filesUsed, placeFace } from '../../src/utils/font-settings.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const MODULE = join(ROOT, 'custom_components/lcards/fonts.py');
@@ -117,6 +117,11 @@ const RECORD_CASES = [
     { lcards_swiss_911: { metrics: { size_adjust: 300 } } },
     { lcards_swiss_911: { metrics: { zoom: 1 } } },
     { lcards_swiss_911: { metrics: { ascent: '96' } } },
+    { lcards_user_mono: { name: 'Mono', faces: [{ file: 'm.ttf' }], stands_in_for: ['lcards_changeling', 'lcards_swiss_911'] } },
+    { lcards_user_mono: { name: 'Mono', stands_in_for: ['lcards_michroma'] } },
+    { lcards_user_a: { name: 'A', stands_in_for: ['lcards_galaxy'] }, lcards_user_b: { name: 'B', stands_in_for: ['lcards_galaxy'] } },
+    { lcards_galaxy: { faces: [{ file: 'g.ttf' }] }, lcards_user_a: { name: 'A', stands_in_for: ['lcards_galaxy'] } },
+    { lcards_user_mono: { name: 'Mono', stands_in_for: 'lcards_galaxy' } },
 ];
 
 test('the record rules: Python and JS give the same result for every case', { skip }, () => {
@@ -145,13 +150,19 @@ test('the record rules: Python and JS give the same result for every case', { sk
         metrics: { size_adjust: 120, ascent: 96, descent: 12.5 },
     });
     assert.equal(py[1].fonts.lcards_user_okuda.name, 'Okuda');
-    const errors = py.slice(2).map((r) => r.error);
-    assert.ok(errors.every(Boolean), JSON.stringify(py.slice(2)));
+    const errors = py.slice(2, 19).map((r) => r.error);
+    assert.ok(errors.every(Boolean), JSON.stringify(py.slice(2, 19)));
     assert.match(errors[4], /a font LCARdS includes/);
     assert.match(errors[5], /a font LCARdS includes/);
     assert.match(errors[6], /CSS keyword/);
     assert.match(errors[9], /already used by lcards_swiss_911/);
     assert.match(errors[11], /two files for weight 400 normal/);
+    // stands_in_for (a user font drawing bring-your-own fonts too)
+    assert.deepEqual(py[19].fonts.lcards_user_mono.stands_in_for, ['lcards_changeling', 'lcards_swiss_911']);
+    assert.match(py[20].error, /lcards_michroma is not a bring-your-own font/);
+    assert.match(py[21].error, /lcards_galaxy already uses lcards_user_a/);
+    assert.match(py[22].error, /lcards_galaxy has files of its own/);
+    assert.match(py[23].error, /must be a list/);
 });
 
 test('a stored record of another version, or one broken by hand, reads as empty', { skip }, () => {
@@ -237,4 +248,33 @@ test('the BYOF keys the backend accepts are the bring-your-own fonts in fonts.js
     const [keys] = run('sorted(m.byof_keys(a))', [MANIFEST]);
     assert.deepEqual(keys, Object.entries(MANIFEST).filter(([, f]) => f.status === 'byof').map(([k]) => k).sort());
     assert.equal(keys.length, 21);
+});
+
+test('adding a file to a font never replaces one: its own weight and style if free, else the next free slot', () => {
+    const regular = { file: 'Mono-Regular.ttf', weight: 400, style: 'normal' };
+    const other = { file: 'Other.ttf', weight: 400, style: 'normal' };
+    assert.deepEqual(placeFace([], regular), [regular]);
+    // the 2026-12-03 bug: a second Regular-weight file replaced the first
+    assert.deepEqual(placeFace([regular], other), [regular, { ...other, weight: 700 }]);
+    const bold = { file: 'Mono-Bold.ttf', weight: 700, style: 'normal' };
+    assert.deepEqual(placeFace([regular], bold), [regular, bold]);
+    assert.deepEqual(placeFace([regular, bold], other).at(-1), { ...other, weight: 400, style: 'italic' });
+    const full = [400, 700, 300, 500, 600, 800, 900, 100, 200].flatMap((w) => [{ file: `${w}.ttf`, weight: w, style: 'normal' }])
+        .concat([{ file: 'i4.ttf', weight: 400, style: 'italic' }, { file: 'i7.ttf', weight: 700, style: 'italic' }]);
+    assert.equal(placeFace(full, other).length, full.length, 'no free slot: nothing added');
+});
+
+test('the stylesheet: a user font standing in for bring-your-own fonts draws them with its files and size', { skip }, () => {
+    const record = { version: 1, revision: 2, fonts: {
+        lcards_user_mono: { name: 'Mono', aliases: [], faces: [{ file: 'Mono-R.ttf', weight: 400, style: 'normal' }, { file: 'Mono-B.ttf', weight: 700, style: 'normal' }], metrics: { size_adjust: 110 }, stands_in_for: ['lcards_changeling', 'lcards_galaxy'] },
+    } };
+    const files = { 'Mono-R.ttf': { size: 1, mtime: 1 }, 'Mono-B.ttf': { size: 1, mtime: 1 } };
+    const [css] = run('m.fonts_css(a[0], a[1], "/u", "/a.woff2", set(a[2]))', [[record, files, ['lcards_changeling', 'lcards_galaxy', 'lcards_swiss_911']]]);
+    const blocks = css.split('@font-face').slice(1);
+    const of = (key) => blocks.filter((b) => b.includes(`font-family: '${key}'`));
+    for (const key of ['lcards_user_mono', 'lcards_changeling', 'lcards_galaxy']) {
+        assert.equal(of(key).length, 2, key);
+        assert.match(of(key)[1], /Mono-B\.ttf.*\n.*font-weight: 700;[\s\S]*size-adjust: 110%;/, key);
+    }
+    assert.match(of('lcards_swiss_911')[0], /\/a\.woff2/, 'not stood in for: Antonio');
 });

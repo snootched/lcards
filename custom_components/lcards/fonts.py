@@ -343,6 +343,7 @@ def clean_record(fonts: Any, manifest: dict[str, Any], revision: int = 0) -> dic
     byof = byof_keys(manifest)
     reserved = reserved_family_names(manifest)
     seen_aliases: dict[str, str] = {}
+    standing: dict[str, str] = {}  # bring-your-own key -> the user font that stands in for it
     out: dict[str, Any] = {}
     for key, entry in fonts.items():
         if not isinstance(key, str) or not (key in byof or USER_KEY_RE.fullmatch(key)):
@@ -405,7 +406,24 @@ def clean_record(fonts: Any, manifest: dict[str, Any], revision: int = 0) -> dic
             clean_metrics[mkey] = _number(value, lo, hi, f"{key}: {mkey}")
         if clean_metrics:
             clean["metrics"] = clean_metrics
+        if key.startswith(USER_KEY_PREFIX):
+            stands = entry.get("stands_in_for") or []
+            if not isinstance(stands, list):
+                raise RecordError(f"{key}: stands_in_for must be a list of bring-your-own font keys")
+            clean_stands = []
+            for target in stands:
+                if target not in byof:
+                    raise RecordError(f"{key}: {target} is not a bring-your-own font")
+                if target in standing:
+                    raise RecordError(f"{key}: {target} already uses {standing[target]}")
+                standing[target] = key
+                clean_stands.append(target)
+            if clean_stands:
+                clean["stands_in_for"] = clean_stands
         out[key] = clean
+    for target, user in standing.items():
+        if out.get(target, {}).get("faces"):
+            raise RecordError(f"{user}: {target} has files of its own; remove them first")
     return {"version": RECORD_VERSION, "revision": revision, "fonts": out}
 
 
@@ -481,8 +499,12 @@ def fonts_css(
     ]
     fonts = record.get("fonts", {})
     antonio = [(antonio_url, "woff2")]
+    stand_in = {t: k for k, e in fonts.items() for t in e.get("stands_in_for", [])}
     for key in sorted(set(fonts) | set(byof)):
         entry = fonts.get(key, {})
+        if key in stand_in and not entry.get("faces"):
+            # one of the user's fonts stands in: its files, size and spacing under this key
+            entry = {**fonts[stand_in[key]], "aliases": entry.get("aliases", [])}
         extra = [f"    {METRICS[m][0]}: {v:g}%;" for m, v in sorted(entry.get("metrics", {}).items())]
         faces = [f for f in entry.get("faces", []) if f["file"] in files]
         if faces:
