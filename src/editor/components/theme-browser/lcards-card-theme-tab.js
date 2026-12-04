@@ -21,7 +21,8 @@ import { renderLauncher, launcherStyles } from '../shared/launcher.js';
 import { isCssColor } from '../../../core/themes/color-syntax.js';
 
 /** The LCARdS config panel (custom_components/lcards/__init__.py frontend_url_path). */
-export const CONFIG_PANEL_PATH = '/lcards-config';
+export { CONFIG_PANEL_PATH } from '../../../utils/panel-links.js';
+import { CONFIG_PANEL_PATH } from '../../../utils/panel-links.js';
 
 const looksLikeColour = isCssColor;
 

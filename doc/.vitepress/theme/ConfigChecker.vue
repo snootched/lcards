@@ -49,7 +49,7 @@
             </div>
             <ul class="cc-issues">
               <li v-for="(issue, i) in card.issues" :key="i" class="cc-issue">
-                <span class="cc-badge" :class="issue.severity === 'error' ? 'cc-error' : 'cc-warning'">{{ issue.severity }}</span>
+                <span class="cc-badge" :class="issue.severity === 'error' ? 'cc-error' : issue.severity === 'info' ? 'cc-info' : 'cc-warning'">{{ issue.severity }}</span>
                 <span class="cc-where"><code>{{ issue.path }}</code><span v-if="issue.line" class="cc-dim"> line {{ issue.line }}</span></span>
                 <span class="cc-msg">{{ issue.message }}</span>
                 <a v-if="issue.docs" :href="withBase(issue.docs)" class="cc-docs">docs</a>
@@ -185,6 +185,7 @@ onMounted(async () => {
 }
 .cc-error { background: var(--vp-c-red-soft); color: var(--vp-c-red-1); }
 .cc-warning { background: var(--vp-c-yellow-soft); color: var(--vp-c-yellow-1); }
+.cc-info { background: var(--vp-c-default-soft); color: var(--vp-c-text-2); }
 .cc-dim { color: var(--vp-c-text-3); font-size: 13px; }
 .cc-docs { margin-left: auto; font-size: 13px; }
 .cc-note { font-size: 14px; color: var(--vp-c-text-2); }

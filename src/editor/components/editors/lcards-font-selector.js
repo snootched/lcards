@@ -2,8 +2,10 @@
  * @fileoverview LCARdS Font Selector Component
  *
  * Specialized selector for font-family properties with:
- * - Categorized dropdown (Core, Standard, Alien), then the bring-your-own (BYOF)
- *   fonts LCARdS doesn't ship, labelled "(BYOF)", with a note when one is picked
+ * - Categorized dropdown (Core, Standard, Alien), the user's own fonts (My fonts),
+ *   then the bring-your-own (BYOF) fonts LCARdS doesn't ship, labelled "(BYOF)",
+ *   with a note when one is picked and, for admins, a link to LCARdS Config > Fonts
+ * - Follows font changes made in the Fonts tab (lcards-fonts-changed) without a reload
  * - Custom external font support
  * - Auto-loading of selected fonts via AssetManager
  * - Preview text (optional)
@@ -23,6 +25,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { searchableSelectStyles } from '../shared/searchable-select-styles.js';
 import { docsUrl, DOCS } from '../../../utils/docs-url.js';
 import { fontOptions } from '../../../utils/font-options.js';
+import { configPanelTab } from '../../../utils/panel-links.js';
 
 export class LCARdSFontSelector extends LitElement {
 
@@ -53,6 +56,30 @@ export class LCARdSFontSelector extends LitElement {
         this._displayValue = '';
         /** @type {Set<string>} BYOF keys with a copy in /config/www/lcards/fonts/ */
         this._installed = new Set();
+        this._onFontsChanged = () => this._refreshFonts();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        window.removeEventListener('lcards-fonts-changed', this._onFontsChanged);
+    }
+
+    /**
+     * The font list and which bring-your-own fonts have a file (the fonts record, or
+     * the media source without the font manager).
+     * @private
+     */
+    _refreshFonts() {
+        const assets = window.lcards?.core?.assetManager;
+        if (!assets) return;
+        this._fontOptions = fontOptions(assets.listFonts(), this._installed);
+        this.requestUpdate();
+        assets.listInstalledUserFonts(this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass).then((/** @type {Set<string>} */ installed) => {
+            this._installed = installed;
+            this._fontOptions = fontOptions(assets.listFonts(), installed);
+            if (this._isCustomMode && this._isKnownFont(this._displayValue)) this._isCustomMode = false;
+            this.requestUpdate();
+        });
     }
 
     static get styles() {
@@ -129,14 +156,11 @@ export class LCARdSFontSelector extends LitElement {
             return;
         }
 
-        // Options: Core, the shipped fonts A to Z, then bring-your-own fonts the
-        // user has a copy of, then the ones they don't (utils/font-options.js)
-        this._fontOptions = fontOptions(core.assetManager.listFonts(), this._installed);
-        core.assetManager.listInstalledUserFonts(this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass).then((installed) => {
-            if (!installed.size && !this._installed.size) return;
-            this._installed = installed;
-            this._fontOptions = fontOptions(core.assetManager.listFonts(), installed);
-        });
+        // Options: Core, the shipped fonts A to Z, the user's own fonts, then
+        // bring-your-own fonts the user has a copy of, then the ones they don't
+        // (utils/font-options.js); again whenever the Fonts tab changes something
+        window.addEventListener('lcards-fonts-changed', this._onFontsChanged);
+        this._refreshFonts();
 
         // Migrate legacy font name if needed
         const migratedValue = this._migrateFontName(this.value);
@@ -186,6 +210,8 @@ export class LCARdSFontSelector extends LitElement {
 
                 ${this.helper ? html`<div class="helper-text">${this.helper}</div>` : ''}
                 ${this._renderByofNote()}
+                ${this._renderUserNote()}
+                ${this._isAdmin() ? html`<div class="helper-text"><a href=${configPanelTab('fonts')} target="_blank" rel="noopener">Manage fonts</a> in LCARdS Config: add your own font files.</div>` : ''}
                 ${this.showPreview ? this._renderPreview() : ''}
             </div>
         `;
@@ -240,7 +266,7 @@ export class LCARdSFontSelector extends LitElement {
     /**
      * The generic picker's items: a header string before each section, then its fonts.
      * Kept per options array, so the picker gets the same function while nothing changed.
-     * @param {Array<{value: string, label: string, name: string, section: string, alien: boolean}>} options
+     * @param {Array<{value: string, label: string, name: string, section: string, alien: boolean, missing?: boolean}>} options
      * @private
      */
     _pickerItems(options) {
@@ -256,7 +282,7 @@ export class LCARdSFontSelector extends LitElement {
             items.push({
                 id: o.value,
                 primary: o.name,
-                secondary: byof && o.alien ? 'Alien script' : undefined,
+                secondary: o.missing ? 'File missing' : byof && o.alien ? 'Alien script' : undefined,
                 sorting_label: o.name
             });
         }
@@ -304,19 +330,35 @@ export class LCARdSFontSelector extends LitElement {
         if (this._installed.has(font.key)) {
             return html`
                 <div class="helper-text byof-note">
-                    Not included with LCARdS; your own copy in <code>/config/www/lcards/fonts/</code> is used.
+                    Not included with LCARdS; your own file in <code>/config/www/lcards/fonts/</code> is used.
                     <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
                 </div>
             `;
         }
         return html`
             <div class="helper-text byof-note">
-                Not included with LCARdS for licensing reasons. Put your own copy in
-                <code>/config/www/lcards/fonts/${font.key}.otf</code> (or .ttf, .woff2), then
-                refresh the browser; until then ${fallback} is used.
+                Not included with LCARdS for licensing reasons. Add your file in LCARdS Config &gt; Fonts
+                (or put a copy named <code>${font.key}.otf</code>, .ttf or .woff2 in
+                <code>/config/www/lcards/fonts/</code>); until then ${fallback} is used.
                 <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
             </div>
         `;
+    }
+
+    /**
+     * The note under a user font (My fonts) whose file is missing.
+     * @private
+     */
+    _renderUserNote() {
+        const font = this._fontInfo(this._displayValue);
+        if (!font?.user || font.installed !== false) return '';
+        return html`<div class="helper-text byof-note">Its file is missing, so Antonio is used. Choose a file for it in LCARdS Config &gt; Fonts.</div>`;
+    }
+
+    /** True when the Home Assistant user is an administrator (the Fonts tab changes fonts). @private */
+    _isAdmin() {
+        const hass = this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass;
+        return hass?.user?.is_admin === true;
     }
 
     /**
@@ -406,6 +448,8 @@ export class LCARdSFontSelector extends LitElement {
         const core = window.lcards?.core;
         if (!core?.assetManager) return false;
 
+        // A user font is known before the fonts record has arrived (it registers then)
+        if (typeof fontValue === 'string' && /^lcards_user_[a-z0-9_]+$/.test(fontValue)) return true;
         const fonts = core.assetManager.listFonts();
         return fonts.some(f => f.key === fontValue || f.legacyName === fontValue);
     }

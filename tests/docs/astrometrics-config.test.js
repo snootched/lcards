@@ -79,7 +79,7 @@ test('reference checks: placement forms, ids that must exist, object: of the rig
 
 test('E3a: text fields, entity bindings and label styles are checked', () => {
     const out = issues({
-        labels: { default: { font_family: 'lcards_title' }, styles: { alert: { font_size: 16, priority: 90 } } },
+        labels: { default: { font_family: 'lcards_michroma' }, styles: { alert: { font_size: 16, priority: 90 } } },
         points: [
             { id: 'ok', entity: 'device_tracker.a', latlon: { entity: 'person.b' }, object: 'globe', style: 'alert', text: { label: { content: '{entity.state}', color: { default: 'red', not_home: 'blue', selected: 'yellow' } }, sub: { content: 'x', position: 'bottom-right', letter_spacing: '0.1em', background: { default: 'black' } } } },
             { id: 'own', entity: 'device_tracker.a', xyz: { attributes: ['x', 'y', 'z'] } },

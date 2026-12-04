@@ -568,3 +568,28 @@ test("an MSD rule's non-style keys for its own line or shape are a warning (only
     assert.ok(m.includes('warning rules[0].apply.overlays.l1: a rule changes only style on an MSD line; attach_to is ignored'), m.join('\n'));
     assert.ok(!m.some((x) => x.includes('overlays.c1')), 'a control passes its patch to the card inside it');
 });
+
+// Fonts (font manager step 5): font_family names are checked against the fonts LCARdS
+// ships, the bring-your-own keys (an info note) and the user font key form.
+test('font_family: included fonts pass, a BYOF key is a note, a user key passes, an unknown lcards_ name is a warning with a suggestion', () => {
+    assert.ok(registries.fonts.included.includes('lcards_michroma') && registries.fonts.included.includes('Antonio'));
+    assert.equal(registries.fonts.byof.length, 21);
+    const issues = (font) => checker.validateConfig({
+        type: 'custom:lcards-button',
+        text: { name: { content: 'X', font_family: font } },
+    }).filter((i) => /font/.test(i.message));
+    assert.deepEqual(issues('lcards_michroma'), []);
+    assert.deepEqual(issues('Antonio, sans-serif'), []);
+    assert.deepEqual(issues("'My Theme Font', serif"), []);
+    assert.deepEqual(issues('lcards_user_okuda'), []);
+    assert.deepEqual(issues('cb-lcars_borg'), [], 'a legacy CB-LCARS name maps to its key');
+    const byof = issues('lcards_swiss_911, Antonio');
+    assert.equal(byof.length, 1);
+    assert.equal(byof[0].severity, 'info');
+    assert.match(byof[0].message, /bring-your-own font.*LCARdS Config > Fonts/);
+    const typo = issues('lcards_michroms');
+    assert.equal(typo[0].severity, 'warning');
+    assert.match(typo[0].message, /unknown LCARdS font "lcards_michroms".*did you mean "lcards_michroma"/);
+    assert.equal(issues('lcards_user_Bad-Key')[0].severity, 'warning');
+    assert.deepEqual(issues('[[[ return "lcards_whatever" ]]]'), [], 'templates are not checked');
+});

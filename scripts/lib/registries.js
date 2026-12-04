@@ -20,6 +20,9 @@ import { flattenKeys, THEME_PATH_ALLOWED_PREFIXES } from './theme-token-rules.js
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 // The HA-LCARS snapshot (scripts/sync-ha-lcars.js), committed so this stays offline.
 const haLcars = JSON.parse(readFileSync(new URL('../data/ha-lcars/snapshot.json', import.meta.url), 'utf8'));
+// Every built-in font key and its licence record (shipped or bring your own).
+const fontRecord = JSON.parse(readFileSync(new URL('../../src/assets/fonts/fonts.json', import.meta.url), 'utf8')).fonts;
+const fontPack = JSON.parse(readFileSync(new URL('../../src/core/packs/core_fonts.json', import.meta.url), 'utf8')).fonts;
 
 /** @returns {Promise<object>} registries, every list sorted */
 export async function buildRegistries() {
@@ -82,6 +85,15 @@ export async function buildRegistries() {
     sound_assets: sorted(audioPacks.flatMap(p => Object.keys(p.audio_assets))),
     msd_backgrounds: sorted(Object.keys(BUILTIN_MSD_SVG_PACK.svg_assets).map(k => `builtin:${k}`)),
     text_positions: [...BUILTIN_OPTIONS.positionEnum],
+    // font_family keys: the fonts LCARdS ships, the bring-your-own keys (not shipped:
+    // the user adds the file in LCARdS Config > Fonts), their legacy CB-LCARS names,
+    // and the form of a user font key (made in the Fonts tab).
+    fonts: {
+      included: sorted(Object.keys(fontRecord).filter(k => fontRecord[k].status === 'shipped')),
+      byof: sorted(Object.keys(fontRecord).filter(k => fontRecord[k].status === 'byof')),
+      legacy: Object.fromEntries(Object.entries(fontPack).filter(([, f]) => f.legacyName).map(([k, f]) => [f.legacyName, k]).sort()),
+      user_key_pattern: '^lcards_user_[a-z0-9_]{1,40}$',
+    },
     theme_tokens: sorted(flattenKeys(lcardsDefaultTokens)),
     theme_token_open_prefixes: [...THEME_PATH_ALLOWED_PREFIXES],
     // CSS variables the HA-LCARS theme defines, without `--` (for `var(--lcars-...)`).

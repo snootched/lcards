@@ -61,3 +61,20 @@ test('each option has its picker section and a plain name', () => {
     for (const o of opts) if (seen.at(-1) !== o.section) seen.push(o.section);
     assert.deepEqual(seen, ['Default', 'Standard', 'Alien scripts', 'Bring your own: installed', 'Bring your own: not installed']);
 });
+
+test('My fonts (LCARdS Config > Fonts) come after the shipped fonts, before bring your own; a missing file is labelled', () => {
+    const mine = [
+        { key: 'lcards_user_okuda', displayName: 'Okuda', category: 'User', user: true, installed: true, missingFiles: 0 },
+        { key: 'lcards_user_lost', displayName: 'Lost Font', category: 'User', user: true, installed: false, missingFiles: 1 },
+    ];
+    const opts = fontOptions([...fonts, ...mine], new Set(['lcards_swiss_911']));
+    const seen = [];
+    for (const o of opts) if (seen.at(-1) !== o.section) seen.push(o.section);
+    assert.deepEqual(seen, ['Default', 'Standard', 'Alien scripts', 'My fonts', 'Bring your own: installed', 'Bring your own: not installed']);
+    const by = Object.fromEntries(opts.map((o) => [o.value, o]));
+    assert.deepEqual(opts.filter((o) => o.section === 'My fonts').map((o) => o.value), ['lcards_user_lost', 'lcards_user_okuda']);
+    assert.equal(by.lcards_user_okuda.label, 'Okuda');
+    assert.equal(by.lcards_user_lost.label, 'Lost Font (file missing)');
+    assert.equal(by.lcards_user_lost.missing, true);
+    assert.equal(by.lcards_user_lost.name, 'Lost Font');
+});

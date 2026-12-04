@@ -263,7 +263,8 @@ async function main() {
       // Docs teach only the current form with built-in names, so every issue counts.
       const cardNodes = collectLcardsNodes(parsed);
       totalSchemaChecked += cardNodes.filter(n => checker.tags.includes(n.tag)).length;
-      const issues = checker.validateConfig(parsed);
+      // info notes (a bring-your-own font key) are not mistakes
+      const issues = checker.validateConfig(parsed).filter((i) => i.severity !== 'info');
       for (const issue of issues) {
         const entry = { file: rel, line: b.line, msg: `Schema [${issue.tag}] ${issue.path}: ${issue.message}` };
         if (STRICT) errors.push(entry); else schemaWarnings.push(entry);
