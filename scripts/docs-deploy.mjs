@@ -23,15 +23,21 @@
  *   - release pictures: a GitHub release body links /releases/<version>/<picture> at
  *     the site root, also for a dev pre-release whose docs live under /dev/.
  *
+ * Retired and refreshed files (RETIRED_FILES, REFRESHED_FILES): the shared union never
+ * deletes or replaces, so files LCARdS stopped shipping would stay published and files
+ * changed in place would keep their old copy at the root. Every deploy deletes the
+ * retired ones from every channel (the root, dev/ and each v/<version>/, archives
+ * included), and copies the refreshed ones from the build over the root's.
+ *
  * /versions.json (read by the docs' VersionSwitcher/VersionBanner):
  *   { "latest": "<root version>", "dev": "<dev version>", "versions": [newest first] }
  *
  * Usage:
  *   node scripts/docs-deploy.mjs --site=<gh-pages checkout> --build=<vitepress dist> \
- *        --channel=latest|dev|archive --version=<package.json version> [--keep=8] [--force]
+ *        --channel=latest|dev|archive --version=<package.json version> [--keep=3] [--force]
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { compareVersions } from './release-lib.mjs';
@@ -52,7 +58,79 @@ export function sharedDirs(root) {
   }
   return dirs;
 }
-export const DEFAULT_KEEP = 8;
+/**
+ * Files no longer published, relative to a channel's root (2026-12: fonts whose
+ * licence LCARdS can't confirm, and the old file names of the two Pixel Sagas fonts).
+ * Keep the list: an older build (a stable root deployed from main before the release)
+ * would otherwise bring them back.
+ */
+export const RETIRED_FILES = [
+  'microgramma_d_extended_bold.otf', 'microgramma_regular.ttf', 'jeffries.ttf',
+  'swiss_911_compressed_regular.otf', 'square_721_extended_bold.otf',
+  'eurostile_regular.ttf', 'eurostile_oblique.otf',
+  'galaxy_regular.otf', 'millenium_extended_bold.otf', 'sonic_extra_bold.otf',
+  'crilleetee_regular.ttf', 'handel_gothic_d_regular.ttf',
+  'changeling_light_regular.ttf', 'context_ultra_condensed.ttf',
+  'stellar_regular.ttf', 'rain_tungsten_medium.ttf',
+  'federation_regular.ttf', 'klingontng_regular.ttf', 'romulan_regular.ttf', 'tholian_regular.ttf',
+  'fabrini_bold.ttf', 'tellarite-opad.ttf', 'trekarrowcaps-eyx9.ttf',
+].map(f => `lcards/fonts/${f}`);
+
+/**
+ * Shared files changed in place: the build's copy replaces the root's (2026-12: the
+ * bring-your-own font stylesheets, which now load the user's copy or Antonio, the two
+ * Pixel Sagas stylesheets, and Antonio's WOFF2/WOFF rebuilt with the official metrics).
+ */
+export const REFRESHED_FILES = [
+  'lcards_microgramma', 'lcards_microgramma_regular', 'lcards_jeffries', 'lcards_swiss_911',
+  'lcards_sqaure_721', 'lcards_eurostile', 'lcards_eurostile_oblique', 'lcards_galaxy',
+  'lcards_millenium_extended_bold', 'lcards_sonic', 'lcards_crillee', 'lcards_handel_gothic',
+  'lcards_changeling', 'lcards_context_ultra_condensed', 'lcards_stellar', 'lcards_tungsten',
+  'lcards_federation', 'lcards_klingon', 'lcards_romulan', 'lcards_tholian', 'lcards_fabrini',
+  'lcards_tellarite', 'lcards_trekarrowcaps', 'lcards_antonio',
+].map(k => `lcards/fonts/${k}.css`).concat([
+  'lcards/fonts/antonio-variablefont_wght-webfont.woff2',
+  'lcards/fonts/antonio-variablefont_wght-webfont.woff',
+]);
+
+/** Delete RETIRED_FILES from every channel; returns how many were removed. */
+export function removeRetired(site) {
+  const roots = [site, join(site, 'dev'), ...archivedVersions(site).map(v => join(site, 'v', v))];
+  let removed = 0;
+  for (const root of roots) {
+    for (const file of RETIRED_FILES) {
+      const path = join(root, file);
+      if (existsSync(path)) { rmSync(path, { force: true }); removed++; }
+    }
+  }
+  return removed;
+}
+
+/**
+ * A build from after the font change: it ships lcards/fonts/fonts.json. Only such a
+ * build refreshes the root; an older one (main before the release) must not put the
+ * old stylesheets back.
+ */
+export const refreshesShared = (build) => existsSync(join(build, 'lcards/fonts/fonts.json'));
+
+/** Copy REFRESHED_FILES from `from` (a newer build or the stashed root) over the root's copies; returns how many. */
+export function refreshShared(from, site) {
+  if (!refreshesShared(from)) return 0;
+  let refreshed = 0;
+  for (const file of REFRESHED_FILES) {
+    const src = join(from, file);
+    if (!existsSync(src)) continue;
+    mkdirSync(dirname(join(site, file)), { recursive: true });
+    cpSync(src, join(site, file));
+    refreshed++;
+  }
+  return refreshed;
+}
+
+// A version is about 157 MB and GitHub Pages serves at most 1 GB: the root (~172 MB),
+// /dev/ (~157 MB) and 3 versions leave room for growth. Archives keep their own copies
+// of images and the card bundle (they change between versions), so each is a full build.
+export const DEFAULT_KEEP = 3;
 
 const isStable = (v) => /^\d{4}\.\d{2}\.\d+$/.test(v) || /^\d{4}\.\d{2}\.\d{2}\.\d+$/.test(v);
 
@@ -94,7 +172,7 @@ export function archivedVersions(site) {
 /**
  * Merge a build into the site tree.
  * @param {{site: string, build: string, channel: 'latest'|'dev'|'archive', version: string, keep?: number, force?: boolean}} opts
- * @returns {{versions: object, pruned: string[], assetsAdded: number}}
+ * @returns {{versions: object, pruned: string[], assetsAdded: number, retired: number, refreshed: number}}
  */
 export function deploy({ site, build, channel, version, keep = DEFAULT_KEEP, force = false }) {
   if (!existsSync(join(build, 'index.html'))) throw new Error(`${build} is not a docs build (no index.html)`);
@@ -122,6 +200,8 @@ export function deploy({ site, build, channel, version, keep = DEFAULT_KEEP, for
       cpSync(join(build, name), join(site, name), { recursive: true });
     }
     for (const dir of stashed) assetsAdded += copyMissing(join(stash, dir), join(site, dir));
+    // An older root build put back old copies of files changed in place: keep the newer ones
+    if (!refreshesShared(build)) refreshShared(stash, site);
     rmSync(stash, { recursive: true, force: true });
   } else if (channel === 'dev') {
     rmSync(join(site, 'dev'), { recursive: true, force: true });
@@ -140,13 +220,16 @@ export function deploy({ site, build, channel, version, keep = DEFAULT_KEEP, for
     throw new Error(`Unknown channel ${channel} (latest, dev or archive)`);
   }
 
+  const refreshed = refreshShared(build, site);
+  const retired = removeRetired(site);
+
   const file = join(site, 'versions.json');
   const versions = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   if (channel === 'latest') versions.latest = version;
   if (channel === 'dev') versions.dev = version;
   versions.versions = archivedVersions(site);
   writeFileSync(file, JSON.stringify(versions, null, 2) + '\n');
-  return { versions, pruned, assetsAdded };
+  return { versions, pruned, assetsAdded, retired, refreshed };
 }
 
 function main() {
@@ -156,12 +239,12 @@ function main() {
   }));
   for (const k of ['site', 'build', 'channel', 'version']) {
     if (!args[k]) {
-      console.error(`Missing --${k}. Usage: node scripts/docs-deploy.mjs --site=<dir> --build=<dist> --channel=latest|dev|archive --version=<v> [--keep=8] [--force]`);
+      console.error(`Missing --${k}. Usage: node scripts/docs-deploy.mjs --site=<dir> --build=<dist> --channel=latest|dev|archive --version=<v> [--keep=3] [--force]`);
       process.exit(2);
     }
   }
   try {
-    const { versions, pruned, assetsAdded } = deploy({
+    const { versions, pruned, assetsAdded, retired, refreshed } = deploy({
       site: resolve(args.site), build: resolve(args.build), channel: args.channel, version: args.version,
       keep: args.keep ? Number(args.keep) : DEFAULT_KEEP, force: !!args.force,
     });
@@ -169,6 +252,8 @@ function main() {
     console.log(`Deployed ${args.version} to ${where}; versions.json: ${JSON.stringify(versions)}`);
     if (assetsAdded) console.log(`Root shared files (card assets, release pictures): ${assetsAdded} added for other channels`);
     if (pruned.length) console.log(`Pruned archived versions: ${pruned.join(', ')}`);
+    if (refreshed) console.log(`Root shared files refreshed from this build: ${refreshed}`);
+    if (retired) console.log(`Retired files removed from the site: ${retired}`);
   } catch (e) {
     console.error(`docs-deploy: ${e.message}`);
     process.exit(1);

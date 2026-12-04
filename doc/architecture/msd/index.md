@@ -8,7 +8,7 @@
 
 The MSD card has a dedicated rendering pipeline in `src/msd/`. It composes a base SVG with any number of positioned overlays (embedded cards, routed lines, shapes), routes SVG lines between them, and applies per-overlay animations and rules. The card element itself (`LCARdSMSDCard`, `src/cards/lcards-msd.js`) extends `LCARdSCard` like every other card; the pipeline is what it adds on top.
 
-Non-MSD cards use `LCARdSCard` directly; the MSD pipeline is purposely isolated. The rules for working in `src/msd/` (overlay types, z-order, animations, Studio conventions, anti-patterns) live in `.claude/rules/msd.md`; this page explains how the pieces fit.
+Non-MSD cards use `LCARdSCard` directly; the MSD pipeline is purposely isolated. The rules for working in `src/msd/` (overlay types, z-order, animations, Studio conventions, anti-patterns) live in `.claude/rules/msd.md`; this page explains how the pieces fit, and why.
 
 The entry point is `initMsdPipeline()` (`src/msd/pipeline/PipelineCore.js:34`, re-exported by `src/msd/index.js`). It returns the pipeline API object the card stores on `this._msdPipeline`.
 
@@ -191,6 +191,14 @@ Full internals (registries, derived lane assignment, convergence discipline, cac
 
 The MSD Studio editor's Connect Mode overlay (`_renderAttachmentPointsOverlay()` in the Studio dialog) and its drag-snap detector (`_getAttachmentTargetAt()`) render and detect shape attachment points with the same convention, so clicking or snapping onto a shape in the editor produces an `attach_side` that resolves at runtime.
 
+### Shape design notes
+
+- **Sibling, not subclass.** A line's `anchor`/`attach_to`/`attach_side` resolution and fallback rendering would be wrong for a shape, so `ShapeOverlay` extends `OverlayBase` directly. Its `_resolveShapeStyles()` is adapted from the functional subset of `LineOverlay._resolveLineStyles()`: a deliberate, scoped duplication, kept until a second consumer needs exactly the same logic (see the file header).
+- **Polyline corners for free.** Because `polyline` goes through `RouterCore.buildRouteRequest()`/`computePath()` in `manual` mode, `corner_style`, `corner_radius`, `corner_angle`, `smoothing_mode` and `smoothing_iterations` work as they do on lines. `RouterCore._cacheKey()` folds `req.waypoints` into the key, so moving an interior point with unchanged endpoints never hits a stale path; `ShapeOverlay`'s own `routerCore.invalidate(overlay.id)` before each `computePath()` is belt and braces, not load-bearing.
+- **`rect`/`circle` geometry.** A `circle` renders as `<ellipse>` with `rx = size[0] / 2`, `ry = size[1] / 2` (a strict superset of `<circle>`). There is no `attachment` offset map: `position` is always the top-left corner. `corner_radius` maps to `rx`/`ry` on `rect` and does nothing on `circle`.
+- **Fill is first-class.** On lines fill only matters for self-intersecting paths; on shapes `style.fill` takes the same state-color object as `style.color`, resolved against the shape's own `entity`/`state_attribute`/`ranges_attribute`. Both live paths, `AdvancedRenderer.updateLineEntityColors()` and the card's rule DOM patch, refresh `fill` alongside the stroke. A third live-refreshed property must be added to both: fill once shipped refreshing on only one of them, and silently never updated live.
+- **Why `locked` is not on lines.** Line and polyline hit-testing uses the real rendered path, not a bounding box, so a line never blocks the overlays under it the way a large, mostly empty control or shape box does. A locked overlay's Studio hit box gets `pointer-events: none` so clicks fall through; it stays editable from its list-panel lock icon and property form.
+
 ---
 
 ## Delta Updates
@@ -257,6 +265,35 @@ The MSD uses the core rules engine like other cards (see [Rules Engine](../subsy
 A disabled pipeline (`enabled: false`) carries `issues` (`{ errors, warnings }`, what the card's error panel shows), the same lists as `errors` / `warnings`, `html` (an error panel), `config`, `msdConfig` and no-op versions of the getters. Each issue's text is in `message` (`msdIssueText()` in `lcards-msd.js` also reads the older `msg` and plain strings).
 
 For console debugging use `window.lcards.debug.msd.*` (`src/api/MsdDebugAPI.js`; `pipeline.getInstance()`, `pipeline.rerun()`, `overlays.tree()`, `routing.inspect()`, `routing.trunks()`): see [Debug API](../../development/debug-api.md).
+
+---
+
+## Animations
+
+All three overlay types and `base_svg.animations` register through the shared `AnimationManager` (see [Animation Manager](../subsystems/animation-manager.md)); preset parameters live in `src/cards/schemas/animation-preset-params-schemas.js` and `map_range` in `src/core/animation/resolveAnimParams.js`. User docs: [MSD Animations](../../cards/msd/animations.md).
+
+- **Finding the element.** After rendering, `PipelineCore` looks each animated overlay up as `[data-overlay-id="<id>"]`. Lines and shapes carry it on their `<g>`; `MsdControlsRenderer` sets it on each control's `<foreignObject>` for exactly this lookup.
+- **Target scope.** An overlay's animation `target` selector runs inside that overlay's own rendered subtree (`overlayElement.querySelectorAll(selector)`). `base_svg.animations` run in the synthetic `__msd_base_svg` scope over `#__msd-base-content`, which is also the editor target picker's `searchRootSelector`.
+- **Rule-only targets.** `PipelineCore` calls `onOverlayRendered()` only for overlays with registered animations. So that a rule's `apply.animations` can still play on an overlay with none of its own, `AnimationManager.initialize()` registers an empty entry for every overlay a rule targets directly with `overlay:`. Rules that select by `tag:`, `type:` or `pattern:` get no such entry, because the overlay list passed to `initialize()` does not carry tags or types; against an overlay without its own animations they find no scope.
+- **Moving along a line.** The `motionpath` preset's `params.shape` draws its own tracer and moves it along the path, which suits "energy flowing along a line". Targeting an existing control or base SVG element is only for moving something that already exists for another reason.
+
+---
+
+## MSD Studio
+
+The visual editor is `src/editor/dialogs/lcards-msd-studio-dialog.js` (helpers in `src/editor/dialogs/msd-studio/`).
+
+- **Shared chrome.** `studio-dialog-styles.js` styles the main frame of every Studio dialog (Chart, Layout, Data Grid, MSD); `studio-subform-dialog-styles.js` styles nested subforms (line and control forms, the embedded card editor). The subform classes are `.subform-*` so they never collide with the main dialog's canvas lookups (`.preview-panel`, `.config-panel`).
+- **Live preview.** `lcards-msd-live-preview.js` recreates the preview `<lcards-msd-card>` on every config change (debounced 300 ms; a HASS tick only sets `card.hass`), so any element reference goes stale. Consumers re-fetch it with `_getLivePreviewCardElement()`.
+- **Self-healing retry.** Two mechanisms keep a consumer such as the animation editor's target picker current. A "Refresh Element List" button dispatches `refresh-targets`, which the parent handles with `this.requestUpdate()`, re-fetching the card. Because users rarely know when to press it, the component whose scoped query comes back empty (`<lcards-animation-editor>`'s `_getTargetOptions()` with its `searchRootSelector`) dispatches `refresh-targets` itself and also calls its own `requestUpdate()`. The second call matters: when the parent's re-fetch returns the same object (the preview was not swapped, just not rendered yet), Lit's `!==` property check would not re-render the child. The retry (`_requestTargetRediscovery()`) is bounded at 10 attempts, 250 ms apart, reset on the next successful lookup, so a selector that can never match stops. A fixed-delay `setTimeout` was tried first and proved unreliable: neither the preview debounce nor the pipeline's render time is fixed.
+- **Editing in place.** The array index of the overlay being edited comes from the id captured when the form opened (`_editingControlId`, `_editingLineId`), not the editable id field, so renaming while editing updates in place instead of adding a duplicate.
+- **Saving.** A save spreads the existing overlay before the form's fields (`{ ...existingOverlay, ...explicitFields }`), so keys the form does not manage survive. Controls, lines and shapes each have an Animations subtab (`_renderControlFormAnimation()`, `_renderLineFormAnimation()`, `_renderShapeFormAnimation()`) whose animations are saved explicitly rather than relying on the spread.
+- **Debug canvas overlays** (grid, bounding boxes, channels, routing grid, discovered trunks and so on) share one pattern: an `overlayToggles` entry `{ key, prop, icon, tooltip }`, a `_<prop>` reactive property defaulting to `false`, a `_render<X>Overlay()` method using `_getPreviewSvgAndViewBox()`'s coordinate transform, and a call in the overlay render list. The Routing Grid (amber, `router.resolvedGridResolution()`) and Discovered Trunks (cyan, `router.trunks()` rows with `origin: 'discovered'`; authored channels are left to the channels overlay) reach the live router through `preview.msdCard._msdPipeline?.coordinator?.router`.
+- **No config-driven debug.** These overlays are editor-only HTML driven by the dialog's reactive properties (`_showBoundingBoxes` and so on). The old card-level `msd.debug` option and the renderer that read it (`MsdDebugRenderer`) are gone; nothing in the saved card config turns debug drawing on.
+
+### Removed line and shape style keys
+
+`style.glow`, `glow_color`, `glow_size`, `pulse_speed`, `flow_speed`, a style-level `smoothing` enum, `segment_colors` and `status_indicator` were parsed but never rendered, so they were removed from the schema. The `glow`, `pulse` and `march` animation presets cover the same effects.
 
 ---
 

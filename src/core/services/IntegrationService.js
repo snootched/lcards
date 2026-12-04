@@ -49,6 +49,7 @@ export class IntegrationService extends BaseService {
          * Known capabilities:
          *   - ``scoped_storage`` — per-user / per-device namespaced WS commands
          *   - ``storage_get_many``: lcards/storage/get_many reads several global keys at once
+         *   - ``kiosk_palette``: lcards/palette/get and the palette_changed event (KioskSatelliteBridge)
          *
          * @type {Set<string>}
          */
@@ -80,6 +81,17 @@ export class IntegrationService extends BaseService {
 
         /** @private — unsubscribe fn for the lcards_event HA event listener */
         this._eventUnsubscribe = null;
+
+        /** @private — an lcards/subscribe request is in flight */
+        this._eventSubscribing = false;
+
+        /** @private — the connection whose reconnects we follow (#426) */
+        this._watchedConnection = null;
+
+        /** @private — backoff state for getting the backend back after a reconnect */
+        this._reconnectAttempt = 0;
+        this._reconnectTimer = null;
+        this._reconnectSince = 0;
     }
 
     /**
@@ -106,6 +118,15 @@ export class IntegrationService extends BaseService {
 
     /** Backoff before each retry of a failed lcards/info probe (ms). */
     static PROBE_RETRY_DELAYS_MS = [1000, 3000, 8000];
+
+    /**
+     * Backoff while getting the backend back after the connection reconnects
+     * or the push channel fails (ms); the last delay repeats until it answers.
+     */
+    static RECONNECT_DELAYS_MS = [1000, 2000, 5000, 10000, 30000];
+
+    /** Stop asking after this long (no integration installed); the next reconnect asks again. */
+    static RECONNECT_GIVE_UP_MS = 10 * 60 * 1000;
 
     /**
      * Called by _updateHass on every HASS update.
@@ -147,6 +168,7 @@ export class IntegrationService extends BaseService {
         clearTimeout(this._retryTimer);
         this._retryTimer = null;
         this._probeAttempt = 0;
+        this._watchConnection(this._hass.connection);
         await this._runProbeAttempt();
     }
 
@@ -159,11 +181,7 @@ export class IntegrationService extends BaseService {
                 type: 'lcards/info',
             });
 
-            this.available = result?.available === true;
-            this.version = result?.version ?? null;
-            this.storageKeyCount = result?.storage_key_count ?? null;
-            this.options = result?.options ?? null;
-            this.capabilities = new Set(Array.isArray(result?.capabilities) ? result.capabilities : []);
+            this._applyInfo(result);
 
             lcardsLog.info(
                 `[IntegrationService] Backend available v${this.version} (${this.storageKeyCount ?? '?'} storage keys, capabilities: [${[...this.capabilities].join(', ')}])${attempt > 1 ? ` after ${attempt} attempts` : ''}`
@@ -172,6 +190,7 @@ export class IntegrationService extends BaseService {
             // Subscribe to the lcards_event push channel now that we know
             // the backend is live and the WS connection is ready.
             this._startEventListener();
+            this._syncFonts(false);
             this._finishProbe();
         } catch (err) {
             const reason = /** @type {any} */ (err)?.code
@@ -197,7 +216,114 @@ export class IntegrationService extends BaseService {
                 `[IntegrationService] Backend not reachable after ${attempt} attempts (${reason}) — degraded mode. Is the LCARdS integration set up?`
             );
             this._finishProbe();
+            // Home Assistant may still be starting (a kiosk that loaded first): keep asking a while
+            this._reconnectAttempt = 0;
+            this._reconnectSince = Date.now();
+            this._scheduleReconnect();
         }
+    }
+
+    /**
+     * Take the fields of an lcards/info reply.
+     * @param {any} result
+     * @private
+     */
+    _applyInfo(result) {
+        this.available = result?.available === true;
+        this.version = result?.version ?? null;
+        this.storageKeyCount = result?.storage_key_count ?? null;
+        this.options = result?.options ?? null;
+        this.capabilities = new Set(Array.isArray(result?.capabilities) ? result.capabilities : []);
+    }
+
+    /**
+     * Read the fonts record when the backend has the font manager (capability
+     * `fonts`), so the pickers know the user's fonts; `reload` also fetches the user
+     * fonts stylesheet again (after a reconnect or a fonts_changed event).
+     * @param {boolean} reload
+     * @param {number} [revision]
+     * @private
+     */
+    _syncFonts(reload, revision) {
+        if (!this.capabilities.has('fonts')) return;
+        const assets = window.lcards?.core?.assetManager;
+        if (!assets) return;
+        if (reload) assets.reloadUserFonts(this._hass, revision);
+        else assets.loadUserFontSettings(this._hass);
+    }
+
+    /**
+     * Follow the connection's reconnects (#426). After a Home Assistant restart the
+     * page often reconnects before the LCARdS integration has registered its
+     * websocket commands; home-assistant-js-websocket resubscribes once and drops a
+     * subscription that fails, so `lcards/subscribe` stayed gone until a reload.
+     * We resubscribe ourselves instead: on every `ready`, ask lcards/info and
+     * subscribe again, retrying with RECONNECT_DELAYS_MS until the backend answers.
+     * The same path picks the backend up when the page loaded while Home Assistant
+     * was still starting (the first probe chain ended degraded).
+     *
+     * The listeners stay for the page's life (hass.connection is one object
+     * across reconnects), so they never remove themselves mid-dispatch.
+     *
+     * @param {any} connection
+     * @private
+     */
+    _watchConnection(connection) {
+        if (!connection?.addEventListener || this._watchedConnection === connection) return;
+        this._watchedConnection = connection;
+        connection.addEventListener('disconnected', () => {
+            // the old subscription died with the socket (resubscribe: false)
+            this._eventUnsubscribe = null;
+            this._eventSubscribing = false;
+            clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = null;
+        });
+        connection.addEventListener('ready', () => {
+            this._reconnectAttempt = 0;
+            this._reconnectSince = Date.now();
+            this._reconnectBackend();
+        });
+    }
+
+    /**
+     * Get the backend back after a reconnect: lcards/info, then the push channel.
+     * @private
+     */
+    async _reconnectBackend() {
+        const connection = this._hass?.connection;
+        if (!connection || connection.connected === false) return;
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = null;
+        try {
+            const result = await connection.sendMessagePromise({ type: 'lcards/info' });
+            const wasAvailable = this.available;
+            this._applyInfo(result);
+            if (!this.available) throw new Error('integration reports unavailable');
+            lcardsLog.info(`[IntegrationService] Backend ${wasAvailable ? 'reachable again' : 'available'} after reconnect v${this.version}`);
+            this._startEventListener();
+            // fonts may have changed while the connection was down (a restart, another tab)
+            this._syncFonts(true);
+        } catch (err) {
+            lcardsLog.debug('[IntegrationService] Backend not back yet after reconnect:', err);
+            this._scheduleReconnect();
+        }
+    }
+
+    /** @private */
+    _scheduleReconnect() {
+        const connection = this._hass?.connection;
+        if (!connection || connection.connected === false || this._reconnectTimer) return;
+        if (!this._reconnectSince) this._reconnectSince = Date.now();
+        if (Date.now() - this._reconnectSince > IntegrationService.RECONNECT_GIVE_UP_MS) {
+            lcardsLog.warn('[IntegrationService] Backend still not reachable after reconnect; giving up until the next one');
+            return;
+        }
+        const delays = IntegrationService.RECONNECT_DELAYS_MS;
+        const delay = delays[Math.min(this._reconnectAttempt++, delays.length - 1)];
+        this._reconnectTimer = setTimeout(() => {
+            this._reconnectTimer = null;
+            this._reconnectBackend();
+        }, delay);
     }
 
     /**
@@ -386,7 +512,7 @@ export class IntegrationService extends BaseService {
      * Safe to call multiple times — subsequent calls are no-ops if already
      * subscribed.
      *
-     * Handled actions:
+     * Handled actions (also fonts_changed: reload the user fonts stylesheet and record):
      *   reload           — perform a full page reload
      *   set_log_level    — update JS log verbosity via window.lcards.setGlobalLogLevel
      *   set_alert_mode   — apply alert mode locally (used for targeted alerts only)
@@ -400,24 +526,33 @@ export class IntegrationService extends BaseService {
      */
     _startEventListener() {
         if (!this._hass?.connection) return;
-        if (this._eventUnsubscribe) return; // already subscribed
+        if (this._eventUnsubscribe || this._eventSubscribing) return; // already subscribed
+        this._eventSubscribing = true;
 
         // Use the custom lcards/subscribe WS command instead of the HA-native
         // subscribeEvents API. subscribeEvents for custom bus event types is
         // admin-only in HA; lcards/subscribe is registered by the Python
         // integration without that restriction, so all users (including
         // non-admin) receive push events such as reload and set_log_level.
+        // resubscribe: false: _watchConnection() resubscribes after a reconnect,
+        // with retries (the library tries once and drops a failure, #426).
         this._hass.connection
             .subscribeMessage(
-                (msg) => this._handleLcardsEvent(msg),
+                (/** @type {any} */ msg) => this._handleLcardsEvent(msg),
                 { type: 'lcards/subscribe' },
+                { resubscribe: false },
             )
-            .then((unsub) => {
+            .then((/** @type {any} */ unsub) => {
+                this._eventSubscribing = false;
                 this._eventUnsubscribe = unsub;
+                this._reconnectAttempt = 0;
+                this._reconnectSince = 0;
                 lcardsLog.debug('[IntegrationService] Subscribed to lcards_event push channel');
             })
-            .catch((err) => {
-                lcardsLog.warn('[IntegrationService] Failed to subscribe to lcards_event:', err);
+            .catch((/** @type {any} */ err) => {
+                this._eventSubscribing = false;
+                lcardsLog.warn('[IntegrationService] Failed to subscribe to lcards_event, retrying:', err);
+                this._scheduleReconnect();
             });
     }
 
@@ -444,6 +579,12 @@ export class IntegrationService extends BaseService {
         }
 
         switch (payload.action) {
+            case 'fonts_changed':
+                // LCARdS Config > Fonts saved, or a file was added or deleted
+                lcardsLog.debug('[IntegrationService] Fonts changed, revision', payload.revision);
+                this._syncFonts(true, payload.revision);
+                break;
+
             case 'reload':
                 lcardsLog.info('[IntegrationService] Reload requested by backend — reloading page');
                 window.location.reload();
@@ -638,6 +779,10 @@ export class IntegrationService extends BaseService {
                 }
                 break;
             }
+
+            case 'palette_changed':
+                // For native Kiosk Satellite apps (KioskSatelliteBridge writes it); dashboards ignore it.
+                break;
 
             default:
                 lcardsLog.debug('[IntegrationService] Unknown lcards_event action:', payload.action);

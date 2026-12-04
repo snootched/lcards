@@ -8,7 +8,7 @@ Pack and card developer reference for font loading, SVG caching, and SVG utility
 
 ### `window.lcards.loadFont(fontInput)`
 
-Dynamically injects a font stylesheet into the document. Safe to call multiple times; already-loaded fonts are skipped.
+Dynamically injects a font stylesheet into the document. Safe to call multiple times; already-loaded fonts are skipped. It is `AssetManager.loadFont()` (`window.lcards.core.assetManager`): one `<link id="lcards-font-<key>">` per key, with `?v=<version>`, and it waits for the core to register its fonts when called early. Returns a promise.
 
 **Parameters:**
 - `fontInput`: comma-separated font-family string, URL, or `lcards_*` font name
@@ -20,13 +20,13 @@ Dynamically injects a font stylesheet into the document. Safe to call multiple t
 window.lcards.loadFont('lcards_antonio');
 
 // 2. Comma-separated list (e.g. from a font-family CSS value)
-window.lcards.loadFont('lcards_microgramma, lcards_handel_gothic');
+window.lcards.loadFont('lcards_michroma, lcards_borg');
 
 // 3. Remote URL - injects a <link> directly
 window.lcards.loadFont('https://fonts.googleapis.com/css2?family=Roboto');
 ```
 
-Built-in font names use the `lcards_` prefix. Fonts without the `lcards_` prefix (and that are not URLs) are silently ignored.
+Built-in font names use the `lcards_` prefix (legacy `cb-lcars_` names are mapped). Fonts without the prefix (and that are not URLs) are silently ignored.
 
 ::: tip Legacy `cb-lcars_*` names
 `window.lcards.loadFont()` does **not** migrate legacy `cb-lcars_*` font names; it only accepts the `lcards_` prefix. Auto-migration lives on a different, non-global method: `window.lcards.core.assetManager.loadFont(fontKey)` (in `AssetManager`), which resolves a legacy name to its current registry key before injecting the stylesheet. Use that method (not the `window.lcards.loadFont()` utility) when a font key may still carry a `cb-lcars_` name.
@@ -131,7 +131,7 @@ Available on `window.lcards.anchorHelpers.*`:
 Clears the internal canvas-based text measurement cache used by the MSD renderer. The cache is keyed by the text itself, so it keeps only the 2000 most recently used entries (`TEXT_MEASURE_CACHE_MAX`, `src/msd/renderer/RendererUtils.js:9`). Call this after a font is loaded or changed to ensure subsequent text layout measurements use the new font metrics.
 
 ```javascript
-window.lcards.loadFont('lcards_microgramma');
+window.lcards.loadFont('lcards_michroma');
 window.lcards.clearTextMeasureCache();
 ```
 

@@ -193,6 +193,65 @@ let _reduced = false;
 /** Schedule one draw of the running effect (set by _runEffect). @type {(() => void)|null} */
 let _requestDraw = null;
 
+// ─── Frame scheduling ─────────────────────────────────────────────────────────
+// A worker's requestAnimationFrame can stall while the page itself still draws
+// (Android WebView kiosks under screensavers and overlays; tablet lab K3 bug 3:
+// "NO WORKER FRAMES": its one rAF never fired). Until this worker's rAF has
+// fired once, a timer draws a frame whenever rAF has not come for 250 ms, and
+// the loop runs on ~20 fps timers while it stays silent. Once rAF has fired it
+// is trusted and the timers stop: on the tablet, timer frames beside a slow but
+// working rAF (a busy GPU right after a screensaver) starved the whole page.
+
+let _rafWorks = false;
+// Diagnostics (window.lcards.debug.borg.report()): frames drawn on rAF and on
+// timers, posted once a second while the loop runs; timers keep running when
+// frames stall, so a silent rAF still shows up
+let _rafFrames = 0;
+let _timerFrames = 0;
+let _diagTimer = null;
+const _diagT0 = performance.now();
+let _lastRafAt = performance.now();
+let _pendingRaf = null;
+let _pendingCb = null;
+let _frameTimer = null;
+
+function _onRaf(t) {
+    _pendingRaf = null;
+    _rafWorks = true;
+    _lastRafAt = performance.now();
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) { _rafFrames++; cb(t); }
+}
+
+function _onFrameTimer() {
+    _frameTimer = null;
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) { _timerFrames++; cb(performance.now()); }
+}
+
+function _requestFrame(cb) {
+    _pendingCb = cb;
+    if (_diagTimer === null) {
+        _diagTimer = setInterval(() => self.postMessage({ type: 'diag', t: Math.round(performance.now() - _diagT0), raf: _rafFrames, timer: _timerFrames }), 1000);
+    }
+    if (_pendingRaf === null) _pendingRaf = requestAnimationFrame(_onRaf);
+    if (!_rafWorks && _frameTimer === null) {
+        const stalled = performance.now() - _lastRafAt >= 250;
+        _frameTimer = setTimeout(_onFrameTimer, stalled ? 50 : 250);
+    }
+    return 1;
+}
+
+function _cancelFrame(_id) {
+    _pendingCb = null;
+    if (_diagTimer !== null) { clearInterval(_diagTimer); _diagTimer = null; }
+    if (_pendingRaf !== null) { cancelAnimationFrame(_pendingRaf); _pendingRaf = null; }
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+}
+
 // ─── Effect runner ────────────────────────────────────────────────────────────
 
 function _runEffect(canvas, params) {
@@ -393,7 +452,7 @@ function _runEffect(canvas, params) {
                 ctx.fillStyle = g;
                 ctx.fillRect(0, y - 8, W, 28);
             });
-            _rafId = requestAnimationFrame(draw);
+            _rafId = _requestFrame(draw);
             return;
         }
 
@@ -547,14 +606,14 @@ function _runEffect(canvas, params) {
             });
         }
 
-        _rafId = _reduced ? null : requestAnimationFrame(draw);
+        _rafId = _reduced ? null : _requestFrame(draw);
     }
 
     _requestDraw = () => {
-        if (_rafId !== null) cancelAnimationFrame(_rafId);
-        _rafId = requestAnimationFrame(draw);
+        if (_rafId !== null) _cancelFrame(_rafId);
+        _rafId = _requestFrame(draw);
     };
-    _rafId = requestAnimationFrame(draw);
+    _rafId = _requestFrame(draw);
 }
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -589,7 +648,7 @@ self.onmessage = (e) => {
     if (type === 'stop') {
         _running = false;
         if (_rafId !== null) {
-            cancelAnimationFrame(_rafId);
+            _cancelFrame(_rafId);
             _rafId = null;
         }
         // Clear the last rendered frame before the worker is terminated.

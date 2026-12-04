@@ -155,7 +155,7 @@ sections:
             side: { target: [ 0, 0, 0 ], yaw: 0, tilt: 0, distance: 70 }
           auto_rotate: 0
         labels:
-          default: { font_family: lcards_eurostile, text_transform: uppercase, letter_spacing: 1 }
+          default: { font_family: lcards_michroma, text_transform: uppercase, letter_spacing: 1 }
         objects:
           - type: sphere
             id: earth
@@ -240,7 +240,7 @@ sections:
             horizon: { target: [ 0, 15, 0 ], yaw: 180, tilt: 28, distance: 260 }
             zenith: { target: [ 0, 0, 0 ], tilt: 90, distance: 260 }
         labels:
-          default: { font_family: lcards_eurostile, text_transform: uppercase, letter_spacing: 1 }
+          default: { font_family: lcards_michroma, text_transform: uppercase, letter_spacing: 1 }
           styles:
             alert: { font_size: 18, font_weight: bold, color: var(--lcars-alert-red), priority: 90 }
         objects:

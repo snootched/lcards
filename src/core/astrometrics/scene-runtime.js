@@ -19,7 +19,7 @@
  * @module core/astrometrics/scene-runtime
  */
 import { Texture, TextureLoader, Raycaster, Vector2, Vector3 } from 'three';
-import { acquire, release, render as sharedRender } from '../packs/backgrounds/webgl/three-runtime.js';
+import { acquire, release, render as sharedRender, present as sharedPresent, directSupported } from '../packs/backgrounds/webgl/three-runtime.js';
 import { webglAvailable } from '../packs/backgrounds/webgl/webgl-support.js';
 import { parseColorToRgba } from '../packs/textures/effects/noise-helpers.js';
 import { resolveColor as defaultResolveColor } from '../themes/resolve-color.js';
@@ -261,7 +261,10 @@ export function createAstroScene(host, config, options = {}) {
   const canvas = document.createElement('canvas');
   wrap.append(style, canvas);
   host.append(wrap);
-  const ctx2d = canvas.getContext('2d');
+  // the frame reaches the canvas without a 2D copy where the runtime can (K4,
+  // tablet lab bug 4: 2D copies slow to 20 fps on a kiosk after an overlay page)
+  const direct = directSupported() ? canvas.getContext('bitmaprenderer') : null;
+  const ctx2d = direct ? null : canvas.getContext('2d');
   const labels = new LabelLayer(wrap, { snap: cfg.labels?.snap === true });
   const cards = new CardLayer(wrap, { mount: options.mountCard, setHass: options.setCardHass, onResize: () => requestFrame() });
   cards.setHass(hass);
@@ -1167,7 +1170,9 @@ export function createAstroScene(host, config, options = {}) {
     } finally {
       fader.end();
     }
-    if (out && ctx2d) {
+    if (out && direct) {
+      sharedPresent(direct, out, W, H);
+    } else if (out && ctx2d) {
       ctx2d.clearRect(0, 0, W, H);
       ctx2d.drawImage(out.source, 0, out.sy, W, H, 0, 0, W, H);
       out.done?.();

@@ -10,7 +10,11 @@ import base64, json, sys, zlib
 
 PREVIEW_URL = 'https://lcards.unimatrix01.ca/getting-started/preview.html'
 
+USAGE = 'usage: python3 lcards-preview-link.py <file.yaml | -> [--html <out.html>]'
 args = sys.argv[1:]
+if '--help' in args or '-h' in args:
+    print(USAGE + '\nPrints a link to the LCARdS "Preview Your YAML" page with the YAML inside it (- reads standard input).\n--html <out.html> also writes a page that opens the preview.')
+    sys.exit(0)
 html = None
 if '--html' in args:
     i = args.index('--html')
@@ -19,8 +23,11 @@ if '--html' in args:
     if not html:
         args = []
 if not args:
-    sys.exit('usage: python3 lcards-preview-link.py <file.yaml | -> [--html <out.html>]')
-data = sys.stdin.buffer.read() if args[0] == '-' else open(args[0], 'rb').read()
+    sys.exit(USAGE)
+try:
+    data = sys.stdin.buffer.read() if args[0] == '-' else open(args[0], 'rb').read()
+except OSError as err:
+    sys.exit(f'no file {args[0]}' if isinstance(err, FileNotFoundError) else f"can't read {args[0]}: {err}")
 c = zlib.compressobj(9, zlib.DEFLATED, -15)
 packed = base64.urlsafe_b64encode(c.compress(data) + c.flush()).decode().rstrip('=')
 url = PREVIEW_URL + '#yaml=' + packed

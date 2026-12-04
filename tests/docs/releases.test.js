@@ -62,7 +62,7 @@ test('versions of mixed tag shapes sort numerically', () => {
 
 test('checks catch bad frontmatter, missing or unused images and demo components', () => {
     const { rel, pub } = fixture({
-        '2026.11.0': page({ summary: 'TODO', body: '<img src="/releases/2026.11.0/missing.webp" />\n\n<CardDemo />\n\n```yaml live\ntype: x\n```' }),
+        '2026.11.0': page({ summary: 'TODO', body: '<img src="/releases/2026.11.0/missing.webp" />\n\nSee [Before you update](/releases/2026.11.0#before-you-update).\n\n<CardDemo />\n\n```yaml live\ntype: x\n```' }),
         '2026.11.1': page({ version: '2026.11.9' }),
         '2026.12.0': page({ status: 'testing', date: null }),
         '2027.01.0': page({ status: 'testing', date: null }),
@@ -72,6 +72,8 @@ test('checks catch bad frontmatter, missing or unused images and demo components
     assert.match(errors, /2026\.11\.1\.md: version "2026\.11\.9" must equal the file name/);
     assert.match(errors, /missing image \/releases\/2026\.11\.0\/missing\.webp/);
     assert.match(errors, /unused file doc\/public\/releases\/2026\.11\.0\/stray\.webp/);
+    // a link to a release page is not a picture (2026-12-04)
+    assert.doesNotMatch(errors, /missing image \/releases\/2026\.11\.0[^/]/);
     assert.match(errors, /unused file doc\/public\/releases\/2026\.11\.0\/clip\.gif/);
     assert.match(errors, /<CardDemo> components don't export/);
     assert.match(errors, /`yaml live` blocks don't export/);
@@ -137,6 +139,19 @@ test('GitHub export of an in-testing page leads with the dev build note', () => 
     assert.match(md, /^> \[!NOTE\]\n> Dev build of the upcoming LCARdS 2026\.11\.0\./);
 });
 
+test('an in-testing page links the dev docs, a released page the stable root (2026-12-03)', () => {
+    const body = 'See [Fonts](/configuration/fonts#bring-your-own-fonts).\n\n<img class="release-shot" alt="x" src="/img/a.webp" />';
+    const dev = toGithubMarkdown(page({ status: 'testing', date: null, body }), { fileExists: () => false });
+    assert.match(dev, /\(https:\/\/lcards\.unimatrix01\.ca\/dev\/configuration\/fonts\.html#bring-your-own-fonts\)/);
+    assert.match(dev, /src="https:\/\/lcards\.unimatrix01\.ca\/dev\/img\/a\.webp"/);
+    assert.match(dev, /https:\/\/lcards\.unimatrix01\.ca\/dev\/releases\/2026\.11\.0\.html/);
+    const stable = toGithubMarkdown(page({ body }), { fileExists: () => false });
+    assert.match(stable, /\(https:\/\/lcards\.unimatrix01\.ca\/configuration\/fonts\.html#bring-your-own-fonts\)/);
+    assert.doesNotMatch(stable, /unimatrix01\.ca\/dev\//);
+    // Importing a dev build's body back gives site-relative links again
+    assert.match(importGithubBody(dev, { tag: '2026.11.0' }).markdown, /\]\(\/configuration\/fonts#bring-your-own-fonts\)/);
+});
+
 /** A two-tier page: intro, before you update, three features, improvements and fixes. */
 function twoTier({ highlights = ['Big card', 'Charts, rebuilt'], extraWords = 0 } = {}) {
     const body = [
@@ -150,6 +165,14 @@ function twoTier({ highlights = ['Big card', 'Charts, rebuilt'], extraWords = 0 
         '',
         '::: details Smaller changes',
         '- A minor behaviour change.',
+        ':::',
+        '',
+        '## Stability round',
+        '',
+        'Stability lead, with thanks.',
+        '',
+        '::: details More on stability',
+        '- A stability detail.',
         ':::',
         '',
         '## New features',
@@ -194,6 +217,9 @@ test('slim GitHub body: intro, before you update, highlights without details, ot
     assert.match(md, /## Before you update\n\n- \*\*Home Assistant 2026\.11 or newer is required\.\*\*/);
     assert.match(md, /required\.\*\*\n- \*\*More:\*\* smaller changes .*\(https:\/\/lcards\.unimatrix01\.ca\/releases\/2026\.11\.0\.html#before-you-update\)/);
     assert.doesNotMatch(md, /A minor behaviour change/);
+    // a section of its own keeps its lead, before the features, without its details (2026-12-04)
+    assert.match(md, /## Stability round\n\nStability lead, with thanks\.\n\n## New features/);
+    assert.doesNotMatch(md, /A stability detail/);
     assert.match(md, /### Big card\n\nThe lead sentence of the big card\.\n\n<img [^>]*big\.webp/);
     assert.match(md, /### Charts, rebuilt\n\nCharts lead\./);
     assert.doesNotMatch(md, /small detail|Still inside|Entrance lead|a fix without an issue|Other button fix/);

@@ -253,6 +253,22 @@ test('button: tap more-info fires hass-more-info for the entity', async ({ page 
     expect(await page.evaluate(() => window.__hass.serviceCalls)).toEqual([]);
 });
 
+test('chart: a target source draws a series per labelled entity and follows a label change', async ({ page }) => {
+    await mountCase(page, 'chart-target', { height: '300' });
+    await expectNoErrors(page);
+    const legend = page.locator('lcards-chart .apexcharts-legend-text');
+    // named by their sample friendly names, in name order
+    await expect.poll(() => legend.allTextContents()).toEqual(['Lcards Test Power', 'Lcards Test Shields']);
+    // the label put on another helper in Home Assistant: a third series
+    await page.evaluate(() => {
+        window.__setState('input_number.lcards_test_temperature', { state: '21', attributes: { friendly_name: 'Temperature' } });
+        const entities = { ...window.__hass.entities, 'input_number.lcards_test_temperature': { entity_id: 'input_number.lcards_test_temperature', labels: ['lcards_test_engine'] } };
+        window.__setRegistries({ entities });
+    });
+    await expect.poll(() => legend.allTextContents()).toEqual(['Lcards Test Power', 'Lcards Test Shields', 'Temperature']);
+    await expectNoErrors(page);
+});
+
 test('chart: lazy ApexCharts chunk loads and draws the mocked history', async ({ page }) => {
     const chunk = page.waitForResponse(r => /\/lcards\/chunks\/apexcharts[^/]*\.js$/.test(r.url()));
     await mountCase(page, 'chart-area', { height: '300' });
@@ -273,6 +289,35 @@ test('data grid: data mode renders the header row and live entity values', async
     await page.evaluate(() => window.__setState('sensor.demo_temperature', '42.5'));
     await expect(grid).toContainText('42.5');
     expect(before).not.toBe('42.5');
+});
+
+test('data grid: a target row repeats per labelled entity, sorts by state and follows a label change', async ({ page }) => {
+    await mountCase(page, 'data-grid-target');
+    await expectNoErrors(page);
+    const cells = page.locator('lcards-data-grid .grid-cell');
+    const rows = async () => {
+        const t = (await cells.allTextContents()).map(s => s.trim());
+        return Array.from({ length: t.length / 2 }, (_, i) => t.slice(i * 2, i * 2 + 2));
+    };
+    await page.evaluate(() => {
+        window.__setState('input_number.lcards_test_power', { state: '80', attributes: { friendly_name: 'Power', unit_of_measurement: '%' } });
+        window.__setState('input_number.lcards_test_shields', { state: '20', attributes: { friendly_name: 'Shields', unit_of_measurement: '%' } });
+    });
+    await expect.poll(rows).toEqual([['System', 'Level'], ['Shields', '20 %'], ['Power', '80 %'], ['Total', '-']]);
+    // sort: state moves a row when its state changes
+    await page.evaluate(() => window.__setState('input_number.lcards_test_shields', '95'));
+    await expect.poll(rows).toEqual([['System', 'Level'], ['Power', '80 %'], ['Shields', '95 %'], ['Total', '-']]);
+    // the label put on the lights helper in Home Assistant: a third row, no state change
+    await page.evaluate(() => {
+        window.__setState('input_boolean.lcards_test_lights', { state: 'on', attributes: { friendly_name: 'Lights' } });
+        const entities = { ...window.__hass.entities };
+        entities['input_boolean.lcards_test_lights'] = { ...entities['input_boolean.lcards_test_lights'], labels: ['lcards_test_engine'] };
+        window.__setRegistries({ entities });
+    });
+    // (the harness formats on/off raw; Home Assistant shows On)
+    const lower = async () => (await rows()).map(r => r.map(c => c.toLowerCase()));
+    await expect.poll(lower).toEqual([['system', 'level'], ['power', '80 %'], ['shields', '95 %'], ['lights', 'on'], ['total', '-']]);
+    await expectNoErrors(page);
 });
 
 test('data grid: decorative mode fills a 6 x 6 grid of cells', async ({ page }) => {
@@ -298,6 +343,48 @@ test('rules: a card-level rule restyles its own card (config frozen like HA)', a
     await expect.poll(() => bgFill(page)).toBe('rgb(204, 0, 0)');
     await page.evaluate(() => window.__setState('switch.demo_switch', 'off'));
     await expect.poll(() => bgFill(page)).toBe('rgb(51, 51, 102)');
+});
+
+test('rules: ha_label: targets the card whose entity carries the Home Assistant label, and follows a label change', async ({ page }) => {
+    await mountCase(page, 'button-rule-ha-label');
+    await expectNoErrors(page);
+    await expect.poll(() => bgFill(page)).toBe('rgb(51, 51, 102)');
+    await page.evaluate(() => window.__setState('switch.demo_switch', 'on'));
+    await expect.poll(() => bgFill(page)).toBe('rgb(204, 0, 0)');
+    // the label taken off the entity in Home Assistant: a new entity registry, no state change
+    await page.evaluate(() => {
+        const entities = { ...window.__hass.entities };
+        entities['input_boolean.lcards_test_lights'] = { ...entities['input_boolean.lcards_test_lights'], labels: [] };
+        window.__setRegistries({ entities });
+    });
+    await expect.poll(() => bgFill(page)).toBe('rgb(51, 51, 102)');
+    // and on again, through an area this time
+    await page.evaluate(() => {
+        const entities = { ...window.__hass.entities };
+        entities['input_boolean.lcards_test_lights'] = { ...entities['input_boolean.lcards_test_lights'], area_id: 'bridge' };
+        window.__setRegistries({ entities, areas: { ...window.__hass.areas, bridge: { area_id: 'bridge', name: 'Bridge', labels: ['lcards_test_crew'] } } });
+    });
+    await expect.poll(() => bgFill(page)).toBe('rgb(204, 0, 0)');
+    await expectNoErrors(page);
+});
+
+test('rules: a target condition checks every labelled entity (match: all), and follows a label change', async ({ page }) => {
+    await mountCase(page, 'button-rule-target');
+    await expectNoErrors(page);
+    await page.evaluate(() => { window.__setState('input_boolean.lcards_test_lights', 'on'); window.__setState('input_boolean.lcards_test_doors', 'off'); });
+    await expect.poll(() => bgFill(page)).toBe('rgb(51, 51, 102)');
+    await page.evaluate(() => window.__setState('input_boolean.lcards_test_doors', 'on'));
+    await expect.poll(() => bgFill(page), { message: 'both labelled entities on' }).toBe('rgb(204, 0, 0)');
+    await page.evaluate(() => window.__setState('input_boolean.lcards_test_lights', 'off'));
+    await expect.poll(() => bgFill(page)).toBe('rgb(51, 51, 102)');
+    // the label taken off the lights helper: only the doors are left, and they are on
+    await page.evaluate(() => {
+        const entities = { ...window.__hass.entities };
+        entities['input_boolean.lcards_test_lights'] = { ...entities['input_boolean.lcards_test_lights'], labels: [] };
+        window.__setRegistries({ entities });
+    });
+    await expect.poll(() => bgFill(page), { message: 'the lights no longer count' }).toBe('rgb(204, 0, 0)');
+    await expectNoErrors(page);
 });
 
 test('rules: a rule added to a live card\'s frozen config loads (editor change)', async ({ page }) => {

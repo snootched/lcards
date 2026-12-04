@@ -102,9 +102,25 @@ Tools for the three.js background tier, which renders every WebGL background on 
 |---|---|
 | `await webgl.stats()` | Users of the shared context, the context, how many contexts were created (loads the three.js chunk if needed) |
 | `webgl.frameStats(reset?)` | Background frame cost on this page: `{ cards, meanMsPerCardFrame, maxMs, perCard }`; `true` resets the counters after reading |
-| `await webgl.loseContext()` | Simulates the browser dropping the context, to test the Canvas2D fallback |
+| `await webgl.loseContext()` | Simulates the browser dropping the context, to test the Canvas2D fallback; WebGL is retried after 1 s, and cards go back to their three.js scenes |
+| `webgl.setMode(mode)` | How renders reach the cards, for A/B tests on a device: `'bitmap'` (OffscreenCanvas and ImageBitmap, the default) or `'blit'` (a DOM canvas); `null` goes back to the default. Kept in localStorage and applied on the next page load; `stats().mode` shows the one in use |
 
 Details: [Animation API: three.js background scenes](./anim-api#three-js-background-scenes).
+
+### `borg`: Borg intro report
+
+What the Borg assimilation intro did in its last five runs, as JSON text to paste into an issue. It replaces the script users had to paste into the console (`reports/kiosk/borg-diag.js`).
+
+| Command | Returns |
+|---|---|
+| `await borg.report()` | `{ env, runs }`: `env` has the LCARdS version, user agent, GPU, OffscreenCanvas support, reduced motion and the Kiosk Satellite mask; each run has a `verdict`, the renderer (`webgl` or `canvas`), size, visibility, `readyMs`, a `fallback` reason, worker errors and `samples` |
+
+- **Samples:** once a second (up to 30) the worker reports frames drawn on its `requestAnimationFrame` (`raf`) and on its timer fallback (`timer`); `page` is the page's frames since the run started.
+- **Verdicts:** `OK`, `DRAWING ON TIMERS` (the worker's rAF never fired, the timer fallback drew the intro), `NO WORKER FRAMES` (the page drew, the worker did not), `PAGE NOT PAINTING`, `WORKER SILENT` and `WORKER ERROR`.
+
+```javascript
+copy(await window.lcards.debug.borg.report())   // Chrome DevTools: onto the clipboard
+```
 
 ---
 

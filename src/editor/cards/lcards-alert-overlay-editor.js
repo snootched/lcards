@@ -20,6 +20,7 @@ const DISMISS_LABELS = {
     'reset': 'Reset to green alert',
     'auto-dismiss': 'Auto-dismiss',
     'auto-reset': 'Auto-reset to green alert',
+    'none': 'None (stays until the alert clears)',
 };
 
 export class LCARdSAlertOverlayEditor extends LCARdSBaseEditor {

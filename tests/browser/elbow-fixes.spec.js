@@ -121,7 +121,7 @@ test('segmented elbow: the shape texture is clipped to the two segments', async 
         const canvas = /** @type {any} */ (el).shadowRoot.querySelector('canvas');
         if (!canvas || !canvas.width || !canvas.height) return null;
         const w = canvas.width, h = canvas.height;
-        const data = canvas.getContext('2d').getImageData(Math.round(x0 * w), Math.round(y0 * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)).data;
+        const data = window.__canvas2d(canvas).getImageData(Math.round(x0 * w), Math.round(y0 * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)).data;
         let n = 0;
         for (let i = 3; i < data.length; i += 4) if (data[i] > 0) n++;
         return n / (data.length / 4);

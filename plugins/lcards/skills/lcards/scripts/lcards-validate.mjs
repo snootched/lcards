@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-lcards-validate (LCARdS 2026.11.0): third-party notices
+lcards-validate (LCARdS 2026.12.0): third-party notices
 
 LCARdS itself is released under the MIT License (LICENSE in the repository,
 https://github.com/snootched/lcards/blob/main/LICENSE).
@@ -13290,13 +13290,30 @@ const cardIdSchema = {
   description: "Unique card identifier for rule targeting, animations, and debugging (alphanumeric, underscore, hyphen)",
   examples: ["main-button", "nav_home", "control123"]
 };
+const targetIds = (what) => ({
+  oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+  description: `${what}: one id or a list`
+});
+const haTargetSchema = {
+  type: "object",
+  description: "Home Assistant's target: entities named directly, or every entity of a label (on the entity, its device or its area), area, device or floor",
+  properties: {
+    label_id: targetIds("Home Assistant label ids"),
+    area_id: targetIds("Area ids"),
+    device_id: targetIds("Device ids"),
+    floor_id: targetIds("Floor ids"),
+    entity_id: targetIds("Entity ids (hidden and configuration entities count only when named here)")
+  },
+  additionalProperties: false,
+  "x-ui-hints": { selector: { target: {} } }
+};
 const tagsSchema = {
   type: "array",
   items: {
     type: "string",
     pattern: "^[a-zA-Z0-9_-]+$"
   },
-  description: "Tags for bulk rule targeting and grouping. Allows applying rules to multiple cards at once using tag selectors.",
+  description: "LCARdS tags for rules: a rule on tag:<name> targets every card with the tag. Labels set in Home Assistant are separate; rules target those with ha_label:<label_id>.",
   examples: [["navigation", "primary"], ["control", "lights"]]
 };
 const gridOptionsSchema = {
@@ -13355,11 +13372,12 @@ const rulesSchema = {
       },
       when: {
         type: "object",
-        description: "Condition(s) that must be met for rule to apply: entity state and attributes, map_range_cond, time_between, weekday_in, sun_elevation, JavaScript and Jinja2 conditions, and logical composition (all/any/not). Numeric comparisons accept above/below (strict) and at_least/at_most (inclusive).",
+        description: "Condition(s) that must be met for rule to apply: entity state and attributes, target (the entities of a Home Assistant label, area, device or floor, with match: any or all), map_range_cond, time_between, weekday_in, sun_elevation, JavaScript and Jinja2 conditions, and logical composition (all/any/not). Numeric comparisons accept above/below (strict) and at_least/at_most (inclusive).",
         additionalProperties: true,
         examples: [
           { entity: "sensor.temperature", above: 25 },
           { entity: "sensor.temperature", at_least: 25 },
+          { target: { label_id: "low_battery" }, below: 20 },
           { all: [{ entity: "light.bedroom", state: "on" }, { time_between: "22:00-06:00" }] },
           { sun_elevation: { below: 0 } }
         ]
@@ -13370,11 +13388,12 @@ const rulesSchema = {
         properties: {
           overlays: {
             type: "object",
-            description: "Overlay style changes using direct IDs or selectors (all, type:, tag:, pattern:, exclude:)",
+            description: "Overlay style changes using direct IDs or selectors (all, type:, tag:, ha_label:, pattern:, exclude:). ha_label:<label_id> picks the cards and overlays whose entity carries that Home Assistant label, on the entity itself, its device or its area.",
             additionalProperties: true,
             examples: [
               { temp_display: { style: { color: "var(--lcars-red)" } } },
               { "tag:critical": { style: { color: "var(--lcars-alert-red)", border_width: "3px" } } },
+              { "ha_label:low_battery": { style: { color: "var(--lcars-alert-red)" } } },
               { all: { style: { opacity: 0.5 } }, exclude: ["main_display"] }
             ]
           },
@@ -13405,7 +13424,7 @@ const rulesSchema = {
           },
           animations: {
             type: "array",
-            description: "Animations to trigger when rule matches. Supports overlay targeting (ID, tag, type, pattern) and automatic lifecycle management (start on match, stop on unmatch).",
+            description: "Animations to trigger when rule matches. Supports overlay targeting (ID, tag, type, ha_label, pattern) and automatic lifecycle management (start on match, stop on unmatch).",
             items: {
               type: "object",
               properties: {
@@ -13423,6 +13442,11 @@ const rulesSchema = {
                   type: "string",
                   description: "Target all overlays of this type",
                   examples: ["gauge", "text", "icon"]
+                },
+                ha_label: {
+                  type: "string",
+                  description: "Target every card and overlay whose entity carries this Home Assistant label (its label id, set on the entity, its device or its area in Home Assistant)",
+                  examples: ["low_battery", "security"]
                 },
                 pattern: {
                   type: "string",
@@ -13651,7 +13675,7 @@ function textFieldProperties(options = {}) {
       type: "string",
       format: "font-family",
       description: "CSS font-family (single font, comma-separated stack, or CSS variable)",
-      examples: ["Arial", "lcards_eurostile", "Antonio, sans-serif", '"Roboto Mono", monospace', "var(--lcars-font), Antonio, sans-serif"]
+      examples: ["Arial", "lcards_michroma", "Antonio, sans-serif", '"Roboto Mono", monospace', "var(--lcars-font), Antonio, sans-serif"]
     },
     text_transform: {
       type: "string",
@@ -13924,7 +13948,7 @@ function getTextSchema(options = {}) {
             type: "string",
             format: "font-family",
             description: "CSS font-family (single font, comma-separated stack, or CSS variable)",
-            examples: ["Arial", "lcards_eurostile", "Antonio, sans-serif", '"Roboto Mono", monospace', "var(--lcars-font), Antonio, sans-serif"]
+            examples: ["Arial", "lcards_michroma", "Antonio, sans-serif", '"Roboto Mono", monospace', "var(--lcars-font), Antonio, sans-serif"]
           },
           text_transform: {
             type: "string",
@@ -19074,6 +19098,38 @@ function getChartSchema(options = {}) {
       }
     ]
   };
+  {
+    const entityBranch = (
+      /** @type {Record<string, any>} */
+      seriesSchema.anyOf[0].properties
+    );
+    const { name: _name, ...display } = seriesDisplayProperties;
+    seriesSchema.anyOf.splice(1, 0, {
+      type: "object",
+      title: "Series from Home Assistant",
+      properties: {
+        target: { ...haTargetSchema, description: "Home Assistant's target: one series per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities). Each series is named by its entity and takes the next palette colour." },
+        attribute: entityBranch.attribute,
+        statistics: entityBranch.statistics,
+        sort: {
+          type: "string",
+          enum: ["name", "state", "none"],
+          default: "name",
+          description: "Order of the series: name (friendly name), state (current value, low to high) or none (as Home Assistant lists them)"
+        },
+        max_items: { type: "integer", minimum: 1, description: "At most this many series (the first ones after sorting)" },
+        ...display,
+        color: {
+          ...stateColorSchema,
+          description: "rangeBar timeline: a colour per state (an exact state such as heat, then active, inactive, unavailable, then default) for every series. A single colour is not used: each series takes the next palette colour."
+        },
+        states: entityBranch.states,
+        min_duration: entityBranch.min_duration
+      },
+      required: ["target"],
+      additionalProperties: false
+    });
+  }
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
     $id: "https://github.com/snootched/lcards/schemas/chart-schema",
@@ -19130,7 +19186,7 @@ function getChartSchema(options = {}) {
       // ====================================================================
       sources: {
         type: "array",
-        description: "Chart series. Each item plots an entity (history or long-term statistics) or a named DataSource buffer.",
+        description: "Chart series. Each item plots an entity (history or long-term statistics), every entity of a Home Assistant label, area or device ({ target }), or a named DataSource buffer.",
         items: seriesSchema,
         "x-ui-hints": {
           label: "Series",
@@ -20572,7 +20628,7 @@ const dataGridSchema = {
     // ── Data mode ───────────────────────────────────────────────────────
     rows: {
       type: "array",
-      description: "Data mode: the rows, each a list of cells or { values, style, header }. Decorative mode: row styles only ({ style }, such as a colour per row); the list repeats from the top when the grid has more rows.",
+      description: "Data mode: the rows, each a list of cells, { values, style, header }, or { target, values } repeated once per entity of a Home Assistant label, area, device or floor. Decorative mode: row styles only ({ style }, such as a colour per row); the list repeats from the top when the grid has more rows.",
       items: {
         oneOf: [
           { type: "array", title: "Row", items: cellSchema },
@@ -20590,7 +20646,26 @@ const dataGridSchema = {
               },
               sources: { type: "array", deprecated: true, "x-replacement": "values" }
             },
-            required: ["values"]
+            required: ["values"],
+            not: { required: ["target"] }
+          },
+          {
+            type: "object",
+            title: "Rows from Home Assistant",
+            properties: {
+              target: { ...haTargetSchema, description: "Home Assistant's target: the row repeats once per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities)" },
+              values: { type: "array", items: cellSchema, description: "Each copy's cells: {entity} alone is the entity's state; {entity.state}, {entity.name} and {entity.attributes.NAME} in a template read the copy's entity" },
+              sort: {
+                type: "string",
+                enum: ["name", "state", "none"],
+                default: "name",
+                description: "Order of the copies: name (friendly name), state (numbers low to high, then text) or none (as Home Assistant lists them)"
+              },
+              max_items: { type: "integer", minimum: 1, description: "At most this many copies (the first ones after sorting)" },
+              style: dataGridCellStyleSchema
+            },
+            required: ["target", "values"],
+            additionalProperties: false
           },
           {
             type: "object",
@@ -20817,8 +20892,8 @@ const alertOverlaySchema = {
     },
     dismiss_mode: {
       type: "string",
-      enum: ["dismiss", "reset", "auto-dismiss", "auto-reset"],
-      description: "dismiss = hide overlay only; reset = hide + set alert_mode back to green_alert; auto-dismiss = automatically hide after auto_dismiss_seconds; auto-reset = automatically hide and reset alert_mode after auto_dismiss_seconds",
+      enum: ["dismiss", "reset", "auto-dismiss", "auto-reset", "none"],
+      description: "dismiss = hide overlay only; reset = hide + set alert_mode back to green_alert; auto-dismiss = automatically hide after auto_dismiss_seconds; auto-reset = automatically hide and reset alert_mode after auto_dismiss_seconds; none = no click or tap closes it (the backdrop lets clicks through to the dashboard, as with lcards.show_portal_card dismiss: false); it stays until the alert clears",
       default: "dismiss"
     },
     auto_dismiss_seconds: {
@@ -27784,7 +27859,7 @@ const alertComponents = {
         position: "center",
         stretch: true,
         // stretch text to fill width of area
-        font_family: "lcards_microgramma, Antonio",
+        font_family: "lcards_michroma, Antonio",
         font_size_percent: 100,
         padding: {
           top: 2,
@@ -27799,7 +27874,7 @@ const alertComponents = {
         show: true,
         stretch: true,
         // stretch text to fill width of area
-        font_family: "lcards_microgramma, Antonio",
+        font_family: "lcards_michroma, Antonio",
         position: "center",
         font_size_percent: 58,
         padding: {
@@ -28086,17 +28161,17 @@ var hasRequiredCode$1;
 function requireCode$1() {
   if (hasRequiredCode$1) return code$1;
   hasRequiredCode$1 = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.regexpCode = exports$1.getEsmExportName = exports$1.getProperty = exports$1.safeStringify = exports$1.stringify = exports$1.strConcat = exports$1.addCodeArg = exports$1.str = exports$1._ = exports$1.nil = exports$1._Code = exports$1.Name = exports$1.IDENTIFIER = exports$1._CodeOrName = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
     class _CodeOrName {
     }
-    exports$1._CodeOrName = _CodeOrName;
-    exports$1.IDENTIFIER = /^[a-z$_][a-z$_0-9]*$/i;
+    exports._CodeOrName = _CodeOrName;
+    exports.IDENTIFIER = /^[a-z$_][a-z$_0-9]*$/i;
     class Name extends _CodeOrName {
       constructor(s) {
         super();
-        if (!exports$1.IDENTIFIER.test(s))
+        if (!exports.IDENTIFIER.test(s))
           throw new Error("CodeGen: name must be a valid identifier");
         this.str = s;
       }
@@ -28110,7 +28185,7 @@ function requireCode$1() {
         return { [this.str]: 1 };
       }
     }
-    exports$1.Name = Name;
+    exports.Name = Name;
     class _Code extends _CodeOrName {
       constructor(code2) {
         super();
@@ -28138,8 +28213,8 @@ function requireCode$1() {
         }, {});
       }
     }
-    exports$1._Code = _Code;
-    exports$1.nil = new _Code("");
+    exports._Code = _Code;
+    exports.nil = new _Code("");
     function _(strs, ...args) {
       const code2 = [strs[0]];
       let i = 0;
@@ -28149,7 +28224,7 @@ function requireCode$1() {
       }
       return new _Code(code2);
     }
-    exports$1._ = _;
+    exports._ = _;
     const plus = new _Code("+");
     function str2(strs, ...args) {
       const expr = [safeStringify(strs[0])];
@@ -28162,7 +28237,7 @@ function requireCode$1() {
       optimize(expr);
       return new _Code(expr);
     }
-    exports$1.str = str2;
+    exports.str = str2;
     function addCodeArg(code2, arg) {
       if (arg instanceof _Code)
         code2.push(...arg._items);
@@ -28171,7 +28246,7 @@ function requireCode$1() {
       else
         code2.push(interpolate(arg));
     }
-    exports$1.addCodeArg = addCodeArg;
+    exports.addCodeArg = addCodeArg;
     function optimize(expr) {
       let i = 1;
       while (i < expr.length - 1) {
@@ -28207,33 +28282,33 @@ function requireCode$1() {
     function strConcat(c1, c2) {
       return c2.emptyStr() ? c1 : c1.emptyStr() ? c2 : str2`${c1}${c2}`;
     }
-    exports$1.strConcat = strConcat;
+    exports.strConcat = strConcat;
     function interpolate(x) {
       return typeof x == "number" || typeof x == "boolean" || x === null ? x : safeStringify(Array.isArray(x) ? x.join(",") : x);
     }
     function stringify2(x) {
       return new _Code(safeStringify(x));
     }
-    exports$1.stringify = stringify2;
+    exports.stringify = stringify2;
     function safeStringify(x) {
       return JSON.stringify(x).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     }
-    exports$1.safeStringify = safeStringify;
+    exports.safeStringify = safeStringify;
     function getProperty(key) {
-      return typeof key == "string" && exports$1.IDENTIFIER.test(key) ? new _Code(`.${key}`) : _`[${key}]`;
+      return typeof key == "string" && exports.IDENTIFIER.test(key) ? new _Code(`.${key}`) : _`[${key}]`;
     }
-    exports$1.getProperty = getProperty;
+    exports.getProperty = getProperty;
     function getEsmExportName(key) {
-      if (typeof key == "string" && exports$1.IDENTIFIER.test(key)) {
+      if (typeof key == "string" && exports.IDENTIFIER.test(key)) {
         return new _Code(`${key}`);
       }
       throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
     }
-    exports$1.getEsmExportName = getEsmExportName;
+    exports.getEsmExportName = getEsmExportName;
     function regexpCode(rx) {
       return new _Code(rx.toString());
     }
-    exports$1.regexpCode = regexpCode;
+    exports.regexpCode = regexpCode;
   })(code$1);
   return code$1;
 }
@@ -28242,9 +28317,9 @@ var hasRequiredScope;
 function requireScope() {
   if (hasRequiredScope) return scope;
   hasRequiredScope = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.ValueScope = exports$1.ValueScopeName = exports$1.Scope = exports$1.varKinds = exports$1.UsedValueState = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
     const code_1 = requireCode$1();
     class ValueError extends Error {
       constructor(name) {
@@ -28256,8 +28331,8 @@ function requireScope() {
     (function(UsedValueState2) {
       UsedValueState2[UsedValueState2["Started"] = 0] = "Started";
       UsedValueState2[UsedValueState2["Completed"] = 1] = "Completed";
-    })(UsedValueState || (exports$1.UsedValueState = UsedValueState = {}));
-    exports$1.varKinds = {
+    })(UsedValueState || (exports.UsedValueState = UsedValueState = {}));
+    exports.varKinds = {
       const: new code_1.Name("const"),
       let: new code_1.Name("let"),
       var: new code_1.Name("var")
@@ -28286,7 +28361,7 @@ function requireScope() {
         return this._names[prefix] = { prefix, index: 0 };
       }
     }
-    exports$1.Scope = Scope;
+    exports.Scope = Scope;
     class ValueScopeName extends code_1.Name {
       constructor(prefix, nameStr) {
         super(nameStr);
@@ -28297,7 +28372,7 @@ function requireScope() {
         this.scopePath = (0, code_1._)`.${new code_1.Name(property)}[${itemIndex}]`;
       }
     }
-    exports$1.ValueScopeName = ValueScopeName;
+    exports.ValueScopeName = ValueScopeName;
     const line = (0, code_1._)`\n`;
     class ValueScope extends Scope {
       constructor(opts) {
@@ -28367,7 +28442,7 @@ function requireScope() {
             nameSet.set(name, UsedValueState.Started);
             let c = valueCode(name);
             if (c) {
-              const def = this.opts.es5 ? exports$1.varKinds.var : exports$1.varKinds.const;
+              const def = this.opts.es5 ? exports.varKinds.var : exports.varKinds.const;
               code2 = (0, code_1._)`${code2}${def} ${name} = ${c};${this.opts._n}`;
             } else if (c = getCode === null || getCode === void 0 ? void 0 : getCode(name)) {
               code2 = (0, code_1._)`${code2}${c}${this.opts._n}`;
@@ -28380,7 +28455,7 @@ function requireScope() {
         return code2;
       }
     }
-    exports$1.ValueScope = ValueScope;
+    exports.ValueScope = ValueScope;
   })(scope);
   return scope;
 }
@@ -28388,50 +28463,50 @@ var hasRequiredCodegen;
 function requireCodegen() {
   if (hasRequiredCodegen) return codegen;
   hasRequiredCodegen = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.or = exports$1.and = exports$1.not = exports$1.CodeGen = exports$1.operators = exports$1.varKinds = exports$1.ValueScopeName = exports$1.ValueScope = exports$1.Scope = exports$1.Name = exports$1.regexpCode = exports$1.stringify = exports$1.getProperty = exports$1.nil = exports$1.strConcat = exports$1.str = exports$1._ = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
     const code_1 = requireCode$1();
     const scope_1 = requireScope();
     var code_2 = requireCode$1();
-    Object.defineProperty(exports$1, "_", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "_", { enumerable: true, get: function() {
       return code_2._;
     } });
-    Object.defineProperty(exports$1, "str", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "str", { enumerable: true, get: function() {
       return code_2.str;
     } });
-    Object.defineProperty(exports$1, "strConcat", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "strConcat", { enumerable: true, get: function() {
       return code_2.strConcat;
     } });
-    Object.defineProperty(exports$1, "nil", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "nil", { enumerable: true, get: function() {
       return code_2.nil;
     } });
-    Object.defineProperty(exports$1, "getProperty", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "getProperty", { enumerable: true, get: function() {
       return code_2.getProperty;
     } });
-    Object.defineProperty(exports$1, "stringify", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "stringify", { enumerable: true, get: function() {
       return code_2.stringify;
     } });
-    Object.defineProperty(exports$1, "regexpCode", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "regexpCode", { enumerable: true, get: function() {
       return code_2.regexpCode;
     } });
-    Object.defineProperty(exports$1, "Name", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "Name", { enumerable: true, get: function() {
       return code_2.Name;
     } });
     var scope_2 = requireScope();
-    Object.defineProperty(exports$1, "Scope", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "Scope", { enumerable: true, get: function() {
       return scope_2.Scope;
     } });
-    Object.defineProperty(exports$1, "ValueScope", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "ValueScope", { enumerable: true, get: function() {
       return scope_2.ValueScope;
     } });
-    Object.defineProperty(exports$1, "ValueScopeName", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "ValueScopeName", { enumerable: true, get: function() {
       return scope_2.ValueScopeName;
     } });
-    Object.defineProperty(exports$1, "varKinds", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "varKinds", { enumerable: true, get: function() {
       return scope_2.varKinds;
     } });
-    exports$1.operators = {
+    exports.operators = {
       GT: new code_1._Code(">"),
       GTE: new code_1._Code(">="),
       LT: new code_1._Code("<"),
@@ -28844,7 +28919,7 @@ function requireCodegen() {
       }
       // `+=` code
       add(lhs, rhs) {
-        return this._leafNode(new AssignOp(lhs, exports$1.operators.ADD, rhs));
+        return this._leafNode(new AssignOp(lhs, exports.operators.ADD, rhs));
       }
       // appends passed SafeExpr to code or executes Block
       code(c) {
@@ -29044,7 +29119,7 @@ function requireCodegen() {
         ns[ns.length - 1] = node;
       }
     }
-    exports$1.CodeGen = CodeGen;
+    exports.CodeGen = CodeGen;
     function addNames(names2, from) {
       for (const n in from)
         names2[n] = (names2[n] || 0) + (from[n] || 0);
@@ -29085,17 +29160,17 @@ function requireCodegen() {
     function not2(x) {
       return typeof x == "boolean" || typeof x == "number" || x === null ? !x : (0, code_1._)`!${par(x)}`;
     }
-    exports$1.not = not2;
-    const andCode = mappend(exports$1.operators.AND);
+    exports.not = not2;
+    const andCode = mappend(exports.operators.AND);
     function and(...args) {
       return args.reduce(andCode);
     }
-    exports$1.and = and;
-    const orCode = mappend(exports$1.operators.OR);
+    exports.and = and;
+    const orCode = mappend(exports.operators.OR);
     function or(...args) {
       return args.reduce(orCode);
     }
-    exports$1.or = or;
+    exports.or = or;
     function mappend(op) {
       return (x, y) => x === code_1.nil ? y : y === code_1.nil ? x : (0, code_1._)`${par(x)} ${op} ${par(y)}`;
     }
@@ -29315,19 +29390,19 @@ var hasRequiredErrors;
 function requireErrors() {
   if (hasRequiredErrors) return errors;
   hasRequiredErrors = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.extendErrors = exports$1.resetErrorsCount = exports$1.reportExtraError = exports$1.reportError = exports$1.keyword$DataError = exports$1.keywordError = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
     const codegen_1 = requireCodegen();
     const util_1 = requireUtil();
     const names_1 = requireNames();
-    exports$1.keywordError = {
+    exports.keywordError = {
       message: ({ keyword: keyword2 }) => (0, codegen_1.str)`must pass "${keyword2}" keyword validation`
     };
-    exports$1.keyword$DataError = {
+    exports.keyword$DataError = {
       message: ({ keyword: keyword2, schemaType }) => schemaType ? (0, codegen_1.str)`"${keyword2}" keyword must be ${schemaType} ($data)` : (0, codegen_1.str)`"${keyword2}" keyword is invalid ($data)`
     };
-    function reportError(cxt, error = exports$1.keywordError, errorPaths, overrideAllErrors) {
+    function reportError(cxt, error = exports.keywordError, errorPaths, overrideAllErrors) {
       const { it } = cxt;
       const { gen, compositeRule, allErrors } = it;
       const errObj = errorObjectCode(cxt, error, errorPaths);
@@ -29337,8 +29412,8 @@ function requireErrors() {
         returnErrors(it, (0, codegen_1._)`[${errObj}]`);
       }
     }
-    exports$1.reportError = reportError;
-    function reportExtraError(cxt, error = exports$1.keywordError, errorPaths) {
+    exports.reportError = reportError;
+    function reportExtraError(cxt, error = exports.keywordError, errorPaths) {
       const { it } = cxt;
       const { gen, compositeRule, allErrors } = it;
       const errObj = errorObjectCode(cxt, error, errorPaths);
@@ -29347,12 +29422,12 @@ function requireErrors() {
         returnErrors(it, names_1.default.vErrors);
       }
     }
-    exports$1.reportExtraError = reportExtraError;
+    exports.reportExtraError = reportExtraError;
     function resetErrorsCount(gen, errsCount) {
       gen.assign(names_1.default.errors, errsCount);
       gen.if((0, codegen_1._)`${names_1.default.vErrors} !== null`, () => gen.if(errsCount, () => gen.assign((0, codegen_1._)`${names_1.default.vErrors}.length`, errsCount), () => gen.assign(names_1.default.vErrors, null)));
     }
-    exports$1.resetErrorsCount = resetErrorsCount;
+    exports.resetErrorsCount = resetErrorsCount;
     function extendErrors({ gen, keyword: keyword2, schemaValue, data, errsCount, it }) {
       if (errsCount === void 0)
         throw new Error("ajv implementation error");
@@ -29367,7 +29442,7 @@ function requireErrors() {
         }
       });
     }
-    exports$1.extendErrors = extendErrors;
+    exports.extendErrors = extendErrors;
     function addError(gen, errObj) {
       const err = gen.const("err", errObj);
       gen.if((0, codegen_1._)`${names_1.default.vErrors} === null`, () => gen.assign(names_1.default.vErrors, (0, codegen_1._)`[${err}]`), (0, codegen_1._)`${names_1.default.vErrors}.push(${err})`);
@@ -32353,30 +32428,30 @@ var hasRequiredCore$1;
 function requireCore$1() {
   if (hasRequiredCore$1) return core$1;
   hasRequiredCore$1 = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.CodeGen = exports$1.Name = exports$1.nil = exports$1.stringify = exports$1.str = exports$1._ = exports$1.KeywordCxt = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
     var validate_1 = requireValidate();
-    Object.defineProperty(exports$1, "KeywordCxt", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "KeywordCxt", { enumerable: true, get: function() {
       return validate_1.KeywordCxt;
     } });
     var codegen_1 = requireCodegen();
-    Object.defineProperty(exports$1, "_", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "_", { enumerable: true, get: function() {
       return codegen_1._;
     } });
-    Object.defineProperty(exports$1, "str", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "str", { enumerable: true, get: function() {
       return codegen_1.str;
     } });
-    Object.defineProperty(exports$1, "stringify", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "stringify", { enumerable: true, get: function() {
       return codegen_1.stringify;
     } });
-    Object.defineProperty(exports$1, "nil", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "nil", { enumerable: true, get: function() {
       return codegen_1.nil;
     } });
-    Object.defineProperty(exports$1, "Name", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "Name", { enumerable: true, get: function() {
       return codegen_1.Name;
     } });
-    Object.defineProperty(exports$1, "CodeGen", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "CodeGen", { enumerable: true, get: function() {
       return codegen_1.CodeGen;
     } });
     const validation_error_1 = requireValidation_error();
@@ -32830,7 +32905,7 @@ function requireCore$1() {
     }
     Ajv2.ValidationError = validation_error_1.default;
     Ajv2.MissingRefError = ref_error_1.default;
-    exports$1.default = Ajv2;
+    exports.default = Ajv2;
     function checkOptions(checkOpts, options, msg, log2 = "error") {
       for (const key in checkOpts) {
         const opt = key;
@@ -33871,13 +33946,13 @@ var hasRequiredDependencies;
 function requireDependencies() {
   if (hasRequiredDependencies) return dependencies;
   hasRequiredDependencies = 1;
-  (function(exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.validateSchemaDeps = exports$1.validatePropertyDeps = exports$1.error = void 0;
+  (function(exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
     const codegen_1 = requireCodegen();
     const util_1 = requireUtil();
     const code_1 = requireCode();
-    exports$1.error = {
+    exports.error = {
       message: ({ params: { property, depsCount, deps } }) => {
         const property_ies = depsCount === 1 ? "property" : "properties";
         return (0, codegen_1.str)`must have ${property_ies} ${deps} when property ${property} is present`;
@@ -33892,7 +33967,7 @@ function requireDependencies() {
       keyword: "dependencies",
       type: "object",
       schemaType: "object",
-      error: exports$1.error,
+      error: exports.error,
       code(cxt) {
         const [propDeps, schDeps] = splitDependencies(cxt);
         validatePropertyDeps(cxt, propDeps);
@@ -33938,7 +34013,7 @@ function requireDependencies() {
         }
       }
     }
-    exports$1.validatePropertyDeps = validatePropertyDeps;
+    exports.validatePropertyDeps = validatePropertyDeps;
     function validateSchemaDeps(cxt, schemaDeps = cxt.schema) {
       const { gen, data, keyword: keyword2, it } = cxt;
       const valid = gen.name("valid");
@@ -33957,8 +34032,8 @@ function requireDependencies() {
         cxt.ok(valid);
       }
     }
-    exports$1.validateSchemaDeps = validateSchemaDeps;
-    exports$1.default = def;
+    exports.validateSchemaDeps = validateSchemaDeps;
+    exports.default = def;
   })(dependencies);
   return dependencies;
 }
@@ -35025,9 +35100,9 @@ var hasRequiredAjv;
 function requireAjv() {
   if (hasRequiredAjv) return ajv.exports;
   hasRequiredAjv = 1;
-  (function(module, exports$1) {
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.MissingRefError = exports$1.ValidationError = exports$1.CodeGen = exports$1.Name = exports$1.nil = exports$1.stringify = exports$1.str = exports$1._ = exports$1.KeywordCxt = exports$1.Ajv = void 0;
+  (function(module, exports) {
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
     const core_1 = requireCore$1();
     const draft7_1 = requireDraft7();
     const discriminator_1 = requireDiscriminator();
@@ -35053,40 +35128,40 @@ function requireAjv() {
         return this.opts.defaultMeta = super.defaultMeta() || (this.getSchema(META_SCHEMA_ID) ? META_SCHEMA_ID : void 0);
       }
     }
-    exports$1.Ajv = Ajv2;
-    module.exports = exports$1 = Ajv2;
+    exports.Ajv = Ajv2;
+    module.exports = exports = Ajv2;
     module.exports.Ajv = Ajv2;
-    Object.defineProperty(exports$1, "__esModule", { value: true });
-    exports$1.default = Ajv2;
+    Object.defineProperty(exports, "__esModule", { value: true });
+    exports.default = Ajv2;
     var validate_1 = requireValidate();
-    Object.defineProperty(exports$1, "KeywordCxt", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "KeywordCxt", { enumerable: true, get: function() {
       return validate_1.KeywordCxt;
     } });
     var codegen_1 = requireCodegen();
-    Object.defineProperty(exports$1, "_", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "_", { enumerable: true, get: function() {
       return codegen_1._;
     } });
-    Object.defineProperty(exports$1, "str", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "str", { enumerable: true, get: function() {
       return codegen_1.str;
     } });
-    Object.defineProperty(exports$1, "stringify", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "stringify", { enumerable: true, get: function() {
       return codegen_1.stringify;
     } });
-    Object.defineProperty(exports$1, "nil", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "nil", { enumerable: true, get: function() {
       return codegen_1.nil;
     } });
-    Object.defineProperty(exports$1, "Name", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "Name", { enumerable: true, get: function() {
       return codegen_1.Name;
     } });
-    Object.defineProperty(exports$1, "CodeGen", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "CodeGen", { enumerable: true, get: function() {
       return codegen_1.CodeGen;
     } });
     var validation_error_1 = requireValidation_error();
-    Object.defineProperty(exports$1, "ValidationError", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "ValidationError", { enumerable: true, get: function() {
       return validation_error_1.default;
     } });
     var ref_error_1 = requireRef_error();
-    Object.defineProperty(exports$1, "MissingRefError", { enumerable: true, get: function() {
+    Object.defineProperty(exports, "MissingRefError", { enumerable: true, get: function() {
       return ref_error_1.default;
     } });
   })(ajv, ajv.exports);
@@ -35117,10 +35192,14 @@ function legacyBuffer(item) {
   const key = String(raw).split(".").pop();
   return key === "main" ? void 0 : key;
 }
+function isTargetSource(item) {
+  return !!item && typeof item === "object" && !Array.isArray(item) && item.entity === void 0 && item.datasource === void 0 && !!item.target && typeof item.target === "object" && !Array.isArray(item.target);
+}
 function isCanonicalItem(item) {
   if (!item || typeof item !== "object" || Array.isArray(item)) return false;
   if ("key" in item || "id" in item || "yaxis" in item) return false;
   if (typeof item.entity === "string") return cleanAttribute(item.attribute) === item.attribute;
+  if (isTargetSource(item)) return cleanAttribute(item.attribute) === item.attribute;
   if (typeof item.datasource === "string") {
     return !EDITOR_SERIES.test(item.datasource) && !EDITOR_PLACEHOLDER.test(item.datasource) && (item.buffer === void 0 || !String(item.buffer).includes(".") && item.buffer !== "main");
   }
@@ -35656,6 +35735,7 @@ function registryIssues(node, tag, reg) {
     });
   }
   walk(node, "", (value, path) => {
+    if (typeof value === "string" && reg.fonts && path.split(".").pop() === "font_family") out.push(...fontFamilyIssues(path, value, reg.fonts));
     if (typeof value === "string") {
       for (const m of value.matchAll(/theme:([a-zA-Z][a-zA-Z0-9._-]*)/g)) {
         if (classifyThemePath(m[1], tokenSet) === "unknown") out.push({ path, message: `unknown theme token "theme:${m[1]}"${themeSuggestion(m[1], reg.theme_tokens)}` });
@@ -35685,6 +35765,27 @@ function registryIssues(node, tag, reg) {
       }
     }
   });
+  return out;
+}
+function fontFamilyIssues(path, value, fonts) {
+  if (!isLiteral(value)) return [];
+  const out = [];
+  const known = [...fonts.included, ...fonts.byof];
+  const userKey = new RegExp(fonts.user_key_pattern);
+  for (const raw of value.split(",")) {
+    const name = fonts.legacy?.[raw.trim().replace(/^['"]|['"]$/g, "")] ?? raw.trim().replace(/^['"]|['"]$/g, "");
+    if (!name.startsWith("lcards_")) continue;
+    if (fonts.included.includes(name)) continue;
+    if (fonts.byof.includes(name)) {
+      out.push({ path, severity: "info", message: `"${name}" is a bring-your-own font: LCARdS doesn't include it, and it shows Antonio until its file is added in LCARdS Config > Fonts` });
+      continue;
+    }
+    if (name.startsWith("lcards_user_")) {
+      if (!userKey.test(name)) out.push({ path, message: `"${name}" is not a valid user font key (lcards_user_ and 1 to 40 lower-case letters, digits or underscores)` });
+      continue;
+    }
+    out.push({ path, message: `unknown LCARdS font "${name}"${suggest(name, known)}; your own fonts are lcards_user_<name> keys from LCARdS Config > Fonts` });
+  }
   return out;
 }
 function flyToIssues(node, tag) {
@@ -36165,7 +36266,7 @@ function createConfigValidator({ entries, registries = null }) {
       }
     }
     if (registries) {
-      for (const r of registryIssues(node, tag, registries)) add("warning", "registry", r.path, r.message);
+      for (const r of registryIssues(node, tag, registries)) add(r.severity ?? "warning", "registry", r.path, r.message);
     }
     if (tag === "lcards-astrometrics-card") {
       for (const r of astrometricsIssues(node)) add(r.severity, "reference", r.path, r.message);
@@ -36194,9 +36295,9 @@ const _lcardsRegistriesStub = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Obje
   __proto__: null,
   buildRegistries
 }, Symbol.toStringTag, { value: "Module" }));
-var define_LCARDS_REGISTRIES_default = { $comment: "LCARdS 2026.11.0: built-in names a config can refer to. Generated by scripts/generate-llm-schema.js; do not hand-edit. User packs can add more at runtime.", lcards_version: "2026.11.0", button_presets: ["bar-label-base", "bar-label-bullet-left", "bar-label-bullet-right", "bar-label-capped-left", "bar-label-capped-right", "bar-label-center", "bar-label-left", "bar-label-lozenge", "bar-label-right", "bar-label-square", "barrel", "barrel-right", "bullet", "bullet-right", "capped", "capped-right", "filled", "filled-right", "icon", "lozenge", "lozenge-right", "outline", "outline-right", "panel-dark", "panel-flagged", "panel-light", "text-only", "toggle-tab"], slider_presets: ["gauge-basic", "gauge-left-border", "gauge-left-border-rounded", "picard-gauge-column", "picard-gauge-vertical", "picard-ring", "pills-basic", "pills-left-border", "pills-left-border-rounded", "ring", "shaped-horizontal", "shaped-vertical"], components: { dpad: ["dpad"], dpad_voyager: ["dpad_voyager"], slider: ["default", "demo", "picard", "ring", "shaped"], elbow: ["bar-parallelogram", "bar-slant-left", "bar-slant-right", "diagonal-cap-footer-left", "diagonal-cap-footer-right", "diagonal-cap-left", "diagonal-cap-right", "footer-contained", "footer-left", "footer-open", "footer-right", "frame", "header-contained", "header-left", "header-open", "header-right"], alert: ["alert"], brackets: ["brackets"] }, component_presets: { dpad: ["default"], dpad_voyager: ["default"], alert: ["condition_black", "condition_blue", "condition_gray", "condition_green", "condition_red", "condition_yellow", "default"], brackets: ["default"] }, animation_presets: ["blink", "boot-sequence", "bounce", "cascade", "cascade-color", "chaos", "color-shift", "custom", "draw", "fade", "flicker", "glitch", "glow", "march", "morph", "motionpath", "physics-spring", "pulse", "ripple", "rotate", "scale", "scale-reset", "sensor-sweep", "sequence", "set", "shake", "shimmer", "skew", "slide", "stagger-flash", "stagger-grid", "stagger-radial", "stagger-wave", "strobe", "tap-ripple", "text-decode", "text-glitch", "text-reveal", "text-scramble", "text-typewriter", "timeline-attention", "timeline-cascade"], background_presets: ["cascade", "contour-field", "flow", "fluid", "grid", "grid-diagonal", "grid-hexagonal", "holo-sphere", "image", "level", "nebula", "plasma", "scanlines", "shimmer", "solid", "starfield", "warp-starfield"], filters: ["blur", "brightness", "contrast", "drop-shadow", "feBlend", "feColorMatrix", "feComposite", "feDisplacementMap", "feGaussianBlur", "feMorphology", "feOffset", "feTurbulence", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia", "tint"], sound_events: ["alert_black", "alert_blue", "alert_clear", "alert_gray", "alert_red", "alert_yellow", "borg_assimilate", "borg_deassimilate", "card_double_tap", "card_hold", "card_hover", "card_tap", "dashboard_edit_save", "dashboard_edit_start", "dialog_close", "dialog_open", "error", "menu_expand", "more_info_open", "nav_page", "notification", "slider_change", "slider_drag_end", "slider_drag_start", "system_ready", "toggle_off", "toggle_on"], sound_schemes: ["lcards_default"], sound_assets: ["alert_klaxon_1", "alert_klaxon_2", "astrometrics_controls", "computer_activate", "computer_beep_sequence_1", "computer_beep_sequence_2", "computer_beep_sequence_3", "computer_beep_sequence_4", "computer_beep_sequence_5", "computer_screen_off_button_push", "ds9_bajoran_comm", "ds9_doorchime", "ent_b_swoosh_clean", "ent_doorchime", "forcefield_powering_down", "helm_beep_sequence_1", "helm_beep_sequence_2", "helm_beep_sequence_3", "jefferies_tube", "key_ok_1", "key_ok_2", "key_ok_3", "key_ok_4", "key_ok_5", "key_ok_6", "lcards_default_alert_black", "lcards_default_alert_blue", "lcards_default_alert_clear", "lcards_default_alert_gray", "lcards_default_alert_red", "lcards_default_alert_yellow", "lcards_default_dashboard_edit_save", "lcards_default_dashboard_edit_start", "lcards_default_dialog_close", "lcards_default_dialog_open", "lcards_default_double_tap", "lcards_default_error", "lcards_default_hold", "lcards_default_hover", "lcards_default_menu_expand", "lcards_default_nav", "lcards_default_notification", "lcards_default_slider_grab", "lcards_default_slider_release", "lcards_default_system_ready", "lcards_default_tap", "lcards_default_toggle_off", "lcards_default_toggle_on", "ops_beep_sequence", "padd_1", "padd_2", "padd_3", "padd_button_sequence", "power_down", "power_hold_and_off", "power_up1", "power_up2", "power_up3", "power_up4", "screen_scroll_1", "screen_scroll_2", "screen_scroll_3", "sensors_1", "short", "tactical_beep_sequence", "ten_forward_doors", "tng_chime_clean", "tng_chirp_1", "tng_chirp_2", "tng_chirp_3", "tng_nemesis_intruder_alert", "tng_poweringdown", "tng_poweringup", "tng_powerloss", "tng_red_alert_1", "tng_red_alert_2", "tng_red_alert_3", "tng_red_alert_4", "tng_swoosh_clean", "voy_blue_alert", "voy_door_chime_1", "voy_door_chime_2", "voy_intruder_alert", "voy_red_alert_1", "voy_red_alert_2"], msd_backgrounds: ["builtin:enterprise-d-shuttlecraft15-anomaly", "builtin:galaxy-class-lineart", "builtin:ncc-1701-a", "builtin:ncc-1701-a-blue", "builtin:ncc-1701-kelvin"], text_positions: ["top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right", "top", "bottom", "left", "right", "left-center", "right-center"], theme_tokens: ["borders.radius.base", "borders.radius.full", "borders.radius.lg", "borders.radius.none", "borders.radius.sm", "borders.radius.xl", "borders.width.base", "borders.width.none", "borders.width.thick", "borders.width.thin", "colors.alert.black", "colors.alert.blue", "colors.alert.gray", "colors.alert.green", "colors.alert.red", "colors.alert.yellow", "colors.card.bottomColor", "colors.card.button", "colors.card.buttonOff", "colors.card.buttonOn", "colors.card.buttonUnavailable", "colors.card.topColor", "colors.chart.axis", "colors.chart.background", "colors.chart.grid", "colors.chart.series", "colors.chart.stroke", "colors.grid.cascadeEnd", "colors.grid.cascadeMid", "colors.grid.cascadeStart", "colors.status.error", "colors.status.success", "colors.status.unknown", "colors.status.warning", "colors.text.disabled", "colors.text.onDark", "colors.text.onLight", "colors.ui.primary", "colors.ui.quaternary", "colors.ui.secondary", "colors.ui.tertiary", "components.alert.bars.stroke.default", "components.alert.shape.fill.active", "components.alert.shape.fill.default", "components.alert.shape.fill.hover", "components.alert.shape.fill.inactive", "components.alert.shape.fill.pressed", "components.alert.shape.fill.unavailable", "components.alert.text.alert_text.fill.default", "components.alert.text.sub_text.fill.default", "components.backgroundAnimation.grid.fill.color", "components.backgroundAnimation.grid.intervals.majorCol", "components.backgroundAnimation.grid.intervals.majorRow", "components.backgroundAnimation.grid.line.color", "components.backgroundAnimation.grid.line.colorMajor", "components.backgroundAnimation.grid.line.width", "components.backgroundAnimation.grid.line.widthMajor", "components.backgroundAnimation.grid.scroll.speedDiagonal", "components.backgroundAnimation.grid.scroll.speedFilled", "components.backgroundAnimation.grid.scroll.speedX", "components.backgroundAnimation.grid.scroll.speedY", "components.backgroundAnimation.grid.spacing.default", "components.backgroundAnimation.grid.spacing.diagonal", "components.backgroundAnimation.grid.spacing.filled", "components.backgroundAnimation.grid.spacing.hexRadius", "components.backgroundAnimation.nebula.cloud.colors", "components.backgroundAnimation.nebula.cloud.count", "components.backgroundAnimation.nebula.cloud.maxOpacity", "components.backgroundAnimation.nebula.cloud.maxRadius", "components.backgroundAnimation.nebula.cloud.minOpacity", "components.backgroundAnimation.nebula.cloud.minRadius", "components.backgroundAnimation.nebula.scroll.speedX", "components.backgroundAnimation.nebula.scroll.speedY", "components.backgroundAnimation.nebula.turbulence.intensity", "components.backgroundAnimation.nebula.turbulence.noiseScale", "components.backgroundAnimation.starfield.parallax.depthFactor", "components.backgroundAnimation.starfield.parallax.layers", "components.backgroundAnimation.starfield.scroll.speedX", "components.backgroundAnimation.starfield.scroll.speedY", "components.backgroundAnimation.starfield.star.color", "components.backgroundAnimation.starfield.star.count", "components.backgroundAnimation.starfield.star.maxOpacity", "components.backgroundAnimation.starfield.star.maxRadius", "components.backgroundAnimation.starfield.star.minOpacity", "components.backgroundAnimation.starfield.star.minRadius", "components.button.background.active", "components.button.background.default", "components.button.background.hover", "components.button.background.inactive", "components.button.background.pressed", "components.button.background.transparent", "components.button.background.unavailable", "components.button.border.color.active", "components.button.border.color.default", "components.button.border.color.hover", "components.button.border.color.inactive", "components.button.border.color.pressed", "components.button.border.color.unavailable", "components.button.border.radius", "components.button.border.width", "components.button.icon.color.active", "components.button.icon.color.default", "components.button.icon.color.inactive", "components.button.icon.color.unavailable", "components.button.icon.divider.color.active", "components.button.icon.divider.color.default", "components.button.icon.divider.color.inactive", "components.button.icon.divider.color.unavailable", "components.button.icon.divider.width", "components.button.icon.layout_spacing", "components.button.icon.size", "components.button.layout.height.icon", "components.button.layout.height.standard", "components.button.layout.minHeight", "components.button.layout.minWidth", "components.button.radius.full", "components.button.radius.large", "components.button.radius.none", "components.button.text.cap_height_ratio", "components.button.text.color.active", "components.button.text.color.default", "components.button.text.color.inactive", "components.button.text.color.unavailable", "components.button.text.font_family", "components.button.text.font_size", "components.button.text.font_weight", "components.button.text.text_transform", "components.chart.axisColor", "components.chart.colors", "components.chart.fontFamily", "components.chart.fontSize", "components.chart.gridColor", "components.chart.strokeWidth", "components.dpad.segment.center.fill.active", "components.dpad.segment.center.fill.default", "components.dpad.segment.center.fill.hover", "components.dpad.segment.center.fill.inactive", "components.dpad.segment.center.fill.pressed", "components.dpad.segment.center.fill.unavailable", "components.dpad.segment.center.fill.unknown", "components.dpad.segment.center.glyph.default", "components.dpad.segment.center.stroke-width.active", "components.dpad.segment.center.stroke-width.default", "components.dpad.segment.center.stroke-width.hover", "components.dpad.segment.center.stroke-width.inactive", "components.dpad.segment.center.stroke-width.pressed", "components.dpad.segment.center.stroke-width.unavailable", "components.dpad.segment.center.stroke-width.unknown", "components.dpad.segment.center.stroke.active", "components.dpad.segment.center.stroke.default", "components.dpad.segment.center.stroke.hover", "components.dpad.segment.center.stroke.inactive", "components.dpad.segment.center.stroke.pressed", "components.dpad.segment.center.stroke.unavailable", "components.dpad.segment.center.stroke.unknown", "components.dpad.segment.diagonal.fill.active", "components.dpad.segment.diagonal.fill.default", "components.dpad.segment.diagonal.fill.hover", "components.dpad.segment.diagonal.fill.inactive", "components.dpad.segment.diagonal.fill.pressed", "components.dpad.segment.diagonal.fill.unavailable", "components.dpad.segment.diagonal.fill.unknown", "components.dpad.segment.diagonal.glyph.default", "components.dpad.segment.diagonal.stroke-width.active", "components.dpad.segment.diagonal.stroke-width.default", "components.dpad.segment.diagonal.stroke-width.hover", "components.dpad.segment.diagonal.stroke-width.inactive", "components.dpad.segment.diagonal.stroke-width.pressed", "components.dpad.segment.diagonal.stroke-width.unavailable", "components.dpad.segment.diagonal.stroke-width.unknown", "components.dpad.segment.diagonal.stroke.active", "components.dpad.segment.diagonal.stroke.default", "components.dpad.segment.diagonal.stroke.hover", "components.dpad.segment.diagonal.stroke.inactive", "components.dpad.segment.diagonal.stroke.pressed", "components.dpad.segment.diagonal.stroke.unavailable", "components.dpad.segment.diagonal.stroke.unknown", "components.dpad.segment.directional.fill.active", "components.dpad.segment.directional.fill.default", "components.dpad.segment.directional.fill.hover", "components.dpad.segment.directional.fill.inactive", "components.dpad.segment.directional.fill.pressed", "components.dpad.segment.directional.fill.unavailable", "components.dpad.segment.directional.fill.unknown", "components.dpad.segment.directional.glyph.default", "components.dpad.segment.directional.stroke-width.active", "components.dpad.segment.directional.stroke-width.default", "components.dpad.segment.directional.stroke-width.hover", "components.dpad.segment.directional.stroke-width.inactive", "components.dpad.segment.directional.stroke-width.pressed", "components.dpad.segment.directional.stroke-width.unavailable", "components.dpad.segment.directional.stroke-width.unknown", "components.dpad.segment.directional.stroke.active", "components.dpad.segment.directional.stroke.default", "components.dpad.segment.directional.stroke.hover", "components.dpad.segment.directional.stroke.inactive", "components.dpad.segment.directional.stroke.pressed", "components.dpad.segment.directional.stroke.unavailable", "components.dpad.segment.directional.stroke.unknown", "components.dpad.segment.ring.fill.active", "components.dpad.segment.ring.fill.default", "components.dpad.segment.ring.fill.hover", "components.dpad.segment.ring.fill.inactive", "components.dpad.segment.ring.fill.pressed", "components.dpad.segment.ring.fill.unavailable", "components.dpad.segment.ring.fill.unknown", "components.dpad.segment.ring.stroke-width.active", "components.dpad.segment.ring.stroke-width.hover", "components.dpad.segment.ring.stroke-width.inactive", "components.dpad.segment.ring.stroke-width.pressed", "components.dpad.segment.ring.stroke-width.unavailable", "components.dpad.segment.ring.stroke-width.unknown", "components.dpad.segment.ring.stroke.active", "components.dpad.segment.ring.stroke.hover", "components.dpad.segment.ring.stroke.inactive", "components.dpad.segment.ring.stroke.pressed", "components.dpad.segment.ring.stroke.unavailable", "components.dpad.segment.ring.stroke.unknown", "components.elbow.footer.background.active", "components.elbow.footer.background.default", "components.elbow.footer.background.hover", "components.elbow.footer.background.inactive", "components.elbow.footer.background.pressed", "components.elbow.footer.background.unavailable", "components.elbow.header.background.active", "components.elbow.header.background.default", "components.elbow.header.background.hover", "components.elbow.header.background.inactive", "components.elbow.header.background.pressed", "components.elbow.header.background.unavailable", "components.elbow.stroke.color.active", "components.elbow.stroke.color.default", "components.elbow.stroke.color.hover", "components.elbow.stroke.color.inactive", "components.elbow.stroke.color.pressed", "components.elbow.stroke.color.unavailable", "components.elbow.stroke.width", "components.elbow.text", "components.line.defaultColor", "components.line.defaultLineCap", "components.line.defaultLineJoin", "components.line.defaultOpacity", "components.line.defaultWidth", "components.slider.animation.indicator.color", "components.slider.border.color.active", "components.slider.border.color.default", "components.slider.border.color.hover", "components.slider.border.color.inactive", "components.slider.border.color.pressed", "components.slider.border.color.unavailable", "components.slider.border.radius", "components.slider.border.width", "components.slider.gauge.label.color.active", "components.slider.gauge.label.color.default", "components.slider.gauge.label.color.inactive", "components.slider.gauge.label.color.unavailable", "components.slider.gauge.progress_bar.color.active", "components.slider.gauge.progress_bar.color.default", "components.slider.gauge.progress_bar.color.inactive", "components.slider.gauge.progress_bar.color.unavailable", "components.slider.gauge.tick.major.color.active", "components.slider.gauge.tick.major.color.default", "components.slider.gauge.tick.major.color.inactive", "components.slider.gauge.tick.major.color.unavailable", "components.slider.gauge.tick.minor.color.active", "components.slider.gauge.tick.minor.color.default", "components.slider.gauge.tick.minor.color.inactive", "components.slider.gauge.tick.minor.color.unavailable", "components.slider.indicator.border.color", "components.slider.indicator.color", "components.slider.indicator.label.color", "components.slider.pills.gap", "components.slider.pills.gradient.end", "components.slider.pills.gradient.start", "components.slider.pills.radius", "components.slider.pills.segment.width", "components.slider.range.border.color", "components.slider.range.color", "components.slider.ring.fill.color", "components.slider.ring.track.color", "components.slider.shaped.fill.color", "components.slider.text", "components.slider.track.background.active", "components.slider.track.background.default", "components.slider.track.height", "components.slider.track.margin", "effects.opacity.base", "effects.opacity.disabled", "effects.opacity.inactive", "effects.opacity.overlay", "effects.opacity.unavailable", "typography.fontFamily.primary", "typography.fontSize.2xl", "typography.fontSize.3xl", "typography.fontSize.base", "typography.fontSize.lg", "typography.fontSize.sm", "typography.fontSize.xl", "typography.fontWeight.bold", "typography.fontWeight.normal", "typography.textTransform.none", "typography.textTransform.uppercase"], theme_token_open_prefixes: ["components.", "colors.grid.", "colors.lcars.", "palette.", "colors.ui."], ha_lcars_vars: ["lcars-african-violet", "lcars-alert-blue", "lcars-alert-color", "lcars-alert-red", "lcars-alert-uv", "lcars-alert-uvc", "lcars-alert-white", "lcars-alert-yellow", "lcars-almond", "lcars-almond-creme", "lcars-alt-blue", "lcars-alt-dark-gray", "lcars-alt-green", "lcars-alt-orange", "lcars-amber", "lcars-antique-gold", "lcars-apricot", "lcars-aqua", "lcars-background-color", "lcars-background-text", "lcars-backlight-center", "lcars-backlight-middle", "lcars-backlight-middle-location", "lcars-backlight-outer", "lcars-beige", "lcars-black", "lcars-black-cherry", "lcars-blue", "lcars-bluey", "lcars-brick-red", "lcars-butter", "lcars-butterscotch", "lcars-capped", "lcars-card-background", "lcars-card-bottom-color", "lcars-card-bottom-text", "lcars-card-button", "lcars-card-button-barrel", "lcars-card-button-color", "lcars-card-button-off", "lcars-card-button-text", "lcars-card-mid-color", "lcars-card-mid-left-color", "lcars-card-mid-text", "lcars-card-top-color", "lcars-card-top-text", "lcars-cardassia-maroon", "lcars-cardinal", "lcars-cerulean", "lcars-charcoal", "lcars-cool", "lcars-coral", "lcars-cornflower", "lcars-crimson", "lcars-cyan", "lcars-dark-blue", "lcars-dark-gray", "lcars-dark-red", "lcars-darkpumpkin", "lcars-deep-maroon", "lcars-deep-navy", "lcars-dunkelgrau", "lcars-eggplant", "lcars-emerald", "lcars-entity-class", "lcars-error", "lcars-evening", "lcars-fallback-font", "lcars-feuerrot", "lcars-font", "lcars-font-color", "lcars-galaxy", "lcars-ghost", "lcars-ghost-gray", "lcars-global-readout-width", "lcars-gold", "lcars-graphite", "lcars-gray", "lcars-green", "lcars-green-footer", "lcars-green-middle", "lcars-green-primary", "lcars-green-secondary", "lcars-green-tertiary", "lcars-harvestgold", "lcars-height", "lcars-hellgrau", "lcars-honey", "lcars-horizontal-border", "lcars-ice", "lcars-inner-radius", "lcars-inner-readout-width", "lcars-khaki", "lcars-khaki-dark", "lcars-khaki-light", "lcars-lavender", "lcars-lavender-mist", "lcars-lavender-rose", "lcars-lemon", "lcars-light-gray", "lcars-light-orange", "lcars-lilac", "lcars-lilac-light", "lcars-lime", "lcars-magenta", "lcars-mahogany", "lcars-mango", "lcars-maroon", "lcars-mars", "lcars-martian", "lcars-mauve", "lcars-medium-dark-blue", "lcars-medium-dark-gray", "lcars-medium-gray", "lcars-middle-vertical-border", "lcars-midnight", "lcars-midnight-blue", "lcars-mint", "lcars-mittelgrau", "lcars-modern-light-gray", "lcars-moonbeam", "lcars-moonshine", "lcars-muted-coral", "lcars-navy-gray", "lcars-october-sunset", "lcars-olive", "lcars-orange", "lcars-orchid", "lcars-orchid-light", "lcars-outer-radius", "lcars-pale-orange", "lcars-peach", "lcars-peach-cream", "lcars-peach-light", "lcars-pearl", "lcars-periwinkle", "lcars-periwinkle-light", "lcars-plum", "lcars-plum-medium", "lcars-powder-blue", "lcars-primary-gray", "lcars-primary-text", "lcars-pumpkinshade", "lcars-red", "lcars-ripple-color", "lcars-ripple-hover-opacity", "lcars-ripple-pressed-opacity", "lcars-roseblush", "lcars-ruby", "lcars-sage", "lcars-sand", "lcars-scarlet", "lcars-seafoam", "lcars-secondary-text", "lcars-settings-card-color", "lcars-settings-card-text", "lcars-sidebar-background", "lcars-sidebar-icon-background", "lcars-sidebar-icon-color", "lcars-sidebar-item-color", "lcars-sidebar-notification-color", "lcars-sidebar-selected-color", "lcars-sidebar-text", "lcars-sienna", "lcars-silver", "lcars-sky", "lcars-sky-blue", "lcars-slate", "lcars-slate-gray", "lcars-sound", "lcars-space-white", "lcars-starlight", "lcars-steel-blue", "lcars-sunflower", "lcars-tab-selected-bg", "lcars-tan", "lcars-tangerine", "lcars-taupe", "lcars-teal", "lcars-text-blue", "lcars-text-coal", "lcars-text-dark", "lcars-text-gray", "lcars-text-light", "lcars-text-mist", "lcars-text-purple", "lcars-text-smoke", "lcars-text-stone", "lcars-texture", "lcars-tomato", "lcars-tooltip-background", "lcars-tooltip-text", "lcars-turquoise", "lcars-type", "lcars-ui-accent-color", "lcars-ui-accent-text", "lcars-ui-app-header-background-color", "lcars-ui-app-header-clock", "lcars-ui-app-header-text-color", "lcars-ui-config-button", "lcars-ui-config-icon", "lcars-ui-mix-color", "lcars-ui-primary", "lcars-ui-primary-text", "lcars-ui-quaternary", "lcars-ui-quaternary-text", "lcars-ui-secondary", "lcars-ui-secondary-text", "lcars-ui-tertiary", "lcars-ui-tertiary-text", "lcars-ui-text-heading", "lcars-vanilla", "lcars-vermilion", "lcars-vertical-border", "lcars-violet", "lcars-violet-creme", "lcars-vivid-crimson", "lcars-warm-gold", "lcars-wheat", "lcars-wheat-light", "lcars-yam", "lcars-yellow"], ha_lcars_commit: "0c4ce1865340035fe288986b03382a65dbe11e8e", lcards_palette_vars: ["lcards-blue", "lcards-blue-10", "lcards-blue-50", "lcards-blue-60", "lcards-blue-95", "lcards-blue-dark", "lcards-blue-darkest", "lcards-blue-light", "lcards-blue-lightest", "lcards-blue-medium", "lcards-blue-medium-dark", "lcards-blue-medium-light", "lcards-gray", "lcards-gray-10", "lcards-gray-50", "lcards-gray-60", "lcards-gray-95", "lcards-gray-dark", "lcards-gray-darkest", "lcards-gray-light", "lcards-gray-lightest", "lcards-gray-medium", "lcards-gray-medium-dark", "lcards-gray-medium-light", "lcards-green", "lcards-green-10", "lcards-green-50", "lcards-green-60", "lcards-green-95", "lcards-green-dark", "lcards-green-darkest", "lcards-green-light", "lcards-green-lightest", "lcards-green-medium", "lcards-green-medium-dark", "lcards-green-medium-light", "lcards-moonlight", "lcards-orange", "lcards-orange-10", "lcards-orange-50", "lcards-orange-60", "lcards-orange-95", "lcards-orange-dark", "lcards-orange-darkest", "lcards-orange-light", "lcards-orange-lightest", "lcards-orange-medium", "lcards-orange-medium-dark", "lcards-orange-medium-light", "lcards-yellow", "lcards-yellow-10", "lcards-yellow-50", "lcards-yellow-60", "lcards-yellow-95", "lcards-yellow-dark", "lcards-yellow-darkest", "lcards-yellow-light", "lcards-yellow-lightest", "lcards-yellow-medium", "lcards-yellow-medium-dark", "lcards-yellow-medium-light"], astrometrics: { object_types: ["grid", "volume", "sphere", "image", "glow", "nebula", "model", "ring", "path", "beam", "belt", "asteroid", "comet", "galaxy", "trail", "cube", "lightning", "crystalline", "satellites", "system"], grid_shapes: ["plane", "disc", "dome", "sphere", "cylinder", "well"], grid_patterns: ["both", "horizontal", "vertical", "diagonal", "hexagonal", "dots", "polar"], volume_shapes: ["sector", "box", "prism"], image_shapes: ["plane", "disc"], fill_effects: ["plasma", "fluid", "contour", "bands", "swirl"], markers: ["dot", "triangle", "diamond", "square", "reticle", "ship", "starbase", "moon_phase", "none"], label_styles: ["title", "major", "minor", "tiny"], sky_bodies: ["sun", "moon"], bodies: ["sun", "mercury", "venus", "earth", "moon", "mars", "phobos", "deimos", "ceres", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "titan", "uranus", "neptune", "triton", "pluto", "charon"], placement_forms: ["xyz", "polar", "latlon", "altaz", "sky", "body", "satellite", "at", "cell"], model_materials: ["hologram", "original"], builtin_images: ["builtin:borg_cube", "builtin:callisto_galileo", "builtin:ceres_dawn", "builtin:charon_new_horizons", "builtin:ds9_station", "builtin:earth_blue_marble", "builtin:europa_galileo", "builtin:ganymede_galileo", "builtin:io_galileo", "builtin:jupiter_cassini", "builtin:mars_viking", "builtin:mercury_messenger", "builtin:moon_lroc", "builtin:nebula_green_orange", "builtin:nebula_orange_red", "builtin:phobos_viking", "builtin:pluto_new_horizons", "builtin:saturn_rings", "builtin:starry_sky", "builtin:stars_blue", "builtin:stars_blue_green", "builtin:sun", "builtin:sun_sdo", "builtin:titan_cassini", "builtin:triton_voyager", "builtin:venus_magellan"], fill_presets: ["gas_giant", "ringed_giant", "ice_giant", "storm_giant", "clouds", "lava", "ice", "rocky", "terran"], satellite_names: ["iss", "tiangong", "hubble", "goes_east", "goes_west", "meteosat", "meteosat_iodc", "himawari", "geo_kompsat", "insat", "fengyun_4a"], satellite_groups: ["gps", "galileo", "geostationary", "stations"], satellite_ids: [20580, 25544, 26407, 27663, 28190, 28474, 28874, 28912, 29486, 29601, 32260, 32384, 32711, 35752, 36585, 37846, 37847, 38833, 38857, 39166, 39533, 39741, 40105, 40128, 40129, 40294, 40534, 40544, 40545, 40730, 40890, 41019, 41174, 41175, 41328, 41549, 41550, 41836, 41859, 41860, 41861, 41862, 41882, 43055, 43056, 43057, 43058, 43564, 43565, 43566, 43567, 43823, 43873, 44506, 45854, 46826, 48274, 48859, 49809, 49810, 51850, 54743, 55268, 58990, 59598, 59600, 60133, 61182, 61183, 62339, 64202, 67160, 67162, 67588, 68791], builtin_models: { "builtin:constitution_class_refit": ["saucer", "bridge", "sensor_dome", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:galaxy_class": ["saucer", "bridge", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:deep_space_nine": ["ops", "upper_core", "promenade", "lower_core", "habitat_ring", "docking_ring", "windows", "spokes", "crossover_bridges", "docking_ports", "sail_towers", "upper_pylon_1", "upper_pylon_2", "upper_pylon_3", "lower_pylon_1", "lower_pylon_2", "lower_pylon_3"], "builtin:earth_spacedock": ["antennas", "cap", "space_doors", "underdish", "neck", "hull", "stem", "base", "towers", "windows", "panels"], "builtin:utopia_planitia_drydock": ["frame", "deck", "keel", "lights", "berth", "bow", "stern"] } } };
+var define_LCARDS_REGISTRIES_default = { $comment: "LCARdS 2026.12.0: built-in names a config can refer to. Generated by scripts/generate-llm-schema.js; do not hand-edit. User packs can add more at runtime.", lcards_version: "2026.12.0", button_presets: ["bar-label-base", "bar-label-bullet-left", "bar-label-bullet-right", "bar-label-capped-left", "bar-label-capped-right", "bar-label-center", "bar-label-left", "bar-label-lozenge", "bar-label-right", "bar-label-square", "barrel", "barrel-right", "bullet", "bullet-right", "capped", "capped-right", "filled", "filled-right", "icon", "lozenge", "lozenge-right", "outline", "outline-right", "panel-dark", "panel-flagged", "panel-light", "text-only", "toggle-tab"], slider_presets: ["gauge-basic", "gauge-left-border", "gauge-left-border-rounded", "picard-gauge-column", "picard-gauge-vertical", "picard-ring", "pills-basic", "pills-left-border", "pills-left-border-rounded", "ring", "shaped-horizontal", "shaped-vertical"], components: { dpad: ["dpad"], dpad_voyager: ["dpad_voyager"], slider: ["default", "demo", "picard", "ring", "shaped"], elbow: ["bar-parallelogram", "bar-slant-left", "bar-slant-right", "diagonal-cap-footer-left", "diagonal-cap-footer-right", "diagonal-cap-left", "diagonal-cap-right", "footer-contained", "footer-left", "footer-open", "footer-right", "frame", "header-contained", "header-left", "header-open", "header-right"], alert: ["alert"], brackets: ["brackets"] }, component_presets: { dpad: ["default"], dpad_voyager: ["default"], alert: ["condition_black", "condition_blue", "condition_gray", "condition_green", "condition_red", "condition_yellow", "default"], brackets: ["default"] }, animation_presets: ["blink", "boot-sequence", "bounce", "cascade", "cascade-color", "chaos", "color-shift", "custom", "draw", "fade", "flicker", "glitch", "glow", "march", "morph", "motionpath", "physics-spring", "pulse", "ripple", "rotate", "scale", "scale-reset", "sensor-sweep", "sequence", "set", "shake", "shimmer", "skew", "slide", "stagger-flash", "stagger-grid", "stagger-radial", "stagger-wave", "strobe", "tap-ripple", "text-decode", "text-glitch", "text-reveal", "text-scramble", "text-typewriter", "timeline-attention", "timeline-cascade"], background_presets: ["cascade", "contour-field", "flow", "fluid", "grid", "grid-diagonal", "grid-hexagonal", "holo-sphere", "image", "level", "nebula", "plasma", "scanlines", "shimmer", "solid", "starfield", "warp-starfield"], filters: ["blur", "brightness", "contrast", "drop-shadow", "feBlend", "feColorMatrix", "feComposite", "feDisplacementMap", "feGaussianBlur", "feMorphology", "feOffset", "feTurbulence", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia", "tint"], sound_events: ["alert_black", "alert_blue", "alert_clear", "alert_gray", "alert_red", "alert_yellow", "borg_assimilate", "borg_deassimilate", "card_double_tap", "card_hold", "card_hover", "card_tap", "dashboard_edit_save", "dashboard_edit_start", "dialog_close", "dialog_open", "error", "menu_expand", "more_info_open", "nav_page", "notification", "slider_change", "slider_drag_end", "slider_drag_start", "system_ready", "toggle_off", "toggle_on"], sound_schemes: ["lcards_default"], sound_assets: ["alert_klaxon_1", "alert_klaxon_2", "astrometrics_controls", "computer_activate", "computer_beep_sequence_1", "computer_beep_sequence_2", "computer_beep_sequence_3", "computer_beep_sequence_4", "computer_beep_sequence_5", "computer_screen_off_button_push", "ds9_bajoran_comm", "ds9_doorchime", "ent_b_swoosh_clean", "ent_doorchime", "forcefield_powering_down", "helm_beep_sequence_1", "helm_beep_sequence_2", "helm_beep_sequence_3", "jefferies_tube", "key_ok_1", "key_ok_2", "key_ok_3", "key_ok_4", "key_ok_5", "key_ok_6", "lcards_default_alert_black", "lcards_default_alert_blue", "lcards_default_alert_clear", "lcards_default_alert_gray", "lcards_default_alert_red", "lcards_default_alert_yellow", "lcards_default_dashboard_edit_save", "lcards_default_dashboard_edit_start", "lcards_default_dialog_close", "lcards_default_dialog_open", "lcards_default_double_tap", "lcards_default_error", "lcards_default_hold", "lcards_default_hover", "lcards_default_menu_expand", "lcards_default_nav", "lcards_default_notification", "lcards_default_slider_grab", "lcards_default_slider_release", "lcards_default_system_ready", "lcards_default_tap", "lcards_default_toggle_off", "lcards_default_toggle_on", "ops_beep_sequence", "padd_1", "padd_2", "padd_3", "padd_button_sequence", "power_down", "power_hold_and_off", "power_up1", "power_up2", "power_up3", "power_up4", "screen_scroll_1", "screen_scroll_2", "screen_scroll_3", "sensors_1", "short", "tactical_beep_sequence", "ten_forward_doors", "tng_chime_clean", "tng_chirp_1", "tng_chirp_2", "tng_chirp_3", "tng_nemesis_intruder_alert", "tng_poweringdown", "tng_poweringup", "tng_powerloss", "tng_red_alert_1", "tng_red_alert_2", "tng_red_alert_3", "tng_red_alert_4", "tng_swoosh_clean", "voy_blue_alert", "voy_door_chime_1", "voy_door_chime_2", "voy_intruder_alert", "voy_red_alert_1", "voy_red_alert_2"], msd_backgrounds: ["builtin:enterprise-d-shuttlecraft15-anomaly", "builtin:galaxy-class-lineart", "builtin:ncc-1701-a", "builtin:ncc-1701-a-blue", "builtin:ncc-1701-kelvin"], text_positions: ["top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right", "top", "bottom", "left", "right", "left-center", "right-center"], fonts: { included: ["Antonio", "lcards_bajoran_ancient", "lcards_bajoran_ideogram", "lcards_binar", "lcards_borg", "lcards_cardassian", "lcards_dominion", "lcards_ferengi_left", "lcards_ferengi_right", "lcards_michroma", "lcards_tellarite", "lcards_trekarrowcaps", "lcards_trill", "lcards_vulcan"], byof: ["lcards_changeling", "lcards_context_ultra_condensed", "lcards_crillee", "lcards_eurostile", "lcards_eurostile_oblique", "lcards_fabrini", "lcards_federation", "lcards_galaxy", "lcards_handel_gothic", "lcards_jeffries", "lcards_klingon", "lcards_microgramma", "lcards_microgramma_regular", "lcards_millenium_extended_bold", "lcards_romulan", "lcards_sonic", "lcards_sqaure_721", "lcards_stellar", "lcards_swiss_911", "lcards_tholian", "lcards_tungsten"], legacy: {}, user_key_pattern: "^lcards_user_[a-z0-9_]{1,40}$" }, theme_tokens: ["borders.radius.base", "borders.radius.full", "borders.radius.lg", "borders.radius.none", "borders.radius.sm", "borders.radius.xl", "borders.width.base", "borders.width.none", "borders.width.thick", "borders.width.thin", "colors.alert.black", "colors.alert.blue", "colors.alert.gray", "colors.alert.green", "colors.alert.red", "colors.alert.yellow", "colors.card.bottomColor", "colors.card.button", "colors.card.buttonOff", "colors.card.buttonOn", "colors.card.buttonUnavailable", "colors.card.topColor", "colors.chart.axis", "colors.chart.background", "colors.chart.grid", "colors.chart.series", "colors.chart.stroke", "colors.grid.cascadeEnd", "colors.grid.cascadeMid", "colors.grid.cascadeStart", "colors.status.error", "colors.status.success", "colors.status.unknown", "colors.status.warning", "colors.text.disabled", "colors.text.onDark", "colors.text.onLight", "colors.ui.primary", "colors.ui.quaternary", "colors.ui.secondary", "colors.ui.tertiary", "components.alert.bars.stroke.default", "components.alert.shape.fill.active", "components.alert.shape.fill.default", "components.alert.shape.fill.hover", "components.alert.shape.fill.inactive", "components.alert.shape.fill.pressed", "components.alert.shape.fill.unavailable", "components.alert.text.alert_text.fill.default", "components.alert.text.sub_text.fill.default", "components.backgroundAnimation.grid.fill.color", "components.backgroundAnimation.grid.intervals.majorCol", "components.backgroundAnimation.grid.intervals.majorRow", "components.backgroundAnimation.grid.line.color", "components.backgroundAnimation.grid.line.colorMajor", "components.backgroundAnimation.grid.line.width", "components.backgroundAnimation.grid.line.widthMajor", "components.backgroundAnimation.grid.scroll.speedDiagonal", "components.backgroundAnimation.grid.scroll.speedFilled", "components.backgroundAnimation.grid.scroll.speedX", "components.backgroundAnimation.grid.scroll.speedY", "components.backgroundAnimation.grid.spacing.default", "components.backgroundAnimation.grid.spacing.diagonal", "components.backgroundAnimation.grid.spacing.filled", "components.backgroundAnimation.grid.spacing.hexRadius", "components.backgroundAnimation.nebula.cloud.colors", "components.backgroundAnimation.nebula.cloud.count", "components.backgroundAnimation.nebula.cloud.maxOpacity", "components.backgroundAnimation.nebula.cloud.maxRadius", "components.backgroundAnimation.nebula.cloud.minOpacity", "components.backgroundAnimation.nebula.cloud.minRadius", "components.backgroundAnimation.nebula.scroll.speedX", "components.backgroundAnimation.nebula.scroll.speedY", "components.backgroundAnimation.nebula.turbulence.intensity", "components.backgroundAnimation.nebula.turbulence.noiseScale", "components.backgroundAnimation.starfield.parallax.depthFactor", "components.backgroundAnimation.starfield.parallax.layers", "components.backgroundAnimation.starfield.scroll.speedX", "components.backgroundAnimation.starfield.scroll.speedY", "components.backgroundAnimation.starfield.star.color", "components.backgroundAnimation.starfield.star.count", "components.backgroundAnimation.starfield.star.maxOpacity", "components.backgroundAnimation.starfield.star.maxRadius", "components.backgroundAnimation.starfield.star.minOpacity", "components.backgroundAnimation.starfield.star.minRadius", "components.button.background.active", "components.button.background.default", "components.button.background.hover", "components.button.background.inactive", "components.button.background.pressed", "components.button.background.transparent", "components.button.background.unavailable", "components.button.border.color.active", "components.button.border.color.default", "components.button.border.color.hover", "components.button.border.color.inactive", "components.button.border.color.pressed", "components.button.border.color.unavailable", "components.button.border.radius", "components.button.border.width", "components.button.icon.color.active", "components.button.icon.color.default", "components.button.icon.color.inactive", "components.button.icon.color.unavailable", "components.button.icon.divider.color.active", "components.button.icon.divider.color.default", "components.button.icon.divider.color.inactive", "components.button.icon.divider.color.unavailable", "components.button.icon.divider.width", "components.button.icon.layout_spacing", "components.button.icon.size", "components.button.layout.height.icon", "components.button.layout.height.standard", "components.button.layout.minHeight", "components.button.layout.minWidth", "components.button.radius.full", "components.button.radius.large", "components.button.radius.none", "components.button.text.cap_height_ratio", "components.button.text.color.active", "components.button.text.color.default", "components.button.text.color.inactive", "components.button.text.color.unavailable", "components.button.text.font_family", "components.button.text.font_size", "components.button.text.font_weight", "components.button.text.text_transform", "components.chart.axisColor", "components.chart.colors", "components.chart.fontFamily", "components.chart.fontSize", "components.chart.gridColor", "components.chart.strokeWidth", "components.dpad.segment.center.fill.active", "components.dpad.segment.center.fill.default", "components.dpad.segment.center.fill.hover", "components.dpad.segment.center.fill.inactive", "components.dpad.segment.center.fill.pressed", "components.dpad.segment.center.fill.unavailable", "components.dpad.segment.center.fill.unknown", "components.dpad.segment.center.glyph.default", "components.dpad.segment.center.stroke-width.active", "components.dpad.segment.center.stroke-width.default", "components.dpad.segment.center.stroke-width.hover", "components.dpad.segment.center.stroke-width.inactive", "components.dpad.segment.center.stroke-width.pressed", "components.dpad.segment.center.stroke-width.unavailable", "components.dpad.segment.center.stroke-width.unknown", "components.dpad.segment.center.stroke.active", "components.dpad.segment.center.stroke.default", "components.dpad.segment.center.stroke.hover", "components.dpad.segment.center.stroke.inactive", "components.dpad.segment.center.stroke.pressed", "components.dpad.segment.center.stroke.unavailable", "components.dpad.segment.center.stroke.unknown", "components.dpad.segment.diagonal.fill.active", "components.dpad.segment.diagonal.fill.default", "components.dpad.segment.diagonal.fill.hover", "components.dpad.segment.diagonal.fill.inactive", "components.dpad.segment.diagonal.fill.pressed", "components.dpad.segment.diagonal.fill.unavailable", "components.dpad.segment.diagonal.fill.unknown", "components.dpad.segment.diagonal.glyph.default", "components.dpad.segment.diagonal.stroke-width.active", "components.dpad.segment.diagonal.stroke-width.default", "components.dpad.segment.diagonal.stroke-width.hover", "components.dpad.segment.diagonal.stroke-width.inactive", "components.dpad.segment.diagonal.stroke-width.pressed", "components.dpad.segment.diagonal.stroke-width.unavailable", "components.dpad.segment.diagonal.stroke-width.unknown", "components.dpad.segment.diagonal.stroke.active", "components.dpad.segment.diagonal.stroke.default", "components.dpad.segment.diagonal.stroke.hover", "components.dpad.segment.diagonal.stroke.inactive", "components.dpad.segment.diagonal.stroke.pressed", "components.dpad.segment.diagonal.stroke.unavailable", "components.dpad.segment.diagonal.stroke.unknown", "components.dpad.segment.directional.fill.active", "components.dpad.segment.directional.fill.default", "components.dpad.segment.directional.fill.hover", "components.dpad.segment.directional.fill.inactive", "components.dpad.segment.directional.fill.pressed", "components.dpad.segment.directional.fill.unavailable", "components.dpad.segment.directional.fill.unknown", "components.dpad.segment.directional.glyph.default", "components.dpad.segment.directional.stroke-width.active", "components.dpad.segment.directional.stroke-width.default", "components.dpad.segment.directional.stroke-width.hover", "components.dpad.segment.directional.stroke-width.inactive", "components.dpad.segment.directional.stroke-width.pressed", "components.dpad.segment.directional.stroke-width.unavailable", "components.dpad.segment.directional.stroke-width.unknown", "components.dpad.segment.directional.stroke.active", "components.dpad.segment.directional.stroke.default", "components.dpad.segment.directional.stroke.hover", "components.dpad.segment.directional.stroke.inactive", "components.dpad.segment.directional.stroke.pressed", "components.dpad.segment.directional.stroke.unavailable", "components.dpad.segment.directional.stroke.unknown", "components.dpad.segment.ring.fill.active", "components.dpad.segment.ring.fill.default", "components.dpad.segment.ring.fill.hover", "components.dpad.segment.ring.fill.inactive", "components.dpad.segment.ring.fill.pressed", "components.dpad.segment.ring.fill.unavailable", "components.dpad.segment.ring.fill.unknown", "components.dpad.segment.ring.stroke-width.active", "components.dpad.segment.ring.stroke-width.hover", "components.dpad.segment.ring.stroke-width.inactive", "components.dpad.segment.ring.stroke-width.pressed", "components.dpad.segment.ring.stroke-width.unavailable", "components.dpad.segment.ring.stroke-width.unknown", "components.dpad.segment.ring.stroke.active", "components.dpad.segment.ring.stroke.hover", "components.dpad.segment.ring.stroke.inactive", "components.dpad.segment.ring.stroke.pressed", "components.dpad.segment.ring.stroke.unavailable", "components.dpad.segment.ring.stroke.unknown", "components.elbow.footer.background.active", "components.elbow.footer.background.default", "components.elbow.footer.background.hover", "components.elbow.footer.background.inactive", "components.elbow.footer.background.pressed", "components.elbow.footer.background.unavailable", "components.elbow.header.background.active", "components.elbow.header.background.default", "components.elbow.header.background.hover", "components.elbow.header.background.inactive", "components.elbow.header.background.pressed", "components.elbow.header.background.unavailable", "components.elbow.stroke.color.active", "components.elbow.stroke.color.default", "components.elbow.stroke.color.hover", "components.elbow.stroke.color.inactive", "components.elbow.stroke.color.pressed", "components.elbow.stroke.color.unavailable", "components.elbow.stroke.width", "components.elbow.text", "components.line.defaultColor", "components.line.defaultLineCap", "components.line.defaultLineJoin", "components.line.defaultOpacity", "components.line.defaultWidth", "components.slider.animation.indicator.color", "components.slider.border.color.active", "components.slider.border.color.default", "components.slider.border.color.hover", "components.slider.border.color.inactive", "components.slider.border.color.pressed", "components.slider.border.color.unavailable", "components.slider.border.radius", "components.slider.border.width", "components.slider.gauge.label.color.active", "components.slider.gauge.label.color.default", "components.slider.gauge.label.color.inactive", "components.slider.gauge.label.color.unavailable", "components.slider.gauge.progress_bar.color.active", "components.slider.gauge.progress_bar.color.default", "components.slider.gauge.progress_bar.color.inactive", "components.slider.gauge.progress_bar.color.unavailable", "components.slider.gauge.tick.major.color.active", "components.slider.gauge.tick.major.color.default", "components.slider.gauge.tick.major.color.inactive", "components.slider.gauge.tick.major.color.unavailable", "components.slider.gauge.tick.minor.color.active", "components.slider.gauge.tick.minor.color.default", "components.slider.gauge.tick.minor.color.inactive", "components.slider.gauge.tick.minor.color.unavailable", "components.slider.indicator.border.color", "components.slider.indicator.color", "components.slider.indicator.label.color", "components.slider.pills.gap", "components.slider.pills.gradient.end", "components.slider.pills.gradient.start", "components.slider.pills.radius", "components.slider.pills.segment.width", "components.slider.range.border.color", "components.slider.range.color", "components.slider.ring.fill.color", "components.slider.ring.track.color", "components.slider.shaped.fill.color", "components.slider.text", "components.slider.track.background.active", "components.slider.track.background.default", "components.slider.track.height", "components.slider.track.margin", "effects.opacity.base", "effects.opacity.disabled", "effects.opacity.inactive", "effects.opacity.overlay", "effects.opacity.unavailable", "typography.fontFamily.primary", "typography.fontSize.2xl", "typography.fontSize.3xl", "typography.fontSize.base", "typography.fontSize.lg", "typography.fontSize.sm", "typography.fontSize.xl", "typography.fontWeight.bold", "typography.fontWeight.normal", "typography.textTransform.none", "typography.textTransform.uppercase"], theme_token_open_prefixes: ["components.", "colors.grid.", "colors.lcars.", "palette.", "colors.ui."], ha_lcars_vars: ["lcars-african-violet", "lcars-alert-blue", "lcars-alert-color", "lcars-alert-red", "lcars-alert-uv", "lcars-alert-uvc", "lcars-alert-white", "lcars-alert-yellow", "lcars-almond", "lcars-almond-creme", "lcars-alt-blue", "lcars-alt-dark-gray", "lcars-alt-green", "lcars-alt-orange", "lcars-amber", "lcars-antique-gold", "lcars-apricot", "lcars-aqua", "lcars-background-color", "lcars-background-text", "lcars-backlight-center", "lcars-backlight-middle", "lcars-backlight-middle-location", "lcars-backlight-outer", "lcars-beige", "lcars-black", "lcars-black-cherry", "lcars-blue", "lcars-bluey", "lcars-brick-red", "lcars-butter", "lcars-butterscotch", "lcars-capped", "lcars-card-background", "lcars-card-bottom-color", "lcars-card-bottom-text", "lcars-card-button", "lcars-card-button-barrel", "lcars-card-button-color", "lcars-card-button-off", "lcars-card-button-text", "lcars-card-mid-color", "lcars-card-mid-left-color", "lcars-card-mid-text", "lcars-card-top-color", "lcars-card-top-text", "lcars-cardassia-maroon", "lcars-cardinal", "lcars-cerulean", "lcars-charcoal", "lcars-cool", "lcars-coral", "lcars-cornflower", "lcars-crimson", "lcars-cyan", "lcars-dark-blue", "lcars-dark-gray", "lcars-dark-red", "lcars-darkpumpkin", "lcars-deep-maroon", "lcars-deep-navy", "lcars-dunkelgrau", "lcars-eggplant", "lcars-emerald", "lcars-entity-class", "lcars-error", "lcars-evening", "lcars-fallback-font", "lcars-feuerrot", "lcars-font", "lcars-font-color", "lcars-galaxy", "lcars-ghost", "lcars-ghost-gray", "lcars-global-readout-width", "lcars-gold", "lcars-graphite", "lcars-gray", "lcars-green", "lcars-green-footer", "lcars-green-middle", "lcars-green-primary", "lcars-green-secondary", "lcars-green-tertiary", "lcars-harvestgold", "lcars-height", "lcars-hellgrau", "lcars-honey", "lcars-horizontal-border", "lcars-ice", "lcars-inner-radius", "lcars-inner-readout-width", "lcars-khaki", "lcars-khaki-dark", "lcars-khaki-light", "lcars-lavender", "lcars-lavender-mist", "lcars-lavender-rose", "lcars-lemon", "lcars-light-gray", "lcars-light-orange", "lcars-lilac", "lcars-lilac-light", "lcars-lime", "lcars-magenta", "lcars-mahogany", "lcars-mango", "lcars-maroon", "lcars-mars", "lcars-martian", "lcars-mauve", "lcars-medium-dark-blue", "lcars-medium-dark-gray", "lcars-medium-gray", "lcars-middle-vertical-border", "lcars-midnight", "lcars-midnight-blue", "lcars-mint", "lcars-mittelgrau", "lcars-modern-light-gray", "lcars-moonbeam", "lcars-moonshine", "lcars-muted-coral", "lcars-navy-gray", "lcars-october-sunset", "lcars-olive", "lcars-orange", "lcars-orchid", "lcars-orchid-light", "lcars-outer-radius", "lcars-pale-orange", "lcars-peach", "lcars-peach-cream", "lcars-peach-light", "lcars-pearl", "lcars-periwinkle", "lcars-periwinkle-light", "lcars-plum", "lcars-plum-medium", "lcars-powder-blue", "lcars-primary-gray", "lcars-primary-text", "lcars-pumpkinshade", "lcars-red", "lcars-ripple-color", "lcars-ripple-hover-opacity", "lcars-ripple-pressed-opacity", "lcars-roseblush", "lcars-ruby", "lcars-sage", "lcars-sand", "lcars-scarlet", "lcars-seafoam", "lcars-secondary-text", "lcars-settings-card-color", "lcars-settings-card-text", "lcars-sidebar-background", "lcars-sidebar-icon-background", "lcars-sidebar-icon-color", "lcars-sidebar-item-color", "lcars-sidebar-notification-color", "lcars-sidebar-selected-color", "lcars-sidebar-text", "lcars-sienna", "lcars-silver", "lcars-sky", "lcars-sky-blue", "lcars-slate", "lcars-slate-gray", "lcars-sound", "lcars-space-white", "lcars-starlight", "lcars-steel-blue", "lcars-sunflower", "lcars-tab-selected-bg", "lcars-tan", "lcars-tangerine", "lcars-taupe", "lcars-teal", "lcars-text-blue", "lcars-text-coal", "lcars-text-dark", "lcars-text-gray", "lcars-text-light", "lcars-text-mist", "lcars-text-purple", "lcars-text-smoke", "lcars-text-stone", "lcars-texture", "lcars-tomato", "lcars-tooltip-background", "lcars-tooltip-text", "lcars-turquoise", "lcars-type", "lcars-ui-accent-color", "lcars-ui-accent-text", "lcars-ui-app-header-background-color", "lcars-ui-app-header-clock", "lcars-ui-app-header-text-color", "lcars-ui-config-button", "lcars-ui-config-icon", "lcars-ui-mix-color", "lcars-ui-primary", "lcars-ui-primary-text", "lcars-ui-quaternary", "lcars-ui-quaternary-text", "lcars-ui-secondary", "lcars-ui-secondary-text", "lcars-ui-tertiary", "lcars-ui-tertiary-text", "lcars-ui-text-heading", "lcars-vanilla", "lcars-vermilion", "lcars-vertical-border", "lcars-violet", "lcars-violet-creme", "lcars-vivid-crimson", "lcars-warm-gold", "lcars-wheat", "lcars-wheat-light", "lcars-yam", "lcars-yellow"], ha_lcars_commit: "0c4ce1865340035fe288986b03382a65dbe11e8e", lcards_palette_vars: ["lcards-blue", "lcards-blue-10", "lcards-blue-50", "lcards-blue-60", "lcards-blue-95", "lcards-blue-dark", "lcards-blue-darkest", "lcards-blue-light", "lcards-blue-lightest", "lcards-blue-medium", "lcards-blue-medium-dark", "lcards-blue-medium-light", "lcards-gray", "lcards-gray-10", "lcards-gray-50", "lcards-gray-60", "lcards-gray-95", "lcards-gray-dark", "lcards-gray-darkest", "lcards-gray-light", "lcards-gray-lightest", "lcards-gray-medium", "lcards-gray-medium-dark", "lcards-gray-medium-light", "lcards-green", "lcards-green-10", "lcards-green-50", "lcards-green-60", "lcards-green-95", "lcards-green-dark", "lcards-green-darkest", "lcards-green-light", "lcards-green-lightest", "lcards-green-medium", "lcards-green-medium-dark", "lcards-green-medium-light", "lcards-moonlight", "lcards-orange", "lcards-orange-10", "lcards-orange-50", "lcards-orange-60", "lcards-orange-95", "lcards-orange-dark", "lcards-orange-darkest", "lcards-orange-light", "lcards-orange-lightest", "lcards-orange-medium", "lcards-orange-medium-dark", "lcards-orange-medium-light", "lcards-yellow", "lcards-yellow-10", "lcards-yellow-50", "lcards-yellow-60", "lcards-yellow-95", "lcards-yellow-dark", "lcards-yellow-darkest", "lcards-yellow-light", "lcards-yellow-lightest", "lcards-yellow-medium", "lcards-yellow-medium-dark", "lcards-yellow-medium-light"], astrometrics: { object_types: ["grid", "volume", "sphere", "image", "glow", "nebula", "model", "ring", "path", "beam", "belt", "asteroid", "comet", "galaxy", "trail", "cube", "lightning", "crystalline", "satellites", "system"], grid_shapes: ["plane", "disc", "dome", "sphere", "cylinder", "well"], grid_patterns: ["both", "horizontal", "vertical", "diagonal", "hexagonal", "dots", "polar"], volume_shapes: ["sector", "box", "prism"], image_shapes: ["plane", "disc"], fill_effects: ["plasma", "fluid", "contour", "bands", "swirl"], markers: ["dot", "triangle", "diamond", "square", "reticle", "ship", "starbase", "moon_phase", "none"], label_styles: ["title", "major", "minor", "tiny"], sky_bodies: ["sun", "moon"], bodies: ["sun", "mercury", "venus", "earth", "moon", "mars", "phobos", "deimos", "ceres", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "titan", "uranus", "neptune", "triton", "pluto", "charon"], placement_forms: ["xyz", "polar", "latlon", "altaz", "sky", "body", "satellite", "at", "cell"], model_materials: ["hologram", "original"], builtin_images: ["builtin:borg_cube", "builtin:callisto_galileo", "builtin:ceres_dawn", "builtin:charon_new_horizons", "builtin:ds9_station", "builtin:earth_blue_marble", "builtin:europa_galileo", "builtin:ganymede_galileo", "builtin:io_galileo", "builtin:jupiter_cassini", "builtin:mars_viking", "builtin:mercury_messenger", "builtin:moon_lroc", "builtin:nebula_green_orange", "builtin:nebula_orange_red", "builtin:phobos_viking", "builtin:pluto_new_horizons", "builtin:saturn_rings", "builtin:starry_sky", "builtin:stars_blue", "builtin:stars_blue_green", "builtin:sun", "builtin:sun_sdo", "builtin:titan_cassini", "builtin:triton_voyager", "builtin:venus_magellan"], fill_presets: ["gas_giant", "ringed_giant", "ice_giant", "storm_giant", "clouds", "lava", "ice", "rocky", "terran"], satellite_names: ["iss", "tiangong", "hubble", "goes_east", "goes_west", "meteosat", "meteosat_iodc", "himawari", "geo_kompsat", "insat", "fengyun_4a"], satellite_groups: ["gps", "galileo", "geostationary", "stations"], satellite_ids: [20580, 25544, 26407, 27663, 28190, 28474, 28874, 28912, 29486, 29601, 32260, 32384, 32711, 35752, 36585, 37846, 37847, 38833, 38857, 39166, 39533, 39741, 40105, 40128, 40129, 40294, 40534, 40544, 40545, 40730, 40890, 41019, 41174, 41175, 41328, 41549, 41550, 41836, 41859, 41860, 41861, 41862, 41882, 43055, 43056, 43057, 43058, 43564, 43565, 43566, 43567, 43823, 43873, 44506, 45854, 46826, 48274, 48859, 49809, 49810, 51850, 54743, 55268, 58990, 59598, 59600, 60133, 61182, 61183, 62339, 64202, 67160, 67162, 67588, 68791], builtin_models: { "builtin:constitution_class_refit": ["saucer", "bridge", "sensor_dome", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:galaxy_class": ["saucer", "bridge", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:deep_space_nine": ["ops", "upper_core", "promenade", "lower_core", "habitat_ring", "docking_ring", "windows", "spokes", "crossover_bridges", "docking_ports", "sail_towers", "upper_pylon_1", "upper_pylon_2", "upper_pylon_3", "lower_pylon_1", "lower_pylon_2", "lower_pylon_3"], "builtin:earth_spacedock": ["antennas", "cap", "space_doors", "underdish", "neck", "hull", "stem", "base", "towers", "windows", "panels"], "builtin:utopia_planitia_drydock": ["frame", "deck", "keel", "lights", "berth", "bow", "stern"] } } };
 const BUNDLED_REGISTRIES = typeof define_LCARDS_REGISTRIES_default !== "undefined" ? define_LCARDS_REGISTRIES_default : null;
-const BUNDLED_VERSION = "2026.11.0";
+const BUNDLED_VERSION = "2026.12.0";
 const HA_TAGS = ["!include", "!include_dir_list", "!include_dir_named", "!include_dir_merge_list", "!include_dir_merge_named", "!secret", "!env_var", "!input"];
 const HA_SCHEMA = yaml.DEFAULT_SCHEMA.extend(HA_TAGS.flatMap((tag) => ["scalar", "sequence", "mapping"].map((kind) => new yaml.Type(tag, { kind, construct: (data) => `${tag} ${typeof data === "string" ? data : JSON.stringify(data)}` }))));
 const isHaTagValue = (v) => typeof v === "string" && HA_TAGS.some((tag) => v.startsWith(`${tag} `));
@@ -36276,11 +36377,12 @@ async function main(argv) {
   for (const i of issues) {
     const where = [i.file, i.path].join(": ");
     const tag = i.tag ? ` [${i.tag}]` : "";
-    console.log(`${i.severity === "error" ? "error  " : "warning"} ${where}${tag} ${i.message}`);
+    console.log(`${i.severity === "error" ? "error  " : i.severity === "warning" ? "warning" : "info   "} ${where}${tag} ${i.message}`);
   }
   if (!flags.has("--quiet") || issues.length) {
     const v = await version();
-    const summary = `${errors2.length} error(s), ${warnings.length} warning(s) in ${inputs.length} file(s) (LCARdS ${v} schemas)`;
+    const notes = issues.length - errors2.length - warnings.length;
+    const summary = `${errors2.length} error(s), ${warnings.length} warning(s)${notes ? `, ${notes} note(s)` : ""} in ${inputs.length} file(s) (LCARdS ${v} schemas)`;
     console.log(issues.length ? `
 ${summary}` : `OK: ${summary}`);
   }

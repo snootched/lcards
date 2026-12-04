@@ -15,6 +15,7 @@
  */
 
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { hassStatesLoaded } from '../../utils/hass-states.js';
 import { TokenValidator } from './TokenValidator.js';
 import { DataSourceValidator } from './DataSourceValidator.js';
 import { ErrorFormatter } from './ErrorFormatter.js';
@@ -862,7 +863,7 @@ export class CoreValidationService {
     this.stats.entityChecks++;
 
     // Skip validation if HASS is not available or doesn't have states yet
-    if (!this.hass || !this.hass.states || Object.keys(this.hass.states).length === 0) {
+    if (!hassStatesLoaded(this.hass)) {
       lcardsLog.trace(`[CoreValidationService] Skipping entity validation - HASS not ready (entity: ${entityId})`);
       return;
     }

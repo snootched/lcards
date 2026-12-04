@@ -82,7 +82,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 2,300,000 until 2026-11-16: the layout card's Visibility fallback outside Home
     // Assistant (src/utils/visibility-conditions.js, for the docs and the harness) and the
     // section strategy registration took it to 2.301 MB; the generators stay lazy.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_350_000);
+    // 2,350,000 until 2026-12-03: the one font loader (2026.12.0 F0: font stacks, stylesheet
+    // URLs and the wait for the font packs moved into AssetManager) took it to 2.3503 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_400_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
@@ -93,7 +95,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // E1.2's rangeBar timeline (Home Assistant's state colours, state runs, schema) took it to 503.4 KB br.
     // 510,000 until 2026-11-16: the layout card's Visibility fallback outside Home Assistant
     // and the section strategy registration took it to 510.4 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(520_000);
+    // 520,000 until 2026-11-29: the K4 kiosk fixes (WebGL restore, keyed entity scan,
+    // backgrounds that degrade instead of stopping) took it to 520.3 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(530_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

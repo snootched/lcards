@@ -72,6 +72,30 @@ test('root lcards/ assets are the union of every channel and survive a root rede
     assert.equal(read(site, 'lcards/lcards.js'), 'bundle stable2', 'the root bundle itself is replaced, not merged');
 });
 
+test('retired fonts leave every channel, also when an old build brings them back (2026-12)', () => {
+    const OLD = ['fonts/swiss_911_compressed_regular.otf', 'fonts/lcards_swiss_911.css', 'fonts/antonio-variablefont_wght-webfont.woff2', 'fonts/borg_normal.ttf'];
+    const NEW = ['fonts/lcards_swiss_911.css', 'fonts/antonio-variablefont_wght-webfont.woff2', 'fonts/borg_normal.ttf', 'fonts/fonts.json'];
+    const site = tmp('site');
+    deploy({ site, build: build('stable', OLD), channel: 'latest', version: '2026.11.0' });
+    deploy({ site, build: build('arch', OLD), channel: 'archive', version: '2026.11.0' });
+    // (each deploy removes them, the archive's included)
+    const { refreshed } = deploy({ site, build: build('dev', NEW), channel: 'dev', version: '2026.12.0-dev.2' });
+    assert.equal(refreshed, 2);
+    for (const root of ['', 'dev/', 'v/2026.11.0/']) {
+        assert.ok(!existsSync(join(site, `${root}lcards/fonts/swiss_911_compressed_regular.otf`)), `${root || 'root'}: retired font removed`);
+    }
+    // the root's changed-in-place files now come from the new build; others stay as they were
+    assert.equal(read(site, 'lcards/fonts/lcards_swiss_911.css'), 'fonts/lcards_swiss_911.css from dev');
+    assert.equal(read(site, 'lcards/fonts/antonio-variablefont_wght-webfont.woff2'), 'fonts/antonio-variablefont_wght-webfont.woff2 from dev');
+    assert.equal(read(site, 'lcards/fonts/borg_normal.ttf'), 'fonts/borg_normal.ttf from stable');
+
+    // main's older build (before the release) redeploys the root: no retired file and no old stylesheet comes back
+    deploy({ site, build: build('stable-again', OLD), channel: 'latest', version: '2026.11.0' });
+    assert.ok(!existsSync(join(site, 'lcards/fonts/swiss_911_compressed_regular.otf')));
+    assert.equal(read(site, 'lcards/fonts/lcards_swiss_911.css'), 'fonts/lcards_swiss_911.css from dev');
+    assert.equal(read(site, 'lcards/fonts/antonio-variablefont_wght-webfont.woff2'), 'fonts/antonio-variablefont_wght-webfont.woff2 from dev');
+});
+
 test('release pictures from a dev build are published at the root (GitHub release bodies link there) and survive a root redeploy', () => {
     const site = tmp('site');
     const stable = build('stable');
@@ -105,7 +129,8 @@ test('archives are frozen, stable-only, and pruned to the newest versions', () =
     let last;
     for (const v of many) last = deploy({ site, build: build(v), channel: 'archive', version: v });
     assert.equal(archivedVersions(site).length, DEFAULT_KEEP);
-    assert.deepEqual(last.pruned, ['2026.10.0']);
+    // the last deploy drops the one that was the oldest of the kept versions
+    assert.deepEqual(last.pruned, [many[many.length - 1 - DEFAULT_KEEP]]);
     assert.equal(archivedVersions(site)[0], '2027.03.0');
     assert.ok(!existsSync(join(site, 'v/2026.10.0')));
     assert.deepEqual(JSON.parse(read(site, 'versions.json')).versions, archivedVersions(site));

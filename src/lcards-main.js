@@ -36,7 +36,6 @@ lcardsLogBanner();
 import * as anime from 'animejs';
 import { registerEffectAdapter } from './core/packs/backgrounds/effect-adapter.js';
 import { loadSVGToCache, getSVGFromCache } from './utils/lcards-fileutils.js';
-import { loadFont } from './utils/lcards-theme.js';
 
 import * as animHelpers from './utils/lcards-anim-helpers.js';
 import { listAnimationPresets, getAnimationPreset } from './core/animation/presets.js';
@@ -227,7 +226,12 @@ async function initializeCustomCard() {
     //window.lcards.getSvgAspectRatio = anchorHelpers.getSvgAspectRatio;
 
 
-    window.lcards.loadFont = loadFont;
+    // The one font loader (AssetManager.loadFont: keys, stacks, stylesheet URLs; ?v=).
+    // The asset manager exists once the core has started, which begins at module load.
+    window.lcards.loadFont = async (/** @type {string} */ input) => {
+        if (!lcardsCore.assetManager) await lcardsCore._coreInitPromise?.catch(() => undefined);
+        return lcardsCore.assetManager?.loadFont(input);
+    };
     window.lcards.loadUserSVG = async function(key, url) {
         return await loadSVGToCache(key, url);
     };
@@ -247,8 +251,22 @@ async function initializeCustomCard() {
     // three.js background tier: the shared WebGL context (loads the chunk if needed)
     window.lcards.debug.webgl = {
         stats: async () => (await loadThreeRuntime()).stats(),
-        /** Simulate the browser taking the context away (fallback testing) */
+        /** Simulate the browser taking the context away (fallback testing; WebGL is retried after 1 s) */
         loseContext: async () => (await loadThreeRuntime())._canvas()?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(),
+        /**
+         * How renders reach the cards, for A/B tests on a device: 'bitmap'
+         * (OffscreenCanvas + ImageBitmap, the default) or 'blit' (a DOM canvas);
+         * null goes back to the default. Kept in localStorage, applied on the next
+         * page load.
+         * @param {'bitmap' | 'blit' | null} mode
+         */
+        setMode: (mode) => {
+            try {
+                if (mode === 'bitmap' || mode === 'blit') localStorage.setItem('lcards.webglMode', mode);
+                else localStorage.removeItem('lcards.webglMode');
+            } catch { /* storage blocked */ }
+            return `${mode ?? 'default'} from the next page load`;
+        },
         /**
          * Background frame cost on this page: every card's update+draw time per
          * frame since the last reset (pass true to reset after reading).
@@ -274,6 +292,11 @@ async function initializeCustomCard() {
                 perCard: cards.map((c) => ({ types: c.types, frames: c.frames, meanMs: c.frames ? +(c.workMs / c.frames).toFixed(2) : 0, maxMs: +c.maxMs.toFixed(1) }))
             };
         }
+    };
+
+    // Borg intro: the last runs (frames on the worker's rAF, its timers and the page), to paste into an issue
+    window.lcards.debug.borg = {
+        report: async () => (await import('./core/screen-effects/effects/BorgAssimilationEffect.js')).borgReport(),
     };
 
     // === PERFORMANCE MONITOR DEBUG SHORTCUT ===
@@ -468,14 +491,14 @@ const LCARdSCardClasses = [
     {
         type: 'lcards-alert-overlay',
         name: 'LCARdS Alert Overlay',
-        preview: false,
+        preview: true,
         description: 'Full-screen alert overlay that reacts to lcards_alert_mode with backdrop and content card',
         documentationURL: docsUrl(DOCS.alertOverlay),
     },
     {
         type: 'lcards-layout-card',
         name: 'LCARdS Layout Card',
-        preview: false,
+        preview: true,
         description: 'CSS Grid container card with a visual editor. Build sub-grids and place cards into named areas',
         documentationURL: docsUrl(DOCS.layoutCard),
     },

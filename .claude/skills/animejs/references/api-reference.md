@@ -118,9 +118,9 @@ animate('circle', {
 #### Function-Based Values
 ```javascript
 animate('.el', {
-  translateX: (el, i, targets) => i * 50,   // targets: Array since 4.4 (use targets.length for the count)
-  rotate: (el, i, targets, prevTween) => {
-    return utils.random(-180, 180);
+  translateX: (el, i, targets) => i * 50,   // targets: Array since 4.4 (use targets.length for the count) // lcards
+  rotate: (el, i, targets, prevTween) => { // lcards
+    return utils.random(-180, 180); // lcards
   }
 });
 ```
@@ -226,7 +226,7 @@ anim.resume();        // Resume from paused
 anim.complete();      // Jump to end
 anim.reset();         // Reset to initial state
 anim.cancel();        // Cancel and clear
-anim.revert();        // Cancel and restore styles, attributes and object props (4.4+)
+anim.revert();        // Cancel and restore styles, attributes and object props (4.4+) // lcards
 anim.seek(500);       // Seek to 500ms
 anim.seek('50%');     // Seek to 50%
 anim.stretch(2000);   // Stretch to new duration
@@ -272,19 +272,20 @@ tl.add('.box1', { translateX: 100 })
 
 | Position | Description | Example |
 |----------|-------------|---------|
-| Absolute | Milliseconds from start | `500` |
-| `'<'` | Start of previous | `'<'` |
-| `'>'` | End of previous | `'>'` |
-| `'<+=100'` | 100ms after previous start | `'<+=100'` |
-| `'<-=100'` | 100ms before previous start | `'<-=100'` |
-| `'>=+100'` | 100ms after previous end | `'>=+100'` |
-| Label | Jump to label | `'myLabel'` |
+| Absolute | Milliseconds from start | `500` | <!-- lcards -->
+| `'+='` / `'-='` | After / before the end of the timeline | `'+=100'`, `'-=100'` | <!-- lcards -->
+| `'<'` | End of previous | `'<'` | <!-- lcards -->
+| `'<<'` | Start of previous | `'<<'` | <!-- lcards -->
+| `'<+=100'` | 100ms after previous end | `'<+=100'` | <!-- lcards -->
+| `'<<+=100'` | 100ms after previous start | `'<<+=100'` | <!-- lcards -->
+| `'<<-=100'` | 100ms before previous start | `'<<-=100'` | <!-- lcards -->
+| Label | Jump to label (`'myLabel+=100'` offsets it) | `'myLabel'` | <!-- lcards -->
 
 ```javascript
 tl.label('intro')
   .add('.a', { x: 100 })
-  .add('.b', { x: 100 }, '<')        // Same time as .a
-  .add('.c', { x: 100 }, '<+=200')   // 200ms after .a starts
+  .add('.b', { x: 100 }, '<<')       // Same time as .a // lcards
+  .add('.c', { x: 100 }, '<<+=200')  // 200ms after .b starts // lcards
   .add('.d', { x: 100 }, 'intro')    // At label position
   .add('.e', { x: 100 }, 1000);      // At 1000ms absolute
 ```
@@ -439,13 +440,13 @@ onScroll({
 Creates draggable elements.
 
 ```javascript
-import { createDraggable, spring } from 'animejs';
+import { createDraggable, spring } from 'animejs'; // lcards
 
 const draggable = createDraggable('.element', {
   container: '.container',
   x: { snap: 50 },
   y: { snap: 50 },
-  releaseEase: spring({ stiffness: 200, damping: 20 }),
+  releaseEase: spring({ stiffness: 200, damping: 20 }), // lcards
   onGrab: (self) => {},
   onDrag: (self) => {},
   onRelease: (self) => {},
@@ -543,27 +544,27 @@ animate(chars, {
 ### Custom Easings
 
 ```javascript
-// v4.3+: string syntax for parametric eases ('cubicBezier(...)', 'steps(...)',
-// 'linear(...)', 'irregular(...)') was REMOVED from core. It logs a warning and
-// falls back to no easing. Import the generator and pass the function instead.
-// These generators are TOP-LEVEL exports; they are NOT on the `eases` object.
-import { cubicBezier, steps, linear, irregular } from 'animejs';
+// v4.3+: string syntax for parametric eases ('cubicBezier(...)', 'steps(...)', // lcards
+// 'linear(...)', 'irregular(...)') was REMOVED from core. It logs a warning and // lcards
+// falls back to no easing. Import the generator and pass the function instead. // lcards
+// These generators are TOP-LEVEL exports; they are NOT on the `eases` object. // lcards
+import { cubicBezier, steps, linear, irregular } from 'animejs'; // lcards
 
 // Cubic Bezier
-{ ease: cubicBezier(0.5, 0, 0.5, 1) }
+{ ease: cubicBezier(0.5, 0, 0.5, 1) } // lcards
 
 // Steps
-{ ease: steps(5) }
-{ ease: steps(10, true) }        // fromStart
+{ ease: steps(5) } // lcards
+{ ease: steps(10, true) }        // fromStart // lcards
 
-// Multi-point linear and irregular
-{ ease: linear(0, 0.25, 1) }
-{ ease: irregular(10, 1) }       // steps, randomness
+// Multi-point linear and irregular // lcards
+{ ease: linear(0, 0.25, 1) } // lcards
+{ ease: irregular(10, 1) }       // steps, randomness // lcards
 
-// Spring (spring() is the current name; createSpring() is a deprecated alias)
-import { spring } from 'animejs';
+// Spring (spring() is the current name; createSpring() is a deprecated alias) // lcards
+import { spring } from 'animejs'; // lcards
 {
-  ease: spring({
+  ease: spring({ // lcards
     stiffness: 100,
     damping: 10,
     mass: 1,

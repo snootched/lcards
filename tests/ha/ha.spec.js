@@ -75,11 +75,12 @@ test('cards view loads without LCARdS errors; integration version matches packag
     expect(info.version).toBe(PKG_VERSION);
 });
 
-test('LCARdS media source: built-in Models and My models browse; a model resolves to a URL that serves', async ({ request }) => {
+test('LCARdS media source: built-in Models, My models and My fonts browse; a model resolves to a URL that serves', async ({ request }) => {
     const root = await client.call({ type: 'media_source/browse_media', media_content_id: 'media-source://lcards' });
     const ids = root.children.map((c) => c.media_content_id);
-    expect(ids).toEqual(expect.arrayContaining(['media-source://lcards/models', 'media-source://lcards/my_models']));
+    expect(ids).toEqual(expect.arrayContaining(['media-source://lcards/models', 'media-source://lcards/my_models', 'media-source://lcards/my_fonts']));
     expect(root.children.find((c) => c.media_content_id === 'media-source://lcards/my_models').title).toBe('My models');
+    expect(root.children.find((c) => c.media_content_id === 'media-source://lcards/my_fonts').title).toBe('My fonts');
 
     const models = await client.call({ type: 'media_source/browse_media', media_content_id: 'media-source://lcards/models' });
     const ds9 = models.children.find((c) => /deep-space-nine\.glb$/.test(c.media_content_id));
@@ -99,6 +100,12 @@ test('LCARdS media source: built-in Models and My models browse; a model resolve
     expect(mine.children.every((c) => /\.(glb|gltf)$/.test(c.media_content_id) || c.can_expand)).toBe(true);
     // a path out of the folder is refused
     await expect(client.call({ type: 'media_source/resolve_media', media_content_id: 'media-source://lcards/my_models/../../configuration.yaml' })).rejects.toBeTruthy();
+
+    // the user's fonts folder (/config/www/lcards/fonts, bring-your-own fonts) browses, fonts only
+    const fonts = await client.call({ type: 'media_source/browse_media', media_content_id: 'media-source://lcards/my_fonts' });
+    expect(fonts.can_expand).toBe(true);
+    expect(fonts.children.every((c) => /\.(woff2?|otf|ttf)$/.test(c.media_content_id) || c.can_expand)).toBe(true);
+    await expect(client.call({ type: 'media_source/resolve_media', media_content_id: 'media-source://lcards/my_fonts/../../configuration.yaml' })).rejects.toBeTruthy();
 });
 
 test('toggle button flips the input_boolean', async ({ page }) => {

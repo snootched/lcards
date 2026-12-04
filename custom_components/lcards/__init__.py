@@ -46,6 +46,7 @@ from .frontend import (
 )
 from .storage import LCARdSStorage
 from .websocket_api import async_setup_ws
+from .font_views import async_register_font_views
 from .services import async_setup_services, async_remove_services
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -69,6 +70,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     _LOGGER.debug("LCARdS: registering static paths and WebSocket API")
     await async_register_static_path(hass)
     async_setup_ws(hass)
+    async_register_font_views(hass)
     # Ensure hass.data[DOMAIN] exists so storage + frontend can write to it
     # before a config entry is active (e.g. the resource_url key).
     hass.data.setdefault(DOMAIN, {})

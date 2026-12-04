@@ -186,10 +186,27 @@ export class ThreeSceneEffect extends BaseEffect {
    * @param {number} h
    */
   draw(ctx, w, h) {
+    const out = this._renderFrame(w, h);
+    if (!out) return;
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * this.opacity;
+    ctx.drawImage(out.source, 0, out.sy, w, h, 0, 0, w, h);
+    out.done?.();
+    ctx.globalAlpha = alpha;
+  }
+
+  /**
+   * Render this frame on the shared context (null: nothing to show yet).
+   * @param {number} w
+   * @param {number} h
+   * @returns {{ source: CanvasImageSource, sy: number, done?: () => void } | null}
+   * @private
+   */
+  _renderFrame(w, h) {
     this._released = false;
     if (!this._scene) {
       if (!this._loading && !this._destroyed) this._load();
-      return;
+      return null;
     }
     if (w !== this._w || h !== this._h) {
       this._w = w;
@@ -197,21 +214,38 @@ export class ThreeSceneEffect extends BaseEffect {
       this._scene.resize(w, h);
     }
     this._scene.seek(this._elapsedTime, this);
-    let out;
     try {
-      out = this._runtime.render(this._scene.scene, this._scene.camera, w, h);
+      return this._runtime.render(this._scene.scene, this._scene.camera, w, h);
     } catch (error) {
       // An exception here would end the card's whole frame loop
       lcardsLog.warn(`[ThreeSceneEffect] ${this.constructor.name} render failed:`, error);
       this._fail('render failed');
-      return;
+      return null;
     }
-    if (!out) return;
-    const alpha = ctx.globalAlpha;
-    ctx.globalAlpha = alpha * this.opacity;
-    ctx.drawImage(out.source, 0, out.sy, w, h, 0, 0, w, h);
-    out.done?.();
-    ctx.globalAlpha = alpha;
+  }
+
+  /**
+   * Whether this effect can show its frames on a `bitmaprenderer` canvas of
+   * its own (Canvas2DRenderer's direct layer) instead of a 2D copy.
+   * @returns {boolean}
+   */
+  canDrawDirect() {
+    return !!this._runtime?.directSupported?.();
+  }
+
+  /**
+   * Draw to a `bitmaprenderer` canvas: no 2D copy (see three-runtime.js
+   * directSupported). Opacity is the layer canvas's CSS opacity.
+   * @param {ImageBitmapRenderingContext} target
+   * @param {HTMLCanvasElement} layer
+   * @param {number} w
+   * @param {number} h
+   */
+  drawDirect(target, layer, w, h) {
+    const out = this._renderFrame(w, h);
+    const opacity = String(this.opacity ?? 1);
+    if (layer.style.opacity !== opacity) layer.style.opacity = opacity;
+    if (out) this._runtime.present(target, out, w, h);
   }
 
   /**

@@ -17,6 +17,7 @@
  *   window.__events     hass-more-info / show-dialog / location-changed events seen
  *   window.__setState(id, state | {state, attributes})  push a new state to the card
  *   window.__reconfigure(config)  setConfig on the live card with a frozen config
+ *   window.__setRegistries({ entities, devices, areas })  replace Home Assistant registries (labels)
  *   window.__mountExtra(config)   mount a second card next to the first (same hass); resolves to it
  */
 import yaml from '/vendor/js-yaml/dist/js-yaml.mjs';
@@ -57,6 +58,8 @@ const env = createDemoEnv({
     sample: { SAMPLE_ENTITIES, samplePoints, sampleStatistics, sampleStates },
     now: Number(params.get('now')) || Date.now(),
     historyDelay: Object.fromEntries(params.getAll('historyDelay').map(v => { const [id, ms] = v.split(':'); return [id, Number(ms)]; })),
+    // ?trapEnumeration=1: window.__statesEnumerations records every enumeration of hass.states (K4)
+    trapEnumeration: !!params.get('trapEnumeration'),
     // Jinja2: only {{ states('id') }} here (the docs use tests/helpers/ha-jinja.js)
     renderTemplate: (template, _variables, states) =>
         template.replace(/\{\{\s*states\('([^']+)'\)\s*\}\}/g, (_m, id) => states[id]?.state ?? 'unknown'),
@@ -69,6 +72,29 @@ for (const type of ['hass-more-info', 'show-dialog', 'location-changed', 'hass-a
 }
 
 window.__setState = (entityId, value) => { env.setState(entityId, value); };
+/**
+ * A 2D context holding what a card canvas shows, for reading pixels: three.js
+ * frames reach the screen on `bitmaprenderer` canvases (no 2D context), and a
+ * background shows a lone scene on its direct layer beside the hidden 2D canvas
+ * (Canvas2DRenderer._drawDirect, K4). The layer's CSS opacity is applied.
+ * @param {HTMLCanvasElement} canvas
+ * @returns {CanvasRenderingContext2D}
+ */
+window.__canvas2d = (canvas) => {
+    let src = canvas;
+    const next = /** @type {HTMLCanvasElement | null} */ (canvas.nextElementSibling);
+    if (canvas.style.display === 'none' && next?.dataset?.lcardsDirect !== undefined) src = next;
+    const own = src === canvas && src.getContext('2d');
+    if (own) return own;
+    const copy = document.createElement('canvas');
+    copy.width = src.width;
+    copy.height = src.height;
+    const ctx = /** @type {CanvasRenderingContext2D} */ (copy.getContext('2d', { willReadFrequently: true }));
+    if (src !== canvas) ctx.globalAlpha = Number(src.style.opacity || 1);
+    ctx.drawImage(src, 0, 0);
+    return ctx;
+};
+window.__setRegistries = (next) => { env.setRegistries(next); };
 
 /** Give the live card a new config, deep-frozen like HA does (editor changes, refreshes). */
 window.__mountExtra = async (config) => {

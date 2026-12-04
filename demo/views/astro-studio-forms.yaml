@@ -39,7 +39,7 @@ sections:
         backdrop:
           stars: { count: 1500, brightness: [0.2, 0.9], colors: [var(--lcars-blue), var(--lcars-orange), var(--lcars-white)] }
         labels:
-          default: { font_family: lcards_eurostile, text_transform: uppercase, letter_spacing: 1 }
+          default: { font_family: lcards_michroma, text_transform: uppercase, letter_spacing: 1 }
           styles:
             major: { font_size: 24, color: var(--lcars-orange) }
         camera:

@@ -1,0 +1,271 @@
+{
+  "description": "Every built-in font key: shipped fonts with their author, licence and licence file; bring-your-own (BYOF) keys with the shipped font used until the user adds their own copy to /config/www/lcards/fonts/<key>.woff2|.otf|.ttf. Only fonts whose licence allows redistribution, from the rights holder's current download, are shipped. Read by scripts/generate-font-css.js, the notices file, the credits page and tests/docs/fonts-manifest.test.js.",
+  "fonts": {
+    "Antonio": {
+      "displayName": "Antonio",
+      "status": "shipped",
+      "files": [
+        "antonio-variablefont_wght-webfont.woff2",
+        "antonio-variablefont_wght-webfont.woff",
+        "antonio-variablefont_wght.ttf"
+      ],
+      "author": "The Antonio Project Authors",
+      "licence": "OFL-1.1",
+      "licence_file": "LICENSES/OFL-Antonio.txt",
+      "source": "https://github.com/googlefonts/antonioFont"
+    },
+    "lcards_jeffries": {
+      "displayName": "Jeffries",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_microgramma": {
+      "displayName": "Microgramma",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_tungsten": {
+      "displayName": "Tungsten",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_microgramma_regular": {
+      "displayName": "Microgramma Regular",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_context_ultra_condensed": {
+      "displayName": "Context Ultra Condensed",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_crillee": {
+      "displayName": "Crillee",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_eurostile": {
+      "displayName": "Eurostile",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_eurostile_oblique": {
+      "displayName": "Eurostile Oblique",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_federation": {
+      "displayName": "Federation",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_galaxy": {
+      "displayName": "Galaxy",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_handel_gothic": {
+      "displayName": "Handel Gothic",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_millenium_extended_bold": {
+      "displayName": "Millennium Extended Bold",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_sonic": {
+      "displayName": "Sonic",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_sqaure_721": {
+      "displayName": "Square 721",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_stellar": {
+      "displayName": "Stellar",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_swiss_911": {
+      "displayName": "Swiss 911",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_trekarrowcaps": {
+      "displayName": "Trek Arrow Caps",
+      "status": "shipped",
+      "files": [
+        "trekarrowcaps.otf"
+      ],
+      "author": "Neale Davidson (Pixel Sagas)",
+      "licence": "OFL-1.1",
+      "licence_file": "LICENSES/OFL-PixelSagas.txt",
+      "source": "https://www.pixelsagas.com/?download=trek-arrowcaps",
+      "credit": "Shared in his memory",
+      "readme_file": "LICENSES/PixelSagas-README.txt"
+    },
+    "lcards_bajoran_ancient": {
+      "displayName": "Bajoran Ancient",
+      "status": "shipped",
+      "files": [
+        "startrek_bajoran_ancient_i_canon_based.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_bajoran_ideogram": {
+      "displayName": "Bajoran Ideogram",
+      "status": "shipped",
+      "files": [
+        "st_bajoran_ideogram_regular.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_binar": {
+      "displayName": "Binar",
+      "status": "shipped",
+      "files": [
+        "st_binar_normal.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_borg": {
+      "displayName": "Borg",
+      "status": "shipped",
+      "files": [
+        "borg_normal.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_cardassian": {
+      "displayName": "Cardassian",
+      "status": "shipped",
+      "files": [
+        "startrek_cardassian_k_canon_based.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_changeling": {
+      "displayName": "Changeling",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_dominion": {
+      "displayName": "Dominion",
+      "status": "shipped",
+      "files": [
+        "st_dominion_normal.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_fabrini": {
+      "displayName": "Fabrini",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_ferengi_left": {
+      "displayName": "Ferengi (Left)",
+      "status": "shipped",
+      "files": [
+        "startrek_ferengi_l_engi_1l.ttf"
+      ],
+      "author": null,
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_ferengi_right": {
+      "displayName": "Ferengi (Right)",
+      "status": "shipped",
+      "files": [
+        "startrek_ferengi_r_engi_1r.ttf"
+      ],
+      "author": null,
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_klingon": {
+      "displayName": "Klingon",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_romulan": {
+      "displayName": "Romulan",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_tellarite": {
+      "displayName": "Tellarite",
+      "status": "shipped",
+      "files": [
+        "tellarite.otf"
+      ],
+      "author": "Neale Davidson (Pixel Sagas)",
+      "licence": "OFL-1.1",
+      "licence_file": "LICENSES/OFL-PixelSagas.txt",
+      "source": "https://www.pixelsagas.com/?download=tellarite",
+      "credit": "Shared in his memory",
+      "readme_file": "LICENSES/PixelSagas-README.txt"
+    },
+    "lcards_tholian": {
+      "displayName": "Tholian",
+      "status": "byof",
+      "fallback": "Antonio"
+    },
+    "lcards_trill": {
+      "displayName": "Trill",
+      "status": "shipped",
+      "files": [
+        "trill_normal.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_vulcan": {
+      "displayName": "Vulcan",
+      "status": "shipped",
+      "files": [
+        "modern_vulcan.ttf"
+      ],
+      "author": "\"Tommy of Escondido\"",
+      "licence": "charityware",
+      "licence_file": "LICENSES/NOTICES.txt",
+      "source": "the notice in the font file"
+    },
+    "lcards_michroma": {
+      "displayName": "Michroma",
+      "status": "shipped",
+      "files": [
+        "michroma-regular.woff2",
+        "michroma-regular.ttf"
+      ],
+      "author": "The Michroma Project Authors",
+      "licence": "OFL-1.1",
+      "licence_file": "LICENSES/OFL-Michroma.txt",
+      "source": "https://github.com/googlefonts/michroma-font"
+    }
+  }
+}

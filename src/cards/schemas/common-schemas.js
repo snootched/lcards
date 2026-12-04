@@ -928,13 +928,38 @@ export const cardIdSchema = {
 /**
  * Tags schema - array of tags for bulk targeting
  */
+/** One id or a list of ids (a Home Assistant target key). */
+const targetIds = (/** @type {string} */ what) => ({
+    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+    description: `${what}: one id or a list`
+});
+
+/**
+ * Home Assistant's target object, as actions and section strategies take it: entities
+ * picked directly or through a label, area, device or floor (resolved by
+ * src/utils/ha-targets.js). A label counts on the entity, its device or its area.
+ */
+export const haTargetSchema = {
+    type: 'object',
+    description: "Home Assistant's target: entities named directly, or every entity of a label (on the entity, its device or its area), area, device or floor",
+    properties: {
+        label_id: targetIds('Home Assistant label ids'),
+        area_id: targetIds('Area ids'),
+        device_id: targetIds('Device ids'),
+        floor_id: targetIds('Floor ids'),
+        entity_id: targetIds('Entity ids (hidden and configuration entities count only when named here)')
+    },
+    additionalProperties: false,
+    'x-ui-hints': { selector: { target: {} } }
+};
+
 export const tagsSchema = {
     type: 'array',
     items: {
         type: 'string',
         pattern: '^[a-zA-Z0-9_-]+$'
     },
-    description: 'Tags for bulk rule targeting and grouping. Allows applying rules to multiple cards at once using tag selectors.',
+    description: 'LCARdS tags for rules: a rule on tag:<name> targets every card with the tag. Labels set in Home Assistant are separate; rules target those with ha_label:<label_id>.',
     examples: [['navigation', 'primary'], ['control', 'lights']]
 };
 
@@ -1002,11 +1027,12 @@ export const rulesSchema = {
             },
             when: {
                 type: 'object',
-                description: 'Condition(s) that must be met for rule to apply: entity state and attributes, map_range_cond, time_between, weekday_in, sun_elevation, JavaScript and Jinja2 conditions, and logical composition (all/any/not). Numeric comparisons accept above/below (strict) and at_least/at_most (inclusive).',
+                description: 'Condition(s) that must be met for rule to apply: entity state and attributes, target (the entities of a Home Assistant label, area, device or floor, with match: any or all), map_range_cond, time_between, weekday_in, sun_elevation, JavaScript and Jinja2 conditions, and logical composition (all/any/not). Numeric comparisons accept above/below (strict) and at_least/at_most (inclusive).',
                 additionalProperties: true,
                 examples: [
                     { entity: 'sensor.temperature', above: 25 },
                     { entity: 'sensor.temperature', at_least: 25 },
+                    { target: { label_id: 'low_battery' }, below: 20 },
                     { all: [{ entity: 'light.bedroom', state: 'on' }, { time_between: '22:00-06:00' }] },
                     { sun_elevation: { below: 0 } }
                 ]
@@ -1017,11 +1043,12 @@ export const rulesSchema = {
                 properties: {
                     overlays: {
                         type: 'object',
-                        description: 'Overlay style changes using direct IDs or selectors (all, type:, tag:, pattern:, exclude:)',
+                        description: 'Overlay style changes using direct IDs or selectors (all, type:, tag:, ha_label:, pattern:, exclude:). ha_label:<label_id> picks the cards and overlays whose entity carries that Home Assistant label, on the entity itself, its device or its area.',
                         additionalProperties: true,
                         examples: [
                             { temp_display: { style: { color: 'var(--lcars-red)' } } },
                             { 'tag:critical': { style: { color: 'var(--lcars-alert-red)', border_width: '3px' } } },
+                            { 'ha_label:low_battery': { style: { color: 'var(--lcars-alert-red)' } } },
                             { all: { style: { opacity: 0.5 } }, exclude: ['main_display'] }
                         ]
                     },
@@ -1052,7 +1079,7 @@ export const rulesSchema = {
                     },
                     animations: {
                         type: 'array',
-                        description: 'Animations to trigger when rule matches. Supports overlay targeting (ID, tag, type, pattern) and automatic lifecycle management (start on match, stop on unmatch).',
+                        description: 'Animations to trigger when rule matches. Supports overlay targeting (ID, tag, type, ha_label, pattern) and automatic lifecycle management (start on match, stop on unmatch).',
                         items: {
                             type: 'object',
                             properties: {
@@ -1070,6 +1097,11 @@ export const rulesSchema = {
                                     type: 'string',
                                     description: 'Target all overlays of this type',
                                     examples: ['gauge', 'text', 'icon']
+                                },
+                                ha_label: {
+                                    type: 'string',
+                                    description: 'Target every card and overlay whose entity carries this Home Assistant label (its label id, set on the entity, its device or its area in Home Assistant)',
+                                    examples: ['low_battery', 'security']
                                 },
                                 pattern: {
                                     type: 'string',
@@ -1316,7 +1348,7 @@ export function textFieldProperties(options = {}) {
             type: 'string',
             format: 'font-family',
             description: 'CSS font-family (single font, comma-separated stack, or CSS variable)',
-            examples: ['Arial', 'lcards_eurostile', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
+            examples: ['Arial', 'lcards_michroma', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
         },
         text_transform: {
             type: 'string',
@@ -1597,7 +1629,7 @@ export function getTextSchema(options = {}) {
                         type: 'string',
                         format: 'font-family',
                         description: 'CSS font-family (single font, comma-separated stack, or CSS variable)',
-                        examples: ['Arial', 'lcards_eurostile', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
+                        examples: ['Arial', 'lcards_michroma', 'Antonio, sans-serif', '"Roboto Mono", monospace', 'var(--lcars-font), Antonio, sans-serif']
                     },
                     text_transform: {
                         type: 'string',

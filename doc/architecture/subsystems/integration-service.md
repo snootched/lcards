@@ -66,6 +66,12 @@ flowchart TD
 
 Calling `initialize(hass)` again starts a fresh probe chain (it resets the attempt counter); `onReady()` has already resolved by then and does not resolve again.
 
+### Reconnects
+
+`initialize()` also attaches a `ready` and a `disconnected` listener to the connection (`_watchConnection()`, once per connection object; `hass.connection` is the same object across reconnects, so the listeners stay for the page's life and never remove themselves mid-dispatch). On every `ready` the service gets the backend back itself (`_reconnectBackend()`): it sends `lcards/info`, takes the reply, and subscribes to `lcards/subscribe` again. A failure retries after 1, 2, 5, 10 and then every 30 s (`RECONNECT_DELAYS_MS`) while the socket is up, and stops after 10 minutes (`RECONNECT_GIVE_UP_MS`) until the next reconnect.
+
+This matters after a Home Assistant restart (#426): the page often reconnects before the LCARdS integration has registered its commands. `home-assistant-js-websocket` resubscribes once and drops a subscription that fails, so with its own resubscribe the page never heard an `lcards.*` action again until a reload. The subscription is therefore made with `{ resubscribe: false }`. The same retry runs after a first probe chain that ended degraded (a kiosk that loaded while Home Assistant was still starting), so `available` turns true once the integration answers. A failed `lcards/subscribe` retries the same way.
+
 ---
 
 ## Properties
@@ -172,7 +178,7 @@ if (!integration.available) {
 
 ## Push Channel
 
-After a successful probe, `_startEventListener()` subscribes with `connection.subscribeMessage(cb, { type: 'lcards/subscribe' })`. The backend's `ws_subscribe()` forwards every `lcards_event` on the Home Assistant event bus to the subscriber as the event's data dict, with no envelope. `lcards/subscribe` is not admin-gated (Home Assistant's own `subscribeEvents` is admin-only for custom event types), so non-admin dashboards receive the events too. The subscription is idempotent (`_eventUnsubscribe` guard) and ends with the WebSocket connection.
+After a successful probe, `_startEventListener()` subscribes with `connection.subscribeMessage(cb, { type: 'lcards/subscribe' })`. The backend's `ws_subscribe()` forwards every `lcards_event` on the Home Assistant event bus to the subscriber as the event's data dict, with no envelope. `lcards/subscribe` is not admin-gated (Home Assistant's own `subscribeEvents` is admin-only for custom event types), so non-admin dashboards receive the events too. The subscription is idempotent (`_eventUnsubscribe` and `_eventSubscribing` guards) and ends with the WebSocket connection; the service makes a new one after each reconnect (see [Reconnects](#reconnects)).
 
 ### Targeting
 
@@ -189,6 +195,7 @@ Both lists together mean union: matching either is enough. The Python side resol
 
 | `payload.action` | What the browser does |
 |---|---|
+| `fonts_changed` | `assetManager.reloadUserFonts(hass, payload.revision)` when the backend has the `fonts` capability: the user fonts stylesheet is fetched again and the fonts record re-read (LCARdS Config > Fonts saved, or a file was added or deleted). After the probe the record is read once (`loadUserFontSettings`), and again after a reconnect |
 | `reload` | `window.location.reload()` |
 | `set_log_level` | `window.lcards.setGlobalLogLevel(payload.level)`; levels include `off` |
 | `set_alert_mode` | `window.lcards.setAlertMode(payload.mode, { skipHelperSync: true })`: a local, targeted alert change that does not write back to `input_select.lcards_alert_mode` (that would reach every tab) |

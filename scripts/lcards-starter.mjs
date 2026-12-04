@@ -100,10 +100,19 @@ function main(argv) {
     /** @type {Record<string, any>} */
     const params = {};
     let into;
+    /** @param {string | undefined} path */
+    const readCard = (path) => {
+      if (!path) throw new Error('--into needs a card file: --into card.yaml');
+      try { return yaml.load(readFileSync(path, 'utf8')); } catch (err) {
+        throw new Error(/** @type {any} */ (err)?.code === 'ENOENT' ? `--into: no file ${path}` : `--into: can't read ${path}: ${/** @type {any} */ (err)?.message}`);
+      }
+    };
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
-      if (a === '--into') { into = yaml.load(readFileSync(rest[++i], 'utf8')); continue; }
-      if (a.startsWith('--into=')) { into = yaml.load(readFileSync(a.slice(7), 'utf8')); continue; }
+      try {
+        if (a === '--into') { into = readCard(rest[++i]); continue; }
+        if (a.startsWith('--into=')) { into = readCard(a.slice(7)); continue; }
+      } catch (err) { console.error(/** @type {Error} */ (err).message); return 2; }
       if (a.startsWith('--')) continue;
       const eq = a.indexOf('=');
       if (eq < 1) { console.error(`expected key=value, got "${a}"`); return 2; }

@@ -9,13 +9,16 @@
 
 ## Local patches (re-apply after a re-vendor)
 
+Every patched line is marked: a trailing `<!-- lcards -->` in prose and tables, a trailing `// lcards` inside code blocks, and `<!-- lcards:begin -->` / `<!-- lcards:end -->` around whole sections that are ours. The frontmatter is always ours and is not marked. To re-vendor, diff the new upstream against commit `cf2bed8`, take the changes, then re-apply every marked line and section.
+
 1. Frontmatter, title, install section replaced with the LCARdS description and "LCARdS rules" section.
 2. String parametric eases (`'cubicBezier(..)'`, `'steps(..)'`) replaced with the generator functions; these strings were removed from core in anime.js 4.3.
 3. `createSpring` replaced with `spring` (deprecated alias in 4.3).
 4. Easing sitemap rewritten: v4 names (`in`/`out`/`inOut`/`outIn`) and generators as top-level exports, not on `eases`.
 5. `anime.random` in named-import examples replaced with `utils.random`.
-6. "React Integration" and "Bundle Sizes" replaced with "Lit / Shadow DOM Integration".
+6. "React Integration" and "Bundle Sizes" in `SKILL.md` replaced with "Lit / Shadow DOM Integration"; "React Integration" in `references/examples.md` replaced with "Lit Integration" (2026-12-02).
 7. (2026-10-22, upgrade to 4.5.0) Version lines; function-value examples take `(el, i, targets)` (4.4 changed the third argument from the count to the targets array); `revert()` described as restoring attributes and object props too.
+8. (2026-12-02) Timeline positions corrected against 4.5.0 (`node_modules/animejs/dist/modules/timeline/position.js`): `'<'` is the end of the previous child and `'<<'` its start; `'>'` is not a position. The `api-reference.md` table and the examples that meant "start together" now use `'<<'`. `examples.md`: a NodeList spread before `.map`.
 
 ## Why this one
 

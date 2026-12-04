@@ -79,7 +79,19 @@ export function buildSphere(cfg, ctx) {
     plain.renderOrder = 0;
     plain.visible = false;
     node.add(plain);
-    out.lookParts = { diagram: [face], realistic: [body], diagramOnly: [plain] };
+    /** @type {import('three').Object3D[]} */
+    const diagramOnly = [plain];
+    // The diagram look draws the planet as a wire globe. With its grid hidden over the
+    // map (`line_width: 0`), the plain body alone would be a dark ball: give the diagram
+    // look its own globe at the default width (mixed keeps the map without lines)
+    if (!(num(cfg.line_width, 1) > 0)) {
+      const wire = gridFace(/** @type {any} */ (face.children[0]).geometry, { ...look, widthMinor: 1, widthMajor: Math.max(look.widthMajor ?? 0, 1.5) });
+      wire.visible = false;
+      node.add(wire);
+      out.gridFaces.push(wire);
+      diagramOnly.push(wire);
+    }
+    out.lookParts = { diagram: [face], realistic: [body], diagramOnly };
   }
   const geos = [/** @type {any} */ (face.children[0]).geometry, body.geometry];
   out.tick = combineTicks(deformTicker(cfg, 'sphere', out, [-R, R], geos, []), scanTicker(cfg, ctx, out.gridFaces), effect?.tick);

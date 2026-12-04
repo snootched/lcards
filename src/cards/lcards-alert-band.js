@@ -196,7 +196,10 @@ export class LCARdSAlertBand extends LitElement {
                         style="animation-delay: ${delay(d.step)}ms"></rect>`)}
                 </svg>
             </div>
-            ${hasEmblem ? html`
+            ${hasEmblem && this._config?.dismiss === false ? html`
+                <div class="emblem fixed"
+                    style="top: ${centreY - emblemHeight / 2}px; height: ${emblemHeight}px; width: ${emblemWidth}px; left: ${(width - emblemWidth) / 2}px"></div>
+            ` : hasEmblem ? html`
                 <div class="emblem" role="button" tabindex="0" aria-label="Dismiss alert"
                     style="top: ${centreY - emblemHeight / 2}px; height: ${emblemHeight}px; width: ${emblemWidth}px; left: ${(width - emblemWidth) / 2}px"
                     @click=${this._dismiss} @keydown=${this._onEmblemKey}></div>
@@ -327,6 +330,10 @@ export class LCARdSAlertBand extends LitElement {
                 display: flex;
                 pointer-events: auto;
                 cursor: pointer;
+            }
+            /* dismiss_mode none: the symbol closes nothing */
+            .emblem.fixed {
+                cursor: default;
             }
             .emblem > * {
                 width: 100%;

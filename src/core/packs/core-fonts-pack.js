@@ -8,8 +8,10 @@
  * Pack key:  core_fonts
  * Registry:  AssetManager → font_assets.*
  *
- * Fonts included: Antonio (external), Jeffries, Microgramma,
- * Tungsten, and all other fonts defined in core_fonts.json.
+ * Fonts: every key in core_fonts.json. Keys marked byof are not shipped (their
+ * licence can't be confirmed): their CSS loads the user's own copy from
+ * /config/www/lcards/fonts/ or the fallback (src/assets/fonts/fonts.json,
+ * scripts/generate-font-css.js).
  *
  * Pack system guide: doc/architecture/subsystems/pack-system.md
  */
@@ -26,7 +28,9 @@ Object.entries(coreFontsJson.fonts).forEach(([key, fontMeta]) => {
     legacyName:  fm.legacyName,
     description: fm.description,
     external:    fm.external || false,
-    autoLoad:    fm.autoLoad || false
+    autoLoad:    fm.autoLoad || false,
+    byof:        fm.byof || false,
+    fallback:    fm.fallback
   };
 });
 

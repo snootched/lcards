@@ -31,6 +31,7 @@ export const AREAS = {
     astro:      { specs: /^astro/, cards: 'astro' },
     background: { specs: /^(background-|borg-|screen-effects|texture-offscreen)/ },
     chart:      { specs: /^(chart-|processor-lab|card-sizing)/, cards: 'chart|invalid config' },
+    connection: { specs: /^connection-/ },
     'data-grid': { specs: /^data-grid/, cards: 'data[- ]grid' },
     elbow:      { specs: /^(elbow-|short-rows)/, cards: 'elbow' },
     layout:     { specs: /^(layout-|short-rows|card-sizing)/, cards: 'layout' },
@@ -48,7 +49,8 @@ export const AREAS = {
  */
 export const FULL_ONLY = [
     'bundle-base', 'button-fixes', 'colours', 'editor-roundtrip', 'studio-roundtrip', 'core-audit', 'fire-dom-event',
-    'jinja-live', 'listener-leaks', 'new-presets', 'presets-theme', 'provenance', 'render-count',
+    'ha-labels-editor', 'jinja-live', 'picker-pictures', 'listener-leaks', 'new-presets', 'presets-theme', 'provenance', 'render-count',
+    'states-enumeration', 'fonts', 'card-editor-commits',
 ].map((n) => `${n}.spec.js`);
 
 /**
@@ -96,7 +98,8 @@ export const PATH_RULES = [
     [/^src\/(views|strategies)\//, () => ['layout']],
     [/^src\/core\/astrometrics\//, () => ['astro']],
     [/^src\/assets\/models\//, () => ['astro']],
-    [/^src\/core\/(borg|screen-effects)\//, () => ['background']],
+    [/^src\/core\/(borg|screen-effects)\//, () => ['background', 'connection']],
+    [/^src\/core\/services\/(ConnectionOverlayService|connection-overlay-[a-z-]+)\.js$/, () => ['connection']],
     [/^src\/editor\/cards\/([a-z-]+)\.js$/, (m) => one(m[1])],
     [/^src\/editor\/dialogs\/(alert-studio)\//, () => ['alert']],
     [/^src\/editor\/dialogs\/([a-z-]+)\.js$/, (m) => one(m[1])],

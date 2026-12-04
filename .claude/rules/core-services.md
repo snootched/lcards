@@ -162,7 +162,7 @@ Control level in browser console: `window.lcards.setGlobalLogLevel('debug')`
 
 `home-assistant-js-websocket`'s `Connection.fireEvent()` dispatches `'disconnected'`/`'ready'` via a plain `Array.forEach()` over the **live** listeners array, and `removeEventListener()` does an in-place `splice()` on that same array. If a listener removes itself (or an earlier-registered listener) *while still inside its own callback*, the array shifts and `forEach` silently skips whichever listener was registered immediately after it — that listener never sees the event.
 
-This caused issue #381: `SoundManager._subscribeToNotifications()`'s `onDisconnect` handler called `connection.removeEventListener('disconnected', onDisconnect)` on itself synchronously. Because `SoundManager.updateHass()` runs before `ConnectionOverlayService.updateHass()` in `LCARdSCore._updateHass()`, SoundManager's listener sat at an earlier array index — so on the very first `'disconnected'` event of the page session, it removed itself and caused `ConnectionOverlayService`'s listener (registered right after it) to be skipped entirely. Every subsequent disconnect worked fine, because by then SoundManager's listener no longer existed to cause the skip. This is why the bug only ever manifested on the *first* WS disconnect of a browser session.
+(Issue #381: a SoundManager listener removed itself mid-dispatch, so the next listener, the connection overlay's, was skipped.)
 
 **Rule:** if a `hass.connection` listener needs to remove itself (or anything else) from inside its own callback, defer the removal with `queueMicrotask()` so it doesn't mutate the array mid-dispatch:
 

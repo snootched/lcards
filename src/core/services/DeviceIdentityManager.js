@@ -174,6 +174,35 @@ export class DeviceIdentityManager extends BaseService {
     }
 
     /**
+     * Write keys into this device's record (deep-merged; `replace` replaces each
+     * written key's value). For other services that keep per-device data, such
+     * as the Kiosk Satellite palette.
+     * @param {Object} data
+     * @param {{ replace?: boolean }} [options]
+     * @returns {Promise<boolean>} whether the backend took it
+     */
+    async writeDeviceData(data, { replace = false } = {}) {
+        return this._writeToBackend(data, replace);
+    }
+
+    /**
+     * The kiosk's own name when this page runs in Kiosk Satellite (its device
+     * name setting), else null. Offered as this device's name in the Config Panel.
+     * @returns {Promise<string|null>}
+     */
+    async kioskName() {
+        const ks = /** @type {any} */ (window).kioskSatellite;
+        if (!ks?.getDeviceInfo) return null;
+        try {
+            const info = await ks.getDeviceInfo();
+            const name = typeof info?.name === 'string' ? info.name.trim() : '';
+            return name || null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
      * Fire a heartbeat to the backend, registering this device if new.
      *
      * Reads the existing ``display_name`` first so a user-set name is never
@@ -282,21 +311,25 @@ export class DeviceIdentityManager extends BaseService {
      * Write a partial update to this device's scoped backend storage.
      * No-op if the integration is unavailable.
      * @param {Object} data
-     * @returns {Promise<void>}
+     * @param {boolean} [replace] - replace each written key's value instead of deep-merging
+     * @returns {Promise<boolean>} whether the backend took it
      * @private
      */
-    async _writeToBackend(data) {
+    async _writeToBackend(data, replace = false) {
         const integration = window.lcards?.core?.integrationService;
-        if (!integration?.available || !this._hass?.connection) return;
+        if (!integration?.available || !this._hass?.connection) return false;
 
         try {
             await this._hass.connection.sendMessagePromise({
                 type: 'lcards/storage/device/set',
                 device_id: this.getDeviceId(),
                 data,
+                ...(replace ? { replace: true } : {}),
             });
+            return true;
         } catch (err) {
             lcardsLog.warn('[DeviceIdentityManager] Backend write failed:', err);
+            return false;
         }
     }
 
