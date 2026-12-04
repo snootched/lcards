@@ -94,9 +94,9 @@ See [Sound Configuration](./sounds).
 
 ### Fonts
 
-**Adds your own font files and says which font each one is, so cards, themes and other dashboards can use them without copying files or writing YAML.**
+**Turns the font files you add into fonts you can use in cards, themes and other dashboards, without copying files or writing YAML.**
 
-- See the included fonts and their keys, give each bring-your-own font the file you have, or add any other font under a key of its own; each can have other names (like `Tungsten` for HA-LCARS) and its own size and spacing.
+- A dropped file becomes one of your fonts, named after the font in it; one of your fonts can also stand in for the bring-your-own fonts, and each can have other names (like `Tungsten` for HA-LCARS) and its own size and spacing.
 - Administrators add and delete files and change fonts; everyone else sees the tab read-only.
 
 See [Fonts](./fonts).
