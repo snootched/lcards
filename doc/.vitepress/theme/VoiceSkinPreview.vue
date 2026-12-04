@@ -90,8 +90,10 @@ const changed = computed(() => {
   for (const lk of ['full', 'docked']) {
     const s = settings[lk], group = lk === 'full' ? 'Full screen' : 'Docked';
     if (s.preset !== (lk === 'full' ? 'Comm wave' : 'Header bar')) out.push([group, 'Preset', s.preset]);
-    if (s.frame !== 'From preset') out.push([group, 'Frame', s.frame]);
-    for (const [k, t] of PARTS[lk]) if (s[k] !== 'From preset') out.push([group, t, s[k]]);
+    // the parts apply only with "Change parts of the preset" on (plugin 2026.12.0-dev.4)
+    const parts = [...(s.frame !== 'From preset' ? [[group, 'Frame', s.frame]] : []),
+      ...PARTS[lk].filter(([k]) => s[k] !== 'From preset').map(([k, t]) => [group, t, s[k]])];
+    if (parts.length) out.push([group, 'Change parts of the preset', 'on'], ...parts);
     if (lk === 'full' && !s.numbers) out.push([group, 'Number decoration', 'off']);
     if (lk === 'full' && s.title.trim().toUpperCase() !== 'VOICE INTERFACE') out.push([group, 'Title', s.title.trim().toUpperCase() || 'VOICE INTERFACE']);
   }
