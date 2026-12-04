@@ -850,6 +850,8 @@ export class LCARdSFontsTab extends LitElement {
         }
         .drop-zone.dragging { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 8%, transparent); }
         .hint, .muted, .empty-hint { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+        /* The browser's link blue is unreadable on dark themes (HA-LCARS): links take the theme's primary colour, as in Home Assistant. */
+        .hint a { color: var(--primary-color); }
         .file-table { display: grid; }
         .file-row {
             display: grid;
