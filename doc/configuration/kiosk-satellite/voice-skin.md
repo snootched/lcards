@@ -25,7 +25,7 @@ The plugin is in early development: test builds are on its [GitHub releases](htt
 
 ## Installing
 
-**Install the plugin's ZIP in Kiosk Satellite, then pick it as the assistant's skin.** Kiosk Satellite 2026.11.14 or later is needed.
+**Install the plugin's ZIP in Kiosk Satellite, then pick it as the assistant's skin.** Kiosk Satellite 2026.12.1 or later is needed.
 
 1. Download `lcards-voice-skin-<version>.zip` from the plugin's [releases](https://github.com/snootched/lcards-ks-voice-skin/releases). In Kiosk Satellite's Remote Admin, open **Plugin Manager**, then **Developer Tools**, and choose **Install from ZIP**.
 2. On the kiosk, open **Voice Satellite > Appearance** and pick **LCARdS Voice Skin** as the skin. **Preview** there shows the skin for a few seconds, in its idle state.
@@ -170,7 +170,7 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
-| Font | choice | Antonio | The font the skin draws with. Plugin settings, **Font** group. Needs LCARdS 2026.12 and Kiosk Satellite 2026.12.1 or later |
+| Font | choice | Antonio | The font the skin draws with. Plugin settings, **Font** group. Needs LCARdS 2026.12 or later |
 
 ---
 
