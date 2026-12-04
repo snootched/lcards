@@ -19,7 +19,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from . import font_store
-from .fonts import MAX_FONT_BYTES, describe_file, font_kind, fonts_css, inside, safe_file_name
+from .fonts import MAX_FONT_BYTES, byof_keys, describe_file, font_kind, fonts_css, inside, safe_file_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +41,8 @@ class FontsCssView(HomeAssistantView):
         hass = self.hass
         record = await font_store.async_read(hass)
         files = await font_store.async_folder(hass)
-        css = fonts_css(record, files, font_store.user_url(), font_store.antonio_url())
+        byof = byof_keys(await font_store.async_manifest(hass))
+        css = fonts_css(record, files, font_store.user_url(), font_store.antonio_url(), byof)
         etag = '"' + hashlib.sha256(css.encode()).hexdigest()[:32] + '"'
         headers = {"Cache-Control": "no-cache", "ETag": etag}
         if request.headers.get("If-None-Match") == etag:

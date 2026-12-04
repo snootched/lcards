@@ -56,7 +56,10 @@ async def async_manifest(hass: HomeAssistant) -> dict[str, Any]:
                 _LOGGER.warning("LCARdS: could not read %s (%s); bring-your-own fonts can't be assigned", path, err)
                 return {}
 
-        hass.data[key] = await hass.async_add_executor_job(_read)
+        manifest = await hass.async_add_executor_job(_read)
+        if not manifest:
+            return {}  # read again next time (a build in progress, a missing file)
+        hass.data[key] = manifest
     return hass.data[key]
 
 

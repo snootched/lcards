@@ -195,6 +195,7 @@ Both lists together mean union: matching either is enough. The Python side resol
 
 | `payload.action` | What the browser does |
 |---|---|
+| `fonts_changed` | `assetManager.reloadUserFonts(hass, payload.revision)` when the backend has the `fonts` capability: the user fonts stylesheet is fetched again and the fonts record re-read (LCARdS Config > Fonts saved, or a file was added or deleted). After the probe the record is read once (`loadUserFontSettings`), and again after a reconnect |
 | `reload` | `window.location.reload()` |
 | `set_log_level` | `window.lcards.setGlobalLogLevel(payload.level)`; levels include `off` |
 | `set_alert_mode` | `window.lcards.setAlertMode(payload.mode, { skipHelperSync: true })`: a local, targeted alert change that does not write back to `input_select.lcards_alert_mode` (that would reach every tab) |

@@ -438,49 +438,61 @@ def _css_string(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def fonts_css(record: dict[str, Any], files: dict[str, dict[str, Any]], user_url: str, antonio_url: str) -> str:
-    """The user fonts stylesheet: an @font-face per face, under the key and each alias.
+def _face(family: str, srcs: list[tuple[str, str]], weight: Any, style: str, extra: list[str]) -> list[str]:
+    src = ",\n         ".join(f"url({_css_string(url)}) format('{fmt}')" for url, fmt in srcs)
+    return [
+        "@font-face {",
+        f"    font-family: {_css_string(family)};",
+        f"    src: {src};",
+        f"    font-weight: {weight};",
+        f"    font-style: {style};",
+        "    font-display: swap;",
+        *extra,
+        "}",
+    ]
 
-    ``files`` is ``list_folder()`` (a face whose file is gone is left out). A user font
-    with no file left draws as Antonio, so its key never falls to the browser default;
-    a BYOF key with none keeps its built-in CSS (the file named after it, then Antonio).
+
+_EXT_FORMAT = {"ttf": "truetype", "otf": "opentype", "woff": "woff", "woff2": "woff2"}
+
+
+def _file_url(user_url: str, name: str, files: dict[str, dict[str, Any]]) -> tuple[str, str]:
+    ext = os.path.splitext(name)[1].lower().lstrip(".")
+    return f"{user_url}/{quote(name)}?m={files[name]['mtime']}", _EXT_FORMAT[ext]
+
+
+def fonts_css(
+    record: dict[str, Any],
+    files: dict[str, dict[str, Any]],
+    user_url: str,
+    antonio_url: str,
+    byof: set[str] | frozenset[str] = frozenset(),
+) -> str:
+    """The user fonts stylesheet: every bring-your-own key and every user font.
+
+    ``files`` is ``list_folder()``. A font with files: an @font-face per face (a file
+    that is gone is left out), under the key and each alias, with its size and
+    spacing. A bring-your-own key without one: the file named after the key if there
+    is one (the old way, ``lcards_swiss_911.otf``), else Antonio, so the page never
+    holds a second, competing rule for it. A user font with no file left: Antonio.
     """
     lines = [
         "/* LCARdS user fonts, made from the fonts record (LCARdS Config > Fonts). */",
         f"/* revision {int(record.get('revision', 0))} */",
     ]
-    for key in sorted(record.get("fonts", {})):
-        entry = record["fonts"][key]
-        families = [key, *entry.get("aliases", [])]
-        extra = [
-            f"    {METRICS[m][0]}: {v:g}%;" for m, v in sorted(entry.get("metrics", {}).items())
-        ]
+    fonts = record.get("fonts", {})
+    antonio = [(antonio_url, "woff2")]
+    for key in sorted(set(fonts) | set(byof)):
+        entry = fonts.get(key, {})
+        extra = [f"    {METRICS[m][0]}: {v:g}%;" for m, v in sorted(entry.get("metrics", {}).items())]
         faces = [f for f in entry.get("faces", []) if f["file"] in files]
-        if not faces:
-            if key.startswith(USER_KEY_PREFIX):
-                for family in families:
-                    lines += [
-                        "@font-face {",
-                        f"    font-family: {_css_string(family)};",
-                        f"    src: url({_css_string(antonio_url)}) format('woff2');",
-                        "    font-weight: 100 700;",
-                        "    font-style: normal;",
-                        "}",
-                    ]
-            continue
-        for face in faces:
-            kind = os.path.splitext(face["file"])[1].lower().lstrip(".")
-            fmt = {"ttf": "truetype", "otf": "opentype", "woff": "woff", "woff2": "woff2"}[kind]
-            url = f"{user_url}/{quote(face['file'])}?m={files[face['file']]['mtime']}"
-            for family in families:
-                lines += [
-                    "@font-face {",
-                    f"    font-family: {_css_string(family)};",
-                    f"    src: url({_css_string(url)}) format('{fmt}');",
-                    f"    font-weight: {face['weight']};",
-                    f"    font-style: {face['style']};",
-                    "    font-display: swap;",
-                    *extra,
-                    "}",
-                ]
+        if faces:
+            for face in faces:
+                for family in [key, *entry.get("aliases", [])]:
+                    lines += _face(family, [_file_url(user_url, face["file"], files)], face["weight"], face["style"], extra)
+        elif key in byof:
+            own = [f"{key}.{ext}" for ext in ("woff2", "otf", "ttf") if f"{key}.{ext}" in files]
+            srcs = [_file_url(user_url, own[0], files)] if own else []
+            lines += _face(key, srcs + antonio, "100 700", "normal", [])
+        elif key.startswith(USER_KEY_PREFIX):
+            lines += _face(key, antonio, "100 700", "normal", [])
     return "\n".join(lines) + "\n"
