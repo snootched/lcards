@@ -70,9 +70,9 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 
 ## Full Screen
 
-**The full screen look covers the dashboard while you talk to the assistant.** Choose a preset, and press **Preview** to see it on the kiosk; to change single parts, turn on **Change parts of the preset**.
+**The full screen look covers the dashboard while you talk to the assistant.** Choose a preset, and press **Preview** in Remote Admin to see it on the kiosk; to change single parts, turn on **Change parts of the preset**.
 
-- **Preview** plays a short sample conversation (listening, processing, then an answer) on the kiosk for about 10 seconds, with your settings, colours and font. Pressed in Remote Admin, it plays on the kiosk. A real conversation takes over from it.
+- **Preview** plays a short sample conversation (listening, processing, then an answer) on the kiosk for about 10 seconds, with your settings, colours and font. Press it in Remote Admin: on the kiosk itself, the settings page covers the preview while it plays. A real conversation takes over from it.
 - The preset picker groups the presets as **Picard** or **Classic**, with a line on what each draws.
 - With **Change parts of the preset** on, a part left at **From preset** keeps the preset's style. Turned off, the parts are hidden and the preset shows as it is.
 
