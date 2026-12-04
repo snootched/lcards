@@ -14,7 +14,9 @@
  * Without WebGL2, or when the GL worker reports a failure, the classic one runs.
  *
  * The worker sources are `?raw` strings in a lazy chunk (borg-worker-sources.js),
- * loaded when the effect starts.
+ * loaded when the effect starts, or ahead of time by preloadBorgIntro() (the
+ * preset's `preload`): the connection overlay plays the intro when Home
+ * Assistant is unreachable, so the chunk can't be fetched then.
  *
  * The SEM-provided canvas is never transferred so it remains usable by
  * other effects (GlitchEffect, etc.) after the Borg sequence finishes.
@@ -29,6 +31,50 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/reduced-motion.js';
 
 /**
+ * The last intro runs, for window.lcards.debug.borg.report(): what was
+ * launched, what the worker said, and frames drawn on the worker's rAF, on its
+ * timers and on the page, once a second (K4: replaces the pasted
+ * reports/kiosk/borg-diag.js).
+ * @type {any[]}
+ */
+const runs = [];
+
+/** One line per run: what the numbers mean */
+function runVerdict(/** @type {any} */ run) {
+    const last = run.samples[run.samples.length - 1];
+    if (run.errors.length) return `WORKER ERROR: ${run.errors[0]}`;
+    if (!last) return 'WORKER SILENT: no report from the worker';
+    const frames = last.raf + last.timer;
+    if (frames === 0) return last.page > 10 ? `NO WORKER FRAMES: the page drew ${last.page} frames, the worker none` : `PAGE NOT PAINTING (${last.page} page frames)`;
+    if (last.timer > 0 && last.raf === 0) return `DRAWING ON TIMERS: the worker's rAF never fired, ${last.timer} timer frames`;
+    return `OK: ${frames} worker frames in ${Math.round(last.t / 1000)} s (${last.raf} rAF, ${last.timer} timer), page ${last.page}`;
+}
+
+/**
+ * The Borg intro report (window.lcards.debug.borg.report()): environment and
+ * the last runs, as JSON text to paste into an issue.
+ * @returns {string}
+ */
+export function borgReport() {
+    let gpu = null;
+    try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+        gpu = gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL2';
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (e) { gpu = `error: ${e}`; }
+    const env = {
+        lcards: /** @type {any} */ (window).lcards?.version ?? null,
+        ua: navigator.userAgent,
+        gpu,
+        offscreenCanvas: typeof OffscreenCanvas !== 'undefined',
+        reducedMotion: prefersReducedMotion(),
+        kiosk: /** @type {any} */ (window).kioskSatellite ? { masked: !!(/** @type {any} */ (window).__ksVisibilityMasked) } : null,
+    };
+    return JSON.stringify({ env, runs: runs.map((run) => ({ verdict: runVerdict(run), ...run })) }, null, 1);
+}
+
+/**
  * A resolved colour as 0-1 floats for the shaders.
  * @param {unknown} value
  * @param {number[]} fallback
@@ -37,6 +83,19 @@ import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/redu
 function colorFloats(value, fallback) {
     const c = parseColor(typeof value === 'string' ? value : '');
     return c ? [c.r / 255, c.g / 255, c.b / 255] : fallback;
+}
+
+/**
+ * A resolved colour as `rgb(r, g, b)` for the classic worker, whose gradient
+ * stops throw on anything but hex and rgb(): an unresolved `var(--lcars-martian)`
+ * (no HA-LCARS theme) froze the intro on its first frame.
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string}
+ */
+function colorRgb(value, fallback) {
+    const c = parseColor(typeof value === 'string' ? value : '');
+    return c ? `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})` : fallback;
 }
 
 /**
@@ -59,6 +118,22 @@ function colorFloats(value, fallback) {
  * @param {number}  [params.seed]                 - WebGL: the same layout every time.
  * @returns {() => void} Cleanup function — stops the worker and removes the sibling canvas.
  */
+/** @type {Promise<typeof import('./borg-worker-sources.js')> | null} */
+let sourcesLoad = null;
+
+/**
+ * Load the intro's worker sources once and keep them (a failed load is tried
+ * again on the next call). The effect and the connection overlay's warm-up share it.
+ * @returns {Promise<typeof import('./borg-worker-sources.js')>}
+ */
+export function preloadBorgIntro() {
+    sourcesLoad ??= import('./borg-worker-sources.js').catch((err) => {
+        sourcesLoad = null;
+        throw err;
+    });
+    return sourcesLoad;
+}
+
 /** True when this browser can draw the intro (OffscreenCanvas and Worker). */
 export function borgIntroSupported() {
     return typeof HTMLCanvasElement !== 'undefined'
@@ -117,19 +192,39 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         );
         const worker = new Worker(blobUrl);
         current = { worker, blobUrl, canvas: ownCanvas };
+        // the report's record of this run (debug.borg.report())
+        const run = {
+            at: new Date().toISOString(), renderer: kind, size: `${W}x${H}`, visibility: document.visibilityState,
+            kioskMasked: !!(/** @type {any} */ (window).__ksVisibilityMasked), readyMs: /** @type {number|null} */ (null),
+            fallback: /** @type {string|null} */ (null), errors: /** @type {string[]} */ ([]), samples: /** @type {any[]} */ ([]),
+        };
+        runs.push(run);
+        if (runs.length > 5) runs.shift();
+        const runT0 = performance.now();
+        let pageFrames = 0;
+        const countPage = () => { pageFrames++; if (current?.worker === worker && run.samples.length < 30) requestAnimationFrame(countPage); };
+        requestAnimationFrame(countPage);
+        const onDiag = (/** @type {any} */ msg) => {
+            if (msg?.type !== 'diag' || run.samples.length >= 30) return;
+            run.samples.push({ t: msg.t, raf: msg.raf, timer: msg.timer, page: pageFrames });
+        };
+        worker.addEventListener('message', (e) => onDiag(e.data));
+        worker.addEventListener('error', (e) => { run.errors.push(String(e.message || e)); });
 
         // Transfer our sibling canvas to the worker thread.
         const offscreen = ownCanvas.transferControlToOffscreen();
         // The worker has no matchMedia: it gets the reduced-motion setting here and on change
         const reducedMotion = prefersReducedMotion();
         if (kind === 'canvas') {
-            worker.postMessage({ type: 'start', canvas: offscreen, params, reducedMotion }, [offscreen]);
+            const classicParams = { ...params, color: colorRgb(params.color, '#00cc44'), glowColor: colorRgb(params.glowColor, '#00ff66') };
+            worker.postMessage({ type: 'start', canvas: offscreen, params: classicParams, reducedMotion }, [offscreen]);
             return;
         }
 
         worker.onmessage = (e) => {
             const msg = e.data ?? {};
             if (msg.type === 'fallback') {
+                run.fallback = String(msg.reason);
                 lcardsLog.info(`[BorgAssimilationEffect] WebGL intro unavailable (${msg.reason}): playing the classic intro`);
                 if (stopped || current?.worker !== worker) return;
                 dispose(current);
@@ -139,6 +234,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
                 lcardsLog.debug(`[BorgAssimilationEffect] WebGL intro: ${msg.fps} fps`);
             } else if (msg.type === 'ready') {
                 ownCanvas.dataset.lcardsReady = 'true';
+                run.readyMs = Math.round(performance.now() - runT0);
             }
         };
         worker.postMessage({
@@ -171,7 +267,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
     };
 
     const renderer = params.renderer === 'canvas' ? 'canvas' : 'webgl';
-    import('./borg-worker-sources.js').then((mod) => {
+    preloadBorgIntro().then((mod) => {
         if (stopped) return;
         sources = mod;
         launch(renderer === 'webgl' && webglAvailable() ? 'webgl' : 'canvas');

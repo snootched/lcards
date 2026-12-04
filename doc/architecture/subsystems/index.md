@@ -2,7 +2,7 @@
 
 LCARdS exposes a set of singleton services on `window.lcards.core.*`. `window.lcards.core` is the `LCARdSCore` instance itself (`src/lcards-main.js` assigns `window.lcards.core = lcardsCore`), so every service below is a property of that object, created once by `LCARdSCore._performInitialization()` (`src/core/lcards-core.js`). Cards never instantiate core subsystems themselves; they read them from `window.lcards.core` (or from the `_singletons` map `LCARdSCard` builds from it).
 
-Fourteen services extend `BaseService` (`src/core/BaseService.js`): `themeManager`, `rulesManager`, `dataSourceManager`, `animationManager`, `assetManager`, `helperManager`, `soundManager`, `screenEffectManager`, `borgAssimilationManager`, `integrationService`, `deviceIdentityManager`, `scopedSettingsService`, `portalOverlayManager` and `connectionOverlayService`. The rest are plain classes: `systemsManager` (`CoreSystemsManager`), `validationService`, `configManager`, `stylePresetManager`, `componentManager`, `packManager` and `performanceMonitor`. Being a `BaseService` only gives a class no-op `updateHass()` / `ingestHass()` defaults and `getServiceInfo()`; whether a service actually receives HASS is decided by the list in `LCARdSCore._updateHass()` (see [HASS distribution](#hass-distribution)).
+Fifteen services extend `BaseService` (`src/core/BaseService.js`): `themeManager`, `rulesManager`, `dataSourceManager`, `animationManager`, `assetManager`, `helperManager`, `soundManager`, `screenEffectManager`, `borgAssimilationManager`, `integrationService`, `deviceIdentityManager`, `kioskSatelliteBridge`, `scopedSettingsService`, `portalOverlayManager` and `connectionOverlayService`. The rest are plain classes: `systemsManager` (`CoreSystemsManager`), `validationService`, `configManager`, `stylePresetManager`, `componentManager`, `packManager` and `performanceMonitor`. Being a `BaseService` only gives a class no-op `updateHass()` / `ingestHass()` defaults and `getServiceInfo()`; whether a service actually receives HASS is decided by the list in `LCARdSCore._updateHass()` (see [HASS distribution](#hass-distribution)).
 
 To inspect any of them from the browser console, use `window.lcards.debug.singleton('<name>')` (it calls that service's `getDebugInfo()`) and `window.lcards.debug.singletons()` (every service that has one). See [Debug API: `debug.singleton(manager)`](../../development/debug-api.md#debug-singleton-manager).
 
@@ -21,6 +21,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [DataSource System](#datasource-system) | `dataSourceManager` | `DataSourceManager` (`core/data-sources/DataSourceManager.js`) | Named entity buffers with processor pipelines |
 | [Device Identity](#device-identity) | `deviceIdentityManager` | `DeviceIdentityManager` (`core/services/DeviceIdentityManager.js`) | Stable per-browser UUID and display name |
 | [Helper Manager](#helper-manager) | `helperManager` | `LCARdSHelperManager` (`core/helpers/lcards-helper-manager.js`) | LCARdS `input_*` helper entities: create, read, write, watch |
+| [Kiosk Satellite Bridge](#kiosk-satellite-bridge) | `kioskSatelliteBridge` | `KioskSatelliteBridge` (`core/services/KioskSatelliteBridge.js`) | Shares the resolved palette with native Kiosk Satellite apps |
 | [Integration Service](#integration-service) | `integrationService` | `IntegrationService` (`core/services/IntegrationService.js`) | Backend probe, global storage helpers, push events |
 | [Pack System](#pack-system) | `packManager` | `PackManager` (`core/PackManager.js`) | Loads built-in packs into the registries |
 | [Performance Monitor](#performance-monitor) | `performanceMonitor` | `AnimationPerformanceMonitor` (`core/animation/PerformanceMonitor.js`) | FPS watch for canvas background animations |
@@ -46,7 +47,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | # | Step | Notes |
 |---|------|-------|
 | 1 | `injectPalette()` | Writes the LCARdS palette as `--lcards-*` CSS variables, before any theme exists |
-| 2 | `systemsManager` created, `initialize(hass)` | Entity cache and overlay registry |
+| 2 | `systemsManager` created, `initialize(hass)` | Entity cache (watched entities only) and overlay registry |
 | 3 | `dataSourceManager` created with `hass` | Sources are created later by cards (`createDataSource()`) or MSD (`initializeFromConfig()`) |
 | 4 | `rulesManager` created | `rulesManager.systemsManager` is set so rules can reach the overlay registry |
 | 5 | `themeManager` created | Themes arrive with the packs in step 15 |
@@ -180,6 +181,16 @@ Consult this when implementing per-device configuration or device-specific featu
 
 ---
 
+## Kiosk Satellite Bridge
+
+**`window.lcards.core.kioskSatelliteBridge`** · [Full reference →](./kiosk-satellite-bridge.md)
+
+Inside Kiosk Satellite only: resolves the dashboard's colours (theme, overrides, view theme, alert mode) to concrete values and stores them in this device's record, where native kiosk apps such as the LCARdS voice skin read them with `lcards/palette/get` by the LCARdS device name.
+
+Consult this when changing which colours native apps get, or when the voice skin shows the wrong colours.
+
+---
+
 ## Helper Manager
 
 **`window.lcards.core.helperManager`** · [Full reference →](./helper-manager.md)
@@ -214,7 +225,7 @@ Consult this when creating new packs, adding component types, or understanding h
 
 **`window.lcards.core.performanceMonitor`** · No page of its own; see [Animation Manager](./animation-manager.md)
 
-`AnimationPerformanceMonitor` measures frames per second while at least one `Canvas2DRenderer` (canvas background animations) has called `start()` (reference counted; `stop()` ends the loop when the last one leaves). Readings in the first 5 s after a renderer joins are ignored. Each check dispatches a `lcards:performance-check` window event with `fps`, `shouldReduceEffects` (below `reduceEffects`, 24 fps) and `shouldDisable3D` (three consecutive checks below `disable3D`, 12 fps); `Canvas2DRenderer._onPerfCheck()` then skips frames or stops. Console access: `window.lcards.debug.perf` (`fps()`, `status()`, `thresholds`; see [Debug API: `perf`](../../development/debug-api.md#perf-performance-monitor)).
+`AnimationPerformanceMonitor` measures frames per second while at least one `Canvas2DRenderer` (canvas background animations) has called `start()` (reference counted; `stop()` ends the loop when the last one leaves). Readings in the first 5 s after a renderer joins are ignored. Each check dispatches a `lcards:performance-check` window event with `fps`, `shouldReduceEffects` (below `reduceEffects`, 24 fps) and `shouldDisable3D` (three consecutive checks below `disable3D`, 12 fps); `Canvas2DRenderer._onPerfCheck()` then skips frames until a normal reading; it never stops. A frame gap over 250 ms counts as a pause, not a low reading. Console access: `window.lcards.debug.perf` (`fps()`, `status()`, `thresholds`; see [Debug API: `perf`](../../development/debug-api.md#perf-performance-monitor)).
 
 ---
 

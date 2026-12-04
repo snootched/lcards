@@ -130,7 +130,7 @@ background_animation:
 ::: details More about WebGL presets
 - **One context:** a WebGL preset loads only when a card uses it, and all of them share one WebGL context across the dashboard. Each sits in the stack like any other entry.
 - **Why the GPU helps the noise presets:** on the CPU, `contour-field`, `plasma` and `fluid` work out their whole field when they first draw, resize or change alert colours, which can pause the page for a moment on a large background. On the GPU they don't.
-- **A lost context:** if a three.js scene fails to start or loses its context, that entry switches to its Canvas2D version for good.
+- **A lost context:** if the graphics context is lost (a GPU reset, a tablet app hiding the dashboard), the entry draws its Canvas2D version and goes back to the three.js scene within a few seconds, once the graphics work again. If a scene fails to start, or the context is lost three times within two minutes, that entry keeps its Canvas2D version until the page is reloaded.
 - **Off-screen:** a three.js scene gives the shared context back while its card is off the page.
 :::
 

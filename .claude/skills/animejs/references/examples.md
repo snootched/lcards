@@ -128,8 +128,8 @@ tl.add('.box-1', { translateX: 250 })
 const tl = createTimeline();
 
 tl.add('.element-1', { translateX: 100 })
-  .add('.element-2', { translateY: 100 }, '<')      // Start together
-  .add('.element-3', { scale: 1.5 }, '<+=200');     // 200ms after start
+  .add('.element-2', { translateY: 100 }, '<<')     // Start together ('<' is the previous end) // lcards
+  .add('.element-3', { scale: 1.5 }, '<<+=200');    // 200ms after the previous start // lcards
 ```
 
 ### Complex Choreography
@@ -145,11 +145,11 @@ tl.label('start')
     translateY: [-20, 0], 
     opacity: [0, 1],
     delay: stagger(50)
-  }, '<+=200')
+  }, '<<+=200') // lcards
   .label('content')
   .add('.hero-text', { translateX: [-100, 0], opacity: [0, 1] }, 'content')
   .add('.hero-image', { scale: [0.8, 1], opacity: [0, 1] }, 'content+=100')
-  .add('.cta-button', { scale: [0, 1] }, '>-=100');
+  .add('.cta-button', { scale: [0, 1] }, '-=100');   // 100ms before the timeline ends ('>' is not a position) // lcards
 ```
 
 ### Looping Timeline
@@ -162,7 +162,7 @@ const tl = createTimeline({
 });
 
 tl.add('.spinner', { rotate: 360, duration: 1000 })
-  .add('.pulse', { scale: [1, 1.2, 1], duration: 600 }, '<');
+  .add('.pulse', { scale: [1, 1.2, 1], duration: 600 }, '<<'); // lcards
 ```
 
 ---
@@ -247,7 +247,7 @@ animate(path, {
 ```javascript
 const paths = document.querySelectorAll('path');
 
-animate(paths.map(p => createDrawable(p)), {
+animate([...paths].map(p => createDrawable(p)), {   // a NodeList has no .map // lcards
   draw: ['0 0', '0 1'],
   delay: stagger(200),
   duration: 1500,
@@ -320,10 +320,10 @@ createDraggable('.grid-item', {
 ### Spring Physics
 
 ```javascript
-import { createDraggable, spring } from 'animejs';
+import { createDraggable, spring } from 'animejs'; // lcards
 
 createDraggable('.bouncy', {
-  releaseEase: spring({
+  releaseEase: spring({ // lcards
     stiffness: 150,
     damping: 10,
     mass: 1
@@ -424,7 +424,7 @@ animate(chars, {
   opacity: [0, 1],
   delay: stagger(50),
   duration: 10,
-  ease: steps(1)   // import { steps } from 'animejs'; string form removed in v4.3
+  ease: steps(1)   // import { steps } from 'animejs'; string form removed in v4.3 // lcards
 });
 ```
 
@@ -462,7 +462,7 @@ function closeModal() {
   .add('.modal-backdrop', {
     opacity: [1, 0],
     duration: 200
-  }, '<+=100');
+  }, '<<+=100'); // lcards
   
   return tl;
 }
@@ -508,11 +508,11 @@ function toggleMenu(isOpen) {
     })
     .add('.hamburger .line:nth-child(2)', { 
       opacity: 0 
-    }, '<')
+    }, '<<') // lcards
     .add('.hamburger .line:nth-child(3)', { 
       rotate: -45, 
       translateY: -8 
-    }, '<');
+    }, '<<'); // lcards
   } else {
     tl.add('.hamburger .line', {
       rotate: 0,
@@ -563,79 +563,46 @@ spinner
 
 ---
 
-## React Integration
+<!-- lcards:begin -->
+## Lit Integration
 
-### useAnime Hook
+Cards render into a shadow root, so string selectors on `document` find nothing. Scope the animations to the shadow root and revert them when the element leaves the page. Lit replaces nodes on re-render, so animate after `updated()` when the nodes you target are new.
 
-```jsx
-import { useRef, useEffect } from 'react';
-import { animate, createScope } from 'animejs';
+### Animated List in a Lit Element
 
-function useAnime(animationFn, deps = []) {
-  const scope = useRef(null);
-  const root = useRef(null);
-  
-  useEffect(() => {
-    scope.current = createScope({ root: root.current });
-    scope.current.add(animationFn);
-    
-    return () => scope.current.revert();
-  }, deps);
-  
-  return root;
-}
+```javascript
+import { LitElement, html } from 'lit';
+import * as anime from 'animejs';
 
-// Usage
-function AnimatedComponent() {
-  const containerRef = useAnime(() => {
-    animate('.box', {
-      translateX: 100,
-      duration: 500
-    });
-  });
-  
-  return (
-    <div ref={containerRef}>
-      <div className="box" />
-    </div>
-  );
-}
-```
+class MyList extends LitElement {
+  static properties = { items: { type: Array } };
 
-### Animated List with React
+  render() {
+    return html`<ul>${this.items.map(item => html`<li class="list-item">${item.name}</li>`)}</ul>`;
+  }
 
-```jsx
-import { useRef, useEffect } from 'react';
-import { animate, stagger, createScope } from 'animejs';
-
-function AnimatedList({ items }) {
-  const containerRef = useRef(null);
-  const scopeRef = useRef(null);
-  
-  useEffect(() => {
-    scopeRef.current = createScope({ root: containerRef.current });
-    
-    scopeRef.current.add(() => {
-      animate('.list-item', {
+  updated(changed) {
+    if (!changed.has('items')) return;
+    this._scope?.revert();
+    this._scope = anime.createScope({ root: this.shadowRoot }).add(() => {
+      anime.animate('.list-item', {   // resolves inside the shadow root through the scope
         translateX: [-50, 0],
         opacity: [0, 1],
-        delay: stagger(50),
+        delay: anime.stagger(50),
         duration: 400
       });
     });
-    
-    return () => scopeRef.current.revert();
-  }, [items]);
-  
-  return (
-    <ul ref={containerRef}>
-      {items.map(item => (
-        <li key={item.id} className="list-item">{item.name}</li>
-      ))}
-    </ul>
-  );
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._scope?.revert();
+  }
 }
 ```
+
+In LCARdS cards, run user-configured animations through `AnimationManager` instead (`.claude/rules/animation.md`); it handles reduced motion and clean-up.
+<!-- lcards:end -->
 
 ---
 

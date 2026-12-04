@@ -218,3 +218,23 @@ test('the overlay follows the theme alert mode, and one alert through both the h
     await expect.poll(() => contentBox(page), { timeout: 10_000 }).toBeNull();
     await expectNoErrors(page);
 });
+
+// #425: dismiss_mode none keeps the alert up until the alert mode changes.
+test('dismiss_mode none: a click on the backdrop closes nothing; the alert goes when the mode clears', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setupOwnership(page);
+    await mountOverlay(page, { dismiss_mode: 'none' });
+    await raiseAlert(page);
+    await expect.poll(() => page.evaluate(() => window.__alertShown()), { timeout: 10_000 }).toBe(true);
+    await page.evaluate(() => { window.__hass.serviceCalls.length = 0; });
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.__alertShown())).toBe(true);
+    expect(await page.evaluate(() => window.__hass.serviceCalls.length)).toBe(0);
+    await page.evaluate(() => {
+        window.__setState('input_select.lcards_alert_mode', { state: 'green_alert', attributes: { options: ['green_alert', 'red_alert'] } });
+        window.__overlay.hass = window.__hass;
+    });
+    await expect.poll(() => page.evaluate(() => window.__alertShown()), { timeout: 10_000 }).toBe(false);
+    await expectNoErrors(page);
+});

@@ -79,9 +79,11 @@ topics:
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
         views: [sections-strategies, section-bracket-ratios]
+      - title: Fonts
+        views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, templates, data-sources]
+    views: [rules, labels, templates, data-sources]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -93,6 +95,31 @@ topics:
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
 releases:
+  - version: "2026.12.0"
+    views:
+      - file: fonts
+        summary: "Fonts: the fonts LCARdS ships, and the bring-your-own fonts following LCARdS Config > Fonts live"
+        description:
+          - "The first rows draw each label in a font LCARdS ships; the small line names its key."
+          - "SWISS 911, HANDEL GOTHIC, MICROGRAMMA and TUNGSTEN are bring-your-own fonts: Antonio until they have a file."
+          - "In LCARdS Config > Fonts, drop a font file and add Swiss 911 to its Stands in for: SWISS 911 switches to it within seconds, no reload. Clear switches it back."
+          - "Add Tungsten (Medium and Bold files) and TUNGSTEN follows, and so does the HA-LCARS theme on every page."
+        session: "Font manager 2026-12-03"
+        docs: /configuration/fonts
+        public: true
+      - file: labels
+        summary: "Home Assistant labels: rules target cards by a label, conditions check every labelled entity"
+        description:
+          - "Labels set in Home Assistant: LCARdS Test Crew on LIGHTS and DOORS, LCARdS Test Engine on POWER and SHIELDS."
+          - "ALERT CREW turns every card whose entity has the crew label red (ha_label:lcards_test_crew); POWER and SHIELDS stay."
+          - "ALL CREW ON turns green when LIGHTS and DOORS are both on (target with match: all)."
+          - "ENGINE BELOW 30 turns yellow when POWER or SHIELDS drops below 30 (target, match: any)."
+          - "ENGINE SYSTEMS lists every entity with the engine label, lowest level first (a data grid row with a target, sort: state); drag a slider to reorder it."
+          - "The chart draws a line for every entity with the engine label (a source with a target), named by each entity."
+          - "In Home Assistant, take the crew label off LIGHTS: it stops following ALERT CREW straight away."
+        session: "HA labels 2026-11-21"
+        docs: /core/rules/changes#home-assistant-labels
+        public: true
   - version: "2026.11.0"
     views:
       - file: perf-regression

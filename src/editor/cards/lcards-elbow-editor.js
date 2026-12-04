@@ -3063,18 +3063,8 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
             this._setConfigValue('elbow.segments.inner_segment.outer_curve', calculatedValue);
         } else {
             // Switch to auto mode - remove the property
-            const newConfig = { ...this.config };
-            if (newConfig.elbow?.segments?.inner_segment?.outer_curve !== undefined) {
-                delete newConfig.elbow.segments.inner_segment.outer_curve;
-                this.config = newConfig;
-                this._validateConfig();
-                this._yamlValue = configToYaml(this.config);
-
-                this.dispatchEvent(new CustomEvent('config-changed', {
-                    detail: { config: this.config },
-                    bubbles: true,
-                    composed: true
-                }));
+            if (this.config.elbow?.segments?.inner_segment?.outer_curve !== undefined) {
+                this._removeConfigPath('elbow.segments.inner_segment.outer_curve');
             }
         }
 
@@ -3255,46 +3245,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
         }
 
         // Update entire config with cleaned version
-        this.config = newConfig;
-        this._validateConfig();
-        this._yamlValue = configToYaml(this.config);
-
-        // Fire config-changed event
-        this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this.config },
-            bubbles: true,
-            composed: true
-        }));
-    }
-
-    /**
-     * Delete a config value by path
-     * @param {string} path - Dot-notation path
-     * @private
-     */
-    _deleteConfigValue(path) {
-        const newConfig = { ...this.config };
-        const keys = path.split('.');
-        let current = newConfig;
-
-        // Navigate to parent
-        for (let i = 0; i < keys.length - 1; i++) {
-            if (!current[keys[i]]) return; // Path doesn't exist
-            current = current[keys[i]];
-        }
-
-        // Delete the final key
-        delete current[keys[keys.length - 1]];
-
-        this.config = newConfig;
-        this._validateConfig();
-        this._yamlValue = configToYaml(this.config);
-
-        this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this.config },
-            bubbles: true,
-            composed: true
-        }));
+        this._replaceConfig(newConfig);
     }
 
     /**

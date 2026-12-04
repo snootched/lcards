@@ -118,7 +118,7 @@ Examples: `Chrome-Android`, `Safari-iPhone`, `Edge-Windows`, `Firefox-Linux`. If
 
 The **Users & Devices** tab (`src/panels/components/lcards-users-devices-tab.js`):
 
-- **Current Session** (every user): this browser's name, UUID and last-seen time; renaming calls `setDisplayName()`.
+- **Current Session** (every user): this browser's name, UUID and last-seen time; renaming calls `setDisplayName()`. In Kiosk Satellite, when the kiosk's own name (`kioskName()`) differs, a **Use kiosk name** button offers it, so native kiosk apps find this dashboard's palette by the same name ([Kiosk Satellite Bridge](kiosk-satellite-bridge.md)).
 - **Users** (admins): users with stored settings; clear a user's overrides.
 - **Devices** (admins): every registered device with last-seen time; rename (`lcards/storage/devices/set`) or delete the whole record (`lcards/storage/devices/clear`).
 
@@ -141,7 +141,7 @@ Device data is the flat key `_device_<uuid>` in the LCARdS store:
 
 The kiosk case: an admin sets a tablet up first, so the record is the admin's; then the kiosk user signs in on it. Their first `device/get` in `registerHeartbeat()` is refused (`unauthorized`), so the heartbeat writes `last_seen` and `user_agent` first (which makes them the owner), reads the record again and keeps the stored `display_name` instead of the seeded one (node test `tests/core/device-heartbeat-owner.test.js`). Device-scoped settings read before that first heartbeat on such a page load come back empty and fall back to the user and global scopes. An admin can still read and edit the record, and can set the owner with `lcards/storage/devices/set` (`data: { owner_user_id }`). Rules: `custom_components/lcards/device_access.py`.
 
-Device-scoped settings written with `ScopedSettingsService.write(key, value, 'device')` are extra keys in the same object. The Python action targeting resolves `target_device_names` against `display_name` here (case-insensitive).
+Device-scoped settings written with `ScopedSettingsService.write(key, value, 'device')` are extra keys in the same object, as is `palette`, written by the [Kiosk Satellite Bridge](kiosk-satellite-bridge.md) through `writeDeviceData()`. The Python action targeting resolves `target_device_names` against `display_name` here (case-insensitive).
 
 ---
 

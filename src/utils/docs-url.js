@@ -48,6 +48,9 @@ export const DOCS = Object.freeze({
   msdRouting: '/cards/msd/routing',
   msdRoutingConcepts: '/cards/msd/routing#how-a-line-finds-its-path',
   soundAutoplay: '/configuration/sounds#browser-audio-policy',
+  // Font picker: the note under a bring-your-own font.
+  fonts: '/configuration/fonts',
+  byofFonts: '/configuration/fonts#bring-your-own-fonts',
   buildingAnEditor: '/development/building-an-editor',
   // Card picker (lcards-main.js): one page per card.
   button: '/cards/button/',
@@ -84,6 +87,7 @@ export const PANEL_TAB_DOCS = Object.freeze([
   '/configuration/#theme-studio',
   '/configuration/connectivity',
   '/configuration/sounds',
+  '/configuration/fonts',
   '/configuration/users-devices',
   '/configuration/#pack-explorer',
   '/configuration/#storage-advanced',

@@ -1,36 +1,21 @@
 ---
 paths:
-  - "src/cards/**"
+  - "src/cards/*.js"
   - "src/msd/**"
+  - "src/charts/ApexChartsAdapter.js"
   - "src/core/animation/**"
   - "src/core/packs/animations/**"
   - "src/utils/lcards-anim-helpers.js"
-  - "src/base/LCARdSActionHandler.js"
+  - "src/base/**"
 ---
 
 # LCARdS Animation Rules
 
-These rules apply to all card and MSD source files. LCARdS uses **anime.js v4** — the API is different from v3 and many online examples are v3. Always verify against v4 before using any pattern. The full v4 API reference (patched for the 4.5.0 we ship) is the `animejs` project skill; load it before writing anime.js calls.
+These rules apply to card, MSD and animation code. LCARdS ships **anime.js 4.5.0** (v4; most examples online are v3). The **`animejs` project skill** owns the API (v3 to v4 table, signatures, 4.4/4.5 changes): load it before writing anime.js calls. The traps that matter most:
 
----
-
-## anime.js v4 — Critical API Differences from v3
-
-| Feature | v3 (WRONG) | v4 (CORRECT) |
-|---------|------------|--------------|
-| Basic tween | `anime({ targets, translateX: 100 })` | `anime.animate(targets, { x: 100 })` |
-| Timeline create | `anime.timeline()` | `anime.createTimeline()` |
-| Add to timeline | `.add({ targets, ... })` | `.add(targets, { ... })` |
-| Easing names | `'easeInOutQuad'` | `'inOutQuad'` |
-| Stagger | `anime.stagger(100)` | `anime.stagger(100)` _(unchanged)_ |
-| Play/pause | `anim.play()` / `anim.pause()` | `anim.play()` / `anim.pause()` _(unchanged)_ |
-| Parametric eases | `easing: 'steps(5)'`, `'cubicBezier(...)'` | Function from a top-level export: `ease: anime.steps(5)`, `anime.cubicBezier(...)`. String form removed in 4.3; these are NOT on `anime.eases` (also exposed as `window.lcards.anim.cubicBezier/steps/linear/irregular`). Config YAML goes through `resolveEasing()` |
-| Function-based values | `(el, i, total)` | `(el, i, targets, prevTween)`: `targets` is an Array since 4.4 (`targets.length` for the count) |
-| Stop an animation | `anim.pause()` + reset | `revert()` restores styles, attributes and object props to their pre-animation values (4.4+); `cancel()` stops where it is; `utils.cleanInlineStyles(anim)` clears styles only |
-| Transform order | As written | Always perspective, translate, rotate, scale, skew (4.4+) |
-| Pause all when tab hidden | `anime.running` forEach | `anime.engine.pauseOnDocumentHidden` (boolean, default `true`) |
-
-animejs v4 has no default export; import it as a namespace: `import * as anime from 'animejs'` (matches actual usage in `src/lcards-main.js`, which exposes it as `window.lcards.anim`). LCARdS ships animejs 4.5.0. Full v4 reference: the `animejs` project skill (`.claude/skills/animejs/`), with the 4.4/4.5 changes in its `references/changes-4.4-4.5.md`.
+- Namespace import, no default export: `import * as anime from 'animejs'` (`src/lcards-main.js` exposes it as `window.lcards.anim`).
+- `anime.animate(targets, { x: 100, ease: 'inOutQuad' })`: the key is `ease`, the names have no `ease` prefix; `anime.createTimeline()`.
+- Parametric eases are functions from top-level exports (`anime.steps(5)`, `anime.cubicBezier(...)`); the string forms were removed in 4.3.
 
 ---
 
@@ -54,7 +39,7 @@ Cards wire `config.animations[]` through `setupActions()` (`LCARdSCard.js`), whi
 
 ## Animation presets
 
-The built-in presets live in `src/core/packs/animations/presets/` and register through `registerAnimationPreset(name, builder, { pack, category })` in `src/core/animation/presets.js` (`listAnimationPresets()`, `listAnimationPresetInfo()`). There is no instance cache: the old `AnimationRegistry` (`window.lcards.core.animationRegistry`) was removed in 2026.11. There are no user-defined presets (the CB-LCARS MSD `animation_presets` map was removed in 2026.11).
+The built-in presets live in `src/core/packs/animations/presets/` and register through `registerAnimationPreset(name, builder, { pack, category })` in `src/core/animation/presets.js` (`listAnimationPresets()`, `listAnimationPresetInfo()`). There is no instance cache and no user-defined presets.
 
 ---
 
@@ -121,8 +106,6 @@ Alert mode rewrites the palette CSS variables (`themeManager.setAlertMode()`; co
 - An animation that should play during an alert uses `on_entity_change` on the alert helper with `essential_motion: true`.
 
 ## Background effects as targets
-
-`target: background`)
 
 `target: background` (+ optional `effect: N`) resolves, in `AnimationManager.playAnimation`, to the card's `EffectHandle`s (`BackgroundAnimationRenderer.getHandles()`), not elements; `animateElement` sends them down `_animateEffectHandles` (no DOM work). anime.js reaches the effect parameters through the adapter in `src/core/packs/backgrounds/effect-adapter.js`. A new effect declares what it can animate in `static animatableProps` (YAML config keys, cheap to change per frame) and multiplies its motion by `this.speed`. Never animate effect objects directly: an alert-mode palette change replaces them; the handle survives it. Reference: `doc/development/anim-api.md#background-effects-as-anime-js-targets`.
 

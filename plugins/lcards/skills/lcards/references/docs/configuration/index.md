@@ -18,6 +18,7 @@ Start with [First setup](../getting-started/installation#_3-first-setup): create
 | [HA-LCARS Theme Lab](./ha-lcars-theme-lab) | Building your own HA-LCARS theme profile |
 | [Alert Mode Lab](./alert-mode-lab) | How each alert mode recolours your dashboards |
 | [Sound Configuration](./sounds) | Sound schemes, categories, per-event sounds, browser autoplay |
+| [Fonts](./fonts) | The fonts LCARdS includes, adding your own in the Fonts tab, HA-LCARS's Tungsten |
 | [Home Assistant Actions](./ha-actions) | The `lcards.*` actions for automations and scripts |
 | [Using browser_mod](./browser-mod) | LCARdS effects next to browser_mod popups |
 | [Connectivity](./connectivity) | The overlay shown when the dashboard loses Home Assistant |
@@ -30,7 +31,7 @@ Start with [First setup](../getting-started/installation#_3-first-setup): create
 
 - If the entry is missing, open **Settings > Devices & services > LCARdS > Configure** and turn on **Show sidebar panel**. It appears at once, with no restart.
 - The same screen sets the sidebar title and icon, the log level and preview features: see [Integration options](../getting-started/installation#integration-options).
-- A link can open a tab directly: `/lcards-config?tab=theme`. The tab names are `welcome`, `helpers`, `theme`, `connectivity`, `sounds`, `users`, `packs` and `storage`.
+- A link can open a tab directly: `/lcards-config?tab=theme`. The tab names are `welcome`, `helpers`, `theme`, `connectivity`, `sounds`, `fonts`, `users`, `packs` and `storage`.
 
 ---
 
@@ -86,6 +87,15 @@ See [Connectivity](./connectivity).
 - Users and devices can have their own volume, scheme and event sounds without changing the defaults.
 
 See [Sound Configuration](./sounds).
+
+### Fonts
+
+**Turns the font files you add into fonts you can use in cards, themes and other dashboards, without copying files or writing YAML.**
+
+- A dropped file becomes one of your fonts, named after the font in it; one of your fonts can also stand in for the bring-your-own fonts, and each can have other names (like `Tungsten` for HA-LCARS) and its own size and spacing.
+- Administrators add and delete files and change fonts; everyone else sees the tab read-only.
+
+See [Fonts](./fonts).
 
 ### Users & Devices
 

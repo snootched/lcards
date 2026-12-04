@@ -26,7 +26,7 @@ export const STATE_COLORED_DOMAIN = new Set([
   'alarm_control_panel', 'alert', 'automation', 'binary_sensor', 'calendar', 'camera', 'climate',
   'cover', 'device_tracker', 'fan', 'group', 'humidifier', 'input_boolean', 'lawn_mower', 'light',
   'lock', 'media_player', 'person', 'plant', 'remote', 'schedule', 'script', 'siren', 'sun',
-  'switch', 'timer', 'update', 'vacuum', 'valve', 'water_heater', 'weather'
+  'switch', 'timer', 'timer_list', 'update', 'vacuum', 'valve', 'water_heater', 'weather'
 ]);
 
 /** Domains whose state is a timestamp: active unless unavailable (const.ts). */
@@ -132,6 +132,8 @@ export function stateActive(stateObj, state) {
     case 'plant': return s === 'problem';
     case 'group': return ['on', 'home', 'open', 'locked', 'problem'].includes(String(s));
     case 'timer': return s === 'active';
+    // the state is the number of active timers
+    case 'timer_list': return s !== '0';
     case 'camera': return ['streaming', 'recording'].includes(String(s));
   }
   return true;

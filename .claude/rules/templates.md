@@ -1,8 +1,13 @@
 ---
 paths:
   - "src/core/templates/**"
-  - "src/cards/**"
   - "src/base/**"
+  - "src/cards/lcards-button.js"
+  - "src/cards/lcards-slider.js"
+  - "src/cards/lcards-alert-overlay.js"
+  - "src/cards/alert-overlay-config.js"
+  - "src/data-grid/**"
+  - "src/msd/renderer/**"
 ---
 
 # LCARdS Template System Rules
@@ -72,7 +77,7 @@ Per-phase error/fallback behaviour differs — none of them throw up to the call
 ## DataSource Template Syntax
 
 ```
-{datasource:source_name}           — current value, no format
+{datasource:source_name}           — current value, locale-formatted, with the entity's unit
 {datasource:source_name:.2f}       — Python format spec (floats)
 {ds:source_name}                   — short alias
 {source_name}                      — legacy MSD syntax (backward compat only)
@@ -92,6 +97,7 @@ Available in `{...}` token templates:
 |-------|------------|
 | `{entity.state}` | `entity.state` (HA-translated display string) |
 | `{entity.attributes.X}` | Entity attribute `X` |
+| `{entity.name}` | The entity's `friendly_name`, else its entity id |
 | `{states.domain.object_id.state}` | State of an **explicitly named** entity (not `config.entity`) — HA-translated display string |
 | `{states.domain.object_id.attributes.X}` | Attribute `X` of an explicitly named entity |
 | `{config.X}` | `config.X` from card config |

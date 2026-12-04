@@ -175,7 +175,7 @@ export const alertComponents = {
                 show:        true,
                 position:    'center',
                 stretch:     true,  // stretch text to fill width of area
-                font_family: 'lcards_microgramma, Antonio',
+                font_family: 'lcards_michroma, Antonio',
                 font_size_percent: 100,
                 padding: {
                     top: 2,
@@ -189,7 +189,7 @@ export const alertComponents = {
                 content:     'CONDITION',
                 show:        true,
                 stretch:     true,  // stretch text to fill width of area
-                font_family: 'lcards_microgramma, Antonio',
+                font_family: 'lcards_michroma, Antonio',
                 position:    'center',
                 font_size_percent: 58,
                 padding: {

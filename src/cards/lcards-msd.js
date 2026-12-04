@@ -10,6 +10,7 @@
  * rules-engine integration, and provenance tracking.
  */
 
+import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { html, css } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
@@ -593,7 +594,9 @@ export class LCARdSMSDCard extends LCARdSCard {
                             id: overlay.id,
                             type: overlay.type,
                             tags: ['msd-overlay', overlay.type, ...(Array.isArray(overlay.tags) ? overlay.tags : [])],
-                            sourceCardId: this._cardGuid
+                            sourceCardId: this._cardGuid,
+                            // a line's or shape's entity, or a non-LCARdS control card's, for ha_label: selectors
+                            entity: overlay.entity ?? overlay.card?.entity ?? null
                         });
                         lcardsLog.trace(`[LCARdSMSDCard] ✅ Registered overlay: ${overlay.id} (${overlay.type})`);
                     } else {
@@ -928,8 +931,13 @@ export class LCARdSMSDCard extends LCARdSCard {
 
         // Tiered render strategy based on context
 
-        // Tier 3: Card picker placeholder (stub config or picker context)
-        if (this._isPreviewMode === 'picker' || isStubConfig) {
+        // Tier 3: Card picker: a picture of a real MSD (src/utils/picker-picture.js)
+        if (this._isPreviewMode === 'picker') {
+            return renderPickerPicture('msd', 'An MSD: a starship profile with callouts on an LCARS display');
+        }
+
+        // A stub config outside the picker (just added): the placeholder
+        if (isStubConfig) {
             lcardsLog.debug('[LCARdSMSDCard] ✅ Rendering TIER 3: Card picker placeholder');
             return this._renderCardPickerPlaceholder();
         }
@@ -1465,6 +1473,7 @@ export class LCARdSMSDCard extends LCARdSCard {
         const isInCardPicker = this._checkForAncestor(['hui-card-picker']);
         if (isInCardPicker) {
             lcardsLog.debug('[LCARdSMSDCard] Card picker detected - Tier 3: placeholder mode');
+            fitPickerHost(this);
             return 'picker';
         }
 

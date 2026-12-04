@@ -20,14 +20,13 @@
  */
 import { resolveColor } from '../themes/resolve-color.js';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
-import { loadFont } from '../../utils/lcards-theme.js';
 import { PORTRAIT } from './tribute-portrait.js';
 
 /** The dedication */
 export const DEDICATION = 'TO BOLDLY GO · SIR PATRICK STEWART · 1940–2026';
 
-/** The TNG lettering of the text */
-export const FONT = 'lcards_crillee';
+/** The lettering of the text (Michroma, a shipped OFL font; was Crillee, now bring your own) */
+export const FONT = 'lcards_michroma';
 
 /** The raised fingertip, px in the portrait's frame (it flares at "ENGAGE") */
 export const FINGERTIP = [115, 132];
@@ -109,7 +108,7 @@ export function playTribute({ root, element, warp, dim }) {
   ];
   const goldColor = colors[3];
 
-  loadFont(FONT);
+  window.lcards?.loadFont?.(FONT);
   const overlay = document.createElement('div');
   overlay.className = 'astro-tribute';
   overlay.style.cssText = 'position:absolute;inset:0;z-index:2;cursor:pointer;';

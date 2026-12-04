@@ -19,6 +19,7 @@
  *   { type: 'ready' }            WebGL2 is drawing
  *   { type: 'fallback', reason } no WebGL2 context, a shader failed, or the context was lost
  *   { type: 'stats', fps }       every 5 s while animating
+ *   { type: 'diag', t, raf, timer } every second: frames drawn on rAF / on timers (debug.borg.report())
  *
  * @module core/screen-effects/effects/BorgAssimilationGLWorker
  */
@@ -647,6 +648,65 @@ function _rotation(t, cornerOn = false) {
     return new Float32Array(mul(rz, mul(rx, ry)));
 }
 
+// ─── Frame scheduling ─────────────────────────────────────────────────────────
+// A worker's requestAnimationFrame can stall while the page itself still draws
+// (Android WebView kiosks under screensavers and overlays; tablet lab K3 bug 3:
+// "NO WORKER FRAMES": its one rAF never fired). Until this worker's rAF has
+// fired once, a timer draws a frame whenever rAF has not come for 250 ms, and
+// the loop runs on ~20 fps timers while it stays silent. Once rAF has fired it
+// is trusted and the timers stop: on the tablet, timer frames beside a slow but
+// working rAF (a busy GPU right after a screensaver) starved the whole page.
+
+let _rafWorks = false;
+// Diagnostics (window.lcards.debug.borg.report()): frames drawn on rAF and on
+// timers, posted once a second while the loop runs; timers keep running when
+// frames stall, so a silent rAF still shows up
+let _rafFrames = 0;
+let _timerFrames = 0;
+let _diagTimer = null;
+const _diagT0 = performance.now();
+let _lastRafAt = performance.now();
+let _pendingRaf = null;
+let _pendingCb = null;
+let _frameTimer = null;
+
+function _onRaf(t) {
+    _pendingRaf = null;
+    _rafWorks = true;
+    _lastRafAt = performance.now();
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) { _rafFrames++; cb(t); }
+}
+
+function _onFrameTimer() {
+    _frameTimer = null;
+    const cb = _pendingCb;
+    _pendingCb = null;
+    if (cb) { _timerFrames++; cb(performance.now()); }
+}
+
+function _requestFrame(cb) {
+    _pendingCb = cb;
+    if (_diagTimer === null) {
+        _diagTimer = setInterval(() => self.postMessage({ type: 'diag', t: Math.round(performance.now() - _diagT0), raf: _rafFrames, timer: _timerFrames }), 1000);
+    }
+    if (_pendingRaf === null) _pendingRaf = requestAnimationFrame(_onRaf);
+    if (!_rafWorks && _frameTimer === null) {
+        const stalled = performance.now() - _lastRafAt >= 250;
+        _frameTimer = setTimeout(_onFrameTimer, stalled ? 50 : 250);
+    }
+    return 1;
+}
+
+function _cancelFrame(_id) {
+    _pendingCb = null;
+    if (_diagTimer !== null) { clearInterval(_diagTimer); _diagTimer = null; }
+    if (_pendingRaf !== null) { cancelAnimationFrame(_pendingRaf); _pendingRaf = null; }
+    if (_frameTimer !== null) { clearTimeout(_frameTimer); _frameTimer = null; }
+}
+
 // ─── Worker state ─────────────────────────────────────────────────────────────
 
 let _canvas = null;
@@ -659,7 +719,7 @@ let _resize = null;
 
 function _fallback(reason) {
     _running = false;
-    if (_rafId !== null) { cancelAnimationFrame(_rafId); _rafId = null; }
+    if (_rafId !== null) { _cancelFrame(_rafId); _rafId = null; }
     self.postMessage({ type: 'fallback', reason: String(reason) });
 }
 
@@ -726,6 +786,8 @@ function _start(canvas, layout, colors, options) {
     const pulses = Math.min(6, Math.max(0, Math.round(options.particleCount)));
     const startT = performance.now();
     let frames = 0, statsAt = startT;
+    // 'ready' goes out once a frame is drawn (data-lcards-ready means pixels)
+    let readySent = false;
 
     const setCommon = (u, w, h, time) => {
         gl.uniform2f(u.u_res, w, h);
@@ -803,23 +865,23 @@ function _start(canvas, layout, colors, options) {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindVertexArray(null);
 
+        if (!readySent) { readySent = true; self.postMessage({ type: 'ready' }); }
         if (_reduced) { _rafId = null; return; }
         frames++;
         if (now - statsAt >= 5000) {
             self.postMessage({ type: 'stats', fps: Math.round((frames * 1000) / (now - statsAt)) });
             frames = 0; statsAt = now;
         }
-        _rafId = requestAnimationFrame(_draw);
+        _rafId = _requestFrame(_draw);
     };
 
-    self.postMessage({ type: 'ready' });
-    _rafId = requestAnimationFrame(_draw);
+    _rafId = _requestFrame(_draw);
 }
 
 function _redraw() {
     if (!_running || !_draw) return;
-    if (_rafId !== null) cancelAnimationFrame(_rafId);
-    _rafId = requestAnimationFrame(_draw);
+    if (_rafId !== null) _cancelFrame(_rafId);
+    _rafId = _requestFrame(_draw);
 }
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -857,7 +919,7 @@ self.onmessage = (e) => {
 
     if (type === 'stop') {
         _running = false;
-        if (_rafId !== null) { cancelAnimationFrame(_rafId); _rafId = null; }
+        if (_rafId !== null) { _cancelFrame(_rafId); _rafId = null; }
         if (_gl && !_gl.isContextLost()) {
             _gl.bindFramebuffer(_gl.FRAMEBUFFER, null);
             _gl.clearColor(0, 0, 0, 0);

@@ -20,7 +20,7 @@ Written by LCARdS (not vendored) on 2026-10-22, from the upstream release notes 
 - **Colour tweens blend RGB in pseudo-linear space.** Intermediate colours differ slightly from 4.3 (smoother, more even). Start and end colours are unchanged. No LCARdS visual baseline changed on the upgrade.
 - Fixes for flicker between reversed/alternate loop iterations, timeline seeks with delayed children, keyframe scrubbing, `stretch()` with keyframes, frame scheduling under rAF jitter.
 
-## New API (not used by LCARdS yet)
+## New API (mostly not used by LCARdS yet; `scrambleText` is, in the text and effect presets)
 
 | Since | API | Notes |
 |---|---|---|
@@ -33,4 +33,4 @@ Written by LCARdS (not vendored) on 2026-10-22, from the upstream release notes 
 | 4.5 | `registerAdapter()` | Extends `animate()` and `utils.set()` to non-DOM targets. Built-in three.js adapter at `animejs/adapters/three` (optional `three` peer dependency). |
 | 4.5 | `stagger` 3D grids, `jitter`, `seed` | `grid: [c, r, d]`, `from: [x, y, z]`, `axis: 'z'`; `jitter: n` or `[start, end]`; `seed` makes `jitter` and `from: 'random'` reproducible. |
 
-Follow-ups worth considering are listed in `reports/handoffs/animejs-4.5-opportunities.md`.
+Follow-ups worth considering are listed in `reports/animejs-4.5-opportunities.md` (local, gitignored).

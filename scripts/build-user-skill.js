@@ -26,7 +26,7 @@
  *
  *   lcards-plugin.zip    .claude-plugin/plugin.json (version = package.json) + skills/lcards/,
  *                        plus hooks/ (run the checker on LCARdS YAML Claude writes) and
- *                        commands/ (/lcards:check, /lcards:dashboard) from skills/lcards/plugin/
+ *                        commands/ (/lcards:check, /lcards:dashboard, /lcards:issue) from skills/lcards/plugin/
  *                        plus icon.png (the integration's brand icon) and a README
  *   marketplace.json     one plugin entry with an `archive` source: <site><DOCS_BASE>tools/lcards-plugin.zip.
  *                        Named per docs channel (DOCS_BASE / -> lcards, /dev/ -> lcards-dev,
@@ -98,6 +98,29 @@ for (const name of readdirSync(handRefs).filter(f => f.endsWith('.md'))) {
 // Schemas and registries.
 const { files, index } = buildSchemaSet(getSchemaEntries(), { version });
 index.registries = { file: 'registries.json' };
+// Schema files are written indented (one key per line), so Claude can grep a key and read
+// just that range; one compact line per file was cut off or loaded whole (2026-12-02). Each
+// entry's `bytes` is the size of the file written here, and `docs` its user docs page.
+const schemaText = new Map([...files].map(([rel, doc]) => [rel, JSON.stringify(doc, null, 1)]));
+/** The docs page for a card, view or strategy, relative to references/. */
+function docsPageFor(group, tag) {
+  const tries = group === 'strategies'
+    ? [['lcars-shell', 'lcars-shell-picard'].includes(tag) ? 'getting-started/dashboard-strategies.md' : 'getting-started/section-strategies.md']
+    : [tag.replace(/^lcards-/, '').replace(/-card$/, ''), tag.replace(/^lcards-/, ''), `${tag.replace(/^lcards-/, '').replace(/-card$/, '')}-card`]
+        .map((name) => `cards/${name}/index.md`);
+  const hit = tries.find((t) => existsSync(join(ROOT, 'doc', t)));
+  if (!hit) throw new Error(`build-user-skill: no docs page for ${tag} (tried ${tries.join(', ')})`);
+  return `docs/${hit}`;
+}
+for (const group of ['cards', 'views', 'strategies']) {
+  for (const [tag, entry] of Object.entries(index[group] ?? {})) {
+    entry.docs = docsPageFor(group, tag);
+    if (schemaText.has(entry.file)) entry.bytes = Buffer.byteLength(schemaText.get(entry.file));
+  }
+}
+for (const entry of Object.values(index.shared ?? {})) {
+  if (schemaText.has(entry.file)) entry.bytes = Buffer.byteLength(schemaText.get(entry.file));
+}
 // The committed plugin tree keeps its old date when the schemas haven't changed, so a
 // rebuild with nothing new leaves the folder as it is.
 const indexFile = PLUGIN_DIR && join(PLUGIN_DIR, 'skills/lcards/references/schema/index.json');
@@ -106,7 +129,7 @@ if (indexFile && existsSync(indexFile)) {
   if (JSON.stringify({ ...old, generated_at: null }) === JSON.stringify({ ...index, generated_at: null })) index.generated_at = old.generated_at;
 }
 write('references/schema/index.json', JSON.stringify(index, null, 1));
-for (const [rel, doc] of files) write(`references/schema/${rel}`, JSON.stringify(doc));
+for (const [rel, text] of schemaText) write(`references/schema/${rel}`, text);
 write('references/schema/registries.json', JSON.stringify(await buildRegistries(), null, 1));
 
 // User docs, cleaned (frontmatter, Vue components and anchors removed; file includes inlined).
@@ -151,7 +174,7 @@ execFileSync(process.execPath, [join(ROOT, 'scripts/build-validator.js'), `--ent
 // The preview link maker, pointed at this docs channel's preview page.
 for (const name of ['lcards-preview-link.mjs', 'lcards-preview-link.py']) {
   writeFileSync(join(skill, 'scripts', name), readFileSync(join(ROOT, 'skills/lcards/scripts', name), 'utf8')
-    .replace('__PREVIEW_URL__', previewUrl));
+    .replaceAll('__PREVIEW_URL__', previewUrl));
 }
 
 const zipDir = (cwd, out, ...entries) => {
@@ -199,7 +222,8 @@ theme and UIX styling references, and the config checker.
 
 ## What runs on your computer
 
-The plugin is mostly text Claude reads. These parts run code, all with Node.js (Python for one), all offline:
+The plugin is mostly text Claude reads. These parts run code, all with Node.js 20 or newer (Python for one), all offline.
+Without Node.js the hook stays quiet and Claude checks keys against the references instead:
 
 - **The hook** (Claude Code only): after Claude writes or edits a file, \`hooks/check-lcards-yaml.mjs\` looks at it. If it is a YAML
   file with LCARdS config, it runs the config checker on it and hands the result back to Claude: errors must be fixed, warnings are
@@ -225,6 +249,9 @@ or your setup is sent anywhere.
   \`\`\`
   /plugin install lcards --marketplace snootched/lcards
   \`\`\`
+
+  On an older Claude Code: \`/plugin marketplace add snootched/lcards\`, then \`/plugin install lcards@lcards\`.
+- **claude.ai without the marketplace:** upload \`lcards-plugin.zip\` under **Plugins** (**Add**, then **Upload plugin**), or \`lcards-skill.zip\` as a custom skill (no slash commands). Both are on the docs site and each release.
 
 More, including updates and the dev channel: ${SITE_URL}/getting-started/ai-assistance
 

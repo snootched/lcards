@@ -325,9 +325,10 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
     }
 
     _clearExplicitOptions() {
+        // (dispatched by hand before 2026-12-02 without bubbles/composed: Home Assistant never heard it)
         const cfg = { ...this.config };
         delete cfg.options;
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: cfg } }));
+        this._replaceConfig(cfg);
     }
 
     _setOptionValueKey(index, newValue) {

@@ -3,7 +3,7 @@
 A card option (a YAML key) lives in up to eight places: the schema, the runtime that reads it, the editor, the docs example and table, the published schema, the config checker's registries, and the tests. They drift when one changes alone. A key the schema doesn't declare fails the strict doc example check and never reaches the published schema; a schema stricter than the runtime rejects configs that work, both in the card (runtime validation in `CoreValidationService`) and in `npm run validate:config`; an editor field without a schema node renders wrong. Change them together, in the order below. The same steps apply to changing what values a key accepts, and to renaming or removing one.
 
 ::: tip Claude Code
-The same procedure is the `lcards-card-option` project skill (`.claude/skills/lcards-card-option/SKILL.md`), which Claude Code loads for this kind of change.
+This page owns the procedure. The `lcards-card-option` project skill (`.claude/skills/lcards-card-option/SKILL.md`) is a short checklist over the same numbered steps that Claude Code loads for this kind of change; change the steps here, not there.
 :::
 
 Read `.claude/rules/cards.md` before touching the card and `.claude/rules/editor.md` before touching the editor.
@@ -13,7 +13,9 @@ Read `.claude/rules/cards.md` before touching the card and `.claude/rules/editor
 - **Runtime reads**: `grep -rn "<key>" src/` (the card, its base classes, `src/core/`).
 - **Schema**: the card's `src/cards/schemas/<card>-schema.js`. Keys every card shares are in `common-schemas.js` (`cardLevelProperties` for rules, sounds, variables and zones; `cardWidthSchema`, `animationSchema`, `actionSchema`, ...). MSD is `msd-schema.js`, the layout card and view `layout-card-schema.js`, the shell strategy `shell-strategy-schema.js`. `scripts/lib/card-schemas.js` lists them all.
 - **Editor**: `src/editor/cards/lcards-<card>-editor.js`, and any Studio dialog that edits the key (`src/editor/dialogs/`).
-- **Option lists**: values the runtime passes into a schema factory (text positions, built-in presets, components) come from `src/cards/schemas/schema-options.js` and `BUILTIN_OPTIONS` in `scripts/lib/card-schemas.js` at build time; keep both sides on the same list.
+- **Option lists**: values the runtime passes into a schema factory (text positions, built-in presets, components) come from `src/cards/schemas/schema-options.js` and `BUILTIN_OPTIONS` in `scripts/lib/card-schemas.js` at build time; keep both sides on the same list. `tests/docs/schema-registry.test.js` fails when the published lists drift from what the preset and component managers give the cards at runtime.
+- **Keys no card schema lists**: `CARD_PLUMBING_KEYS` in `src/cards/schemas/card-plumbing.js` (`type`, `grid_options`, `view_layout`, `visibility`, `layout_options`, `card_mod`, `uix`) belong to Home Assistant, the view or a styling mod. The runtime validator and the config checker skip them at a card's root, and the published schemas add them, so never declare one in a card schema or read it as a card option.
+- **Astrometrics settings** that follow an entity also live in `src/core/astrometrics/names.js`: `LIVE_TYPE_KEYS` (per object type, the joined paths that change in place without a rebuild, like `coma.size`) and `WHOLE_NUMBER_KEYS` (counts, rounded when bound; matched on the last path segment). Adding, renaming or nesting such a key updates these lists too.
 
 ## 1. Check the name on every card
 
@@ -21,9 +23,12 @@ Read `.claude/rules/cards.md` before touching the card and `.claude/rules/editor
 
 - Search every schema for the idea, not only this card's: `grep -rn "<word>" src/cards/schemas/` with likely synonyms (range / input, to / output, entity / entity_id, colour / color). For a broad idea (a binding, an action, a size, a colour list) read the published schema, `doc/public/lcards-schema.json` (`npm run generate:llm-schema`).
 - Reuse the name, the shape, the nesting and the default where the meaning is the same. Additions are fine; a different word for the same thing is not.
-- If two cards already disagree, or the right name differs from what exists, settle it with the maintainer before writing code.
+- If two cards already disagree, or the right name differs from what exists, settle it with the maintainer before writing code. For an unreleased key the agreed name replaces the old one outright; for a released one the old key stays as an alias (step 4).
+- Nesting a key moves its binding path and, on astrometrics, its entry in `LIVE_TYPE_KEYS` (step 0).
 
-The established words:
+### The vocabulary
+
+This table is the one list of settled words; extend it here when a new shared word is agreed.
 
 | Idea | Words |
 |---|---|
@@ -32,13 +37,15 @@ The established words:
 | Templates | `[[[ JavaScript ]]]`, `{{ Jinja2 }}`, `{entity.state}` tokens |
 | Actions | `tap_action`, `hold_action`, `double_tap_action`, each with `action:` |
 | A seeded random layout | `seed` (an integer, never bound to an entity) |
-| A named bundle of defaults the user's keys override | `preset`, never `style` |
+| A named bundle of defaults the user's keys override | `preset` (button, slider, elbow, select menu, `fill.effect`, nebula), never `style` |
 | Style properties | `style: { ... }` (an object), never a string name |
-| What is drawn (a structural variant) | `shape`, `type`, `render`, `mode` |
+| What is drawn (a structural variant) | `shape`, `type`, `render`, `mode` (the astrometrics cube's `shape: borg \| box`) |
 | A sub-part's settings | Nested under the part: `coma: { size, color }`, `edges: true \| false \| { width, color }`; not `<part>_<setting>`. The body's own settings stay flat (`radius`, `count`, `opacity`) |
-| A part's colour | `color` / `colors` under the part, never `<part>_color` (params of released background presets keep their old names) |
+| A Home Assistant label | `ha_label` (rule selector `ha_label:<id>`, animation target `ha_label: <id>`); never a bare `label`, which means a text field across LCARdS |
+| A set of entities picked the Home Assistant way | `target: { entity_id, device_id, area_id, floor_id, label_id }`, Home Assistant's own target object (conditions, data grid rows, chart sources, section strategies; resolved by `src/utils/ha-targets.js`) |
+| A part's colour | `color` / `colors` under the part, never `<part>_color` or `color_<x>` (params of released background presets keep their old names: `fill_color`, `color_a`, `color_major`) |
 
-When a new shared word is settled, add a check for it to `schema-vocabulary.test.js`.
+`tests/docs/schema-vocabulary.test.js` guards the entity mapping words on every card, and on astrometrics the nesting and colour rules (no `<part>_color`, no string `style`). When a new shared word is settled, add a check for it there.
 
 ## 2. Schema
 
@@ -110,6 +117,12 @@ See [Testing](testing.md) for the layers.
 3. `npm run validate:config -- <a YAML file using the key>`: no errors.
 4. `npm run docs:build` when docs changed (dead links and `#anchors`), and `npm run test:docs` for `yaml live` examples.
 5. If you filled description gaps from the backlog, tighten it: `npm run validate:schema-descriptions:update`.
+
+To run one test file on its own (the setup imports give it the browser shims and Vite-style imports the suites expect):
+
+```bash
+node --no-maglev --import ./tests/setup/browser-shims.js --import ./tests/setup/vite-imports.js --test tests/docs/schema-vocabulary.test.js
+```
 
 Run these one at a time: the test suites, the doc validator and the build are memory-heavy. The full list of commands is in `COOKBOOK.md` ("npm scripts" and "Tests") in the repository root.
 

@@ -1,4 +1,4 @@
-<!-- From the UIX documentation, https://uix.lf.technology/using/templates (commit e5832fa, 2026-11-20). Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology. Reformatted for plain markdown. -->
+<!-- From the UIX documentation, https://uix.lf.technology/using/templates (commit 95c40eb, 2026-12-03). Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology. Reformatted for plain markdown. -->
 
 # Templates
 
@@ -30,6 +30,8 @@ UI eXtension also makes the following variables available for templates:
 `panel.theme` is set when the dashboard view has a theme set directly, otherwise is `None`. `panel.globalTheme` is the global Home Assistant theme currently applied. The effective UIX theme is not part of the `panel` dictionary.
 
   You can debug UIX Jinja2 templates by placing the comment `{# uix.debug #}` anywhere in your template. You will see debug messages on template binding, value updated, reuse, unbinding and final unsubscribing. Any template is kept subscribed in cache for a 20s cooldown period to assist with template application, which can bring a slight speed improvement when switching back and forth to views, or using the same template on cards on different views.
+
+In UIX Forge, element templates and wrapper styling can also use the results of an Entities Spark, for example to show the number of entities with a label. See [Use a query result in templates](https://uix.lf.technology/forge/sparks/entities#use-a-query-result-in-templates).
 
 ## Macros
 

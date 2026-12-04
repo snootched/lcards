@@ -18,8 +18,12 @@ export class AnimationPerformanceMonitor {
     /** @type {number | null} the queued measurement frame */
     this._rafId = null;
     this._refCount = 0;          // Number of active subscribers (Canvas2DRenderer instances)
+    // A frame gap longer than this is a pause, not a slow frame: the page was
+    // frozen or throttled by its host (a kiosk app's screensaver throttles to
+    // 1.5 fps without a visibilitychange), so the window starts over.
+    this._pauseGapMs = 250;
     this.thresholds = {
-      disable3D: 12,      // Stop renderer entirely if FPS < 12 (3 consecutive checks required)
+      disable3D: 12,      // shouldDisable3D after 3 consecutive checks below this (renderers degrade, never stop)
       reduceEffects: 24   // Skip every other frame if FPS < 24 (below the default 30fps cap)
     };
   }
@@ -79,6 +83,18 @@ export class AnimationPerformanceMonitor {
     const delta = now - this.lastTime;
     this.lastTime = now;
 
+    if (delta > this._pauseGapMs) {
+      // Paused (frozen page, kiosk screensaver, debugger): what came before no
+      // longer describes the device, and the frames right after are catch-up
+      // jank, so start a fresh window with a fresh settle period.
+      this.frames = [];
+      this._framesSinceCheck = 0;
+      this._consecutiveLow = 0;
+      this._startTime = now;
+      this._rafId = requestAnimationFrame(() => this._measure());
+      return;
+    }
+
     this.frames.push(delta);
     if (this.frames.length > 60) this.frames.shift(); // Keep last 60 frames
     this._framesSinceCheck++;
@@ -90,9 +106,10 @@ export class AnimationPerformanceMonitor {
       const avg = this.frames.reduce((a, b) => a + b) / 60;
       this.currentFPS = Math.round(1000 / avg);
 
-      // Only check thresholds after settle period
+      // Low readings count only after the settle period; a good one is reported
+      // at once, so a renderer degraded before a pause recovers within a second
       const elapsed = performance.now() - (this._startTime ?? 0); // null (not started) acted as 0
-      if (elapsed >= this._settleMs) {
+      if (elapsed >= this._settleMs || this.currentFPS >= this.thresholds.reduceEffects) {
         this._checkPerformance();
       }
     }

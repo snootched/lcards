@@ -143,8 +143,11 @@ function vPreBracesRule(md: any) {
 const BUNDLE_DIR = resolve(new URL('../../custom_components/lcards', import.meta.url).pathname)
 const GALLERY_YAML_DIR = resolve(new URL('../gallery/dashboards', import.meta.url).pathname)
 const MIME: Record<string, string> = {
-  '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg',
+  '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.map': 'application/json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.glb': 'model/gltf-binary',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8',
 }
 function devBundlePlugin() {
   return {
@@ -263,6 +266,7 @@ const devSidebar = [
         { text: 'Device Identity',      link: '/architecture/subsystems/device-identity' },
         { text: 'Helper Manager',       link: '/architecture/subsystems/helper-manager' },
         { text: 'Integration Service',  link: '/architecture/subsystems/integration-service' },
+        { text: 'Kiosk Satellite Bridge', link: '/architecture/subsystems/kiosk-satellite-bridge' },
         { text: 'Pack System',          link: '/architecture/subsystems/pack-system' },
         { text: 'Portal Overlay Manager', link: '/architecture/subsystems/portal-overlay-manager' },
         { text: 'Rules Engine',         link: '/architecture/subsystems/rules-engine' },
@@ -482,6 +486,7 @@ export default withMermaid(defineConfig({
               { text: 'HA-LCARS Theme Lab', link: '/configuration/ha-lcars-theme-lab' },
               { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
               { text: 'Sound Configuration', link: '/configuration/sounds' },
+              { text: 'Fonts', link: '/configuration/fonts' },
             ],
           },
           {
@@ -490,6 +495,13 @@ export default withMermaid(defineConfig({
               { text: 'Home Assistant Actions',        link: '/configuration/ha-actions' },
               { text: 'Using browser_mod', link: '/configuration/browser-mod' },
               { text: 'Connectivity',      link: '/configuration/connectivity' },
+            ],
+          },
+          {
+            text: 'Kiosk Satellite',
+            items: [
+              { text: 'Voice Skin',         link: '/configuration/kiosk-satellite/voice-skin' },
+              { text: 'Voice Skin Preview', link: '/configuration/kiosk-satellite/voice-skin-preview' },
             ],
           },
         ],
@@ -843,6 +855,7 @@ export default withMermaid(defineConfig({
             { text: 'HA-LCARS Theme Lab', link: '/configuration/ha-lcars-theme-lab' },
             { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
             { text: 'Sound Configuration', link: '/configuration/sounds' },
+            { text: 'Fonts', link: '/configuration/fonts' },
           ],
         },
         {
@@ -851,6 +864,13 @@ export default withMermaid(defineConfig({
             { text: 'Home Assistant Actions',        link: '/configuration/ha-actions' },
             { text: 'Using browser_mod', link: '/configuration/browser-mod' },
             { text: 'Connectivity',      link: '/configuration/connectivity' },
+          ],
+        },
+        {
+          text: 'Kiosk Satellite',
+          items: [
+            { text: 'Voice Skin',         link: '/configuration/kiosk-satellite/voice-skin' },
+            { text: 'Voice Skin Preview', link: '/configuration/kiosk-satellite/voice-skin-preview' },
           ],
         },
       ],

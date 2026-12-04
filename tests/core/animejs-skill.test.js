@@ -76,3 +76,33 @@ test('no removed string-form parametric eases', () => {
     }
     assert.deepEqual(hits, []);
 });
+
+test('the window.lcards.anim members SKILL.md lists are the ones src/lcards-main.js exposes', () => {
+    // 2026-12-02: the skill listed `animate` and `createTimeline`, which the namespace
+    // doesn't have (it has `anime` = animate and the whole module as `animejs`).
+    const main = readFileSync(join(ROOT, 'src', 'lcards-main.js'), 'utf8');
+    const block = main.match(/window\.lcards\.anim = \{([\s\S]*?)\n\s*\};/)?.[1] ?? '';
+    const exposed = [...block.matchAll(/^\s*([A-Za-z$]\w*):/gm)].map(m => m[1]);
+    assert.ok(exposed.includes('animejs') && exposed.includes('stagger'), 'found the namespace in lcards-main.js');
+    const skill = readFileSync(join(SKILL, 'SKILL.md'), 'utf8');
+    const line = skill.split('\n').find(l => l.includes('exposes it as `window.lcards.anim`')) ?? '';
+    // plain `name` tokens after the namespace; `animate` only appears as "(= `animate`)"
+    const named = [...line.slice(line.indexOf('window.lcards.anim')).matchAll(/`([A-Za-z$]\w*)`/g)].map(m => m[1]).filter(n => n !== 'animate');
+    assert.ok(named.length > 5, 'found the list in SKILL.md');
+    assert.deepEqual(named.filter(n => !exposed.includes(n)), [], "SKILL.md names window.lcards.anim members that don't exist");
+});
+
+test('every "4.5.0"-style version named in the agent docs matches the installed animejs', () => {
+    const installed = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'animejs', 'package.json'), 'utf8')).version;
+    const [major, minor] = installed.split('.');
+    const docs = [join(ROOT, 'CLAUDE.md'), join(ROOT, '.claude', 'rules', 'animation.md'), join(SKILL, 'SKILL.md')];
+    const stale = [];
+    for (const file of docs) {
+        const text = readFileSync(file, 'utf8');
+        for (const m of text.matchAll(/\b(4\.\d+\.\d+)\b/g)) {
+            // only "the version we ship" claims: the same major.minor or newer than installed is a mismatch
+            if (m[1] !== installed && m[1].startsWith(`${major}.`) && Number(m[1].split('.')[1]) >= Number(minor)) stale.push(`${relative(ROOT, file)}: ${m[1]}`);
+        }
+    }
+    assert.deepEqual(stale, []);
+});

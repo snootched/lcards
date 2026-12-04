@@ -45,6 +45,8 @@ export class LCARdsUsersDevicesTab extends LitElement {
       _deviceName: { type: String, state: true },
       /** Whether we are in inline-edit mode for the current device name */
       _editingName: { type: Boolean, state: true },
+      /** The kiosk's own name when this page runs in Kiosk Satellite, offered as the device name */
+      _kioskName: { type: String, state: true },
       /** User ID being confirmed for deletion, or null */
       _confirmDeleteUserId: { type: String, state: true },
       /** Device ID being confirmed for deletion, or null */
@@ -69,6 +71,7 @@ export class LCARdsUsersDevicesTab extends LitElement {
     this._userNameMap = {};
     this._deviceName = '';
     this._editingName = false;
+    this._kioskName = null;
     this._confirmDeleteUserId = null;
     this._confirmDeleteDeviceId = null;
     this._renamingDeviceId = null;
@@ -101,6 +104,7 @@ export class LCARdsUsersDevicesTab extends LitElement {
 
     const dim = window.lcards?.core?.deviceIdentityManager;
     if (dim) this._deviceName = dim.displayName ?? '';
+    dim?.kioskName?.().then((name) => { this._kioskName = name; }).catch(() => {});
 
     try {
       if (this._isAdmin()) {
@@ -174,6 +178,13 @@ export class LCARdsUsersDevicesTab extends LitElement {
       lcardsLog.error('[UsersDevicesTab] Failed to save device name:', err);
       this._error = `Failed to save device name: ${err.message ?? err}`;
     }
+  }
+
+  /** Name this device after the kiosk (Kiosk Satellite's device name), so its apps find its palette. */
+  async _useKioskName() {
+    if (!this._kioskName) return;
+    this._deviceName = this._kioskName;
+    await this._saveDeviceName();
   }
 
   _cancelEditName() {
@@ -392,6 +403,12 @@ export class LCARdsUsersDevicesTab extends LitElement {
                       @click=${() => { this._editingName = true; }}
                     ><ha-icon icon="mdi:pencil"></ha-icon></ha-icon-button>
                   </div>
+                  ${this._kioskName && this._kioskName !== this._deviceName.trim() ? html`
+                    <div class="inline-edit-row">
+                      <span class="muted small">Kiosk Satellite calls this kiosk "${this._kioskName}". Its LCARdS apps find this dashboard by the LCARdS name.</span>
+                      <ha-button appearance="plain" size="s" @click=${this._useKioskName}>Use kiosk name</ha-button>
+                    </div>
+                  ` : ''}
                 `}
             </div>
           </div>

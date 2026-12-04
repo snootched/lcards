@@ -2,7 +2,10 @@
  * @fileoverview LCARdS Font Selector Component
  *
  * Specialized selector for font-family properties with:
- * - Categorized dropdown (Core, Standard, Alien)
+ * - Categorized dropdown (Core, Standard, Alien), the user's own fonts (My fonts),
+ *   then the bring-your-own (BYOF) fonts LCARdS doesn't ship, labelled "(BYOF)",
+ *   with a note when one is picked and, for admins, a link to LCARdS Config > Fonts
+ * - Follows font changes made in the Fonts tab (lcards-fonts-changed) without a reload
  * - Custom external font support
  * - Auto-loading of selected fonts via AssetManager
  * - Preview text (optional)
@@ -20,6 +23,9 @@
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { searchableSelectStyles } from '../shared/searchable-select-styles.js';
+import { docsUrl, DOCS } from '../../../utils/docs-url.js';
+import { fontOptions } from '../../../utils/font-options.js';
+import { configPanelTab } from '../../../utils/panel-links.js';
 
 export class LCARdSFontSelector extends LitElement {
 
@@ -32,6 +38,7 @@ export class LCARdSFontSelector extends LitElement {
             label: { type: String },
             helper: { type: String },
             _isCustomMode: { type: Boolean, state: true },
+            _installed: { attribute: false, state: true },
             _displayValue: { type: String, state: true }
         };
     }
@@ -47,6 +54,32 @@ export class LCARdSFontSelector extends LitElement {
         this.helper = '';
         this._isCustomMode = false;
         this._displayValue = '';
+        /** @type {Set<string>} BYOF keys with a copy in /config/www/lcards/fonts/ */
+        this._installed = new Set();
+        this._onFontsChanged = () => this._refreshFonts();
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        window.removeEventListener('lcards-fonts-changed', this._onFontsChanged);
+    }
+
+    /**
+     * The font list and which bring-your-own fonts have a file (the fonts record, or
+     * the media source without the font manager).
+     * @private
+     */
+    _refreshFonts() {
+        const assets = window.lcards?.core?.assetManager;
+        if (!assets) return;
+        this._fontOptions = fontOptions(assets.listFonts(), this._installed);
+        this.requestUpdate();
+        assets.listInstalledUserFonts(this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass).then((/** @type {Set<string>} */ installed) => {
+            this._installed = installed;
+            this._fontOptions = fontOptions(assets.listFonts(), installed);
+            if (this._isCustomMode && this._isKnownFont(this._displayValue)) this._isCustomMode = false;
+            this.requestUpdate();
+        });
     }
 
     static get styles() {
@@ -99,6 +132,10 @@ export class LCARdSFontSelector extends LitElement {
                 padding: 0 8px;
             }
 
+            .byof-note code {
+                font-family: var(--ha-font-family-code);
+            }
+
             .migration-notice {
                 font-size: var(--ha-font-size-s);
                 color: var(--warning-color, #ff9800);
@@ -119,22 +156,11 @@ export class LCARdSFontSelector extends LitElement {
             return;
         }
 
-        // Build options from AssetManager
-        const fontsByCategory = core.assetManager.getFontsByCategory();
-        const options = [];
-
-        ['Core', 'Standard', 'Alien'].forEach(category => {
-            if (fontsByCategory[category]) {
-                fontsByCategory[category].forEach(font => {
-                    options.push({
-                        value: font.key,
-                        label: font.displayName
-                    });
-                });
-            }
-        });
-
-        this._fontOptions = options;
+        // Options: Core, the shipped fonts A to Z, the user's own fonts, then
+        // bring-your-own fonts the user has a copy of, then the ones they don't
+        // (utils/font-options.js); again whenever the Fonts tab changes something
+        window.addEventListener('lcards-fonts-changed', this._onFontsChanged);
+        this._refreshFonts();
 
         // Migrate legacy font name if needed
         const migratedValue = this._migrateFontName(this.value);
@@ -183,34 +209,98 @@ export class LCARdSFontSelector extends LitElement {
                 ` : ''}
 
                 ${this.helper ? html`<div class="helper-text">${this.helper}</div>` : ''}
+                ${this._renderByofNote()}
+                ${this._renderUserNote()}
+                ${this._isAdmin() ? html`<div class="helper-text"><a href=${configPanelTab('fonts')} target="_blank" rel="noopener">Manage fonts</a> in LCARdS Config: add your own font files.</div>` : ''}
                 ${this.showPreview ? this._renderPreview() : ''}
             </div>
         `;
     }
 
     /**
-     * Render dropdown with categorized fonts
+     * The dropdown. Home Assistant's generic picker (what a searchable select
+     * selector renders) takes section headers as plain strings among its items, so
+     * the fonts sit under Default, Standard, Alien scripts and the two bring-your-own
+     * groups, and the closed field shows the font's name rather than its key. That
+     * element is defined once Home Assistant has loaded a select selector; until
+     * then the plain select selector shows (and loads it), and the picker takes over.
      * @private
      */
     _renderDropdown() {
         const options = this._fontOptions || [];
+        const value = this._displayValue || 'Antonio';
+
+        if (!customElements.get('ha-generic-picker')) {
+            customElements.whenDefined('ha-generic-picker').then(() => this.requestUpdate());
+            return html`
+                <ha-selector
+                    .hass=${this.hass}
+                    .selector=${{
+                        select: {
+                            mode: 'dropdown',
+                            custom_value: options.length >= 10,
+                            options: options.map(({ value: v, label }) => ({ value: v, label }))
+                        }
+                    }}
+                    .value=${value}
+                    .disabled=${this.disabled}
+                    @value-changed=${this._handleDropdownChange}>
+                </ha-selector>
+            `;
+        }
 
         return html`
-            <ha-selector
+            <ha-generic-picker
+                no-sort
+                allow-custom-value
                 .hass=${this.hass}
-                .selector=${{
-                    select: {
-                        mode: 'dropdown',
-                        custom_value: options.length >= 10,
-                        options: options
-                    }
-                }}
-                .value=${this._displayValue || 'Antonio'}
+                .getItems=${this._pickerItems(options)}
+                .valueRenderer=${this._valueRenderer}
+                .value=${value}
                 .disabled=${this.disabled}
                 @value-changed=${this._handleDropdownChange}>
-            </ha-selector>
+            </ha-generic-picker>
         `;
     }
+
+    /**
+     * The generic picker's items: a header string before each section, then its fonts.
+     * Kept per options array, so the picker gets the same function while nothing changed.
+     * @param {Array<{value: string, label: string, name: string, section: string, alien: boolean, missing?: boolean}>} options
+     * @private
+     */
+    _pickerItems(options) {
+        if (this._itemsFor?.options === options) return this._itemsFor.getItems;
+        const items = [];
+        let section = '';
+        for (const o of options) {
+            if (o.section !== section) {
+                section = o.section;
+                items.push(section);
+            }
+            const byof = o.label !== o.name && /\(BYOF/.test(o.label);
+            items.push({
+                id: o.value,
+                primary: o.name,
+                secondary: o.missing ? 'File missing' : byof && o.alien ? 'Alien script' : undefined,
+                sorting_label: o.name
+            });
+        }
+        const getItems = () => items;
+        this._itemsFor = { options, getItems };
+        return getItems;
+    }
+
+    /**
+     * The closed field: the font's full label ("Handel Gothic (BYOF)"), or the
+     * value itself for a custom font.
+     * @param {string} value
+     * @private
+     */
+    _valueRenderer = (value) => {
+        const option = (this._fontOptions || []).find((o) => o.value === value);
+        return html`<span slot="headline">${option?.label ?? value}</span>`;
+    };
 
     /**
      * Render custom font text input
@@ -226,6 +316,60 @@ export class LCARdSFontSelector extends LitElement {
                 @value-changed=${this._handleTextChange}>
             </ha-selector>
         `;
+    }
+
+    /**
+     * The note under a bring-your-own font: not included, where the user's copy
+     * goes, and what shows until then.
+     * @private
+     */
+    _renderByofNote() {
+        const font = this._fontInfo(this._displayValue);
+        if (!font?.byof) return '';
+        const fallback = this._fontInfo(font.fallback)?.displayName?.replace(/\s*\(Default\)$/, '') || font.fallback;
+        if (this._installed.has(font.key)) {
+            return html`
+                <div class="helper-text byof-note">
+                    Not included with LCARdS; your own file in <code>/config/www/lcards/fonts/</code> is used.
+                    <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
+                </div>
+            `;
+        }
+        return html`
+            <div class="helper-text byof-note">
+                Not included with LCARdS for licensing reasons. Add your file in LCARdS Config &gt; Fonts
+                (or put a copy named <code>${font.key}.otf</code>, .ttf or .woff2 in
+                <code>/config/www/lcards/fonts/</code>); until then ${fallback} is used.
+                <a href=${docsUrl(DOCS.byofFonts)} target="_blank" rel="noopener noreferrer">Bring your own fonts</a>
+            </div>
+        `;
+    }
+
+    /**
+     * The note under a user font (My fonts) whose file is missing.
+     * @private
+     */
+    _renderUserNote() {
+        const font = this._fontInfo(this._displayValue);
+        if (!font?.user || font.installed !== false) return '';
+        return html`<div class="helper-text byof-note">Its file is missing, so Antonio is used. Choose a file for it in LCARdS Config &gt; Fonts.</div>`;
+    }
+
+    /** True when the Home Assistant user is an administrator (the Fonts tab changes fonts). @private */
+    _isAdmin() {
+        const hass = this.hass ?? /** @type {any} */ (document.querySelector('home-assistant'))?.hass;
+        return hass?.user?.is_admin === true;
+    }
+
+    /**
+     * The registry entry of a font key (or legacy name), or undefined.
+     * @param {string} key
+     * @private
+     */
+    _fontInfo(key) {
+        if (!key) return undefined;
+        const fonts = window.lcards?.core?.assetManager?.listFonts() || [];
+        return fonts.find(f => f.key === key || f.legacyName === key);
     }
 
     /**
@@ -254,7 +398,10 @@ export class LCARdSFontSelector extends LitElement {
      * @private
      */
     async _handleDropdownChange(ev) {
+        ev.stopPropagation();
         const newValue = ev.detail.value;
+        // Clearing the field (the picker's clear button) keeps the current font
+        if (!newValue) return;
         this.value = newValue;
         this._displayValue = newValue;
 
@@ -301,6 +448,8 @@ export class LCARdSFontSelector extends LitElement {
         const core = window.lcards?.core;
         if (!core?.assetManager) return false;
 
+        // A user font is known before the fonts record has arrived (it registers then)
+        if (typeof fontValue === 'string' && /^lcards_user_[a-z0-9_]+$/.test(fontValue)) return true;
         const fonts = core.assetManager.listFonts();
         return fonts.some(f => f.key === fontValue || f.legacyName === fontValue);
     }

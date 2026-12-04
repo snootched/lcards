@@ -36,9 +36,9 @@ test('the portrait fits inside the card, wide or tall', () => {
   }
 });
 
-test('the sequence runs in order; the dedication as written, in the TNG lettering', () => {
+test('the sequence runs in order; the dedication as written, in Michroma (a shipped font)', () => {
   const t = TIMELINE;
   assert.ok(t.warpIn < t.dropOut && t.dropOut < t.settled && t.settled < t.engage && t.dedication < t.engage && t.engage < t.warpOut && t.warpOut < t.gone && t.gone < t.end);
   assert.equal(DEDICATION, 'TO BOLDLY GO · SIR PATRICK STEWART · 1940–2026');
-  assert.equal(FONT, 'lcards_crillee');
+  assert.equal(FONT, 'lcards_michroma');
 });

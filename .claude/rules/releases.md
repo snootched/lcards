@@ -44,7 +44,7 @@ People who use LCARdS on their dashboards, not people who work on its code. Read
 - A new feature is one item, however many commits built it ("new model", "new nebula shape" are details of the feature, not entries of their own).
 - Show config only when the user has to type it. Keep it short and valid (YAML blocks are schema-checked like every docs page).
 - No internal names: no file paths, class or function names, batch or session ids, subsystem jargon ("ConfigProcessor", "B3", "the S8 runner"). Say what the user sees: "the data source dialog", "Main Engineering".
-- Link to the docs page for details instead of repeating it: `[Series and time](/cards/chart/series)`. Root-relative links; the export makes them absolute.
+- Link to the docs page for details instead of repeating it: `[Series and time](/cards/chart/series)`. Root-relative links; the export makes them absolute (on the dev docs, `/dev/`, while the page is in testing, since the pages it links are published there until the stable release).
 - Credit people: `[@handle](https://github.com/handle)` and issues as `[#123](https://github.com/snootched/lcards/issues/123)`. The export turns both back into GitHub's short forms.
 - House punctuation: no em dashes anywhere (the docs build fails on them).
 - One line per paragraph. Don't put `---` before a `##` heading (the site already draws a rule there).
@@ -58,6 +58,8 @@ In this order, leaving out any that are empty:
 3. **`## New features`:** one `###` per feature, the biggest first. Each has a **lead**: one to three sentences, a picture when there is something to see, and a docs link. Everything else (bullets, more pictures) goes in a `::: details More on ...` block under it.
 4. **`## Improvements & Fixes`:** two collapsed blocks, `::: details Improvements` and `::: details Fixes` (fixes grouped by area, one bullet per area).
 
+A release with one big piece of work that isn't a feature (a stability round) may give it its own `##` section, usually after "New features": a lead, credits, and a `::: details More on ...` block. The GitHub body keeps it in the same place, without the details block.
+
 Allowed markdown: plain markdown, HTML `<img>`/`<video>` for pictures, and `::: tip|info|warning|danger|details` containers (exported as GitHub alerts and `<details>`). No Vue components and no `yaml live` or `yaml lab` blocks: they can't be exported (the check fails on them). Link to the card's docs page, which has the live demo.
 
 ## Two tiers: the docs page and the GitHub body
@@ -66,6 +68,7 @@ The docs page is the full release notes. The GitHub release body (also what Home
 
 - the intro;
 - "Before you update", its `::: details` block replaced by a link to the full list;
+- any section of its own (such as a stability round), without its `::: details` blocks;
 - the features named in `highlights:`, each without its `::: details` blocks (so the lead is what GitHub shows);
 - the other features as one "Also new" list of links to the page;
 - the fixes that link a GitHub issue, under "Reported issues fixed";
@@ -99,7 +102,6 @@ npm run release:commits                   # commits the notes don't cover yet
 npm run release:check                     # every page: frontmatter, images, no components
 npm run release:notes -- 2026.11.0        # print the GitHub body (as the workflow makes it)
 npm run release:shots -- 2026.11.0 --gif  # capture the pictures
-node scripts/release-notes.mjs import     # backfill from GitHub releases (done once, 2026-10-12)
 ```
 
 `tests/docs/releases.test.js` (in `npm test`) runs the check and covers the export and import transforms.

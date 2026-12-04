@@ -588,9 +588,29 @@ export class LCARdSBaseEditor extends LitElement {
             }
         }
 
-        // Fire config change event
+        this._replaceConfig(newConfig);
+    }
+
+    /**
+     * Commit a whole new config (one built by the caller, e.g. with keys removed,
+     * which _updateConfig's deep merge can't do): keeps `type`, validates, syncs the
+     * YAML tab and tells Home Assistant (fireEvent, at once). The way to replace the
+     * config; never assign this.config and dispatch config-changed by hand.
+     * @param {Object} newConfig - a new object (never the frozen config edited in place)
+     * @protected
+     */
+    _replaceConfig(newConfig) {
+        if (!newConfig || typeof newConfig !== 'object') return;
         const oldConfig = this.config;
         this.config = newConfig;
+        if (!this.config.type && this.cardType) this.config.type = `custom:lcards-${this.cardType}`;
+        this._validateConfig();
+        if (!this._isUpdatingYaml) this._yamlValue = configToYaml(this.config);
+        if (this._configUpdateDebounce) {
+            // A pending _updateConfig notification would send the older config after this one
+            clearTimeout(this._configUpdateDebounce);
+            this._configUpdateDebounce = null;
+        }
         fireEvent(this, 'config-changed', { config: this.config });
         this.requestUpdate('config', oldConfig);
     }

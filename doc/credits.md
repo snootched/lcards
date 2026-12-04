@@ -67,6 +67,14 @@ These are used by this documentation site only, not by the integration.
 
 <LibraryTable set="docs" />
 
+## Fonts
+
+LCARdS includes only fonts whose license it can confirm from the original author: the SIL Open Font License, or the author's own terms in the font file. Thanks to the authors below for sharing them.
+
+<FontTable />
+
+If you are the rights holder of a font LCARdS includes and want it removed, [open an issue](https://github.com/snootched/lcards/issues) and it will be removed.
+
 ## Other Material
 
 Material that does not come from npm (the ha-lcars colour codes, the lcars D-pad SVG, the engage starship SVGs) is credited with its license text in [`THIRD_PARTY_LICENSES`](https://github.com/snootched/lcards/blob/main/THIRD_PARTY_LICENSES) in the repository, and in `THIRD_PARTY_NOTICES.txt` in the integration.

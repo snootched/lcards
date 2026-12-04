@@ -8,7 +8,7 @@
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, statSync, readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -129,6 +129,16 @@ test('schemas for every card, view and strategy; docs for every card', () => {
     for (const { tag } of getSchemaEntries()) {
         const entry = index.cards[tag] ?? index.views[tag] ?? index.strategies[tag];
         assert.ok(entry && existsSync(join(skill, 'references/schema', entry.file)), tag);
+        // its docs page, and a size that is the file's (SKILL.md tells Claude to trust it)
+        assert.ok(entry.docs && existsSync(join(skill, 'references', entry.docs)), `${tag}: docs ${entry.docs}`);
+        assert.equal(entry.bytes, statSync(join(skill, 'references/schema', entry.file)).size, `${tag}: bytes`);
+    }
+    // Schemas are indented (2026-12-02): no line long enough for the Read tool to cut
+    for (const dir of ['cards', 'shared']) {
+        for (const f of readdirSync(join(skill, 'references/schema', dir))) {
+            const longest = Math.max(...readFileSync(join(skill, 'references/schema', dir, f), 'utf8').split('\n').map(l => l.length));
+            assert.ok(longest < 2000, `${dir}/${f}: a ${longest}-character line`);
+        }
     }
     const cards = readdirSync(join(skill, 'references/docs/cards'));
     for (const card of ['button', 'elbow', 'slider-card', 'chart', 'data-grid', 'select-menu', 'msd', 'layout-view']) assert.ok(cards.includes(card), card);
@@ -163,6 +173,10 @@ test('the bundled starter tool lists every starter and links a setting to an ent
     const bad = spawnSync(process.execPath, [tool, 'build', 'wormhole', 'power=banana'], { encoding: 'utf8' });
     assert.notEqual(bad.status, 0);
     assert.match(bad.stderr, /not an entity id/);
+    // a missing --into file is one plain line, not a stack trace
+    const missing = spawnSync(process.execPath, [tool, 'build', 'planet', '--into', join(dir, 'nope.yaml')], { encoding: 'utf8' });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /^--into: no file .*nope\.yaml\n$/);
 });
 
 test('the plugin zip is the same skill with a plugin.json for this version', () => {
@@ -277,7 +291,33 @@ test('the plugin hook runs the checker on LCARdS YAML only: errors block, warnin
     const warn = runHook('warn.yaml', 'type: custom:lcards-button\nstyle:\n  card:\n    color:\n      background:\n        default: var(--lcars-ui-primery)\n', 'Edit');
     assert.equal(warn.decision, undefined);
     assert.match(warn.hookSpecificOutput.additionalContext, /did you mean "--lcars-ui-primary"/);
-    assert.equal(runHook('clean.yaml', 'type: custom:lcards-button\npreset: lozenge\n'), null);
+    // A clean pass is reported too, so Claude knows a fixed file was rechecked (2026-12-03)
+    const clean = runHook('clean.yaml', 'type: custom:lcards-button\npreset: lozenge\n');
+    assert.equal(clean.decision, undefined);
+    assert.match(clean.hookSpecificOutput.additionalContext, /passed \(no errors, no warnings\)/);
+    // A bring-your-own font is a note to pass on, not a mistake (font manager, 2026-12-03)
+    const byof = runHook('byof.yaml', 'type: custom:lcards-button\ntext:\n  name:\n    content: X\n    font_family: lcards_swiss_911\n');
+    assert.equal(byof.decision, undefined);
+    assert.match(byof.hookSpecificOutput.additionalContext, /- info text\.name\.font_family .*bring-your-own font/);
+    assert.match(byof.hookSpecificOutput.additionalContext, /Pass each info note on to the user/);
+    assert.doesNotMatch(byof.hookSpecificOutput.additionalContext, /Check each warning/);
     assert.equal(runHook('stock.yaml', 'type: markdown\ncontent: hi\n'), null, 'non-LCARdS YAML is left alone');
     assert.equal(runHook('notes.md', 'type: custom:lcards-button\nbogus: 1\n'), null, 'only .yaml/.yml files');
+
+    // A checker that crashes without output is reported, not taken for a pass (2026-12-02)
+    const broken = mkdtempSync(join(tmpdir(), 'lcards-hook-broken-'));
+    mkdirSync(join(broken, 'skills/lcards/scripts'), { recursive: true });
+    writeFileSync(join(broken, 'skills/lcards/scripts/lcards-validate.mjs'), "console.error('boom'); process.exit(3);\n");
+    const yamlFile = join(work, 'crash.yaml');
+    writeFileSync(yamlFile, 'type: custom:lcards-button\n');
+    const r = spawnSync(process.execPath, [join(plugin, 'hooks/check-lcards-yaml.mjs')], {
+        input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: yamlFile } }),
+        encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: broken },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /did not run .*exit 3: boom/);
+    // the commands pre-approve only the plugin's own scripts
+    for (const c of ['check.md', 'dashboard.md', 'issue.md']) {
+        assert.match(readFileSync(join(plugin, 'commands', c), 'utf8'), /^allowed-tools: Bash\(node "\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/lcards\/scripts\/\*\)/m, c);
+    }
 });

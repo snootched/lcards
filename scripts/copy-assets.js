@@ -13,7 +13,7 @@
  *   node scripts/copy-assets.js
  */
 
-import { cpSync, existsSync, mkdirSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, rmSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -24,6 +24,9 @@ const SRC  = resolve(root, 'src/assets');
 const DEST = resolve(root, 'custom_components/lcards');
 
 const ASSET_DIRS = ['fonts', 'msd', 'sounds', 'images', 'models'];
+// Mirrored exactly (emptied first): a font removed from src/assets/fonts must not
+// stay servable from an old build (fonts whose licence can't be confirmed, 2026-12).
+const MIRROR_DIRS = new Set(['fonts']);
 
 console.log('\n📁 Copying assets → custom_components/lcards/\n');
 
@@ -36,6 +39,7 @@ for (const dir of ASSET_DIRS) {
         continue;
     }
 
+    if (MIRROR_DIRS.has(dir)) rmSync(dest, { recursive: true, force: true });
     mkdirSync(dest, { recursive: true });
     cpSync(src, dest, { recursive: true });
 

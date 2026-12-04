@@ -273,6 +273,7 @@ export function registryIssues(node, tag, reg) {
   }
 
   walk(node, '', (value, path) => {
+    if (typeof value === 'string' && reg.fonts && path.split('.').pop() === 'font_family') out.push(...fontFamilyIssues(path, value, reg.fonts));
     if (typeof value === 'string') {
       for (const m of value.matchAll(/theme:([a-zA-Z][a-zA-Z0-9._-]*)/g)) {
         if (classifyThemePath(m[1], tokenSet) === 'unknown') out.push({ path, message: `unknown theme token "theme:${m[1]}"${themeSuggestion(m[1], reg.theme_tokens)}` });
@@ -306,6 +307,39 @@ export function registryIssues(node, tag, reg) {
       }
     }
   });
+  return out;
+}
+
+/**
+ * A `font_family` value (a CSS font stack): each `lcards_*` name must be a font LCARdS
+ * ships, a bring-your-own key (an info note: it shows Antonio until the user adds the
+ * file in LCARdS Config > Fonts) or a user font key (`lcards_user_<name>`, made in the
+ * Fonts tab; the checker can't know which exist). Any other family (`Antonio`, a theme's
+ * own font, `sans-serif`) is the user's business. A legacy CB-LCARS name is mapped.
+ * @param {string} path
+ * @param {string} value
+ * @param {{included: string[], byof: string[], legacy?: Record<string, string>, user_key_pattern: string}} fonts
+ * @returns {{path: string, message: string, severity?: 'info'}[]}
+ */
+export function fontFamilyIssues(path, value, fonts) {
+  if (!isLiteral(value)) return [];
+  const out = [];
+  const known = [...fonts.included, ...fonts.byof];
+  const userKey = new RegExp(fonts.user_key_pattern);
+  for (const raw of value.split(',')) {
+    const name = fonts.legacy?.[raw.trim().replace(/^['"]|['"]$/g, '')] ?? raw.trim().replace(/^['"]|['"]$/g, '');
+    if (!name.startsWith('lcards_')) continue;
+    if (fonts.included.includes(name)) continue;
+    if (fonts.byof.includes(name)) {
+      out.push({ path, severity: 'info', message: `"${name}" is a bring-your-own font: LCARdS doesn't include it, and it shows Antonio until its file is added in LCARdS Config > Fonts` });
+      continue;
+    }
+    if (name.startsWith('lcards_user_')) {
+      if (!userKey.test(name)) out.push({ path, message: `"${name}" is not a valid user font key (lcards_user_ and 1 to 40 lower-case letters, digits or underscores)` });
+      continue;
+    }
+    out.push({ path, message: `unknown LCARdS font "${name}"${suggest(name, known)}; your own fonts are lcards_user_<name> keys from LCARdS Config > Fonts` });
+  }
   return out;
 }
 
@@ -823,7 +857,7 @@ function distance(a, b) {
 
 // ── The validator ──────────────────────────────────────────────────────────────
 /**
- * @typedef {{ path: string, tag: string, severity: 'error'|'warning', code: string, message: string }} Issue
+ * @typedef {{ path: string, tag: string, severity: 'error'|'warning'|'info', code: string, message: string }} Issue
  *   code: schema | unknown-key | msd-canvas | legacy-format | registry | reference | missing-param | cut-value | legacy-action
  */
 
@@ -928,7 +962,7 @@ export function createConfigValidator({ entries, registries = null }) {
       }
     }
     if (registries) {
-      for (const r of registryIssues(node, tag, registries)) add('warning', 'registry', r.path, r.message);
+      for (const r of registryIssues(node, tag, registries)) add(r.severity ?? 'warning', 'registry', r.path, r.message);
     }
     if (tag === 'lcards-astrometrics-card') {
       for (const r of astrometricsIssues(node)) add(r.severity, 'reference', r.path, r.message);

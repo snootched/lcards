@@ -42,7 +42,7 @@ const pointOnPage = (page, id) => page.evaluate((pid) => {
 /** Pixels on the scene canvas that are not fully transparent */
 const litPixels = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let lit = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
     return lit;
@@ -51,7 +51,7 @@ const litPixels = (page) => page.evaluate(() => {
 /** Sum of the canvas's red channel (changes when the palette changes) */
 const redSum = (page) => page.evaluate(() => {
     const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
     let r = 0;
     for (let i = 0; i < data.length; i += 4) r += data[i];
     return r;
@@ -193,13 +193,19 @@ test('alert mode recolours the scene (WebGL colours re-resolved), and green rest
     await expectNoErrors(page);
 });
 
-test('a lost context shows the card message; disconnect gives the context back', async ({ page }) => {
+// K4 (tablet lab K3 bug 2): a loss used to leave the message until a reload
+test('a lost context shows the card message, then the scene comes back; disconnect gives the context back', async ({ page }) => {
     await mountCase(page, 'astro-actions', { width: '800' });
     await sceneReady(page);
     expect(await webglStats(page)).toMatchObject({ users: 1, context: true });
     await page.evaluate(() => window.lcards.debug.webgl.loseContext());
     await expect(page.locator('lcards-astrometrics-card .astro-failure')).toContainText('3D VIEW UNAVAILABLE');
     await expect(page.locator('lcards-astrometrics-card .astro-failure')).toContainText('graphics context was lost');
+    // webgl-support retries after 1 s; the card rebuilds its scene
+    await expect(page.locator('lcards-astrometrics-card .astro-failure')).toHaveCount(0, { timeout: 8000 });
+    await sceneReady(page);
+    await expect.poll(() => litPixels(page), { timeout: 8000 }).toBeGreaterThan(500);
+    expect(await webglStats(page)).toMatchObject({ users: 1, context: true });
 
     await mountCase(page, 'astro-actions', { width: '800' });
     await sceneReady(page);
@@ -207,7 +213,7 @@ test('a lost context shows the card message; disconnect gives the context back',
     await expect.poll(() => webglStats(page)).toMatchObject({ users: 0, context: false });
 });
 
-test('card picker: a static drawing, no canvas and no WebGL', async ({ page }) => {
+test('card picker: a picture, no canvas and no WebGL', async ({ page }) => {
     await mountCase(page, 'astro-actions', { width: '800' });
     await sceneReady(page);
     await page.evaluate(async () => {
@@ -222,7 +228,8 @@ test('card picker: a static drawing, no canvas and no WebGL', async ({ page }) =
         await new Promise((r) => setTimeout(r, 300));
     });
     const picked = page.locator('hui-card-picker lcards-astrometrics-card');
-    await expect(picked.locator('svg.astro-preview')).toBeVisible();
+    await expect(picked.locator('img.lcards-picker-picture')).toBeVisible();
+    await expect.poll(() => picked.locator('img.lcards-picker-picture').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
     expect(await picked.locator('canvas').count()).toBe(0);
     // only the first card holds the context
     expect(await webglStats(page)).toMatchObject({ users: 1 });
@@ -715,7 +722,7 @@ test('nebula render: volume: the gas draws from outside and from inside', async 
     /** Bright blue pixels (the gas; the grid and the planet are orange) */
     const gas = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 40 && data[i + 2] > data[i] + 15) n++;
         return n / (data.length / 4);
@@ -734,7 +741,7 @@ test('nebula render: volume: a solid in front of the gas hides it (the solid dep
     const probe = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const mid = [0, 0, 0];
         let n = 0;
         for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
@@ -768,7 +775,7 @@ test('NB1 nebula shapes: each shape and the dusty band draw their gas (no shader
     const lit = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const share = (/** @type {number} */ x0, /** @type {number} */ x1, /** @type {number} */ y0, /** @type {number} */ y1) => {
             let n = 0, all = 0;
             for (let y = Math.round(y0 * height); y < y1 * height; y++) for (let x = Math.round(x0 * width); x < x1 * width; x++) {
@@ -792,7 +799,7 @@ test('NB2c Badlands: both presets draw their layers and columns (no shader error
     const lit = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const share = (/** @type {number} */ x0, /** @type {number} */ x1) => {
             let n = 0, all = 0;
             for (let y = Math.round(0.2 * height); y < 0.8 * height; y++) for (let x = Math.round(x0 * width); x < x1 * width; x++) {
@@ -822,7 +829,7 @@ test('NB3 Nexus: the wake trails up from the ribbon, discharges crawl off it, th
     const lit = (/** @type {number} */ y0, /** @type {number} */ y1) => page.evaluate(([a, b]) => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let n = 0, all = 0;
         for (let y = Math.round(a * height); y < b * height; y++) for (let x = Math.round(0.2 * width); x < 0.8 * width; x++) {
             const i = (y * width + x) * 4;
@@ -854,13 +861,12 @@ test('NB2c lightning: strikes flash and light the gas round them', async ({ page
     const seen = await page.evaluate(() => new Promise((resolve) => {
         const card = /** @type {any} */ (document.querySelector('#mount > *'));
         const canvas = card.renderRoot.querySelector('.astro-scene canvas');
-        const ctx = canvas.getContext('2d');
         const on = /** @type {number[]} */ ([]);
         const off = /** @type {number[]} */ ([]);
         const end = performance.now() + 3000;
         const frame = () => {
             const bolt = card._scene.debug().world.list.find((/** @type {any} */ b) => b.id === 'bolts');
-            const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const { data } = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
             let sum = 0;
             for (let i = 0; i < data.length; i += 16) sum += data[i] + data[i + 1] + data[i + 2];
             const mean = sum / (data.length / 16);
@@ -885,7 +891,7 @@ test('NB1 nebula dust: a dark lane hides the gas behind it', async ({ page }) =>
     const mid = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let sum = 0, n = 0;
         for (let y = Math.round(height * 0.48); y < height * 0.52; y++) for (let x = Math.round(width * 0.35); x < width * 0.65; x++) {
             const i = (y * width + x) * 4;
@@ -924,6 +930,54 @@ test('E8 planets: built-in maps load, fill_effect planet types and the Saturn ri
     expect(info.bands).toBe(3);
     expect(failed).toEqual([]);
     expect(await litPixels(page)).toBeGreaterThan(20_000);
+    await expectNoErrors(page);
+});
+
+/**
+ * The share (0-1) of bright pixels (any channel above 60) inside the middle
+ * 80% of an object's disc on the canvas: the object's centre and a point one
+ * radius to its right, projected.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} id
+ * @param {number} radius - in scene units
+ */
+const discLit = (page, id, radius) => page.evaluate(([oid, r]) => {
+    const card = /** @type {any} */ (document.querySelector('#mount > *'));
+    const s = card._scene.debug();
+    const canvas = card.renderRoot.querySelector('.astro-scene canvas');
+    const V = s.rig.camera.position.constructor;
+    const c = s.world.objects.get(oid).node.getWorldPosition(new V());
+    const toPx = (v) => [(v.x + 1) / 2 * canvas.width, (1 - v.y) / 2 * canvas.height];
+    const [cx, cy] = toPx(c.clone().project(s.rig.camera));
+    const [ex] = toPx(c.clone().add(new V(r, 0, 0)).project(s.rig.camera));
+    const rp = Math.abs(ex - cx) * 0.8;
+    const d = window.__canvas2d(canvas).getImageData(Math.round(cx - rp), Math.round(cy - rp), Math.round(2 * rp), Math.round(2 * rp));
+    let lit = 0, all = 0;
+    for (let y = 0; y < d.height; y++) for (let x = 0; x < d.width; x++) {
+        if ((x - d.width / 2) ** 2 + (y - d.height / 2) ** 2 > rp * rp) continue;
+        const i = (y * d.width + x) * 4;
+        all++;
+        if (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) > 60) lit++;
+    }
+    return all ? lit / all : 0;
+}, [id, radius]);
+
+test('mapped planets in the diagram look are wire globes, also with their grid hidden over the map; mixed shows the map', async ({ page }) => {
+    await mountCase(page, 'astro-planet-diagram', { width: '800' });
+    await sceneReady(page);
+    // line_width: 0 hides the grid over the map, so the diagram look draws its own wire globe
+    const parts = await page.evaluate(() => {
+        const w = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world;
+        return ['mars', 'moon'].map((id) => w.objects.get(id).lookParts.diagramOnly.length);
+    });
+    expect(parts).toEqual([2, 1]);
+    // both read as globes: lines over the dark body, not a dark ball (black on black)
+    await expect.poll(async () => [await discLit(page, 'mars', 10), await discLit(page, 'moon', 10)].map((v) => v > 0.03), { timeout: 5000 })
+        .toEqual([true, true]);
+    expect(await discLit(page, 'mars', 10)).toBeLessThan(0.6);
+    // mixed: the map shows (most of the disc is lit), with no wire globe over Mars
+    await page.evaluate(() => window.__reconfigure({ ...(/** @type {any} */ (document.querySelector('#mount > *')).config), look: 'mixed' }));
+    await expect.poll(() => discLit(page, 'mars', 10), { timeout: 10_000 }).toBeGreaterThan(0.6);
     await expectNoErrors(page);
 });
 
@@ -983,7 +1037,7 @@ test('E8 cube: the Borg cube draws green machinery and hides the label behind it
     expect(cube).toEqual({ type: 'cube', occluder: 'depth', material: 'lcards-borg-cube' });
     const green = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i + 1] > 40 && data[i + 1] > data[i] + 8) n++;
         return n;
@@ -1723,7 +1777,7 @@ test('NB2b colours from entities: a state map (state, active / inactive, above:N
     // orange pixels on the canvas: the deck's lines, drawn in the colour
     const orange = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let n = 0;
         for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i + 1] > 90 && data[i + 1] < 190 && data[i + 2] < 90) n++;
         return n;
@@ -1823,7 +1877,7 @@ test('AC1 asteroid: one rock, the half toward its light bright, the far half dar
     const halves = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let left = 0, right = 0;
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
@@ -1872,7 +1926,7 @@ test('AC1 comet: the tails light the side away from the star; tail_length eases 
     const halves = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         let left = 0, right = 0;
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
@@ -2000,7 +2054,7 @@ test('look parts: a mapped sphere is lines over a plain body in the diagram look
     /** pixels that read as the map (red-brown) and as the lines (green) */
     const parts = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
         let map = 0, lines = 0;
         for (let i = 0; i < data.length; i += 4) {
             const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
@@ -2171,7 +2225,7 @@ test('depth dust fills the view round the camera wherever it is, and looks the s
     const outer = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width: w, height: h } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, w, h).data;
         let lit = 0;
         let hash = 0;
         for (let y = 0; y < h; y++) {
@@ -2289,7 +2343,7 @@ test('W1 wormhole pieces: the swirl turns, tube lines are shaded, a path at a po
     const lit = await page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(Math.floor(width * 0.3), Math.floor(height * 0.3), Math.floor(width * 0.4), Math.floor(height * 0.4)).data;
+        const data = window.__canvas2d(canvas).getImageData(Math.floor(width * 0.3), Math.floor(height * 0.3), Math.floor(width * 0.4), Math.floor(height * 0.4)).data;
         let sum = 0;
         for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
         return sum / (data.length / 4);
@@ -2306,7 +2360,7 @@ test('CE1 crystalline: the spine lights the middle column, branches reach both s
     const bands = () => page.evaluate(() => {
         const canvas = /** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelector('.astro-scene canvas');
         const { width, height } = canvas;
-        const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const data = window.__canvas2d(canvas).getImageData(0, 0, width, height).data;
         const out = [0, 0, 0, 0, 0];
         for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;

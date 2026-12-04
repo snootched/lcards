@@ -300,15 +300,25 @@ export class ColorUtils {
       return defaultValue;
     }
 
-    // Replace every var() occurrence in-place.
-    // The regex handles one level of syntactic nesting — var(--a, var(--b, #x)).
+    // Replace every top-level var() occurrence in place, matched by balanced
+    // parentheses so fallbacks nest to any depth (var(--a, var(--b, var(--c)))).
     // Deep chains (--a: var(--b); --b: #x) are followed by _resolveSingleVar's
     // recursive call into this method when the obtained property value is itself
     // a var() reference.
-    const resolved = value.replace(
-      /var\((?:[^)(]|\([^)]*\))*\)/g,
-      (varExpr) => this._resolveSingleVar(varExpr, defaultValue, element, _depth)
-    );
+    let resolved = '';
+    let i = 0;
+    for (;;) {
+      const start = value.indexOf('var(', i);
+      if (start < 0) { resolved += value.slice(i); break; }
+      let depth = 0, end = -1;
+      for (let j = start + 3; j < value.length; j++) {
+        if (value[j] === '(') depth++;
+        else if (value[j] === ')' && --depth === 0) { end = j; break; }
+      }
+      if (end < 0) { resolved += value.slice(i); break; } // unbalanced: leave the rest as written
+      resolved += value.slice(i, start) + this._resolveSingleVar(value.slice(start, end + 1), defaultValue, element, _depth);
+      i = end + 1;
+    }
 
     lcardsLog.trace(`[ColorUtils] resolveCssVariable: ${value} → ${resolved}`);
     return resolved;

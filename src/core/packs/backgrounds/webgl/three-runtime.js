@@ -16,7 +16,7 @@
 import { WebGLRenderer } from 'three';
 import 'animejs/adapters/three';
 import { lcardsLog } from '../../../../utils/lcards-logging.js';
-import { markWebGLBroken } from './webgl-support.js';
+import { markWebGLLost } from './webgl-support.js';
 
 /** @type {WebGLRenderer | null} */
 let renderer = null;
@@ -29,20 +29,27 @@ let created = 0;
  * How a render reaches the card: 'bitmap' renders on an OffscreenCanvas and
  * hands over an ImageBitmap (transferToImageBitmap, stays on the GPU where
  * the browser can); 'blit' copies straight from a DOM canvas. Default bitmap
- * where OffscreenCanvas exists. Switchable for the C2 benchmark.
+ * where OffscreenCanvas exists. Switchable for the C2 benchmark and from the
+ * console (debug.webgl.setMode, read once at load).
  * @type {'bitmap' | 'blit'}
  */
 let mode = typeof OffscreenCanvas !== 'undefined' ? 'bitmap' : 'blit';
+// window.lcards.debug.webgl.setMode(): an A/B switch kept across reloads
+try {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('lcards.webglMode') : null;
+  if (stored === 'blit' || (stored === 'bitmap' && typeof OffscreenCanvas !== 'undefined')) mode = stored;
+} catch { /* storage blocked */ }
 
 /**
  * The browser took the context away (too many contexts, GPU reset): every
- * scene falls back to Canvas2D, and so do later ones.
+ * scene falls back to Canvas2D until a new context works again
+ * (webgl-support.js retries, then fires lcards:webgl-restored).
  * @param {Event} ev
  */
 function onContextLost(ev) {
   ev.preventDefault();
-  lcardsLog.warn('[ThreeRuntime] WebGL context lost: background scenes fall back to Canvas2D');
-  markWebGLBroken();
+  lcardsLog.warn('[ThreeRuntime] WebGL context lost: background scenes fall back to Canvas2D until it can be restored');
+  markWebGLLost();
   const lost = [...users];
   users.clear();
   disposeRenderer();
@@ -121,6 +128,51 @@ export function render(scene, camera, w, h, draw) {
     return { source: bitmap, sy: height - h, done: () => bitmap.close() };
   }
   return { source: renderer.domElement, sy: height - h };
+}
+
+/**
+ * Whether cards can show renders without a 2D copy: in bitmap mode a card's
+ * frame is cropped from the shared canvas on the GPU (createImageBitmap) and
+ * handed to a `bitmaprenderer` canvas. The 2D copy (drawImage into the card's
+ * 2D canvas) fell to 20 fps on a Kiosk Satellite tablet once a view was made
+ * again after an overlay page: 2D canvases made then lose the fast path, while
+ * the crop and hand-off kept 85 fps (tablet lab K3 bug 4, 2026-11-29).
+ * @returns {boolean}
+ */
+export function directSupported() {
+  return mode === 'bitmap' && typeof createImageBitmap === 'function' && typeof ImageBitmapRenderingContext !== 'undefined';
+}
+
+/** Per target: the newest frame started and the newest shown */
+/** @type {WeakMap<ImageBitmapRenderingContext, { started: number, shown: number }>} */
+const presented = new WeakMap();
+
+/**
+ * Show a render() result on a `bitmaprenderer` canvas of size `w x h`. The
+ * crop resolves a task later; a frame that resolves after a newer one was
+ * shown is dropped. Calls `out.done` once the shared bitmap is no longer needed.
+ * @param {ImageBitmapRenderingContext} target
+ * @param {{ source: CanvasImageSource, sy: number, done?: () => void }} out
+ * @param {number} w
+ * @param {number} h
+ */
+export function present(target, out, w, h) {
+  const state = presented.get(target) ?? { started: 0, shown: 0 };
+  presented.set(target, state);
+  const seq = ++state.started;
+  const source = /** @type {ImageBitmap} */ (out.source);
+  // The whole shared canvas is this frame: hand it over as it is
+  if (out.sy === 0 && source.width === w && source.height === h) {
+    state.shown = seq;
+    target.transferFromImageBitmap(source);
+    return;
+  }
+  createImageBitmap(source, 0, out.sy, w, h).then((frame) => {
+    out.done?.();
+    if (seq < state.shown) { frame.close(); return; }
+    state.shown = seq;
+    target.transferFromImageBitmap(frame);
+  }, () => out.done?.());
 }
 
 /**

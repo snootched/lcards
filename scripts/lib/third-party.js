@@ -262,6 +262,39 @@ export function handNotices(generated, { root = ROOT } = {}) {
 }
 
 /**
+ * The fonts section: every font LCARdS ships, with its author, licence and the
+ * licence text or the notice from the font file (src/assets/fonts/fonts.json and
+ * LICENSES/), then the bring-your-own keys and what shows until the user adds a copy.
+ * @param {{ root?: string }} [options]
+ * @returns {string}
+ */
+export function fontNotices({ root = ROOT } = {}) {
+  const dir = join(root, 'src/assets/fonts');
+  const file = join(dir, 'fonts.json');
+  if (!existsSync(file)) return '';
+  const fonts = Object.entries(JSON.parse(readFileSync(file, 'utf8')).fonts);
+  const shipped = fonts.filter(([, f]) => f.status === 'shipped');
+  const byof = fonts.filter(([, f]) => f.status === 'byof');
+  const lines = [
+    'Fonts',
+    '',
+    'LCARdS includes only fonts whose licence it can confirm from the original author. Each is',
+    'listed with its files, author and licence; the licence texts and the notices copied from',
+    'the font files follow, and ship in fonts/LICENSES/.',
+    '',
+    ...shipped.map(([key, f]) => `  ${f.displayName} (${key}): ${f.files.join(', ')}; ${f.author || 'author not named in the file'}${f.credit ? `, ${f.credit.toLowerCase()}` : ''}; ${f.licence} (${f.licence_file})`),
+    '',
+    'Bring your own fonts (not included; their names still work and show the fallback until',
+    'a copy is put in /config/www/lcards/fonts/):',
+    '',
+    ...byof.map(([key, f]) => `  ${f.displayName} (${key}): ${f.fallback}`),
+  ];
+  const texts = [...new Set(shipped.flatMap(([, f]) => [f.licence_file, f.readme_file].filter(Boolean)))].sort();
+  for (const t of texts) lines.push('', '-'.repeat(78), `fonts/${t}`, '', readFileSync(join(dir, t), 'utf8').trim());
+  return lines.join('\n');
+}
+
+/**
  * The full THIRD_PARTY_NOTICES.txt text.
  * @param {Iterable<string>} bundled - package names found in the build
  * @param {{ title?: string, generator?: string, hand?: boolean, root?: string }} [options]
@@ -289,6 +322,7 @@ export function noticesText(bundled, { title, generator = 'scripts/generate-thir
   const sections = [
     ...names.map(n => packageNotice(n, { root, rows })),
     ...(hand ? handNotices(names, { root }) : []),
+    ...(hand ? [fontNotices({ root })].filter(Boolean) : []),
   ];
   return `${head}\n\n${sections.map(s => `${rule}\n${s}\n`).join('\n')}`;
 }

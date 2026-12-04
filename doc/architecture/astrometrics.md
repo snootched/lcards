@@ -79,7 +79,7 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 
 | Module | Role | Key exports / symbols |
 |---|---|---|
-| `src/cards/lcards-astrometrics-card.js` | The card. Owns the scene's lifetime, passes config and hass, resolves label templates and state colours, follows entities (positions, settings, look, warp, tour), runs actions, registers points and objects as rule targets, renders the camera buttons, time slider, pick banner and failure message | `LCARdSAstrometricsCard`, `ensureAstrometricsSchema`, `SCENE_KEYS`, `FAILURES` |
+| `src/cards/lcards-astrometrics-card.js` | The card. Owns the scene's lifetime, passes config and hass, resolves label templates and state colours, follows entities (positions, settings, look, warp, tour), runs actions, registers points and objects as rule targets, renders the camera buttons, time slider, pick banner and failure message | `LCARdSAstrometricsCard`, `ensureAstrometricsSchema` (internal: `SCENE_KEYS`, `FAILURES`) |
 | `src/cards/astrometrics-registry.js` | The page's connected astrometrics cards by `id`; installed as `window.lcards.cards.astrometrics` | `astrometricsRegistry`, `registerAstrometricsCard`, `unregisterAstrometricsCard` |
 | `src/cards/astrometrics-buttons.js` | Pure layout of `camera.buttons` and the time slider | `cameraButtonLayout`, `dpadPaths`, `padTokenStyle`, `timeMode`, `TIME_STOPS`, `BUTTONS_IDLE_MS` |
 | `src/core/astrometrics/warp-drive.js` | `warp` / `warp_factor`: a `warp-starfield` background layer behind the scene; drives the scene's `setCruise` | `WarpDrive`, `warpOn`, `warpSpeed`, `ENGAGE_MS` |
@@ -94,7 +94,7 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 | `scene-runtime.js` | The scene API: DOM wrapper and canvas, shared-context acquire and release, build and rebuild, the frame loop, input (pointer, wheel, keys), picking, fly-to, follow, frames, live values, colour fades, looks, rule patches, Studio edit tools | `createAstroScene`, `CAMERA_COMMANDS`, `MODEL_MIN_PX`; typedefs `AstroSceneApi`, `AstroSceneOptions`, `AstroEditHooks`, `AstroTapHit` |
 | `scene-builder.js` | Builds a scene from config without a renderer (so node tests build it headless): systems and frames, objects in two passes, placements, label items, backdrop, per-frame `layout()` | `buildScene`, `makeLabelItem`, `disposeBuilt`, `BACKDROP_STARS`, `BACKDROP_DUST`; typedef `AstroScene` |
 | `objects/common.js` | The builder contract and shared helpers | `built`, `stepObjects`, `num`, `pair`, `sub`, `isOn`, `applyRotation`, `bodyTurn`, `disposeNode`, `gridLook`, `fillFor`, `DEFAULT_COLORS`; typedefs `BuildContext`, `BuiltObject` |
-| `placements.js` | Named points and their placement forms (`xyz`, `polar`, `latlon`, `altaz`, `sky`, `body`, `at`, `cell`, `part`) | `Placements`, `BINDABLE_FORMS`, `bearingXZ`, `latlonToLocal`, `altazToLocal`, `parseCell` |
+| `placements.js` | Named points and their placement forms (`xyz`, `polar`, `latlon`, `altaz`, `sky`, `body`, `satellite`, `at`, `cell`, `part`) | `Placements`, `BINDABLE_FORMS`, `bearingXZ`, `latlonToLocal`, `altazToLocal`, `parseCell` |
 | `frames.js` | Frames for systems at true scale (one frame per `type: system`) | `Frames`, `ROOT`, `ENTER`, `LEAVE` |
 | `camera-rig.js` | The camera as seven keys plus a projection; drag, wheel, pinch, limits, fly-to tween | `CameraRig`, `viewToKeys`, `parseLimits`, `clampKeys`, `logFlyKeys`, `lerpKeys`, `isLogFly`, `cameraPose`, `screenRay`, `rayPlane`, `DEFAULT_KEYS` |
 | `wheel-input.js` | Tells a mouse wheel, a touchpad swipe and a pinch apart (`camera.wheel`) | `classifyWheel`, `wheelAction`, `wheelZoomFactor` |
@@ -133,6 +133,7 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 | `crystalline.js` | `crystalline` |
 | `lightning.js` | `lightning` (strike or column; lights volume nebulae) |
 | `stars.js` | `backdrop.stars`, `backdrop.dust` |
+| `../satellites.js` | `satellites`: no builder of its own; `expandSatelliteGroups()` (called from `scene-builder.js`) turns a group into satellite points and orbit rings, from the orbital elements in `satellite-data.json` (`npm run sync:satellites`) |
 | `diagram.js` | Diagram forms (LCARS wireframes for the diagram look): `addDiagram`, `bodyGroup`, `redrawDiagram` |
 | `../effects/nebula.js`, `nebula-volume.js`, `cube.js`, `fills.js` | `nebula` (puffs, or `render: volume`), `cube`, `fill.effect` (effects chunk) |
 | `../model/index.js`, `hologram-material.js` | `model` (model chunk) |
@@ -169,7 +170,7 @@ sequenceDiagram
         RT->>RT: frame(now): clock, live values, fades, looks, motion, camera, layout
         RT->>GL: render(scene, camera, W, H, drawPasses)
         GL-->>RT: bitmap
-        RT->>RT: drawImage into the card canvas, update labels and cards
+        RT->>RT: hand the frame to the card canvas (present), update labels and cards
     end
     HA->>Card: hass
     Card->>RT: setHass, updatePoints, setLive, setClock, patch, setLabelValues
@@ -244,7 +245,7 @@ flowchart TD
     J --> K["followFrame(): change frame if needed<br/>world.layout(): placements, objects on points, facing, light<br/>stepFollow(), rig.apply()"]
     K --> L["magnifyModels(), warp streaks, line dashes,<br/>lod(), fader.begin()"]
     L --> M["sharedRender(): prerender hooks, drawPasses() per depth slice"]
-    M --> N["drawImage into the card canvas"]
+    M --> N["present: crop and hand to the card canvas"]
     N --> O["captureDepth(), updateLabels(), outline editor"]
     O --> Q{"moving, flying, fading or labels fading?"}
     Q -- yes --> A
@@ -446,14 +447,14 @@ User options: [Live Data](../cards/astrometrics/data.md).
 
 ## Rendering details
 
-- **One shared WebGL context.** Browsers keep about 16 live contexts per page, so every astrometrics card and every three.js background renders through one offscreen renderer in `three-runtime.js` (`acquire`, `release`, `render`). `render()` grows the shared canvas as needed, draws into its bottom-left `w x h`, and returns an `ImageBitmap` (`transferToImageBitmap`, the default where `OffscreenCanvas` exists) or the canvas itself (`blit` mode); the runtime copies it into the card's own 2D canvas. A context loss marks WebGL broken for the page and fails every user (`onContextLost`). `window.lcards.debug.webgl.stats()` reports users, contexts created and the canvas size.
+- **One shared WebGL context.** Browsers keep about 16 live contexts per page, so every astrometrics card and every three.js background renders through one offscreen renderer in `three-runtime.js` (`acquire`, `release`, `render`). `render()` grows the shared canvas as needed, draws into its bottom-left `w x h`, and returns an `ImageBitmap` (`transferToImageBitmap`, the default where `OffscreenCanvas` exists) or the canvas itself (`blit` mode); in bitmap mode the card's canvas is a `bitmaprenderer` one and `present()` crops the card's frame on the GPU and hands it over (no 2D copy: 2D canvases made after a Kiosk Satellite overlay page copy GPU frames slowly, tablet lab K3 bug 4); in `blit` mode the runtime copies it into the card's own 2D canvas. A context loss fails every user (`onContextLost`) and starts the retry in `webgl-support.js` (1, 3, 10 s); when a new context works, `lcards:webgl-restored` fires and the card rebuilds its scene (`_onSceneFail()`, `_awaitWebGLRestore()`). `window.lcards.debug.webgl.stats()` reports users, contexts created and the canvas size.
 - **On demand.** See [The frame loop](#the-frame-loop): an idle scene draws nothing, and `tests/browser/astrometrics.spec.js` checks that a static scene stops drawing. The device pixel ratio is capped at 2. `resize()` uses the layout size (`clientWidth`), not the bounding box, so a dialog opening from a CSS scale (the Studio's) does not leave a small, stretched canvas.
 - **Depth slices.** A true-scale view (a station a few km away, a planet 40,000 km behind, the Sun 150 million km further) exceeds one depth buffer. `depthSlices()` splits the view into slices of at most `SLICE_RATIO` (2e4) near to far from each object's distance range; `drawPasses()` draws them far to near, clearing depth between. The star shell draws first in its own pass once objects reach past it (`starsBehind`).
 - **Precision.** Fat lines keep 64-bit positions and draw relative to an anchor near the camera (`lines.js`), and frames keep a system's contents in its own units, so a route ending at Sol in a galaxy in light years does not jump when seen from inside the Sol system.
 - **Volume nebula.** `nebula` with `render: volume` (`effects/nebula-volume.js`) marches the gas at half resolution in its `prerender` hook: a back-face mesh of the region into a target the size of the solid depth image, front to back, stopping at the nearest solid (`effects/solid-depth.js`: one half-resolution depth capture per frame of everything that writes depth, shared by every volume). The noise comes from a 64^3 tileable texture made once per page (`noise3-texture.js`: two reads per sample instead of hashing). The region's own mesh then lays the image over the frame. Lightning inside the region lights the gas (`setLights`, up to `MAX_LIGHTS`).
 - **Level of detail.** `lod()` runs before each render: belt rocks become dots, a crystalline entity under about 10 px becomes one dot and draws fewer fork levels below 400 px, and similar.
 - **Reduced motion.** `prefersReducedMotion()` / `onReducedMotionChange()` (`src/utils/reduced-motion.js`): spin, `tick`, auto-rotate and the motion clock hold; fly-tos jump; colour fades and look changes land at once; warp and warp streaks do nothing; a fast scene clock steps once a second.
-- **Failures.** `FAILURES` in the card maps `no webgl`, `context lost`, `render failed` and `load failed` to a message over the scene; the runtime has its own fallback message when no `onFail` is given.
+- **Failures.** `FAILURES` in the card maps `no webgl`, `context lost`, `render failed` and `load failed` to a message over the scene (`no webgl` while a loss is being waited out counts as `context lost`, which clears itself on restore); the runtime has its own fallback message when no `onFail` is given.
 - **Headless and GPU in tests.** Headless Chromium has WebGL2 through SwiftShader, which is what `npm run test:browser` uses: correct but slow, so long astrometrics cases have generous waits. The docs-site Playwright config and `scripts/astro-pictures.mjs` pass four GPU flags (`--ignore-gpu-blocklist`, `--enable-gpu`, `--use-angle=vulkan`, `--enable-features=Vulkan`) locally to use the real GPU; CI has no GPU, so docs tests on astrometrics pages are tagged `@gpu` (`gpuTag()` in `tests/docs-site/support.js`) and skipped there (`grepInvert` in `playwright.docs.config.js`).
 
 ---
@@ -571,10 +572,10 @@ User docs: [Getting Started: The Studio](../cards/astrometrics/start.md#the-stud
 
 | Layer | Files | Covers |
 |---|---|---|
-| Node (`npm test`) | `tests/core/astro-*.test.js` (about 38 suites), `tests/core/validation-astrometrics.test.js` | Headless scene builds under jsdom (`tests/helpers/jsdom-env.js`, `buildScene` without a renderer), each object type, placements, frames and systems, units, camera maths, fly-to keys, bindings, clock, ephemeris (against JPL Horizons), sky (against PyEphem), labels and label text, recolor (every type in `TYPE_SAMPLES` and `SHAPE_SAMPLES` must crossfade), diagram forms, models (sizes, parts), starters, the warp and tribute timelines, schema validation |
+| Node (`npm test`) | `tests/core/astro-*.test.js` (one file per area), `tests/core/validation-astrometrics.test.js` | Headless scene builds under jsdom (`tests/helpers/jsdom-env.js`, `buildScene` without a renderer), each object type, placements, frames and systems, units, camera maths, fly-to keys, bindings, clock, ephemeris (against JPL Horizons), sky (against PyEphem), labels and label text, recolor (every type in `TYPE_SAMPLES` and `SHAPE_SAMPLES` must crossfade), diagram forms, models (sizes, parts), starters, the warp and tribute timelines, schema validation |
 | Node, editor | `tests/editor/astro-*.test.js` | Studio fields from the schema, `TYPE_GUIDE` against the objects page table, camera views, clock fields, history, preview tools, systems scopes, starter, type and shape pictures (every type needs a `TYPE_SAMPLES` entry and a `TYPE_GROUPS` slot) |
-| Node, docs | `tests/docs/astrometrics-config.test.js`, `tests/core/astro-schema-docs-audit.test.js` | Doc examples and schema against the config checker |
-| Browser (`npm run test:browser`) | `tests/browser/astrometrics.spec.js`, `astro-studio.spec.js`, `astro-model.spec.js`, `astro-cards.spec.js`, `astro-deform.spec.js`, fixtures `tests/browser/fixtures/astro-*.yaml` | The lazy runtime loads; scenes draw on the shared context with labels; an idle scene stops drawing; taps, holds and drags; fly-to and follow; bindings (`window.__setState`); reconfigure; alert recolour; context loss; disconnect releases the context; picker preview; Studio flows; built-in models; point cards |
+| Node, docs | `tests/docs/astrometrics-config.test.js`, `tests/core/astro-schema-docs-audit.test.js`, `tests/docs/astro-starters-doc.test.js`, `tests/docs/astro-starter-tiles.test.js` | Doc examples and schema against the config checker |
+| Browser (`npm run test:browser`) | `tests/browser/astrometrics.spec.js` and `tests/browser/astro-*.spec.js` (studio, model, cards, deform, satellites, beam on ring, state settings, well morph, whirlpool, wormhole light), fixtures `tests/browser/fixtures/astro-*.yaml` | The lazy runtime loads; scenes draw on the shared context with labels; an idle scene stops drawing; taps, holds and drags; fly-to and follow; bindings (`window.__setState`); reconfigure; alert recolour; context loss and restore; disconnect releases the context; picker preview; Studio flows; built-in models; point cards |
 | Visual (`npm run test:visual`, local) | `tests/browser/visual.spec.js` (`astro-galaxy`, `astro-sector`, `astro-labels`, `astro-nebula-volume`, `astro-nebula-shapes`, `astro-badlands`, `astro-nexus`, `astro-crystalline`) | Screenshot baselines |
 | Real Home Assistant (`npm run test:ha`) | `tests/ha/ha.spec.js` | `lcards.fly_to` flies the card on the `lcards-test` dashboard |
 | Docs site (`npm run test:docs`) | `tests/docs-site/live-cards.spec.js`, `demo-board.spec.js` | Live astrometrics examples mount; tagged `@gpu`, skipped on CI |

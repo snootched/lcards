@@ -34,6 +34,14 @@ RouterCore has **zero DOM dependencies**: it's pure geometry and graph search, w
 - **Crossing penalty** (`_buildCrossingCostGrid`): penalizes moving *orthogonally* through another line's registered segment, always non-negative (no admissibility concerns). **Bundle-mates are exempt** (lines sharing a trunk, and the occupants of a corridor being joined) because reaching an outer lane legitimately crosses inner lanes, and penalizing that made A* sneak around segment endpoints instead.
 - Cardinal `anchor_side`/`attach_side` guarantees are enforced *structurally* with fixed stub segments spliced around the search (`_applyCardinalStubs`), not as costs; see below for how long that stub is allowed to be.
 
+## Route Hints
+
+`route_hint` (first segment) and `route_hint_last` (last segment) take `xy` (horizontal first, vertical last) or `yx` (vertical first, horizontal last). They steer `smart` and `grid` routes as well as `manhattan`:
+
+- **In `_computeGrid`**, a move that disagrees with the hint pays `route_hint_penalty` (default `6`). The bigger effect is at the ends: the hint picks the elbow direction when the post-search reshape snaps the grid-quantized path back onto the exact anchor coordinate. With typical anchor spacing against `grid_resolution` the search often collapses to a single row or column, leaving the snap as the only real direction choice.
+- **Extend, don't insert.** When the snap needs a corner near an anchor and the grid's own leg already runs in the hinted direction, it extends that leg in place. Inserting a new point instead leaves the grid's original corner behind as a micro-detour (a few pixels the wrong way, then back) that reads as the line looping near the anchor.
+- **Derived from sides.** `buildRouteRequest` derives a missing hint from `anchor_side` / `attach_side` (`anchor_side` `left`/`right` -> `xy`, `top`/`bottom` -> `yx`; `attach_side` the other way round, `left`/`right` -> `yx` so the line arrives horizontally, `top`/`bottom` -> `xy`), even when the anchor is a plain `[x, y]` or a named point with no box to reposition against. Corner sides (`top-left` and so on) and `center` say nothing about one axis and fall through to the geometry default, `dx >= dy ? 'xy' : 'yx'`. Precedence: explicit hint, then side, then geometry.
+
 ## Corner-Radius-Driven Stub Length
 
 `_applyCardinalStubs` and `_computeManhattan`'s own fallback stub logic both splice a **fixed, unsearched** lead-out/lead-in segment onto the true endpoint before any A*/crossing-cost evaluation runs; the pathfinder only searches between the *stub* endpoints. That reserved length can never be routed around anything, including another line's already-registered crossing segment; corner geometry takes structural precedence over crossing avoidance, not a cost tradeoff a bias knob can influence.

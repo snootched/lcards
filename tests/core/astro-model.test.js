@@ -371,7 +371,8 @@ test('E8 starbases: every built-in model parses with the parts its pack entry li
   for (const [key, m] of Object.entries(LCARDS_IMAGES_PACK.model_assets)) {
     const g = await models.parseModel(bytes(m.url.replace('/lcards/models/', '../../src/assets/models/')));
     for (const name of m.parts) assert.ok(g.scene.getObjectByName(name), `${key}: part ${name}`);
-    if (!SIZES[key]) continue;
+    // A new built-in model needs its canon size here (2026-12-02: it was skipped silently)
+    assert.ok(SIZES[key], `${key}: add its canon size to SIZES`);
     g.scene.updateMatrixWorld(true);
     let r = 0;
     const v = new Vector3();

@@ -10,7 +10,7 @@ description: "Alert overlay band (display: band): a row of dashes in the alert c
 
 **`display: band` shows the alert as a band across the screen instead of a backdrop, so the dashboard stays readable and usable while the alert is on.** Pair it with an alert-aware theme so the rest of the screen changes colour too.
 
-- Clicks reach the cards under the band. Clicking the symbol (or Enter or Space on it) dismisses the band, following `dismiss_mode`.
+- Clicks reach the cards under the band. Clicking the symbol (or Enter or Space on it) dismisses the band, following `dismiss_mode` (with `none` the symbol closes nothing).
 - The symbol is the same alert button as the overlay's, so [`alert_button`](./symbol#alert-button) changes and a [content card](./symbol#content-cards) apply here too.
 - Backdrop [layers](./overlay#layers) are off in band mode unless you set them.
 

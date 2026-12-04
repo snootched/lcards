@@ -1,0 +1,10 @@
+# A button whose name uses a bring-your-own font key (not shipped since 2026.12.0):
+# the card loads it through the one font loader, with ?v=, and it draws as Antonio.
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+text:
+  name:
+    content: TRANSPORTER ROOM 3
+    show: true
+    font_family: lcards_microgramma

@@ -140,11 +140,12 @@ async function main(argv) {
   for (const i of issues) {
     const where = [i.file, i.path].join(': ');
     const tag = i.tag ? ` [${i.tag}]` : '';
-    console.log(`${i.severity === 'error' ? 'error  ' : 'warning'} ${where}${tag} ${i.message}`);
+    console.log(`${i.severity === 'error' ? 'error  ' : i.severity === 'warning' ? 'warning' : 'info   '} ${where}${tag} ${i.message}`);
   }
   if (!flags.has('--quiet') || issues.length) {
     const v = await version();
-    const summary = `${errors.length} error(s), ${warnings.length} warning(s) in ${inputs.length} file(s) (LCARdS ${v} schemas)`;
+    const notes = issues.length - errors.length - warnings.length;
+    const summary = `${errors.length} error(s), ${warnings.length} warning(s)${notes ? `, ${notes} note(s)` : ''} in ${inputs.length} file(s) (LCARdS ${v} schemas)`;
     console.log(issues.length ? `\n${summary}` : `OK: ${summary}`);
   }
   return failed ? 1 : 0;

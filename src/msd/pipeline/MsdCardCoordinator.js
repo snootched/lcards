@@ -491,8 +491,8 @@ export class MsdCardCoordinator extends BaseService {
       return;
     }
 
+    // (no entity count: counting enumerates hass.states, see utils/hass-states.js)
     lcardsLog.debug('[MsdCardCoordinator] 📥 ingestHass: Ingesting fresh HASS:', {
-      entityCount: Object.keys(hass.states).length,
       timestamp: new Date().toISOString()
     });
 

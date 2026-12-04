@@ -23,6 +23,7 @@ moved_anchors:
 - Click the pencil next to **Display Name** to rename this device; Enter saves.
 - A new device is named after its browser and system (`Chrome-Android`, `Safari-iPhone`) until you rename it.
 - A device can be named from its address: add `?lcards_device=<name>`, for example `http://homeassistant.local:8123/?lcards_device=Kitchen%20Tablet`. The name applies on every load with it, over a name set before. Handy for kiosk bookmarks.
+- Inside Kiosk Satellite, a **Use kiosk name** button appears when the kiosk's name differs from the LCARdS name. The [voice skin](./kiosk-satellite/voice-skin#colours) finds its dashboard's colours by that name.
 - `window.lcards.targeting.getMyIds()` in the browser console returns this device's id and your user id.
 
 | Detail | Description |

@@ -64,6 +64,7 @@ Paths are relative to `references/`. Suggest only what fits the user's entities 
 
 - **HA-LCARS themes.** The HA-LCARS theme sets the colours, fonts and sizes; LCARdS cards follow it through theme roles. `ha-lcars/themes.md`, `ha-lcars/variables.md`, `docs/configuration/ha-lcars-theme-profiles.md`.
 - **Theme Lab.** The user builds their own HA-LCARS palette in the LCARdS panel. `docs/configuration/ha-lcars-theme-lab.md`.
+- **Fonts.** LCARdS includes Antonio, Michroma, Trek Arrowcaps, Tellarite and alien scripts; the user adds their own font files (bring-your-own fonts, any other font as `lcards_user_<name>`, Tungsten for HA-LCARS) in LCARdS Config > Fonts, with no file copying or YAML. Every LCARdS font works in other cards and themes too. Font keys in `registries.json` (`fonts`). `docs/configuration/fonts.md`.
 - **Theme tokens.** `theme:colors.ui.primary` and friends, so a screen follows the theme and recolours in alert modes. `docs/core/themes/index.md`.
 
 ## Compute and combine data

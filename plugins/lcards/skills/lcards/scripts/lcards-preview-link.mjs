@@ -14,15 +14,24 @@ import { deflateRawSync } from 'node:zlib';
 
 const PREVIEW_URL = 'https://lcards.unimatrix01.ca/getting-started/preview.html';
 
+const USAGE = 'usage: node lcards-preview-link.mjs <file.yaml | -> [--html <out.html>]';
 const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(`${USAGE}\nPrints a link to the LCARdS "Preview Your YAML" page with the YAML inside it (- reads standard input).\n--html <out.html> also writes a page that opens the preview.`);
+  process.exit(0);
+}
 const h = args.indexOf('--html');
 const html = h >= 0 ? args.splice(h, 2)[1] : null;
 const file = args[0];
 if (!file || (h >= 0 && !html)) {
-  console.error('usage: node lcards-preview-link.mjs <file.yaml | -> [--html <out.html>]');
+  console.error(USAGE);
   process.exit(2);
 }
-const yaml = readFileSync(file === '-' ? 0 : file, 'utf8');
+let yaml;
+try { yaml = readFileSync(file === '-' ? 0 : file, 'utf8'); } catch (err) {
+  console.error(err?.code === 'ENOENT' ? `no file ${file}` : `can't read ${file}: ${err?.message}`);
+  process.exit(2);
+}
 const packed = deflateRawSync(Buffer.from(yaml, 'utf8'), { level: 9 }).toString('base64url');
 const url = `${PREVIEW_URL}#yaml=${packed}`;
 console.log(url);
