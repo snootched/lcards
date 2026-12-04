@@ -236,6 +236,14 @@ export function slimReleaseBody(body, { highlights, tag }) {
         out.push(...withoutDetails(before.lines,
             `- **More:** smaller changes that may affect a dashboard, mostly fixes, are in the [full release notes](${releaseLink(tag)}#before-you-update).`), '');
     }
+    // Any other section of its own (such as a stability round) stays where the page puts it,
+    // without its ::: details blocks. Improvements & Fixes stays on the page.
+    const isFixes = s => /^improvements/i.test(s.heading ?? '');
+    const extras = (from, to) => sections.slice(from, to)
+        .filter(s => s.heading && s !== before && s !== features && !isFixes(s))
+        .flatMap(s => [...withoutDetails(s.lines), '']);
+    const fIndex = features ? sections.indexOf(features) : sections.length;
+    out.push(...extras(1, fIndex));
     const missing = [...wanted];
     if (features) {
         const subs = splitSections(features.lines.slice(1), 3);
@@ -251,6 +259,7 @@ export function slimReleaseBody(body, { highlights, tag }) {
         }
         if (others.length) out.push('### Also new', '', ...others, '');
     }
+    out.push(...extras(fIndex + 1, sections.length));
     const fixes = issueFixes(sections.filter(s => s !== features && s !== before && s.heading));
     if (fixes.length) out.push('## Reported issues fixed', '', ...fixes, '');
     return { body: out.join('\n').replace(/\n{3,}/g, '\n\n'), missing };
@@ -541,7 +550,8 @@ export function checkReleases({ dir = RELEASES_DIR, publicDir = join(PUBLIC_DIR,
         mapProse(body, (t) => {
             const comp = /<([A-Z][A-Za-z]+)[\s/>]/.exec(t);
             if (comp) errors.push(`${where}: <${comp[1]}> components don't export to GitHub; link to the docs page instead`);
-            for (const m of t.matchAll(/(?:\]\(|\b(?:src|href|poster)=")(\/releases\/[^)"\s#]+\.\w+)/g)) referenced.add(m[1]);
+            // Pictures and clips only: a link to a release page (/releases/2026.12.0#...) is not a file.
+            for (const m of t.matchAll(/(?:\]\(|\b(?:src|href|poster)=")(\/releases\/[^)"\s#]+\.(?:webp|png|jpe?g|gif|svg|webm|mp4))(?=[)"\s#?]|$)/g)) referenced.add(m[1]);
             return t;
         }, (line, info) => {
             if (/\b(live|lab)\b/.test(info)) errors.push(`${where}: \`${info}\` blocks don't export to GitHub`);

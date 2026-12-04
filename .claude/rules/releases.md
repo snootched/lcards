@@ -58,6 +58,8 @@ In this order, leaving out any that are empty:
 3. **`## New features`:** one `###` per feature, the biggest first. Each has a **lead**: one to three sentences, a picture when there is something to see, and a docs link. Everything else (bullets, more pictures) goes in a `::: details More on ...` block under it.
 4. **`## Improvements & Fixes`:** two collapsed blocks, `::: details Improvements` and `::: details Fixes` (fixes grouped by area, one bullet per area).
 
+A release with one big piece of work that isn't a feature (a stability round) may give it its own `##` section, usually after "New features": a lead, credits, and a `::: details More on ...` block. The GitHub body keeps it in the same place, without the details block.
+
 Allowed markdown: plain markdown, HTML `<img>`/`<video>` for pictures, and `::: tip|info|warning|danger|details` containers (exported as GitHub alerts and `<details>`). No Vue components and no `yaml live` or `yaml lab` blocks: they can't be exported (the check fails on them). Link to the card's docs page, which has the live demo.
 
 ## Two tiers: the docs page and the GitHub body
@@ -66,6 +68,7 @@ The docs page is the full release notes. The GitHub release body (also what Home
 
 - the intro;
 - "Before you update", its `::: details` block replaced by a link to the full list;
+- any section of its own (such as a stability round), without its `::: details` blocks;
 - the features named in `highlights:`, each without its `::: details` blocks (so the lead is what GitHub shows);
 - the other features as one "Also new" list of links to the page;
 - the fixes that link a GitHub issue, under "Reported issues fixed";
