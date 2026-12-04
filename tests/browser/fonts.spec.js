@@ -164,3 +164,81 @@ test('font picker: order, BYOF labels, installed copies and the note', async ({ 
     expect(st.closed).toBe(true);
     expect(st.closedLabel).toBe('[Alien] Klingon (BYOF)');
 });
+
+/**
+ * Fonts everywhere (font manager step 3): lcards-fonts.css declares every shipped font
+ * at startup, so an lcards_* family works in an element no LCARdS card made (another
+ * card, a theme variable, a UIX style) without anything loading it first.
+ */
+test('a shipped lcards_ family works in a plain element: lcards-fonts.css is linked at startup', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const r = await page.evaluate(async () => {
+        const div = document.createElement('div');
+        div.style.cssText = 'position:absolute;font: 40px lcards_michroma, monospace;white-space:nowrap';
+        div.textContent = 'LCARS 47';
+        document.body.append(div);
+        await document.fonts.load('40px lcards_michroma');
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = '40px lcards_michroma';
+        const michroma = c.measureText('LCARS 47').width;
+        c.font = '40px monospace';
+        const mono = c.measureText('LCARS 47').width;
+        return {
+            link: document.getElementById('lcards-fonts-all')?.getAttribute('href'),
+            ok: document.fonts.check('40px lcards_michroma'),
+            loadedByKey: !!document.getElementById('lcards-font-lcards_michroma'),
+            michroma, mono,
+        };
+    });
+    expect(r.link).toMatch(/\/lcards\/fonts\/lcards-fonts\.css\?v=/);
+    expect(r.loadedByKey).toBe(false);
+    expect(r.ok).toBe(true);
+    expect(Math.abs(r.michroma - r.mono)).toBeGreaterThan(5);
+});
+
+/**
+ * The user fonts stylesheet (/api/lcards/fonts.css, served here by a route): it declares
+ * a bring-your-own key with the user's file and size, the key's own BYOF CSS is never
+ * added, and fonts_changed fetches it again so the page swaps fonts without a reload.
+ */
+test('the user fonts stylesheet: a BYOF key draws the user file at its size; fonts_changed swaps it live', async ({ page }) => {
+    let revision = 1;
+    await page.route('**/api/lcards/fonts.css*', (route) => route.fulfill({
+        contentType: 'text/css',
+        body: `@font-face { font-family: 'lcards_swiss_911'; src: url('/lcards/fonts/michroma-regular.woff2') format('woff2');
+            font-weight: 400; font-style: normal; ${revision > 1 ? 'size-adjust: 150%;' : ''} }`,
+    }));
+    await mountCase(page, 'button-lozenge');
+    const measure = () => page.evaluate(async () => {
+        await document.fonts.load("40px 'lcards_swiss_911'");
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = "40px 'lcards_swiss_911'";
+        const byof = c.measureText('LCARS 47').width;
+        c.font = '40px lcards_michroma';
+        await document.fonts.load('40px lcards_michroma');
+        return { byof, michroma: c.measureText('LCARS 47').width };
+    });
+    await page.evaluate(async () => {
+        const am = window.lcards.core.assetManager;
+        am.linkFontSheets({ userSheet: true });
+        const link = /** @type {HTMLLinkElement} */ (document.getElementById('lcards-user-fonts'));
+        if (!link.sheet) await new Promise((done) => link.addEventListener('load', done, { once: true }));
+        await am.loadFont('lcards_swiss_911');
+    });
+    expect(await page.evaluate(() => !!document.getElementById('lcards-font-lcards_swiss_911'))).toBe(false);
+    const first = await measure();
+    expect(first.byof).toBeCloseTo(first.michroma, 0);
+
+    revision = 2;
+    await page.evaluate(async () => {
+        const am = window.lcards.core.assetManager;
+        await am.reloadUserFonts({ callWS: async () => ({ record: { version: 1, revision: 2, fonts: {} }, files: {} }) }, 2);
+        const link = /** @type {HTMLLinkElement} */ (document.getElementById('lcards-user-fonts'));
+        if (!link.sheet || !link.href.endsWith('r=2')) await new Promise((done) => link.addEventListener('load', done, { once: true }));
+    });
+    await expect.poll(async () => {
+        const m = await measure();
+        return Math.round((m.byof / m.michroma) * 100);
+    }, { timeout: 10_000 }).toBe(150);
+    await expectNoErrors(page);
+});

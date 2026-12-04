@@ -232,3 +232,28 @@ test('#426: no integration installed: asking stops after the give-up window', as
     assert.equal(asked, after, 'no more asking');
     assert.ok(after < 40, `asked ${after} times`);
 });
+
+test('fonts: with the fonts capability the record is read after the probe; fonts_changed and a reconnect reload the stylesheet', async () => {
+    const calls = [];
+    const prevLcards = globalThis.window.lcards;
+    globalThis.window.lcards = { core: { assetManager: {
+        loadUserFontSettings: () => calls.push('load'),
+        reloadUserFonts: (_hass, revision) => calls.push(`reload:${revision}`),
+    } } };
+    try {
+        const svc = new IntegrationService();
+        svc.updateHass(fakeHass([{ ...INFO, capabilities: ['fonts'] }]));
+        await svc.onReady();
+        assert.deepEqual(calls, ['load']);
+        svc._handleLcardsEvent({ action: 'fonts_changed', revision: 5 });
+        assert.deepEqual(calls, ['load', 'reload:5']);
+        // without the capability (an older backend) nothing is asked
+        const old = new IntegrationService();
+        old.updateHass(fakeHass([INFO]));
+        await old.onReady();
+        old._handleLcardsEvent({ action: 'fonts_changed', revision: 6 });
+        assert.deepEqual(calls, ['load', 'reload:5']);
+    } finally {
+        globalThis.window.lcards = prevLcards;
+    }
+});

@@ -236,6 +236,10 @@ class LCARdSCore {
             this.packManager = new PackManager(this);
             await this.packManager.loadBuiltinPacks();
             this.assetManager.fontsRegistered();
+            // Every font declared on the page (any Home Assistant page): the shipped ones,
+            // and with the integration (it injected the bundle with ?log=) the user fonts
+            // stylesheet. See AssetManager.linkFontSheets().
+            this.assetManager.linkFontSheets({ userSheet: window.__LCARDS_BOOT__?.log != null });
             lcardsLog.debug('[LCARdSCore] PackManager loaded all packs and registered to managers');
 
             // Load fonts flagged autoLoad:true in core_fonts.json (currently just Antonio).

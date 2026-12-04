@@ -130,3 +130,78 @@ test('loadFont: the old unversioned loader is gone', async () => {
     const tribute = await readFile(new URL('../../src/core/astrometrics/tribute.js', import.meta.url), 'utf8');
     assert.doesNotMatch(tribute, /lcards-theme\.js/);
 });
+
+// The font manager (step 3): with the integration, the page links lcards-fonts.css and
+// the user fonts stylesheet last; that stylesheet declares every bring-your-own key, so
+// loadFont adds no BYOF CSS of its own (a second rule would compete with the user's).
+const RECORD = {
+    record: {
+        version: 1, revision: 3, fonts: {
+            lcards_swiss_911: { aliases: [], faces: [{ file: 'Swiss911.ttf', weight: 400, style: 'normal' }] },
+            lcards_user_okuda: { name: 'Okuda', aliases: ['Okuda'], faces: [{ file: 'Okuda.otf', weight: 400, style: 'normal' }, { file: 'Okuda-Bold.otf', weight: 700, style: 'normal' }] },
+        },
+    },
+    files: { 'Swiss911.ttf': { size: 1, mtime: 1 }, 'Okuda.otf': { size: 1, mtime: 1 }, 'lcards_jeffries.otf': { size: 1, mtime: 1 } },
+};
+const fakeHass = (result = RECORD) => {
+    const calls = [];
+    return { calls, callWS: async (msg) => { calls.push(msg.type); return result; } };
+};
+
+test('font sheets: lcards-fonts.css, then the user fonts stylesheet last; later font links go before it', async () => {
+    registerFonts();
+    am.linkFontSheets({ userSheet: true });
+    am.linkFontSheets({ userSheet: true });
+    await am.loadFont('lcards_borg');
+    assert.deepEqual(fontLinks().map((l) => l.id), ['lcards-fonts-all', 'lcards-font-lcards_borg', 'lcards-user-fonts']);
+    assert.match(fontLinks()[0].href, /\/lcards\/fonts\/lcards-fonts\.css\?v=/);
+    assert.equal(fontLinks()[2].href, '/api/lcards/fonts.css');
+});
+
+test('font sheets: with the user fonts stylesheet a BYOF key gets no CSS of its own; without it, it does', async () => {
+    registerFonts();
+    am.linkFontSheets({ userSheet: true });
+    await am.loadFont('lcards_swiss_911');
+    assert.ok(!fontLinks().some((l) => l.id === 'lcards-font-lcards_swiss_911'));
+    env.restore(); env = installJsdom();
+    am = new AssetManager(); await am.initialize();
+    registerFonts();
+    am.linkFontSheets({ userSheet: false });
+    await am.loadFont('lcards_swiss_911');
+    assert.deepEqual(fontLinks().map((l) => l.id), ['lcards-fonts-all', 'lcards-font-lcards_swiss_911']);
+});
+
+test('the fonts record: user fonts join the registry; BYOF installed and missing files from the record', async () => {
+    registerFonts();
+    am.register('font', 'lcards_jeffries', null, { url: '/lcards/fonts/lcards_jeffries.css', byof: true });
+    am.linkFontSheets({ userSheet: true });
+    const hass = fakeHass();
+    let changed = 0;
+    window.addEventListener('lcards-fonts-changed', () => changed++);
+    await am.loadUserFontSettings(hass);
+    await am.loadUserFontSettings(hass);
+    assert.deepEqual(hass.calls, ['lcards/fonts/get']);
+    assert.equal(changed, 1);
+    const fonts = Object.fromEntries(am.listFonts().map((f) => [f.key, f]));
+    assert.deepEqual(
+        { user: fonts.lcards_user_okuda.user, name: fonts.lcards_user_okuda.displayName, category: fonts.lcards_user_okuda.category, missing: fonts.lcards_user_okuda.missingFiles },
+        { user: true, name: 'Okuda', category: 'User', missing: 1 },
+    );
+    assert.equal(fonts.lcards_swiss_911.installed, true);
+    assert.equal(fonts.lcards_jeffries.installed, true, 'a file named after the key still counts');
+    assert.deepEqual([...(await am.listInstalledUserFonts(hass))].sort(), ['lcards_jeffries', 'lcards_swiss_911']);
+    // a user font asks for nothing: the user fonts stylesheet declares it
+    await am.loadFont('lcards_user_okuda, lcards_user_unknown');
+    assert.ok(!fontLinks().some((l) => l.id.includes('lcards_user_')));
+});
+
+test('fonts_changed: the user fonts stylesheet is fetched again with the revision, the record re-read, a removed user font leaves the registry', async () => {
+    registerFonts();
+    am.linkFontSheets({ userSheet: true });
+    await am.loadUserFontSettings(fakeHass());
+    const emptied = fakeHass({ record: { version: 1, revision: 4, fonts: {} }, files: {} });
+    await am.reloadUserFonts(emptied, 4);
+    assert.equal(document.getElementById('lcards-user-fonts').getAttribute('href'), '/api/lcards/fonts.css?r=4');
+    assert.deepEqual(emptied.calls, ['lcards/fonts/get']);
+    assert.ok(!am.listFonts().some((f) => f.key === 'lcards_user_okuda'));
+});

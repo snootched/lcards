@@ -18,6 +18,11 @@ import { bundleUrl } from '../../utils/bundle-url.js';
 
 /** How long a resolved `media-source://…` URL is trusted before re-resolving. */
 const MEDIA_SOURCE_CACHE_TTL_MS = 15 * 60 * 1000;
+// Font stylesheets every page links (linkFontSheets()).
+const ALL_FONTS_ID = 'lcards-fonts-all';
+const USER_SHEET_ID = 'lcards-user-fonts';
+/** The integration's user fonts stylesheet (custom_components/lcards/font_views.py). */
+const USER_SHEET_URL = '/api/lcards/fonts.css';
 
 /**
  * Asset type definitions with validation rules
@@ -173,6 +178,13 @@ export class AssetManager extends BaseService {
     this._markFontsRegistered = () => {};
     /** @type {Promise<void>} */
     this._fontsRegistered = new Promise((resolve) => { this._markFontsRegistered = resolve; });
+    // The font manager (LCARdS Config > Fonts): in Home Assistant the user fonts
+    // stylesheet declares every bring-your-own key and user font (linkFontSheets()).
+    this._userSheet = false;
+    /** @type {{record: any, files: Record<string, {size: number, mtime: number}>} | null} lcards/fonts/get */
+    this._fontSettings = null;
+    /** @type {Promise<void> | null} */
+    this._fontSettingsLoading = null;
 
     lcardsLog.debug('[AssetManager] Initialized');
   }
@@ -778,7 +790,7 @@ export class AssetManager extends BaseService {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
-    document.head.appendChild(link);
+    this._addFontLink(link);
     lcardsLog.debug(`[AssetManager] Loaded font stylesheet: ${href}`);
   }
 
@@ -801,9 +813,16 @@ export class AssetManager extends BaseService {
       }
       const key = this._migrateLegacyFontName(fontKey);
       if (!fontAsset) {
+        // A user font (lcards_user_*) is declared by the user fonts stylesheet; the
+        // registry knows it only once the fonts record is read.
+        if (key.startsWith('lcards_user_') && this._userSheet) return;
         lcardsLog.warn(`[AssetManager] Font not found: ${key}`);
         return;
       }
+
+      // In Home Assistant the user fonts stylesheet declares every bring-your-own key
+      // and user font once; a second rule for the same family would compete with it.
+      if (fontAsset.metadata?.user || (this._userSheet && fontAsset.metadata?.byof)) return;
 
       const linkId = `lcards-font-${key}`;
       if (document.getElementById(linkId)) return;
@@ -816,7 +835,7 @@ export class AssetManager extends BaseService {
       const href = bundleUrl(fontAsset.url);
       link.href = fontAsset.external ? fontAsset.url
         : `${href}${href.includes('?') ? '&' : '?'}v=${encodeURIComponent(__LCARDS_VERSION__)}`;
-      document.head.appendChild(link);
+      this._addFontLink(link);
 
       lcardsLog.debug(`[AssetManager] Loaded font: ${key} from ${fontAsset.url}`);
     } catch (error) {
@@ -840,7 +859,8 @@ export class AssetManager extends BaseService {
     const asset = this.getRegistry('font').assets.get(key);
     if (asset) {
       await this._loadFontKey(key);
-      const link = /** @type {HTMLLinkElement|null} */ (document.getElementById(`lcards-font-${key}`));
+      const link = /** @type {HTMLLinkElement|null} */ (document.getElementById(`lcards-font-${key}`))
+        ?? (this._userSheet && (asset.metadata?.byof || asset.metadata?.user) ? this._userSheetLink() : null);
       if (link && !link.sheet) {
         // A link that failed before never fires again: give up after a while.
         const loaded = await new Promise((resolve) => {
@@ -888,6 +908,126 @@ export class AssetManager extends BaseService {
   }
 
   /**
+   * A font link goes before the user fonts stylesheet, so the user's rules (the later
+   * ones) win when two declare the same family.
+   * @param {HTMLLinkElement} link
+   * @private
+   */
+  _addFontLink(link) {
+    const user = document.getElementById(USER_SHEET_ID);
+    if (user) document.head.insertBefore(link, user);
+    else document.head.appendChild(link);
+  }
+
+  /** @returns {HTMLLinkElement | null} @private */
+  _userSheetLink() {
+    return /** @type {HTMLLinkElement | null} */ (document.getElementById(USER_SHEET_ID));
+  }
+
+  /**
+   * Declare every font on the page at startup (any Home Assistant page, not only
+   * dashboards), so an lcards_* family works in other cards, theme variables and UIX
+   * styles too. The browser downloads a file only when text uses it.
+   * - `lcards-fonts.css` (?v=): every font LCARdS ships.
+   * - With the integration (it injected the bundle, `__LCARDS_BOOT__.log` is set): the
+   *   user fonts stylesheet `/api/lcards/fonts.css`, last, so its rules win. It declares
+   *   every bring-your-own key (the user's file, else Antonio) and the user's own fonts
+   *   with their other names, so loadFont() adds no BYOF CSS of its own.
+   * Called by the core once the font packs are registered.
+   * @param {{userSheet?: boolean}} [opts]
+   */
+  linkFontSheets({ userSheet = false } = {}) {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById(ALL_FONTS_ID)) {
+      const all = document.createElement('link');
+      all.id = ALL_FONTS_ID;
+      all.rel = 'stylesheet';
+      const href = bundleUrl('/lcards/fonts/lcards-fonts.css');
+      all.href = `${href}?v=${encodeURIComponent(__LCARDS_VERSION__)}`;
+      this._addFontLink(all);
+    }
+    if (userSheet && !this._userSheetLink()) {
+      const link = document.createElement('link');
+      link.id = USER_SHEET_ID;
+      link.rel = 'stylesheet';
+      link.href = USER_SHEET_URL;
+      document.head.appendChild(link);
+      this._userSheet = true;
+    }
+  }
+
+  /**
+   * Read the fonts record (lcards/fonts/get) and register the user's own fonts
+   * (lcards_user_*) so listFonts() and the pickers know them. Once per page; again
+   * after a fonts_changed event (reloadUserFonts). Without the integration's font
+   * manager it does nothing.
+   * @param {any} hass
+   * @returns {Promise<void>}
+   */
+  loadUserFontSettings(hass) {
+    if (this._fontSettingsLoading) return this._fontSettingsLoading;
+    if (typeof hass?.callWS !== 'function') return Promise.resolve();
+    /** @type {Promise<void>} */
+    const loading = hass.callWS({ type: 'lcards/fonts/get' })
+      .then((/** @type {any} */ result) => this._applyFontSettings(result))
+      .catch((/** @type {any} */ err) => {
+        lcardsLog.debug('[AssetManager] Fonts record not read:', err?.message || err);
+        this._fontSettingsLoading = null;
+      });
+    this._fontSettingsLoading = loading;
+    return loading;
+  }
+
+  /**
+   * The fonts changed (lcards_event fonts_changed): fetch the user fonts stylesheet
+   * again and the record, then tell the pickers (`lcards-fonts-changed` on window).
+   * Cards re-render on document.fonts loadingdone.
+   * @param {any} hass
+   * @param {number} [revision]
+   */
+  async reloadUserFonts(hass, revision) {
+    const link = this._userSheetLink();
+    if (link) link.href = `${USER_SHEET_URL}?r=${encodeURIComponent(String(revision ?? Date.now()))}`;
+    this._fontSettingsLoading = null;
+    this._userFonts = null;
+    await this.loadUserFontSettings(hass);
+  }
+
+  /**
+   * @param {any} result - lcards/fonts/get
+   * @private
+   */
+  _applyFontSettings(result) {
+    const record = result?.record?.version === 1 ? result.record : { version: 1, revision: 0, fonts: {} };
+    this._fontSettings = { record, files: result?.files ?? {} };
+    const registry = this.getRegistry('font');
+    for (const [key, asset] of [...registry.assets.entries()]) {
+      if (asset.metadata?.user && !record.fonts[key]) registry.assets.delete(key);
+    }
+    for (const [key, entry] of Object.entries(record.fonts ?? {})) {
+      if (!key.startsWith('lcards_user_')) continue;
+      registry.register(key, null, { user: true, displayName: entry.name || key, category: 'User', aliases: entry.aliases ?? [] });
+    }
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('lcards-fonts-changed', { detail: { revision: record.revision } }));
+    lcardsLog.debug('[AssetManager] Fonts record read', { revision: record.revision, fonts: Object.keys(record.fonts ?? {}).length });
+  }
+
+  /**
+   * What the fonts record says about one key (for the pickers and listFonts()).
+   * @param {string} key
+   * @returns {{assigned: boolean, installed: boolean, missingFiles: number}}
+   */
+  fontStatus(key) {
+    const settings = this._fontSettings;
+    if (!settings) return { assigned: false, installed: false, missingFiles: 0 };
+    const entry = settings.record.fonts?.[key];
+    const faces = entry?.faces ?? [];
+    const present = faces.filter((/** @type {any} */ f) => settings.files[f.file]).length;
+    const ownFile = ['woff2', 'otf', 'ttf'].some((ext) => settings.files[`${key}.${ext}`]);
+    return { assigned: faces.length > 0, installed: present > 0 || (!faces.length && ownFile), missingFiles: faces.length - present };
+  }
+
+  /**
    * Get all available fonts
    * @returns {Array<Object>} Font metadata array
    */
@@ -904,7 +1044,9 @@ export class AssetManager extends BaseService {
         description: asset.metadata.description,
         pack: asset.metadata.pack,
         byof: asset.metadata.byof || false,
-        fallback: asset.metadata.fallback
+        fallback: asset.metadata.fallback,
+        user: asset.metadata.user || false,
+        ...(this._fontSettings && (asset.metadata.byof || asset.metadata.user) ? this.fontStatus(key) : {})
       });
     }
 
@@ -921,6 +1063,13 @@ export class AssetManager extends BaseService {
    */
   async listInstalledUserFonts(hass) {
     if (typeof hass?.callWS !== 'function') return new Set();
+    // With the font manager, the record and the folder listing say it (no media scan).
+    if (this._userSheet) {
+      await this.loadUserFontSettings(hass);
+      if (this._fontSettings) {
+        return new Set(this.listFonts().filter((f) => f.byof && /** @type {any} */ (f).installed).map((f) => f.key));
+      }
+    }
     const now = Date.now();
     if (this._userFonts && now - this._userFonts.at < 10_000) return this._userFonts.promise;
     const promise = hass.callWS({ type: 'media_source/browse_media', media_content_id: 'media-source://lcards/my_fonts' })

@@ -190,6 +190,7 @@ export class IntegrationService extends BaseService {
             // Subscribe to the lcards_event push channel now that we know
             // the backend is live and the WS connection is ready.
             this._startEventListener();
+            this._syncFonts(false);
             this._finishProbe();
         } catch (err) {
             const reason = /** @type {any} */ (err)?.code
@@ -233,6 +234,22 @@ export class IntegrationService extends BaseService {
         this.storageKeyCount = result?.storage_key_count ?? null;
         this.options = result?.options ?? null;
         this.capabilities = new Set(Array.isArray(result?.capabilities) ? result.capabilities : []);
+    }
+
+    /**
+     * Read the fonts record when the backend has the font manager (capability
+     * `fonts`), so the pickers know the user's fonts; `reload` also fetches the user
+     * fonts stylesheet again (after a reconnect or a fonts_changed event).
+     * @param {boolean} reload
+     * @param {number} [revision]
+     * @private
+     */
+    _syncFonts(reload, revision) {
+        if (!this.capabilities.has('fonts')) return;
+        const assets = window.lcards?.core?.assetManager;
+        if (!assets) return;
+        if (reload) assets.reloadUserFonts(this._hass, revision);
+        else assets.loadUserFontSettings(this._hass);
     }
 
     /**
@@ -284,6 +301,8 @@ export class IntegrationService extends BaseService {
             if (!this.available) throw new Error('integration reports unavailable');
             lcardsLog.info(`[IntegrationService] Backend ${wasAvailable ? 'reachable again' : 'available'} after reconnect v${this.version}`);
             this._startEventListener();
+            // fonts may have changed while the connection was down (a restart, another tab)
+            this._syncFonts(true);
         } catch (err) {
             lcardsLog.debug('[IntegrationService] Backend not back yet after reconnect:', err);
             this._scheduleReconnect();
@@ -493,7 +512,7 @@ export class IntegrationService extends BaseService {
      * Safe to call multiple times — subsequent calls are no-ops if already
      * subscribed.
      *
-     * Handled actions:
+     * Handled actions (also fonts_changed: reload the user fonts stylesheet and record):
      *   reload           — perform a full page reload
      *   set_log_level    — update JS log verbosity via window.lcards.setGlobalLogLevel
      *   set_alert_mode   — apply alert mode locally (used for targeted alerts only)
@@ -560,6 +579,12 @@ export class IntegrationService extends BaseService {
         }
 
         switch (payload.action) {
+            case 'fonts_changed':
+                // LCARdS Config > Fonts saved, or a file was added or deleted
+                lcardsLog.debug('[IntegrationService] Fonts changed, revision', payload.revision);
+                this._syncFonts(true, payload.revision);
+                break;
+
             case 'reload':
                 lcardsLog.info('[IntegrationService] Reload requested by backend — reloading page');
                 window.location.reload();

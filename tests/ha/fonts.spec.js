@@ -141,3 +141,40 @@ test('fonts: a non-admin reads fonts but cannot upload, save, scan or delete', a
         expect(res.body?.code).toBe('not_admin');
     });
 });
+
+/**
+ * Step 3 in Home Assistant's own frontend: every page (Settings here, no dashboard)
+ * links lcards-fonts.css and the user fonts stylesheet; a shipped family works in Home
+ * Assistant's own elements; a save while the page is open reaches it (fonts_changed)
+ * and the bring-your-own key then draws the user's file.
+ */
+test('fonts: on a Home Assistant page the stylesheets are linked and a save reaches the open page', async ({ page }) => {
+    await client.call({ type: 'lcards/fonts/delete', file: FILE, force: true }).catch(() => {});
+    expect((await upload(TOKEN, FILE, ANTONIO)).status).toBe(200);
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await page.goto('/config/info');
+    await page.waitForFunction(() => !!document.getElementById('lcards-user-fonts') && !!document.getElementById('lcards-fonts-all'), null, { timeout: 30_000 });
+    await page.waitForFunction(() => window.lcards?.core?.integrationService?.available === true || !!window.lcards?.core?.assetManager?._fontSettings, null, { timeout: 30_000 });
+
+    const width = (family) => page.evaluate(async (f) => {
+        await document.fonts.load(`40px ${f}`);
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = `40px ${f}`;
+        return c.measureText('LCARS 47').width;
+    }, family);
+    // a shipped family in a plain element on a page without LCARdS cards
+    expect(await page.evaluate(async () => { await document.fonts.load('40px lcards_michroma'); return document.fonts.check('40px lcards_michroma'); })).toBe(true);
+
+    // assign the uploaded Antonio file to Swiss 911, at 150%: the open page follows
+    const href = () => page.evaluate(() => document.getElementById('lcards-user-fonts')?.getAttribute('href'));
+    const saved = (await client.call({ type: 'lcards/fonts/save', fonts: { ...before, lcards_swiss_911: { aliases: [], faces: [{ file: FILE, weight: 400, style: 'normal' }], metrics: { size_adjust: 150 } } } })).record;
+    await expect.poll(href, { timeout: 15_000 }).toBe(`/api/lcards/fonts.css?r=${saved.revision}`);
+    await expect.poll(async () => Math.round((await width("'lcards_swiss_911'")) / (await width('Antonio')) * 100), { timeout: 15_000 }).toBe(150);
+    // the record reached the page too (the pickers read it)
+    expect(await page.evaluate(() => window.lcards.core.assetManager.listFonts().find((f) => f.key === 'lcards_swiss_911')?.installed)).toBe(true);
+});

@@ -180,14 +180,16 @@ test('the stylesheet: a face per file under the key and each alias, metrics, cac
     const record = {
         version: 1, revision: 4, fonts: {
             lcards_tungsten: { aliases: ['Tungsten'], faces: [{ file: 'Tungsten Medium.woff2', weight: 400, style: 'normal' }, { file: 'gone.woff2', weight: 700, style: 'normal' }], metrics: { size_adjust: 120, descent: 12.5 } },
-            lcards_user_okuda: { name: 'Okuda', aliases: [], faces: [{ file: 'missing.otf', weight: 400, style: 'normal' }] },
+            lcards_user_okuda: { name: 'Okuda', aliases: ['Okuda'], faces: [{ file: 'missing.otf', weight: 400, style: 'normal' }] },
             lcards_swiss_911: { aliases: [], faces: [{ file: 'missing.ttf', weight: 400, style: 'normal' }] },
         },
     };
-    const files = { 'Tungsten Medium.woff2': { size: 1, mtime: 1700000000 } };
-    const [css] = run('m.fonts_css(a[0], a[1], "/lcards-user/fonts", "/lcards/fonts/antonio.woff2?v=1")', [[record, files]]);
+    const files = { 'Tungsten Medium.woff2': { size: 1, mtime: 1700000000 }, 'lcards_jeffries.otf': { size: 1, mtime: 5 } };
+    const byof = ['lcards_tungsten', 'lcards_swiss_911', 'lcards_jeffries', 'lcards_federation'];
+    const [css] = run('m.fonts_css(a[0], a[1], "/lcards-user/fonts", "/lcards/fonts/antonio.woff2?v=1", set(a[2]))', [[record, files, byof]]);
     const blocks = css.split('@font-face').slice(1);
     const fam = (b) => b.match(/font-family: '([^']+)'/)[1];
+    const of = (key) => blocks.filter((b) => fam(b) === key);
     // Tungsten: one existing face, under its key and its alias, with the metrics
     const tungsten = blocks.filter((b) => b.includes('Tungsten%20Medium.woff2?m=1700000000'));
     assert.deepEqual(tungsten.map(fam), ['lcards_tungsten', 'Tungsten']);
@@ -197,11 +199,16 @@ test('the stylesheet: a face per file under the key and each alias, metrics, cac
         assert.match(b, /font-weight: 400;/);
     }
     assert.ok(!css.includes('gone.woff2'));
-    // a user font with no file left draws as Antonio; a BYOF key with none is left to its own CSS
-    const okuda = blocks.filter((b) => fam(b) === 'lcards_user_okuda');
-    assert.equal(okuda.length, 1);
-    assert.match(okuda[0], /antonio\.woff2\?v=1/);
-    assert.ok(!blocks.some((b) => fam(b) === 'lcards_swiss_911'));
+    // a user font with no file left: its key draws as Antonio; its other names are left alone
+    assert.equal(of('lcards_user_okuda').length, 1);
+    assert.match(of('lcards_user_okuda')[0], /antonio\.woff2\?v=1/);
+    assert.equal(of('Okuda').length, 0);
+    // every bring-your-own key is declared once: its files, else the file named after it, else Antonio
+    assert.equal(of('lcards_swiss_911').length, 1);
+    assert.match(of('lcards_swiss_911')[0], /src: url\('\/lcards\/fonts\/antonio\.woff2\?v=1'\) format\('woff2'\);/);
+    assert.match(of('lcards_jeffries')[0], /\/lcards-user\/fonts\/lcards_jeffries\.otf\?m=5'\) format\('opentype'\),\s+url\('\/lcards\/fonts\/antonio\.woff2/);
+    assert.equal(of('lcards_federation').length, 1);
+    assert.match(of('lcards_federation')[0], /font-weight: 100 700;/);
     assert.match(css, /revision 4/);
 });
 
