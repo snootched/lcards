@@ -6,7 +6,6 @@ description: "Fonts in LCARdS: the fonts included and their licenses, using a fo
 
 **LCARdS includes the fonts below, and every font name you can pick works in your YAML.** Antonio is the default LCARS font. A card uses another one through `font_family`.
 
-- LCARdS only includes fonts whose license it can confirm from the original author: the SIL Open Font License, or the author's own terms in the font file.
 - Fonts marked **(BYOF)** in the card editors are "bring your own font": not included, but their names still work. Until you add your own copy they show in Antonio.
 - Fonts load when a card asks for them, from LCARdS itself, so they work without internet.
 
@@ -71,7 +70,6 @@ grid_options:
 - Refresh the browser after adding a file (Ctrl+Shift+R on a computer). On a wall tablet, reload the dashboard or clear the app's cache.
 - LCARdS creates the folder when it starts, and updates never touch it. You can see what's in it under **Media > LCARdS > My fonts**.
 - Copy files in with the File editor or Studio Code Server add-on, or a Samba share, the same way as [your own 3D models](../cards/astrometrics/models#the-my-models-folder).
-- Only use a copy you're licensed to use.
 
 | Font | Key | Shows until you add it |
 |---|---|---|
@@ -101,5 +99,4 @@ grid_options:
 - **Bold:** until your copy is there, `font_weight: bold` gives Antonio Bold.
 - **Size:** your copy shows at its own size. Some symbol fonts draw small; raise `font_size` or `font_size_percent` on those cards.
 - **Several files:** LCARdS tries `.woff2`, then `.otf`, then `.ttf`, and uses the first one it finds.
-- **Adding a font to LCARdS:** a font can be included when its author publishes a license that allows sharing it, such as the SIL Open Font License. Open an issue with a link to the author's own download page.
 :::

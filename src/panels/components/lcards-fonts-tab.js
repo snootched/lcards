@@ -543,7 +543,6 @@ export class LCARdSFontsTab extends LitElement {
                         ${u.state === 'uploading' ? html`<ha-spinner size="small" aria-label="Uploading"></ha-spinner>` : html`<ha-icon icon=${u.state === 'done' ? 'mdi:check' : 'mdi:alert-circle-outline'}></ha-icon>`}
                         <span>${u.state === 'uploading' ? `Adding ${u.name}` : u.message}</span>
                     </div>`)}
-                <lcards-message type="warning" message="Only add fonts you have a license to use. Anyone who can reach your Home Assistant can download them."></lcards-message>
                 <div class="hint">A .ttf or .otf also works in the voice skin and other Android apps; .woff and .woff2 work in browsers only.
                     The files go in <code>${FOLDER}</code>. <a href=${docsUrl(DOCS.fonts)} target="_blank" rel="noopener noreferrer">Fonts docs</a></div>
             </lcards-form-section>
