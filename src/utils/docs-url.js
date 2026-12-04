@@ -87,6 +87,7 @@ export const PANEL_TAB_DOCS = Object.freeze([
   '/configuration/#theme-studio',
   '/configuration/connectivity',
   '/configuration/sounds',
+  '/configuration/fonts',
   '/configuration/users-devices',
   '/configuration/#pack-explorer',
   '/configuration/#storage-advanced',

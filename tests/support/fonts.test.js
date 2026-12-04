@@ -182,6 +182,8 @@ test('the stylesheet: a face per file under the key and each alias, metrics, cac
             lcards_tungsten: { aliases: ['Tungsten'], faces: [{ file: 'Tungsten Medium.woff2', weight: 400, style: 'normal' }, { file: 'gone.woff2', weight: 700, style: 'normal' }], metrics: { size_adjust: 120, descent: 12.5 } },
             lcards_user_okuda: { name: 'Okuda', aliases: ['Okuda'], faces: [{ file: 'missing.otf', weight: 400, style: 'normal' }] },
             lcards_swiss_911: { aliases: [], faces: [{ file: 'missing.ttf', weight: 400, style: 'normal' }] },
+            lcards_jeffries: { aliases: ['Jeffries'], faces: [], metrics: { line_gap: 9.5 } },
+            lcards_federation: { aliases: ['Fed'], faces: [], metrics: { size_adjust: 90 } },
         },
     };
     const files = { 'Tungsten Medium.woff2': { size: 1, mtime: 1700000000 }, 'lcards_jeffries.otf': { size: 1, mtime: 5 } };
@@ -207,8 +209,14 @@ test('the stylesheet: a face per file under the key and each alias, metrics, cac
     assert.equal(of('lcards_swiss_911').length, 1);
     assert.match(of('lcards_swiss_911')[0], /src: url\('\/lcards\/fonts\/antonio\.woff2\?v=1'\) format\('woff2'\);/);
     assert.match(of('lcards_jeffries')[0], /\/lcards-user\/fonts\/lcards_jeffries\.otf\?m=5'\) format\('opentype'\),\s+url\('\/lcards\/fonts\/antonio\.woff2/);
+    // a file named after the key takes the font's size, spacing and other names too (the Fonts tab edits them)
+    assert.match(of('lcards_jeffries')[0], /line-gap-override: 9\.5%;/);
+    assert.equal(of('Jeffries').length, 1);
+    // with no file at all it's plain Antonio: no size or spacing, no other names
     assert.equal(of('lcards_federation').length, 1);
     assert.match(of('lcards_federation')[0], /font-weight: 100 700;/);
+    assert.doesNotMatch(of('lcards_federation')[0], /size-adjust/);
+    assert.equal(of('Fed').length, 0);
     assert.match(css, /revision 4/);
 });
 
