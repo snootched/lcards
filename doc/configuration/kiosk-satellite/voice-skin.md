@@ -72,7 +72,11 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 
 ## Full Screen
 
-**The full screen look covers the dashboard while you talk to the assistant.** Choose a preset, then change any part; a part left at **From preset** keeps the preset's style.
+**The full screen look covers the dashboard while you talk to the assistant.** Choose a preset, and press **Preview** to see it on the kiosk; to change single parts, turn on **Change parts of the preset**.
+
+- **Preview** plays a short sample conversation (listening, processing, then an answer) on the kiosk for about 10 seconds, with your settings, colours and font. Pressed in Remote Admin, it plays on the kiosk. A real conversation takes over from it.
+- The preset picker groups the presets as **Picard** or **Classic**, with a line on what each draws.
+- With **Change parts of the preset** on, a part left at **From preset** keeps the preset's style. Turned off, the parts are hidden and the preset shows as it is.
 
 - Picking another **Frame** than the preset's starts from that frame's own styles, so the parts you have not changed still fit the frame.
 - Not every frame has every place: only the scan display has a **Scope**, and **Tools** shows on the comm-wave deck and the briefing bracket on larger screens. A setting for a place the frame lacks is ignored.
@@ -80,7 +84,8 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
-| Preset | select | `Comm wave` | One of the full screen [presets](#presets) |
+| Preset | choice | `Comm wave` | One of the full screen [presets](#presets) |
+| Change parts of the preset | boolean | off | Shows the settings below, Frame to Tools. Off, they don't apply |
 | Frame | select | `From preset` | Comm-wave deck, Briefing bracket, Scan display or Classic frame |
 | Voice level | select | `From preset` | Comb, Spectrum, Matrix scan, Helix, Segmented meter, Ladder, Marker band or Fill block. On the scan display, the band under the header |
 | Scope | select | `From preset` | The scan display's second level, above the conversation: the same styles as Voice level, or Hidden |
@@ -90,6 +95,7 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 | Tools | select | `From preset` | What the assistant ran: Readout rows, Step counter, Dot row or Hidden |
 | Number decoration | boolean | on | The frame's decorative number cascades and coded segments |
 | Title | text | `VOICE INTERFACE` | The title in the frame's header, shown in capitals |
+| Preview | button | | Plays a sample conversation in the full screen look on the kiosk |
 
 ---
 
@@ -98,14 +104,17 @@ The pictures show each preset mid-answer on a tablet in landscape: Picard preset
 **The docked look is a bar at the bottom of the screen that leaves the dashboard in view.** It works like the full screen look, with fewer parts.
 
 - The bar is at most 760 dp wide and sits centred on wider screens.
+- **Preview** and **Change parts of the preset** work as for the full screen look.
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
-| Preset | select | `Header bar` | One of the docked [presets](#presets) |
+| Preset | choice | `Header bar` | One of the docked [presets](#presets) |
+| Change parts of the preset | boolean | off | Shows the settings below, Frame to Answer. Off, they don't apply |
 | Frame | select | `From preset` | Header bar, Bracket bar, Pill bar or Strip |
 | Voice level | select | `From preset` | The same styles as the full screen Voice level |
 | State | select | `From preset` | Word pair, Phase blocks, Square and word or Pill |
 | Answer | select | `From preset` | Fade, Pages or Ticker |
+| Preview | button | | Plays a sample conversation in the docked look on the kiosk |
 
 ---
 
