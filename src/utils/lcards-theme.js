@@ -1,56 +1,5 @@
 import { lcardsLog } from './lcards-logging.js';
-import { bundleUrl } from './bundle-url.js';
 import { isComputedColor } from '../core/themes/color-syntax.js';
-
-/**
- * Dynamically loads a LCARdS font based on font-family name.
- * Only loads if not already injected.
- */
-const _loadedFonts = new Set();
-
-export function loadFont(fontInput) {
-  const fontList = fontInput.split(',').map(f =>
-    f.trim().replace(/^['"']|['"']$/g, '')
-  );
-
-  fontList.forEach(fontName => {
-    // If it’s a URL, inject directly
-    if (fontName.startsWith('http://') || fontName.startsWith('https://')) {
-      const href = fontName;
-      if (_loadedFonts.has(href)) return;
-      if (document.querySelector(`link[href="${href}"]`)) {
-        _loadedFonts.add(href);
-        return;
-      }
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      document.head.appendChild(link);
-      _loadedFonts.add(href);
-      lcardsLog.debug(`[loadFont] Loaded remote font from: ${href}`);
-      return;
-    }
-
-    // Else assume local LCARdS font (NEW PREFIX)
-    if (!fontName.startsWith('lcards_')) return;
-
-    const href = bundleUrl(`/lcards/fonts/${fontName}.css`);
-    const fontKey = fontName;
-
-    if (_loadedFonts.has(fontKey)) return;
-    if (document.querySelector(`link[href="${href}"]`)) {
-      _loadedFonts.add(fontKey);
-      return;
-    }
-
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    document.head.appendChild(link);
-    _loadedFonts.add(fontKey);
-    lcardsLog.debug(`[loadFont] Loaded local font: ${fontName}`);
-  });
-}
 
 /**
  * Recursively resolve theme tokens and computed tokens in an object

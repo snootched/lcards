@@ -103,7 +103,9 @@
       "author": "Neale Davidson (Pixel Sagas)",
       "licence": "OFL-1.1",
       "licence_file": "LICENSES/OFL-PixelSagas.txt",
-      "source": "https://www.pixelsagas.com"
+      "source": "https://www.pixelsagas.com/?download=trek-arrowcaps",
+      "credit": "Shared in his memory",
+      "readme_file": "LICENSES/PixelSagas-README.txt"
     },
     "lcards_bajoran_ancient": {
       "displayName": "Bajoran Ancient",
@@ -222,7 +224,9 @@
       "author": "Neale Davidson (Pixel Sagas)",
       "licence": "OFL-1.1",
       "licence_file": "LICENSES/OFL-PixelSagas.txt",
-      "source": "https://www.pixelsagas.com"
+      "source": "https://www.pixelsagas.com/?download=tellarite",
+      "credit": "Shared in his memory",
+      "readme_file": "LICENSES/PixelSagas-README.txt"
     },
     "lcards_tholian": {
       "displayName": "Tholian",
@@ -255,7 +259,8 @@
       "displayName": "Michroma",
       "status": "shipped",
       "files": [
-        "michroma-regular.woff2"
+        "michroma-regular.woff2",
+        "michroma-regular.ttf"
       ],
       "author": "The Michroma Project Authors",
       "licence": "OFL-1.1",

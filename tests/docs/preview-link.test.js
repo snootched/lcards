@@ -97,3 +97,18 @@ test("the page's example is a clean config", async () => {
     assert.equal(r.cards.length, 7, "the layout view and its six cards");
     assert.deepEqual(r.cards.flatMap(c => c.issues), []);
 });
+
+test('both preview scripts answer --help and name a missing file in one line', () => {
+    const runs = [
+        [process.execPath, join(ROOT, 'skills/lcards/scripts/lcards-preview-link.mjs')],
+        ['python3', join(ROOT, 'skills/lcards/scripts/lcards-preview-link.py')],
+    ];
+    for (const [cmd, script] of runs) {
+        const help = spawnSync(cmd, [script, '--help'], { encoding: 'utf8' });
+        assert.equal(help.status, 0, script);
+        assert.match(help.stdout, /^usage: /, script);
+        const missing = spawnSync(cmd, [script, join(dir, 'nope.yaml')], { encoding: 'utf8' });
+        assert.notEqual(missing.status, 0, script);
+        assert.match(missing.stderr, /^no file .*nope\.yaml\n$/, script);
+    }
+});

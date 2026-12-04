@@ -77,3 +77,56 @@ test('getSvgContent (MSD anchors, studio previews) finds a loaded path or URL SV
         w.lcards = saved;
     }
 });
+
+// The one font loader (2026.12.0 F0): window.lcards.loadFont used to be a second
+// loader without ?v=, so after an update a browser kept the cached 2026.11.0 font
+// CSS that named deleted files and drew the text in the browser's default font.
+const fontLinks = () => [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => ({ id: l.id, href: l.getAttribute('href') }));
+const registerFonts = () => {
+    am.register('font', 'lcards_swiss_911', null, { url: '/lcards/fonts/lcards_swiss_911.css', byof: true });
+    am.register('font', 'lcards_borg', null, { url: '/lcards/fonts/lcards_borg.css', legacyName: 'cb-lcars_borg' });
+    am.register('font', 'Antonio', null, { url: '/lcards/fonts/lcards_antonio.css', autoLoad: true });
+    am.fontsRegistered();
+};
+
+test('loadFont: a font stack links each lcards_ key once, with ?v=, and skips other names', async () => {
+    registerFonts();
+    await am.loadFont("lcards_swiss_911, 'Georgia', sans-serif");
+    await am.loadFont('lcards_swiss_911');
+    await am.loadFont('cb-lcars_borg');
+    const links = fontLinks();
+    assert.equal(links.length, 2);
+    assert.equal(links[0].id, 'lcards-font-lcards_swiss_911');
+    assert.match(links[0].href, /\/lcards\/fonts\/lcards_swiss_911\.css\?v=/);
+    assert.equal(links[1].id, 'lcards-font-lcards_borg');
+});
+
+test('loadFont: a registered key without the prefix (Antonio, loaded at startup) links its CSS', async () => {
+    registerFonts();
+    await am.loadFont('Antonio');
+    assert.deepEqual(fontLinks().map((l) => l.id), ['lcards-font-Antonio']);
+});
+
+test('loadFont: a stylesheet URL is linked once', async () => {
+    registerFonts();
+    await am.loadFont('https://fonts.example/css?family=X');
+    await am.loadFont('https://fonts.example/css?family=X, lcards_borg');
+    assert.deepEqual(fontLinks().map((l) => l.href.split('?')[0]), ['https://fonts.example/css', '/lcards/fonts/lcards_borg.css']);
+});
+
+test('loadFont: a key asked for before the packs are in waits for them', async () => {
+    const pending = am.loadFont('lcards_swiss_911');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(fontLinks().length, 0);
+    registerFonts();
+    await pending;
+    assert.equal(fontLinks()[0]?.id, 'lcards-font-lcards_swiss_911');
+});
+
+test('loadFont: the old unversioned loader is gone', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const theme = await readFile(new URL('../../src/utils/lcards-theme.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(theme, /export function loadFont/);
+    const tribute = await readFile(new URL('../../src/core/astrometrics/tribute.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(tribute, /lcards-theme\.js/);
+});

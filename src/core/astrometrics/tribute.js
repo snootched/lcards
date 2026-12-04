@@ -20,7 +20,6 @@
  */
 import { resolveColor } from '../themes/resolve-color.js';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
-import { loadFont } from '../../utils/lcards-theme.js';
 import { PORTRAIT } from './tribute-portrait.js';
 
 /** The dedication */
@@ -109,7 +108,7 @@ export function playTribute({ root, element, warp, dim }) {
   ];
   const goldColor = colors[3];
 
-  loadFont(FONT);
+  window.lcards?.loadFont?.(FONT);
   const overlay = document.createElement('div');
   overlay.className = 'astro-tribute';
   overlay.style.cssText = 'position:absolute;inset:0;z-index:2;cursor:pointer;';
