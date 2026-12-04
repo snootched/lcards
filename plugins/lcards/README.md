@@ -1,6 +1,6 @@
 # LCARdS for Claude
 
-The LCARdS skill as a Claude plugin, built for LCARdS 2026.11.0. Claude uses it to write, fix and explain
+The LCARdS skill as a Claude plugin, built for LCARdS 2026.12.0. Claude uses it to write, fix and explain
 [LCARdS](https://lcards.unimatrix01.ca/) configuration for Home Assistant: LCARS-style cards, views and dashboards. It carries
 every card option and built-in name for this version, the user docs, the dashboard gallery, the HA-LCARS
 theme and UIX styling references, and the config checker.
@@ -11,7 +11,8 @@ theme and UIX styling references, and the config checker.
 
 ## What runs on your computer
 
-The plugin is mostly text Claude reads. These parts run code, all with Node.js (Python for one), all offline:
+The plugin is mostly text Claude reads. These parts run code, all with Node.js 20 or newer (Python for one), all offline.
+Without Node.js the hook stays quiet and Claude checks keys against the references instead:
 
 - **The hook** (Claude Code only): after Claude writes or edits a file, `hooks/check-lcards-yaml.mjs` looks at it. If it is a YAML
   file with LCARdS config, it runs the config checker on it and hands the result back to Claude: errors must be fixed, warnings are
@@ -37,6 +38,9 @@ or your setup is sent anywhere.
   ```
   /plugin install lcards --marketplace snootched/lcards
   ```
+
+  On an older Claude Code: `/plugin marketplace add snootched/lcards`, then `/plugin install lcards@lcards`.
+- **claude.ai without the marketplace:** upload `lcards-plugin.zip` under **Plugins** (**Add**, then **Upload plugin**), or `lcards-skill.zip` as a custom skill (no slash commands). Both are on the docs site and each release.
 
 More, including updates and the dev channel: https://lcards.unimatrix01.ca/getting-started/ai-assistance
 

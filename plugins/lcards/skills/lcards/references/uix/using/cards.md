@@ -1,4 +1,4 @@
-<!-- From the UIX documentation, https://uix.lf.technology/using/cards (commit e5832fa, 2026-11-20). Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology. Reformatted for plain markdown. -->
+<!-- From the UIX documentation, https://uix.lf.technology/using/cards (commit 95c40eb, 2026-12-03). Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology. Reformatted for plain markdown. -->
 
 # Styling cards
 

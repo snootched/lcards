@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-lcards-starter (LCARdS 2026.11.0): third-party notices
+lcards-starter (LCARdS 2026.12.0): third-party notices
 
 LCARdS itself is released under the MIT License (LICENSE in the repository,
 https://github.com/snootched/lcards/blob/main/LICENSE).
@@ -5371,15 +5371,35 @@ Settings (key=value; values are YAML):`);
   if (cmd === "build" && id) {
     const params = {};
     let into;
+    const readCard = (path) => {
+      if (!path) throw new Error("--into needs a card file: --into card.yaml");
+      try {
+        return yaml.load(readFileSync(path, "utf8"));
+      } catch (err) {
+        throw new Error(
+          /** @type {any} */
+          err?.code === "ENOENT" ? `--into: no file ${path}` : `--into: can't read ${path}: ${/** @type {any} */
+          err?.message}`
+        );
+      }
+    };
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
-      if (a === "--into") {
-        into = yaml.load(readFileSync(rest[++i], "utf8"));
-        continue;
-      }
-      if (a.startsWith("--into=")) {
-        into = yaml.load(readFileSync(a.slice(7), "utf8"));
-        continue;
+      try {
+        if (a === "--into") {
+          into = readCard(rest[++i]);
+          continue;
+        }
+        if (a.startsWith("--into=")) {
+          into = readCard(a.slice(7));
+          continue;
+        }
+      } catch (err) {
+        console.error(
+          /** @type {Error} */
+          err.message
+        );
+        return 2;
       }
       if (a.startsWith("--")) continue;
       const eq = a.indexOf("=");
