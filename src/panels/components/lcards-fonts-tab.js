@@ -8,11 +8,11 @@
  *   itself: named after a bring-your-own key, it is that font; the family of one of your
  *   fonts, it joins it (another weight); else a new font named after its family.
  * - Your fonts: every font the user has, their own (lcards_user_*) and the bring-your-own
- *   fonts given a file. Each: preview beside Antonio, key, "Use as" (a font of its own
- *   or a bring-your-own font), name, files (weight, style), other names (like Tungsten),
- *   size and spacing.
- * - Bring your own fonts: the checklist of the ones LCARdS can't include, each set or
- *   stood in for by one of your fonts.
+ *   fonts given a file. Each: preview beside Antonio, key, name, "Stands in for" (the
+ *   bring-your-own fonts it draws too, so one font can serve several), files (weight,
+ *   style), other names (like Tungsten), size and spacing.
+ * - Bring your own fonts: the checklist of the ones LCARdS can't include: its own file,
+ *   one of your fonts standing in (Clear), or not set.
  * - Included fonts (read-only) and the files in the folder (housekeeping, Make a font).
  *
  * Every change saves at once (lcards/fonts/save); the backend makes the stylesheet every
@@ -33,7 +33,7 @@ import { escapeHtml } from '../../utils/StringUtils.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import {
-    checkFonts, filesUsed, safeFileName, slugKey, FONT_EXTENSIONS, MAX_FONT_BYTES, METRICS, USER_KEY_PREFIX,
+    checkFonts, filesUsed, placeFace, safeFileName, slugKey, FONT_EXTENSIONS, MAX_FONT_BYTES, METRICS, USER_KEY_PREFIX,
 } from '../../utils/font-settings.js';
 import fontsJson from '../../assets/fonts/fonts.json';
 import '../../editor/components/shared/lcards-form-section.js';
@@ -394,15 +394,23 @@ export class LCARdSFontsTab extends LitElement {
             if (using.length) { result[a.file] = `replaced the file of ${using.map((k) => nameIn(fonts, k)).join(', ')}`; continue; }
             const family = (a.family || stem.replace(/[-_ ]?(regular|bold|italic|medium|light|black|thin|semibold|extrabold|oblique)$/i, '').replace(/[-_]+/g, ' ')).trim().slice(0, 60) || stem.slice(0, 60);
             const lower = family.toLowerCase();
-            let key = Object.keys(fonts).find((k) => (fonts[k].name ?? '').toLowerCase() === lower
-                || (fonts[k].faces ?? []).some((f) => (this._familyOf(f.file) ?? '').toLowerCase() === lower));
+            const face = this._faceFor(a);
+            const slot = `${face.weight} ${face.style}`;
+            // join a font of the same family only where this weight and style are free: a
+            // file is never replaced by one that merely shares its family
+            let key = Object.keys(fonts).find((k) => ((fonts[k].name ?? '').toLowerCase() === lower
+                || (fonts[k].faces ?? []).some((f) => (this._familyOf(f.file) ?? '').toLowerCase() === lower))
+                && !(fonts[k].faces ?? []).some((f) => `${f.weight} ${f.style}` === slot));
             if (key) {
-                fonts[key] = { ...fonts[key], faces: dedupeFaces([...(fonts[key].faces ?? []), this._faceFor(a)]) };
+                fonts[key] = { ...fonts[key], faces: [...(fonts[key].faces ?? []), face] };
                 result[a.file] = `added to your font ${nameIn(fonts, key)}`;
             } else {
-                key = slugKey(family, Object.keys(fonts));
-                fonts[key] = { name: family, aliases: [], faces: [this._faceFor(a)] };
-                result[a.file] = `added as your font ${family} (${key})`;
+                const names = new Set(Object.keys(fonts).map((k) => nameIn(fonts, k).toLowerCase()));
+                let name = family;
+                for (let n = 2; names.has(name.toLowerCase()); n++) name = `${family.slice(0, 54)} (${n})`;
+                key = slugKey(name, Object.keys(fonts));
+                fonts[key] = { name, aliases: [], faces: [face] };
+                result[a.file] = `added as your font ${name} (${key})`;
             }
             changed = true;
         }
@@ -411,27 +419,21 @@ export class LCARdSFontsTab extends LitElement {
     }
 
     /**
-     * Use a font as another: one of your own fonts as a bring-your-own font (Ubuntu Mono
-     * as Swiss 911), a bring-your-own font as a font of its own, or as another.
-     * @param {string} key
-     * @param {string} target - 'own' or a bring-your-own key
+     * The user font standing in for a bring-your-own key, if any.
+     * @param {string} target
      */
-    async _useAs(key, target) {
-        if (target === key || (target === 'own' && key.startsWith(USER_KEY_PREFIX))) return;
-        const entry = this._fonts[key] ?? { aliases: [], faces: [] };
-        const fonts = { ...this._fonts };
-        delete fonts[key];
-        let faces = entry.faces ?? [];
-        const own = this._ownFile(key);
-        if (!faces.length && own) faces = [this._faceFor(this._files.find((f) => f.file === own) ?? { file: own, size: 0, mtime: 0 })];
-        const rest = { aliases: entry.aliases ?? [], faces, ...(entry.metrics ? { metrics: entry.metrics } : {}) };
-        if (target === 'own') {
-            const name = (entry.name || this._familyOf(faces[0]?.file) || MANIFEST[key]?.displayName || 'My font').slice(0, 60);
-            fonts[slugKey(name, Object.keys(fonts))] = { name, ...rest };
-        } else {
-            fonts[target] = rest;
-        }
-        await this._save(fonts);
+    _standIn(target) {
+        return Object.keys(this._fonts).find((k) => (this._fonts[k].stands_in_for ?? []).includes(target));
+    }
+
+    /**
+     * Let one of your fonts stand in for a bring-your-own font (or stop): cards using
+     * that font draw yours. Your font stays as it is.
+     * @param {string} key - a user font
+     * @param {string[]} targets - the bring-your-own keys it stands in for
+     */
+    _setStandsIn(key, targets) {
+        this._change(key, { stands_in_for: [...new Set(targets)] });
     }
 
     async _addTungsten() {
@@ -588,14 +590,16 @@ export class LCARdSFontsTab extends LitElement {
         const noFile = !present && !own;
         const status = noFile ? (faces.length ? 'File missing: shows Antonio' : 'No file yet: shows Antonio')
             : own && missing ? `File missing: uses ${own} instead`
-            : missing ? `${missing} file${missing > 1 ? 's' : ''} missing` : byof ? 'Bring-your-own font' : 'Your font';
-        const unset = Object.keys(MANIFEST).filter((k) => MANIFEST[k].status === 'byof' && !this._yourFontKeys().includes(k));
-        const useAs = [
-            ...(key.startsWith(USER_KEY_PREFIX) ? [{ value: 'own', label: `Its own font (${key})` }] : [{ value: 'own', label: 'A font of its own (lcards_user_...)' }]),
-            ...(byof ? [{ value: key, label: `${this._fontName(key)} (bring your own)` }] : []),
-            ...unset.map((k) => ({ value: k, label: `${MANIFEST[k].displayName} (bring your own)` }))
-                .sort((a, b) => a.label.localeCompare(b.label)),
-        ];
+            : missing ? `${missing} file${missing > 1 ? 's' : ''} missing` : byof ? 'Bring-your-own font'
+            : (entry.stands_in_for ?? []).length ? `Your font, also ${(entry.stands_in_for ?? []).map((k) => this._fontName(k)).join(', ')}` : 'Your font';
+        const mine = key.startsWith(USER_KEY_PREFIX);
+        const stands = entry.stands_in_for ?? [];
+        const yours = this._yourFontKeys();
+        // bring-your-own fonts this one could stand in for: not set otherwise, or already its own
+        const standOptions = Object.keys(MANIFEST)
+            .filter((k) => MANIFEST[k].status === 'byof' && (stands.includes(k) || (!yours.includes(k) && !this._standIn(k))))
+            .map((k) => ({ value: k, label: String(MANIFEST[k].displayName) }))
+            .sort((x, y) => x.label.localeCompare(y.label));
         return html`
             <lcards-form-section data-key=${key} header=${this._fontName(key)} secondary=${status}
                 icon=${noFile || missing ? 'mdi:alert-outline' : 'mdi:check-circle-outline'}
@@ -609,13 +613,14 @@ export class LCARdSFontsTab extends LitElement {
                     <span>YAML key <code>${key}</code></span>
                     <ha-button appearance="plain" size="s" @click=${() => copyTextToClipboard(key)}>Copy</ha-button>
                 </div>
-                ${admin ? html`
+                ${mine && (admin || stands.length) ? html`
                     <ha-selector .hass=${this.hass} .required=${false}
-                        .label=${'Use as'}
-                        .helper=${'A font of its own, or one of the fonts LCARdS no longer includes (cards using that font then draw this one)'}
-                        .selector=${{ select: { mode: 'dropdown', options: useAs } }}
-                        .value=${byof ? key : 'own'}
-                        @value-changed=${(/** @type {CustomEvent} */ e) => e.detail.value && this._useAs(key, e.detail.value)}></ha-selector>` : nothing}
+                        .label=${'Stands in for'}
+                        .helper=${'Fonts LCARdS no longer includes that this font draws too: cards using them show this font'}
+                        .selector=${{ select: { multiple: true, mode: 'dropdown', options: standOptions } }}
+                        .value=${stands}
+                        ?disabled=${!admin}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => this._setStandsIn(key, Array.isArray(e.detail.value) ? e.detail.value : [])}></ha-selector>` : nothing}
                 ${key.startsWith(USER_KEY_PREFIX) ? html`
                     <ha-selector .hass=${this.hass} .required=${false}
                         .label=${'Name'}
@@ -657,26 +662,32 @@ export class LCARdSFontsTab extends LitElement {
             .sort((a, b) => this._fontName(a).localeCompare(this._fontName(b)));
         const yours = this._yourFontKeys();
         const mine = yours.filter((k) => k.startsWith(USER_KEY_PREFIX));
-        const set = keys.filter((k) => yours.includes(k)).length;
+        const set = keys.filter((k) => yours.includes(k) || this._standIn(k)).length;
         return html`
             <lcards-form-section header="Bring your own fonts" icon="mdi:format-font" secondary=${`${set} of ${keys.length} set`}
-                description="Fonts LCARdS can't include. Cards using one show Antonio until you give it a file: upload a file named after it, or use one of your fonts as it."
+                description="Fonts LCARdS can't include. Cards using one show Antonio until it has a file: upload a file named after it, or let one of your fonts stand in for it."
                 ?outlined=${true}>
                 <div class="checklist" role="table" aria-label="Bring your own fonts">
                     ${keys.map((key) => {
-                        const isSet = yours.includes(key);
+                        const own = yours.includes(key);
+                        const standIn = own ? undefined : this._standIn(key);
+                        const isSet = own || !!standIn;
                         return html`
                             <div class="check-row" role="row">
                                 <ha-icon role="cell" class=${isSet ? 'ok' : ''} icon=${isSet ? 'mdi:check-circle-outline' : 'mdi:circle-outline'}></ha-icon>
                                 <div role="cell" class="check-name"><span>${this._fontName(key)}</span><code class="muted">${key}</code></div>
-                                <div role="cell" class="check-status">${isSet
-                                    ? html`<span>Set: see it under Your fonts</span>`
+                                <div role="cell" class="check-status">${own
+                                    ? html`<span>Its own file: see it under Your fonts</span>`
+                                    : standIn ? html`<span>Uses ${this._fontName(standIn)}</span>
+                                        ${admin ? html`<ha-button appearance="plain" size="s"
+                                            @click=${() => this._setStandsIn(standIn, (this._fonts[standIn].stands_in_for ?? []).filter((k) => k !== key))}>Clear</ha-button>` : nothing}`
                                     : admin && mine.length ? html`
                                         <ha-selector .hass=${this.hass} .required=${false}
                                             .label=${'Use one of your fonts'}
                                             .selector=${{ select: { mode: 'dropdown', options: mine.map((k) => ({ value: k, label: this._fontName(k) })) } }}
                                             .value=${''}
-                                            @value-changed=${(/** @type {CustomEvent} */ e) => e.detail.value && this._useAs(e.detail.value, key)}></ha-selector>`
+                                            @value-changed=${(/** @type {CustomEvent} */ e) => e.detail.value
+                                                && this._setStandsIn(e.detail.value, [...(this._fonts[e.detail.value].stands_in_for ?? []), key])}></ha-selector>`
                                     : html`<span class="muted">Not set: shows Antonio</span>`}</div>
                             </div>`;
                     })}
@@ -724,6 +735,10 @@ export class LCARdSFontsTab extends LitElement {
         const entry = this._fonts[key] ?? { aliases: [], faces: [] };
         const faces = entry.faces ?? [];
         const fileOptions = this._files.filter((f) => f.valid !== false).map((f) => ({ value: f.file, label: f.file }));
+        // files this font doesn't use yet, the ones no other font uses first
+        const inFont = new Set(faces.map((f) => f.file));
+        const others = this._files.filter((f) => f.valid !== false && !inFont.has(f.file))
+            .sort((a, b) => Number(!!this._usedBy(a)) - Number(!!this._usedBy(b)));
         const setFace = (/** @type {number} */ i, /** @type {object} */ patch) => this._change(key, { faces: faces.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
         const metrics = entry.metrics ?? {};
         return html`
@@ -746,16 +761,16 @@ export class LCARdSFontsTab extends LitElement {
                     </div>`)}
                 ${admin ? html`
                     <div class="actions">
-                        <ha-button appearance="plain" size="s" ?disabled=${!fileOptions.length}
-                            @click=${() => {
-                                const used = new Set(faces.map((f) => f.file));
-                                const next = this._files.find((f) => f.valid !== false && !used.has(f.file) && !this._usedBy(f))
-                                    ?? this._files.find((f) => f.valid !== false && !used.has(f.file));
-                                if (next) this._change(key, { faces: dedupeFaces([...faces, this._faceFor(next)]) });
-                            }}>${faces.length ? 'Add a file (bold, italic)' : 'Use a file'}</ha-button>
+                        <ha-button appearance="plain" size="s" ?disabled=${!others.length}
+                            title=${others.length ? '' : 'Every font file in the folder is already in this font: upload another first'}
+                            @click=${() => this._change(key, { faces: placeFace(faces, this._faceFor(others[0])) })}>
+                            ${faces.length ? 'Add a weight or style' : 'Use a file from the folder'}</ha-button>
                         <ha-button appearance="plain" size="s" @click=${() => this._pickFiles(async (files) => {
-                            const added = await this._upload(files);
-                            if (added.length) this._change(key, { faces: dedupeFaces([...faces, ...added.map((a) => this._faceFor(a))]) });
+                            // into this font only (not also a font of their own), each in a free slot
+                            const added = await this._upload(files, { assign: false });
+                            let next = this._fonts[key]?.faces ?? faces;
+                            for (const a of added) next = placeFace(next, this._faceFor(a));
+                            if (added.length) this._change(key, { faces: next });
                         })}>Upload a file</ha-button>
                     </div>` : nothing}
             </div>
