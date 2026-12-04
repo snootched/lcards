@@ -4,7 +4,7 @@ description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistan
 
 # Voice Skin
 
-**The LCARdS Voice Skin is a Kiosk Satellite plugin that draws the voice assistant as an LCARS screen: what you said, the answer, the assistant's state and a live voice level, in your dashboard's colours.**
+**The LCARdS Voice Skin is a [Kiosk Satellite](https://kiosksatellite.com/) plugin that draws the voice assistant as an LCARS screen: what you said, the answer, the assistant's state and a live voice level, in your dashboard's colours.**
 
 ![Voice Skin, Comm wave preset: a Picard-style frame with a moving voice level along the top, the state RESPONDING, the question in capitals and the answer below it, in grey and blue](/img/voice-skin/comm-wave.webp)
 
@@ -17,21 +17,19 @@ description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistan
 The [Voice Skin Preview](./voice-skin-preview) draws every preset and setting live, with a turn playing, and lists the settings to copy into Kiosk Satellite. Kiosk Satellite's own settings page has no preview.
 :::
 
-::: warning Early development
-The plugin is in early development: test builds are on its [GitHub releases](https://github.com/snootched/lcards-ks-voice-skin/releases), and it is not in Kiosk Satellite's plugin directory yet. Settings may still change between builds.
-:::
-
 ---
 
 ## Installing
 
-**Install the plugin's ZIP in Kiosk Satellite, then pick it as the assistant's skin.** Kiosk Satellite 2026.12.1 or later is needed.
+**Install the plugin from Kiosk Satellite's Community Plugins, then pick it as the assistant's skin.** Kiosk Satellite 2026.12.1 or later is needed.
 
-1. Download `lcards-voice-skin-<version>.zip` from the plugin's [releases](https://github.com/snootched/lcards-ks-voice-skin/releases). In Kiosk Satellite's Remote Admin, open **Plugin Manager**, then **Developer Tools**, and choose **Install from ZIP**.
-2. On the kiosk, open **Voice Satellite > Appearance** and pick **LCARdS Voice Skin** as the skin. **Preview** there shows the skin for a few seconds, in its idle state.
-3. Open the plugin's settings (Remote Admin > **Plugin Manager > LCARdS Voice Skin**) to choose presets and colours.
+1. In Kiosk Satellite, open **Settings > Plugin Manager** on the kiosk, or **Plugin Manager** in Remote Admin, and turn on **Enable Plugins**.
+2. Choose **Browse plugins**, pick **LCARdS Voice Skin**, and choose **Trust and install**. Its page on the [Kiosk Satellite plugins site](https://kiosksatellite.com/plugins/) has an **Install** button that opens the same step in your kiosk's Remote Admin.
+3. On the kiosk, open **Voice Satellite > Appearance** and pick **LCARdS Voice Skin** as the skin. **Preview** there shows the skin for a few seconds, in its idle state.
+4. Open the plugin's settings (**Plugin Manager > LCARdS Voice Skin**) to choose presets and colours.
 
 - A conversation needs an Assist pipeline in Home Assistant with speech to text and text to speech. The skin only draws it; any pipeline works.
+- **Updates:** Kiosk Satellite checks for new releases and marks the plugin **New version** in Plugin Manager; its check for updates button, then **Trust and update**, installs it. Your settings are kept. The plugin's [releases](https://github.com/snootched/lcards-ks-voice-skin/releases) list what changed.
 - Kiosk Satellite's Preview always shows the idle state with the voice level at rest. Listening, processing and the moving level only appear in a real conversation, or in the [preview page](./voice-skin-preview).
 
 ---
