@@ -294,7 +294,7 @@
        },
        "feeds": {
         "type": "string",
-        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left"
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
        },
        "path": {
         "type": "array",
@@ -580,7 +580,7 @@
        },
        "feeds": {
         "type": "string",
-        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left"
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
        },
        "path": {
         "type": "array",
@@ -716,7 +716,7 @@
        },
        "feeds": {
         "type": "string",
-        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left"
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
        },
        "path": {
         "type": "array",
@@ -2518,7 +2518,7 @@
       "total_name": {
        "type": "string",
        "default": "Total",
-       "description": "The name of the box that holds several boxes at the top"
+       "description": "The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)"
       }
      },
      "additionalProperties": false

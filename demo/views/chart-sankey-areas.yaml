@@ -1,6 +1,7 @@
 # Power by room from areas (2026-12-05): a target brings in everything in the two test
 # rooms (the bridge also holds a lamp and climate sensors); filter keeps only the power
-# sensors, and levels puts each under its room. Solar and grid feed the ship. The meters
+# sensors, and levels puts each under its room. Solar and grid feed the total (feeds:
+# Ship, the total_name), so every room. The meters
 # are template sensors that follow the clock (tests/ha/ha-client.mjs TEST_POWER).
 title: Sankey by area
 path: chart-sankey-areas
@@ -24,14 +25,11 @@ sections:
               area_id: [lcards_test_bridge, lcards_test_cargo]
             filter:
               device_class: power
+        # the supplies feed the total (named Ship), so everything at the top
         style:
           sankey:
             levels: [area]
-            boxes:
-              - name: LCARdS Test Bridge
-                part_of: Ship
-              - name: LCARdS Test Cargo
-                part_of: Ship
+            total_name: Ship
         grid_options: { columns: 24, rows: 6 }
       # the same filtered target as lines: one series per power sensor
       - type: custom:lcards-chart

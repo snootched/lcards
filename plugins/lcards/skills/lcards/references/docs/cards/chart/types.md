@@ -308,6 +308,7 @@ sources:
 **A `sankey` chart shows where power or energy goes: grid and solar into the house, the house out to its rooms and devices.** Each series is a box as big as its value, and you say where it sits: `part_of` puts it inside another box, `feeds` makes it a supply flowing into one.
 
 - A `part_of` name that no series has makes a box of its own (a room, a circuit), as big as what is inside it. Series left at the top stand side by side under a total box.
+- A supply with `feeds: Total` (the total box's name) feeds everything at the top, so solar and grid can supply all your rooms without a House box.
 - A box with its own series (a house meter) shows what its parts don't account for as an untracked box.
 - With [long-term statistics](./series#long-term-statistics), a box is the total over the window (energy for the day, say); otherwise its latest value.
 
@@ -340,7 +341,7 @@ style:
 ```
 
 ::: details More about sankey charts
-- **Building one in the chart studio:** pick Sankey and add a series per meter. The Flows section comes before the series, with a picture of how the boxes connect: there, drag each box into the box it is part of, onto a box's Fed by to make it a supply, or back to Top level; New box adds a room or a floor. Each series' Flow settings do the same from a list (type a new name and press Enter). The Flows section also lists what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
+- **Building one in the chart studio:** pick Sankey and add a series per meter. The Flows section comes before the series, with a picture of how the boxes connect: there, drag each box into the box it is part of, onto a box's Fed by to make it a supply, or back to Top level; a supply on Top level's Fed by feeds everything; New box adds a room or a floor. The meters a label or area series brings in show one by one, and dragging one moves them all (they share one source); Group by area puts each under its room. Each series' Flow settings do the same from a list (type a new name and press Enter). The Flows section also lists what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
 - **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. With one source whose `target` covers your areas and whose [`filter`](./series#entities-from-home-assistant) is `device_class: power`, every power meter lands under its room. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
 - **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
@@ -352,7 +353,7 @@ style:
 | `feeds` | string | - | On a series: the box it supplies (a flow from this one into that box) |
 | `style.sankey.boxes` | list | - | Boxes without a series: each a `name` with its own `part_of` or `feeds` |
 | `style.sankey.levels` | list | - | `area`, `floor`: put series that are part of nothing under their place in Home Assistant |
-| `style.sankey.total_name` | string | `Total` | The box that holds several boxes at the top |
+| `style.sankey.total_name` | string | `Total` | The box that holds the boxes at the top; `feeds` with this name feeds everything |
 | `style.sankey.untracked` | boolean | `true` | Show what a box's parts don't account for |
 | `style.sankey.untracked_name` | string | `Untracked` | The name of the untracked boxes |
 | `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
