@@ -315,13 +315,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                 grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
                 gap: var(--ha-space-2);
             }
-            .box-row {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-                gap: var(--ha-space-2);
-                align-items: center;
-                margin-bottom: var(--ha-space-2);
-            }
             .flow-list {
                 display: grid;
                 gap: var(--ha-space-1);
@@ -1295,24 +1288,10 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _renderSankeySettings() {
-        const boxes = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
-        const setBoxes = (next) => this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
-        const patchBox = (index, patch) => setBoxes(boxes.map((b, i) => {
-            if (i !== index) return b;
-            const merged = { ...b, ...patch };
-            return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== '' && v !== null));
-        }));
-        const states = this.hass?.states ?? {};
-        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
-        const names = [...new Set([
-            ...sources.map((s) => String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? '').trim()),
-            ...sources.flatMap((s) => [s.part_of, s.feeds]),
-            ...boxes.flatMap((b) => [b.name, b.part_of])
-        ].filter(Boolean).map(String))];
         return html`
             <lcards-form-section
                 header="Sankey"
-                description="The boxes around the series: a total, the untracked rest, rooms and floors"
+                description="The total and untracked boxes, and grouping by area and floor"
                 icon="mdi:source-branch"
                 ?expanded=${true}>
                 ${this._field('style.sankey.levels', { label: 'Group by', helper: 'Put series that are part of nothing under their area (and floor) in Home Assistant' })}
@@ -1320,30 +1299,56 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.sankey.untracked', { label: 'Show untracked', helper: 'What a box\'s parts don\'t account for, as a box of its own' })}
                 ${this._getConfigValue('style.sankey.untracked') !== false ? this._field('style.sankey.untracked_name', { label: 'Untracked box name', helper: 'Default Untracked' }) : ''}
 
-                <h4>Boxes</h4>
-                ${boxes.length === 0 ? html`
-                    <p class="hint">A series' Part of can name a new box (a room). Add it here to put that box inside another one (a room on a floor).</p>
-                ` : boxes.map((box, index) => html`
-                    <div class="box-row">
-                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Box name'} .value=${box.name ?? ''}
-                            .selector=${{ select: { mode: 'dropdown', custom_value: true, options: names.filter((n) => n !== box.part_of).map((n) => ({ value: n, label: n })) } }}
-                            @value-changed=${(e) => patchBox(index, { name: e.detail.value })}>
-                        </ha-selector>
-                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Part of'} .value=${box.part_of ?? ''}
-                            .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: '(Top level)' }, ...names.filter((n) => n !== box.name).map((n) => ({ value: n, label: n }))] } }}
-                            @value-changed=${(e) => patchBox(index, { part_of: e.detail.value })}>
-                        </ha-selector>
-                        <ha-icon-button .label=${'Remove box'}
-                            @click=${() => setBoxes(boxes.filter((_, i) => i !== index))}>
-                            <ha-icon icon="mdi:delete"></ha-icon>
-                        </ha-icon-button>
-                    </div>
-                `)}
-                <ha-button appearance="outlined" @click=${() => setBoxes([...boxes, { name: '' }])}>
-                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
-                    Add box
-                </ha-button>
             </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Sankey boxes without a series (a room typed into a Part of): each with its
+     * own Part of, so a room can sit on a floor. Kept in style.sankey.boxes.
+     * @param {Array<Record<string, any>>} series - with their names resolved
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSankeyBoxes(series) {
+        const TOP = '(Top level)';
+        const sankey = this._workingConfig.style?.sankey ?? {};
+        const saved = Array.isArray(sankey.boxes) ? sankey.boxes : [];
+        const seriesNames = new Set(series.map((s) => s.name).filter(Boolean));
+        const named = [...new Set([
+            ...series.flatMap((s) => [s.part_of, s.feeds]),
+            ...saved.flatMap((b) => [b.name, b.part_of])
+        ].filter(Boolean).map((n) => String(n).trim()))];
+        const boxes = named.filter((n) => !seriesNames.has(n));
+        if (!boxes.length) return '';
+        const partOf = (name) => saved.find((b) => String(b.name).trim() === name)?.part_of;
+        const parents = new Map(saved.filter((b) => b.part_of).map((b) => [String(b.name).trim(), String(b.part_of).trim()]));
+        series.forEach((s) => { if (s.part_of) parents.set(s.name, String(s.part_of).trim()); });
+        /** Is `name` this box or inside it? (it can't be part of one inside itself) */
+        const inside = (name, box) => {
+            for (let n = name, i = 0; n && i < named.length + seriesNames.size + 1; n = parents.get(n) ?? '', i++) if (n === box) return true;
+            return false;
+        };
+        const setPartOf = (name, value) => {
+            const v = value && value !== TOP ? String(value).trim() : undefined;
+            const rest = saved.filter((b) => String(b.name).trim() !== name);
+            const next = v ? [...rest, { name, part_of: v }] : rest;
+            this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
+        };
+        return html`
+            <h4>Boxes without a series</h4>
+            ${boxes.map((name) => html`
+                <ha-selector .required=${false} .hass=${this.hass}
+                    .label=${`${name}: part of`}
+                    .helper=${'Put this box inside another (a room on a floor), or leave it at the top'}
+                    .value=${partOf(name) ?? TOP}
+                    .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [
+                        { value: TOP, label: '(Top level)' },
+                        ...[...seriesNames, ...named].filter((n, i, all) => all.indexOf(n) === i && n !== name && !inside(n, name)).map((n) => ({ value: n, label: n }))
+                    ] } }}
+                    @value-changed=${(e) => setPartOf(name, e.detail.value)}>
+                </ha-selector>
+            `)}
         `;
     }
 
@@ -1388,6 +1393,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
                 description="What the chart draws from the series above, with their current values">
                 ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
+                ${this._renderSankeyBoxes(series)}
                 ${lines.length ? html`
                     <div class="flow-list">
                         ${lines.map((l) => html`<div class="flow-line ${l.muted ? 'muted' : ''}" style="padding-left: calc(${l.depth} * var(--ha-space-4))">

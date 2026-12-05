@@ -25,6 +25,8 @@ import './shared/lcards-color-picker.js';
 import './editors/lcards-color-section-v2.js';
 import { FIXED_DOMAIN_STATES } from '../../utils/ha-state-color.js';
 
+/** The sankey picker's "(Top level)" choice (part of nothing). */
+const TOP_LEVEL = '(Top level)';
 const SOURCE_KINDS = [
   { value: 'history', label: 'Entity history' },
   { value: 'statistics', label: 'Entity long-term statistics' },
@@ -150,6 +152,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     /** @type {any} */
     this.config = {};
     this._expanded = 0;
+    /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
+    this._sankeyRoles = new Map();
   }
 
   /** Current series list (canonical; legacy configs are migrated for editing). */
@@ -172,7 +176,14 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    * @param {Object} patch - undefined values remove keys
    */
   _patch(index, patch) {
-    const sources = this._sources.map((s, i) => (i === index ? prune({ ...s, ...patch }) : s));
+    const sources = this._sources.map((s, i) => {
+      if (i !== index) return s;
+      const next = prune({ ...s, ...patch });
+      // an entity series keeps its (empty) entity until one is picked: without it the
+      // series reads as the old format and its name turns into a data source
+      if (next.datasource === undefined && !next.target && next.entity === undefined) next.entity = '';
+      return next;
+    });
     this._commit(sources);
   }
 
@@ -457,7 +468,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    */
   _renderFlowFields(series, index) {
     const own = this._displayName(series);
-    const role = series.feeds ? 'feeds' : 'part_of';
+    // the role picked before a box is: kept here until the box is set
+    const role = series.feeds ? 'feeds' : series.part_of ? 'part_of' : (this._sankeyRoles.get(index) ?? 'part_of');
     const { names, parentOf } = this._sankeyBoxes();
     /** Is `name` this box or inside it? */
     const inside = (/** @type {string} */ name) => {
@@ -472,7 +484,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const choices = names.filter((n) => n !== own && (role === 'part_of' ? !inside(n) : !above(n)));
     const current = String(series[role] ?? '').trim();
     const options = [
-      ...(role === 'part_of' ? [{ value: '', label: '(Top level: beside the other top boxes)' }] : []),
+      // not '': Home Assistant's typed-value picker ignores choosing an empty value
+      ...(role === 'part_of' ? [{ value: TOP_LEVEL, label: TOP_LEVEL }] : []),
       ...choices.map((n) => ({ value: n, label: n }))
     ];
     if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
@@ -485,9 +498,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             { value: 'part_of', label: 'Is part of a box (uses power)' },
             { value: 'feeds', label: 'Feeds a box (supplies power)' }
           ], (v) => {
-            if (v === role) return;
+            // the field's clear button: keep the role (a series is always one or the other)
+            if (!v || v === role) return;
+            this._sankeyRoles.set(index, v);
             const box = series[role];
-            this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
+            if (box) this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
+            else this.requestUpdate();
           })}
           <div class="full">
             <ha-selector .required=${false}
@@ -497,8 +513,11 @@ export class LCARdSChartSeriesListEditor extends LitElement {
                 ? 'Pick a box, or type a new name (a room, a circuit): series in the same box are drawn side by side inside it'
                 : 'Pick the box it supplies, or type a new name (the house): it is drawn on the left, flowing in'}
               .selector=${{ select: { mode: 'dropdown', custom_value: true, options } }}
-              .value=${current}
-              @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { [role]: String(e.detail.value ?? '').trim() || undefined })}>
+              .value=${current || (role === 'part_of' ? TOP_LEVEL : '')}
+              @value-changed=${(/** @type {CustomEvent} */ e) => {
+                const v = String(e.detail.value ?? '').trim();
+                this._patch(index, { [role]: v && v !== TOP_LEVEL ? v : undefined });
+              }}>
             </ha-selector>
           </div>
         </div>

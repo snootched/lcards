@@ -271,7 +271,7 @@ test('sankey: boxes are picked, not typed, and the flows show while building', a
         await studio.updateComplete;
         return { opts, custom: picker.selector.select.custom_value };
     });
-    expect(options.opts).toEqual(['', 'Overhead']);
+    expect(options.opts).toEqual(['(Top level)', 'Overhead']);
     expect(options.custom).toBe(true);
     await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
@@ -288,4 +288,52 @@ test('sankey: boxes are picked, not typed, and the flows show while building', a
     expect(await flows()).toEqual(['Living room → Outlet 1', 'Living room → Overhead']);
     const saved = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.part_of));
     expect(saved).toEqual(['Living room', 'Living room']);
+});
+
+// Found in the 2026-12-05 walkthrough: "Feeds a box" fell back to "Is part of a box"
+// until a box was picked, and a Box name typed before the entity turned the series
+// into a data source (a series with neither reads as the old format)
+test('sankey: the role sticks before a box is picked; a box name before the entity keeps an entity series', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list.shadowRoot.querySelector('.header ha-button').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        const field = (label) => [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === label);
+        field('Box name').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Grid' } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        field('This series').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'feeds' } }));
+        await list.updateComplete;
+        return { source: studio._workingConfig.sources[0], role: field('This series').value, picker: field('Feeds')?.label, kind: field('Source').value };
+    });
+    expect(r.source).toEqual({ entity: '', name: 'Grid' });
+    expect(r.kind).toBe('history');
+    expect(r.role).toBe('feeds');
+    expect(r.picker).toBe('Feeds');
+});
+
+// The walkthrough's blocker: a typed box (Living room) could only be put in another box
+// from the Appearance tab; it now has its own Part of in the Flows section
+test('sankey: a box without a series gets its own Part of in Flows', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet 1', part_of: 'Living room' },
+        { entity: 'sensor.demo_humidity', name: 'Overhead', part_of: 'Living room' }
+    ] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const flows = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
+        const box = [...flows.querySelectorAll('ha-selector')].find((s) => s.label === 'Living room: part of');
+        const options = box.selector.select.options.map((o) => o.value);
+        box.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'House' } }));
+        await studio.updateComplete;
+        const lines = [...studio.shadowRoot.querySelectorAll('lcards-form-section[header="Flows"] .flow-line span:first-child')].map((e) => e.textContent.trim());
+        return { options, boxes: studio._workingConfig.style?.sankey?.boxes, lines };
+    });
+    // not the boxes inside it
+    expect(r.options).toEqual(['(Top level)']);
+    expect(r.boxes).toEqual([{ name: 'Living room', part_of: 'House' }]);
+    expect(r.lines).toEqual(['House → Living room', 'Living room → Outlet 1', 'Living room → Overhead']);
 });
