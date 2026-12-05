@@ -240,3 +240,28 @@ test('a 3D chart keeps the camera the user turned it to, and a plain wheel scrol
     await expect.poll(async () => (await camera()).distance).toBeLessThan(turned.distance);
     await expectNoErrors(page);
 });
+
+// echarts-gl picks from offsetX/offsetY (touch events have none), and a tap's click
+// found no 2D element and hid the tip: a tap on a 3D chart showed nothing
+test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+    for (const type of ['bar3D', 'surface']) {
+        test(`a tap on a ${type} shows the value under it`, async ({ page }) => {
+            await page.setViewportSize({ width: 1000, height: 700 });
+            const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+            await page.evaluate((t) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: t, graph_span: '7d', sources: [{ entity: 'sensor.demo_temperature', name: 'T' }] }), type);
+            await chartReady(card);
+            await page.waitForTimeout(1000);
+            const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
+            await page.touchscreen.tap(box.x + box.width * 0.45, box.y + box.height * 0.5);
+            await page.waitForTimeout(400);
+            const tip = await card.evaluate((el) => {
+                const t = [...el.shadowRoot.querySelectorAll('.chart-container div')].find((d) => d.style.position === 'absolute' && d.textContent.trim());
+                return t ? { visible: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden' && getComputedStyle(t).opacity !== '0', text: t.textContent } : null;
+            });
+            expect(tip?.visible).toBe(true);
+            expect(tip?.text).toMatch(/°C/);
+            await expectNoErrors(page);
+        });
+    }
+});

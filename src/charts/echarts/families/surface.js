@@ -43,6 +43,9 @@ export function buildSurface(ctx) {
     textStyle: { fontFamily: text.fontFamily, fontSize: text.fontSize, color: text.foreground },
     tooltip: {
       ...tooltipBox(ctx),
+      // not on click: a tap's click finds no 2D element under it (the 3D scene is
+      // drawn in WebGL) and would hide the tooltip the touch just showed
+      triggerOn: 'mousemove',
       formatter: (/** @type {any} */ p) => {
         const [hour, row, value] = p.value ?? [];
         return tooltipHeader(`${names.row(row)} ${names.hourTitle(hour)}`)
