@@ -201,7 +201,7 @@ sources:
 - **The tooltip** shows the row, the state, when it started and ended, and how long it lasted.
 - **The last bar** runs to now and grows as time passes.
 - **Active and inactive** follow Home Assistant's split, which differs from domain to domain: a lock is active when unlocked, a cover when not closed, a climate entity in every mode but `off`. `unavailable` covers `unknown` too.
-- **Bars with the same label** share a row (`style.group_rows`); give two series the same `name` to put them on one row.
+- **Series with the same name** share a row (`style.group_rows`): give two series the same `name` to put them on one row.
 :::
 
 | Key | Type | Default | Description |
@@ -209,7 +209,7 @@ sources:
 | `color` | colour / map | the theme's state colours | On each series: one colour for every bar, or a colour per state (`heat: var(--lcars-orange)`, `active`, `inactive`, `unavailable`, `default`) |
 | `states` | list | every state | On each series: the states to draw, exact states and the words `active`, `inactive` and `unavailable` |
 | `min_duration` | string | - | On each series: a state shorter than this joins the one before it (`30s`, `10min`) |
-| `style.group_rows` | boolean | `true` | Put bars with the same label on one row |
+| `style.group_rows` | boolean | `true` | Series with the same name share one row |
 | `style.show_labels` | boolean | `true` | Show the state on the bars |
 
 ## Range charts

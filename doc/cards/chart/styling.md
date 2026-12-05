@@ -121,7 +121,7 @@ style:
 ::: details More about fills
 - **Pattern and image:** `pattern` draws diagonal stripes over the fill. `image` fills with the picture in `style.fill.image` (a URL), repeated.
 - **Per series:** a series' own `opacity` wins over `style.fill.opacity` for that series.
-- **Chart types with their own fill:** range areas use opacity `0.35` and polar area charts `0.8` unless `style.fill.opacity` is set.
+- **Chart types with their own fill:** range areas and radars use opacity `0.35`, polar areas `0.8`, theme rivers `0.85`, 24-hour clocks `0.9`, sankey flows `0.45`, and timelines, bar races and 3D charts `1`, unless `style.fill.opacity` is set.
 :::
 
 | Key | Type | Default | Description |

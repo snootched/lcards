@@ -238,7 +238,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    */
   _warnings(series) {
     const warnings = [];
-    if (series.entity && kindOf(series) === 'history') {
+    // a timeline draws states as they are: text is what it plots
+    if (series.entity && kindOf(series) === 'history' && this.config?.chart_type !== 'rangeBar') {
       const state = this.hass?.states?.[series.entity];
       const raw = series.attribute ? state?.attributes?.[series.attribute] : state?.state;
       if (state && raw !== undefined && toNumericValue(raw) === null && !['unavailable', 'unknown'].includes(String(raw))) {
@@ -248,6 +249,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const [normalized] = normalizeChartSources({ chart_type: this.config?.chart_type, sources: [series] });
     const problem = normalized && arrayChartProblem(normalized, this.config?.chart_type || 'line');
     if (problem) warnings.push(`This chart type plots ranges: ${problem}.`);
+    if (this.config?.chart_type === 'sankey' && (!series.from || !series.to)) {
+      warnings.push('A flow needs a From box and a To box: set them under Display. The flow is left out until both are set.');
+    }
     return warnings;
   }
 

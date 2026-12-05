@@ -1549,11 +1549,11 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
       'contour-field': 'mdi:elevation-rise',
       'cascade': 'mdi:format-columns',
       'level':        'mdi:water',
-      'fluid':        'mdi:water-wave',
+      'fluid':        'mdi:waves',
       'plasma':       'mdi:fire',
       'flow':         'mdi:wave',
       'shimmer':      'mdi:shimmer',
-      'scanlines':    'mdi:television-scan',
+      'scanlines':    'mdi:television-classic',
       'image':        'mdi:image',
       'solid':        'mdi:square-rounded'
     };

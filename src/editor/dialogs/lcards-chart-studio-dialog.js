@@ -38,7 +38,7 @@ import '../components/datasources/lcards-datasource-editor-tab.js';
 import '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
-import { optionApplies } from '../../charts/chart-type-options.js';
+import { optionApplies, optionDefault } from '../../charts/chart-type-options.js';
 
 /** Chart types drawn in 3D (echarts-gl). */
 const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
@@ -52,7 +52,6 @@ import { resolveTarget, orderTargetIds } from '../../utils/ha-targets.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
-import { LEGEND_ON_BY_DEFAULT } from '../../charts/chart-types.js';
 
 export class LCARdSChartStudioDialog extends LitElement {
     static get properties() {
@@ -202,13 +201,17 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _getConfigValue(path) {
-        if (path === 'style.legend.show') return this._legendShown();
         const parts = path.split('.');
-        let value = this._workingConfig;
+        let value = /** @type {any} */ (this._workingConfig);
 
         for (const part of parts) {
-            if (value === undefined || value === null) return undefined;
+            if (value === undefined || value === null) { value = undefined; break; }
             value = value[part];
+        }
+        // unset: what this chart type draws without it (the schema has one default for all)
+        if (value === undefined) {
+            if (path === 'style.markers.size' && this._hasScatter()) return 6;
+            return optionDefault(path, this._workingConfig);
         }
 
         return value;
@@ -759,8 +762,7 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     _legendShown() {
-        return this._workingConfig?.style?.legend?.show
-            ?? LEGEND_ON_BY_DEFAULT.has(this._workingConfig?.chart_type ?? 'line');
+        return this._getConfigValue('style.legend.show') === true;
     }
 
     /**
@@ -854,6 +856,9 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderDataTab() {
         return html`
             <div class="data-tab">
+                <!-- The chart type first: it decides which series fields there are -->
+                ${this._renderChartTypeSelector()}
+
                 <!-- Series List Editor Component -->
                 <lcards-chart-series-list-editor
                     .hass=${this.hass}
@@ -867,9 +872,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                         Manage data sources
                     </ha-button>
                 </div>
-
-                <!-- Chart Type Selector -->
-                ${this._renderChartTypeSelector()}
 
                 ${this._renderTimeAndAxes()}
 
@@ -918,7 +920,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'scatter', label: 'Scatter', icon: 'mdi:chart-scatter-plot', minSeries: 1,
                 desc: 'Correlations', docs: 'chartTypes',
-                infoText: 'Plots individual readings as dots without connecting lines. Useful for spotting patterns and outliers. Tip: increase Marker Size in Appearance if the dots are too small.'
+                infoText: 'Plots individual readings as dots without connecting lines. Useful for spotting patterns and outliers. Tip: increase Marker Size in the Elements tab if the dots are too small.'
             },
             {
                 value: 'heatmap', label: 'Heatmap', icon: 'mdi:grid', minSeries: 1,
@@ -968,7 +970,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 infoText: 'Shaded band between a low and a high value over time. Set each series to Grouping: Min/max band, or use long-term statistics (the band runs from each period\'s min to max).'
             },
             {
-                value: 'candlestick', label: 'Candlestick', icon: 'mdi:chart-candlestick', minSeries: 1,
+                value: 'candlestick', label: 'Candlestick', icon: 'mdi:finance', minSeries: 1,
                 desc: 'OHLC financial data', docs: 'chartRangeCharts',
                 needs: 'grouping',
                 infoText: 'Open/high/low/close bars per time bucket. Set each series to Grouping: Open/high/low/close with a bucket length (e.g. 1h).'
@@ -987,12 +989,12 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
                 desc: 'Flows from box to box', docs: 'chartSankey',
-                infoText: 'Energy or power flowing between boxes. Give each series a From and a To box (in YAML: from, to); its value sets how wide the flow is. With statistics, a flow is the total over the window.'
+                infoText: 'Energy or power flowing between boxes. Each series is one flow: set its From and To boxes in its Display settings (boxes are named by the flows); its value sets how wide the flow is. With statistics, a flow is the total over the window.'
             },
             {
                 value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
                 desc: 'A dial with a needle', docs: 'chartGaugeDial',
-                infoText: 'A dial with ticks and a needle per series, from gauge_min to gauge_max. A series colour by value (above:, between:) bands the dial.'
+                infoText: 'A dial with ticks and a needle per series, from gauge_min to gauge_max. The first series\' colour by value (above:, between:) bands the dial.'
             },
             {
                 value: 'barRace', label: 'Bar Race', icon: 'mdi:podium', minSeries: 2,
@@ -1006,8 +1008,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             },
             {
                 value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
-                desc: 'Rings by floor and area', docs: 'chartSunburst',
-                infoText: 'Rings from the middle out by each entity\'s floor and area in Home Assistant (style.sunburst.levels), each slice as big as its value.'
+                desc: 'Rings by area and floor', docs: 'chartSunburst',
+                infoText: 'Rings from the middle out by each entity\'s area in Home Assistant (add floor or device in the Rings section of Appearance), or a series\' own path; each slice as big as its value.'
             },
             {
                 value: 'themeRiver', label: 'Theme River', icon: 'mdi:waves', minSeries: 2,
@@ -1068,6 +1070,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                                 <div style="font-size: 13px; line-height: 1.5; color: var(--secondary-text-color);">
                                     ${selected.infoText}
                                 </div>
+                                ${seriesCount < selected.minSeries ? html`
+                                    <div style="font-size: 13px; line-height: 1.5; margin-top: var(--ha-space-1);">
+                                        ${seriesCount === 0 ? `Next, add ${selected.minSeries > 1 ? `${selected.minSeries} series` : 'a series'} below.` : `Add ${selected.minSeries - seriesCount} more series below: this type needs ${selected.minSeries}.`}
+                                    </div>
+                                ` : ''}
                                 <div class="info-guide-links" style="margin-top: var(--ha-space-2); font-size: 13px;">
                                     <a href=${docsUrl(DOCS[selected.docs])} target="_blank" rel="noopener noreferrer">${selected.label} chart docs →</a>
                                 </div>
@@ -1086,25 +1093,20 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                         return html`
                             <div
-                                class="chart-type-card ${isSelected ? 'selected' : ''} ${!isCompatible ? 'disabled' : ''}"
+                                class="chart-type-card ${isSelected ? 'selected' : ''}"
                                 style="
                                     padding: 12px;
                                     border: 2px solid ${isSelected ? 'var(--primary-color)' : 'var(--divider-color)'};
                                     border-radius: 8px;
-                                    cursor: ${isCompatible ? 'pointer' : 'not-allowed'};
+                                    cursor: pointer;
                                     transition: all 0.2s;
                                     background: ${isSelected ? 'var(--primary-color)' : 'var(--card-background-color)'};
                                     color: ${isSelected ? 'white' : 'var(--primary-text-color)'};
                                     text-align: center;
-                                    opacity: ${isCompatible ? '1' : '0.4'};
                                     position: relative;
                                 "
-                                @click=${() => {
-                                    if (isCompatible) {
-                                        this._setConfigValue('chart_type', type.value);
-                                    }
-                                }}
-                                title="${!isCompatible ? `Requires ${type.minSeries}+ series` : type.desc}">
+                                @click=${() => this._setConfigValue('chart_type', type.value)}
+                                title="${type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc}">
 
                                 <ha-icon icon="${type.icon}" style="font-size: 28px; margin-bottom: 6px;"></ha-icon>
                                 <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">
@@ -1130,11 +1132,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                     })}
                 </div>
 
-                ${seriesCount < 2 ? html`
-                    <lcards-message type="info" style="margin-top: 12px;">
-                        <strong>Tip:</strong> Pie and Donut charts require 2+ series. Add more series in the Data Sources tab to unlock them.
-                    </lcards-message>
-                ` : ''}
             </lcards-form-section>
         `;
     }
@@ -1601,7 +1598,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         return html`
             <lcards-message type="info">
-                Colours are CSS variables (<code>var(--lcars-blue)</code>) or hex codes; a list cycles through the series.
+                Colours are any LCARdS colour: a CSS variable (<code>var(--lcars-blue)</code>), a theme: token, alpha() or mix(), or hex and rgba; a list cycles through the series.
             </lcards-message>
 
             ${this._workingConfig.chart_type === 'rangeBar' ? html`
@@ -1610,7 +1607,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="How the timeline's bars are laid out"
                     icon="mdi:chart-timeline"
                     ?expanded=${true}>
-                    ${this._field('style.group_rows', { label: 'One row per label', helper: 'Bars with the same label share a row' })}
+                    ${this._field('style.group_rows', { label: 'One row per name', helper: 'Series with the same name share a row' })}
                     ${this._field('style.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
                     ${this._field('style.data_labels.font_size', { label: 'Label size' })}
                 </lcards-form-section>
@@ -1625,7 +1622,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
                     ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
                     ${this._field('style.gauge_hollow')}
-                    ${this._field('style.gauge_total', { label: 'Show the total' })}
+                    ${this._field('style.gauge_total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
                     ${this._field('style.value_format', { label: 'Values as percent' })}
                 </lcards-form-section>
             ` : ''}
@@ -1669,7 +1666,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The colour of the boxes"
                     icon="mdi:chart-box-outline"
                     ?expanded=${true}>
-                    ${this._renderSingleColorPicker('style.color', 'Box colour', 'Default: the theme accent colour')}
+                    ${this._renderSingleColorPicker('style.color', 'Box colour', 'Default: LCARS blue')}
                 </lcards-form-section>
             ` : ''}
 
@@ -1795,7 +1792,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <div style="display: grid; gap: 12px;">
                     ${this._renderSingleColorPicker('style.colors.axis.x', 'X-Axis', 'X-axis color')}
                     ${this._renderSingleColorPicker('style.colors.axis.y', 'Y-Axis', 'Y-axis color')}
-                    ${this._renderSingleColorPicker('style.colors.axis.border', 'Axis Border', 'Border around chart')}
+                    ${this._renderSingleColorPicker('style.colors.axis.border', 'Axis Lines', 'The axis lines (shown with Show X-Axis Border or Show Y-Axis Border)')}
                     ${this._renderSingleColorPicker('style.colors.axis.ticks', 'Axis Ticks', 'Tick mark color')}
                 </div>
             </lcards-form-section>
@@ -1855,10 +1852,9 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.markers.size', {
                     label: 'Marker Size',
-                    helper: this._hasScatter()
-                        ? 'Size of data point circles. Scatter series need markers: 0 or blank uses 6'
-                        : 'Size of data point circles (0 to hide markers)',
-                    value: this._workingConfig.style?.markers?.size ?? (this._hasScatter() ? 6 : undefined)
+                    helper: this._hasScatter() || this._workingConfig.chart_type === 'scatter3D'
+                        ? 'Size of the dots (0 or blank uses 6)'
+                        : this._workingConfig.chart_type === 'radar' ? 'Size of the points (0 draws small dots)' : 'Size of the points (0 hides them)'
                 })}
 
                 ${this._field('style.markers.shape', {
@@ -1902,7 +1898,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.xaxis.labels.show', {
                     label: 'Show X-Axis Labels',
-                    helper: 'Display labels below the chart (typically timestamps or categories)'
+                    helper: 'The times or categories along the X axis (the spoke names on a radar)'
                 })}
 
                 ${this._field('style.xaxis.labels.rotate', {
@@ -1930,7 +1926,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.yaxis.labels.show', {
                     label: 'Show Y-Axis Labels',
-                    helper: 'Display value labels on the left side of the chart'
+                    helper: 'The values along the Y axis'
                 })}
 
                 ${this._field('style.yaxis.labels.width')}
@@ -1988,10 +1984,10 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.data_labels.show', {
                     label: 'Show Data Labels',
-                    helper: 'Display values directly on data points (can be cluttered with many points)'
+                    helper: 'Write each value on the chart (a slice\'s percentage on pies); can be cluttered with many points'
                 })}
 
-                ${this._getNestedValue('style.data_labels.show') ? html`
+                ${this._getConfigValue('style.data_labels.show') === true ? html`
                     ${this._field('style.data_labels.offset_y', {
                         label: 'Vertical Offset'
                     })}
@@ -2112,18 +2108,17 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Theme Mode -->
             <lcards-form-section
                 header="Theme Mode"
-                description="Light or dark theme for chart"
+                description="Text and tooltip colours for a dark or a light background"
                 icon="mdi:theme-light-dark"
                 ?expanded=${true}>
 
                 <lcards-message type="info">
-                    <strong>Theme vs colours</strong><br>
-                    Theme mode sets the overall look. Use Appearance tab for detailed color control.
+                    Light makes the default text dark and the tooltip light, for a chart on a light background. It doesn't change the background or series colours: set those in Appearance.
                 </lcards-message>
 
                 ${this._field('style.theme.mode', {
                     label: 'Theme Mode',
-                    helper: 'Choose light or dark base theme'
+                    helper: 'Dark (default): light text; light: dark text'
                 })}
             </lcards-form-section>
 
@@ -2144,7 +2139,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${monochromeEnabled ? html`
                     <lcards-color-picker
                         .hass=${this.hass}
-                        .value=${this._getNestedValue('style.theme.monochrome.color') || '#FF9900'}
+                        .value=${this._getNestedValue('style.theme.monochrome.color') || ''}
                         @value-changed=${(e) => this._setNestedValue('style.theme.monochrome.color', e.detail.value)}>
                     </lcards-color-picker>
 
@@ -2180,7 +2175,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                             <li><strong>lcars_standard</strong>: balanced speed and smoothness.</li>
                             <li><strong>lcars_dramatic</strong>: slower, more cinematic.</li>
                             <li><strong>lcars_minimal</strong>: fast, subtle transitions.</li>
-                            <li><strong>lcars_realtime</strong>: no animation, for live data.</li>
+                            <li><strong>lcars_realtime</strong>: no entrance animation and quick updates, for live data.</li>
+                            <li><strong>lcars_alert</strong>: quick and attention-grabbing, for alert displays.</li>
                             <li><strong>none</strong>: no animations at all.</li>
                         </ul>
                     `,
@@ -2201,7 +2197,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.formatters.xaxis_label', {
                     label: 'X-Axis Label Format',
-                    helper: "Template: 'MMM DD' or '{value}°C'"
+                    helper: 'A date format such as HH:mm or MMM DD; {value} puts the raw value into text (on a numeric X axis)'
                 })}
 
                 ${this._field('style.formatters.yaxis_label', {
@@ -2240,7 +2236,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._field('style.display.toolbar', {
                     label: 'Show Toolbar',
-                    helper: 'Zoom, back, reset zoom and save as image'
+                    helper: 'Zoom, back, reset zoom and save as image (only save as image on a horizontal bar chart)'
                 })}
 
                 ${this._field('style.display.zoom_slider')}

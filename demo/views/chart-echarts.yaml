@@ -129,10 +129,10 @@ sections:
       - type: custom:lcards-chart
         chart_type: sankey
         sources:
-          - { entity: input_number.lcards_test_power, name: Power, from: Reactor, to: Ship }
-          - { entity: input_number.lcards_test_value, name: Auxiliary, from: Auxiliary, to: Ship }
-          - { entity: input_number.lcards_test_shields, name: Shields, from: Ship, to: Shields }
-          - { entity: input_number.lcards_test_humidity, name: Life support, from: Ship, to: Life support }
+          - { entity: input_number.lcards_test_power, from: Reactor, to: Ship }
+          - { entity: input_number.lcards_test_value, from: Auxiliary, to: Ship }
+          - { entity: input_number.lcards_test_shields, from: Ship, to: Shields }
+          - { entity: input_number.lcards_test_humidity, from: Ship, to: Life support }
         grid_options: { columns: 12, rows: 5 }
       - type: custom:lcards-chart
         chart_type: gauge

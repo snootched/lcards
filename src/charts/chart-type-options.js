@@ -61,7 +61,7 @@ export const OPTION_CHART_TYPES = {
     state_bands: STATE_BANDS,
 
     // colours
-    'style.colors.series': ALL,
+    'style.colors.series': except(ALL, ['treemap']),
     'style.colors.stroke': [...CART, ...PIES, 'radar'],
     'style.colors.fill': [...CART, 'radar'],
     'style.colors.background': ALL,
@@ -214,4 +214,45 @@ export function sourceOptionApplies(key, chartType, index = 0) {
     if (key === 'echarts_options' && SINGLE_SERIES_TYPES.has(type) && index > 0) return false;
     const types = SOURCE_OPTION_CHART_TYPES[key];
     return !types || types.includes(type);
+}
+
+/**
+ * What an unset option is on a chart type, where that differs from the schema's
+ * one default (the studio shows this, so a field shows what is drawn). Read from
+ * the families' code; undefined when the schema default is right.
+ * @param {string} path
+ * @param {{chart_type?: string, sources?: any[], style?: Record<string, any>}} config
+ * @returns {any}
+ */
+export function optionDefault(path, config) {
+    const type = config?.chart_type ?? 'line';
+    const several = (config?.sources?.length ?? 0) > 1;
+    switch (path) {
+        case 'style.legend.show':
+            if (['pie', 'donut', 'polarArea', 'themeRiver'].includes(type)) return true;
+            if (['radialBar', 'gauge', 'polarBar', 'bar3D'].includes(type)) return several;
+            return false;
+        case 'style.data_labels.show':
+            return ['treemap', 'sankey', 'sunburst'].includes(type);
+        case 'style.data_labels.font_size': {
+            const base = Number(config?.style?.typography?.font_size ?? 12);
+            return ['heatmap', 'rangeBar'].includes(type) ? base - 2 : base;
+        }
+        case 'style.fill.opacity':
+            return ({ rangeArea: 0.35, radar: 0.35, polarArea: 0.8, polarBar: 0.9, themeRiver: 0.85, sankey: 0.45, barRace: 1, rangeBar: 1, bar3D: 1, surface: 1, scatter3D: 1 })[type] ?? 0.7;
+        case 'style.stroke.width':
+            return ({ rangeArea: 1, rangeBar: 0 })[type] ?? 2;
+        case 'style.stroke.curve':
+            return type === 'rangeArea' ? 'straight' : 'smooth';
+        case 'style.xaxis.labels.show':
+            return type !== 'barRace';
+        case 'style.markers.size':
+            return ['scatter', 'scatter3D'].includes(type) ? 6 : 0;
+        case 'style.markers.stroke.width':
+            return type === 'scatter' ? 0 : 2;
+        case 'style.display.tooltip.theme':
+            return config?.style?.theme?.mode === 'light' ? 'light' : 'dark';
+        default:
+            return undefined;
+    }
 }

@@ -157,3 +157,30 @@ test('expandCssVars: canvas fonts get the variables expanded (fallbacks without 
     const opts = buildChartOptions({ config: { chart_type: 'line' }, style: { typography: { font_family: "var(--f, 'Antonio')" } }, series, points });
     assert.equal(opts.textStyle.fontFamily, "'Antonio'");
 });
+
+// 2026-12-05: a 3D skyline of every entity in an area threw on the area's switches
+// (a source with no numbers). Every chart type must draw with such sources.
+test('every chart type builds with sources that have no numbers, or none at all', async () => {
+    const { VALID_CHART_TYPES } = await import('../../src/charts/chart-types.js');
+    const H = 3_600_000;
+    const now = Date.UTC(2026, 11, 5, 12);
+    const numbers = Array.from({ length: 48 }, (_, i) => ({ t: now - (48 - i) * H, v: 20 + (i % 5) }));
+    const text = [{ t: now - 5 * H, v: 'on' }, { t: now - 2 * H, v: 'off' }];
+    const cases = {
+        'no numbers': [text, text, text],
+        'nothing': [[], [], []],
+        'mixed': [numbers, text, [], numbers]
+    };
+    for (const chart_type of VALID_CHART_TYPES) {
+        for (const [label, pts] of Object.entries(cases)) {
+            const srcs = pts.map((_, i) => ({ name: `S${i}`, entity: `sensor.s${i}`, from: 'A', to: `B${i}` }));
+            assert.doesNotThrow(() => buildChartOptions({ config: { chart_type, graph_span: '2d' }, style: {}, series: srcs, points: pts, now }), `${chart_type}, ${label}`);
+        }
+    }
+});
+
+// ApexCharts' offsetY moved labels down; it upgrades to offset_y, which must too (ECharts' offset y is down)
+test('a positive data_labels.offset_y moves the labels down', () => {
+    const opts = buildChartOptions({ config: { chart_type: 'line' }, style: { data_labels: { show: true, offset_y: 6 } }, series, points });
+    assert.deepEqual(opts.series[0].label.offset, [0, 6]);
+});

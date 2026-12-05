@@ -71,3 +71,19 @@ test('options follow what the chart types draw', () => {
     assert.equal(sourceOptionApplies('echarts_options', 'pie', 1), false);
     assert.equal(sourceOptionApplies('echarts_options', 'line', 1), true);
 });
+
+test('the studio shows what an unset option is on each chart type', async () => {
+    const { optionDefault } = await import('../../src/charts/chart-type-options.js');
+    const two = [{ entity: 'a' }, { entity: 'b' }];
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'pie' }), true);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'radialBar', sources: [{ entity: 'a' }] }), false);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'gauge', sources: two }), true);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: two }), false);
+    assert.equal(optionDefault('style.data_labels.show', { chart_type: 'treemap' }), true);
+    assert.equal(optionDefault('style.fill.opacity', { chart_type: 'rangeArea' }), 0.35);
+    assert.equal(optionDefault('style.fill.opacity', { chart_type: 'area' }), 0.7);
+    assert.equal(optionDefault('style.stroke.width', { chart_type: 'rangeBar' }), 0);
+    assert.equal(optionDefault('style.xaxis.labels.show', { chart_type: 'barRace' }), false);
+    assert.equal(optionDefault('style.display.tooltip.theme', { style: { theme: { mode: 'light' } } }), 'light');
+    assert.equal(optionDefault('style.colors.series', { chart_type: 'line' }), undefined);
+});

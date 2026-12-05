@@ -211,3 +211,34 @@ test('the series editor edits a sunburst path and raw options per series', async
     expect(found.path).toEqual(['Ground', 'Kitchen']);
     expect(found.source.echarts_options).toEqual({ label: { show: true } });
 });
+
+// A new chart starts with its type: the type comes first on the Data tab and every tile
+// can be picked before there are series (they used to be locked until enough were added)
+test('a new chart picks its type first, then adds series that type needs', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', sources: [] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const tab = studio.shadowRoot.querySelector('.data-tab');
+        const first = [...tab.children].find((e) => e.tagName === 'LCARDS-FORM-SECTION' || e.tagName === 'LCARDS-CHART-SERIES-LIST-EDITOR');
+        const tile = [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.textContent.includes('Sankey'));
+        tile.click();
+        await studio.updateComplete;
+        const info = studio.shadowRoot.querySelector('lcards-form-section[header="Chart Type"]').textContent;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list.shadowRoot.querySelector('.header ha-button').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        return {
+            first: first?.getAttribute('header') ?? first?.tagName,
+            type: studio._workingConfig.chart_type,
+            next: info.includes('Next, add a series below.'),
+            warning: [...list.shadowRoot.querySelectorAll('lcards-message')].map((m) => m.textContent).join(' '),
+            fields: [...list.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label)
+        };
+    });
+    expect(r.first).toBe('Chart Type');
+    expect(r.type).toBe('sankey');
+    expect(r.next).toBe(true);
+    expect(r.warning).toContain('A flow needs a From box and a To box');
+    expect(r.fields).toEqual(expect.arrayContaining(['From (box)', 'To (box)']));
+});
