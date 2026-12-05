@@ -41,7 +41,7 @@ import { chartTypeOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
 import { resolveTarget, orderTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
@@ -271,6 +271,10 @@ export class LCARdSChart extends LCARdSCard {
     this._series = normalizeChartSources(this.config, (item) => this._targetEntities(item));
     this._targetKey = this._chartTargetKey();
     this._bands = normalizeStateBands(this.config);
+    for (const item of [...this._series, ...this._bands]) {
+      const problem = item.kind === 'history' && unrecordedAttributeProblem(item.entity, item.attribute);
+      if (problem) lcardsLog.warn(`[LCARdSChart] ${item.entity}: ${problem}`);
+    }
     this._seriesPoints = [];
     this._bandPoints = [];
     this._seriesLoaded = new Set();

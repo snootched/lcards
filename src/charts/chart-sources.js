@@ -92,6 +92,32 @@ export function seriesProducesArrays(series) {
 }
 
 /**
+ * Attributes Home Assistant leaves out of its history, by domain: the chartable
+ * ones of each entity component's `_entity_component_unrecorded_attributes`
+ * (core: components/light/entity.py, media_player/entity.py). A chart of one
+ * has nothing to draw.
+ */
+export const UNRECORDED_ATTRIBUTES = {
+  light: ['brightness', 'color_mode', 'color_temp_kelvin', 'effect', 'hs_color', 'rgb_color', 'rgbw_color', 'rgbww_color', 'xy_color',
+    'supported_color_modes', 'effect_list', 'min_color_temp_kelvin', 'max_color_temp_kelvin'],
+  media_player: ['media_position', 'media_position_updated_at', 'entity_picture', 'entity_picture_local', 'source_list', 'sound_mode_list']
+};
+
+/**
+ * Why an entity's attribute can't be charted from history, or null when it can.
+ * @param {string|undefined} entityId
+ * @param {string|undefined} attribute
+ * @returns {string|null}
+ */
+export function unrecordedAttributeProblem(entityId, attribute) {
+  if (!entityId || !attribute) return null;
+  const domain = String(entityId).split('.')[0];
+  if (!UNRECORDED_ATTRIBUTES[domain]?.includes(attribute)) return null;
+  const what = domain === 'light' ? 'a light\'s' : 'a media player\'s';
+  return `Home Assistant doesn't keep ${what} ${attribute.replace(/_/g, ' ')} in its history, so there is nothing to draw. Make a template sensor of it (Settings > Devices & services > Helpers) and chart that instead: it records from the moment it is made`;
+}
+
+/**
  * Explain why a series can't feed an array chart type, or null when it can.
  * @param {ChartSeries} series
  * @param {string} chartType

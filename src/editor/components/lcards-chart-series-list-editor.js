@@ -16,7 +16,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
-import { arrayChartProblem, normalizeChartSources } from '../../charts/chart-sources.js';
+import { arrayChartProblem, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import './shared/lcards-form-section.js';
@@ -362,6 +362,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    */
   _warnings(series) {
     const warnings = [];
+    const unrecorded = kindOf(series) === 'history' && unrecordedAttributeProblem(series.entity, series.attribute);
+    if (unrecorded) warnings.push(`${unrecorded}.`);
     // a timeline draws states as they are: text is what it plots
     if (series.entity && kindOf(series) === 'history' && this.config?.chart_type !== 'rangeBar') {
       const state = this.hass?.states?.[series.entity];
@@ -493,7 +495,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           .hass=${this.hass}
           .label=${'Attribute (optional)'}
           .value=${series.attribute ?? ''}
-          .selector=${fromTarget ? { text: {} } : { attribute: { entity_id: series.entity } }}
+          .selector=${fromTarget ? { text: {} } : { attribute: { entity_id: series.entity, hide_attributes: UNRECORDED_ATTRIBUTES[String(series.entity ?? '').split('.')[0]] ?? [] } }}
           @value-changed=${(e) => this._patch(index, { attribute: e.detail.value || undefined })}>
         </ha-selector>
       `}

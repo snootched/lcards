@@ -527,3 +527,28 @@ test('state band: shade a range of a number', async ({ page }) => {
     expect(await pick('Shade when', 'states')).toBe(true);
     expect((await band()).states).toBeUndefined();
 });
+
+// The user (2026-12-05): Add state band wrote entity: '' (a schema error in the log
+// until an entity was picked), and a band on a light's brightness drew nothing:
+// Home Assistant never records it. The picker hides it; YAML that names it is warned.
+test('state band: Add starts clean; a light\'s brightness is hidden and explained', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = () => studio.shadowRoot.querySelector('lcards-form-section[header="State bands"]');
+        [...section().querySelectorAll('ha-button')].find((b) => /Add state band/.test(b.textContent)).click();
+        await studio.updateComplete;
+        const added = structuredClone(studio._workingConfig.state_bands);
+        studio._workingConfig = { ...studio._workingConfig, state_bands: [{ entity: 'light.tv', attribute: 'brightness' }] };
+        await studio.updateComplete;
+        const attr = [...section().querySelectorAll('ha-selector')].find((s) => s.label === 'Attribute');
+        return {
+            added,
+            hidden: attr?.selector?.attribute?.hide_attributes ?? [],
+            warning: [...section().querySelectorAll('lcards-message')].map((m) => m.textContent).join(' ')
+        };
+    });
+    expect(r.added).toEqual([{}]);
+    expect(r.hidden).toContain('brightness');
+    expect(r.warning).toMatch(/doesn't keep a light's brightness/);
+});
