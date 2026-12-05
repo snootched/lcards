@@ -18,7 +18,7 @@ import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
 import { arrayChartProblem, normalizeChartSources } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
-import { sourceOptionApplies } from '../../charts/chart-type-options.js';
+import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-color-picker.js';
@@ -83,6 +83,11 @@ const CURVES = [
   { value: 'monotoneCubic', label: 'Monotone' }
 ];
 
+/** Grouping functions that make a chart type's own values: offered on that type only. */
+const TYPE_FUNCS = { minmax: 'rangeArea', box: 'boxPlot', ohlc: 'candlestick' };
+/** Charts whose series can each be drawn as another kind (a series' `type`). */
+const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
+
 /** Fields that belong to one source kind; dropped when switching kinds. */
 const KIND_FIELDS = ['entity', 'attribute', 'statistics', 'datasource', 'buffer'];
 
@@ -104,6 +109,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     return {
       hass: { type: Object },
       config: { type: Object },
+      /** The chart type's icon, for each series' header */
+      chartIcon: { type: String },
       _expanded: { type: Number, state: true }
     };
   }
@@ -130,6 +137,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         grid-template-columns: 1fr 1fr;
         gap: var(--ha-space-2);
       }
+      .field-label {
+        display: block;
+        font-size: var(--ha-font-size-m);
+        margin: var(--ha-space-1) 0;
+        color: var(--secondary-text-color);
+      }
       .full {
         grid-column: 1 / -1;
       }
@@ -151,6 +164,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this.hass = null;
     /** @type {any} */
     this.config = {};
+    /** @type {string} */
+    this.chartIcon = '';
     this._expanded = 0;
     /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
     this._sankeyRoles = new Map();
@@ -259,7 +274,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     }
     const [normalized] = normalizeChartSources({ chart_type: this.config?.chart_type, sources: [series] });
     const problem = normalized && arrayChartProblem(normalized, this.config?.chart_type || 'line');
-    if (problem) warnings.push(`This chart type plots ranges: ${problem}.`);
+    if (problem) warnings.push(`${problem}.`);
     return warnings;
   }
 
@@ -427,6 +442,17 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   /**
+   * The source kinds offered on a chart type.
+   * @param {string} chartType
+   */
+  _kinds(chartType) {
+    // a chart of latest values reads the entity's current value, not its history
+    return LATEST_VALUE_TYPES.has(chartType)
+      ? SOURCE_KINDS.map(k => (k.value === 'history' ? { ...k, label: 'Entity (current value)' } : k))
+      : SOURCE_KINDS;
+  }
+
+  /**
    * A series' name as the chart shows it (its box on a sankey): its own name,
    * else its entity's friendly name.
    * @param {Record<string, any>} series
@@ -527,8 +553,19 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
   _renderSeries(series, index, total) {
     const kind = kindOf(series);
-    const timeline = (this.config?.chart_type ?? 'line') === 'rangeBar';
-    const title = series.name || series.entity || series.datasource || (series.target ? 'Entities from Home Assistant' : `Series ${index + 1}`);
+    const chartType = this.config?.chart_type ?? 'line';
+    const timeline = chartType === 'rangeBar';
+    const latest = LATEST_VALUE_TYPES.has(chartType);
+    const shown = series.target ? 'Entities from Home Assistant' : this._displayName(series);
+    const title = shown || `Series ${index + 1}`;
+    // the entity id beside a friendly name, then where the values come from
+    const kindLabel = this._kinds(chartType).find(k => k.value === kind)?.label ?? '';
+    const secondary = [series.entity && series.entity !== title ? series.entity : '', kindLabel].filter(Boolean).join(' · ');
+    // what this series draws: on line, area, column, bar and scatter charts a series can be another kind
+    const draws = MIXED_TYPES.has(chartType) ? (series.type ?? chartType) : chartType;
+    const lines = !MIXED_TYPES.has(chartType) || draws === 'line' || draws === 'area';
+    const fills = !MIXED_TYPES.has(chartType) || ['area', 'column', 'bar'].includes(draws);
+    const funcs = GROUP_FUNCS.filter(f => !TYPE_FUNCS[f.value] || TYPE_FUNCS[f.value] === chartType || f.value === series.group_by?.func);
     const yaxisIds = (this.config?.yaxis ?? []).map(a => a.id).filter(Boolean);
     const groupBy = series.group_by ?? {};
     /** Whether a per-source option does anything on this chart type */
@@ -538,8 +575,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       <lcards-form-section
         class="series"
         header=${title}
-        secondary=${SOURCE_KINDS.find(k => k.value === kind)?.label ?? ''}
-        icon=${kind === 'datasource' ? 'mdi:database' : (kind === 'statistics' ? 'mdi:chart-box-outline' : 'mdi:chart-line')}
+        secondary=${secondary}
+        icon=${kind === 'datasource' ? 'mdi:database' : (kind === 'statistics' ? 'mdi:chart-box-outline' : (this.chartIcon || 'mdi:chart-line'))}
         ?expanded=${this._expanded === index}
         outlined>
         <ha-icon-button slot="header-icons" .label=${'Move up'} ?disabled=${index === 0}
@@ -559,9 +596,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <div class="grid">
           <div class="full">
-            ${this._select('Source', kind, timeline ? SOURCE_KINDS.filter(k => k.value === 'history' || k.value === kind) : SOURCE_KINDS, (v) => this._setKind(index, v))}
+            ${this._select('Source', kind, timeline ? this._kinds(chartType).filter(k => k.value === 'history' || k.value === kind) : this._kinds(chartType), (v) => this._setKind(index, v))}
           </div>
           ${this._renderSource(series, index)}
+          ${series.target || on('part_of') || timeline ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }), shown || 'From entity')}
         </div>
 
         ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
@@ -569,7 +607,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${timeline ? this._renderTimelineFields(series, index) : html`
         ${on('group_by') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
-            ${this._select('Group points by', groupBy.func ?? '', GROUP_FUNCS,
+            ${this._select('Group points by', groupBy.func ?? '', funcs,
               (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: 'last', ...groupBy, func: v } : undefined }))}
             ${groupBy.func ? html`
               ${this._text('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h')}
@@ -581,7 +619,6 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
-            ${series.target || !on('name') || on('part_of') ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
             ${on('path') && !series.target ? html`<div class="full">
               <ha-selector .required=${false}
                 .hass=${this.hass}
@@ -597,11 +634,11 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             </div>` : nothing}
             ${!on('unit') ? nothing : this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
             ${!on('type') ? nothing : this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
-            ${!on('curve') ? nothing : this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
-            ${!on('stroke_width') ? nothing : this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
-            ${!on('stroke_dash') ? nothing : this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
+            ${!on('curve') || !lines ? nothing : this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
+            ${!on('stroke_width') || !lines ? nothing : this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
+            ${!on('stroke_dash') || !lines ? nothing : this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
             ${!on('float_precision') ? nothing : this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
-            ${!on('opacity') ? nothing : this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
+            ${!on('opacity') || !fills ? nothing : this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
             ${!on('stack') ? nothing : this._text('Stack', series.stack, (v) => this._patch(index, { stack: v || undefined }), 'Not stacked')}
             ${!on('marks') ? nothing : html`<ha-selector .required=${false}
               .hass=${this.hass}
@@ -616,6 +653,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             ${series.target || !on('color') ? nothing : series.color && typeof series.color === 'object' ? html`<div class="full">
               <lcards-message type="info">This series has colours by value: edit them in YAML.</lcards-message>
             </div>` : html`<div class="full">
+              <label class="field-label">Colour</label>
               <lcards-color-picker
                 .hass=${this.hass}
                 .value=${series.color ?? ''}
