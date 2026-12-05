@@ -121,3 +121,93 @@ test('Chart Studio appearance tab: gauge and candle sections for their chart typ
     expect(sections.line).not.toContain('Gauges');
     expect(sections.line).not.toContain('Candles');
 });
+
+/** Open the Chart Studio on a config, on one tab. */
+async function openStudio(page, config, tab) {
+    await mountCase(page, 'chart-line', { height: '300' });
+    await page.evaluate(async ({ config, tab }) => {
+        await customElements.get('lcards-chart').getConfigElement();
+        await customElements.whenDefined('lcards-chart-studio-dialog');
+        const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+        studio.config = config;
+        document.body.appendChild(studio);
+        await studio.updateComplete;
+        studio._activeTab = tab;
+        await studio.updateComplete;
+        /** @type {any} */ (window).__studio = studio;
+    }, { config, tab });
+}
+
+/** Section headers on the open tab. */
+const sectionHeaders = (page) => page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section'))].map((s) => s.header));
+
+// The 3D options, the type sections and the reference lines have studio fields (2026.12.1)
+test('the studio shows the 3D options for the 3D chart types', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'surface', sources: [{ entity: 'sensor.demo_temperature' }] }, 'appearance');
+    expect(await sectionHeaders(page)).toContain('3D');
+    const fields = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
+    expect(fields).toEqual(['Rows', 'Turn slowly by itself', 'Grid lines on the surface']);
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('chart_type', 'scatter3D');
+        await studio.updateComplete;
+    });
+    const scatter = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
+    expect(scatter).toEqual(['Turn slowly by itself']);
+});
+
+test('each chart type shows its own section', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'gauge', sources: [{ entity: 'sensor.demo_temperature' }] }, 'appearance');
+    const seen = {};
+    for (const [type, header] of [['gauge', 'Dial'], ['barRace', 'Bar race'], ['sunburst', 'Rings'], ['boxPlot', 'Boxes'], ['line', null]]) {
+        await page.evaluate(async (t) => {
+            const studio = /** @type {any} */ (window).__studio;
+            studio._updateConfig('chart_type', t);
+            await studio.updateComplete;
+        }, type);
+        const headers = await sectionHeaders(page);
+        seen[type] = ['Dial', 'Bar race', 'Rings', 'Boxes', '3D'].filter((h) => headers.includes(h));
+        expect(seen[type]).toEqual(header ? [header] : []);
+    }
+});
+
+test('reference lines: add a threshold and a zero line', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'elements');
+    expect(await sectionHeaders(page)).toContain('Reference lines');
+    const style = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="Reference lines"]');
+        [...section.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add threshold')).click();
+        await studio.updateComplete;
+        const value = section.querySelector('.axis-row ha-selector');
+        value.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 25 } }));
+        studio._updateConfig('style.zero_line', true);
+        await studio.updateComplete;
+        return studio._workingConfig.style;
+    });
+    expect(style.thresholds).toEqual([{ value: 25 }]);
+    expect(style.zero_line).toBe(true);
+    // a pie has no y axis: no reference lines
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('chart_type', 'pie');
+        await studio.updateComplete;
+    });
+    expect(await sectionHeaders(page)).not.toContain('Reference lines');
+});
+
+test('the series editor edits a sunburst path and raw options per series', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sunburst', sources: [{ entity: 'sensor.demo_temperature', path: ['Ground', 'Kitchen'] }] }, 'data');
+    const found = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const path = [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === 'Rings (path)');
+        const raw = list.shadowRoot.querySelector('lcards-form-section[header="Raw ECharts options"] ha-yaml-editor');
+        raw.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { label: { show: true } }, isValid: true } }));
+        await studio.updateComplete;
+        return { path: path?.value, source: studio._workingConfig.sources[0] };
+    });
+    expect(found.path).toEqual(['Ground', 'Kitchen']);
+    expect(found.source.echarts_options).toEqual({ label: { show: true } });
+});

@@ -1761,7 +1761,21 @@ opacityTo: {
                             levels: {
                                 type: 'array',
                                 items: { type: 'string', enum: ['floor', 'area', 'device'] },
-                                description: 'The rings from the middle out, from each entity\'s place in Home Assistant (default [area])'
+                                description: 'The rings from the middle out, from each entity\'s place in Home Assistant (default [area])',
+                                'x-ui-hints': {
+                                    selector: {
+                                        select: {
+                                            multiple: true,
+                                            reorder: true,
+                                            mode: 'list',
+                                            options: [
+                                                { value: 'floor', label: 'Floor' },
+                                                { value: 'area', label: 'Area' },
+                                                { value: 'device', label: 'Device' }
+                                            ]
+                                        }
+                                    }
+                                }
                             }
                         },
                         additionalProperties: false
@@ -1783,7 +1797,18 @@ opacityTo: {
                                 type: 'string',
                                 enum: ['day', 'weekday'],
                                 default: 'day',
-                                description: 'bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)'
+                                description: 'bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)',
+                                'x-ui-hints': {
+                                    selector: {
+                                        select: {
+                                            mode: 'dropdown',
+                                            options: [
+                                                { value: 'day', label: 'Each day of the window' },
+                                                { value: 'weekday', label: 'Days of the week (punch card)' }
+                                            ]
+                                        }
+                                    }
+                                }
                             }
                         },
                         additionalProperties: false

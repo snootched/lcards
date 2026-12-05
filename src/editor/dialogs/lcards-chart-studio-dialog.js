@@ -38,6 +38,10 @@ import '../components/datasources/lcards-datasource-editor-tab.js';
 import '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
+import { CARTESIAN_CHART_TYPES } from '../../charts/chart-types.js';
+
+/** Chart types drawn in 3D (echarts-gl). */
+const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
 import '../components/shared/lcards-color-picker.js';
 import '../components/shared/lcards-color-list.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
@@ -314,7 +318,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 align-items: center;
                 margin-bottom: var(--ha-space-2);
             }
-            .axis-toggles {
+            .axis-toggles,
+            .axis-colour {
                 grid-column: 1 / -1;
                 display: flex;
                 align-items: center;
@@ -1204,19 +1209,19 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <p class="hint">One automatic axis. Add axes to give series different scales.</p>
                 ` : axes.map((axis, index) => html`
                     <div class="axis-row">
-                        <ha-selector .hass=${this.hass} .label=${'Id'} .value=${axis.id ?? ''}
+                        <ha-selector .hass=${this.hass} .label=${'Id'} .required=${false} .value=${axis.id ?? ''}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patchAxis(index, { id: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Min'} .value=${axis.min}
+                        <ha-selector .hass=${this.hass} .label=${'Min'} .required=${false} .value=${axis.min}
                             .selector=${{ number: { mode: 'box', step: 'any' } }}
                             @value-changed=${(e) => patchAxis(index, { min: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Max'} .value=${axis.max}
+                        <ha-selector .hass=${this.hass} .label=${'Max'} .required=${false} .value=${axis.max}
                             .selector=${{ number: { mode: 'box', step: 'any' } }}
                             @value-changed=${(e) => patchAxis(index, { max: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Decimals'} .value=${axis.decimals}
+                        <ha-selector .hass=${this.hass} .label=${'Decimals'} .required=${false} .value=${axis.decimals}
                             .selector=${{ number: { mode: 'box', min: 0, max: 6, step: 1 } }}
                             @value-changed=${(e) => patchAxis(index, { decimals: e.detail.value })}>
                         </ha-selector>
@@ -1294,7 +1299,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             @value-changed=${(e) => patch(index, { color: e.detail.value })}>
                         </lcards-color-picker>
                         ${band.color && typeof band.color === 'object' ? html`<div class="hint">A colour per state is set in YAML; picking one here replaces it.</div>` : ''}
-                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .value=${band.opacity ?? 0.2}
+                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .required=${false} .value=${band.opacity ?? 0.2}
                             .selector=${{ number: { mode: 'slider', min: 0, max: 1, step: 0.05 } }}
                             @value-changed=${(e) => patch(index, { opacity: e.detail.value === 0.2 ? undefined : e.detail.value })}>
                         </ha-selector>
@@ -1534,6 +1539,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${FormField.renderField(this, 'style.fill.gradient.shade_intensity', {
                     label: 'Shade Intensity'
                 })}
+
+                ${FormField.renderField(this, 'style.fill.gradient.shade', { label: 'Shade' })}
+                ${FormField.renderField(this, 'style.fill.gradient.opacity_from', { label: 'Start opacity' })}
+                ${FormField.renderField(this, 'style.fill.gradient.opacity_to', { label: 'End opacity' })}
             </div>
         `;
     }
@@ -1573,6 +1582,61 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${FormField.renderField(this, 'style.gauge_hollow')}
                     ${FormField.renderField(this, 'style.gauge_total', { label: 'Show the total' })}
                     ${FormField.renderField(this, 'style.value_format', { label: 'Values as percent' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'gauge' ? html`
+                <lcards-form-section
+                    header="Dial"
+                    description="The arc and the range of the needle gauge"
+                    icon="mdi:gauge"
+                    ?expanded=${true}>
+                    ${FormField.renderField(this, 'style.gauge_min', { label: 'Lowest value', helper: 'Default 0' })}
+                    ${FormField.renderField(this, 'style.gauge_max', { label: 'Highest value', helper: 'Default 100' })}
+                    ${FormField.renderField(this, 'style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
+                    ${FormField.renderField(this, 'style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'barRace' ? html`
+                <lcards-form-section
+                    header="Bar race"
+                    description="How many bars the ranking shows"
+                    icon="mdi:podium"
+                    ?expanded=${true}>
+                    ${FormField.renderField(this, 'style.bar_race.max_items', { label: 'Most bars', helper: 'Show only the highest ones (default all)' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'sunburst' ? html`
+                <lcards-form-section
+                    header="Rings"
+                    description="The rings from the middle out"
+                    icon="mdi:chart-donut-variant"
+                    ?expanded=${true}>
+                    ${FormField.renderField(this, 'style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'boxPlot' ? html`
+                <lcards-form-section
+                    header="Boxes"
+                    description="The colour of the boxes"
+                    icon="mdi:chart-box-outline"
+                    ?expanded=${true}>
+                    ${this._renderSingleColorPicker('style.color', 'Box colour', 'Default: the theme accent colour')}
+                </lcards-form-section>
+            ` : ''}
+
+            ${CHART_3D_TYPES.has(this._workingConfig.chart_type) ? html`
+                <lcards-form-section
+                    header="3D"
+                    description="The scene, its rows and the surface"
+                    icon="mdi:cube-outline"
+                    ?expanded=${true}>
+                    ${this._workingConfig.chart_type !== 'scatter3D' ? FormField.renderField(this, 'style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
+                    ${FormField.renderField(this, 'style.grid3d.rotate', { label: 'Turn slowly by itself', helper: 'Not with reduced motion. Drag to turn it, ctrl and the wheel or a pinch to zoom' })}
+                    ${this._workingConfig.chart_type === 'surface' ? FormField.renderField(this, 'style.surface.wireframe', { label: 'Grid lines on the surface' }) : ''}
                 </lcards-form-section>
             ` : ''}
 
@@ -1761,6 +1825,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${showGrid ? html`
+                    ${FormField.renderField(this, 'style.grid.stroke_dash_array', { label: 'Dash length', helper: '0 draws solid lines' })}
                     ${this._renderColorList('style.grid.row_colors', 'Grid Row Colors', 'Alternating row background colors')}
                     ${this._renderColorList('style.grid.column_colors', 'Grid Column Colors', 'Alternating column background colors')}
                 ` : ''}
@@ -1820,6 +1885,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
             </lcards-form-section>
 
+            ${CARTESIAN_CHART_TYPES.has(this._workingConfig.chart_type ?? 'line') ? this._renderReferenceLines() : ''}
+
             <!-- Legend Configuration -->
             <lcards-form-section
                 header="Legend Configuration"
@@ -1839,6 +1906,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${FormField.renderField(this, 'style.legend.align', {
                         label: 'Horizontal Alignment'
                     })}
+
+                    ${FormField.renderField(this, 'style.legend.font_size', { label: 'Font size' })}
                 ` : ''}
             </lcards-form-section>
 
@@ -1858,6 +1927,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${FormField.renderField(this, 'style.data_labels.offset_y', {
                         label: 'Vertical Offset'
                     })}
+
+                    ${FormField.renderField(this, 'style.data_labels.font_size', { label: 'Font size' })}
                 ` : ''}
             </lcards-form-section>
 
@@ -1877,6 +1948,80 @@ export class LCARdSChartStudioDialog extends LitElement {
                         label: 'Tooltip Theme'
                     })}
                 ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Reference lines: the zero line and thresholds (style.thresholds[]).
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderReferenceLines() {
+        const lines = Array.isArray(this._workingConfig.style?.thresholds) ? this._workingConfig.style.thresholds : [];
+        const setLines = (next) => this._updateConfig('style.thresholds', next.length ? next : undefined);
+        const patchLine = (index, patch) => setLines(lines.map((line, i) => {
+            if (i !== index) return line;
+            const merged = { ...line, ...patch };
+            return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== '' && v !== null));
+        }));
+
+        return html`
+            <lcards-form-section
+                header="Reference lines"
+                description="Horizontal lines at fixed values: a zero line and thresholds"
+                icon="mdi:format-horizontal-align-center"
+                ?expanded=${lines.length > 0 || !!this._workingConfig.style?.zero_line}>
+
+                ${FormField.renderField(this, 'style.zero_line', { label: 'Line at zero' })}
+                ${this._workingConfig.style?.zero_line ? this._renderSingleColorPicker('style.zero_line_color', 'Zero line colour', 'Default: grey') : ''}
+
+                <h4>Thresholds</h4>
+                ${lines.length === 0 ? html`
+                    <p class="hint">A line at a value, such as a high or low limit, with an optional label.</p>
+                ` : lines.map((line, index) => html`
+                    <div class="axis-row">
+                        <ha-selector .hass=${this.hass} .label=${'Value'} .required=${false} .value=${line.value}
+                            .selector=${{ number: { mode: 'box', step: 'any' } }}
+                            @value-changed=${(e) => patchLine(index, { value: e.detail.value ?? 0 })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Label'} .required=${false} .value=${line.label ?? ''}
+                            .selector=${{ text: {} }}
+                            @value-changed=${(e) => patchLine(index, { label: e.detail.value })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Width'} .required=${false} .value=${line.width}
+                            .selector=${{ number: { mode: 'box', min: 0, max: 10, step: 1 } }}
+                            @value-changed=${(e) => patchLine(index, { width: e.detail.value })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .required=${false} .value=${line.opacity}
+                            .selector=${{ number: { mode: 'box', min: 0, max: 1, step: 0.1 } }}
+                            @value-changed=${(e) => patchLine(index, { opacity: e.detail.value })}>
+                        </ha-selector>
+                        <div class="axis-toggles">
+                            <ha-selector .hass=${this.hass} .label=${'Dashed'} .value=${line.dash ?? false}
+                                .selector=${{ boolean: {} }}
+                                @value-changed=${(e) => patchLine(index, { dash: e.detail.value || undefined })}>
+                            </ha-selector>
+                            <ha-icon-button .label=${'Remove line'}
+                                @click=${() => setLines(lines.filter((_, i) => i !== index))}>
+                                <ha-icon icon="mdi:delete"></ha-icon>
+                            </ha-icon-button>
+                        </div>
+                        <div class="axis-colour">
+                            <lcards-color-picker
+                                .hass=${this.hass}
+                                .value=${line.color ?? ''}
+                                .showPreview=${true}
+                                @value-changed=${(e) => patchLine(index, { color: e.detail.value })}>
+                            </lcards-color-picker>
+                        </div>
+                    </div>
+                `)}
+                <ha-button appearance="outlined"
+                    @click=${() => setLines([...lines, { value: 0 }])}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    Add threshold
+                </ha-button>
             </lcards-form-section>
         `;
     }
