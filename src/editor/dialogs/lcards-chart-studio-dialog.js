@@ -38,8 +38,18 @@ import '../components/datasources/lcards-datasource-editor-tab.js';
 import '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
-import { optionApplies, optionDefault } from '../../charts/chart-type-options.js';
+import { optionApplies, optionDefault, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { sankeyFlows } from '../../charts/echarts/families/sankey.js';
+
+/** Charts whose series can each be a line, area, column, bar or scatter. */
+const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
+/** Options for lines (shown when a series draws a line or an area). */
+const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array']);
+/** Options for points (shown when a series draws a line, an area or dots). */
+const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke']);
+
+/** Chart types with X and Y axes. */
+const CARTESIAN_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
 
 /** Chart types drawn in 3D (echarts-gl). */
 const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
@@ -264,6 +274,14 @@ export class LCARdSChartStudioDialog extends LitElement {
                 flex-direction: column;
             }
 
+            /* The preview's buttons sit in a strip above the chart, not over it */
+            .preview-panel .canvas-toolbar {
+                position: static;
+                align-self: flex-end;
+                margin: var(--ha-space-2);
+                box-shadow: none;
+            }
+
             /* Chart preview container - dark background for charts */
             .preview-container {
                 flex: 1;
@@ -314,6 +332,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
                 gap: var(--ha-space-2);
+            }
+            .field-label {
+                display: block;
+                font-size: var(--ha-font-size-m);
+                margin: var(--ha-space-1) 0;
+                color: var(--secondary-text-color);
             }
             .flow-list {
                 display: grid;
@@ -620,10 +644,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 previewConfig.chart_type = 'line';
             }
 
-            // Ensure height for preview
-            if (!previewConfig.height) {
-                previewConfig.height = 300;
-            }
+            // No height of its own: the card fills the preview (a set height shows as it will on the dashboard)
 
             // VALIDATION: Check if config has required data sources
             // Skip preview if no valid data configured yet
@@ -881,6 +902,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <lcards-chart-series-list-editor
                     .hass=${this.hass}
                     .config=${this._workingConfig}
+                    .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
                     @config-changed=${this._handleSeriesConfigChanged}>
                 </lcards-chart-series-list-editor>
 
@@ -893,7 +915,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     </ha-button>
                 </div>
 
-                ${this._renderTimeAndAxes()}
+                ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
 
                 ${this._applies('state_bands') ? this._renderStateBands() : ''}
 
@@ -903,20 +925,13 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
-     * Render chart type selector with validation
-     * @returns {TemplateResult}
+     * The chart type tiles: label, icon, how many series a type needs, its info text.
+     * @returns {Array<Record<string, any>>}
      * @private
      */
-    _renderChartTypeSelector() {
-        const currentType = this._workingConfig.chart_type || 'line';
-        const seriesCount = this._getSeriesCount();
-
-        // Chart type definitions
-        // needs   = extra setup this type needs (shown as a warning)
-        // infoText = shown in the info panel when this type is selected
-        // docs     = DOCS key for the "Learn more" link
+    _chartTypes() {
         const latest = 'Plots the latest value of each series, not its history: add one series per item (each entity becomes one';
-        const chartTypes = [
+        return [
             {
                 value: 'line', label: 'Line', icon: 'mdi:chart-line', minSeries: 1,
                 desc: 'Trends over time', docs: 'chartTypes',
@@ -1004,7 +1019,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
                 desc: 'Days shaded by value', docs: 'chartCalendar',
-                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. Use one series with one value per day: daily statistics, or grouping by 1 day. A graph_span of 90d shows about three months.'
+                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. Use one series with one value per day: daily statistics, or grouping by 1 day. A Time span of 90d shows about three months.'
             },
             {
                 value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
@@ -1014,7 +1029,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
                 desc: 'A dial with a needle', docs: 'chartGaugeDial',
-                infoText: 'A dial with ticks and a needle per series, from gauge_min to gauge_max. The first series\' colour by value (above:, between:) bands the dial.'
+                infoText: 'A dial with ticks and a needle per series, from the Lowest to the Highest value in Appearance > Dial. The first series\' Colour by value bands the dial (red below 20, say).'
             },
             {
                 value: 'barRace', label: 'Bar Race', icon: 'mdi:podium', minSeries: 2,
@@ -1024,7 +1039,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'polarBar', label: '24-hour Clock', icon: 'mdi:clock-time-four-outline', minSeries: 1,
                 desc: 'Values by hour of day', docs: 'chartPolarBar',
-                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: the daily pattern over the window (a graph_span of 7d or more). Several series stack.'
+                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: the daily pattern over the window (a Time span of 7d or more). Several series stack.'
             },
             {
                 value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
@@ -1039,12 +1054,12 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'bar3D', label: '3D Skyline', icon: 'mdi:chart-box', minSeries: 1,
                 desc: 'Hour by day in 3D', docs: 'chartBar3D',
-                infoText: 'A 3D block of bars: hour of the day across, each day (or day of the week) back into the scene, each as tall as that hour\'s value. Over a graph_span of 7d or more; several series stack. Drag to turn it.'
+                infoText: 'A 3D block of bars: hour of the day across, each day (or day of the week) back into the scene, each as tall as that hour\'s value. Over a Time span of 7d or more; several series stack. Rows and turning are in Appearance > 3D. Drag to turn it.'
             },
             {
                 value: 'surface', label: '3D Surface', icon: 'mdi:image-filter-hdr', minSeries: 1,
                 desc: 'Hour by day as a sheet', docs: 'chartSurface',
-                infoText: 'The 3D skyline as one smooth sheet: hour of the day across, each day (or day of the week) back into the scene. One series over a graph_span of 7d or more. Drag to turn it.'
+                infoText: 'The 3D skyline as one smooth sheet: hour of the day across, each day (or day of the week) back into the scene. One series over a Time span of 7d or more. Drag to turn it; grid lines and rows are in Appearance > 3D.'
             },
             {
                 value: 'scatter3D', label: '3D Scatter', icon: 'mdi:scatter-plot', minSeries: 3,
@@ -1052,6 +1067,22 @@ export class LCARdSChartStudioDialog extends LitElement {
                 infoText: 'The first three series as the x, y and z axes, a dot for every moment, so values that move together show as a shape. A fourth series colours the dots; else they fade from oldest to newest.'
             }
         ];
+    }
+
+    /**
+     * Render chart type selector with validation
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderChartTypeSelector() {
+        const currentType = this._workingConfig.chart_type || 'line';
+        const seriesCount = this._getSeriesCount();
+
+        // Chart type definitions
+        // needs   = extra setup this type needs (shown as a warning)
+        // infoText = shown in the info panel when this type is selected
+        // docs     = DOCS key for the "Learn more" link
+        const chartTypes = this._chartTypes();
 
         return html`
             <lcards-form-section
@@ -1167,6 +1198,17 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Whether the chart has a time window to set: every chart over time, and a
+     * chart of latest values only when a series totals long-term statistics.
+     * @returns {boolean}
+     * @private
+     */
+    _showsTimeWindow() {
+        if (!LATEST_VALUE_TYPES.has(this._workingConfig.chart_type)) return true;
+        return (this._workingConfig.sources ?? []).some((s) => s?.statistics);
+    }
+
+    /**
      * Time window (graph_span, span) and Y axes (yaxis[]).
      * @returns {TemplateResult}
      * @private
@@ -1186,7 +1228,8 @@ export class LCARdSChartStudioDialog extends LitElement {
         }));
 
         return html`
-            <lcards-form-section header="Time and axes" icon="mdi:clock-outline" ?expanded=${true}>
+            <lcards-form-section header=${LATEST_VALUE_TYPES.has(config.chart_type) ? 'Time window' : 'Time and axes'} icon="mdi:clock-outline" ?expanded=${true}
+                description=${LATEST_VALUE_TYPES.has(config.chart_type) ? 'Long-term statistics series add up over this window; the others show their current value' : ''}>
                 <div class="time-grid">
                     <ha-selector .required=${false}
                         .hass=${this.hass}
@@ -1219,14 +1262,14 @@ export class LCARdSChartStudioDialog extends LitElement {
                         .selector=${{ text: { placeholder: '-1d' } }}
                         @value-changed=${(e) => this._updateConfig('span.offset', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector .required=${false}
+                    ${this._applies('sync_group') ? html`<ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Sync group'}
                         .helper=${'Charts with the same name share a hover cursor and zoom'}
                         .value=${config.sync_group ?? ''}
                         .selector=${{ text: { placeholder: 'climate' } }}
                         @value-changed=${(e) => this._updateConfig('sync_group', e.detail.value || undefined)}>
-                    </ha-selector>
+                    </ha-selector>` : ''}
                 </div>
 
                 ${this._applies('yaxis') ? html`
@@ -1633,7 +1676,24 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @param {string} path
      */
     _applies(path) {
-        return optionApplies(path, this._workingConfig.chart_type);
+        if (!optionApplies(path, this._workingConfig.chart_type)) return false;
+        // line, area, column, bar and scatter charts: line and marker options only when a series draws them
+        const type = this._workingConfig.chart_type ?? 'line';
+        if (!MIXED_TYPES.has(type)) return true;
+        if (LINE_OPTIONS.has(path)) return this._drawsAny(['line', 'area']);
+        if (MARKER_OPTIONS.has(path)) return this._drawsAny(['line', 'area', 'scatter']);
+        return true;
+    }
+
+    /**
+     * Whether any series draws as one of these kinds (its own type, else the chart's).
+     * @private
+     * @param {string[]} kinds
+     */
+    _drawsAny(kinds) {
+        const type = this._workingConfig.chart_type ?? 'line';
+        const sources = Array.isArray(this._workingConfig.sources) && this._workingConfig.sources.length ? this._workingConfig.sources : [{}];
+        return sources.some((s) => kinds.includes(s?.type ?? type));
     }
 
     /**
@@ -1767,9 +1827,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ?expanded=${true}>
                     ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
                     ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
-                    ${this._field('style.gauge_hollow')}
+                    ${this._field('style.gauge_hollow', { label: 'Hollow', helper: 'The empty middle, in percent of the radius (default 65)' })}
                     ${this._field('style.gauge_total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
-                    ${this._field('style.value_format', { label: 'Values as percent' })}
+                    ${this._field('style.value_format', { label: 'Values as percent', helper: 'Write each gauge\'s value as a percent of its range' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1821,7 +1881,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             ${CHART_3D_TYPES.has(this._workingConfig.chart_type) ? html`
                 <lcards-form-section
                     header="3D"
-                    description="The scene, its rows and the surface"
+                    description=${this._workingConfig.chart_type === 'scatter3D' ? 'The scene' : (this._workingConfig.chart_type === 'surface' ? 'The scene, its rows and the sheet' : 'The scene and its rows')}
                     icon="mdi:cube-outline"
                     ?expanded=${true}>
                     ${this._workingConfig.chart_type !== 'scatter3D' ? this._field('style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
@@ -1891,7 +1951,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${this._field('style.fill.opacity', {
-                    label: 'Fill Opacity'
+                    label: 'Fill Opacity',
+                    helper: `0 see-through to 1 solid (default here: ${optionDefault('style.fill.opacity', this._workingConfig)})`
                 })}
 
                 ${this._renderColorList('style.colors.fill', 'Fill Colors', 'Area fill colors - cycles through array')}
@@ -1933,7 +1994,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             ${this._anyApplies(['style.colors.axis.x', 'style.colors.axis.y', 'style.colors.axis.border', 'style.colors.axis.ticks']) ? html`
             <lcards-form-section
                 header="Axis Colors"
-                description="X and Y axis styling (single values)"
+                description=${CARTESIAN_TYPES.has(this._workingConfig.chart_type ?? 'line') ? 'The X and Y axes' : 'The axes and their labels'}
                 icon="mdi:axis-arrow"
                 ?expanded=${false}>
 
@@ -1985,9 +2046,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         return html`
             <lcards-message type="info">
-                <strong>Chart elements</strong><br>
-                Configure markers (data points), grid lines, axes, and legends.
-                Most settings are optional - use defaults for clean charts.
+                What is drawn around the data: only what this chart type has is shown. The defaults suit most charts.
             </lcards-message>
 
             <!-- Markers Configuration -->
@@ -2039,8 +2098,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- X-Axis Configuration -->
             ${this._anyApplies(['style.xaxis.labels.show', 'style.xaxis.labels.rotate', 'style.xaxis.border.show', 'style.xaxis.ticks.show']) ? html`
             <lcards-form-section
-                header="X-Axis Configuration"
-                description="Horizontal axis styling and labels"
+                header=${this._workingConfig.chart_type === 'bar' ? 'Category axis (left)' : 'X-Axis Configuration'}
+                description=${this._workingConfig.chart_type === 'bar' ? 'The times or categories down the side' : 'The axis along the bottom: times or categories'}
                 icon="mdi:axis-x-arrow"
                 ?expanded=${true}>
 
@@ -2067,8 +2126,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Y-Axis Configuration -->
             ${this._anyApplies(['style.yaxis.labels.show', 'style.yaxis.labels.width', 'style.yaxis.border.show', 'style.yaxis.ticks.show', 'style.yaxis.decimals']) ? html`
             <lcards-form-section
-                header="Y-Axis Configuration"
-                description="Vertical axis styling and labels"
+                header=${this._applies('style.yaxis.labels.show') ? (this._workingConfig.chart_type === 'bar' ? 'Value axis (bottom)' : 'Y-Axis Configuration') : 'Values'}
+                description=${this._applies('style.yaxis.labels.show') ? 'The axis the values are measured on' : 'How the values are written'}
                 icon="mdi:axis-y-arrow"
                 ?expanded=${true}>
 
@@ -2077,7 +2136,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     helper: 'The values along the Y axis'
                 })}
 
-                ${this._field('style.yaxis.labels.width')}
+                ${this._field('style.yaxis.labels.width', { label: 'Label width', helper: 'Room for the labels in px; longer ones are cut. Charts in one Sync group get the same width (default 60), so their plots line up' })}
 
                 ${this._field('style.yaxis.border.show', {
                     label: 'Show Y-Axis Border'
@@ -2105,7 +2164,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ?expanded=${true}>
 
                 ${this._field('style.legend.show', {
-                    label: 'Show Legend'
+                    label: 'Show Legend',
+                    helper: `The series' names and colours (${optionDefault('style.legend.show', this._workingConfig) ? 'on' : 'off'} by default here)`
                 })}
 
                 ${this._legendShown() ? html`
@@ -2117,7 +2177,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                         label: 'Horizontal Alignment'
                     })}
 
-                    ${this._field('style.legend.font_size', { label: 'Font size' })}
+                    ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
                 ` : ''}
             </lcards-form-section>
             ` : ''}
@@ -2158,7 +2218,8 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._getNestedValue('style.display.tooltip.show') !== false ? html`
                     ${this._field('style.display.tooltip.theme', {
-                        label: 'Tooltip Theme'
+                        label: 'Tooltip Theme',
+                        helper: 'Default: follows the Theme Mode (dark)'
                     })}
                 ` : ''}
             </lcards-form-section>
@@ -2221,6 +2282,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             </ha-icon-button>
                         </div>
                         <div class="axis-colour">
+                            <label class="field-label">Line colour</label>
                             <lcards-color-picker
                                 .hass=${this.hass}
                                 .value=${line.color ?? ''}
@@ -2367,7 +2429,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ?expanded=${false}>
 
                 ${this._field('style.typography.font_family', {
-                    label: 'Font Family'
+                    label: 'Font Family',
+                    helper: 'Default: the theme\'s LCARS font'
                 })}
 
                 ${this._field('style.typography.font_size', {

@@ -100,15 +100,16 @@ export function seriesProducesArrays(series) {
 export function arrayChartProblem(series, chartType) {
   if (!ARRAY_CHART_TYPES.has(chartType)) return null;
   if (chartType === 'rangeBar') {
-    if (series.kind !== 'history') return 'A rangeBar timeline needs entity history sources (an entity\'s states over time), not statistics or data sources';
-    return series.group_by ? 'A rangeBar timeline draws each state run: leave out group_by' : null;
+    if (series.kind !== 'history') return 'A timeline draws an entity\'s states over time: use Entity history as the source, not statistics or a data source';
+    return series.group_by ? 'A timeline draws each state as it was: set Group points by to (No grouping) (leave out group_by)' : null;
   }
   if (chartType === 'rangeArea' && series.kind === 'statistics') return null; // min/max fetched
   const need = { rangeArea: 'minmax', boxPlot: 'box', candlestick: 'ohlc' }[chartType];
-  if (!need) return `${chartType} needs interval data the chart can't build yet`;
+  const what = { rangeArea: 'Min/max band (range area)', boxPlot: 'Box plot values', candlestick: 'Open/high/low/close (candlestick)' }[chartType];
+  if (!need) return 'This chart type needs values this card can\'t build yet';
   return series.group_by?.func === need
     ? null
-    : `${chartType} needs group_by with func: ${need}`;
+    : `Set Grouping > Group points by to ${what} (group_by func: ${need})`;
 }
 
 /**

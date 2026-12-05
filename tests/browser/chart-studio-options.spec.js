@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test';
 import { mountCase } from './support.js';
 import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
-import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES } from '../../src/charts/chart-type-options.js';
+import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, LATEST_VALUE_TYPES } from '../../src/charts/chart-type-options.js';
 
 /** Switches that reveal the fields under them */
 const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true };
@@ -78,8 +78,14 @@ for (const type of VALID_CHART_TYPES) {
         await mountCase(page, 'chart-line', { height: '300' });
         const sources = [{ entity: 'sensor.demo_temperature', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }];
         const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, style: REVEAL });
+        // on line, area, column, bar and scatter charts, line and marker options show when a series
+        // draws lines (or points); here every series draws as the chart type
+        const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
+        const lineish = (path) => !mixed
+            || (['style.stroke.curve', 'style.stroke.dash_array'].includes(path) ? ['line', 'area'].includes(type)
+                : /^style\.(markers|colors\.marker)\./.test(path) ? ['line', 'area', 'scatter'].includes(type) : true);
         const expected = Object.entries(OPTION_CHART_TYPES)
-            .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path))
+            .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path) && lineish(path))
             .map(([path]) => path).sort();
         expect.soft(r.shown.filter((p) => !expected.includes(p)), 'shown but does nothing on this type').toEqual([]);
         expect.soft(expected.filter((p) => !r.shown.includes(p)), 'applies but the studio has no field').toEqual([]);
@@ -89,13 +95,22 @@ for (const type of VALID_CHART_TYPES) {
         expect.soft(data.text.includes('Add Y axis'), 'Y axes').toBe(OPTION_CHART_TYPES.yaxis.includes(type));
         expect.soft(data.sections.includes('State bands'), 'state bands').toBe(OPTION_CHART_TYPES.state_bands.includes(type));
         expect.soft(r.tabs.elements.sections.includes('Reference lines'), 'reference lines').toBe(OPTION_CHART_TYPES['style.thresholds'].includes(type));
-        for (const label of ['Time span', 'Align window', 'End window', 'Offset', 'Sync group']) expect.soft(data.labels, label).toContain(label);
+        // a chart of latest values has a time window only for long-term statistics (none here)
+        const timed = !LATEST_VALUE_TYPES.has(type);
+        for (const label of ['Time span', 'Align window', 'End window', 'Offset']) expect.soft(data.labels.includes(label), label).toBe(timed);
+        expect.soft(data.labels.includes('Sync group'), 'Sync group').toBe(OPTION_CHART_TYPES.sync_group.includes(type));
 
         // the series editor: two sources, so per-source raw options show on the second only where they apply
         for (const [key, label] of Object.entries(SOURCE_LABELS)) {
             // a sankey series' name is its box's name, in its Flow settings
             const shownAs = key === 'name' && type === 'sankey' ? 'Box name' : label;
-            expect.soft(data.labels.includes(shownAs), `series field ${key}`).toBe(SOURCE_OPTION_CHART_TYPES[key].includes(type));
+            // on line, area, column, bar and scatter charts a series shows the fields of what it
+            // draws (these series draw as the chart type): line fields on lines and areas, fill on areas and bars
+            const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
+            const drawn = !mixed
+                || (['curve', 'stroke_width', 'stroke_dash'].includes(key) ? ['line', 'area'].includes(type)
+                    : key === 'opacity' ? ['area', 'bar', 'column'].includes(type) : true);
+            expect.soft(data.labels.includes(shownAs), `series field ${key}`).toBe(SOURCE_OPTION_CHART_TYPES[key].includes(type) && drawn);
         }
     });
 }

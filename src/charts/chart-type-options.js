@@ -41,6 +41,9 @@ const REFERENCE_LINES = ['line', 'area', 'column', 'scatter', 'rangeArea', 'cand
 const STATE_BANDS = ['line', 'area', 'column', 'scatter', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot'];
 /** Charts with a time axis that zooms. */
 const ZOOM = ['line', 'area', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot', 'rangeBar', 'heatmap'];
+/** Charts that draw one value per series (the latest, or with statistics the total over the window): no time axis */
+export const LATEST_VALUE_TYPES = new Set(['pie', 'donut', 'polarArea', 'radialBar', 'radar', 'treemap', 'gauge', 'barRace', 'sunburst', 'sankey']);
+const LATEST = [...LATEST_VALUE_TYPES];
 /** Charts that draw one series from the first source only (per-source raw options apply to the first). */
 export const SINGLE_SERIES_TYPES = new Set(['pie', 'donut', 'polarArea', 'radialBar', 'radar', 'treemap', 'calendar', 'sankey', 'gauge', 'barRace', 'sunburst', 'themeRiver', 'surface', 'scatter3D']);
 
@@ -56,7 +59,7 @@ export const OPTION_CHART_TYPES = {
     'span.start': ALL,
     'span.end': ALL,
     'span.offset': ALL,
-    sync_group: ALL,
+    sync_group: except(ALL, LATEST),
     yaxis: CART,
     state_bands: STATE_BANDS,
 
@@ -178,7 +181,7 @@ export const SOURCE_OPTION_CHART_TYPES = {
     name: ALL,
     unit: except(ALL, ['rangeBar']),
     float_precision: except(ALL, ['rangeBar', 'polarBar', 'sunburst', 'themeRiver']),
-    group_by: except(ALL, ['rangeBar']),
+    group_by: except(ALL, ['rangeBar', ...LATEST]),
     type: MIXED,
     curve: LINES,
     stroke_width: [...LINES, 'boxPlot'],
@@ -255,6 +258,10 @@ export function optionDefault(path, config) {
             return ['scatter', 'scatter3D'].includes(type) ? 6 : 0;
         case 'style.markers.stroke.width':
             return type === 'scatter' ? 0 : 2;
+        case 'style.legend.font_size':
+            return Number(config?.style?.typography?.font_size ?? 12) + 2;
+        case 'style.gauge_hollow':
+            return 65;
         case 'style.display.tooltip.theme':
             return config?.style?.theme?.mode === 'light' ? 'light' : 'dark';
         default:
