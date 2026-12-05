@@ -118,3 +118,25 @@ test('Home Assistant labels: ha_label for our keys, label_id only inside a Home 
   assert.ok(animationTarget, 'the rule animation target schema was found');
   assert.deepEqual(bad, []);
 });
+
+// the target filter (2026-12-05): wherever a Home Assistant target sits, the key that
+// narrows it is filter, with Home Assistant's filter words plus unit_of_measurement
+test('a Home Assistant target is narrowed by filter (domain, device_class, unit_of_measurement, integration), never another name', () => {
+  const WORDS = ['domain', 'device_class', 'unit_of_measurement', 'integration'];
+  const ODD = ['target_filter', 'entity_filter', 'filters', 'include', 'only'];
+  /** @type {string[]} */
+  const bad = [];
+  let found = 0;
+  for (const e of getSchemaEntries()) {
+    walk(e.schema, e.name ?? e.type ?? '?', (props, path) => {
+      if (!props.target?.properties?.area_id) return;
+      for (const k of ODD) if (k in props) bad.push(`${path}: ${k} beside target (say filter)`);
+      if (props.filter) {
+        found++;
+        assert.deepEqual(Object.keys(props.filter.properties ?? {}).sort(), [...WORDS].sort(), `${path}: filter keys`);
+      }
+    });
+  }
+  assert.ok(found >= 2, 'chart sources and data grid rows take filter');
+  assert.deepEqual(bad, []);
+});

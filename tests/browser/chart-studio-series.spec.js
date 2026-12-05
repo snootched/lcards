@@ -552,3 +552,34 @@ test('state band: Add starts clean; a light\'s brightness is hidden and explaine
     expect(r.hidden).toContain('brightness');
     expect(r.warning).toMatch(/doesn't keep a light's brightness/);
 });
+
+// the target filter (2026-12-05): a series from a target shows the filter fields with
+// the values its entities have; picking one writes filter, clearing it removes filter
+test('a target series: the filter fields write filter and the count follows', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        // the harness's hass, with the sample registries (areas, entities)
+        studio.hass = /** @type {any} */ (window).__hass;
+        await studio.updateComplete;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const fields = () => [...list.shadowRoot.querySelectorAll('ha-selector')];
+        const labels = fields().map((s) => s.label).filter((l) => /^Only these/.test(l));
+        const domain = fields().find((s) => s.label === 'Only these domains');
+        const offered = domain.selector.select.options;
+        domain.dispatchEvent(new CustomEvent('value-changed', { detail: { value: ['input_number'] } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        const written = structuredClone(studio._workingConfig.sources[0].filter);
+        const hint = [...list.shadowRoot.querySelectorAll('.helper-text')].map((e) => e.textContent).join(' ');
+        fields().find((s) => s.label === 'Only these domains').dispatchEvent(new CustomEvent('value-changed', { detail: { value: [] } }));
+        await studio.updateComplete;
+        return { labels, offered, written, hint, cleared: 'filter' in studio._workingConfig.sources[0] };
+    });
+    expect(r.labels).toEqual(['Only these domains', 'Only these device classes', 'Only these units', 'Only these integrations']);
+    expect(r.offered).toContain('input_number');
+    expect(r.written).toEqual({ domain: 'input_number' });
+    expect(r.hint).toMatch(/\d+ of \d+ entities kept as series/);
+    expect(r.cleared).toBe(false);
+});

@@ -39,6 +39,7 @@ import '../components/lcards-filter-editor.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { dataGridSchema } from '../../cards/schemas/data-grid-schema.js';
 import { copyTextToClipboard } from '../../utils/clipboard-utils.js';
+import { renderTargetFilter } from '../components/shared/target-filter.js';
 
 const COLOR_STATES = ['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero'];
 const FORMAT_OPTIONS = [
@@ -161,6 +162,7 @@ export function compactDataGridConfig(working) {
             if (isTargetRow(row)) {
                 return {
                     target: row.target, values,
+                    ...(isObject(row.filter) ? { filter: row.filter } : {}),
                     ...(row.sort && row.sort !== 'name' ? { sort: row.sort } : {}),
                     ...(row.max_items ? { max_items: row.max_items } : {}),
                     ...(style ? { style } : {})
@@ -288,6 +290,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 ...(r.header ? { header: true } : {}),
                 ...(isTargetRow(raw[i]) ? {
                     target: clone(raw[i].target),
+                    ...(isObject(raw[i].filter) ? { filter: clone(raw[i].filter) } : {}),
                     ...(raw[i].sort ? { sort: raw[i].sort } : {}),
                     ...(raw[i].max_items ? { max_items: raw[i].max_items } : {})
                 } : {})
@@ -1392,6 +1395,8 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                     }}>
                 </ha-selector>
                 ${target ? html`
+                    ${renderTargetFilter({ hass: this.hass, target, filter: row.filter, what: 'rows',
+                        onChange: (filter) => this._setConfigValue(`rows.${i}.filter`, filter) })}
                     <ha-selector
                         .hass=${this.hass}
                         .label=${'Sort'}

@@ -63,3 +63,9 @@ test('unrecordedAttributeProblem: a light\'s brightness has no history; other at
     assert.equal(unrecordedAttributeProblem('light.tv', undefined), null);
     assert.equal(unrecordedAttributeProblem(undefined, 'brightness'), null);
 });
+
+test('a target source\'s filter narrows what it expands to and is not copied onto the series', () => {
+    const series = normalizeChartSources({ sources: [{ target: { area_id: 'kitchen' }, filter: { device_class: 'power' }, type: 'area' }] },
+        () => ['sensor.a', 'sensor.b']);
+    assert.deepEqual(series.map(s => [s.entity, s.type, 'filter' in s]), [['sensor.a', 'area', false], ['sensor.b', 'area', false]]);
+});

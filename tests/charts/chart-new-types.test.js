@@ -255,3 +255,15 @@ test('theme river: the bands run on to the window\'s end with their latest value
     const rows = riverRows([{ name: 'A' }], [[{ t: 0, v: 1 }, { t: 20, v: 3 }]], 35);
     assert.deepEqual(rows, [[0, 1, 'A'], [20, 3, 'A'], [35, 3, 'A']]);
 });
+
+// the demo of power by area (2026-12-05): long names on the right ran off the card
+test('sankey: the right margin fits the last column\'s labels, up to 40% of the width', () => {
+    const short = build('sankey', [{ name: 'A' }, { name: 'B' }], [at(1), at(2)]).series[0];
+    assert.equal(short.right, 48);
+    const long = build('sankey', [{ name: 'LCARdS Test Cargo Transporter Power' }, { name: 'B' }], [at(1), at(2)]).series[0];
+    assert.ok(long.right > 150 && long.right <= 240, String(long.right));
+    assert.equal(long.label.width, long.right - 8);
+    assert.equal(long.label.overflow, 'truncate');
+    const huge = build('sankey', [{ name: 'x'.repeat(200) }, { name: 'B' }], [at(1), at(2)]).series[0];
+    assert.equal(huge.right, 240);
+});

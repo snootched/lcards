@@ -1,7 +1,7 @@
 {
  "$comment": "LCARdS 2026.12.1: index of the published JSON Schemas. Generated; do not hand-edit.",
  "lcards_version": "2026.12.1",
- "generated_at": "2026-12-05T21:16:46.055Z",
+ "generated_at": "2026-12-05T23:08:30.906Z",
  "usage": "Load the file for the card, view or strategy you are writing YAML for, plus the shared files it lists under \"uses\" (it references them as {\"$ref\": \"../shared/<name>.json\"}). Only use properties a schema declares; do not invent keys. lcards-schema.json at the site root holds everything in one file. registries.json lists the built-in names (presets, components, animation and background presets, filters, sound assets, MSD backgrounds, theme tokens) a value must match.",
  "cards": {
   "lcards-button": {
@@ -56,7 +56,7 @@
    "type": "custom:lcards-chart",
    "title": "LCARdS Chart Card Configuration",
    "description": "Complete configuration schema for lcards-chart custom card (v1.18.0+ nested structure)",
-   "bytes": 108351,
+   "bytes": 110042,
    "uses": [
     "rules"
    ],
@@ -65,7 +65,7 @@
   "lcards-data-grid": {
    "file": "cards/lcards-data-grid.json",
    "type": "custom:lcards-data-grid",
-   "bytes": 80811,
+   "bytes": 82502,
    "uses": [
     "action",
     "animation",

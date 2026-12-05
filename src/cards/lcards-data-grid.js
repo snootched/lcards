@@ -37,7 +37,7 @@ import {
   mergeStyleLayers, styleToCSS, gridContainerStyle, toPx, defaultCellStyle, defaultHeaderStyle,
   buildCascadeRowTimings, cascadeColorList, cellActions, isTargetRow
 } from '../data-grid/data-grid-model.js';
-import { resolveTarget, orderTargetIds } from '../utils/ha-targets.js';
+import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 
 
 
@@ -310,7 +310,7 @@ export class LCARdSDataGrid extends LCARdSCard {
    * @private
    */
   _dataRows() {
-    return normalizeRows(this.config?.rows, (row) => orderTargetIds(resolveTarget(this.hass, row.target), this.hass?.states, row));
+    return normalizeRows(this.config?.rows, (row) => orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, row.target), row.filter, row.target), this.hass?.states, row));
   }
 
   /**

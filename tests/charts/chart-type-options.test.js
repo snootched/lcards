@@ -46,7 +46,7 @@ test('every row names an option in the schema and real chart types', () => {
 test('every per-source option has a row, except where the data comes from', () => {
     const sourceKeys = new Set(schema.properties.sources.items.anyOf.flatMap((b) => Object.keys(b.properties ?? {})));
     // the source itself (entity, statistics, data source, target), the same on every chart type
-    const where = new Set(['entity', 'attribute', 'statistics', 'datasource', 'buffer', 'target', 'sort', 'max_items', 'id', 'key', 'source', 'yaxis']);
+    const where = new Set(['entity', 'attribute', 'statistics', 'datasource', 'buffer', 'target', 'filter', 'sort', 'max_items', 'id', 'key', 'source', 'yaxis']);
     const missing = [...sourceKeys].filter((k) => !where.has(k) && !(k in SOURCE_OPTION_CHART_TYPES));
     assert.deepEqual(missing, [], 'add these to SOURCE_OPTION_CHART_TYPES');
     for (const [key, types] of Object.entries(SOURCE_OPTION_CHART_TYPES)) {

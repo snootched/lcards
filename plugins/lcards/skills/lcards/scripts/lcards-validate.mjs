@@ -13307,6 +13307,17 @@ const haTargetSchema = {
   additionalProperties: false,
   "x-ui-hints": { selector: { target: {} } }
 };
+const haTargetFilterSchema = {
+  type: "object",
+  description: "Keep only the target's entities that match every key given (one value or a list each): so an area brings in only its power sensors. Entities the target names directly always stay.",
+  properties: {
+    domain: { ...targetIds("Entity domains such as sensor or light"), description: "Entity domains such as sensor or light: one or a list" },
+    device_class: { ...targetIds("Device classes"), description: "Device classes such as power, energy or temperature: one or a list" },
+    unit_of_measurement: { ...targetIds("Units"), description: "Units of measurement such as W or kWh: one or a list" },
+    integration: { ...targetIds("Integrations"), description: "Integrations that provide the entity, such as hue or zha: one or a list" }
+  },
+  additionalProperties: false
+};
 const tagsSchema = {
   type: "array",
   items: {
@@ -19133,6 +19144,7 @@ function getChartSchema(options = {}) {
       title: "Series from Home Assistant",
       properties: {
         target: { ...haTargetSchema, description: "Home Assistant's target: one series per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities). Each series is named by its entity and takes the next palette colour." },
+        filter: haTargetFilterSchema,
         attribute: entityBranch.attribute,
         statistics: entityBranch.statistics,
         sort: {
@@ -20904,6 +20916,7 @@ const dataGridSchema = {
             title: "Rows from Home Assistant",
             properties: {
               target: { ...haTargetSchema, description: "Home Assistant's target: the row repeats once per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities)" },
+              filter: haTargetFilterSchema,
               values: { type: "array", items: cellSchema, description: "Each copy's cells: {entity} alone is the entity's state; {entity.state}, {entity.name} and {entity.attributes.NAME} in a template read the copy's entity" },
               sort: {
                 type: "string",

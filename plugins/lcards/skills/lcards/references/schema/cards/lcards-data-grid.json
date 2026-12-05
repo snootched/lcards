@@ -294,6 +294,69 @@
         },
         "additionalProperties": false
        },
+       "filter": {
+        "type": "object",
+        "description": "Keep only the target's entities that match every key given (one value or a list each): so an area brings in only its power sensors. Entities the target names directly always stay.",
+        "properties": {
+         "domain": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Entity domains such as sensor or light: one or a list"
+         },
+         "device_class": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Device classes such as power, energy or temperature: one or a list"
+         },
+         "unit_of_measurement": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Units of measurement such as W or kWh: one or a list"
+         },
+         "integration": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Integrations that provide the entity, such as hue or zha: one or a list"
+         }
+        },
+        "additionalProperties": false
+       },
        "values": {
         "type": "array",
         "items": {

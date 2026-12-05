@@ -30,7 +30,7 @@
 import { mkdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { relative } from 'node:path';
-import { HAClient, HA_URL, readToken, ensureHelpers, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
+import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
 import { loadDemo, loadPackage, viewTexts, buildDashboard, BOARDS } from './lib/demo-dashboard.js';
 import { validateTexts } from './lcards-validate.mjs';
 import { launchChromium, newHAContext, openDashboardView, collectLcardsErrors } from './lib/ha-browser.mjs';
@@ -69,6 +69,8 @@ if (!token) {
 }
 const client = await HAClient.connect(token);
 await ensureHelpers(client, { ...TEST_HELPERS, ...GALLERY_HELPERS });
+// power meters in the test rooms (the sankey and target filter views)
+await ensureTestPower(client);
 // the scripts and automations the views use (demo/package.yaml), created or replaced
 const extras = loadPackage();
 for (const [id, cfg] of Object.entries(extras.script)) await client.saveConfig('script', id, cfg);

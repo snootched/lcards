@@ -7,6 +7,10 @@ rows:
     header: true
   - target:
       label_id: lcards_test_engine
+    # the filter keeps the helpers (and the lights helper the label test adds); the
+    # studio round trip checks it is kept
+    filter:
+      domain: [input_number, input_boolean]
     values:
       - "{entity.name}"
       - "{entity}"

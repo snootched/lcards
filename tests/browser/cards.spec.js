@@ -270,6 +270,33 @@ test('chart: a target source draws a series per labelled entity and follows a la
     await expectNoErrors(page);
 });
 
+// the user (2026-12-05): an area target brought in everything in the room; filter
+// keeps one kind (the sample bridge area holds the temperature helper, in degrees)
+test('chart: a target\'s filter keeps only the entities that match', async ({ page }) => {
+    await mountCase(page, 'chart-target', { height: '300' });
+    const card = page.locator('lcards-chart');
+    const legend = () => card.evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().legend[0].data ?? []);
+    const reconfigure = (filter) => page.evaluate((filter) => window.__reconfigure({
+        type: 'custom:lcards-chart', chart_type: 'line', style: { legend: { show: true } },
+        sources: [{ target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] }, ...(filter ? { filter } : {}) }]
+    }), filter);
+    // the harness's helpers carry no units: give them theirs
+    await page.evaluate(() => {
+        for (const [id, unit] of [['power', '%'], ['shields', '%'], ['temperature', '°C']]) {
+            const entityId = `input_number.lcards_test_${id}`;
+            const current = window.__hass.states[entityId];
+            window.__setState(entityId, { state: current?.state ?? '40', attributes: { ...(current?.attributes ?? {}), unit_of_measurement: unit } });
+        }
+    });
+    await reconfigure(null);
+    await expect.poll(legend).toEqual(['Lcards Test Power', 'Lcards Test Shields', 'Lcards Test Temperature']);
+    await reconfigure({ unit_of_measurement: '%' });
+    await expect.poll(legend).toEqual(['Lcards Test Power', 'Lcards Test Shields']);
+    await reconfigure({ unit_of_measurement: ['%', '°C'], domain: 'input_number' });
+    await expect.poll(legend).toEqual(['Lcards Test Power', 'Lcards Test Shields', 'Lcards Test Temperature']);
+    await expectNoErrors(page);
+});
+
 test('chart: the lazy ECharts chunks load and draw the mocked history', async ({ page }) => {
     const chunk = page.waitForResponse(r => /\/lcards\/chunks\/echarts-base-[^/]*\.js$/.test(r.url()));
     const card = await mountCase(page, 'chart-area', { height: '300' });
