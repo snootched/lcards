@@ -87,7 +87,7 @@ import '../components/shared/lcards-color-list.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import { migrateChartConfig, isTargetSource } from '../../charts/chart-config-migration.js';
-import { normalizeChartSources } from '../../charts/chart-sources.js';
+import { normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { resolveTarget, orderTargetIds } from '../../utils/ha-targets.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
@@ -1895,9 +1895,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                         </ha-selector>
                         <ha-selector .required=${false} .hass=${this.hass} .label=${'Attribute'} .value=${band.attribute ?? ''}
                             .helper=${'Shade an attribute instead of the state, e.g. hvac_action'}
-                            .selector=${{ attribute: { entity_id: band.entity } }}
+                            .selector=${{ attribute: { entity_id: band.entity, hide_attributes: UNRECORDED_ATTRIBUTES[String(band.entity ?? '').split('.')[0]] ?? [] } }}
                             @value-changed=${(e) => patch(index, { attribute: e.detail.value })}>
                         </ha-selector>
+                        ${unrecordedAttributeProblem(band.entity, band.attribute)
+                            ? html`<lcards-message type="warning">${unrecordedAttributeProblem(band.entity, band.attribute)}.</lcards-message>` : ''}
                         ${this._renderBandWhen(band, index, (change) => patch(index, change))}
                         <ha-selector .required=${false} .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
                             .helper=${'Shorter states join the run before them, e.g. 30s, 5min'}
@@ -1925,7 +1927,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                         </ha-button>
                     </lcards-form-section>
                 `)}
-                <ha-button appearance="outlined" @click=${() => setBands([...bands, { entity: '' }])}>
+                <ha-button appearance="outlined" @click=${() => setBands([...bands, {}])}>
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add state band
                 </ha-button>
