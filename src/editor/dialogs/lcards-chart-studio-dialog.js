@@ -40,6 +40,7 @@ import '../../cards/lcards-chart.js';  // Import card directly for manual instan
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
 import { optionApplies, optionDefault, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { sankeyFlows } from '../../charts/echarts/families/sankey.js';
+import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
 
 /** Charts whose series can each be a line, area, column, bar or scatter. */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
@@ -338,6 +339,71 @@ export class LCARdSChartStudioDialog extends LitElement {
                 font-size: var(--ha-font-size-m);
                 margin: var(--ha-space-1) 0;
                 color: var(--secondary-text-color);
+            }
+            .sankey-board {
+                display: grid;
+                gap: var(--ha-space-2);
+                margin-bottom: var(--ha-space-3);
+            }
+            .board-top, .board-box {
+                border: var(--ha-border-width-sm) dashed var(--divider-color);
+                border-radius: var(--ha-border-radius-md);
+                padding: var(--ha-space-2);
+                display: grid;
+                gap: var(--ha-space-2);
+            }
+            .board-box {
+                border-style: solid;
+                background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+            }
+            .board-parts {
+                display: grid;
+                gap: var(--ha-space-2);
+                padding-left: var(--ha-space-3);
+            }
+            .board-fed {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--ha-space-1);
+                align-items: center;
+                padding: var(--ha-space-1);
+                border-radius: var(--ha-border-radius-sm);
+            }
+            .sankey-board:not(.dragging) .board-empty-row {
+                display: none;
+            }
+            .board-label, .board-empty {
+                color: var(--secondary-text-color);
+                font-size: var(--ha-font-size-s);
+                margin-right: var(--ha-space-1);
+            }
+            .board-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ha-space-1);
+                padding: var(--ha-space-1) var(--ha-space-2);
+                border-radius: var(--ha-border-radius-pill);
+                background: var(--primary-color);
+                color: var(--text-primary-color);
+                cursor: grab;
+                font-size: var(--ha-font-size-m);
+                width: fit-content;
+            }
+            .board-chip.named {
+                background: var(--secondary-background-color);
+                color: var(--primary-text-color);
+                border: var(--ha-border-width-sm) solid var(--divider-color);
+            }
+            .board-chip ha-icon {
+                --mdc-icon-size: 16px;
+            }
+            .board-value {
+                opacity: 0.8;
+                margin-left: var(--ha-space-1);
+            }
+            .drop-here {
+                outline: var(--ha-border-width-md) solid var(--primary-color);
+                outline-offset: 1px;
             }
             .flow-list {
                 display: grid;
@@ -1453,6 +1519,119 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Sankey: the boxes as a board to drag on. Each box holds its parts (drop a
+     * series or box on it: part of) and has a Fed by strip (drop a supply there:
+     * feeds); Top level clears both. The dropdowns in each series do the same.
+     * @param {Array<Record<string, any>>} series - names resolved
+     * @param {Array<number|null>} now - current values
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeyBoard(series, now) {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const saved = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
+        const states = this.hass?.states ?? {};
+        /** name -> { kind: 'series'|'box', index?, part_of?, feeds? } */
+        const items = new Map();
+        series.forEach((s, index) => { if (s.name) items.set(s.name, { kind: 'series', index, part_of: s.part_of?.trim?.(), feeds: s.feeds?.trim?.() }); });
+        const named = (n) => { if (n && !items.has(n)) items.set(n, { kind: 'box' }); };
+        for (const b of saved) { const n = String(b?.name ?? '').trim(); named(n); if (items.get(n)?.kind === 'box') Object.assign(items.get(n), { part_of: b.part_of, feeds: b.feeds }); }
+        series.forEach((s) => { named(s.part_of?.trim?.()); named(s.feeds?.trim?.()); });
+        saved.forEach((b) => named(b?.part_of));
+        const childrenOf = (n) => [...items.entries()].filter(([, v]) => v.part_of === n && !v.feeds).map(([k]) => k);
+        const suppliesOf = (n) => [...items.entries()].filter(([, v]) => v.feeds === n).map(([k]) => k);
+        const inside = (name, box) => { for (let n = name, i = 0; n && i <= items.size; n = items.get(n)?.part_of, i++) if (n === box) return true; return false; };
+        const tops = [...items.entries()].filter(([, v]) => !v.part_of && !v.feeds).map(([k]) => k);
+        const unit = sources.map((s) => s.unit ?? states[s.entity]?.attributes?.unit_of_measurement).find(Boolean) ?? '';
+
+        /** Put `name` in `target` with a role (part_of / feeds), or at the top (target null) */
+        const place = (name, target, role) => {
+            const item = items.get(name);
+            if (!item || name === target) return;
+            // a box can't go inside one of its own parts
+            if (target && role === 'part_of' && inside(target, name)) return;
+            if (item.kind === 'series') {
+                const next = sources.map((s, i) => (i === item.index
+                    ? Object.fromEntries(Object.entries({ ...s, part_of: role === 'part_of' ? target : undefined, feeds: role === 'feeds' ? target : undefined }).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+                    : s));
+                this._updateConfig('sources', next);
+            } else {
+                const rest = saved.filter((b) => String(b?.name ?? '').trim() !== name);
+                const entry = { name, ...(target && role === 'part_of' && { part_of: target }), ...(target && role === 'feeds' && { feeds: target }) };
+                const next = Object.keys(entry).length > 1 ? [...rest, entry] : rest;
+                this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
+            }
+        };
+        const drop = (target, role) => ({
+            dragover: (/** @type {DragEvent} */ e) => {
+                if (!this._boardDrag || this._boardDrag === target) return;
+                e.preventDefault();
+                e.stopPropagation();
+                /** @type {HTMLElement} */ (e.currentTarget).classList.add('drop-here');
+            },
+            dragleave: (/** @type {DragEvent} */ e) => /** @type {HTMLElement} */ (e.currentTarget).classList.remove('drop-here'),
+            drop: (/** @type {DragEvent} */ e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                /** @type {HTMLElement} */ (e.currentTarget).classList.remove('drop-here');
+                const name = this._boardDrag;
+                this._boardDrag = null;
+                if (name) place(name, target, role);
+            }
+        });
+        const chip = (name) => {
+            const item = items.get(name);
+            const v = item?.kind === 'series' ? now[item.index] : null;
+            return html`<span class="board-chip ${item?.kind === 'box' ? 'named' : ''}" draggable="true" title="Drag into a box, onto Fed by, or to Top level"
+                @dragstart=${(/** @type {DragEvent} */ e) => {
+                    e.stopPropagation();
+                    this._boardDrag = name;
+                    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); }
+                    // show the empty drop places while dragging (a class, not a render: the drag must keep its element)
+                    this.shadowRoot?.querySelector('.sankey-board')?.classList.add('dragging');
+                }}
+                @dragend=${() => { this._boardDrag = null; this.shadowRoot?.querySelector('.sankey-board')?.classList.remove('dragging'); }}>
+                <ha-icon icon=${item?.kind === 'box' ? 'mdi:package-variant' : 'mdi:flash'}></ha-icon>${name}${v !== null && v !== undefined ? html`<span class="board-value">${Math.round(v * 10) / 10} ${unit}</span>` : ''}
+            </span>`;
+        };
+        const box = (name, depth) => {
+            const fed = suppliesOf(name);
+            const parts = childrenOf(name);
+            const d = drop(name, 'part_of');
+            const f = drop(name, 'feeds');
+            return html`
+                <div class="board-box" @dragover=${d.dragover} @dragleave=${d.dragleave} @drop=${d.drop}>
+                    <div class="board-box-head">${chip(name)}</div>
+                    <div class="board-fed ${fed.length ? '' : 'board-empty-row'}" @dragover=${f.dragover} @dragleave=${f.dragleave} @drop=${f.drop}>
+                        <span class="board-label">Fed by</span>${fed.length ? fed.map(chip) : html`<span class="board-empty">drop a supply here</span>`}
+                    </div>
+                    <div class="board-parts ${parts.length ? '' : 'board-empty-row'}">
+                        ${parts.length ? parts.map((p) => (childrenOf(p).length || suppliesOf(p).length || depth < 4 ? box(p, depth + 1) : chip(p))) : html`<span class="board-empty">drop its parts here</span>`}
+                    </div>
+                </div>
+            `;
+        };
+        const top = drop(null, null);
+        return html`
+            <div class="sankey-board">
+                <p class="hint">Drag a box into another to make it a part of it, onto Fed by to make it a supply, or to Top level.</p>
+                <div class="board-top" @dragover=${top.dragover} @dragleave=${top.dragleave} @drop=${top.drop}>
+                    <span class="board-label">Top level</span>
+                    ${tops.map((t) => box(t, 0))}
+                </div>
+                <ha-button appearance="plain" @click=${async () => {
+                    const name = await showPromptDialog({ title: 'New box', message: 'A box without a series of its own, such as a room or a floor. Drag series into it.', label: 'Box name' });
+                    if (!name || items.has(name)) return;
+                    this._updateConfig('style.sankey.boxes', [...saved, { name }]);
+                }}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    New box
+                </ha-button>
+            </div>
+        `;
+    }
+
+    /**
      * Sankey boxes without a series (a room typed into a Part of): each with its
      * own Part of, so a room can sit on a floor. Kept in style.sankey.boxes.
      * @param {Array<Record<string, any>>} series - with their names resolved
@@ -1544,6 +1723,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
                 description="What the chart draws from the series above, with their current values">
                 ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
+                ${this._renderSankeyBoard(series, now)}
                 ${this._renderSankeyBoxes(series)}
                 ${lines.length ? html`
                     <div class="flow-list">

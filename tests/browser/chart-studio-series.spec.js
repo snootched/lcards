@@ -441,3 +441,57 @@ test('sunburst rings: Add ring keeps the empty ring, suggests names other series
     expect(r.rings).toBe(2);
     expect(r.path).toEqual(['Engineering']);
 });
+
+/** Drag with the mouse from one element to another (the drop places show once a drag starts). */
+async function mouseDrag(page, from, to) {
+    const a = /** @type {{x: number, y: number, width: number, height: number}} */ (await from.boundingBox());
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+    await page.waitForTimeout(150);
+    const b = /** @type {{x: number, y: number, width: number, height: number}} */ (await to.boundingBox());
+    await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height - 4, 16), { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+}
+
+// Batch E (the user, 2026-12-05): series reorder by dragging their handle
+test('series: drag a series by its handle to another place', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [
+        { entity: 'sensor.demo_power', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }, { entity: 'sensor.demo_temperature', name: 'C' }
+    ] }, 'data');
+    await page.evaluate(async () => {
+        const list = /** @type {any} */ (window).__studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = -1;
+        list.requestUpdate();
+        await list.updateComplete;
+    });
+    const list = page.locator('lcards-chart-series-list-editor');
+    await mouseDrag(page, list.locator('.drag-handle').nth(2), list.locator('.series-slot').nth(0));
+    const names = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.name));
+    expect(names).toEqual(['C', 'A', 'B']);
+});
+
+// Batch E: the sankey board, boxes dragged into boxes (part of) and onto Fed by (feeds)
+test('sankey board: drag series into a box and onto its Fed by', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet' }, { entity: 'sensor.demo_humidity', name: 'Solar' }
+    ], style: { sankey: { boxes: [{ name: 'Living room' }, { name: 'House' }] } } }, 'data');
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chip = (name) => board.locator('.board-chip').filter({ hasText: name }).first();
+    const box = (name) => board.locator('.board-box').filter({ has: page.locator('.board-box-head .board-chip', { hasText: name }) }).last();
+    await mouseDrag(page, chip('Outlet'), box('Living room').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Living room'), box('House').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Solar'), box('House').locator(':scope > .board-fed'));
+    // a box can't go into one of its own parts
+    await mouseDrag(page, chip('House'), box('Living room').locator(':scope > .board-parts'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources).toEqual([
+        { entity: 'sensor.demo_power', name: 'Outlet', part_of: 'Living room' },
+        { entity: 'sensor.demo_humidity', name: 'Solar', feeds: 'House' }
+    ]);
+    expect(cfg.style.sankey.boxes).toEqual([{ name: 'House' }, { name: 'Living room', part_of: 'House' }]);
+});
