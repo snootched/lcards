@@ -1,0 +1,299 @@
+/**
+ * The one place an ECharts instance is touched. The chart card, the chart
+ * studio, the processor preview and the docs demos create a ChartHost and give
+ * it options; nothing else reads ECharts internals.
+ *
+ * - Zoom: drag on the plot (mouse; touch keeps scrolling), pinch, ctrl+wheel.
+ *   A zoomed chart keeps its zoom through data updates until reset.
+ * - Sync: hover time and zoom window in and out (chart-sync-group.js decides who hears them).
+ * - Locale: month and day names from Home Assistant's language.
+ *
+ * @module charts/echarts/chart-host
+ */
+
+import { loadECharts } from './loader.js';
+import { lcardsLog } from '../../utils/lcards-logging.js';
+
+const ZOOM_ID = 'lcards-zoom';
+
+/**
+ * ECharts locale (time names) in Home Assistant's language; ECharts fills the rest from English.
+ * @param {any} hass
+ */
+export function chartLocale(hass) {
+  const lang = hass?.locale?.language ?? 'en';
+  /** @param {Intl.DateTimeFormatOptions} options @param {Date} date */
+  const name = (options, date) => {
+    try {
+      return new Intl.DateTimeFormat(lang, options).format(date);
+    } catch {
+      return new Intl.DateTimeFormat('en', options).format(date);
+    }
+  };
+  const months = Array.from({ length: 12 }, (_, m) => new Date(2021, m, 1));
+  // 3 Jan 2021 is a Sunday: ECharts counts days of the week from Sunday
+  const days = Array.from({ length: 7 }, (_, d) => new Date(2021, 0, 3 + d));
+  return {
+    time: {
+      month: months.map((d) => name({ month: 'long' }, d)),
+      monthAbbr: months.map((d) => name({ month: 'short' }, d)),
+      dayOfWeek: days.map((d) => name({ weekday: 'long' }, d)),
+      dayOfWeekAbbr: days.map((d) => name({ weekday: 'short' }, d))
+    }
+  };
+}
+
+/**
+ * Load the chart's web font before drawing: canvas text does not make the
+ * browser fetch a font the way DOM text does, so without this an Antonio chart
+ * draws in the fallback. Waits at most `timeout` ms (a missing font never blocks).
+ * @param {string|undefined} fontFamily - CSS font-family list
+ * @param {number} [timeout]
+ * @returns {Promise<void>}
+ */
+export async function loadChartFont(fontFamily, timeout = 1500) {
+  const fonts = typeof document !== 'undefined' ? /** @type {any} */ (document).fonts : null;
+  if (!fonts?.load || !fontFamily) return;
+  const families = String(fontFamily).split(',').map((f) => f.trim()).filter((f) => f && !/^(sans-serif|serif|monospace|system-ui)$/i.test(f));
+  const loads = families.slice(0, 2).map((family) => fonts.load(`12px ${/["']/.test(family) ? family : `"${family}"`}`).catch(() => null));
+  await Promise.race([Promise.all(loads), new Promise((resolve) => setTimeout(resolve, timeout))]);
+}
+
+export class ChartHost {
+  /**
+   * Load ECharts (and the modules the chart type needs) and create a chart in `el`.
+   * @param {HTMLElement} el
+   * The caller's `isCurrent()` is asked after the code loads: a caller that has
+   * moved on (a newer config, a disconnect) gets null and no chart is made, so
+   * a stale create never touches the element a newer chart now owns.
+   * @param {{chartType?: string, renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void, fontFamily?: string, isCurrent?: () => boolean}} [options]
+   * @returns {Promise<ChartHost|null>}
+   */
+  static async create(el, { chartType, renderer = 'canvas', hass, onZoomChange, fontFamily, isCurrent } = {}) {
+    const [echarts] = await Promise.all([loadECharts(chartType, { renderer }), loadChartFont(fontFamily)]);
+    if (isCurrent && !isCurrent()) return null;
+    return new ChartHost(echarts, el, { renderer, hass, onZoomChange });
+  }
+
+  /**
+   * @param {any} echarts - the echarts/core namespace
+   * @param {HTMLElement} el
+   * @param {{renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void}} options
+   */
+  constructor(echarts, el, { renderer = 'canvas', hass, onZoomChange } = {}) {
+    this.echarts = echarts;
+    this.el = el;
+    // ECharts keeps one instance per element and would hand back an old one:
+    // a chart made here replaces whatever was left on it
+    echarts.getInstanceByDom(el)?.dispose();
+    this.chart = echarts.init(el, null, { renderer, locale: chartLocale(hass) });
+    this.disposed = false;
+    this._onZoomChange = onZoomChange;
+    this._zoomed = false;
+    /** @type {{min: number, max: number}|null} the zoom window to keep through updates */
+    this._keptZoom = null;
+    this._hasZoom = false;
+    this._dragToZoom = false;
+    this._axisTooltip = true;
+    this._touch = false;
+    this._remote = 0;
+    /** @type {Array<(window: {min: number, max: number}|null) => void>} */
+    this._zoomListeners = [];
+
+    this.chart.on('datazoom', () => this._zoomChanged());
+    // Touch drags scroll the page; drag-to-zoom is for mice and pens.
+    this._onPointerDown = (/** @type {PointerEvent} */ event) => {
+      const touch = event.pointerType === 'touch';
+      if (touch !== this._touch) {
+        this._touch = touch;
+        this._updateDragToZoom();
+      }
+    };
+    el.addEventListener('pointerdown', this._onPointerDown, { capture: true, passive: true });
+  }
+
+  /**
+   * Draw an option. Merge mode by default (data and colour updates keep the
+   * chart's state); `replace` for a different structure (rule patches).
+   * A zoomed chart keeps its zoom window.
+   * @param {Record<string, any>} option
+   * @param {{replace?: boolean}} [opts]
+   */
+  setOption(option, { replace = false } = {}) {
+    if (this.disposed) return;
+    const zoom = this._zoomed ? this._keptZoom : null;
+    this._hasZoom = Array.isArray(option.dataZoom) && option.dataZoom.some((z) => z.id === ZOOM_ID);
+    if (option.tooltip) this._axisTooltip = option.tooltip.trigger === 'axis';
+    // a replace drops the global cursor along with the toolbox
+    if (replace) this._dragToZoom = false;
+    this._withRemote(() => {
+      this.chart.setOption(option, replace ? { notMerge: true } : { replaceMerge: ['series'] });
+      if (zoom && this._hasZoom) {
+        this.chart.dispatchAction({ type: 'dataZoom', dataZoomId: ZOOM_ID, startValue: zoom.min, endValue: zoom.max });
+      }
+    });
+    this._updateDragToZoom();
+  }
+
+  /** Follow the container's size. */
+  resize() {
+    if (!this.disposed) this.chart.resize();
+  }
+
+  /** Whether the user has zoomed in. */
+  isZoomed() {
+    return this._zoomed;
+  }
+
+  /** Back to the whole window. */
+  resetZoom() {
+    if (this.disposed || !this._hasZoom) return;
+    this.chart.dispatchAction({ type: 'dataZoom', dataZoomId: ZOOM_ID, start: 0, end: 100 });
+  }
+
+  /**
+   * The x range shown now (the zoom window, else the axis): wall-clock values on a time axis.
+   * @returns {{min: number, max: number}|null}
+   */
+  xWindow() {
+    try {
+      const extent = this.chart.getModel()?.getComponent('xAxis', 0)?.axis?.scale?.getExtent?.();
+      if (Array.isArray(extent) && Number.isFinite(extent[0]) && Number.isFinite(extent[1]) && extent[1] > extent[0]) {
+        return { min: extent[0], max: extent[1] };
+      }
+    } catch {
+      // no cartesian x axis
+    }
+    return null;
+  }
+
+  /**
+   * The plot area in px, relative to the chart element.
+   * @returns {{x: number, y: number, width: number, height: number}|null}
+   */
+  plotRect() {
+    try {
+      const rect = this.chart.getModel()?.getComponent('grid', 0)?.coordinateSystem?.getRect?.();
+      if (rect && rect.width > 0 && rect.height > 0) return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    } catch {
+      // no grid
+    }
+    return null;
+  }
+
+  /**
+   * Show another chart's hover time here: the crosshair and tooltip at that
+   * time, or nothing when it is outside this chart's window (null hides).
+   * @param {number|null} time
+   */
+  showTime(time) {
+    if (this.disposed) return;
+    const rect = this.plotRect();
+    const window = this.xWindow();
+    if (time === null || !rect || !window || time < window.min || time > window.max) {
+      this._withRemote(() => {
+        this.chart.dispatchAction({ type: 'hideTip' });
+        this.chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+      });
+      return;
+    }
+    const x = this.chart.convertToPixel({ xAxisIndex: 0 }, time);
+    if (!Number.isFinite(x)) return;
+    const y = rect.y + rect.height / 2;
+    // An axis tooltip shows every series at that time; a chart with a tooltip per
+    // item (timelines) shows the time as its axis line only.
+    this._withRemote(() => this.chart.dispatchAction(this._axisTooltip
+      ? { type: 'showTip', x, y }
+      : { type: 'updateAxisPointer', currTrigger: 'mousemove', x, y }));
+  }
+
+  /**
+   * Hover time on this chart (the axis pointer's x value), null when the pointer leaves.
+   * Times shown because another chart asked (showTime) are not reported.
+   * @param {(time: number|null) => void} callback
+   */
+  onHoverTime(callback) {
+    this.chart.on('updateAxisPointer', (/** @type {any} */ event) => {
+      if (this._remote) return;
+      const info = (event?.axesInfo ?? []).find((/** @type {any} */ a) => a.axisDim === 'x');
+      callback(info && Number.isFinite(info.value) ? info.value : null);
+    });
+    this.chart.getZr().on('globalout', () => {
+      if (!this._remote) callback(null);
+    });
+  }
+
+  /**
+   * Zoom window changes made here (null: reset), for a sync_group.
+   * @param {(window: {min: number, max: number}|null) => void} callback
+   */
+  onZoom(callback) {
+    this._zoomListeners.push(callback);
+  }
+
+  /**
+   * Zoom to a window another chart chose (null: reset).
+   * @param {{min: number, max: number}|null} window
+   */
+  applyZoom(window) {
+    if (this.disposed || !this._hasZoom) return;
+    this._withRemote(() => this.chart.dispatchAction(window
+      ? { type: 'dataZoom', dataZoomId: ZOOM_ID, startValue: window.min, endValue: window.max }
+      : { type: 'dataZoom', dataZoomId: ZOOM_ID, start: 0, end: 100 }));
+  }
+
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.el.removeEventListener('pointerdown', this._onPointerDown, { capture: true });
+    try {
+      this.chart.dispose();
+    } catch (error) {
+      lcardsLog.warn('[ChartHost] dispose failed:', error);
+    }
+  }
+
+  /** @private @param {() => void} fn */
+  _withRemote(fn) {
+    this._remote++;
+    try {
+      fn();
+    } finally {
+      this._remote--;
+    }
+  }
+
+  /** @private */
+  _zoomChanged() {
+    const range = this._zoomRange();
+    const zoomed = !!range && (range.start > 0.0001 || range.end < 99.9999);
+    this._keptZoom = zoomed ? this.xWindow() : null;
+    if (zoomed !== this._zoomed) {
+      this._zoomed = zoomed;
+      this._onZoomChange?.(zoomed);
+    }
+    if (!this._remote) {
+      const window = zoomed ? this._keptZoom : null;
+      for (const listener of this._zoomListeners) listener(window);
+    }
+  }
+
+  /** @private @returns {{start: number, end: number}|null} */
+  _zoomRange() {
+    const zoom = (this.chart.getOption()?.dataZoom ?? []).find((/** @type {any} */ z) => z.id === ZOOM_ID);
+    return zoom ? { start: zoom.start ?? 0, end: zoom.end ?? 100 } : null;
+  }
+
+  /**
+   * @private Drag selects a zoom range (mouse and pen; touch drags scroll).
+   * Not on charts with a tooltip per item (timelines): the select cursor would
+   * swallow their hover; they zoom by pinch, ctrl+wheel and their sync_group.
+   */
+  _updateDragToZoom() {
+    const active = this._hasZoom && !this._touch && this._axisTooltip;
+    if (active === this._dragToZoom || this.disposed) return;
+    this._dragToZoom = active;
+    this.chart.dispatchAction({ type: 'takeGlobalCursor', key: 'dataZoomSelect', dataZoomSelectActive: active });
+  }
+}

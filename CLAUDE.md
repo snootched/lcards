@@ -105,7 +105,7 @@ src/
   lcards-vars.js version and URLs
   base/          LCARdSNativeCard, LCARdSCard (base classes), LCARdSActionHandler
   cards/         card implementations; schemas/ (one schema per card, common-schemas.js)
-  charts/        chart sources, ApexCharts adapter (lazy), migration
+  charts/        chart sources, ECharts option builders and chart host (lazy chunks), migration
   data-grid/     data grid internals and migration
   core/          singleton services (themes, rules, data sources, animation, packs, astrometrics, ...)
   editor/        base/ (LCARdSBaseEditor), cards/ (card editors), dialogs/ (studios), components/

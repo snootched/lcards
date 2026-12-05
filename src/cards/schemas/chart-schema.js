@@ -7,7 +7,7 @@
  * Complete schema for LCARdS Chart Card with nested configuration:
  * - 13+ nested property groups (colors, stroke, fill, markers, grid, legend, etc.)
  * - Comprehensive x-ui-hints for GUI editor
- * - Full ApexCharts feature support
+ * - Drawn with Apache ECharts (style.echarts_options for raw options)
  * - Simple template-based formatters
  *
  * @see doc/user/configuration/cards/chart.md
@@ -461,7 +461,7 @@ export function getChartSchema(options = {}) {
                 type: 'string',
                 enum: VALID_CHART_TYPES,
                 default: 'line',
-                description: 'ApexCharts chart type',
+                description: 'Chart type',
                 'x-ui-hints': {
                     label: 'Chart Type',
                     helper: 'Select the type of chart to display',
@@ -748,6 +748,11 @@ export function getChartSchema(options = {}) {
                                     }
                                 }
                             },
+                            image: {
+                                type: 'string',
+                                description: 'With type image: the picture that fills areas and bars (a URL), repeated',
+                                'x-ui-hints': { label: 'Image URL' }
+                            },
                             gradient: {
                                 type: 'object',
                                 description: 'Gradient fill configuration',
@@ -794,7 +799,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    shadeIntensity: {
+shadeIntensity: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.shade_intensity',
+                                        description: 'Renamed to shade_intensity (converted automatically)'
+                                    },
+                                    shade_intensity: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -812,7 +823,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    opacityFrom: {
+opacityFrom: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.opacity_from',
+                                        description: 'Renamed to opacity_from (converted automatically)'
+                                    },
+                                    opacity_from: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -830,7 +847,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    opacityTo: {
+opacityTo: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.opacity_to',
+                                        description: 'Renamed to opacity_to (converted automatically)'
+                                    },
+                                    opacity_to: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -963,7 +986,7 @@ export function getChartSchema(options = {}) {
                                 type: 'number',
                                 deprecated: true,
                                 'x-replacement': 'an rgba/alpha() colour in style.colors.grid',
-                                description: 'Not an ApexCharts option; it never had an effect'
+                                description: 'Never had an effect; use an rgba or alpha() colour in style.colors.grid'
                             },
                             stroke_dash_array: {
                                 type: 'number',
@@ -1033,11 +1056,17 @@ export function getChartSchema(options = {}) {
                             },
                             horizontalAlign: {
                                 type: 'string',
+                                deprecated: true,
+                                'x-replacement': 'style.legend.align',
+                                description: 'Renamed to align (converted automatically)'
+                            },
+                            align: {
+                                type: 'string',
                                 enum: ['left', 'center', 'right'],
                                 default: 'center',
-                                description: 'Legend horizontal alignment',
+                                description: 'Where a legend at the top or bottom sits: left, center or right',
                                 'x-ui-hints': {
-                                    label: 'Horizontal Alignment',
+                                    label: 'Alignment',
                                     selector: {
                                         select: {
                                             options: [
@@ -1094,6 +1123,12 @@ export function getChartSchema(options = {}) {
                                 }
                             },
                             offsetY: {
+                                type: 'number',
+                                deprecated: true,
+                                'x-replacement': 'style.data_labels.offset_y',
+                                description: 'Renamed to offset_y (converted automatically)'
+                            },
+                            offset_y: {
                                 type: 'number',
                                 minimum: -50,
                                 maximum: 50,
@@ -1245,6 +1280,16 @@ export function getChartSchema(options = {}) {
                                             selector: {
                                                 boolean: {}
                                             }
+                                        }
+                                    },
+                                    width: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 300,
+                                        description: 'Room for the y-axis labels in px; longer labels are cut. In a sync_group every chart gets this width (default 60) so their plots line up',
+                                        'x-ui-hints': {
+                                            label: 'Label width',
+                                            selector: { number: { mode: 'box', min: 0, max: 300, unit_of_measurement: 'px' } }
                                         }
                                     }
                                 }
@@ -1666,28 +1711,61 @@ export function getChartSchema(options = {}) {
                         default: true,
                         description: 'rangeBar: show labels on the bars'
                     },
-
-                    // ================================================================
-                    // GROUP 13: CHART_OPTIONS - Raw ApexCharts pass-through
-                    // ================================================================
-
-                    chart_options: {
+                    gauge_hollow: {
+                        type: 'number',
+                        minimum: 0,
+                        maximum: 95,
+                        description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)'
+                    },
+                    bar: {
                         type: 'object',
-                        description: 'Raw ApexCharts options (highest precedence - overrides all other settings)',
+                        description: 'Bars and columns',
+                        properties: {
+                            border_radius: {
+                                type: 'number',
+                                minimum: 0,
+                                maximum: 50,
+                                description: 'Corner radius of bars and columns in px (default 0)'
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    candlestick: {
+                        type: 'object',
+                        description: 'candlestick: candle colours',
+                        properties: {
+                            up_color: { ...simpleColorSchema, description: 'candlestick: colour of rising candles (default the theme success colour)' },
+                            down_color: { ...simpleColorSchema, description: 'candlestick: colour of falling candles (default the theme error colour)' }
+                        },
+                        additionalProperties: false
+                    },
+                    renderer: {
+                        type: 'string',
+                        enum: ['canvas', 'svg'],
+                        default: 'canvas',
+                        description: 'How the chart is drawn: canvas (default, fast with long histories) or svg (less memory on small devices)'
+                    },
+
+                    // ================================================================
+                    // GROUP 13: raw Apache ECharts options
+                    // ================================================================
+
+                    echarts_options: {
+                        type: 'object',
+                        description: 'Apache ECharts options merged over everything the card sets (highest precedence); see the ECharts option reference',
                         'x-ui-hints': {
-                            label: 'Chart Options',
-                            helper: 'Raw ApexCharts options object - overrides all other settings',
+                            label: 'ECharts options',
+                            helper: 'Raw Apache ECharts options, merged last',
                             collapsible: true,
                             defaultCollapsed: true,
-                            examples: [{
-                                plotOptions: {
-                                    bar: {
-                                        borderRadius: 4,
-                                        horizontal: false
-                                    }
-                                }
-                            }]
+                            examples: [{ yAxis: { min: 0, max: 100 } }]
                         }
+                    },
+                    chart_options: {
+                        type: 'object',
+                        deprecated: true,
+                        'x-replacement': 'style.echarts_options',
+                        description: 'ApexCharts options from before 2026.12.1: converted where possible, otherwise removed (the chart now uses Apache ECharts)'
                     }
                 }
             }

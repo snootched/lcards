@@ -33,8 +33,8 @@
 
 <script setup>
 // Live chart demo for the docs. Uses the card's own modules (migration,
-// series normalising, time window, group_by, options builder, ApexCharts
-// adapter) on generated sample data, so demos match what the card draws.
+// series normalising, time window, group_by, options builder, ECharts chart
+// host) on generated sample data, so demos match what the card draws.
 import PlaygroundAssist from './PlaygroundAssist.vue'
 import { ref, shallowRef, computed, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue'
 import { SAMPLE_ENTITIES, samplePoints, sampleStates, sampleStatistics, describeEntity, tokenLookup, LCARS_DEMO_VARS, STATE_DEMO_VARS } from './chart-demo-data.js'
@@ -156,6 +156,8 @@ let mods = null
 /** Card schema for the playground helpers (set once modules load) */
 const schemaRef = shallowRef(null)
 let chart = null
+let chartKey = ''
+let resizeObserver = null
 let renderTimer = null
 let renderCount = 0
 
@@ -191,10 +193,10 @@ function seriesPoints(series, config, span, now) {
   return windowPoints(series, raw, span, now)
 }
 
-function render() {
+async function render() {
   if (!mods || !chartEl.value) return
   const { yaml, migrateChartConfig, normalizeChartSources, normalizeStateBands, arrayChartProblem, computeSpan,
-    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ApexCharts, getToken } = mods
+    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ChartHost, getToken } = mods
   const out = []
   fatal.value = ''
 
@@ -249,6 +251,8 @@ function render() {
   const bandPoints = bands.map(b => seriesPoints(b, canonical, span, now))
   const width = chartEl.value.clientWidth || 600
 
+  messages.value = out
+  const thisRender = ++renderCount
   try {
     const options = buildChartOptions({
       config: canonical,
@@ -258,19 +262,24 @@ function render() {
       span,
       size: [width, props.height],
       bands,
-      bandPoints
+      bandPoints,
+      element: chartEl.value
     })
-    options.chart = { ...options.chart, width: '100%', height: props.height }
-    chart?.destroy()
-    chart = new ApexCharts(chartEl.value, options)
-    const thisRender = ++renderCount
-    chart.render().catch(error => {
-      if (thisRender === renderCount) fatal.value = `Chart error: ${error.message}`
-    })
+    const chartType = canonical.chart_type || 'line'
+    const renderer = canonical.style?.renderer === 'svg' ? 'svg' : 'canvas'
+    // A new chart type or renderer may need other ECharts modules: a new chart
+    if (!chart || chart.disposed || chartKey !== `${chartType}|${renderer}`) {
+      chart?.dispose()
+      chart = null
+      const host = await ChartHost.create(chartEl.value, { chartType, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
+      if (!host) return
+      chart = host
+      chartKey = `${chartType}|${renderer}`
+    }
+    chart.setOption(options, { replace: true })
   } catch (error) {
-    fatal.value = `Chart error: ${error.message}`
+    if (thisRender === renderCount) fatal.value = `Chart error: ${error.message}`
   }
-  messages.value = out
 }
 
 watch(yamlText, () => {
@@ -281,9 +290,9 @@ watch(yamlText, () => {
 
 onMounted(async () => {
   globalThis.__LCARDS_VERSION__ ??= 'docs'
-  const [apex, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema] =
+  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema] =
     await Promise.all([
-      import('apexcharts'),
+      import('../../../src/charts/echarts/chart-host.js'),
       import('js-yaml'),
       import('../../../src/charts/chart-config-migration.js'),
       import('../../../src/charts/chart-sources.js'),
@@ -308,7 +317,7 @@ onMounted(async () => {
   }
 
   mods = {
-    ApexCharts: apex.default,
+    ChartHost: host.ChartHost,
     yaml: yamlMod.default ?? yamlMod,
     migrateChartConfig: migration.migrateChartConfig,
     normalizeChartSources: sources.normalizeChartSources,
@@ -327,11 +336,14 @@ onMounted(async () => {
   schemaRef.value = mods.schema
   ready.value = true
   render()
+  resizeObserver = new ResizeObserver(() => chart?.resize())
+  if (chartEl.value) resizeObserver.observe(chartEl.value)
 })
 
 onUnmounted(() => {
   clearTimeout(renderTimer)
-  chart?.destroy()
+  resizeObserver?.disconnect()
+  chart?.dispose()
   chart = null
 })
 </script>

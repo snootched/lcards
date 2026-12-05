@@ -13,7 +13,7 @@ import {
     STATE_COLORED_DOMAIN, TIMESTAMP_STATE_DOMAINS, FIXED_DOMAIN_STATES
 } from '../../src/utils/ha-state-color.js';
 import { stateRuns, mergeShortRuns, stateMatches, visibleRuns } from '../../src/charts/chart-state-runs.js';
-import { buildTimelineSeries, buildBandAnnotations, defaultTimelineContext, timelineColor, formatRunDuration, STATE_BAND_OPACITY } from '../../src/charts/chart-timeline.js';
+import { buildTimelineSeries, buildBandRuns, defaultTimelineContext, timelineColor, formatRunDuration, STATE_BAND_OPACITY } from '../../src/charts/chart-timeline.js';
 import { historyStatesToPoints } from '../../src/core/data-sources/ha-history-utils.js';
 import { normalizeChartSources, normalizeStateBands, arrayChartProblem } from '../../src/charts/chart-sources.js';
 import { windowPoints } from '../../src/charts/chart-series-fetcher.js';
@@ -177,9 +177,9 @@ test('buildTimelineSeries: a row per source, a bar per run with state, label and
         ctx
     });
     assert.equal(row.name, 'Hall');
-    assert.deepEqual(row.data, [
-        { x: 'Hall', y: [0, 10], fillColor: '#444', strokeColor: '#444', state: 'off', label: 'OFF' },
-        { x: 'Hall', y: [10, 20], fillColor: '#f90', strokeColor: '#f90', state: 'heat', label: 'HEAT' }
+    assert.deepEqual(row.runs, [
+        { start: 0, end: 10, color: '#444', state: 'off', label: 'OFF' },
+        { start: 10, end: 20, color: '#f90', state: 'heat', label: 'HEAT' }
     ]);
 });
 
@@ -199,15 +199,17 @@ test('buildChartOptions rangeBar: timeline series, state labels on the bars, tim
         span: { start: 0, end: 7_200_000 },
         timeline: defaultTimelineContext({ readVar: () => '#444', stateObjFor: () => climate })
     });
-    assert.equal(options.chart.type, 'rangeBar');
-    assert.equal(options.series[0].data.length, 2);
-    const opts = { seriesIndex: 0, dataPointIndex: 1, w: { config: { series: options.series } } };
-    assert.equal(options.dataLabels.formatter(null, opts), 'heat');
-    const tip = options.tooltip.custom(opts);
+    const [row] = options.series;
+    assert.equal(row.type, 'custom');
+    assert.equal(row.data.length, 2);
+    assert.deepEqual(row.data[1], { value: [0, 3_600_000, 7_200_000] });
+    assert.deepEqual(options.yAxis.data, ['Hall']);
+    const tip = options.tooltip.formatter({ seriesName: 'Hall', seriesIndex: 0, dataIndex: 1 });
     assert.match(tip, /Hall/);
     assert.match(tip, /heat/);
     assert.match(tip, /1 h/);
-    assert.equal(options.plotOptions.bar.dataLabels.hideOverflowingLabels, true);
+    // the hover time shows as a line for a sync_group
+    assert.equal(options.xAxis.axisPointer.show, true);
 });
 
 // ── Data path ────────────────────────────────────────────────────────────────
@@ -249,24 +251,21 @@ test('normalizeStateBands: history kept as text, active by default, only on time
     assert.equal(normalizeStateBands({ chart_type: 'line' }).length, 0);
 });
 
-test('buildBandAnnotations: active runs as x ranges in their colours; labels; transparent states skipped', () => {
+test('buildBandRuns: active runs as x ranges in their colours; labels; transparent states skipped', () => {
     const vars = { '--state-climate-heat-color': '#f90', '--state-climate-cool-color': '#45f', '--state-inactive-color': '#444', '--history-unavailable-color': 'transparent' };
     const ctx = defaultTimelineContext({ readVar: (n) => vars[n] ?? '', stateObjFor: (id) => (id === 'climate.hall' ? climate : null), formatState: (_o, st) => st.toUpperCase() });
     const points = [pts([0, 'off'], [10, 'heat'], [20, 'cool'], [30, 'off'], [40, 'unavailable'], [50, 'unavailable'])];
     const [band] = normalizeStateBands({ state_bands: [{ entity: 'climate.hall' }] });
-    const plain = buildBandAnnotations({ bands: [band], points, ctx });
-    assert.deepEqual(plain.map((a) => [a.x, a.x2, a.fillColor, a.opacity]), [[10, 20, '#f90', STATE_BAND_OPACITY], [20, 30, '#45f', STATE_BAND_OPACITY]]);
-    assert.equal(plain[0].label.text, '', 'no label unless asked');
-    assert.equal(plain[0].borderColor, 'transparent');
+    const plain = buildBandRuns({ bands: [band], points, ctx });
+    assert.deepEqual(plain.map((r) => [r.start, r.end, r.color, r.opacity]), [[10, 20, '#f90', STATE_BAND_OPACITY], [20, 30, '#45f', STATE_BAND_OPACITY]]);
+    assert.equal(plain[0].label, undefined, 'no label unless asked');
     // every state, labelled, own opacity: the unavailable run is transparent and draws nothing
-    const all = buildBandAnnotations({ bands: [{ ...band, states: ['active', 'inactive', 'unavailable'], label: true, opacity: 0.5 }], points, ctx });
-    assert.deepEqual(all.map((a) => a.label.text), ['OFF', 'HEAT', 'COOL', 'OFF']);
+    const all = buildBandRuns({ bands: [{ ...band, states: ['active', 'inactive', 'unavailable'], label: true, opacity: 0.5 }], points, ctx });
+    assert.deepEqual(all.map((r) => r.label), ['OFF', 'HEAT', 'COOL', 'OFF']);
     assert.equal(all[0].opacity, 0.5);
-    assert.equal(all[1].label.style.background, '#f90');
-    assert.equal(all[1].label.style.color, '#000000', 'dark label text, concrete');
 });
 
-test('buildChartOptions: state bands join the threshold annotations behind a line', () => {
+test('buildChartOptions: state bands join the threshold lines on the marks series behind a line', () => {
     const options = buildChartOptions({
         config: { chart_type: 'line' },
         style: { thresholds: [{ value: 20 }] },
@@ -277,7 +276,9 @@ test('buildChartOptions: state bands join the threshold annotations behind a lin
         bands: normalizeStateBands({ state_bands: [{ entity: 'climate.hall' }] }),
         bandPoints: [pts([0, 'off'], [3_600_000, 'heat'], [7_200_000, 'heat'])]
     });
-    assert.equal(options.annotations.yaxis.length, 1, 'the threshold stays');
-    assert.deepEqual(options.annotations.xaxis.map((a) => [a.x, a.x2, a.fillColor]), [[3_600_000, 7_200_000, '#f90']]);
-    assert.equal(options.series.length, 1, 'bands are not series');
+    const marks = options.series.find((s) => s.id === 'lcards-marks');
+    assert.equal(marks.markLine.data.length, 1, 'the threshold stays');
+    assert.deepEqual(marks.markArea.data.map(([from, to]) => [from.xAxis, to.xAxis, from.itemStyle.color]), [[3_600_000, 7_200_000, '#f90']]);
+    assert.equal(options.series.filter((s) => s.id !== 'lcards-marks').length, 1, 'bands are not series');
+    assert.deepEqual(options.legend.data, ['Temp']);
 });

@@ -1,6 +1,7 @@
 ---
-description: "Chart card styling: colours, lines, fills, markers, grid, fonts, ApexCharts theme, animation presets and raw ApexCharts options."
+description: "Chart card styling: colours, lines, fills, markers, grid, fonts, theme, animation presets and raw ECharts options."
 moved_anchors:
+  raw-apexcharts-options: /cards/chart/styling#raw-echarts-options
   reference-lines: /cards/chart/labels#reference-lines
   lines-and-fills: /cards/chart/styling#style-stroke
   grid-legend-and-labels: /cards/chart/labels
@@ -44,8 +45,8 @@ style:
   fill:
     type: gradient
     gradient:
-      opacityFrom: 0.5
-      opacityTo: 0.05
+      opacity_from: 0.5
+      opacity_to: 0.05
   legend:
     show: true
 ```
@@ -95,7 +96,7 @@ style:
 
 **`style.fill` sets how areas and columns are filled: solid, a gradient, or a pattern.** A gradient that fades out towards the bottom is the classic look for an area chart.
 
-- A gradient's `opacityFrom` and `opacityTo` fade the fill from the line down to the axis.
+- A gradient's `opacity_from` and `opacity_to` fade the fill from the line down to the axis.
 
 ```yaml live
 type: custom:lcards-chart
@@ -110,12 +111,12 @@ style:
     gradient:
       shade: dark
       type: vertical
-      opacityFrom: 0.7
-      opacityTo: 0.05
+      opacity_from: 0.7
+      opacity_to: 0.05
 ```
 
 ::: details More about fills
-- **Pattern and image:** `pattern` draws ApexCharts' default stripes. `image` needs the image in [`style.chart_options`](#raw-apexcharts-options) (`fill.image.src`).
+- **Pattern and image:** `pattern` draws diagonal stripes over the fill. `image` fills with the picture in `style.fill.image` (a URL), repeated.
 - **Per series:** a series' own `opacity` wins over `style.fill.opacity` for that series.
 - **Chart types with their own fill:** range areas use opacity `0.35` and polar area charts `0.8` unless `style.fill.opacity` is set.
 :::
@@ -126,9 +127,9 @@ style:
 | `style.fill.opacity` | number | `0.7` | Fill opacity, 0 to 1 |
 | `style.fill.gradient.shade` | string | - | `light` or `dark` |
 | `style.fill.gradient.type` | string | - | `horizontal`, `vertical`, `diagonal1` or `diagonal2` |
-| `style.fill.gradient.shadeIntensity` | number | - | How strong the shading is, 0 to 1 |
-| `style.fill.gradient.opacityFrom` | number | - | Opacity where the gradient starts, 0 to 1 |
-| `style.fill.gradient.opacityTo` | number | - | Opacity where the gradient ends, 0 to 1 |
+| `style.fill.gradient.shade_intensity` | number | - | How strong the shading is, 0 to 1 |
+| `style.fill.gradient.opacity_from` | number | - | Opacity where the gradient starts, 0 to 1 |
+| `style.fill.gradient.opacity_to` | number | - | Opacity where the gradient ends, 0 to 1 |
 
 ## style.markers
 
@@ -275,11 +276,11 @@ style:
 |-----|------|---------|-------------|
 | `style.animation.preset` | string | - | One of the presets above |
 
-## Raw ApexCharts options
+## Raw ECharts options
 
-**`style.chart_options` passes options straight to ApexCharts, for anything LCARdS doesn't cover.** It overrides everything else on these pages: see the [ApexCharts options reference](https://apexcharts.com/docs/options/).
+**`style.echarts_options` passes options straight to Apache ECharts, for anything LCARdS doesn't cover.** It overrides everything else on these pages: see the [ECharts option reference](https://echarts.apache.org/en/option.html).
 
-- Only plain values work here; ApexCharts options that expect JavaScript functions can't be written in YAML.
+- Only plain values work here; ECharts options that expect JavaScript functions can't be written in YAML.
 
 ```yaml live
 type: custom:lcards-chart
@@ -291,19 +292,19 @@ sources:
       func: avg
       duration: 2h
 style:
-  chart_options:
-    plotOptions:
-      bar:
-        borderRadius: 6
-        columnWidth: 60%
+  bar:
+    border_radius: 6
+  echarts_options:
+    yAxis:
+      min: 0
 ```
 
 ::: details More about raw options
-- **Chart type:** `chart.type` here can't switch the chart to a type LCARdS doesn't support; use `chart_type`.
-- **Series data** always comes from `sources`; a `series` list here is replaced.
-- **Colours** here can be `var(--lcars-*)` names and `theme:` tokens too: they are resolved before ApexCharts sees them.
+- **Series data** always comes from `sources`; leave `series` out of these options.
+- **Colours** here can be `var(--lcars-*)` names and `theme:` tokens too: they are made concrete before the chart draws.
+- **Before 2026.12.1** this was `style.chart_options` with ApexCharts options. The card converts the bar corner radius, the y-axis label width, the gauge angles and hollow, the candlestick colours and the fill image; it drops the rest. Open the card in the editor and save to keep the conversion.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.chart_options` | object | - | ApexCharts options, deep-merged over everything LCARdS sets |
+| `style.echarts_options` | object | - | Apache ECharts options, deep-merged over everything LCARdS sets |

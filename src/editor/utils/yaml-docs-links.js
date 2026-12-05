@@ -69,7 +69,7 @@ const DETAILED = {
     'style.theme': '/cards/chart/styling#style-theme',
     'style.formatters': '/cards/chart/labels#formatters',
     'style.animation': '/cards/chart/styling#animation',
-    'style.chart_options': '/cards/chart/styling#raw-apexcharts-options',
+    'style.echarts_options': '/cards/chart/styling#raw-echarts-options',
     animations: '/core/animations',
     height: SIZING
   },

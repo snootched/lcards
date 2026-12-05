@@ -4,7 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { readdirSync } from 'node:fs';
-import { mountCase, cardErrors, expectNoErrors } from './support.js';
+import { mountCase, cardErrors, expectNoErrors, chartOption, chartReady } from './support.js';
 
 /** Computed fill of the button background (normalised to rgb(), whatever the attribute form). */
 const bgFill = (page) => page.locator('lcards-button path.button-bg').evaluate(el => getComputedStyle(el).fill);
@@ -256,27 +256,31 @@ test('button: tap more-info fires hass-more-info for the entity', async ({ page 
 test('chart: a target source draws a series per labelled entity and follows a label change', async ({ page }) => {
     await mountCase(page, 'chart-target', { height: '300' });
     await expectNoErrors(page);
-    const legend = page.locator('lcards-chart .apexcharts-legend-text');
+    const card = page.locator('lcards-chart');
+    const legend = () => card.evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().legend[0].data ?? []);
     // named by their sample friendly names, in name order
-    await expect.poll(() => legend.allTextContents()).toEqual(['Lcards Test Power', 'Lcards Test Shields']);
+    await expect.poll(legend).toEqual(['Lcards Test Power', 'Lcards Test Shields']);
     // the label put on another helper in Home Assistant: a third series
     await page.evaluate(() => {
         window.__setState('input_number.lcards_test_temperature', { state: '21', attributes: { friendly_name: 'Temperature' } });
         const entities = { ...window.__hass.entities, 'input_number.lcards_test_temperature': { entity_id: 'input_number.lcards_test_temperature', labels: ['lcards_test_engine'] } };
         window.__setRegistries({ entities });
     });
-    await expect.poll(() => legend.allTextContents()).toEqual(['Lcards Test Power', 'Lcards Test Shields', 'Temperature']);
+    await expect.poll(legend).toEqual(['Lcards Test Power', 'Lcards Test Shields', 'Temperature']);
     await expectNoErrors(page);
 });
 
-test('chart: lazy ApexCharts chunk loads and draws the mocked history', async ({ page }) => {
-    const chunk = page.waitForResponse(r => /\/lcards\/chunks\/apexcharts[^/]*\.js$/.test(r.url()));
-    await mountCase(page, 'chart-area', { height: '300' });
+test('chart: the lazy ECharts chunks load and draw the mocked history', async ({ page }) => {
+    const chunk = page.waitForResponse(r => /\/lcards\/chunks\/echarts-base-[^/]*\.js$/.test(r.url()));
+    const card = await mountCase(page, 'chart-area', { height: '300' });
     expect((await chunk).status()).toBe(200);
-    await expect(page.locator('lcards-chart .apexcharts-canvas')).toBeVisible();
-    // Two series groups, each with a drawn path.
-    await expect(page.locator('lcards-chart .apexcharts-area-series .apexcharts-series')).toHaveCount(2);
-    await expect(page.locator('lcards-chart .apexcharts-legend-text')).toHaveText(['Inside', 'Outside']);
+    await expect(page.locator('lcards-chart .chart-container canvas').first()).toBeVisible();
+    await chartReady(card);
+    // Two area series, each with its history, named in the legend.
+    const option = await chartOption(card);
+    expect(option.series.map(s => [s.type, !!s.areaStyle, s.data.length > 10])).toEqual([['line', true, true], ['line', true, true]]);
+    expect(option.legend[0].data).toEqual(['Inside', 'Outside']);
+    await expectNoErrors(page);
 });
 
 test('data grid: data mode renders the header row and live entity values', async ({ page }) => {

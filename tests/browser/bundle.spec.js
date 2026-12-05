@@ -186,7 +186,8 @@ test('third-party: every bundled package has an About row and a notice', () => {
     const notices = readFileSync(new URL('THIRD_PARTY_NOTICES.txt', DIST), 'utf8');
     const missing = [...bundled.keys()].filter(name => !new RegExp(`^${name.replace(/[/.]/g, '\\$&')} \\d`, 'm').test(notices));
     expect(missing, 'bundled packages without a notice in THIRD_PARTY_NOTICES.txt').toEqual([]);
-    expect(notices).toContain('ApexCharts Community License');
+    expect(notices).toContain('--- echarts/NOTICE ---');
+    expect(notices).not.toMatch(/apexcharts/i);
 });
 
 test('rules: editing an existing rule applies without a page refresh (D3b R3)', async ({ page }) => {

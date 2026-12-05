@@ -117,7 +117,7 @@ test('card mode: a card with lazy code (a chart) renders offline', async ({ page
     await expect(page.locator('[data-lcards-overlay-warmup]')).toHaveCount(0);
 
     const blocked = await disconnect(page);
-    await expect(page.locator('[data-lcards-pom-content-connection-overlay] .apexcharts-canvas')).toHaveCount(1);
+    await expect(page.locator('[data-lcards-pom-content-connection-overlay] canvas')).not.toHaveCount(0);
     expect(blocked).toEqual([]);
     await expectNoErrors(page);
 });
@@ -132,6 +132,6 @@ test('card mode: without the warm-up the chart cannot load its code offline', as
     });
     const blocked = await disconnect(page);
     await page.waitForTimeout(2000);
-    await expect(page.locator('[data-lcards-pom-content-connection-overlay] .apexcharts-canvas')).toHaveCount(0);
-    expect(blocked.some((p) => p.includes('apexcharts'))).toBe(true);
+    await expect(page.locator('[data-lcards-pom-content-connection-overlay] canvas')).toHaveCount(0);
+    expect(blocked.some((p) => /chunks\/(echarts-|chart-options-builder-)/.test(p))).toBe(true);
 });

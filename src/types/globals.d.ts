@@ -24,7 +24,6 @@ declare global {
         __LCARDS_BOOT__?: { log: string | null; base?: string };
         lcardsCore: any;
         customCards: any[];
-        ApexCharts: any;
         jsyaml: any;
         /** Debug/diagnostic handle exposed at runtime for console access */
         ThemeManager: any;

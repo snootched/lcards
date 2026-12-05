@@ -1,6 +1,6 @@
 /**
  * Turn a chart config's `sources[]` into series descriptors the fetcher and
- * the ApexCharts adapter use. Legacy configs are migrated first, so there is
+ * the option builders use. Legacy configs are migrated first, so there is
  * a single code path. Pure.
  *
  * @module charts/chart-sources

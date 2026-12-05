@@ -1,0 +1,145 @@
+/**
+ * Every chart type renders in the built bundle (2026.12.1, Apache ECharts):
+ * its chunk loads, the chart draws with no errors, and what it draws is that
+ * type. Mounted on the chart-line fixture and reconfigured per type.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, chartOption, chartReady, expectNoErrors } from './support.js';
+
+const three = [
+    { entity: 'sensor.demo_temperature', name: 'Toronto' },
+    { entity: 'sensor.demo_humidity', name: 'Humidity' },
+    { entity: 'sensor.demo_outdoor_temperature', name: 'Outside' }
+];
+const grouped = (func) => [{ entity: 'sensor.demo_temperature', name: 'Temperature', group_by: { func, duration: '1h' } }];
+
+/** [chart_type, sources, the ECharts series type its first series draws] */
+const CASES = [
+    ['line', three, 'line'],
+    ['area', three.slice(0, 2), 'line'],
+    ['column', grouped('avg'), 'bar'],
+    ['bar', grouped('avg'), 'bar'],
+    ['scatter', three.slice(0, 1), 'scatter'],
+    ['pie', three, 'pie'],
+    ['donut', three, 'pie'],
+    ['polarArea', three, 'pie'],
+    ['radialBar', three, 'gauge'],
+    ['radar', three, 'radar'],
+    ['heatmap', three, 'custom'],
+    ['treemap', three, 'treemap'],
+    ['rangeBar', [{ entity: 'climate.demo_hall', name: 'Hall' }], 'custom'],
+    ['rangeArea', grouped('minmax'), 'line'],
+    ['candlestick', grouped('ohlc'), 'candlestick'],
+    ['boxPlot', grouped('box'), 'boxplot']
+];
+
+for (const [type, sources, drawn] of CASES) {
+    test(`${type}: draws`, async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', graph_span: '12h', ...c }), { chart_type: type, sources });
+        await chartReady(card);
+        const option = await chartOption(card);
+        expect(option.series[0].type).toBe(drawn);
+        // something is on the canvas: more than the background
+        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        await expectNoErrors(page);
+    });
+}
+
+test('a three-spoke radar fills most of a wide card', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'radar', sources }), three);
+    await chartReady(card);
+    const radius = async () => (await chartOption(card)).radar[0].radius;
+    await expect.poll(radius).toBeGreaterThan(120); // ECharts' default 75% of half the height: about 117
+});
+
+test('switching chart type on a live card loads the new family and draws it', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await chartReady(card);
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'radialBar', sources }), three);
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('gauge');
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'treemap', sources }), three);
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('treemap');
+    await expectNoErrors(page);
+});
+
+test('configs in quick succession leave one live chart (a stale load never disposes the new chart)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(async (sources) => {
+        for (const type of ['line', 'column', 'line', 'area', 'line']) {
+            window.__reconfigure({ type: 'custom:lcards-chart', chart_type: type, sources });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+    }, three);
+    await chartReady(card);
+    expect((await chartOption(card)).series[0].type).toBe('line');
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBeGreaterThan(0);
+    await expectNoErrors(page);
+});
+
+test('style.renderer: svg draws the chart as SVG (the SVG renderer chunk loads on demand)', async ({ page }) => {
+    const chunk = page.waitForResponse(r => /\/lcards\/chunks\/echarts-svg-[^/]*\.js$/.test(r.url()));
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_temperature' }], style: { renderer: 'svg' } }));
+    expect((await chunk).status()).toBe(200);
+    await chartReady(card);
+    await expect.poll(() => card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container svg path').length)).toBeGreaterThan(3);
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBe(0);
+    await expectNoErrors(page);
+});
+
+test.describe('touch', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('a touch drag across a time chart does not zoom it (it scrolls the dashboard)', async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '360', height: '260' });
+        await chartReady(card);
+        const plot = await card.evaluate(el => {
+            const host = /** @type {any} */ (el)._chart;
+            const rect = host.plotRect();
+            const box = host.el.getBoundingClientRect();
+            return { left: box.left + rect.x, top: box.top + rect.y, width: rect.width, height: rect.height };
+        });
+        const y = plot.top + plot.height / 2;
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        await touch('touchStart', plot.left + plot.width * 0.2);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', plot.left + plot.width * (0.2 + i * 0.06));
+        await touch('touchEnd', 0);
+        await page.waitForTimeout(400);
+        expect(await card.evaluate(el => /** @type {any} */ (el)._chart.isZoomed())).toBe(false);
+        await expectNoErrors(page);
+    });
+
+    test('a vertical swipe over a chart scrolls the page', async ({ page }) => {
+        await page.setViewportSize({ width: 400, height: 500 });
+        const card = await mountCase(page, 'chart-line', { width: '360', height: '300' });
+        await chartReady(card);
+        // the harness page doesn't scroll on its own: give it something to scroll
+        await page.evaluate(() => {
+            for (const el of [document.documentElement, document.body]) Object.assign(el.style, { overflow: 'auto', height: 'auto' });
+            const spacer = document.createElement('div');
+            spacer.style.height = '3000px';
+            document.body.appendChild(spacer);
+        });
+        const box = await card.boundingBox();
+        const x = box.x + box.width / 2;
+        const cdp = await page.context().newCDPSession(page);
+        const swipe = async (y0) => {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(x), y: y0 }] });
+            for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(x), y: y0 - i * 20 }] });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await page.waitForTimeout(300);
+        };
+        // a swipe below the chart scrolls (the control), and so does one over it
+        await swipe(470);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await swipe(Math.round(box.y + box.height * 0.9));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    });
+});

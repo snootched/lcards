@@ -24,7 +24,7 @@
         series: [var(--lcars-orange), var(--lcars-blue)]
       fill:
         type: gradient
-        gradient: {opacityFrom: 0.5, opacityTo: 0.05}
+        gradient: {opacity_from: 0.5, opacity_to: 0.05}
       thresholds:
       - {value: 19.5, label: Comfort, color: var(--lcars-yellow), dash: true}
       legend: {show: true}

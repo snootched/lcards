@@ -91,5 +91,5 @@ test('chart types and tabs link to the chart docs', async ({ page }) => {
     expect(result.rangeAreaOffered).toBe(true);
     expect(result.rangeBarOffered).toBe(false);
     expect(result.links.pie).toBeTruthy();
-    expect(result.tabs).toEqual({ data: '/cards/chart/series', appearance: '/cards/chart/styling', advanced: '/cards/chart/styling#raw-apexcharts-options' });
+    expect(result.tabs).toEqual({ data: '/cards/chart/series', appearance: '/cards/chart/styling', advanced: '/cards/chart/styling#raw-echarts-options' });
 });

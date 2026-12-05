@@ -73,7 +73,7 @@ export class MsdCardCoordinator extends BaseService {
     });
 
     // DEPRECATED: Overlay renderer registry has been removed
-    // Old pattern: Custom overlay renderer classes (ButtonOverlay, ApexChartsOverlayRenderer, etc.)
+    // Old pattern: Custom overlay renderer classes (ButtonOverlay, the old chart overlay renderer, etc.)
     // New pattern: Unified card overlays (LCARdS cards, HA cards) handle their own lifecycle
     // No registry needed - all overlays use MsdControlsRenderer for embedding
   }

@@ -135,7 +135,7 @@ sources:
 ```
 
 ::: details More about current-value charts
-- **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it. To place it yourself, set `plotOptions.radar.size` (radius in px) and `offsetY` in [`style.chart_options`](./styling#raw-apexcharts-options).
+- **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it.
 - **Polar area:** the ring values are hidden, because they sit on the vertical spoke. `style.yaxis.labels.show: true` brings them back.
 - **Treemap:** each rectangle carries its series name.
 - **Resizing:** these layouts follow the card when it changes size; raw options still override them.
@@ -267,7 +267,7 @@ sources:
 | `candlestick` | `ohlc` |
 
 ::: details More about range charts
-- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `plotOptions.candlestick.colors.upward` and `downward` in [`style.chart_options`](./styling#raw-apexcharts-options) to choose.
+- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `style.candlestick.up_color` and `down_color` to choose.
 - **Range areas** draw straight edges and a light fill (opacity `0.35`) unless `style.stroke.curve` or `style.fill.opacity` say otherwise.
 :::
 

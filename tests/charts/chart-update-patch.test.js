@@ -1,21 +1,15 @@
-// An updateOptions() patch never carries undefined keys: ApexCharts merges
-// `plotOptions: undefined` over its own plotOptions, and every later update of
-// that chart threw "Cannot read properties of undefined (reading 'radar')". A
-// line chart has no plotOptions of ours, so its first resize (entering edit mode)
-// broke it (found by tests/ha/issues.spec.js on the dev Home Assistant).
+// The chart card draws only through its ChartHost (src/charts/echarts/chart-host.js):
+// no ECharts or ApexCharts call and no engine internals in the card, so the
+// zoom-keeping, sync and lifecycle rules live in one place.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { definedOptions } from '../../src/cards/lcards-chart.js';
 
-test('definedOptions drops undefined keys and keeps the rest', () => {
-    const grid = { show: false };
-    assert.deepEqual(definedOptions({ chart: { width: 10 }, plotOptions: undefined, grid, legend: null, x: 0 }),
-        { chart: { width: 10 }, grid, legend: null, x: 0 });
-});
+const source = readFileSync(new URL('../../src/cards/lcards-chart.js', import.meta.url), 'utf8');
 
-test('every updateOptions() patch in the chart card goes through definedOptions', () => {
-    const source = readFileSync(new URL('../../src/cards/lcards-chart.js', import.meta.url), 'utf8');
-    const raw = [...source.matchAll(/\.updateOptions\(\s*\{/g)].map((m) => source.slice(0, m.index).split('\n').length);
-    assert.deepEqual(raw, [], `updateOptions({ ... }) without definedOptions at lines ${raw.join(', ')}`);
+test('the chart card reaches the chart only through ChartHost', () => {
+    for (const pattern of [/\becharts\b(?!\/)/i, /apexcharts/i, /\.w\.(globals|config|interact)/, /\.getModel\(/, /dispatchAction\(/, /\.updateOptions\(/]) {
+        const lines = source.split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => pattern.test(line) && !/^\s*(\*|\/\/)/.test(line));
+        assert.deepEqual(lines, [], `${pattern} in lcards-chart.js`);
+    }
 });

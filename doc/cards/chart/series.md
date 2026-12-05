@@ -477,7 +477,7 @@ sources:
 ::: details More about linked charts
 - **Same window** means the same `graph_span` (and `span`, if set). A linked chart's rolling window ends on the next whole minute, so cards that load a few seconds apart still match.
 - **The dashed line** comes from LCARdS, so it also works between a timeline and a line chart, or a 12 hour chart and a 6 hour one; it shows only where the moment is inside that chart's window.
-- **Wider labels:** set `style.chart_options.yaxis.labels.minWidth` for labels wider than 60 px, on every chart in the group.
+- **Wider labels:** set `style.yaxis.labels.width` for labels wider than 60 px, on every chart in the group.
 :::
 
 | Key | Type | Default | Description |
