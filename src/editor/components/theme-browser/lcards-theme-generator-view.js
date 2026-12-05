@@ -321,7 +321,7 @@ const LCARS_CARDMOD_DEMOS = [
       { slot: 'btn-small', label: 'button-small', config: { type: 'button', show_name: true, show_icon: true, name: 'Desk Lamp', icon: 'mdi:desk-lamp', card_mod: { class: 'button-small' } } },
       { slot: 'btn-large', label: 'button-large', config: { type: 'button', show_name: true, show_icon: true, name: 'Reload', icon: 'mdi:refresh', card_mod: { class: 'button-large' } } },
       { slot: 'btn-lozenge-l', label: 'button-lozenge-left', narrow: true, config: { type: 'button', show_name: true, show_icon: true, name: 'Speakers', icon: 'mdi:speaker-multiple', card_mod: { class: 'button-lozenge-left' } } },
-      { slot: 'btn-lozenge-r', label: 'button-lozenge-right', narrow: true, config: { type: 'button', show_name: true, show_icon: true, name: 'Lightsaber', icon: 'mdi:lightsaber', card_mod: { class: 'button-lozenge-right' } } },
+      { slot: 'btn-lozenge-r', label: 'button-lozenge-right', narrow: true, config: { type: 'button', show_name: true, show_icon: true, name: 'Lightsaber', icon: 'mdi:sword', card_mod: { class: 'button-lozenge-right' } } },
       { slot: 'btn-bullet-l', label: 'button-bullet-left', narrow: true, config: { type: 'button', show_name: true, show_icon: true, name: 'Tree', icon: 'mdi:pine-tree', card_mod: { class: 'button-bullet-left' } } },
       { slot: 'btn-bullet-r', label: 'button-bullet-right', narrow: true, config: { type: 'button', show_name: true, show_icon: true, name: 'Counter', icon: 'mdi:lightbulb-group', card_mod: { class: 'button-bullet-right' } } },
     ],

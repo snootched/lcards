@@ -55,6 +55,8 @@ export function hourGrid(pointsList, timeZone, funcs, rows = 'day', weekStart = 
   };
   pointsList.forEach((points, i) => {
     const valid = (points ?? []).filter((p) => typeof p.v === 'number' && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+    // a source with no numbers (an area's switches, an entity with no history) adds nothing
+    if (!valid.length) return;
     /** @type {Set<string>} */
     const read = new Set();
     /** @param {number} t @param {number} v */
@@ -69,8 +71,8 @@ export function hourGrid(pointsList, timeZone, funcs, rows = 'day', weekStart = 
     // a sensor reports on change: an hour without a reading kept the value before it
     // (from the first reading to the last)
     let next = 0;
-    let value = valid[0]?.v;
-    for (let t = valid[0]?.t ?? Infinity; t <= valid[valid.length - 1].t; t += HOUR) {
+    let value = valid[0].v;
+    for (let t = valid[0].t; t <= valid[valid.length - 1].t; t += HOUR) {
       while (next < valid.length && valid[next].t <= t) value = valid[next++].v;
       if (!read.has(placeOf(t).slot)) read.add(add(t, value));
     }

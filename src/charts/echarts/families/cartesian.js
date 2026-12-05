@@ -306,7 +306,8 @@ export function buildCartesian(ctx) {
     const label = {
       show: showLabels,
       position: kind === 'bar' ? (horizontal ? 'right' : 'top') : 'top',
-      offset: [0, -labelOffset],
+      // positive moves the labels down (as ApexCharts' offsetY, which upgrades to offset_y)
+      offset: [0, labelOffset],
       color: labelColors[i % labelColors.length],
       fontFamily: text.fontFamily,
       fontSize: Number(style.data_labels?.font_size ?? text.fontSize),

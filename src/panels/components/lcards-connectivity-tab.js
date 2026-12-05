@@ -999,7 +999,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 </lcards-message>
 
                 ${this._renderSlotPanel('canvas',   'Canvas Effect',   'mdi:monitor-shimmer', 'message.borgLayers', { lockPreset: true })}
-                ${this._renderSlotPanel('backdrop', 'Backdrop Filter', 'mdi:image-filter',    'message.borgLayers')}
+                ${this._renderSlotPanel('backdrop', 'Backdrop Filter', 'mdi:image-filter-center-focus', 'message.borgLayers')}
                 ${this._renderSlotPanel('color',    'Colour Tint',     'mdi:palette',         'message.borgLayers')}
 
                 <lcards-form-section

@@ -19531,7 +19531,7 @@ function getChartSchema(options = {}) {
                 minimum: 0,
                 maximum: 10,
                 default: 2,
-                description: "Stroke width in pixels",
+                description: "Line width in pixels. Default 2; 1 on range area, 0 (no outline) on timelines",
                 "x-ui-hints": {
                   label: "Width",
                   selector: {
@@ -19548,7 +19548,7 @@ function getChartSchema(options = {}) {
                 type: "string",
                 enum: ["smooth", "straight", "stepline", "monotoneCubic"],
                 default: "smooth",
-                description: "Line curve type",
+                description: "Line curve type. Default smooth; straight on range area",
                 "x-ui-hints": {
                   label: "Curve",
                   selector: {
@@ -19600,7 +19600,7 @@ function getChartSchema(options = {}) {
                 type: "string",
                 enum: ["solid", "gradient", "pattern", "image"],
                 default: "solid",
-                description: "Fill type",
+                description: "Fill type: solid, gradient, pattern (diagonal stripes; not on radar or range area charts) or image",
                 "x-ui-hints": {
                   label: "Type",
                   selector: {
@@ -19620,7 +19620,7 @@ function getChartSchema(options = {}) {
                 minimum: 0,
                 maximum: 1,
                 default: 0.7,
-                description: "Fill opacity (0-1)",
+                description: "How see-through fills are, 0 to 1. Default 0.7; 0.35 on range area and radar, 0.8 polar area, 0.85 theme river, 0.9 24-hour clock, 0.45 sankey links, 1 on timelines, bar races and 3D charts",
                 "x-ui-hints": {
                   label: "Opacity",
                   selector: {
@@ -19778,7 +19778,7 @@ function getChartSchema(options = {}) {
                 minimum: 0,
                 maximum: 20,
                 default: 0,
-                description: "Marker size in pixels (0 hides the markers). Default: 0, or 6 for scatter charts",
+                description: "Marker size in pixels (0 hides the markers on line and area charts; a radar draws small dots). Default: 0, or 6 for scatter and 3D scatter charts",
                 "x-ui-hints": {
                   label: "Size",
                   selector: {
@@ -19991,7 +19991,7 @@ function getChartSchema(options = {}) {
               show: {
                 type: "boolean",
                 default: false,
-                description: "Show/hide data labels",
+                description: "Write each value on the chart (a slice's percentage on pies). Default: off; on for treemap, sankey and sunburst",
                 "x-ui-hints": {
                   label: "Show Data Labels",
                   selector: {
@@ -20010,7 +20010,7 @@ function getChartSchema(options = {}) {
                 minimum: -50,
                 maximum: 50,
                 default: 0,
-                description: "Vertical offset for data labels",
+                description: "Move the labels down in px (up with a negative value)",
                 "x-ui-hints": {
                   label: "Vertical Offset",
                   selector: {
@@ -20028,7 +20028,7 @@ function getChartSchema(options = {}) {
                 minimum: 8,
                 maximum: 24,
                 default: 12,
-                description: "Data label font size",
+                description: "Data label font size in px. Default: the base font size (2 smaller on heatmaps and timelines)",
                 "x-ui-hints": {
                   label: "Font Size",
                   selector: {
@@ -20062,7 +20062,7 @@ function getChartSchema(options = {}) {
                   show: {
                     type: "boolean",
                     default: true,
-                    description: "Show/hide x-axis labels",
+                    description: "Show the X axis labels (the spoke names on a radar). Default: on (off on a bar race)",
                     "x-ui-hints": {
                       label: "Show Labels",
                       selector: {
@@ -20311,7 +20311,7 @@ function getChartSchema(options = {}) {
                     type: "string",
                     enum: ["light", "dark"],
                     default: "dark",
-                    description: "Tooltip theme",
+                    description: "Tooltip look. Default: follows style.theme.mode (dark unless light)",
                     "x-ui-hints": {
                       label: "Theme",
                       selector: {
@@ -20560,7 +20560,7 @@ function getChartSchema(options = {}) {
           gauge_total: {
             type: "boolean",
             default: false,
-            description: "radialBar: show the sum of all gauges in the centre"
+            description: "radialBar: show the sum of all gauges in the centre (with two or more series)"
           },
           gauge_end_angle: {
             type: "number",
@@ -20571,7 +20571,7 @@ function getChartSchema(options = {}) {
           group_rows: {
             type: "boolean",
             default: true,
-            description: "rangeBar: put bars with the same label on one row"
+            description: "rangeBar: series with the same name share one row"
           },
           show_labels: {
             type: "boolean",

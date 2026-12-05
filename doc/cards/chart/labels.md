@@ -108,7 +108,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.data_labels.show` | boolean | `false` | Show value labels |
+| `style.data_labels.show` | boolean | `false` (`true` on `treemap`, `sankey` and `sunburst`) | Show value labels (a slice's percentage on pies) |
 | `style.data_labels.offset_y` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
 | `style.data_labels.font_size` | number | the base font size | Label font size, px (8 to 24) |
 
@@ -145,7 +145,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.xaxis.labels.show` | boolean | `true` | Show the X axis labels |
+| `style.xaxis.labels.show` | boolean | `true` (`false` on a bar race) | Show the X axis labels (the spoke names on a radar) |
 | `style.xaxis.labels.rotate` | number | `0` | Label rotation, degrees (-90 to 90) |
 | `style.xaxis.border.show` | boolean | `false` | Show the X axis line |
 | `style.xaxis.ticks.show` | boolean | `false` | Show the X axis tick marks |
