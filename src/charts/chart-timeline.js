@@ -10,7 +10,7 @@
  * @module charts/chart-timeline
  */
 
-import { visibleRuns } from './chart-state-runs.js';
+import { visibleRuns, rangeLabel } from './chart-state-runs.js';
 import { createTimelineColorer, stateClass } from '../utils/ha-state-color.js';
 import { stateKeyFor } from '../utils/state-color-resolver.js';
 
@@ -91,7 +91,7 @@ export function buildTimelineSeries({ series, points, ctx }) {
         end: run.end,
         color: timelineColor(s, run.state, stateObj, ctx),
         state: run.state,
-        label: ctx.formatState(stateObj, run.state) || run.state
+        label: rangeLabel(run.state) ?? (ctx.formatState(stateObj, run.state) || run.state)
       }))
     };
   });
@@ -142,7 +142,7 @@ export function buildBandRuns({ bands, points, ctx }) {
         end: run.end,
         color,
         opacity: band.opacity ?? STATE_BAND_OPACITY,
-        ...(band.label && { label: ctx.formatState(stateObj, run.state) || run.state })
+        ...(band.label && { label: rangeLabel(run.state) ?? (ctx.formatState(stateObj, run.state) || run.state) })
       }];
     });
   });

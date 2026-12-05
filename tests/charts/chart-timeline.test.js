@@ -282,3 +282,27 @@ test('buildChartOptions: state bands join the threshold lines on the marks serie
     assert.equal(options.series.filter((s) => s.id !== 'lcards-marks').length, 1, 'bands are not series');
     assert.deepEqual(options.legend.data, ['Temp']);
 });
+
+// 2026-12-05: a band on a number (a light's brightness) shaded nothing; states take ranges now
+test('state bands: a range in states shades the stretches a number spent in it', async () => {
+    const { visibleRuns, rangeLabel } = await import('../../src/charts/chart-state-runs.js');
+    const points = [{ t: 0, v: '20' }, { t: 10, v: '60' }, { t: 20, v: '80' }, { t: 30, v: '40' }, { t: 40, v: '70' }, { t: 50, v: '70' }];
+    const runs = visibleRuns(points, { states: ['above:50'] });
+    assert.deepEqual(runs.map((r) => [r.state, r.start, r.end]), [['above:50', 10, 30], ['above:50', 40, 50]]);
+    const two = visibleRuns(points, { states: ['below:30', 'between:30:65'] });
+    assert.deepEqual(two.map((r) => r.state), ['below:30', 'between:30:65', 'between:30:65']);
+    assert.equal(rangeLabel('above:50'), 'above 50');
+    assert.equal(rangeLabel('between:20:80'), 'between 20 and 80');
+    assert.equal(rangeLabel('heat'), null);
+});
+
+// docs check (2026-12-05): with min_duration, each out-of-range number was its own short
+// run and was folded into the band before it, so one band covered the whole chart
+test('visibleRuns: numbers outside the range are one run, so min_duration keeps the gaps', async () => {
+    const { visibleRuns } = await import('../../src/charts/chart-state-runs.js');
+    const min = 60_000;
+    // each reading lasts 10 minutes: shorter than min_duration on its own
+    const pts = [16, 17, 18, 10, 11, 12, 13, 18, 19, 20].map((v, i) => ({ t: i * 10 * min, v: String(v) }));
+    const runs = visibleRuns(pts, { states: ['above:15'], min_duration: '15min' });
+    assert.deepEqual(runs.map((r) => [r.state, r.start / min, r.end / min]), [['above:15', 0, 30], ['above:15', 70, 90]]);
+});

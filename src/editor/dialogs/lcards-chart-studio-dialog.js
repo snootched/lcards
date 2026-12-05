@@ -24,7 +24,7 @@
  * @property {Object} config - Initial card configuration
  */
 
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, svg } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { haFormatState, haFormatEntityName } from '../../utils/ha-entity-display.js';
@@ -48,6 +48,34 @@ const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
 const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array']);
 /** Options for points (shown when a series draws a line, an area or dots). */
 const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke']);
+
+/** The sankey guide's picture: supplies feed the house, which holds rooms that hold devices. */
+const SANKEY_DIAGRAM = svg`
+    <svg viewBox="0 0 360 120" width="100%" role="img" aria-label="Grid and Solar feed House; House holds Kitchen and Living room; Living room holds Lamp and TV" style="max-width: 420px; display: block; margin: 0 auto var(--ha-space-2);">
+        <g fill="none" stroke="var(--secondary-text-color)" stroke-opacity="0.5" stroke-width="10">
+            <path d="M 52 26 C 90 26, 90 52, 128 52"/>
+            <path d="M 52 86 C 90 86, 90 64, 128 64"/>
+            <path d="M 152 50 C 190 50, 190 28, 228 28"/>
+            <path d="M 152 66 C 190 66, 190 86, 228 86"/>
+            <path d="M 252 80 C 280 80, 280 70, 308 70"/>
+            <path d="M 252 94 C 280 94, 280 104, 308 104"/>
+        </g>
+        <g fill="var(--primary-color)">
+            <rect x="36" y="14" width="16" height="24" rx="3"/><rect x="36" y="74" width="16" height="24" rx="3"/>
+            <rect x="128" y="40" width="24" height="36" rx="3"/>
+            <rect x="228" y="18" width="24" height="20" rx="3"/><rect x="228" y="72" width="24" height="30" rx="3"/>
+            <rect x="308" y="62" width="16" height="16" rx="3"/><rect x="308" y="96" width="16" height="16" rx="3"/>
+        </g>
+        <g fill="var(--primary-text-color)" font-size="11" font-family="var(--ha-font-family-body)">
+            <text x="0" y="30">Grid</text><text x="0" y="90">Solar</text>
+            <text x="112" y="34">House</text>
+            <text x="258" y="32">Kitchen</text><text x="236" y="64">Living room</text>
+            <text x="328" y="74">Lamp</text><text x="328" y="108">TV</text>
+        </g>
+        <g fill="var(--secondary-text-color)" font-size="9" font-family="var(--ha-font-family-body)">
+            <text x="62" y="12">feed</text><text x="166" y="20">parts</text>
+        </g>
+    </svg>`;
 
 /** Chart types with X and Y axes. */
 const CARTESIAN_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
@@ -95,6 +123,10 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         // Preview state
         this._previewEmpty = false;
+        /** @type {Map<number, string>} a state band's Shade when (states or range), kept while its values are filled in */
+        this._bandModes = new Map();
+        /** @type {Map<number, {op: string, a: any, b: any}>} */
+        this._bandDrafts = new Map();
         this._previewError = null;
 
         this._showDataSourceEditor = false;
@@ -404,6 +436,17 @@ export class LCARdSChartStudioDialog extends LitElement {
             .drop-here {
                 outline: var(--ha-border-width-md) solid var(--primary-color);
                 outline-offset: 1px;
+            }
+            .list-item {
+                border: var(--ha-border-width-sm) solid var(--divider-color);
+                border-radius: var(--ha-border-radius-md);
+                padding: var(--ha-space-2);
+                background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+            }
+            .band-range {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: var(--ha-space-2);
             }
             .flow-list {
                 display: grid;
@@ -968,8 +1011,14 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderDataTab() {
         return html`
             <div class="data-tab">
+                <!-- Help and the docs first, as in the other studios -->
+                ${this._renderDataSourceHelp()}
+
                 <!-- The chart type first: it decides which series fields there are -->
                 ${this._renderChartTypeSelector()}
+
+                <!-- A sankey is built on its board: before the series, so it is seen first -->
+                ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
 
                 <!-- Series List Editor Component -->
                 <lcards-chart-series-list-editor
@@ -980,7 +1029,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                     @config-changed=${this._handleSeriesConfigChanged}>
                 </lcards-chart-series-list-editor>
 
-                ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
                 ${this._renderMixedUnits()}
 
                 <div class="data-actions">
@@ -993,8 +1041,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
 
                 ${this._applies('state_bands') ? this._renderStateBands() : ''}
-
-                ${this._renderDataSourceHelp()}
             </div>
         `;
     }
@@ -1391,7 +1437,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${axes.length === 0 ? html`
                     <p class="hint">One automatic axis. Add axes to give series different scales.</p>
                 ` : axes.map((axis, index) => html`
-                    <div class="axis-row">
+                    <div class="axis-row list-item">
                         <ha-selector .hass=${this.hass} .label=${'Id'} .required=${false} .value=${axis.id ?? ''}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patchAxis(index, { id: e.detail.value })}>
@@ -1619,7 +1665,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <span class="board-label">Top level</span>
                     ${tops.map((t) => box(t, 0))}
                 </div>
-                <ha-button appearance="plain" @click=${async () => {
+                <ha-button appearance="outlined" @click=${async () => {
                     const name = await showPromptDialog({ title: 'New box', message: 'A box without a series of its own, such as a room or a floor. Drag series into it.', label: 'Box name' });
                     if (!name || items.has(name)) return;
                     this._updateConfig('style.sankey.boxes', [...saved, { name }]);
@@ -1721,7 +1767,17 @@ export class LCARdSChartStudioDialog extends LitElement {
         for (const r of roots) walk(r, 0, new Set([r]));
         return html`
             <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
-                description="What the chart draws from the series above, with their current values">
+                description="How the boxes connect: build it here by dragging, after adding a series per meter below">
+                ${renderInfoGuide({
+                    header: 'How a sankey is built',
+                    icon: 'mdi:source-branch',
+                    body: html`
+                        ${SANKEY_DIAGRAM}
+                        <p>Each series is a box as big as its value. Supplies (grid, solar) <strong>feed</strong> a box from the left; a box holds its <strong>parts</strong> (rooms, circuits, devices). What the parts don't account for shows as Untracked.</p>
+                        <p>Add a series for each meter below, then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply. New box adds a room or a floor without a series.</p>
+                        <div class="info-guide-links"><a href=${docsUrl(DOCS.chartSankey)} target="_blank" rel="noopener noreferrer">Sankey docs →</a></div>
+                    `
+                })}
                 ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
                 ${this._renderSankeyBoard(series, now)}
                 ${this._renderSankeyBoxes(series)}
@@ -1732,9 +1788,84 @@ export class LCARdSChartStudioDialog extends LitElement {
                         </div>`)}
                     </div>
                 ` : html`<p class="hint">${sources.length
-                    ? 'One box so far. Add more series: they stand side by side under a total, or put them in a box with Part of.'
+                    ? 'One box so far. Add more series below: they stand side by side under a total until you drag them into a box here.'
                     : 'Add a series for each meter: a device, a circuit or the whole house.'}</p>`}
             </lcards-form-section>
+        `;
+    }
+
+    /**
+     * A state band's "Shade when": some states (heat, active), or a range of its
+     * value (a light's brightness above 50), written as range keys in states.
+     * @param {Record<string, any>} band
+     * @param {number} index
+     * @param {(change: Record<string, any>) => void} patch
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderBandWhen(band, index, patch) {
+        const states = Array.isArray(band.states) ? band.states : [];
+        const range = states.find((k) => /^(above|below|at_least|at_most|between|between_exclusive):/.test(String(k)));
+        const mode = this._bandModes.get(index) ?? (range ? 'range' : 'states');
+        const [word = 'above', savedA = '', savedB = ''] = range ? String(range).split(':') : [];
+        // a half-written range (Between with no To yet) is not saved: keep it as a draft
+        const draft = this._bandDrafts.get(index);
+        const op = draft?.op ?? (word.startsWith('between') ? 'between' : (word === 'at_least' ? 'above' : word === 'at_most' ? 'below' : word));
+        const a = draft ? draft.a : savedA;
+        const b = draft ? draft.b : savedB;
+        const live = band.entity ? this.hass?.states?.[band.entity] : undefined;
+        const now = band.attribute ? live?.attributes?.[band.attribute] : live?.state;
+        const numeric = now !== undefined && now !== null && now !== '' && Number.isFinite(Number(now));
+        const writeRange = (o, x, y) => {
+            const key = o === 'between' ? (x !== '' && y !== '' ? `between:${x}:${y}` : null) : (x !== '' ? `${o}:${x}` : null);
+            this._bandDrafts.set(index, { op: o, a: x, b: y });
+            patch({ states: key ? [key] : undefined });
+            this.requestUpdate();
+        };
+        return html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shade when'}
+                .value=${mode}
+                .helper=${numeric && mode === 'states' ? `Its value is a number (now ${now}): shade a range of it instead` : ''}
+                .selector=${{ select: { mode: 'dropdown', options: [
+                    { value: 'states', label: 'It is in one of these states' },
+                    { value: 'range', label: 'Its value is in a range' }
+                ] } }}
+                @value-changed=${(e) => {
+                    const v = e.detail.value;
+                    if (!v || v === mode) return;
+                    this._bandModes.set(index, v);
+                    this._bandDrafts.delete(index);
+                    patch({ states: undefined });
+                    this.requestUpdate();
+                }}>
+            </ha-selector>
+            ${mode === 'states' ? html`
+                <ha-selector .required=${false} .hass=${this.hass} .label=${'States'} .value=${states.length ? states : ['active']}
+                    .helper=${'Exact states (heat, playing) or active, inactive, unavailable. Default: active'}
+                    .selector=${{ select: { multiple: true, custom_value: true, options: ['active', 'inactive', 'unavailable'] } }}
+                    @value-changed=${(e) => {
+                        const v = e.detail.value;
+                        patch({ states: Array.isArray(v) && v.length && !(v.length === 1 && v[0] === 'active') ? v : undefined });
+                    }}>
+                </ha-selector>
+            ` : html`
+                <div class="band-range">
+                    <ha-selector .required=${false} .hass=${this.hass} .label=${'When'} .value=${op}
+                        .selector=${{ select: { mode: 'dropdown', options: [
+                            { value: 'above', label: 'Above' }, { value: 'below', label: 'Below' }, { value: 'between', label: 'Between' }
+                        ] } }}
+                        @value-changed=${(e) => { if (e.detail.value) writeRange(e.detail.value, a, b); }}>
+                    </ha-selector>
+                    <ha-selector .required=${false} .hass=${this.hass} .label=${op === 'between' ? 'From' : 'Value'} .value=${a === '' ? undefined : Number(a)}
+                        .selector=${{ number: { mode: 'box', step: 'any' } }}
+                        @value-changed=${(e) => writeRange(op, e.detail.value ?? '', b)}>
+                    </ha-selector>
+                    ${op === 'between' ? html`<ha-selector .required=${false} .hass=${this.hass} .label=${'To'} .value=${b === '' ? undefined : Number(b)}
+                        .selector=${{ number: { mode: 'box', step: 'any' } }}
+                        @value-changed=${(e) => writeRange(op, a, e.detail.value ?? '')}>
+                    </ha-selector>` : ''}
+                </div>
+            `}
         `;
     }
 
@@ -1767,14 +1898,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             .selector=${{ attribute: { entity_id: band.entity } }}
                             @value-changed=${(e) => patch(index, { attribute: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .required=${false} .hass=${this.hass} .label=${'States'} .value=${band.states ?? ['active']}
-                            .helper=${'Exact states (heat, playing) or active, inactive, unavailable. Default: active'}
-                            .selector=${{ select: { multiple: true, custom_value: true, options: ['active', 'inactive', 'unavailable'] } }}
-                            @value-changed=${(e) => {
-                                const v = e.detail.value;
-                                patch(index, { states: Array.isArray(v) && v.length && !(v.length === 1 && v[0] === 'active') ? v : undefined });
-                            }}>
-                        </ha-selector>
+                        ${this._renderBandWhen(band, index, (change) => patch(index, change))}
                         <ha-selector .required=${false} .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
                             .helper=${'Shorter states join the run before them, e.g. 30s, 5min'}
                             .selector=${{ text: {} }}
@@ -1795,7 +1919,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             .selector=${{ boolean: {} }}
                             @value-changed=${(e) => patch(index, { label: e.detail.value || undefined })}>
                         </ha-selector>
-                        <ha-button variant="danger" appearance="plain" @click=${() => setBands(bands.filter((_, i) => i !== index))}>
+                        <ha-button variant="danger" appearance="plain" @click=${() => { this._bandModes.clear(); this._bandDrafts.clear(); setBands(bands.filter((_, i) => i !== index)); }}>
                             <ha-icon icon="mdi:delete" slot="start"></ha-icon>
                             Remove band
                         </ha-button>
@@ -1816,7 +1940,7 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _renderDataSourceHelp() {
         return html`
-            <lcards-form-section variant="guide" header="Chart sources: help" icon="mdi:help-circle" ?expanded=${false} outlined>
+            <lcards-form-section variant="guide" header="Help: chart sources and docs" icon="mdi:help-circle" ?expanded=${false} outlined>
                 <div class="info-guide-body">
                     <h4>Entity history</h4>
                     <p>Plots an entity's recorded history for the chart's time span, then follows live changes.</p>
@@ -2570,7 +2694,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${lines.length === 0 ? html`
                     <p class="hint">A line at a value, such as a high or low limit, with an optional label.</p>
                 ` : lines.map((line, index) => html`
-                    <div class="axis-row">
+                    <div class="axis-row list-item">
                         <ha-selector .hass=${this.hass} .label=${'Value'} .required=${false} .value=${line.value}
                             .selector=${{ number: { mode: 'box', step: 'any' } }}
                             @value-changed=${(e) => patchLine(index, { value: e.detail.value ?? 0 })}>
@@ -2602,7 +2726,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             <lcards-color-picker
                                 .hass=${this.hass}
                                 .value=${line.color ?? ''}
-                                .showPreview=${true}
+                                .showPreview=${false}
                                 @value-changed=${(e) => patchLine(index, { color: e.detail.value })}>
                             </lcards-color-picker>
                         </div>

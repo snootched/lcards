@@ -158,6 +158,9 @@ export function sampleStates(entityId, start, end) {
   const { kind } = describeEntity(entityId);
   if (kind === 'onoff') return samplePoints(entityId, start, end).map((p) => ({ t: p.t, v: p.v ? 'on' : 'off' }));
   const domain = entityId.split('.')[0];
+  // a measuring sensor's history is its numbers as text, as Home Assistant records them
+  // (a state band can shade a range of them)
+  if (!SAMPLE_STATES[domain] && kind !== 'wave') return samplePoints(entityId, start, end).map((p) => ({ t: p.t, v: String(p.v) }));
   const { states, hold } = SAMPLE_STATES[domain] ?? { states: ['idle', 'busy', 'standby'], hold: [2, 1, 1] };
   const random = rng(entityId);
   const points = [];
