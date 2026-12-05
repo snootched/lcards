@@ -17,6 +17,8 @@ import {
   ToolboxComponent,
   MarkLineComponent,
   MarkAreaComponent,
+  MarkPointComponent,
+  VisualMapPiecewiseComponent,
   AxisPointerComponent,
   GraphicComponent
 } from 'echarts/components';
@@ -26,7 +28,7 @@ import { LabelLayout } from 'echarts/features';
 echarts.use([
   LineChart, BarChart, ScatterChart, CustomChart,
   GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, ToolboxComponent,
-  MarkLineComponent, MarkAreaComponent, AxisPointerComponent, GraphicComponent,
+  MarkLineComponent, MarkAreaComponent, MarkPointComponent, VisualMapPiecewiseComponent, AxisPointerComponent, GraphicComponent,
   CanvasRenderer, LabelLayout
 ]);
 

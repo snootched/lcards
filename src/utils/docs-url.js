@@ -64,6 +64,7 @@ export const DOCS = Object.freeze({
   chartStatistics: '/cards/chart/series#long-term-statistics',
   chartRangeCharts: '/cards/chart/types#range-charts',
   chartTimeline: '/cards/chart/types#timelines',
+  chartCalendar: '/cards/chart/types#calendar',
   chartStyling: '/cards/chart/styling',
   chartTypeOptions: '/cards/chart/types#gauges',
   chartRawOptions: '/cards/chart/styling#raw-echarts-options',

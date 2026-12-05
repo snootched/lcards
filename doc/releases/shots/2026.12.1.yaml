@@ -46,3 +46,50 @@
           - { entity: input_number.lcards_test_shields, name: Shields }
           - { entity: input_number.lcards_test_humidity, name: Humidity }
           - { entity: input_number.lcards_test_value, name: Value }
+
+# More of Apache ECharts: stacked columns, a line coloured by value with marks and the
+# zoom slider, and a calendar of daily means.
+- name: more-charts
+  size: [1300, 620]
+  selector: lcards-layout-card
+  padding: 16
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 620px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-rows: 340px 264px
+      grid-template-areas: '"stack value" "cal cal"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: stack }
+        chart_type: column
+        height: 340
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, stack: ship, group_by: { func: avg, duration: 10min } }
+        style: { legend: { show: true, position: top }, bar: { border_radius: 3 } }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: value }
+        chart_type: line
+        height: 340
+        graph_span: 24h
+        sources:
+          - entity: sensor.desk_sensor_temperature
+            name: Desk
+            unit: °C
+            float_precision: 1
+            marks: [min, max]
+            color: { above:21: var(--lcars-red), between:20:21: var(--lcars-orange), default: var(--lcars-blue) }
+            group_by: { func: avg, duration: 20min }
+        style: { stroke: { width: 3 }, display: { zoom_slider: true } }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: cal }
+        chart_type: calendar
+        height: 264
+        graph_span: 60d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, statistics: { type: mean, period: day } }

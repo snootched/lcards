@@ -17,7 +17,6 @@
  * @module charts/chart-options-builder
  */
 
-import { deepMerge } from '../utils/deepMerge.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { chartTimeZone, toWallClock, pointsToWallClock } from './chart-time-labels.js';
 import { buildBandRuns, defaultTimelineContext } from './chart-timeline.js';
@@ -35,11 +34,16 @@ import { buildGauge } from './echarts/families/gauge.js';
 import { buildRadar } from './echarts/families/radar.js';
 import { buildHeatmap } from './echarts/families/heatmap.js';
 import { buildTreemap } from './echarts/families/treemap.js';
+import { buildCalendar } from './echarts/families/calendar.js';
 import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
+import { ColorUtils } from '../core/themes/ColorUtils.js';
 
 export { LATEST_VALUE_CHART_TYPES, TIME_AXIS_CHART_TYPES, SYNC_WINDOW_STEP_MS };
 export { CHART_CARD_DEFAULTS, chartStyleDefaults } from './chart-types.js';
 export { SYNC_GROUP_LABEL_WIDTH } from './echarts/families/cartesian.js';
+
+/** What a colour that names an undefined CSS variable draws as. */
+const UNRESOLVED_COLOR = '#999999';
 
 /** Chart families and their builders (the chart types each draws). */
 const FAMILIES = [
@@ -49,7 +53,8 @@ const FAMILIES = [
   { types: new Set(['pie', 'donut', 'polarArea']), build: buildPie },
   { types: new Set(['radialBar']), build: buildGauge },
   { types: new Set(['radar']), build: buildRadar },
-  { types: new Set(['treemap']), build: buildTreemap }
+  { types: new Set(['treemap']), build: buildTreemap },
+  { types: new Set(['calendar']), build: buildCalendar }
 ];
 
 /**
@@ -117,9 +122,28 @@ export function timeAxisData({ config, span = null, points, hass }) {
  */
 function zoomAndToolbox(ctx) {
   const showToolbar = ctx.style.display?.toolbar ?? false;
-  const { axisColor } = textBasics(ctx);
+  const { axisColor, gridColor, fontFamily, fontSize } = textBasics(ctx);
+  const accent = ctx.color('var(--lcars-orange, #FF9900)');
+  // style.display.zoom_slider: the whole window under the chart, with handles to zoom and pan
+  const slider = ctx.style.display?.zoom_slider === true ? [{
+    id: 'lcards-zoom-slider',
+    type: 'slider',
+    xAxisIndex: 0,
+    filterMode: 'none',
+    height: 18,
+    bottom: 6,
+    borderColor: 'transparent',
+    backgroundColor: ColorUtils.alpha(gridColor, 0.15),
+    fillerColor: ColorUtils.alpha(accent, 0.25),
+    dataBackground: { lineStyle: { color: axisColor, opacity: 0.6 }, areaStyle: { color: axisColor, opacity: 0.15 } },
+    selectedDataBackground: { lineStyle: { color: accent }, areaStyle: { color: accent, opacity: 0.3 } },
+    handleStyle: { color: accent, borderColor: accent },
+    moveHandleStyle: { color: accent, opacity: 0.6 },
+    textStyle: { color: axisColor, fontFamily, fontSize: Math.max(9, fontSize - 2) },
+    showDetail: false
+  }] : [];
   return {
-    dataZoom: [{
+    dataZoom: [...slider, {
       id: 'lcards-zoom',
       type: 'inside',
       xAxisIndex: 0,
@@ -128,7 +152,7 @@ function zoomAndToolbox(ctx) {
       moveOnMouseMove: false,
       moveOnMouseWheel: false,
       preventDefaultMouseMove: false
-    }],
+    }].reverse(),
     toolbox: showToolbar
       ? {
           show: true,
@@ -210,8 +234,14 @@ export function buildChartOptions({
       const source = value ?? fallback;
       if (source === null || source === undefined) return source;
       if (typeof source !== 'string') return source;
-      return resolveColor(source, { concrete: true, element, fallback: null })
+      const resolved = resolveColor(source, { concrete: true, element, fallback: null })
         ?? (fallback !== undefined && fallback !== value ? resolveColor(fallback, { concrete: true, element, fallback: fallback }) : source);
+      // canvas can't draw a variable nobody defined: use the default instead of nothing
+      if (typeof resolved === 'string' && resolved.includes('var(')) {
+        const usable = typeof fallback === 'string' && fallback !== source ? resolveColor(fallback, { concrete: true, element, fallback: null }) : null;
+        return usable && !usable.includes('var(') ? usable : UNRESOLVED_COLOR;
+      }
+      return resolved;
     },
     size,
     reducedMotion,
@@ -238,16 +268,72 @@ export function buildChartOptions({
     }
     if (chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') {
       Object.assign(option, zoomAndToolbox(ctx));
+      // room under the plot for the slider
+      if (resolvedStyle.display?.zoom_slider === true && option.grid && !Array.isArray(option.grid)) {
+        option.grid.bottom = Number(option.grid.bottom ?? 8) + 30;
+      }
     } else if (resolvedStyle.display?.toolbar) {
       option.toolbox = { show: true, right: 8, top: 0, feature: { saveAsImage: { title: 'Save as image', backgroundColor: 'transparent' } } };
     }
   }
 
+  // raw ECharts options: each source's own on its series, then the chart's
+  series.forEach((s, i) => {
+    if (!isObject(s.echarts_options)) return;
+    const own = resolveRawColors(s.echarts_options, ctx.color);
+    for (const entry of option.series ?? []) {
+      if (entry.id === `s${i}` || String(entry.id).startsWith(`s${i}-`)) mergeEchartsOptions(entry, own);
+    }
+  });
   const raw = resolvedStyle.echarts_options;
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return deepMerge(option, resolveRawColors(raw, ctx.color));
+  if (isObject(raw)) {
+    const { series: rawSeries, ...rest } = resolveRawColors(raw, ctx.color);
+    mergeEchartsOptions(option, rest);
+    // `series`: an object applies to every data series, a list to the data series in order
+    if (rawSeries !== undefined) {
+      const data = (option.series ?? []).filter((/** @type {any} */ e) => /^s\d+$/.test(String(e.id)));
+      mergeEchartsOptions(data, rawSeries);
+    }
   }
   return option;
+}
+
+/** @param {any} value */
+const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Merge raw ECharts options into the card's option, the way ECharts itself
+ * reads them: objects merge key by key; a list merges item by item (extra items
+ * are added); an object where the card has a list (`yAxis`, `xAxis`, ...)
+ * applies to every item, so `yAxis: { min: 0 }` sets every y axis. Mutates
+ * and returns `target`.
+ * @param {any} target
+ * @param {any} source
+ * @returns {any}
+ */
+export function mergeEchartsOptions(target, source) {
+  if (Array.isArray(target)) {
+    if (Array.isArray(source)) {
+      source.forEach((item, i) => {
+        if (isObject(item) && isObject(target[i])) mergeEchartsOptions(target[i], item);
+        else if (item !== undefined) target[i] = item;
+      });
+    } else if (isObject(source)) {
+      for (const item of target) if (isObject(item)) mergeEchartsOptions(item, source);
+    }
+    return target;
+  }
+  if (!isObject(target) || !isObject(source)) return source;
+  for (const [key, value] of Object.entries(source)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    const current = target[key];
+    if ((isObject(value) || Array.isArray(value)) && (isObject(current) || Array.isArray(current))) {
+      target[key] = mergeEchartsOptions(current, value);
+    } else {
+      target[key] = value;
+    }
+  }
+  return target;
 }
 
 /**

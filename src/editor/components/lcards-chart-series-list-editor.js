@@ -6,7 +6,7 @@
  * - entity statistics: { entity, statistics: { type, period } }
  * - data source:       { datasource, buffer? }
  * plus optional group_by and display fields (name, unit, float_precision,
- * type, curve, stroke_width, stroke_dash, color, opacity, yaxis_id).
+ * type, curve, stroke_width, stroke_dash, color, opacity, yaxis_id, stack, marks).
  *
  * Emits `config-changed` with `{ config: { ...config, sources } }`.
  * Never writes data_sources (named data sources are edited in the Data
@@ -64,6 +64,14 @@ const SERIES_TYPES = [
   { value: 'column', label: 'Column' },
   { value: 'scatter', label: 'Scatter' }
 ];
+/** Marks a series can show (`marks`). */
+const MARKS = [
+  { value: 'min', label: 'Lowest' },
+  { value: 'max', label: 'Highest' },
+  { value: 'average', label: 'Average' },
+  { value: 'last', label: 'Latest' }
+];
+
 const CURVES = [
   { value: '', label: '(Chart default)' },
   { value: 'smooth', label: 'Smooth' },
@@ -465,10 +473,20 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             ${this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
             ${this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
             ${this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
+            ${this._text('Stack', series.stack, (v) => this._patch(index, { stack: v || undefined }), 'Not stacked')}
+            <ha-selector
+              .hass=${this.hass}
+              .label=${'Marks'}
+              .selector=${{ select: { multiple: true, mode: 'dropdown', options: MARKS } }}
+              .value=${Array.isArray(series.marks) ? series.marks : []}
+              @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { marks: e.detail.value?.length ? e.detail.value : undefined })}>
+            </ha-selector>
             ${yaxisIds.length ? this._select('Y axis', series.yaxis_id ?? '',
               [{ value: '', label: '(First axis)' }, ...yaxisIds.map(id => ({ value: id, label: id }))],
               (v) => this._patch(index, { yaxis_id: v || undefined })) : nothing}
-            ${series.target ? nothing : html`<div class="full">
+            ${series.target ? nothing : series.color && typeof series.color === 'object' ? html`<div class="full">
+              <lcards-message type="info">This series has colours by value: edit them in YAML.</lcards-message>
+            </div>` : html`<div class="full">
               <lcards-color-picker
                 .hass=${this.hass}
                 .value=${series.color ?? ''}

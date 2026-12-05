@@ -8,7 +8,7 @@
 
 import {
   textBasics, palette, seriesColor, legendOption, legendRoom, tooltipBox, animationOption,
-  markerSymbol, fillStyle, lineType, asArray
+  markerSymbol, fillStyle, lineType, asArray, valuePieces
 } from '../style.js';
 import { tooltipHeader, tooltipRow } from '../tooltip.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
@@ -109,8 +109,35 @@ export function buildCartesian(ctx) {
       // box -> [min, q1, median, q3, max], as ECharts wants it
       return list.filter((p) => Array.isArray(p.v) && p.v.length === 5).map((p) => [p.t, ...p.v]);
     }
-    return list.map((p) => [p.t, typeof p.v === 'number' ? p.v : null]);
+    const snap = stackSnap(index);
+    return list.map((p) => [snap(p.t), typeof p.v === 'number' ? p.v : null]);
   };
+  /**
+   * Stacked series stack by x value, so their points must share exact times; each
+   * series' buckets start from its own load time, a few ms apart. Snap a stacked
+   * series' times onto the first series in its stack (within half a bucket).
+   * @param {number} index
+   * @returns {(t: number) => number}
+   */
+  function stackSnap(index) {
+    const name = series[index]?.stack;
+    if (typeof name !== 'string' || !name || categories) return (t) => t;
+    const first = series.findIndex((s) => s.stack === name);
+    if (first === index) return (t) => t;
+    const ref = (points[first] ?? []).map((p) => p.t);
+    if (ref.length < 2) return (t) => t;
+    const half = Math.max(0, Math.min(...ref.slice(1).map((t, i) => t - ref[i]))) / 2;
+    return (t) => {
+      let lo = 0;
+      let hi = ref.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (ref[mid] < t) lo = mid + 1; else hi = mid;
+      }
+      const near = [ref[lo], ref[lo - 1]].filter((v) => v !== undefined).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+      return near !== undefined && Math.abs(near - t) < half ? near : t;
+    };
+  }
   /** rangeArea: [t, min] and [t, max - min] (stacked on the min). @param {number} index */
   const rangeData = (index) => {
     const list = points[index] ?? [];
@@ -142,7 +169,8 @@ export function buildCartesian(ctx) {
   const xColor = color(style.colors?.axis?.x, text.axisColor);
   const yColor = color(style.colors?.axis?.y, text.axisColor);
   const labelFont = { fontFamily: text.fontFamily, fontSize: text.fontSize };
-  const zeroBased = series.some((s) => drawType(chartType, s.type) === 'bar');
+  // bars and stacks start at zero (a stack measured from anywhere else misleads)
+  const zeroBased = series.some((s) => drawType(chartType, s.type) === 'bar' || (typeof s.stack === 'string' && s.stack));
   const arrayValues = ['range', 'candle', 'box'].includes(drawType(chartType, undefined));
   const rowColors = asArray(style.grid?.row_colors)?.map((c) => color(c, c));
   const columnColors = asArray(style.grid?.column_colors)?.map((c) => color(c, c));
@@ -155,12 +183,14 @@ export function buildCartesian(ctx) {
     const axisDecimals = axisConfig.decimals ?? decimals;
     const side = axisConfig.opposite ? 'right' : 'left';
     const offset = sideCount[side]++ * (SYNC_GROUP_LABEL_WIDTH + 4);
+    const logarithmic = axisConfig.logarithmic === true;
     return {
-      type: 'value',
+      type: logarithmic ? 'log' : 'value',
+      ...(logarithmic && { logBase: 10 }),
       show: axisConfig.show ?? true,
       position: horizontal ? undefined : side,
       offset: horizontal ? 0 : offset,
-      scale: !zeroBased,
+      scale: !zeroBased && !logarithmic,
       ...(axisConfig.min !== undefined && { min: axisConfig.min }),
       ...(axisConfig.max !== undefined && { max: axisConfig.max }),
       axisLabel: {
@@ -219,9 +249,56 @@ export function buildCartesian(ctx) {
   const downColor = color(style.colors?.candlestick?.down, color('theme:colors.status.error', 'var(--lcars-red, #CC6666)'));
   const ownCandleColors = style.colors?.candlestick?.up !== undefined || style.colors?.candlestick?.down !== undefined;
 
+  /** @type {Map<number, {pieces: Array<Record<string, any>>, fallback: string|undefined}>} series colour maps by value */
+  const valueColors = new Map();
+  const labelText = color('var(--lcars-text-dark, #000000)', '#000000');
+  /**
+   * `marks`: pills on the lowest, highest and latest points, a dashed average line.
+   * @param {any} s @param {number} i @param {string} c @param {number|null} seriesDecimals
+   */
+  const marksFor = (s, i, c, seriesDecimals) => {
+    const wanted = Array.isArray(s.marks) ? s.marks : [];
+    if (!wanted.length) return {};
+    // with colours by value, each pill takes its own value's colour
+    const pieces = valueColors.get(i);
+    const colorAt = (/** @type {number} */ v) => {
+      if (!pieces || typeof v !== 'number') return c;
+      const hit = pieces.pieces.find((p) => (p.gt === undefined || v > p.gt) && (p.gte === undefined || v >= p.gte)
+        && (p.lt === undefined || v < p.lt) && (p.lte === undefined || v <= p.lte));
+      return hit?.color ?? pieces.fallback ?? c;
+    };
+    const values = seriesData(i).map((d) => (Array.isArray(d) ? d[1] : d)).filter((v) => typeof v === 'number');
+    const tint = (/** @type {number|undefined} */ v) => (v === undefined ? {} : { itemStyle: { color: colorAt(v) }, label: { backgroundColor: colorAt(v) } });
+    const pill = { show: true, position: 'top', distance: 6, color: labelText, backgroundColor: c, padding: [2, 6], borderRadius: 8, fontFamily: text.fontFamily, fontSize: Math.max(9, text.fontSize - 1),
+      formatter: (/** @type {any} */ p) => formatValue(hass, Array.isArray(p.value) ? p.value[1] : p.value, { decimals: seriesDecimals, unit: s.unit }) };
+    const points = [];
+    if (wanted.includes('min')) points.push({ type: 'min', name: 'min', ...tint(values.length ? Math.min(...values) : undefined) });
+    if (wanted.includes('max')) points.push({ type: 'max', name: 'max', ...tint(values.length ? Math.max(...values) : undefined) });
+    if (wanted.includes('last')) {
+      const data = seriesData(i);
+      for (let n = data.length - 1; n >= 0; n--) {
+        const v = Array.isArray(data[n]) ? data[n][1] : data[n];
+        if (typeof v === 'number') {
+          points.push({ name: 'last', coord: categories ? [n, v] : data[n], value: v, ...tint(v) });
+          break;
+        }
+      }
+    }
+    return {
+      ...(points.length && { markPoint: { symbol: 'circle', symbolSize: 7, itemStyle: { color: c }, label: pill, data: points, animation: false } }),
+      ...(wanted.includes('average') && {
+        markLine: { silent: true, symbol: ['none', 'none'], animation: false, lineStyle: { color: c, type: [6, 4], width: 1 },
+          label: { ...pill, position: 'insideEndTop' }, data: [{ type: 'average', name: 'average' }] }
+      })
+    };
+  };
+
   const echartsSeries = series.flatMap((s, i) => {
     const kind = drawType(chartType, s.type);
-    const c = seriesColor(ctx, colors, i);
+    // a colour by value (above:N, below:N, ...) on a line or area
+    const pieces = kind === 'line' || kind === 'area' ? valuePieces(ctx, s.color) : null;
+    if (pieces) valueColors.set(i, pieces);
+    const c = pieces?.fallback ?? seriesColor(ctx, colors, i);
     const stroke = strokeColors?.[i % strokeColors.length] ?? c;
     const fillBase = fillColors?.[i % fillColors.length] ?? c;
     const opacity = Number(s.opacity ?? fillOpacity);
@@ -245,13 +322,17 @@ export function buildCartesian(ctx) {
         borderWidth: Number(style.markers?.stroke?.width ?? (kind === 'scatter' ? 0 : 2))
       }
     };
+    // `stack`: series with the same name are drawn on top of each other
+    const stack = typeof s.stack === 'string' && s.stack && !['range', 'candle', 'box'].includes(kind) ? s.stack : undefined;
     const base = {
       id: `s${i}`,
+      ...(stack && { stack }),
       name: s.name,
       yAxisIndex: horizontal ? undefined : axisIndexOf(s),
       xAxisIndex: horizontal ? axisIndexOf(s) : undefined,
       data: seriesData(i),
       color: c,
+      ...(['line', 'area', 'bar', 'scatter'].includes(kind) && marksFor(s, i, c, seriesDecimals)),
       label,
       animationDelay: anim.seriesDelay(i),
       emphasis: { focus: 'none' }
@@ -323,14 +404,27 @@ export function buildCartesian(ctx) {
       showSymbol: markerSize > 0,
       ...markers,
       ...(curve !== 'stepline' && { sampling: 'lttb' }),
-      lineStyle: { color: stroke, width, type: lineType(s.stroke_dash ?? style.stroke?.dash_array) }
+      // with colours by value, the visualMap paints the line (an explicit colour would win)
+      lineStyle: { ...(!pieces && { color: stroke }), width, type: lineType(s.stroke_dash ?? style.stroke?.dash_array) }
     };
+    if (pieces) line.itemStyle = { ...line.itemStyle, color: undefined };
     if (kind === 'area') {
       const fill = fillStyle(ctx, fillBase, opacity);
-      line.areaStyle = { color: fill.color, opacity: fill.opacity, origin: 'start', ...(fill.decal && { decal: fill.decal }) };
+      // stacked areas fill down to the series below them
+      line.areaStyle = { ...(!pieces && { color: fill.color }), opacity: pieces ? Math.min(fill.opacity, 0.35) : fill.opacity, ...(!stack && { origin: 'start' }), ...(fill.decal && { decal: fill.decal }) };
     }
     return line;
   });
+
+  // value colours: one hidden visualMap per series that has them
+  const visualMap = [...valueColors.entries()].map(([i, { pieces, fallback }]) => ({
+    type: 'piecewise',
+    show: false,
+    seriesIndex: echartsSeries.findIndex((e) => e.id === `s${i}`),
+    dimension: 1,
+    pieces,
+    ...(fallback && { outOfRange: { color: fallback } })
+  }));
 
   // ---- tooltip -----------------------------------------------------------
   const template = style.formatters?.tooltip ? createTooltipTemplate(style.formatters.tooltip, hass, valueTimeZone) : null;
@@ -400,6 +494,7 @@ export function buildCartesian(ctx) {
     tooltip,
     xAxis: horizontal ? valueAxes : xAxis,
     yAxis: horizontal ? { ...xAxis, inverse: true } : valueAxes,
+    ...(visualMap.length && { visualMap }),
     series: echartsSeries
   };
 }

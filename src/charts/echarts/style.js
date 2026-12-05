@@ -391,3 +391,32 @@ export function plotBox(ctx, legend) {
     height: Math.max(1, height - (position === 'top' || position === 'bottom' ? band : 0))
   };
 }
+
+/**
+ * A series colour map by value (`above:N`, `at_least:N`, `below:N`, `at_most:N`,
+ * `between:N:M`, `between_exclusive:N:M`, `default`: the card's state-colour
+ * words) as ECharts visualMap pieces. Narrow ranges come first, so they win over
+ * a wide `above` or `below`. Null when the map has no value keys.
+ * @param {BuildContext} ctx
+ * @param {any} map
+ * @returns {{pieces: Array<Record<string, any>>, fallback: string|undefined}|null}
+ */
+export function valuePieces(ctx, map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+  const ranges = [];
+  const wide = [];
+  for (const [key, value] of Object.entries(map)) {
+    const [word, a, b] = key.split(':');
+    const n = Number(a);
+    const m = Number(b);
+    const color = ctx.color(value, value);
+    if (word === 'between' && Number.isFinite(n) && Number.isFinite(m)) ranges.push({ gte: Math.min(n, m), lte: Math.max(n, m), color });
+    else if (word === 'between_exclusive' && Number.isFinite(n) && Number.isFinite(m)) ranges.push({ gt: Math.min(n, m), lt: Math.max(n, m), color });
+    else if (word === 'above' && Number.isFinite(n)) wide.push({ gt: n, color });
+    else if (word === 'at_least' && Number.isFinite(n)) wide.push({ gte: n, color });
+    else if (word === 'below' && Number.isFinite(n)) wide.push({ lt: n, color });
+    else if (word === 'at_most' && Number.isFinite(n)) wide.push({ lte: n, color });
+  }
+  if (!ranges.length && !wide.length) return null;
+  return { pieces: [...ranges, ...wide], fallback: map.default !== undefined ? ctx.color(map.default, map.default) : undefined };
+}

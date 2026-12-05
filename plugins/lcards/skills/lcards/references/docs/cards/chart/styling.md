@@ -311,10 +311,13 @@ style:
       min: 0
 ```
 
+- An option that ECharts keeps in a list (`yAxis`, `xAxis`) applies to every item when you give one object, so `yAxis: { min: 0 }` sets every Y axis. A list sets them one by one.
+- For one series, put the options on that source: `echarts_options` under the entry in [`sources`](./series#series-options).
+
 ::: details More about raw options
-- **Series data** always comes from `sources`; leave `series` out of these options.
+- **Series data** always comes from `sources`. `series` here sets options on every series (an object) or on each in order (a list); the data stays.
 - **Colours** here can be `var(--lcars-*)` names and `theme:` tokens too: they are made concrete before the chart draws.
-- **Before 2026.12.1** this was `style.chart_options`, with ApexCharts options; see [Charts before 2026.12.1](./upgrading#charts-before-2026-12-1) for what converts.
+- **Before 2026.12.1** this was `style.chart_options`, with ApexCharts options (stacking among them, now [`stack`](./series#stacking)); see [Charts before 2026.12.1](./upgrading#charts-before-2026-12-1) for what converts.
 :::
 
 | Key | Type | Default | Description |

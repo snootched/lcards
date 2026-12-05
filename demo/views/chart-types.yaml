@@ -146,3 +146,32 @@ sections:
           - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { func: box, duration: 5min } }
         style: { color: var(--lcars-blue) }
         grid_options: { columns: 12, rows: 5 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, stack: ship, group_by: { func: avg, duration: 10min } }
+        style: { legend: { show: true, position: top }, bar: { border_radius: 3 } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: area
+        graph_span: 1h
+        sources:
+          - entity: input_number.lcards_test_power
+            name: Power
+            curve: stepline
+            marks: [min, max, last]
+            color: { above:70: var(--lcars-red), between:40:70: var(--lcars-orange), default: var(--lcars-blue) }
+        style: { display: { zoom_slider: true } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: calendar
+        graph_span: 60d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, statistics: { type: mean, period: day } }
+        grid_options: { columns: 24, rows: 4 }

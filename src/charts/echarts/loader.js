@@ -22,6 +22,7 @@ const TYPE_MODULES = /** @type {Record<string, () => Promise<unknown>>} */ ({
   radialBar: () => Promise.all([import('./modules/gauge.js'), import('./modules/pie.js')]),
   radar: () => import('./modules/radar.js'),
   treemap: () => import('./modules/treemap.js'),
+  calendar: () => import('./modules/calendar.js'),
   candlestick: () => import('./modules/candlestick.js'),
   boxPlot: () => import('./modules/boxplot.js')
 });

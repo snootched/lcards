@@ -251,6 +251,11 @@ export function migrateChartStyle(config) {
     const endAngle = take(['plotOptions', 'radialBar', 'endAngle']);
     if (typeof startAngle === 'number') { setIfUnset(['gauge_start_angle'], startAngle); kept.push('style.gauge_start_angle'); }
     if (typeof endAngle === 'number') { setIfUnset(['gauge_end_angle'], endAngle); kept.push('style.gauge_end_angle'); }
+    const stacked = take(['chart', 'stacked']);
+    if (stacked === true && Array.isArray(out.sources)) {
+      out.sources = out.sources.map((/** @type {any} */ source) => (isPlainObject(source) && source.stack === undefined ? { ...source, stack: 'total' } : source));
+      kept.push('stack: total on every source');
+    }
     const hollow = take(['plotOptions', 'radialBar', 'hollow', 'size']);
     const hollowPercent = typeof hollow === 'string' ? parseFloat(hollow) : hollow;
     if (typeof hollowPercent === 'number' && Number.isFinite(hollowPercent)) { setIfUnset(['gauge_hollow'], hollowPercent); kept.push('style.gauge_hollow'); }
