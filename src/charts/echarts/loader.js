@@ -29,6 +29,8 @@ const TYPE_MODULES = /** @type {Record<string, () => Promise<unknown>>} */ ({
   polarBar: () => import('./modules/polarBar.js'),
   gauge: () => Promise.all([import('./modules/gauge.js'), import('./modules/pie.js')]),
   bar3D: () => import('./modules/bar3D.js'),
+  surface: () => import('./modules/surface.js'),
+  scatter3D: () => import('./modules/scatter3D.js'),
   candlestick: () => import('./modules/candlestick.js'),
   boxPlot: () => import('./modules/boxplot.js')
 });

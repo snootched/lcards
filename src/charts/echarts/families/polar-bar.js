@@ -41,7 +41,7 @@ export function buildPolarBar(ctx) {
   const text = textBasics(ctx);
   const anim = animationOption(ctx);
   const colors = palette(ctx, series.length);
-  const zone = ctx.timeZone && ctx.timeZone !== 'UTC' ? ctx.timeZone : undefined;
+  const zone = ctx.timeZone;
   const amPm = useAmPm(hass);
   const hourName = (/** @type {number} */ h) => (amPm ? `${h % 12 || 12}${h < 12 ? 'a' : 'p'}` : String(h).padStart(2, '0'));
   const legend = legendOption(ctx, series.map((s) => s.name), series.length > 1);

@@ -22,7 +22,7 @@ const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
  * @param {'weekday'|'month'} kind
  * @returns {string[]}
  */
-function names(hass, kind) {
+export function localNames(hass, kind) {
   const lang = hass?.locale?.language || 'en';
   const format = (/** @type {Date} */ date) => {
     try {
@@ -81,7 +81,7 @@ export function buildCalendar(ctx) {
   const s = series[0] ?? {};
   const base = seriesColor(ctx, palette(ctx, 1), 0);
   // days in Home Assistant's zone
-  const zone = ctx.timeZone && ctx.timeZone !== 'UTC' ? ctx.timeZone : undefined;
+  const zone = ctx.timeZone;
   const data = dailyValues(points[0] ?? [], zone);
   const values = data.map(([, v]) => v);
   const min = values.length ? Math.min(...values) : 0;
@@ -124,8 +124,8 @@ export function buildCalendar(ctx) {
       firstDay: firstWeekdayIndex(hass),
       splitLine: { show: false },
       itemStyle: { color: ColorUtils.alpha(text.gridColor, 0.08), borderColor: gap, borderWidth: 2 },
-      dayLabel: { ...label, nameMap: names(hass, 'weekday'), margin: 6 },
-      monthLabel: { ...label, nameMap: names(hass, 'month') },
+      dayLabel: { ...label, nameMap: localNames(hass, 'weekday'), margin: 6 },
+      monthLabel: { ...label, nameMap: localNames(hass, 'month') },
       yearLabel: { show: false }
     },
     series: [{

@@ -261,7 +261,7 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
@@ -484,7 +484,7 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
@@ -620,7 +620,7 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
@@ -1546,7 +1546,9 @@
     "barRace",
     "sunburst",
     "themeRiver",
-    "bar3D"
+    "bar3D",
+    "surface",
+    "scatter3D"
    ],
    "default": "line",
    "description": "Chart type"
@@ -2391,14 +2393,35 @@
      },
      "additionalProperties": false
     },
-    "bar3d": {
+    "grid3d": {
      "type": "object",
-     "description": "bar3D: the 3D skyline",
+     "description": "bar3D, surface and scatter3D: the 3D charts",
      "properties": {
       "rotate": {
        "type": "boolean",
        "default": false,
        "description": "Turn slowly by itself (not with reduced motion)"
+      },
+      "rows": {
+       "type": "string",
+       "enum": [
+        "day",
+        "weekday"
+       ],
+       "default": "day",
+       "description": "bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "surface": {
+     "type": "object",
+     "description": "surface: the 3D sheet",
+     "properties": {
+      "wireframe": {
+       "type": "boolean",
+       "default": true,
+       "description": "Draw the grid lines on the sheet"
       }
      },
      "additionalProperties": false

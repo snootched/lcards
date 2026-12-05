@@ -1012,7 +1012,17 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'bar3D', label: '3D Skyline', icon: 'mdi:chart-box', minSeries: 1,
                 desc: 'Hour by day in 3D', docs: 'chartBar3D',
-                infoText: 'A 3D block of bars: hour of the day across, day back into the scene, each as tall as that hour\'s value. One series over a graph_span of 7d or more. Drag to turn it.'
+                infoText: 'A 3D block of bars: hour of the day across, each day (or day of the week) back into the scene, each as tall as that hour\'s value. Over a graph_span of 7d or more; several series stack. Drag to turn it.'
+            },
+            {
+                value: 'surface', label: '3D Surface', icon: 'mdi:image-filter-hdr', minSeries: 1,
+                desc: 'Hour by day as a sheet', docs: 'chartSurface',
+                infoText: 'The 3D skyline as one smooth sheet: hour of the day across, each day (or day of the week) back into the scene. One series over a graph_span of 7d or more. Drag to turn it.'
+            },
+            {
+                value: 'scatter3D', label: '3D Scatter', icon: 'mdi:scatter-plot', minSeries: 3,
+                desc: 'Three values against each other', docs: 'chartScatter3D',
+                infoText: 'The first three series as the x, y and z axes, a dot for every moment, so values that move together show as a shape. A fourth series colours the dots; else they fade from oldest to newest.'
             }
         ];
 

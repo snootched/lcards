@@ -45,11 +45,16 @@ const CASES = [
         { entity: 'sensor.demo_humidity', name: 'Office', path: ['Upstairs', 'Office'] }
     ], 'sunburst'],
     ['themeRiver', three.map(s => ({ ...s, group_by: { duration: '30min' } })), 'themeRiver'],
-    ['bar3D', three.slice(0, 1), 'bar3D']
+    ['bar3D', three.slice(0, 1), 'bar3D'],
+    ['surface', three.slice(0, 1), 'surface'],
+    ['scatter3D', three, 'scatter3D']
 ];
 
+/** Chart types echarts-gl draws in WebGL. */
+const GL = new Set(['bar3D', 'surface', 'scatter3D']);
+
 /** Chart types that need days of history. */
-const LONG = new Set(['calendar', 'polarBar', 'bar3D']);
+const LONG = new Set(['calendar', 'polarBar', 'bar3D', 'surface']);
 
 for (const [type, sources, drawn] of CASES) {
     test(`${type}: draws`, async ({ page }) => {
@@ -59,7 +64,7 @@ for (const [type, sources, drawn] of CASES) {
         const option = await chartOption(card);
         expect(option.series[0].type).toBe(drawn);
         // something is on the canvas: more than the background (3D bars draw in WebGL, outside it)
-        if (type !== 'bar3D') await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        if (!GL.has(type)) await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
         // a WebGL canvas (a 2D context can't be had from it)
         else await expect.poll(() => card.evaluate(el => [...el.shadowRoot.querySelectorAll('.chart-container canvas')].filter(c => c.getContext('2d') === null).length)).toBeGreaterThan(0);
         await expectNoErrors(page);

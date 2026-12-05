@@ -72,6 +72,8 @@ export const DOCS = Object.freeze({
   chartSunburst: '/cards/chart/types#sunburst',
   chartThemeRiver: '/cards/chart/types#theme-river',
   chartBar3D: '/cards/chart/types#_3d-skyline',
+  chartSurface: '/cards/chart/types#_3d-surface',
+  chartScatter3D: '/cards/chart/types#_3d-scatter',
   chartStyling: '/cards/chart/styling',
   chartTypeOptions: '/cards/chart/types#gauges',
   chartRawOptions: '/cards/chart/styling#raw-echarts-options',
