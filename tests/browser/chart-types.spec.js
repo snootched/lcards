@@ -264,4 +264,42 @@ test.describe('on a touch screen', () => {
             await expectNoErrors(page);
         });
     }
+
+    // a dot answers only inside its own square (6 px): a finger beside it still finds it
+    test('a tap beside a 3D scatter dot shows its values', async ({ page }) => {
+        await page.setViewportSize({ width: 1000, height: 700 });
+        const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+        // a few dots (half-hour buckets)
+        await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'scatter3D', graph_span: '3h', sources }), three.map((t) => ({ ...t, group_by: { duration: '30min' } })));
+        await chartReady(card);
+        await page.waitForTimeout(1500);
+        // a dot's place on the screen, from echarts-gl's own projection of it
+        const dot = await card.evaluate((el) => {
+            const chart = /** @type {any} */ (el)._chart.chart;
+            const mesh = chart._chartsViews.find((v) => v?.type === 'scatter3D')._pointsBuilderList[0]._mesh;
+            const ndc = mesh._positionNDC;
+            const rect = el.shadowRoot.querySelector('.chart-container').getBoundingClientRect();
+            const dots = [];
+            for (let i = 0; i < ndc.length / 2; i++) dots.push({ x: ((ndc[i * 2] + 1) / 2) * chart.getWidth(), y: ((1 - ndc[i * 2 + 1]) / 2) * chart.getHeight() });
+            // 9 px beside a dot and over 6 px from every other: outside every dot's own
+            // 6 px square (3 px each way), inside the wider one
+            for (const d of dots) {
+                for (const [dx, dy] of [[9, 0], [-9, 0], [0, 9], [0, -9], [9, 9], [-9, 9], [9, -9], [-9, -9]]) {
+                    const tap = { x: d.x + dx, y: d.y + dy };
+                    if (dots.every((o) => o === d || Math.max(Math.abs(o.x - tap.x), Math.abs(o.y - tap.y)) > 6)) return { x: rect.left + tap.x, y: rect.top + tap.y };
+                }
+            }
+            return null;
+        });
+        expect(dot).toBeTruthy();
+        await page.touchscreen.tap(dot.x, dot.y);
+        await page.waitForTimeout(400);
+        const tip = await card.evaluate((el) => {
+            const t = [...el.shadowRoot.querySelectorAll('.chart-container div')].find((d) => d.style.position === 'absolute' && d.textContent.trim());
+            return t ? { visible: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden' && getComputedStyle(t).opacity !== '0', text: t.textContent } : null;
+        });
+        expect(tip?.visible).toBe(true);
+        expect(tip?.text).toContain('Humidity');
+        await expectNoErrors(page);
+    });
 });
