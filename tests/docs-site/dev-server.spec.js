@@ -51,7 +51,7 @@ test('dev server: a processor lab runs and charts', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/core/datasources/processor-reference');
     const lab = page.locator('.processor-lab').first();
-    const chart = lab.locator('.processor-lab-chart .apexcharts-svg');
+    const chart = lab.locator('.processor-lab-chart canvas');
     // Scroll again until it shows: VitePress scrolls to the top once it has loaded.
     await expect.poll(async () => { await lab.scrollIntoViewIfNeeded(); return chart.isVisible(); },
         { timeout: 60_000, intervals: [500, 1000, 2000] }).toBe(true);

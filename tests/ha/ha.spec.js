@@ -447,9 +447,10 @@ async function seedHistory() {
 test('chart (sections view) draws recorder history of the test helper', async ({ page }) => {
     await seedHistory();
     const errors = await openDashboard(page, 'chart-sections');
-    const series = page.locator('lcards-chart .apexcharts-series path').first();
-    await expect(series).toBeAttached({ timeout: 20_000 });
-    expect((await series.getAttribute('d'))?.length).toBeGreaterThan(10);
+    const chart = page.locator('lcards-chart').first();
+    await expect(chart.locator('.chart-container canvas').first()).toBeAttached({ timeout: 20_000 });
+    // the recorder history is drawn: points in the chart's first series
+    await expect.poll(() => chart.evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().series[0].data.length ?? 0), { timeout: 20_000 }).toBeGreaterThan(3);
     expect(errors).toEqual([]);
 });
 
@@ -460,7 +461,7 @@ test.fixme('chart (masonry view) gets a real height and draws', async ({ page })
     const container = page.locator('lcards-chart .chart-container');
     await expect(container).toBeAttached();
     await expect.poll(async () => (await container.boundingBox())?.height ?? 0, { timeout: 15_000 }).toBeGreaterThan(50);
-    await expect(page.locator('lcards-chart .apexcharts-canvas')).toBeVisible();
+    await expect(page.locator('lcards-chart .chart-container canvas').first()).toBeVisible();
     expect(errors).toEqual([]);
 });
 
@@ -663,6 +664,31 @@ async function openStudio(page, { mode = 'edit', config }) {
 const closeStudio = (page) => page.evaluate(() => document.querySelector('home-assistant').shadowRoot.getElementById('lcards-test-studio')?.remove());
 const studioConfig = (page) => page.evaluate(() => document.querySelector('home-assistant').shadowRoot.getElementById('lcards-test-studio')._workingConfig);
 
+test('chart studio (Apache ECharts): a gauge chart\'s appearance tab has its gauge fields as Home Assistant selectors, and the preview draws', async ({ page }) => {
+    const errors = await openDashboard(page, 'cards');
+    await mountEditor(page, 'lcards-chart', { type: 'custom:lcards-chart', chart_type: 'radialBar', sources: [{ entity: 'input_number.lcards_test_value' }] });
+    await page.evaluate(async () => {
+        const editor = document.querySelector('home-assistant').shadowRoot.getElementById('lcards-test-editor');
+        await editor.updateComplete;
+        await editor._openChartStudio();
+    });
+    const studio = page.locator('lcards-chart-studio-dialog');
+    // the live preview is a real chart card drawing a gauge
+    await expect.poll(() => studio.evaluate(el => {
+        const card = el.shadowRoot.querySelector('lcards-chart');
+        return card?._chart?.chart.getOption()?.series?.[0]?.type ?? null;
+    }), { timeout: 20_000 }).toBe('gauge');
+    await studio.getByRole('tab', { name: 'Appearance' }).click();
+    const gauges = studio.locator('lcards-form-section[header="Gauges"]');
+    await expect(gauges).toBeVisible();
+    // start angle, end angle, hollow, total, percent: each a real ha-selector
+    await expect(gauges.locator('ha-selector')).toHaveCount(5);
+    await page.evaluate(() => document.querySelector('lcards-chart-studio-dialog')?.remove()
+        ?? document.querySelector('home-assistant').shadowRoot.querySelector('lcards-chart-studio-dialog')?.remove());
+    await removeEditor(page);
+    expect(errors).toEqual([]);
+});
+
 test('chart studio: "Manage data sources" opens an HA dialog with the content inset from its edges', async ({ page }) => {
     const errors = await openDashboard(page, 'cards');
     await mountEditor(page, 'lcards-chart', EDITORS[3][1]);
@@ -780,9 +806,9 @@ test('data source studio: the preview shows real history beside the tabs; proces
     await studio.getByRole('tab', { name: 'Processing' }).click();
 
     const preview = studio.locator('lcards-processor-preview');
-    const series = preview.locator('.apexcharts-series[seriesName]');
-    await expect(preview.locator('.apexcharts-svg')).toBeVisible({ timeout: 20_000 });
-    await expect(series).toHaveCount(2); // raw + smoothed
+    await expect(preview.locator('.chart canvas').first()).toBeVisible({ timeout: 20_000 });
+    const seriesCount = () => preview.evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().series.length ?? 0);
+    await expect.poll(seriesCount).toBe(2); // raw + smoothed
     await expect(preview.locator('.meta')).toContainText('input_number.lcards_test_value');
 
     // The span is configurable: the data source's own (6 h) by default, any of the offered spans on demand.
@@ -791,13 +817,13 @@ test('data source studio: the preview shows real history beside the tabs; proces
     await preview.locator('ha-selector.span').click();
     await preview.getByRole('menuitem', { name: 'Last 24 h' }).click();
     await expect.poll(previewHours).toBe(24);
-    await expect(series).toHaveCount(2);
+    await expect.poll(seriesCount).toBe(2);
 
     // Add a processor inline: it appears in the tree, the form and the chart.
     await studio.getByRole('button', { name: 'Add' }).click();
     await studio.getByRole('button', { name: 'Create' }).click();
     await expect(studio.locator('lcards-processor-tree-editor .node')).toHaveCount(2);
-    await expect(series).toHaveCount(3);
+    await expect.poll(seriesCount).toBe(3);
     expect(Object.keys((await studioConfig(page)).processing)).toEqual(['smoothed', 'smooth']);
 
     // "Use in a chart": an lcards-chart config for this source, over the span the preview shows.
@@ -879,7 +905,7 @@ test('data source studio: a long pipeline scrolls, so every processor is reachab
     const processing = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, { type: 'round', precision: i % 3 }]));
     const studio = await openStudio(page, { config: { entity: 'input_number.lcards_test_value', processing } });
     await studio.getByRole('tab', { name: 'Processing' }).click();
-    await expect(studio.locator('lcards-processor-preview .apexcharts-svg')).toBeVisible({ timeout: 20_000 });
+    await expect(studio.locator('lcards-processor-preview .chart canvas').first()).toBeVisible({ timeout: 20_000 });
     // What a user can reach: after wheeling down over the dialog (a wheel can't
     // scroll an overflow: hidden box, unlike scrollIntoView), the element lies inside
     // the dialog's visible area.

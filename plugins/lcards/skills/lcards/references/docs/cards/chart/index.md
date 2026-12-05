@@ -7,7 +7,8 @@
 **A chart of your Home Assistant sensors over time: lines, areas, columns, gauges, range bands, candlesticks and more.** It picks up your LCARS theme's colours and fonts, so most charts need nothing more than a list of entities.
 
 - Each entry under `sources` is one series: an entity's history, Home Assistant's long-term statistics, or an LCARdS data source.
-- The card is built on [ApexCharts](https://apexcharts.com/). You don't need to know ApexCharts to use it: these pages cover everything LCARdS sets up for you.
+- Charts are drawn with [Apache ECharts](https://echarts.apache.org/). You don't need to know ECharts to use the card: these pages cover everything LCARdS sets up for you.
+- Drag across a time chart with a mouse (or pinch on a touch screen) to zoom in; charts in the same [`sync_group`](./series#linked-charts) follow each other's hover and zoom.
 
 ::: tip Try it
 - In the card editor, **Open Configuration Studio** gives you a live preview while you add series, pick a chart type and adjust colours.
@@ -20,11 +21,11 @@ The charts on these pages are drawn by the card's own code from generated sample
 |------|--------|
 | [Series and Time](./series) | Where the data comes from, series options, the time window, grouping, Y axes |
 | [Chart Types](./types) | Every chart type with an example, gauges, range charts, mixing types in one chart |
-| [Styling](./styling) | Colours, lines, fills, markers, grid, fonts, theme, animation, raw ApexCharts options |
-| [Axes and Labels](./labels) | Reference lines, legend, value labels, axes, formatters, tooltip and toolbar |
+| [Styling](./styling) | Colours, lines, fills, markers, grid, fonts, theme, animation, raw ECharts options |
+| [Axes and Labels](./labels) | Reference lines, legend, value labels, axes, formatters, tooltip, zoom and toolbar |
 | [Examples](./examples) | Complete charts to copy |
 | [Playground](./playground) | Edit YAML and see the chart live |
-| [Upgrading](./upgrading) | Older chart configs, and coming from apexcharts-card |
+| [Upgrading](./upgrading) | Older chart configs (including the move to Apache ECharts), and coming from apexcharts-card |
 
 ---
 

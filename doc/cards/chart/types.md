@@ -11,6 +11,7 @@ Every chart type with an example, the options some of them have, and how to mix 
 **Line, area, column, bar, scatter and heatmap charts plot each series over the time window.** Use them for history: how a value moved over hours, days or weeks.
 
 - Columns and heatmaps read best with [grouping](./series#grouping), one column or cell per bucket.
+- A heatmap shades each row on its own scale, from faint (that row's lowest value) to full colour (its highest), so rows in different units still show their ups and downs.
 - A horizontal `bar` chart draws one bar per point, labelled with its time on the vertical axis, and puts the values along the bottom; group it so there are only a few bars.
 
 ```yaml live
@@ -136,8 +137,8 @@ sources:
 
 ::: details More about current-value charts
 - **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it.
-- **Polar area:** the ring values are hidden, because they sit on the vertical spoke. `style.yaxis.labels.show: true` brings them back.
-- **Treemap:** each rectangle carries its series name.
+- **Polar area:** every series gets the same angle and its value sets how far out the slice reaches.
+- **Treemap:** each rectangle carries its series name and value. It is coloured by value (below 25 blue, below 50 green, below 75 orange, then red) unless the series has its own `color`.
 - **Resizing:** these layouts follow the card when it changes size; raw options still override them.
 :::
 
@@ -150,8 +151,8 @@ sources:
 
 **A `radialBar` chart draws one gauge per series, and a few `style` keys shape the arc and the numbers.** Values from 0 to 100 fill the arc, so it suits percentages such as batteries and humidity.
 
-- The legend shows each gauge's value, because several gauges only show their values on hover.
-- A half-circle gauge (start and end angles within -90 to 90, the default) fills the card's height instead of reserving room for the missing lower half.
+- One gauge shows its name and value in the middle. Several gauges are rings inside one another, and the legend shows each one's value.
+- The arc is fitted to the card: a half-circle gauge (start and end angles within -90 to 90, the default) fills the card's height instead of reserving room for the missing lower half.
 
 ```yaml live
 type: custom:lcards-chart
@@ -171,7 +172,8 @@ style:
 |-----|------|---------|-------------|
 | `style.gauge_start_angle` | number | `-90` | Where the arc starts, degrees (-360 to 360; `0` is the top) |
 | `style.gauge_end_angle` | number | `90` | Where the arc ends, degrees |
-| `style.gauge_total` | boolean | `false` | Show the sum of all gauges in the centre |
+| `style.gauge_hollow` | number | `65` | The empty middle, percent of the radius (0 to 95); lower makes thicker rings |
+| `style.gauge_total` | boolean | `false` | With several gauges: show their sum in the centre |
 | `style.value_format` | string | - | `percent` adds a % sign to the values and rounds them |
 
 ## Timelines
@@ -267,14 +269,16 @@ sources:
 | `candlestick` | `ohlc` |
 
 ::: details More about range charts
-- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `style.candlestick.up_color` and `down_color` to choose.
+- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `style.colors.candlestick.up` and `down` to choose.
 - **Range areas** draw straight edges and a light fill (opacity `0.35`) unless `style.stroke.curve` or `style.fill.opacity` say otherwise.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `group_by.func` | string | `avg` | On each series: `minmax`, `box` or `ohlc` for these charts. See [Grouping](./series#grouping) |
-| `style.color` | colour | the theme's accent colour | `boxPlot`: colour of the boxes |
+| `style.color` | colour | `var(--lcars-blue)` | `boxPlot`: colour of the boxes |
+| `style.colors.candlestick.up` | colour | the theme's success colour | `candlestick`: colour of rising candles |
+| `style.colors.candlestick.down` | colour | the theme's error colour | `candlestick`: colour of falling candles |
 
 ## Mixing chart types
 

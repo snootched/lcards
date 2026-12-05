@@ -60,7 +60,8 @@ export function textBasics(ctx) {
   const { style, color } = ctx;
   const fontFamily = style.typography?.font_family ?? DEFAULT_FONT;
   const fontSize = Number(style.typography?.font_size ?? 12);
-  const foreground = color(style.colors?.foreground, 'var(--lcars-text-light, #FFFFFF)');
+  // theme.mode light: dark text by default (a chart on a light card)
+  const foreground = color(style.colors?.foreground, style.theme?.mode === 'light' ? 'var(--lcars-text-dark, #000000)' : 'var(--lcars-text-light, #FFFFFF)');
   const axisColor = color(style.colors?.axis?.x ?? style.colors?.axis?.y ?? style.colors?.foreground, foreground);
   const gridColor = color(style.colors?.grid, 'var(--lcars-gray, #999999)');
   return { fontFamily, fontSize, foreground, axisColor, gridColor };
@@ -151,7 +152,7 @@ export function legendRoom(ctx, legend) {
 export function tooltipBox(ctx) {
   const { style } = ctx;
   const { fontFamily, fontSize, foreground } = textBasics(ctx);
-  const light = style.display?.tooltip?.theme === 'light';
+  const light = (style.display?.tooltip?.theme ?? style.theme?.mode) === 'light';
   return {
     show: style.display?.tooltip?.show ?? true,
     confine: true,

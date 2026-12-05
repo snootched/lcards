@@ -242,8 +242,8 @@ export function migrateChartStyle(config) {
     }
     const upward = take(['plotOptions', 'candlestick', 'colors', 'upward']);
     const downward = take(['plotOptions', 'candlestick', 'colors', 'downward']);
-    if (typeof upward === 'string') { setIfUnset(['candlestick', 'up_color'], upward); kept.push('style.candlestick.up_color'); }
-    if (typeof downward === 'string') { setIfUnset(['candlestick', 'down_color'], downward); kept.push('style.candlestick.down_color'); }
+    if (typeof upward === 'string') { setIfUnset(['colors', 'candlestick', 'up'], upward); kept.push('style.colors.candlestick.up'); }
+    if (typeof downward === 'string') { setIfUnset(['colors', 'candlestick', 'down'], downward); kept.push('style.colors.candlestick.down'); }
     const image = take(['fill', 'image', 'src']);
     const imageSrc = Array.isArray(image) ? image[0] : image;
     if (typeof imageSrc === 'string') { setIfUnset(['fill', 'image'], imageSrc); kept.push('style.fill.image'); }

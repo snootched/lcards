@@ -143,3 +143,17 @@ test.describe('touch', () => {
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
     });
 });
+
+test('treemap: two sources with the same name each show their own value', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'treemap', sources: [
+        { entity: 'sensor.demo_temperature', name: 'Room' },
+        { entity: 'sensor.demo_humidity', name: 'Room' }
+    ] }));
+    await chartReady(card);
+    const labels = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true)
+        .map((/** @type {any} */ e) => e.getTextContent?.()?.style?.text).filter(Boolean));
+    const values = labels.filter(t => t.startsWith('Room')).map(t => t.split('\n')[1]);
+    expect(values).toHaveLength(2);
+    expect(values[0]).not.toBe(values[1]);
+});

@@ -621,7 +621,17 @@ export function getChartSchema(options = {}) {
                                 }
                             },
 
-                            data_labels: colorArraySchema
+                            data_labels: colorArraySchema,
+
+                            candlestick: {
+                                type: 'object',
+                                description: 'candlestick: candle colours (default the theme success and error colours with one series, each series\' own colour with several)',
+                                properties: {
+                                    up: { ...simpleColorSchema, description: 'Colour of rising candles' },
+                                    down: { ...simpleColorSchema, description: 'Colour of falling candles' }
+                                },
+                                additionalProperties: false
+                            }
                         }
                     },
 
@@ -751,7 +761,7 @@ export function getChartSchema(options = {}) {
                             image: {
                                 type: 'string',
                                 description: 'With type image: the picture that fills areas and bars (a URL), repeated',
-                                'x-ui-hints': { label: 'Image URL' }
+                                'x-ui-hints': { label: 'Image URL', helper: 'A picture that fills areas and bars, repeated', selector: { text: {} } }
                             },
                             gradient: {
                                 type: 'object',
@@ -1715,7 +1725,8 @@ opacityTo: {
                         type: 'number',
                         minimum: 0,
                         maximum: 95,
-                        description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)'
+                        description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)',
+                        'x-ui-hints': { label: 'Hollow', selector: { number: { mode: 'slider', min: 0, max: 95, step: 5, unit_of_measurement: '%' } } }
                     },
                     bar: {
                         type: 'object',
@@ -1725,17 +1736,12 @@ opacityTo: {
                                 type: 'number',
                                 minimum: 0,
                                 maximum: 50,
-                                description: 'Corner radius of bars and columns in px (default 0)'
+                                description: 'Corner radius of bars and columns in px (default 0)',
+                                'x-ui-hints': {
+                                    label: 'Corner radius',
+                                    selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } }
+                                }
                             }
-                        },
-                        additionalProperties: false
-                    },
-                    candlestick: {
-                        type: 'object',
-                        description: 'candlestick: candle colours',
-                        properties: {
-                            up_color: { ...simpleColorSchema, description: 'candlestick: colour of rising candles (default the theme success colour)' },
-                            down_color: { ...simpleColorSchema, description: 'candlestick: colour of falling candles (default the theme error colour)' }
                         },
                         additionalProperties: false
                     },
@@ -1743,7 +1749,12 @@ opacityTo: {
                         type: 'string',
                         enum: ['canvas', 'svg'],
                         default: 'canvas',
-                        description: 'How the chart is drawn: canvas (default, fast with long histories) or svg (less memory on small devices)'
+                        description: 'How the chart is drawn: canvas (default, fast with long histories) or svg (vector drawing, sharp when the page is zoomed)',
+                        'x-ui-hints': {
+                            label: 'Renderer',
+                            helper: 'Canvas suits most dashboards; SVG stays sharp when zoomed',
+                            selector: { select: { mode: 'dropdown', options: [{ value: 'canvas', label: 'Canvas' }, { value: 'svg', label: 'SVG' }] } }
+                        }
                     },
 
                     // ================================================================

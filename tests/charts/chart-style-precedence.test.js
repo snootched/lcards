@@ -144,3 +144,12 @@ test('style.theme.palette is deprecated (it never took effect)', () => {
     const palette = getChartSchema({}).properties.style.properties.theme.properties.palette;
     assert.equal(palette.deprecated, true);
 });
+
+test('theme.mode light: dark text and a light tooltip by default; explicit colours still win', () => {
+    const light = gen({ theme: { mode: 'light' } });
+    assert.equal(light.textStyle.color, '#000000');
+    assert.equal(light.tooltip.backgroundColor, 'rgba(255, 255, 255, 0.95)');
+    const own = gen({ theme: { mode: 'light' }, colors: { foreground: '#123456' }, display: { tooltip: { theme: 'dark' } } });
+    assert.equal(own.textStyle.color, '#123456');
+    assert.equal(own.tooltip.backgroundColor, 'rgba(0, 0, 0, 0.85)');
+});

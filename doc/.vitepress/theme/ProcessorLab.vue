@@ -104,6 +104,8 @@ async function render() {
   }
   // Series and axes can change shape between edits: replace, not merge.
   chart.setOption(options, { replace: true })
+  // for tests/docs-site: how many series the chart draws (the canvas has no DOM per series)
+  chartEl.value.dataset.series = String(options.series.length)
 }
 
 async function copyChart() {

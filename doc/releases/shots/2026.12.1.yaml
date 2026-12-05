@@ -1,0 +1,48 @@
+# Pictures for doc/releases/2026.12.1.md: node scripts/release-shots.mjs 2026.12.1
+# Only the lcards_test helpers and the desk sensor (the dev HA's other entities carry personal names).
+
+# Charts drawn with Apache ECharts: a day of the desk temperature as a gradient area with
+# a threshold, gauges and a treemap of the test helpers.
+- name: charts
+  size: [1300, 360]
+  selector: lcards-layout-card
+  padding: 16
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 360px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1fr)
+      grid-template-areas: '"area gauge tree"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: area }
+        chart_type: area
+        height: 360
+        graph_span: 24h
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, float_precision: 1, group_by: { func: avg, duration: 30min } }
+        style:
+          colors: { series: [var(--lcars-orange)] }
+          fill: { type: gradient, gradient: { opacity_from: 0.6, opacity_to: 0.05 } }
+          thresholds:
+            - { value: 22, label: Warm, color: var(--lcars-red), dash: true }
+          legend: { show: true, position: top }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: gauge }
+        chart_type: radialBar
+        height: 360
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+        style: { value_format: percent, gauge_start_angle: -135, gauge_end_angle: 135, legend: { position: right } }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: tree }
+        chart_type: treemap
+        height: 360
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }

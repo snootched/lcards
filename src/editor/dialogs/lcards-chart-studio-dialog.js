@@ -1512,6 +1512,31 @@ export class LCARdSChartStudioDialog extends LitElement {
                 </lcards-form-section>
             ` : ''}
 
+            ${this._workingConfig.chart_type === 'radialBar' ? html`
+                <lcards-form-section
+                    header="Gauges"
+                    description="The arc, the rings and the value in the middle"
+                    icon="mdi:gauge"
+                    ?expanded=${true}>
+                    ${FormField.renderField(this, 'style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
+                    ${FormField.renderField(this, 'style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
+                    ${FormField.renderField(this, 'style.gauge_hollow')}
+                    ${FormField.renderField(this, 'style.gauge_total', { label: 'Show the total' })}
+                    ${FormField.renderField(this, 'style.value_format', { label: 'Values as percent' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'candlestick' ? html`
+                <lcards-form-section
+                    header="Candles"
+                    description="Rising and falling candle colours"
+                    icon="mdi:chart-gantt"
+                    ?expanded=${true}>
+                    ${FormField.renderField(this, 'style.colors.candlestick.up', { label: 'Rising' })}
+                    ${FormField.renderField(this, 'style.colors.candlestick.down', { label: 'Falling' })}
+                </lcards-form-section>
+            ` : ''}
+
             <!-- Series Colors (Primary) -->
             <lcards-form-section
                 header="Series Colors"
@@ -1565,6 +1590,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._renderColorList('style.colors.fill', 'Fill Colors', 'Area fill colors - cycles through array')}
 
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
+                ${fillType === 'image' ? FormField.renderField(this, 'style.fill.image') : ''}
+                ${['bar', 'column'].includes(this._workingConfig.chart_type) ? FormField.renderField(this, 'style.bar.border_radius') : ''}
             </lcards-form-section>
 
             <!-- Background & Foreground (Single Colors) -->
@@ -1726,6 +1753,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Show Y-Axis Labels',
                     helper: 'Display value labels on the left side of the chart'
                 })}
+
+                ${FormField.renderField(this, 'style.yaxis.labels.width')}
 
                 ${FormField.renderField(this, 'style.yaxis.border.show', {
                     label: 'Show Y-Axis Border'
@@ -1943,8 +1972,10 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${FormField.renderField(this, 'style.display.toolbar', {
                     label: 'Show Toolbar',
-                    helper: 'Download, zoom, pan controls'
+                    helper: 'Zoom, back, reset zoom and save as image'
                 })}
+
+                ${FormField.renderField(this, 'style.renderer')}
             </lcards-form-section>
 
             <!-- Raw ECharts options -->

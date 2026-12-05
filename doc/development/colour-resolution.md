@@ -35,7 +35,7 @@ Every LCARdS colour goes through one grammar and one resolver. This page says wh
 import { resolveColor } from '../core/themes/resolve-color.js';
 
 resolveColor(value);                                   // CSS target
-resolveColor(value, { concrete: true, element: this }); // Canvas2D, SVG attributes, anime.js, ApexCharts
+resolveColor(value, { concrete: true, element: this }); // Canvas2D, SVG attributes, anime.js, ECharts
 resolveColor(value, { concrete: true, fallback: '#888' });
 ```
 
@@ -47,7 +47,7 @@ For Lit templates, inline styles and CSS custom properties. CSS variables **stay
 
 ### Concrete target
 
-For anything that cannot hold `var()`: Canvas2D `fillStyle`, SVG presentation attributes set from JS or baked into markup, anime.js keyframes, ApexCharts options. Returns `#rrggbb` or `rgba(r, g, b, a)`, read at call time from `element`, so section-scoped theme variables apply. Concrete results are never cached.
+For anything that cannot hold `var()`: Canvas2D `fillStyle`, SVG presentation attributes set from JS or baked into markup, anime.js keyframes, ECharts options (the chart draws on a canvas). Returns `#rrggbb` or `rgba(r, g, b, a)`, read at call time from `element`, so section-scoped theme variables apply. Concrete results are never cached.
 
 ### Blending two colours
 

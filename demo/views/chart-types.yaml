@@ -1,6 +1,8 @@
-# Charts (rebuilt, R3): the chart types on the same four helpers. The time
-# charts draw their history; the round ones and the radar draw the latest value
-# of each series, so they move as soon as a slider does.
+# Charts (rebuilt, R3; every type since the move to Apache ECharts, 2026.12.1):
+# the chart types on the same four helpers. The time charts draw their history;
+# the round ones and the radar draw the latest value of each series, so they move
+# as soon as a slider does. Drag across a time chart to zoom; the last section's
+# charts share a sync_group.
 title: Chart types
 path: chart-types
 type: sections
@@ -93,3 +95,54 @@ sections:
           - { entity: input_number.lcards_test_shields, name: Shields, group_by: { func: avg, duration: 5min } }
           - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { func: avg, duration: 5min } }
         grid_options: { columns: 24, rows: 5 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        chart_type: pie
+        sources: *four
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: radialBar
+        sources:
+          - { entity: input_number.lcards_test_shields, name: Shields }
+        style: { gauge_start_angle: -135, gauge_end_angle: 135, gauge_hollow: 55, value_format: percent }
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: bar
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { func: avg, duration: 15min } }
+        graph_span: 1h
+        style: { bar: { border_radius: 4 } }
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: scatter
+        graph_span: 1h
+        sync_group: echarts-demo
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_value, name: Value }
+        style: { legend: { show: true, position: top } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: rangeArea
+        graph_span: 1h
+        sync_group: echarts-demo
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { func: minmax, duration: 5min } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: candlestick
+        graph_span: 1h
+        sync_group: echarts-demo
+        sources:
+          - { entity: input_number.lcards_test_shields, name: Shields, group_by: { func: ohlc, duration: 5min } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: boxPlot
+        graph_span: 1h
+        sync_group: echarts-demo
+        sources:
+          - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { func: box, duration: 5min } }
+        style: { color: var(--lcars-blue) }
+        grid_options: { columns: 12, rows: 5 }
