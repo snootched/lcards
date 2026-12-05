@@ -1062,7 +1062,7 @@ opacityTo: {
                         properties: {
                             show: {
                                 type: 'boolean',
-                                description: 'Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on radialBar, gauge, polarBar and a stacked bar3D; off for other chart types',
+                                description: 'Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on line, area, bar, column, scatter, the range, candle and box charts, radialBar, gauge, polarBar and a stacked bar3D; off otherwise',
                                 'x-ui-hints': {
                                     label: 'Show Legend',
                                     selector: {
@@ -1716,44 +1716,71 @@ opacityTo: {
                         },
                         examples: [[{ value: 25, label: 'High', color: 'var(--lcars-red)' }]]
                     },
-                    color: {
-                        ...simpleColorSchema,
-                        description: 'boxPlot: colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)'
+                    // Released flat chart-type keys, moved into one block per chart type in 2026.12.1
+                    // (the card and the editor move them: chart-config-migration.js STYLE_MOVES)
+                    color: { ...simpleColorSchema, deprecated: true, 'x-replacement': 'style.box_plot.color', description: 'Moved to style.box_plot.color' },
+                    value_format: { type: 'string', enum: ['percent'], deprecated: true, 'x-replacement': 'style.gauge.percent', description: 'Moved to style.gauge.percent' },
+                    gauge_start_angle: { type: 'number', deprecated: true, 'x-replacement': 'style.gauge.start_angle', description: 'Moved to style.gauge.start_angle' },
+                    gauge_end_angle: { type: 'number', deprecated: true, 'x-replacement': 'style.gauge.end_angle', description: 'Moved to style.gauge.end_angle' },
+                    gauge_total: { type: 'boolean', deprecated: true, 'x-replacement': 'style.gauge.total', description: 'Moved to style.gauge.total' },
+                    group_rows: { type: 'boolean', deprecated: true, 'x-replacement': 'style.timeline.group_rows', description: 'Moved to style.timeline.group_rows' },
+                    show_labels: { type: 'boolean', deprecated: true, 'x-replacement': 'style.timeline.show_labels', description: 'Moved to style.timeline.show_labels' },
+                    gauge: {
+                        type: 'object',
+                        description: 'radialBar and gauge: the arc, the range and what the middle shows',
+                        properties: {
+                            start_angle: {
+                                type: 'number',
+                                minimum: -360,
+                                maximum: 360,
+                                description: 'Arc start angle, degrees clockwise from the top (default -90; -135 on a gauge)'
+                            },
+                            end_angle: {
+                                type: 'number',
+                                minimum: -360,
+                                maximum: 360,
+                                description: 'Arc end angle, degrees clockwise from the top (default 90; 135 on a gauge)'
+                            },
+                            hollow: {
+                                type: 'number',
+                                minimum: 0,
+                                maximum: 95,
+                                description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)',
+                                'x-ui-hints': { label: 'Hollow', selector: { number: { mode: 'slider', min: 0, max: 95, step: 5, unit_of_measurement: '%' } } }
+                            },
+                            total: { type: 'boolean', default: false, description: 'radialBar: show the sum of all gauges in the centre (with two or more series)' },
+                            percent: { type: 'boolean', default: false, description: 'radialBar: show each value as a percent of its range' },
+                            min: { type: 'number', description: 'gauge: the lowest value on the dial (default 0)' },
+                            max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' }
+                        },
+                        additionalProperties: false
                     },
-                    value_format: {
-                        type: 'string',
-                        enum: ['percent'],
-                        description: 'radialBar: show values as percentages'
+                    timeline: {
+                        type: 'object',
+                        description: 'rangeBar: how the timeline is laid out',
+                        properties: {
+                            group_rows: { type: 'boolean', default: true, description: 'Series with the same name share one row' },
+                            show_labels: { type: 'boolean', default: true, description: 'Write each bar\'s state on it' }
+                        },
+                        additionalProperties: false
                     },
-                    gauge_start_angle: {
-                        type: 'number',
-                        minimum: -360,
-                        maximum: 360,
-                        description: 'radialBar and gauge: arc start angle, degrees clockwise from the top (default -90; -135 on a gauge)'
+                    box_plot: {
+                        type: 'object',
+                        description: 'boxPlot: the boxes',
+                        properties: {
+                            color: { ...simpleColorSchema, description: 'Colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)' }
+                        },
+                        additionalProperties: false
                     },
-                    gauge_total: {
-                        type: 'boolean',
-                        default: false,
-                        description: 'radialBar: show the sum of all gauges in the centre (with two or more series)'
+                    radar: {
+                        type: 'object',
+                        description: 'radar: the scale every spoke shares',
+                        properties: {
+                            min: { type: 'number', description: 'The value at the middle (default 0)' },
+                            max: { type: 'number', description: 'The value at the rim (default: just above the highest value, rounded)' }
+                        },
+                        additionalProperties: false
                     },
-                    gauge_end_angle: {
-                        type: 'number',
-                        minimum: -360,
-                        maximum: 360,
-                        description: 'radialBar and gauge: arc end angle, degrees clockwise from the top (default 90; 135 on a gauge)'
-                    },
-                    group_rows: {
-                        type: 'boolean',
-                        default: true,
-                        description: 'rangeBar: series with the same name share one row'
-                    },
-                    show_labels: {
-                        type: 'boolean',
-                        default: true,
-                        description: 'rangeBar: show labels on the bars'
-                    },
-                    gauge_min: { type: 'number', description: 'gauge: the lowest value on the dial (default 0)' },
-                    gauge_max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' },
                     sankey: {
                         type: 'object',
                         description: 'sankey: the boxes around the series',
@@ -1861,13 +1888,6 @@ opacityTo: {
                             wireframe: { type: 'boolean', default: true, description: 'Draw the grid lines on the sheet' }
                         },
                         additionalProperties: false
-                    },
-                    gauge_hollow: {
-                        type: 'number',
-                        minimum: 0,
-                        maximum: 95,
-                        description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)',
-                        'x-ui-hints': { label: 'Hollow', selector: { number: { mode: 'slider', min: 0, max: 95, step: 5, unit_of_measurement: '%' } } }
                     },
                     bar: {
                         type: 'object',

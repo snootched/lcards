@@ -146,6 +146,8 @@ sources:
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `radialBar`, `pie`, `donut`, `polarArea`, `radar` or `treemap` for a current-value chart |
 | `style.legend.show` | boolean | on for `pie`, `donut` and `polarArea`; on for `radialBar` with more than one series | Show the legend: see [style.legend](./labels#style-legend) |
+| `style.radar.min` | number | `0` | `radar`: the value at the middle, shared by every spoke |
+| `style.radar.max` | number | just above the highest value | `radar`: the value at the rim |
 
 ## Gauges
 
@@ -163,18 +165,19 @@ sources:
   - entity: sensor.tablet_battery
     name: Tablet
 style:
-  gauge_start_angle: -135
-  gauge_end_angle: 135
-  value_format: percent
+  gauge:
+    start_angle: -135
+    end_angle: 135
+    percent: true
 ```
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.gauge_start_angle` | number | `-90` | Where the arc starts, degrees (-360 to 360; `0` is the top) |
-| `style.gauge_end_angle` | number | `90` | Where the arc ends, degrees |
-| `style.gauge_hollow` | number | `65` | The empty middle, percent of the radius (0 to 95); lower makes thicker rings |
-| `style.gauge_total` | boolean | `false` | With several gauges: show their sum in the centre |
-| `style.value_format` | string | - | `percent` adds a % sign to the values and rounds them |
+| `style.gauge.start_angle` | number | `-90` | Where the arc starts, degrees (-360 to 360; `0` is the top) |
+| `style.gauge.end_angle` | number | `90` | Where the arc ends, degrees (`0` to `360` draws a full ring) |
+| `style.gauge.hollow` | number | `65` | The empty middle, percent of the radius (0 to 95); lower makes thicker rings |
+| `style.gauge.total` | boolean | `false` | With several gauges: show their sum in the centre |
+| `style.gauge.percent` | boolean | `false` | Show each value as a percent: adds a % sign and rounds them |
 
 ## Timelines
 
@@ -201,11 +204,11 @@ sources:
 ```
 
 ::: details More about timelines
-- **The bar's label** is the state as Home Assistant writes it (translated); labels too long for their bar are hidden. `style.show_labels: false` hides them all.
+- **The bar's label** is the state as Home Assistant writes it (translated); labels too long for their bar are hidden. `style.timeline.show_labels: false` hides them all.
 - **The tooltip** shows the row, the state, when it started and ended, and how long it lasted.
 - **The last bar** runs to now and grows as time passes.
 - **Active and inactive** follow Home Assistant's split, which differs from domain to domain: a lock is active when unlocked, a cover when not closed, a climate entity in every mode but `off`. `unavailable` covers `unknown` too.
-- **Series with the same name** share a row (`style.group_rows`): give two series the same `name` to put them on one row.
+- **Series with the same name** share a row (`style.timeline.group_rows`): give two series the same `name` to put them on one row.
 :::
 
 | Key | Type | Default | Description |
@@ -213,8 +216,8 @@ sources:
 | `color` | colour / map | the theme's state colours | On each series: one colour for every bar, or a colour per state (`heat: var(--lcars-orange)`, `active`, `inactive`, `unavailable`, `default`) |
 | `states` | list | every state | On each series: the states to draw, exact states and the words `active`, `inactive` and `unavailable` |
 | `min_duration` | string | - | On each series: a state shorter than this joins the one before it (`30s`, `10min`) |
-| `style.group_rows` | boolean | `true` | Series with the same name share one row |
-| `style.show_labels` | boolean | `true` | Show the state on the bars |
+| `style.timeline.group_rows` | boolean | `true` | Series with the same name share one row |
+| `style.timeline.show_labels` | boolean | `true` | Show the state on the bars |
 
 ## Range charts
 
@@ -276,7 +279,7 @@ sources:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `group_by.func` | string | `avg` | On each series: `minmax`, `box` or `ohlc` for these charts. See [Grouping](./series#grouping) |
-| `style.color` | colour | `var(--lcars-blue)` | `boxPlot`: colour of the boxes |
+| `style.box_plot.color` | colour | `var(--lcars-blue)` | `boxPlot`: colour of the boxes |
 | `style.colors.candlestick.up` | colour | the theme's success colour | `candlestick`: colour of rising candles |
 | `style.colors.candlestick.down` | colour | the theme's error colour | `candlestick`: colour of falling candles |
 
@@ -380,10 +383,10 @@ sources:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.gauge_min` | number | `0` | The lowest value on the dial |
-| `style.gauge_max` | number | `100` | The highest value on the dial |
-| `style.gauge_start_angle` | number | `-135` | Where the dial starts, degrees clockwise from the top |
-| `style.gauge_end_angle` | number | `135` | Where the dial ends |
+| `style.gauge.min` | number | `0` | The lowest value on the dial |
+| `style.gauge.max` | number | `100` | The highest value on the dial |
+| `style.gauge.start_angle` | number | `-135` | Where the dial starts, degrees clockwise from the top |
+| `style.gauge.end_angle` | number | `135` | Where the dial ends |
 
 ## Bar race
 

@@ -1,7 +1,7 @@
 /**
  * Gauges (radialBar): each source's latest value (0 to 100) as a ring, one
- * inside the other, on a track. The arc runs from style.gauge_start_angle to
- * style.gauge_end_angle (degrees clockwise from the top, -90 to 90 by default:
+ * inside the other, on a track. The arc runs from style.gauge.start_angle to
+ * style.gauge.end_angle (degrees clockwise from the top, -90 to 90 by default:
  * a half gauge) and is fitted to the card. Pure.
  *
  * @module charts/echarts/families/gauge
@@ -44,7 +44,7 @@ export function buildGauge(ctx) {
   const colors = palette(ctx, series.length);
   const anim = animationOption(ctx);
   const values = latestValues(points, series.length);
-  const percent = style.value_format === 'percent';
+  const percent = style.gauge?.percent === true;
   const format = (/** @type {number} */ v, /** @type {number} */ index) => (percent
     ? `${Math.round(v)}%`
     : formatValue(hass, v, { decimals: series[index]?.float_precision ?? style.yaxis?.decimals ?? 1, unit: series[index]?.unit }));
@@ -58,8 +58,8 @@ export function buildGauge(ctx) {
     }
   };
   const box = plotBox(ctx, legend);
-  const start = Number(style.gauge_start_angle ?? -90);
-  const end = Number(style.gauge_end_angle ?? 90);
+  const start = Number(style.gauge?.start_angle ?? -90);
+  const end = Number(style.gauge?.end_angle ?? 90);
   const extent = arcExtent(start, end);
   // the value text sits at the centre: keep a little room under a half gauge
   const below = Math.max(extent.maxY, 0.25);
@@ -69,7 +69,7 @@ export function buildGauge(ctx) {
   ));
   const cx = box.x + box.width / 2 - ((extent.maxX + extent.minX) / 2) * radius;
   const cy = box.y + 8 + (-extent.minY) * radius + ((box.height - 16) - (below - extent.minY) * radius) / 2;
-  const hollow = Math.min(95, Math.max(0, Number(style.gauge_hollow ?? 65))) / 100;
+  const hollow = Math.min(95, Math.max(0, Number(style.gauge?.hollow ?? 65))) / 100;
   const band = radius * (1 - hollow);
   const ring = band / Math.max(1, series.length);
   const track = ColorUtils.alpha(color('theme:colors.chart.grid', 'var(--lcars-gray, #999999)'), 0.3);
@@ -131,7 +131,7 @@ export function buildGauge(ctx) {
       tooltip: { show: false },
       data: series.map((s, i) => ({ name: s.name, value: 1, itemStyle: { color: seriesColor(ctx, colors, i) } }))
     }],
-    ...(!single && style.gauge_total === true && {
+    ...(!single && style.gauge?.total === true && {
       graphic: [{
         type: 'text',
         x: cx,

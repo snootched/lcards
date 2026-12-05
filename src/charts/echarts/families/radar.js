@@ -58,7 +58,9 @@ export function buildRadar(ctx) {
   const box = plotBox(ctx, legend);
   const showLabels = style.xaxis?.labels?.show ?? true;
   const fit = fitRadar(box, names, text.fontSize, showLabels);
-  const max = niceMax(values);
+  // style.radar.min and max: the scale every spoke shares (0 to just above the highest value by default)
+  const min = Number.isFinite(Number(style.radar?.min)) ? Number(style.radar.min) : 0;
+  const max = Number.isFinite(Number(style.radar?.max)) ? Number(style.radar.max) : Math.max(niceMax(values), min + 1);
   const c = colors[0];
   const fill = fillStyle(ctx, asArray(style.colors?.fill)?.map((v) => color(v, v))[0] ?? c, Number(style.fill?.opacity ?? 0.35));
   const stroke = asArray(style.colors?.stroke)?.map((v) => color(v, v))[0] ?? c;
@@ -78,7 +80,7 @@ export function buildRadar(ctx) {
     radar: {
       center: [box.x + box.width / 2, box.y + box.height / 2 + (fit?.offsetY ?? 0)],
       radius: fit?.radius ?? '65%',
-      indicator: names.map((name) => ({ name, max })),
+      indicator: names.map((name) => ({ name, min, max })),
       axisName: { show: showLabels, color: color(style.colors?.axis?.x, text.axisColor), fontFamily: text.fontFamily, fontSize: text.fontSize },
       splitLine: { lineStyle: { color: text.gridColor, type: lineType(style.grid?.stroke_dash_array ?? 0), opacity: 0.6 } },
       splitArea: { show: false },

@@ -97,6 +97,8 @@ export function buildHeatmap(ctx) {
       id: `s${index}`,
       name: s.name,
       type: 'custom',
+      // the legend's swatch and the tooltip's marker take the row's own colour
+      itemStyle: { color: seriesColor(ctx, colors, index) },
       renderItem: (/** @type {any} */ params, /** @type {any} */ api) => renderCell({ ...params, context: { items } }, api),
       encode: { x: [1, 2], y: 0 },
       clip: true,

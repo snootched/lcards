@@ -36,7 +36,7 @@
           - { entity: input_number.lcards_test_power, name: Power }
           - { entity: input_number.lcards_test_shields, name: Shields }
           - { entity: input_number.lcards_test_humidity, name: Humidity }
-        style: { value_format: percent, gauge_start_angle: -135, gauge_end_angle: 135, legend: { position: right } }
+        style: { gauge: { percent: true, start_angle: -135, end_angle: 135 }, legend: { position: right } }
       - type: custom:lcards-chart
         view_layout: { grid-area: tree }
         chart_type: treemap

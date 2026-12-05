@@ -65,11 +65,11 @@ export function buildTimeline(ctx) {
   const anim = animationOption(ctx);
   const rows = buildTimelineSeries({ series, points, ctx: ctx.timeline ?? defaultTimelineContext() });
   // group_rows (default): sources with the same name share a row
-  const rowNames = style.group_rows === false
+  const rowNames = style.timeline?.group_rows === false
     ? rows.map((r) => r.name)
     : [...new Set(rows.map((r) => r.name))];
-  const rowOf = (/** @type {string} */ name, /** @type {number} */ index) => (style.group_rows === false ? index : rowNames.indexOf(name));
-  const showLabels = style.show_labels !== false;
+  const rowOf = (/** @type {string} */ name, /** @type {number} */ index) => (style.timeline?.group_rows === false ? index : rowNames.indexOf(name));
+  const showLabels = style.timeline?.show_labels !== false;
   const labelFont = `${Number(style.data_labels?.font_size ?? Math.max(9, text.fontSize - 2))}px ${text.fontFamily}`;
   const opacity = Number(style.fill?.opacity ?? 1);
   const strokeWidth = Number(style.stroke?.width ?? 0);

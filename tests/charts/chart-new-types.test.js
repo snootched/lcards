@@ -98,9 +98,9 @@ test('sankey with statistics: a box is the total over the window', () => {
     assert.equal(o.series[0].links[0].value, 5);
 });
 
-test('gauge: a needle per source between gauge_min and gauge_max; colour by value bands the dial', () => {
+test('gauge: a needle per source between style.gauge.min and max; colour by value bands the dial', () => {
     assert.deepEqual(dialBands({ pieces: [{ gte: 40, lte: 70, color: 'o' }, { gt: 70, color: 'r' }], fallback: 'b' }, 0, 100, 'g'), [[0.4, 'b'], [0.7, 'o'], [1, 'r']]);
-    const o = build('gauge', [{ name: 'Hum', color: { 'above:70': '#ff0000', default: '#0000ff' } }], [at(150)], { style: { gauge_min: 0, gauge_max: 120 } });
+    const o = build('gauge', [{ name: 'Hum', color: { 'above:70': '#ff0000', default: '#0000ff' } }], [at(150)], { style: { gauge: { min: 0, max: 120 } } });
     const [dial] = o.series;
     assert.equal(dial.type, 'gauge');
     assert.equal(dial.max, 120);

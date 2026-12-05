@@ -78,7 +78,9 @@ test('the studio shows what an unset option is on each chart type', async () => 
     assert.equal(optionDefault('style.legend.show', { chart_type: 'pie' }), true);
     assert.equal(optionDefault('style.legend.show', { chart_type: 'radialBar', sources: [{ entity: 'a' }] }), false);
     assert.equal(optionDefault('style.legend.show', { chart_type: 'gauge', sources: two }), true);
-    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: two }), false);
+    // several series name themselves in a legend; one doesn't
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: two }), true);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: [{ entity: 'a' }] }), false);
     assert.equal(optionDefault('style.data_labels.show', { chart_type: 'treemap' }), true);
     assert.equal(optionDefault('style.fill.opacity', { chart_type: 'rangeArea' }), 0.35);
     assert.equal(optionDefault('style.fill.opacity', { chart_type: 'area' }), 0.7);

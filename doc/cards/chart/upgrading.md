@@ -99,8 +99,12 @@ style:
 | `style.fill.gradient.shadeIntensity`, `opacityFrom`, `opacityTo` | `style.fill.gradient.shade_intensity`, `opacity_from`, `opacity_to` |
 | `style.chart_options.plotOptions.bar.borderRadius` | `style.bar.border_radius` |
 | `style.chart_options.yaxis.labels.minWidth` | `style.yaxis.labels.width` |
-| `style.chart_options.plotOptions.radialBar.startAngle`, `endAngle` | `style.gauge_start_angle`, `style.gauge_end_angle` |
-| `style.chart_options.plotOptions.radialBar.hollow.size` | `style.gauge_hollow` |
+| `style.gauge_start_angle`, `gauge_end_angle`, `gauge_total` | `style.gauge.start_angle`, `end_angle`, `total` |
+| `style.value_format: percent` | `style.gauge.percent: true` |
+| `style.group_rows`, `show_labels` | `style.timeline.group_rows`, `show_labels` |
+| `style.color` (box plot) | `style.box_plot.color` |
+| `style.chart_options.plotOptions.radialBar.startAngle`, `endAngle` | `style.gauge.start_angle`, `style.gauge.end_angle` |
+| `style.chart_options.plotOptions.radialBar.hollow.size` | `style.gauge.hollow` |
 | `style.chart_options.plotOptions.candlestick.colors.upward`, `downward` | `style.colors.candlestick.up`, `down` |
 | `style.chart_options.fill.image.src` | `style.fill.image` |
 | `style.chart_options.chart.stacked: true` | [`stack: total`](./series#stacking) on every source |

@@ -137,6 +137,16 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         grid-template-columns: 1fr 1fr;
         gap: var(--ha-space-2);
       }
+      .band-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: var(--ha-space-2);
+        align-items: center;
+        margin: var(--ha-space-2) 0;
+      }
+      .band-colour {
+        grid-column: 1 / -1;
+      }
       .field-label {
         display: block;
         font-size: var(--ha-font-size-m);
@@ -169,6 +179,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this._expanded = 0;
     /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
     this._sankeyRoles = new Map();
+    /** @type {Map<number, Array<any>>} colour-by-value rows being edited (unfinished rows aren't in the config yet) */
+    this._bandDrafts = new Map();
+    /** @type {Map<number, string>} the Other values colour, kept while the bands are being filled in */
+    this._bandOther = new Map();
   }
 
   /** Current series list (canonical; legacy configs are migrated for editing). */
@@ -302,7 +316,13 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
-  _number(label, value, onChange, { min = 0, max = 20, step = 1 } = {}) {
+  /**
+   * @param {string} label
+   * @param {any} value
+   * @param {(v: number|undefined) => void} onChange
+   * @param {{min?: number, max?: number, step?: number|string}} [limits] - step 'any' for any number
+   */
+  _number(label, value, onChange, { min = 0, max = 20, step = /** @type {number|string} */ (1) } = {}) {
     return html`
       <ha-selector .required=${false}
         .hass=${this.hass}
@@ -442,6 +462,111 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   /**
+   * A series' colour: one colour, or (where the chart can) a colour by value as
+   * bands (below 20 red, between 20 and 80 orange, the rest blue).
+   * @param {Record<string, any>} series
+   * @param {number} index
+   * @param {boolean} bands - whether this series can colour by value
+   */
+  _renderColour(series, index, bands) {
+    const map = series.color && typeof series.color === 'object' ? series.color : null;
+    const byValue = bands && (!!map || this._bandDrafts.has(index));
+    const picker = (label, value, onChange) => html`
+      <label class="field-label">${label}</label>
+      <lcards-color-picker .hass=${this.hass} .value=${value ?? ''} .showPreview=${true}
+        @value-changed=${(e) => onChange(e.detail.value || undefined)}>
+      </lcards-color-picker>`;
+    if (!bands) {
+      if (map) return html`<div class="full"><lcards-message type="info">This series has colours by value, which this chart type doesn't use: picking a colour here replaces them.</lcards-message>${picker('Colour', '', (v) => this._patch(index, { color: v }))}</div>`;
+      return html`<div class="full">${picker('Colour', series.color, (v) => this._patch(index, { color: v }))}</div>`;
+    }
+    const rows = this._bandRows(index, map);
+    const commit = (next) => {
+      this._bandDrafts.set(index, next);
+      // an unfinished row changes the draft only, not the config: redraw for it
+      this.requestUpdate();
+      const out = {};
+      for (const r of next) {
+        const a = Number(r.a);
+        const b = Number(r.b);
+        if (!r.color || !Number.isFinite(a) || r.a === '' || r.a === undefined) continue;
+        if (r.op === 'between') { if (Number.isFinite(b) && r.b !== '' && r.b !== undefined) out[`between:${a}:${b}`] = r.color; }
+        else out[`${r.op}:${a}`] = r.color;
+      }
+      const other = map?.default ?? this._bandOther.get(index);
+      if (other) out.default = other;
+      this._patch(index, { color: Object.keys(out).length ? out : undefined });
+    };
+    return html`
+      <div class="full">
+        ${this._select('Colour', byValue ? 'value' : 'one', [
+          { value: 'one', label: 'One colour' },
+          { value: 'value', label: 'By value (bands)' }
+        ], (v) => {
+          if (v === 'value' && !byValue) {
+            this._bandDrafts.set(index, [{ op: 'below', a: '', color: '' }]);
+            this._patch(index, { color: undefined });
+          } else if (v === 'one' && byValue) {
+            this._bandDrafts.delete(index);
+            this._patch(index, { color: undefined });
+          }
+        })}
+        ${byValue ? html`
+          <p class="hint">${this.config?.chart_type === 'gauge' ? 'Each band colours its part of the dial.' : 'The line takes the colour of the band its value is in.'}</p>
+          ${rows.map((r, i) => html`
+            <div class="band-row">
+              ${this._select('When', r.op, [
+                { value: 'below', label: 'Below' },
+                { value: 'above', label: 'Above' },
+                { value: 'between', label: 'Between' }
+              ], (v) => commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))))}
+              ${this._number(r.op === 'between' ? 'From' : 'Value', r.a === '' ? undefined : r.a, (v) => commit(rows.map((x, j) => (j === i ? { ...x, a: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' })}
+              ${r.op === 'between' ? this._number('To', r.b === '' ? undefined : r.b, (v) => commit(rows.map((x, j) => (j === i ? { ...x, b: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' }) : html`<span></span>`}
+              <ha-icon-button .label=${'Remove band'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
+                <ha-icon icon="mdi:delete"></ha-icon>
+              </ha-icon-button>
+              <div class="band-colour">${picker('Band colour', r.color, (v) => commit(rows.map((x, j) => (j === i ? { ...x, color: v ?? '' } : x))))}</div>
+            </div>
+          `)}
+          <ha-button appearance="plain" @click=${() => commit([...rows, { op: 'above', a: '', color: '' }])}>
+            <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+            Add band
+          </ha-button>
+          ${picker('Other values', map?.default, (v) => {
+            this._bandOther.set(index, v);
+            const next = { ...(map ?? {}) };
+            if (v) next.default = v; else delete next.default;
+            this._patch(index, { color: Object.keys(next).length ? next : undefined });
+          })}
+        ` : picker('Colour', typeof series.color === 'string' ? series.color : '', (v) => this._patch(index, { color: v }))}
+      </div>
+    `;
+  }
+
+  /**
+   * The band rows of a series' colour by value: the draft being edited, else
+   * read from its colour map.
+   * @param {number} index
+   * @param {Record<string, string>|null} map
+   * @returns {Array<{op: string, a: any, b?: any, color: string}>}
+   */
+  _bandRows(index, map) {
+    const fromMap = Object.entries(map ?? {}).filter(([k]) => k !== 'default').map(([key, color]) => {
+      const [word, a, b] = key.split(':');
+      const op = word === 'at_least' ? 'above' : word === 'at_most' ? 'below' : word.startsWith('between') ? 'between' : word;
+      return { op, a: Number(a), b: b !== undefined ? Number(b) : '', color: String(color) };
+    });
+    const draft = this._bandDrafts.get(index);
+    // a draft that still says the same as the config (plus unfinished rows) is kept; else the config wins
+    if (draft) {
+      const done = draft.filter((r) => r.color && r.a !== '' && (r.op !== 'between' || r.b !== ''));
+      if (JSON.stringify(done.map((r) => [r.op, Number(r.a), r.op === 'between' ? Number(r.b) : '', r.color]))
+        === JSON.stringify(fromMap.map((r) => [r.op, r.a, r.op === 'between' ? r.b : '', r.color]))) return draft;
+    }
+    return fromMap.length ? fromMap : [{ op: 'below', a: '', color: '' }];
+  }
+
+  /**
    * The source kinds offered on a chart type.
    * @param {string} chartType
    */
@@ -565,6 +690,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const draws = MIXED_TYPES.has(chartType) ? (series.type ?? chartType) : chartType;
     const lines = !MIXED_TYPES.has(chartType) || draws === 'line' || draws === 'area';
     const fills = !MIXED_TYPES.has(chartType) || ['area', 'column', 'bar'].includes(draws);
+    // colour by value: a line or area (the line takes the band's colour), or a needle gauge's dial (first series)
+    const bands = (MIXED_TYPES.has(chartType) && (draws === 'line' || draws === 'area')) || (chartType === 'gauge' && index === 0);
     const funcs = GROUP_FUNCS.filter(f => !TYPE_FUNCS[f.value] || TYPE_FUNCS[f.value] === chartType || f.value === series.group_by?.func);
     const yaxisIds = (this.config?.yaxis ?? []).map(a => a.id).filter(Boolean);
     const groupBy = series.group_by ?? {};
@@ -650,17 +777,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             ${yaxisIds.length && on('yaxis_id') ? this._select('Y axis', series.yaxis_id ?? '',
               [{ value: '', label: '(First axis)' }, ...yaxisIds.map(id => ({ value: id, label: id }))],
               (v) => this._patch(index, { yaxis_id: v || undefined })) : nothing}
-            ${series.target || !on('color') ? nothing : series.color && typeof series.color === 'object' ? html`<div class="full">
-              <lcards-message type="info">This series has colours by value: edit them in YAML.</lcards-message>
-            </div>` : html`<div class="full">
-              <label class="field-label">Colour</label>
-              <lcards-color-picker
-                .hass=${this.hass}
-                .value=${series.color ?? ''}
-                .showPreview=${true}
-                @value-changed=${(e) => this._patch(index, { color: e.detail.value || undefined })}>
-              </lcards-color-picker>
-            </div>`}
+            ${series.target || !on('color') ? nothing : this._renderColour(series, index, bands)}
           </div>
         </lcards-form-section>`}
 

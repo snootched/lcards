@@ -337,3 +337,38 @@ test('sankey: a box without a series gets its own Part of in Flows', async ({ pa
     expect(r.boxes).toEqual([{ name: 'Living room', part_of: 'House' }]);
     expect(r.lines).toEqual(['House → Living room', 'Living room → Outlet 1', 'Living room → Overhead']);
 });
+
+// The walkthrough's gauge blocker: "red below 20 and blue above 80" had no form control
+test('colour by value: bands set in the series editor make a colour map (needle gauge)', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'gauge', sources: [{ entity: 'sensor.demo_humidity' }] }, 'data');
+    const color = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const sel = (label, nth = 0) => [...list.shadowRoot.querySelectorAll('ha-selector')].filter((s) => s.label === label)[nth];
+        const fire = async (el, value) => {
+            el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+            await studio.updateComplete;
+            await list.updateComplete;
+        };
+        const pick = async (label, nth, value) => {
+            const p = [...list.shadowRoot.querySelectorAll('label.field-label')].filter((l) => l.textContent === label)[nth].nextElementSibling;
+            p.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+            await studio.updateComplete;
+            await list.updateComplete;
+        };
+        await fire(sel('Colour'), 'value');
+        // first band: below 20, red
+        await fire(sel('Value'), 20);
+        await pick('Band colour', 0, 'var(--lcars-red)');
+        // second band: above 80, blue
+        [...list.shadowRoot.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add band')).click();
+        await list.updateComplete;
+        await fire(sel('When', 1), 'above');
+        await fire(sel('Value', 1), 80);
+        await pick('Band colour', 1, 'var(--lcars-blue)');
+        await pick('Other values', 0, 'var(--lcars-orange)');
+        return studio._workingConfig.sources[0].color;
+    });
+    expect(color).toEqual({ 'below:20': 'var(--lcars-red)', 'above:80': 'var(--lcars-blue)', default: 'var(--lcars-orange)' });
+});

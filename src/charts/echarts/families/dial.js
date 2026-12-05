@@ -2,8 +2,8 @@
  * Needle gauge (chart_type: gauge): a dial with ticks and a needle per source,
  * the value large in the middle. The dial's track is banded in the colours of a
  * source's colour by value (`above:N`, `between:N:M`, ...), else one colour.
- * Range from style.gauge_min to style.gauge_max (0 to 100), arc from
- * style.gauge_start_angle to style.gauge_end_angle (-135 to 135). Pure.
+ * Range from style.gauge.min to style.gauge.max (0 to 100), arc from
+ * style.gauge.start_angle to style.gauge.end_angle (-135 to 135). Pure.
  *
  * @module charts/echarts/families/dial
  */
@@ -53,10 +53,10 @@ export function buildDial(ctx) {
   const anim = animationOption(ctx);
   const colors = palette(ctx, series.length);
   const values = seriesAmounts(ctx);
-  const min = Number(style.gauge_min ?? 0);
-  const max = Number(style.gauge_max ?? 100);
-  const start = Number(style.gauge_start_angle ?? -135);
-  const end = Number(style.gauge_end_angle ?? 135);
+  const min = Number(style.gauge?.min ?? 0);
+  const max = Number(style.gauge?.max ?? 100);
+  const start = Number(style.gauge?.start_angle ?? -135);
+  const end = Number(style.gauge?.end_angle ?? 135);
   const single = series.length === 1;
   const legend = { ...legendOption(ctx, series.map((s) => s.name), !single), selectedMode: false };
   const box = plotBox(ctx, legend);

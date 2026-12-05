@@ -907,6 +907,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 </lcards-chart-series-list-editor>
 
                 ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
+                ${this._renderMixedUnits()}
 
                 <div class="data-actions">
                     <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
@@ -1322,6 +1323,53 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ` : ''}
             </lcards-form-section>
         `;
+    }
+
+    /**
+     * Radial bar: the ring's shape as a choice (half, three quarters, full), which
+     * sets the start and end angles; Custom for anything else.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderRingShape() {
+        const SHAPES = [
+            { value: 'half', label: 'Half ring', start: -90, end: 90 },
+            { value: 'three_quarters', label: 'Three quarters', start: -135, end: 135 },
+            { value: 'full', label: 'Full ring', start: 0, end: 360 }
+        ];
+        const style = this._workingConfig.style ?? {};
+        const start = style.gauge?.start_angle ?? -90;
+        const end = style.gauge?.end_angle ?? 90;
+        const shape = SHAPES.find((x) => x.start === start && x.end === end)?.value ?? 'custom';
+        return html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shape'}
+                .value=${shape}
+                .selector=${{ select: { mode: 'dropdown', options: [...SHAPES.map((x) => ({ value: x.value, label: x.label })), { value: 'custom', label: 'Custom (the angles below)' }] } }}
+                @value-changed=${(e) => {
+                    const pick = SHAPES.find((x) => x.value === e.detail.value);
+                    if (!pick) return;
+                    this._updateConfig('style.gauge.start_angle', pick.start === -90 ? undefined : pick.start);
+                    this._updateConfig('style.gauge.end_angle', pick.end === 90 ? undefined : pick.end);
+                }}>
+            </ha-selector>
+        `;
+    }
+
+    /**
+     * Charts that size series against each other (slices, spokes, bars, boxes):
+     * a warning when the series are in different units.
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderMixedUnits() {
+        const compared = ['pie', 'donut', 'polarArea', 'radar', 'treemap', 'barRace', 'sunburst', 'sankey'];
+        if (!compared.includes(this._workingConfig.chart_type)) return '';
+        const states = this.hass?.states ?? {};
+        const units = [...new Set((this._workingConfig.sources ?? [])
+            .map((s) => s?.unit ?? states[s?.entity]?.attributes?.unit_of_measurement)
+            .filter(Boolean))];
+        if (units.length < 2) return '';
+        return html`<lcards-message type="warning">These series are in different units (${units.join(', ')}): the chart sizes them by their numbers only. Set the same Unit on each, or chart like with like.</lcards-message>`;
     }
 
     /**
@@ -1813,8 +1861,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="How the timeline's bars are laid out"
                     icon="mdi:chart-timeline"
                     ?expanded=${true}>
-                    ${this._field('style.group_rows', { label: 'One row per name', helper: 'Series with the same name share a row' })}
-                    ${this._field('style.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
+                    ${this._field('style.timeline.group_rows', { label: 'One row per name', helper: 'Series with the same name share a row' })}
+                    ${this._field('style.timeline.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
                     ${this._field('style.data_labels.font_size', { label: 'Label size' })}
                 </lcards-form-section>
             ` : ''}
@@ -1825,11 +1873,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The arc, the rings and the value in the middle"
                     icon="mdi:gauge"
                     ?expanded=${true}>
-                    ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
-                    ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
-                    ${this._field('style.gauge_hollow', { label: 'Hollow', helper: 'The empty middle, in percent of the radius (default 65)' })}
-                    ${this._field('style.gauge_total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
-                    ${this._field('style.value_format', { label: 'Values as percent', helper: 'Write each gauge\'s value as a percent of its range' })}
+                    ${this._renderRingShape()}
+                    ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
+                    ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
+                    ${this._field('style.gauge.hollow', { label: 'Hollow', helper: 'The empty middle, in percent of the radius (default 65)' })}
+                    ${this._field('style.gauge.total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
+                    ${this._field('style.gauge.percent', { label: 'Values as percent', helper: 'Write each gauge\'s value as a percent of its range' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1839,10 +1888,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The arc and the range of the needle gauge"
                     icon="mdi:gauge"
                     ?expanded=${true}>
-                    ${this._field('style.gauge_min', { label: 'Lowest value', helper: 'Default 0' })}
-                    ${this._field('style.gauge_max', { label: 'Highest value', helper: 'Default 100' })}
-                    ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
-                    ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
+                    ${this._field('style.gauge.min', { label: 'Lowest value', helper: 'Default 0' })}
+                    ${this._field('style.gauge.max', { label: 'Highest value', helper: 'Default 100' })}
+                    ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
+                    ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1868,13 +1917,24 @@ export class LCARdSChartStudioDialog extends LitElement {
 
             ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeySettings() : ''}
 
+            ${this._workingConfig.chart_type === 'radar' ? html`
+                <lcards-form-section
+                    header="Scale"
+                    description="The values at the middle and at the rim, shared by every spoke"
+                    icon="mdi:radar"
+                    ?expanded=${true}>
+                    ${this._field('style.radar.min', { label: 'Middle', helper: 'Default 0' })}
+                    ${this._field('style.radar.max', { label: 'Rim', helper: 'Default: just above the highest value' })}
+                </lcards-form-section>
+            ` : ''}
+
             ${this._workingConfig.chart_type === 'boxPlot' ? html`
                 <lcards-form-section
                     header="Boxes"
                     description="The colour of the boxes"
                     icon="mdi:chart-box-outline"
                     ?expanded=${true}>
-                    ${this._renderSingleColorPicker('style.color', 'Box colour', 'Default: LCARS blue')}
+                    ${this._renderSingleColorPicker('style.box_plot.color', 'Box colour', 'Default: LCARS blue')}
                 </lcards-form-section>
             ` : ''}
 
@@ -2163,10 +2223,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:label-multiple"
                 ?expanded=${true}>
 
-                ${this._field('style.legend.show', {
-                    label: 'Show Legend',
-                    helper: `The series' names and colours (${optionDefault('style.legend.show', this._workingConfig) ? 'on' : 'off'} by default here)`
-                })}
+                ${this._field('style.legend.show', this._workingConfig.chart_type === 'calendar'
+                    ? { label: 'Show the colour scale', helper: 'The scale under the days, from the lowest value to the highest' }
+                    : {
+                        label: 'Show Legend',
+                        helper: `The series' names and colours (${optionDefault('style.legend.show', this._workingConfig) ? 'on' : 'off'} by default here)`
+                    })}
 
                 ${this._legendShown() ? html`
                     ${this._field('style.legend.position', {
