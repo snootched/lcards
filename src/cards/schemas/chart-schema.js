@@ -62,7 +62,8 @@ export function getChartSchema(options = {}) {
         'rangeBar',
         'rangeArea',
         'candlestick',
-        'boxPlot'
+        'boxPlot',
+        'calendar'
     ];
 
     const SPAN_UNITS = ['minute', 'hour', 'day', 'week', 'month', 'year'];
@@ -85,9 +86,16 @@ export function getChartSchema(options = {}) {
         },
         stroke_width: { type: 'number', minimum: 0, maximum: 20, description: 'Line width for this series' },
         stroke_dash: { type: 'number', minimum: 0, maximum: 20, description: 'Dash length for this series (0 = solid)' },
-        color: { ...simpleColorSchema, description: 'Series colour (overrides style.colors.series)' },
+        color: { ...stateColorSchema, description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest' },
         opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area/bar series' },
         yaxis_id: { type: 'string', description: 'Id of the yaxis[] entry this series uses' },
+        stack: { type: 'string', description: 'Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up' },
+        marks: {
+            type: 'array',
+            items: { type: 'string', enum: ['min', 'max', 'average', 'last'] },
+            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value'
+        },
+        echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
         group_by: {
             type: 'object',
             description: 'Bucket points into fixed time intervals. minmax, box and ohlc produce the data rangeArea, boxPlot and candlestick charts need.',
@@ -153,7 +161,7 @@ export function getChartSchema(options = {}) {
                     ...seriesDisplayProperties,
                     color: {
                         ...stateColorSchema,
-                        description: 'Series colour (overrides style.colors.series). On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
+                        description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest. On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
                     },
                     states: {
                         type: 'array',
@@ -409,7 +417,8 @@ export function getChartSchema(options = {}) {
                         opposite: { type: 'boolean', default: false, description: 'Draw the axis on the right' },
                         min: { type: 'number', description: 'Fixed minimum (omit for automatic)' },
                         max: { type: 'number', description: 'Fixed maximum (omit for automatic)' },
-                        decimals: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places for axis labels' }
+                        decimals: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places for axis labels' },
+                        logarithmic: { type: 'boolean', default: false, description: 'A logarithmic scale (powers of ten), for values spanning several orders of magnitude; values must be above 0' }
                     },
                     required: ['id'],
                     additionalProperties: false
@@ -1426,6 +1435,12 @@ opacityTo: {
                                         boolean: {}
                                     }
                                 }
+                            },
+                            zoom_slider: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'A slider under a time chart showing the whole window, to zoom and pan by dragging its handles',
+                                'x-ui-hints': { label: 'Zoom slider', selector: { boolean: {} } }
                             },
                             tooltip: {
                                 type: 'object',

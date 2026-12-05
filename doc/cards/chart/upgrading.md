@@ -103,6 +103,7 @@ style:
 | `style.chart_options.plotOptions.radialBar.hollow.size` | `style.gauge_hollow` |
 | `style.chart_options.plotOptions.candlestick.colors.upward`, `downward` | `style.colors.candlestick.up`, `down` |
 | `style.chart_options.fill.image.src` | `style.fill.image` |
+| `style.chart_options.chart.stacked: true` | [`stack: total`](./series#stacking) on every source |
 | anything else in `style.chart_options` | removed; see [`style.echarts_options`](./styling#raw-echarts-options) |
 
 ## Coming from apexcharts-card

@@ -23,7 +23,8 @@ export const VALID_CHART_TYPES = Object.freeze([
   'rangeArea',
   'scatter',
   'candlestick',
-  'boxPlot'
+  'boxPlot',
+  'calendar'      // a day grid coloured by value
 ]);
 
 /**

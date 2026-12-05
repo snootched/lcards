@@ -973,6 +973,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 desc: 'Statistical distribution', docs: 'chartRangeCharts',
                 needs: 'grouping',
                 infoText: 'Distribution per time bucket (min, quartiles, median, max). Set each series to Grouping: Box plot values with a bucket length (e.g. 1d).'
+            },
+            {
+                value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
+                desc: 'Days shaded by value', docs: 'chartCalendar',
+                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. Use one series with one value per day: daily statistics, or grouping by 1 day. A graph_span of 90d shows about three months.'
             }
         ];
 
@@ -1974,6 +1979,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Show Toolbar',
                     helper: 'Zoom, back, reset zoom and save as image'
                 })}
+
+                ${FormField.renderField(this, 'style.display.zoom_slider')}
 
                 ${FormField.renderField(this, 'style.renderer')}
             </lcards-form-section>

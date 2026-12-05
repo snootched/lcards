@@ -30,13 +30,14 @@ const CASES = [
     ['rangeBar', [{ entity: 'climate.demo_hall', name: 'Hall' }], 'custom'],
     ['rangeArea', grouped('minmax'), 'line'],
     ['candlestick', grouped('ohlc'), 'candlestick'],
-    ['boxPlot', grouped('box'), 'boxplot']
+    ['boxPlot', grouped('box'), 'boxplot'],
+    ['calendar', [{ entity: 'sensor.demo_power', name: 'Power', statistics: { type: 'mean', period: 'day' } }], 'heatmap']
 ];
 
 for (const [type, sources, drawn] of CASES) {
     test(`${type}: draws`, async ({ page }) => {
         const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
-        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', graph_span: '12h', ...c }), { chart_type: type, sources });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', graph_span: c.chart_type === 'calendar' ? '90d' : '12h', ...c }), { chart_type: type, sources });
         await chartReady(card);
         const option = await chartOption(card);
         expect(option.series[0].type).toBe(drawn);
@@ -156,4 +157,23 @@ test('treemap: two sources with the same name each show their own value', async 
     const values = labels.filter(t => t.startsWith('Room')).map(t => t.split('\n')[1]);
     expect(values).toHaveLength(2);
     expect(values[0]).not.toBe(values[1]);
+});
+
+test('colours by value and the zoom slider draw (2026.12.1)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-chart',
+        graph_span: '12h',
+        sources: [{ entity: 'sensor.demo_temperature', name: 'Temp', marks: ['min', 'max'], color: { 'above:21': '#ff3333', 'between:20:21': '#ff9900', default: '#5599ff' } }],
+        style: { display: { zoom_slider: true } }
+    }));
+    await chartReady(card);
+    const option = await chartOption(card);
+    expect(option.visualMap[0].pieces.length).toBe(2);
+    expect(option.dataZoom.map((/** @type {any} */ z) => z.type)).toEqual(['inside', 'slider']);
+    // the line is drawn in more than one colour
+    const strokes = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true)
+        .filter((/** @type {any} */ e) => e.type === 'ec-polyline').map((/** @type {any} */ e) => typeof e.style.stroke === 'object' ? 'gradient' : e.style.stroke));
+    expect(strokes).toContain('gradient');
+    await expectNoErrors(page);
 });

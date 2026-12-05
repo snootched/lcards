@@ -193,6 +193,7 @@ style:
 
 - **Zoom:** drag across a time chart with a mouse or pen to zoom into that stretch; pinch on a touch screen, or hold Ctrl and use the mouse wheel. A plain wheel or a swipe still scrolls the dashboard.
 - **Reset:** a zoomed chart keeps its zoom while new data arrives. With the toolbar off, a **Reset zoom** button appears in the chart's corner; with it on, use the toolbar's reset button.
+- **Zoom slider:** `zoom_slider: true` adds a strip under a time chart with the whole window drawn small; drag its handles to zoom and its middle to pan.
 
 ```yaml live
 type: custom:lcards-chart
@@ -203,6 +204,7 @@ sources:
 style:
   display:
     toolbar: true
+    zoom_slider: true
     tooltip:
       theme: light
 ```
@@ -216,5 +218,6 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.display.toolbar` | boolean | `false` | Show the toolbar: zoom by selection, back, reset zoom, save as image |
+| `style.display.zoom_slider` | boolean | `false` | A slider under a time chart to zoom and pan |
 | `style.display.tooltip.show` | boolean | `true` | Show the tooltip on hover |
 | `style.display.tooltip.theme` | string | `style.theme.mode` (`dark`) | The tooltip box: `dark` (black, your text colour) or `light` (white, black text) |

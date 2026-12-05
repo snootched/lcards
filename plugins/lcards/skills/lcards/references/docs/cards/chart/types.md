@@ -276,6 +276,30 @@ sources:
 | `style.colors.candlestick.up` | colour | the theme's success colour | `candlestick`: colour of rising candles |
 | `style.colors.candlestick.down` | colour | the theme's error colour | `candlestick`: colour of falling candles |
 
+## Calendar
+
+**A `calendar` chart lays out days like a wall calendar, weeks running across, and shades each day by its value.** Use it for daily totals or averages over weeks or months: energy used, rain, how warm each day was.
+
+- Use one series with one value per day: [long-term statistics](./series#long-term-statistics) with `period: day`, or a series [grouped](./series#grouping) by `1d`. A day with several values shows their average.
+- The window sets which days show: `graph_span: 90d` is about three months. Weeks start on the day your Home Assistant profile sets.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: calendar
+graph_span: 90d
+sources:
+  - entity: sensor.house_energy
+    name: Energy
+    statistics:
+      type: sum
+      period: day
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `calendar` for a calendar of days |
+| `color` | colour | the first series colour | On the series: the colour the busiest days are shaded in |
+
 ## Mixing chart types
 
 **A series' `type` overrides the chart type, so one chart can show columns and lines together.** Give the line its own [Y axis](./series#y-axes) when the two have different units.

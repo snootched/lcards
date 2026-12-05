@@ -216,6 +216,10 @@ style:
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
 | [Line styles](#line-styles) | | | `color`, `curve`, `stroke_width`, `stroke_dash` and `opacity` |
 | [Units and decimals](#units-and-decimals) | | | `unit` and `float_precision` |
+| [Stacking](#stacking) | | | `stack` |
+| [Colours by value](#colours-by-value) | | | `color` with `above:`, `below:` and `between:` |
+| [Marks](#marks) | | | `marks` |
+| `echarts_options` | object | - | Apache ECharts series options for this series alone: see [Raw ECharts options](./styling#raw-echarts-options) |
 
 ### Line styles
 
@@ -283,6 +287,91 @@ yaxis:
 |-----|------|---------|-------------|
 | `unit` | string | the entity's unit | Unit in tooltips and axis labels. Not taken from the entity when the series plots an attribute |
 | `float_precision` | number | up to 2 places | Decimal places in the tooltip (0 to 6). Without it, `style.yaxis.decimals` applies when set |
+
+### Stacking
+
+**`stack` draws series on top of each other, so the top line is their total: power per circuit, energy per room.** Series with the same `stack` name stack together; give two groups two names, and leave a series out of any stack to draw it on its own.
+
+- Stack series that are [grouped](#grouping) over the same buckets, so their points line up.
+- A stacked chart's axis always starts at zero.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: area
+graph_span: 12h
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    stack: house
+    group_by:
+      duration: 30min
+  - entity: sensor.office_power
+    name: Office
+    stack: house
+    group_by:
+      duration: 30min
+  - entity: sensor.garage_power
+    name: Garage
+    stack: house
+    group_by:
+      duration: 30min
+style:
+  legend:
+    show: true
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `stack` | string | - | Stack name: series with the same name are drawn on top of each other (line, area, column and bar) |
+
+### Colours by value
+
+**A series `color` can change with the value: red above a limit, orange near it, blue below.** Each stretch of the line takes the colour of the band it is in; an area's fill is banded the same way, by height, and [marks](#marks) take their value's colour.
+
+- The keys are the ones LCARdS uses for state colours: `above:N`, `at_least:N`, `below:N`, `at_most:N`, `between:N:M`, and `default` for everything else.
+- A `between` band wins over a wider `above` or `below` that also covers it.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 12h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    color:
+      above:15: var(--lcars-red)
+      between:8:15: var(--lcars-orange)
+      default: var(--lcars-blue)
+style:
+  stroke:
+    width: 3
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `color.above:N` | colour | - | Values above N (`at_least:N`: N and above) |
+| `color.below:N` | colour | - | Values below N (`at_most:N`: N and below) |
+| `color.between:N:M` | colour | - | Values from N to M |
+| `color.default` | colour | the next series colour | Values no other key covers |
+
+### Marks
+
+**`marks` points out a series' lowest and highest values, its latest value and its average.** Each mark is a small label in the series colour; the average is a dashed line across the chart.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 24h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    marks:
+      - min
+      - max
+      - average
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `marks` | list | - | Any of `min`, `max`, `average` and `last` (line, area, column, bar and scatter) |
 
 ## Time window
 
@@ -522,4 +611,5 @@ sources:
 | `yaxis[].min` | number | automatic | Fixed lowest value |
 | `yaxis[].max` | number | automatic | Fixed highest value |
 | `yaxis[].decimals` | number | up to 2 places | Decimal places in the labels (0 to 6) |
+| `yaxis[].logarithmic` | boolean | `false` | A logarithmic scale (1, 10, 100, ...), for values that span several orders of magnitude; values must be above 0 |
 | `yaxis_id` | string | the first axis | On a series: the axis it uses |
