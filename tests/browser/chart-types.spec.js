@@ -214,14 +214,18 @@ test('a 3D chart keeps the camera the user turned it to, and a plain wheel scrol
     await expect.poll(camera).toEqual({ alpha: 28, beta: 35, distance: 260 });
     const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    // many small moves a frame (a fast mouse): the scene still turns by the whole drag,
+    // half a turn across the chart's width and a quarter across its height
+    const width = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getWidth());
+    const height = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getHeight());
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    for (let i = 1; i <= 20; i++) await page.mouse.move(cx + i * 10, cy + i * 6);
+    await page.mouse.move(cx + 200, cy + 120, { steps: 100 });
     await page.mouse.up();
     await page.waitForTimeout(1000);
     const turned = await camera();
-    expect(turned.beta).toBeLessThan(33);
-    expect(turned.alpha).toBeGreaterThan(29);
+    expect(turned.beta).toBeCloseTo(35 - (200 / width) * 180, -0.5);
+    expect(turned.alpha).toBeCloseTo(28 + (120 / height) * 90, -0.5);
     // new data redraws the chart: the scene stays where it was turned
     await card.evaluate((el) => /** @type {any} */ (el)._draw());
     await page.waitForTimeout(1200);
