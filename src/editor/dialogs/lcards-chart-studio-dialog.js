@@ -1347,13 +1347,40 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * A target source's entities, as the card expands them (filtered, ordered).
+     * @param {Record<string, any>} item
+     * @returns {string[]}
+     * @private
+     */
+    _targetIds(item) {
+        return orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item);
+    }
+
+    /**
+     * The sankey's series as the card draws them: a target source becomes one series per
+     * entity, each named by it. sourceIndex is the source each came from (dragging one
+     * that came from a target moves the whole source).
+     * @returns {Array<Record<string, any>>}
+     * @private
+     */
+    _sankeySeries() {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const states = this.hass?.states ?? {};
+        const nameOf = (/** @type {any} */ s) => String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? s.datasource ?? '').trim();
+        return sources.flatMap((s, sourceIndex) => {
+            if (!isTargetSource(s)) return [{ ...s, name: nameOf(s), sourceIndex }];
+            const { target: _t, filter: _f, sort: _s, max_items: _m, name: _n, color: _c, ...rest } = s;
+            return this._targetIds(s).map((entity) => ({ ...rest, entity, name: nameOf({ entity }), sourceIndex, fromTarget: true }));
+        });
+    }
+
+    /**
      * Get current series count for validation
      * @returns {number}
      * @private
      */
     _getSeriesCount() {
-        return normalizeChartSources(this._workingConfig,
-            (item) => orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item)).length;
+        return normalizeChartSources(this._workingConfig, (item) => this._targetIds(item)).length;
     }
 
     /**
@@ -1565,50 +1592,69 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
-     * Sankey: the boxes as a board to drag on. Each box holds its parts (drop a
-     * series or box on it: part of) and has a Fed by strip (drop a supply there:
-     * feeds); Top level clears both. The dropdowns in each series do the same.
-     * @param {Array<Record<string, any>>} series - names resolved
+     * Sankey: the boxes as a board to drag on, in the shape the chart draws them
+     * (sankeyFlows' parentOf and feedsInto, so area boxes from Group by and the meters a
+     * target brings in show too). Each box holds its parts (drop a series or box on it:
+     * part of) and has a Fed by strip (drop a supply there: feeds). Top level is the
+     * total: its Fed by feeds everything (feeds: the total's name); dropping on it clears
+     * both. The dropdowns in each series do the same.
+     * @param {Array<Record<string, any>>} series - _sankeySeries()
      * @param {Array<number|null>} now - current values
+     * @param {ReturnType<typeof sankeyFlows>} layout - the chart's boxes for these series
      * @returns {TemplateResult}
      * @private
      */
-    _renderSankeyBoard(series, now) {
+    _renderSankeyBoard(series, now, layout) {
         const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
         const saved = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
+        const totalName = String(this._workingConfig.style?.sankey?.total_name ?? '').trim() || 'Total';
         const states = this.hass?.states ?? {};
-        /** name -> { kind: 'series'|'box', index?, part_of?, feeds? } */
-        const items = new Map();
-        series.forEach((s, index) => { if (s.name) items.set(s.name, { kind: 'series', index, part_of: s.part_of?.trim?.(), feeds: s.feeds?.trim?.() }); });
-        const named = (n) => { if (n && !items.has(n)) items.set(n, { kind: 'box' }); };
-        for (const b of saved) { const n = String(b?.name ?? '').trim(); named(n); if (items.get(n)?.kind === 'box') Object.assign(items.get(n), { part_of: b.part_of, feeds: b.feeds }); }
-        series.forEach((s) => { named(s.part_of?.trim?.()); named(s.feeds?.trim?.()); });
-        saved.forEach((b) => named(b?.part_of));
-        const childrenOf = (n) => [...items.entries()].filter(([, v]) => v.part_of === n && !v.feeds).map(([k]) => k);
-        const suppliesOf = (n) => [...items.entries()].filter(([, v]) => v.feeds === n).map(([k]) => k);
-        const inside = (name, box) => { for (let n = name, i = 0; n && i <= items.size; n = items.get(n)?.part_of, i++) if (n === box) return true; return false; };
-        const tops = [...items.entries()].filter(([, v]) => !v.part_of && !v.feeds).map(([k]) => k);
-        const unit = sources.map((s) => s.unit ?? states[s.entity]?.attributes?.unit_of_measurement).find(Boolean) ?? '';
+        const { boxes, parentOf, feedsInto } = layout;
+        /** @type {Map<string, number>} box name -> its index (untracked boxes share a name: left out) */
+        const index = new Map();
+        boxes.forEach((b, i) => { if (b.kind !== 'untracked') index.set(b.name, i); });
+        const total = boxes.findIndex((b) => b.kind === 'total');
+        const supplies = new Set([...feedsInto.values()].flat());
+        const partsOf = (/** @type {number} */ b) => boxes.map((_, c) => c).filter((c) => parentOf.get(c) === b && boxes[c].kind !== 'untracked' && !supplies.has(c));
+        const fedOf = (/** @type {number} */ b) => feedsInto.get(b) ?? [];
+        const tops = boxes.map((_, b) => b).filter((b) => boxes[b].kind !== 'total' && boxes[b].kind !== 'untracked' && !supplies.has(b)
+            && (!parentOf.has(b) || parentOf.get(b) === total));
+        // a supply that feeds a box with no name of its own yet (Total before there are two boxes)
+        const topFed = total >= 0 ? fedOf(total) : (index.has(totalName) ? fedOf(/** @type {number} */ (index.get(totalName))) : []);
+        const unit = series.map((s) => s.unit ?? states[s.entity]?.attributes?.unit_of_measurement).find(Boolean) ?? '';
+        /** Is `name` this box or inside it? (a box can't go into one of its own parts) */
+        const inside = (/** @type {string} */ name, /** @type {string} */ box) => {
+            const target = index.get(box);
+            for (let b = index.get(name), n = 0; b !== undefined && n <= boxes.length; b = parentOf.get(b), n++) if (b === target) return true;
+            return false;
+        };
+        /** The series behind a box, if one is */
+        const seriesOf = (/** @type {string} */ name) => {
+            const b = index.get(name);
+            const i = b === undefined ? undefined : boxes[b].index;
+            return i === undefined ? null : series[i];
+        };
 
         /** Put `name` in `target` with a role (part_of / feeds), or at the top (target null) */
-        const place = (name, target, role) => {
-            const item = items.get(name);
-            if (!item || name === target) return;
-            // a box can't go inside one of its own parts
+        const place = (/** @type {string} */ name, /** @type {string|null} */ target, /** @type {string|null} */ role) => {
+            if (name === target || name === totalName) return;
             if (target && role === 'part_of' && inside(target, name)) return;
-            if (item.kind === 'series') {
-                const next = sources.map((s, i) => (i === item.index
+            const own = seriesOf(name);
+            if (own) {
+                // a series from a target: the whole source moves (its part_of and feeds are every entity's)
+                const next = sources.map((s, i) => (i === own.sourceIndex
                     ? Object.fromEntries(Object.entries({ ...s, part_of: role === 'part_of' ? target : undefined, feeds: role === 'feeds' ? target : undefined }).filter(([, v]) => v !== undefined && v !== null && v !== ''))
                     : s));
                 this._updateConfig('sources', next);
             } else {
                 const rest = saved.filter((b) => String(b?.name ?? '').trim() !== name);
                 const entry = { name, ...(target && role === 'part_of' && { part_of: target }), ...(target && role === 'feeds' && { feeds: target }) };
-                const next = Object.keys(entry).length > 1 ? [...rest, entry] : rest;
+                const keep = saved.some((b) => String(b?.name ?? '').trim() === name) || Object.keys(entry).length > 1;
+                const next = keep ? [...rest, entry] : rest;
                 this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
             }
         };
-        const drop = (target, role) => ({
+        const drop = (/** @type {string|null} */ target, /** @type {string|null} */ role) => ({
             dragover: (/** @type {DragEvent} */ e) => {
                 if (!this._boardDrag || this._boardDrag === target) return;
                 e.preventDefault();
@@ -1625,10 +1671,15 @@ export class LCARdSChartStudioDialog extends LitElement {
                 if (name) place(name, target, role);
             }
         });
-        const chip = (name) => {
-            const item = items.get(name);
-            const v = item?.kind === 'series' ? now[item.index] : null;
-            return html`<span class="board-chip ${item?.kind === 'box' ? 'named' : ''}" draggable="true" title="Drag into a box, onto Fed by, or to Top level"
+        const chip = (/** @type {number} */ b) => {
+            const name = boxes[b].name;
+            const own = seriesOf(name);
+            const v = own ? now[/** @type {number} */ (boxes[b].index)] : boxes[b].value;
+            const group = own?.fromTarget ? series.filter((s) => s.sourceIndex === own.sourceIndex).length : 0;
+            const title = group > 1
+                ? `One of ${group} entities from the same source: dragging moves all of them`
+                : 'Drag into a box, onto Fed by, or to Top level';
+            return html`<span class="board-chip ${own ? '' : 'named'}" draggable="true" title=${title}
                 @dragstart=${(/** @type {DragEvent} */ e) => {
                     e.stopPropagation();
                     this._boardDrag = name;
@@ -1637,37 +1688,51 @@ export class LCARdSChartStudioDialog extends LitElement {
                     this.shadowRoot?.querySelector('.sankey-board')?.classList.add('dragging');
                 }}
                 @dragend=${() => { this._boardDrag = null; this.shadowRoot?.querySelector('.sankey-board')?.classList.remove('dragging'); }}>
-                <ha-icon icon=${item?.kind === 'box' ? 'mdi:package-variant' : 'mdi:flash'}></ha-icon>${name}${v !== null && v !== undefined ? html`<span class="board-value">${Math.round(v * 10) / 10} ${unit}</span>` : ''}
+                <ha-icon icon=${own ? (group > 1 ? 'mdi:flash-outline' : 'mdi:flash') : 'mdi:package-variant'}></ha-icon>${name}${v !== null && v !== undefined && v > 0.001 ? html`<span class="board-value">${Math.round(v * 10) / 10} ${unit}</span>` : ''}
             </span>`;
         };
-        const box = (name, depth) => {
-            const fed = suppliesOf(name);
-            const parts = childrenOf(name);
-            const d = drop(name, 'part_of');
+        const fedStrip = (/** @type {string} */ name, /** @type {number[]} */ fed, /** @type {string} */ label, /** @type {string} */ empty, always = false) => {
             const f = drop(name, 'feeds');
             return html`
+                <div class="board-fed ${fed.length || always ? '' : 'board-empty-row'}" @dragover=${f.dragover} @dragleave=${f.dragleave} @drop=${f.drop}>
+                    <span class="board-label">${label}</span>${fed.length ? fed.map(chip) : html`<span class="board-empty">${empty}</span>`}
+                </div>`;
+        };
+        const box = (/** @type {number} */ b, /** @type {number} */ depth) => {
+            const name = boxes[b].name;
+            const parts = partsOf(b);
+            const d = drop(name, 'part_of');
+            return html`
                 <div class="board-box" @dragover=${d.dragover} @dragleave=${d.dragleave} @drop=${d.drop}>
-                    <div class="board-box-head">${chip(name)}</div>
-                    <div class="board-fed ${fed.length ? '' : 'board-empty-row'}" @dragover=${f.dragover} @dragleave=${f.dragleave} @drop=${f.drop}>
-                        <span class="board-label">Fed by</span>${fed.length ? fed.map(chip) : html`<span class="board-empty">drop a supply here</span>`}
-                    </div>
+                    <div class="board-box-head">${chip(b)}</div>
+                    ${fedStrip(name, fedOf(b), 'Fed by', 'drop a supply here')}
                     <div class="board-parts ${parts.length ? '' : 'board-empty-row'}">
-                        ${parts.length ? parts.map((p) => (childrenOf(p).length || suppliesOf(p).length || depth < 4 ? box(p, depth + 1) : chip(p))) : html`<span class="board-empty">drop its parts here</span>`}
+                        ${parts.length ? parts.map((p) => (partsOf(p).length || fedOf(p).length || depth < 4 ? box(p, depth + 1) : chip(p))) : html`<span class="board-empty">drop its parts here</span>`}
                     </div>
                 </div>
             `;
         };
         const top = drop(null, null);
+        const fromTargets = sources.some(isTargetSource);
+        const levels = this._workingConfig.style?.sankey?.levels;
         return html`
             <div class="sankey-board">
-                <p class="hint">Drag a box into another to make it a part of it, onto Fed by to make it a supply, or to Top level.</p>
+                <p class="hint">Drag a box into another to make it a part of it, onto Fed by to make it a supply, or to Top level. A supply on Top level's Fed by feeds everything.</p>
+                ${fromTargets && !(Array.isArray(levels) && levels.length) ? html`
+                    <lcards-message type="info">The entities of a label or area stand at the top. Group them by area to put each under its room.</lcards-message>
+                    <ha-button appearance="outlined" @click=${() => this._updateConfig('style.sankey.levels', ['area'])}>
+                        <ha-icon icon="mdi:home-group" slot="start"></ha-icon>
+                        Group by area
+                    </ha-button>
+                ` : ''}
                 <div class="board-top" @dragover=${top.dragover} @dragleave=${top.dragleave} @drop=${top.drop}>
                     <span class="board-label">Top level</span>
+                    ${fedStrip(totalName, topFed, 'Fed by (everything)', 'drop a supply here to feed everything', true)}
                     ${tops.map((t) => box(t, 0))}
                 </div>
                 <ha-button appearance="outlined" @click=${async () => {
                     const name = await showPromptDialog({ title: 'New box', message: 'A box without a series of its own, such as a room or a floor. Drag series into it.', label: 'Box name' });
-                    if (!name || items.has(name)) return;
+                    if (!name || index.has(name)) return;
                     this._updateConfig('style.sankey.boxes', [...saved, { name }]);
                 }}>
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
@@ -1693,7 +1758,9 @@ export class LCARdSChartStudioDialog extends LitElement {
             ...series.flatMap((s) => [s.part_of, s.feeds]),
             ...saved.flatMap((b) => [b.name, b.part_of])
         ].filter(Boolean).map((n) => String(n).trim()))];
-        const boxes = named.filter((n) => !seriesNames.has(n));
+        // the total is the top level itself: nothing to put it in
+        const totalName = String(sankey.total_name ?? '').trim() || 'Total';
+        const boxes = named.filter((n) => !seriesNames.has(n) && n !== totalName);
         if (!boxes.length) return '';
         const partOf = (name) => saved.find((b) => String(b.name).trim() === name)?.part_of;
         const parents = new Map(saved.filter((b) => b.part_of).map((b) => [String(b.name).trim(), String(b.part_of).trim()]));
@@ -1735,23 +1802,22 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderSankeyFlows() {
         const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
         const states = this.hass?.states ?? {};
-        const series = sources.map((s) => ({
-            ...s,
-            name: String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? s.datasource ?? '').trim()
-        }));
+        // as the card draws them: a label or area source is one series per entity
+        const series = this._sankeySeries();
         // the current state where there is one; 1 keeps a source with no value yet in the picture
-        const now = sources.map((s) => {
+        const now = series.map((s) => {
             const v = Number(states[s.entity]?.state);
             return s.statistics || s.datasource || !Number.isFinite(v) ? null : v;
         });
-        const { boxes, flows, warnings } = sankeyFlows({ series, amounts: now.map((v) => (v === null ? 1 : Math.max(v, 0) || 0.0001)), style: this._workingConfig.style ?? {}, hass: this.hass });
-        const unitOf = (i) => sources[i]?.unit ?? states[sources[i]?.entity]?.attributes?.unit_of_measurement ?? '';
+        const layout = sankeyFlows({ series, amounts: now.map((v) => (v === null ? 1 : Math.max(v, 0) || 0.0001)), style: this._workingConfig.style ?? {}, hass: this.hass });
+        const { boxes, flows, warnings } = layout;
+        const unitOf = (i) => series[i]?.unit ?? states[series[i]?.entity]?.attributes?.unit_of_measurement ?? '';
         const valueOf = (f) => {
             // a box without a series takes the unit of what flows out of it (or into it)
             const i = f.index ?? flows.find((g) => (g.from === f.to || g.to === f.to) && g.index !== undefined)?.index;
             if (f.index !== undefined && now[f.index] === null) return '';
             // the series' shared unit where a box has none of its own
-            const unit = (i !== undefined ? unitOf(i) : '') || sources.map((_, k) => unitOf(k)).find(Boolean) || '';
+            const unit = (i !== undefined ? unitOf(i) : '') || series.map((_, k) => unitOf(k)).find(Boolean) || '';
             return `${Math.round(f.value * 10) / 10} ${unit}`.trim();
         };
         // a tree from the left: supplies, then boxes without a parent
@@ -1774,12 +1840,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                     body: html`
                         ${SANKEY_DIAGRAM}
                         <p>Each series is a box as big as its value. Supplies (grid, solar) <strong>feed</strong> a box from the left; a box holds its <strong>parts</strong> (rooms, circuits, devices). What the parts don't account for shows as Untracked.</p>
-                        <p>Add a series for each meter below, then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply. New box adds a room or a floor without a series.</p>
+                        <p>Add a series for each meter below (or one for every power meter of your areas: Every entity of a label, area or device, with Only these device classes: power), then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply, and onto Top level's Fed by feeds everything. New box adds a room or a floor without a series.</p>
                         <div class="info-guide-links"><a href=${docsUrl(DOCS.chartSankey)} target="_blank" rel="noopener noreferrer">Sankey docs →</a></div>
                     `
                 })}
                 ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
-                ${this._renderSankeyBoard(series, now)}
+                ${this._renderSankeyBoard(series, now, layout)}
                 ${this._renderSankeyBoxes(series)}
                 ${lines.length ? html`
                     <div class="flow-list">

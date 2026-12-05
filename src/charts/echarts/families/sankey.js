@@ -9,7 +9,8 @@
  * - `feeds: <box>` makes it a supply: a flow from this one into that box
  *   (grid and solar feed the house). Supplies stand on the left.
  * - Several boxes at the top (no part_of, nothing feeding them) are drawn
- *   under one total box (style.sankey.total_name).
+ *   under one total box (style.sankey.total_name); a supply with feeds: <that name>
+ *   feeds the total, so everything at the top.
  * - A box with an amount of its own (a source, or one with supplies feeding
  *   it) whose parts add up to less shows the rest as untracked
  *   (style.sankey.untracked, style.sankey.untracked_name).
@@ -42,7 +43,9 @@ const nameOf = (v) => (typeof v === 'string' ? v.trim() : '');
 /**
  * The boxes and flows a sankey draws, and what is wrong with the setup.
  * @param {{series: Array<Record<string, any>>, amounts: number[], style?: Record<string, any>, hass?: any}} input
- * @returns {{boxes: SankeyBox[], flows: SankeyFlow[], warnings: string[]}}
+ * @returns {{boxes: SankeyBox[], flows: SankeyFlow[], warnings: string[], parentOf: Map<number, number>, feedsInto: Map<number, number[]>}}
+ *   parentOf (child box -> the box it is part of) and feedsInto (box -> its supplies) give
+ *   the studio's board its shape, empty boxes included
  */
 export function sankeyFlows({ series, amounts, style = {}, hass }) {
   const opts = style.sankey ?? {};
@@ -146,8 +149,12 @@ export function sankeyFlows({ series, amounts, style = {}, hass }) {
   const supplies = new Set([...feedsInto.values()].flat());
   const tops = boxes.map((_, i) => i).filter((i) => !parentOf.has(i) && !feedsInto.has(i) && !supplies.has(i));
   let total = -1;
-  if (tops.length > 1) {
-    total = boxAt(nameOf(opts.total_name) || 'Total', 'total');
+  // a supply that feeds the total (feeds: Total) feeds everything at the top: the total is
+  // drawn even over one box
+  const totalName = nameOf(opts.total_name) || 'Total';
+  const totalFed = byName.has(totalName) && feedsInto.has(/** @type {number} */ (byName.get(totalName)));
+  if (tops.length > 1 || (totalFed && tops.length > 0)) {
+    total = boxAt(totalName, 'total');
     boxes[total].kind = 'total';
     for (const t of tops) parentOf.set(t, total);
   }
@@ -187,7 +194,8 @@ export function sankeyFlows({ series, amounts, style = {}, hass }) {
   const untrackedName = nameOf(opts.untracked_name) || 'Untracked';
   for (let b = 0; b < boxes.length; b++) {
     const kids = childrenOf(b);
-    if (!kids.length || boxes[b].kind === 'total' || boxes[b].kind === 'untracked') continue;
+    // a total only adds up its parts, unless a supply feeds it
+    if (!kids.length || (boxes[b].kind === 'total' && !feedsInto.has(b)) || boxes[b].kind === 'untracked') continue;
     const own = boxes[b].kind === 'source' ? boxes[b].value : (feedsInto.get(b) ?? []).reduce((sum, s) => sum + boxes[s].value, 0);
     if (!(own > 0)) continue;
     const parts = kids.reduce((sum, c) => sum + boxes[c].value, 0);
@@ -200,7 +208,7 @@ export function sankeyFlows({ series, amounts, style = {}, hass }) {
     }
   }
 
-  return { boxes, flows, warnings };
+  return { boxes, flows, warnings, parentOf, feedsInto };
 }
 
 /**

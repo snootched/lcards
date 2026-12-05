@@ -106,7 +106,7 @@ export function getChartSchema(options = {}) {
         },
         echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
         part_of: { type: 'string', description: 'sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own' },
-        feeds: { type: 'string', description: 'sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left' },
+        feeds: { type: 'string', description: 'sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box\'s name (Total) feeds everything at the top' },
         path: {
             type: 'array',
             items: { type: 'string' },
@@ -1820,7 +1820,7 @@ opacityTo: {
                             },
                             untracked: { type: 'boolean', default: true, description: 'Show what a box\'s parts don\'t account for as an untracked box (a box with its own series, or supplies feeding it)' },
                             untracked_name: { type: 'string', default: 'Untracked', description: 'The name of the untracked boxes' },
-                            total_name: { type: 'string', default: 'Total', description: 'The name of the box that holds several boxes at the top' }
+                            total_name: { type: 'string', default: 'Total', description: 'The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)' }
                         },
                         additionalProperties: false
                     },

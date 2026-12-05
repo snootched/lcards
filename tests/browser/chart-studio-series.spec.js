@@ -583,3 +583,33 @@ test('a target series: the filter fields write filter and the count follows', as
     expect(r.hint).toMatch(/\d+ of \d+ entities kept as series/);
     expect(r.cleared).toBe(false);
 });
+
+// The user (2026-12-05): an area source didn't show on the Flows board, and there was no
+// way to say solar feeds everything. The board shows a target's entities (as the chart
+// draws them); Top level's Fed by writes feeds: Total; Group by area sets the levels.
+test('sankey board: a target\'s entities show; a supply on Top level feeds everything', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } },
+        { entity: 'sensor.demo_power', name: 'Solar' }
+    ] }, 'data');
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio.hass = /** @type {any} */ (window).__hass;
+        await studio.updateComplete;
+    });
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chips = await board.locator('.board-chip').allTextContents();
+    expect(chips.map((c) => c.trim().split(/\s{2,}|\d/)[0].trim())).toEqual(expect.arrayContaining(['Lcards Test Power', 'Lcards Test Shields', 'Lcards Test Temperature', 'Solar']));
+    await mouseDrag(page, board.locator('.board-chip').filter({ hasText: 'Solar' }).first(), board.locator('.board-top > .board-fed'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources[1]).toEqual({ entity: 'sensor.demo_power', name: 'Solar', feeds: 'Total' });
+    // the flows: solar into the total, the total out to each entity
+    const lines = await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents();
+    expect(lines.map((l) => l.trim())).toEqual(expect.arrayContaining(['Solar → Total', 'Total → Lcards Test Power']));
+    await board.locator('ha-button').filter({ hasText: 'Group by area' }).click();
+    expect(await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.style.sankey.levels)).toEqual(['area']);
+    // now each entity sits under its area box
+    await expect(board.locator('.board-box-head .board-chip').filter({ hasText: 'Engineering' })).toHaveCount(1);
+});

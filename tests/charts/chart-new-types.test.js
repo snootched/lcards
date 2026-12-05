@@ -267,3 +267,12 @@ test('sankey: the right margin fits the last column\'s labels, up to 40% of the 
     const huge = build('sankey', [{ name: 'x'.repeat(200) }, { name: 'B' }], [at(1), at(2)]).series[0];
     assert.equal(huge.right, 240);
 });
+
+// the user (2026-12-05): solar should feed everything at the top. feeds: Total (the
+// total box's name) feeds the total, drawn even over one box, with what is left untracked
+test('sankey: a supply that feeds the total feeds everything at the top', () => {
+    const two = sankeyFlows({ series: [{ name: 'Kitchen' }, { name: 'Office' }, { name: 'Solar', feeds: 'Total' }], amounts: [300, 200, 600] });
+    assert.deepEqual(flowText(two), ['Solar > Total: 600', 'Total > Kitchen: 300', 'Total > Office: 200', 'Total > Untracked: 100']);
+    const one = sankeyFlows({ series: [{ name: 'Kitchen' }, { name: 'Solar', feeds: 'Home' }], amounts: [300, 300], style: { sankey: { total_name: 'Home' } } });
+    assert.deepEqual(flowText(one), ['Solar > Home: 300', 'Home > Kitchen: 300']);
+});
