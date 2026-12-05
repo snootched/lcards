@@ -370,7 +370,7 @@ export function buildCartesian(ctx) {
       };
     }
     if (kind === 'box') {
-      const boxFill = color(style.color, color('var(--lcars-blue, #9999FF)'));
+      const boxFill = color(style.box_plot?.color, color('var(--lcars-blue, #9999FF)'));
       const boxStroke = strokeColors?.[i % strokeColors.length] ?? color('theme:colors.chart.axis', text.axisColor);
       return {
         ...base,
@@ -470,7 +470,8 @@ export function buildCartesian(ctx) {
   };
 
   // ---- legend and layout -------------------------------------------------
-  const legend = legendOption(ctx, series.map((s) => s.name), false);
+  // several series name themselves in a legend (one doesn't need it)
+  const legend = legendOption(ctx, series.map((s) => s.name), series.length > 1);
   const room = legendRoom(ctx, legend);
   const labelsLeft = !horizontal && synced;
   const grid = {

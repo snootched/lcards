@@ -122,7 +122,8 @@ export const OPTION_CHART_TYPES = {
     'style.thresholds': REFERENCE_LINES,
 
     // legend, labels, tooltip
-    'style.legend.show': LEGEND,
+    // on a calendar: its colour scale
+    'style.legend.show': [...LEGEND, 'calendar'],
     'style.legend.position': LEGEND,
     'style.legend.align': LEGEND,
     'style.legend.font_size': LEGEND,
@@ -150,16 +151,18 @@ export const OPTION_CHART_TYPES = {
     'style.echarts_options': ALL,
 
     // one chart type each
-    'style.color': ['boxPlot'],
-    'style.value_format': ['radialBar'],
-    'style.gauge_start_angle': ['radialBar', 'gauge'],
-    'style.gauge_end_angle': ['radialBar', 'gauge'],
-    'style.gauge_total': ['radialBar'],
-    'style.gauge_hollow': ['radialBar'],
-    'style.gauge_min': ['gauge'],
-    'style.gauge_max': ['gauge'],
-    'style.group_rows': ['rangeBar'],
-    'style.show_labels': ['rangeBar'],
+    'style.box_plot.color': ['boxPlot'],
+    'style.gauge.percent': ['radialBar'],
+    'style.gauge.start_angle': ['radialBar', 'gauge'],
+    'style.gauge.end_angle': ['radialBar', 'gauge'],
+    'style.gauge.total': ['radialBar'],
+    'style.gauge.hollow': ['radialBar'],
+    'style.gauge.min': ['gauge'],
+    'style.gauge.max': ['gauge'],
+    'style.timeline.group_rows': ['rangeBar'],
+    'style.timeline.show_labels': ['rangeBar'],
+    'style.radar.min': ['radar'],
+    'style.radar.max': ['radar'],
     'style.sunburst.levels': ['sunburst'],
     'style.sankey.boxes': ['sankey'],
     'style.sankey.levels': ['sankey'],
@@ -237,8 +240,8 @@ export function optionDefault(path, config) {
     const several = (config?.sources?.length ?? 0) > 1;
     switch (path) {
         case 'style.legend.show':
-            if (['pie', 'donut', 'polarArea', 'themeRiver'].includes(type)) return true;
-            if (['radialBar', 'gauge', 'polarBar', 'bar3D'].includes(type)) return several;
+            if (['pie', 'donut', 'polarArea', 'themeRiver', 'calendar'].includes(type)) return true;
+            if (['radialBar', 'gauge', 'polarBar', 'bar3D', 'line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot'].includes(type)) return several;
             return false;
         case 'style.data_labels.show':
             return ['treemap', 'sankey', 'sunburst'].includes(type);
@@ -260,7 +263,7 @@ export function optionDefault(path, config) {
             return type === 'scatter' ? 0 : 2;
         case 'style.legend.font_size':
             return Number(config?.style?.typography?.font_size ?? 12) + 2;
-        case 'style.gauge_hollow':
+        case 'style.gauge.hollow':
             return 65;
         case 'style.display.tooltip.theme':
             return config?.style?.theme?.mode === 'light' ? 'light' : 'dark';

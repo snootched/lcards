@@ -191,3 +191,21 @@ test('source wins over sources, as the old card did', () => {
     const r = migrateChartConfig({ type: T, source: 'sensor.a', sources: ['sensor.b'] });
     assert.deepEqual(r.config.sources, [{ entity: 'sensor.a' }]);
 });
+
+// 2026-12-05: flat chart-type keys moved into one block per chart type
+test('released flat chart-type keys move into their blocks', () => {
+    const { config, changed, notes } = migrateChartConfig({
+        type: 'custom:lcards-chart', chart_type: 'radialBar', sources: [{ entity: 'sensor.a' }],
+        style: { gauge_start_angle: -135, gauge_end_angle: 135, gauge_total: true, value_format: 'percent', group_rows: false, show_labels: false, color: 'var(--lcars-red)' }
+    });
+    assert.equal(changed, true);
+    assert.deepEqual(config.style, {
+        gauge: { start_angle: -135, end_angle: 135, total: true, percent: true },
+        timeline: { group_rows: false, show_labels: false },
+        box_plot: { color: 'var(--lcars-red)' }
+    });
+    assert.ok(notes.includes('style.value_format moved to style.gauge.percent'));
+    // a block the config already has wins over the old key
+    const kept = migrateChartConfig({ type: 'custom:lcards-chart', sources: [], style: { gauge_total: true, gauge: { total: false } } });
+    assert.equal(kept.config.style.gauge.total, false);
+});

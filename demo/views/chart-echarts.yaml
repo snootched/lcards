@@ -53,7 +53,7 @@ sections:
         chart_type: radialBar
         sources:
           - { entity: input_number.lcards_test_shields, name: Shields }
-        style: { gauge_start_angle: -135, gauge_end_angle: 135, gauge_hollow: 55, value_format: percent }
+        style: { gauge: { start_angle: -135, end_angle: 135, hollow: 55, percent: true } }
         grid_options: { columns: 8, rows: 5 }
       - type: custom:lcards-chart
         chart_type: bar
@@ -90,7 +90,7 @@ sections:
         sync_group: echarts-demo
         sources:
           - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, group_by: { func: box, duration: 2h } }
-        style: { color: var(--lcars-blue) }
+        style: { box_plot: { color: var(--lcars-blue) } }
         grid_options: { columns: 12, rows: 5 }
   - type: grid
     column_span: 4

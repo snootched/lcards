@@ -36,13 +36,6 @@ export const VALID_CHART_TYPES = Object.freeze([
   'scatter3D'     // three sources as x, y and z
 ]);
 
-/**
- * Chart types whose legend is on unless style.legend.show is false: it names
- * the slices and gauges, which carry no other label. The studio reads this to
- * show the effective setting.
- */
-export const LEGEND_ON_BY_DEFAULT = new Set(['pie', 'donut', 'polarArea', 'radialBar']);
-
 /** Chart types that show each series' latest value instead of a history. */
 export const LATEST_VALUE_CHART_TYPES = new Set(['pie', 'donut', 'radialBar', 'polarArea']);
 

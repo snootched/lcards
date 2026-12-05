@@ -45,7 +45,7 @@ style:
 
 ## style.legend
 
-**`style.legend` shows the series names and colours, and sets where they go.** It is off on most charts and on for pie, donut, polar area and theme river charts, where it names the slices and bands, and for gauges, 24-hour clocks and stacked 3D skylines with more than one series.
+**`style.legend` shows the series names and colours, and sets where they go.** It is on when a chart has more than one series, and always on pie, donut, polar area and theme river charts, where it names the slices and bands.
 
 - A gauge chart's legend also shows each gauge's value.
 
@@ -67,7 +67,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.legend.show` | boolean | `false` (`true` for `pie`, `donut`, `polarArea` and `themeRiver`, and for `radialBar`, `gauge`, `polarBar` and a stacked `bar3D` with more than one series) | Show the legend |
+| `style.legend.show` | boolean | `true` with more than one series (always on `pie`, `donut`, `polarArea` and `themeRiver`; never on timelines, treemaps, calendars, sankeys, bar races, sunbursts and the 3D surface and scatter) | Show the legend |
 | `style.legend.position` | string | `bottom` | `top`, `bottom`, `left` or `right` |
 | `style.legend.align` | string | `center` | Where a legend at the top or bottom sits: `left`, `center` or `right` |
 | `style.legend.font_size` | number | font size + 2 | Legend font size, px (8 to 24) |

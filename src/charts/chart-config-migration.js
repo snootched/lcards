@@ -129,6 +129,21 @@ const STYLE_RENAMES = [
   [['fill', 'gradient', 'opacityTo'], 'opacity_to']
 ];
 
+/**
+ * Chart-type keys moved into one block per chart type in 2026.12.1 (old path,
+ * new path, and how the value changes on the way, if it does).
+ * @type {Array<[string[], string[], ((v: any) => any)?]>}
+ */
+const STYLE_MOVES = [
+  [['gauge_start_angle'], ['gauge', 'start_angle']],
+  [['gauge_end_angle'], ['gauge', 'end_angle']],
+  [['gauge_total'], ['gauge', 'total']],
+  [['value_format'], ['gauge', 'percent'], (v) => (v === 'percent' ? true : undefined)],
+  [['group_rows'], ['timeline', 'group_rows']],
+  [['show_labels'], ['timeline', 'show_labels']],
+  [['color'], ['box_plot', 'color']]
+];
+
 /** @param {any} value */
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -139,6 +154,7 @@ const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.
 function styleNeedsMigration(style) {
   if (!isPlainObject(style)) return false;
   if ('chart_options' in style) return true;
+  if (STYLE_MOVES.some(([[key]]) => key in style)) return true;
   return STYLE_RENAMES.some(([path]) => {
     const parent = path.slice(0, -1).reduce((node, key) => (isPlainObject(node) ? node[key] : undefined), style);
     return isPlainObject(parent) && path[path.length - 1] in parent;
@@ -215,6 +231,14 @@ export function migrateChartStyle(config) {
     notes.push(`style.${path.join('.')} renamed to style.${[...path.slice(0, -1), newKey].join('.')}`);
   }
 
+  for (const [[oldKey], to, change] of STYLE_MOVES) {
+    if (!(oldKey in style)) continue;
+    const value = change ? change(style[oldKey]) : style[oldKey];
+    delete style[oldKey];
+    if (value !== undefined) setIfUnset(to, value);
+    notes.push(`style.${oldKey} moved to style.${to.join('.')}`);
+  }
+
   const raw = style.chart_options;
   delete style.chart_options;
   if (isPlainObject(raw)) {
@@ -249,8 +273,8 @@ export function migrateChartStyle(config) {
     if (typeof imageSrc === 'string') { setIfUnset(['fill', 'image'], imageSrc); kept.push('style.fill.image'); }
     const startAngle = take(['plotOptions', 'radialBar', 'startAngle']);
     const endAngle = take(['plotOptions', 'radialBar', 'endAngle']);
-    if (typeof startAngle === 'number') { setIfUnset(['gauge_start_angle'], startAngle); kept.push('style.gauge_start_angle'); }
-    if (typeof endAngle === 'number') { setIfUnset(['gauge_end_angle'], endAngle); kept.push('style.gauge_end_angle'); }
+    if (typeof startAngle === 'number') { setIfUnset(['gauge', 'start_angle'], startAngle); kept.push('style.gauge.start_angle'); }
+    if (typeof endAngle === 'number') { setIfUnset(['gauge', 'end_angle'], endAngle); kept.push('style.gauge.end_angle'); }
     const stacked = take(['chart', 'stacked']);
     if (stacked === true && Array.isArray(out.sources)) {
       out.sources = out.sources.map((/** @type {any} */ source) => (isPlainObject(source) && source.stack === undefined ? { ...source, stack: 'total' } : source));
@@ -258,7 +282,7 @@ export function migrateChartStyle(config) {
     }
     const hollow = take(['plotOptions', 'radialBar', 'hollow', 'size']);
     const hollowPercent = typeof hollow === 'string' ? parseFloat(hollow) : hollow;
-    if (typeof hollowPercent === 'number' && Number.isFinite(hollowPercent)) { setIfUnset(['gauge_hollow'], hollowPercent); kept.push('style.gauge_hollow'); }
+    if (typeof hollowPercent === 'number' && Number.isFinite(hollowPercent)) { setIfUnset(['gauge', 'hollow'], hollowPercent); kept.push('style.gauge.hollow'); }
     if (kept.length) notes.push(`style.chart_options converted to ${kept.join(', ')}`);
     const dropped = leafPaths(options, 'style.chart_options');
     if (dropped.length) {

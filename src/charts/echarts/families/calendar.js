@@ -92,6 +92,7 @@ export function buildCalendar(ctx) {
   const decimals = s.float_precision ?? style.yaxis?.decimals ?? null;
   const gap = color(style.colors?.background && style.colors.background !== 'transparent' ? style.colors.background : undefined, '#000000');
   const label = { color: color(style.colors?.axis?.x, text.axisColor), fontFamily: text.fontFamily, fontSize: Math.max(9, text.fontSize - 1) };
+  const scale = style.legend?.show ?? true;
 
   return {
     ...anim.option,
@@ -107,19 +108,29 @@ export function buildCalendar(ctx) {
           + tooltipRow(p.marker, s.name, formatValue(hass, value, { decimals, unit: s.unit }));
       }
     },
+    // the colour scale under the grid (style.legend.show: false hides it)
     visualMap: {
       type: 'continuous',
-      show: false,
+      show: scale,
       min,
       max: max > min ? max : min + 1,
-      inRange: { color: [ColorUtils.alpha(base, 0.12), base] }
+      inRange: { color: [ColorUtils.alpha(base, 0.12), base] },
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      itemHeight: 120,
+      itemWidth: 10,
+      calculable: false,
+      textStyle: label,
+      // the lowest and the highest value at its ends
+      text: [formatValue(hass, max, { decimals: decimals ?? 0, unit: s.unit }), formatValue(hass, min, { decimals: decimals ?? 0, unit: s.unit })]
     },
     calendar: {
       range,
       left: 36,
       right: 8,
       top: 24,
-      bottom: 8,
+      bottom: scale ? 40 : 8,
       cellSize: ['auto', 'auto'],
       firstDay: firstWeekdayIndex(hass),
       splitLine: { show: false },

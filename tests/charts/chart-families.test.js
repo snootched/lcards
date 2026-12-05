@@ -51,10 +51,10 @@ test('radialBar: ApexCharts angles (clockwise from the top) become ECharts angle
     const half = build('radialBar');
     assert.equal(half.series[0].startAngle, 180);
     assert.equal(half.series[0].endAngle, 0);
-    const top = build('radialBar', { gauge_start_angle: 0, gauge_end_angle: 0 });
+    const top = build('radialBar', { gauge: { start_angle: 0, end_angle: 0 } });
     assert.equal(top.series[0].startAngle, 90);
     assert.equal(top.series[0].endAngle, 90);
-    const wide = build('radialBar', { gauge_start_angle: -135, gauge_end_angle: 135, gauge_hollow: 30 });
+    const wide = build('radialBar', { gauge: { start_angle: -135, end_angle: 135, hollow: 30 } });
     assert.equal(wide.series[0].startAngle, 225);
     assert.equal(wide.series[0].endAngle, -45);
     // the ring band is 70% of the radius, shared by three rings
@@ -62,7 +62,7 @@ test('radialBar: ApexCharts angles (clockwise from the top) become ECharts angle
 });
 
 test('radialBar: one ring per source; the legend carries the values (an empty pie lists them); percent format; total', () => {
-    const o = build('radialBar', { value_format: 'percent', gauge_total: true });
+    const o = build('radialBar', { gauge: { percent: true, total: true } });
     assert.deepEqual(o.series[0].data.map(d => d.value), [20, 30, 0]);
     assert.equal(o.series[0].progress.overlap, false);
     assert.equal(o.legend.show, true);
@@ -142,8 +142,8 @@ test('candlestick: [first, max, min, last] drawn as open/close/low/high; one ser
     assert.notEqual(two.series[1].itemStyle.color0, '#9999ff');
 });
 
-test('boxPlot: the five numbers as ECharts wants them; the user stroke wins; style.color colours the boxes', () => {
-    const own = buildChartOptions({ config: { chart_type: 'boxPlot' }, style: { stroke: { width: 4 }, colors: { stroke: ['#123456'] }, color: '#00ff00' }, series: [{ name: 'T' }], points: array([[1, 2, 3, 4, 5]]) });
+test('boxPlot: the five numbers as ECharts wants them; the user stroke wins; style.box_plot.color colours the boxes', () => {
+    const own = buildChartOptions({ config: { chart_type: 'boxPlot' }, style: { stroke: { width: 4 }, colors: { stroke: ['#123456'] }, box_plot: { color: '#00ff00' } }, series: [{ name: 'T' }], points: array([[1, 2, 3, 4, 5]]) });
     assert.deepEqual(own.series[0].data, [[0, 1, 2, 3, 4, 5]]);
     assert.equal(own.series[0].itemStyle.borderWidth, 4);
     assert.equal(own.series[0].itemStyle.borderColor, '#123456');
