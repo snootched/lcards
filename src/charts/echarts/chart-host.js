@@ -7,7 +7,8 @@
  *   A zoomed chart keeps its zoom through data updates until reset.
  * - Sync: hover time and zoom window in and out (chart-sync-group.js decides who hears them).
  * - 3D (grid3D): drag turns the scene, ctrl+wheel and pinch zoom it, a plain
- *   wheel scrolls the dashboard; the camera the user chose stays through updates.
+ *   wheel scrolls the dashboard, a tap shows the tooltip; the camera the user
+ *   chose stays through updates.
  * - Locale: month and day names from Home Assistant's language.
  *
  * @module charts/echarts/chart-host
@@ -17,6 +18,7 @@ import { loadECharts } from './loader.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 
 const ZOOM_ID = 'lcards-zoom';
+const TOUCH_EVENTS = ['touchstart', 'touchmove', 'touchend'];
 
 /**
  * ECharts locale (time names) in Home Assistant's language; ECharts fills the rest from English.
@@ -118,6 +120,18 @@ export class ChartHost {
       if (!event.ctrlKey && this._camera()) event.stopPropagation();
     };
     el.addEventListener('wheel', this._onWheel, { capture: true, passive: true });
+    // echarts-gl finds the bar or point under the pointer from the event's
+    // offsetX/offsetY, which touch events don't have: a tap showed no tooltip.
+    // Give them the touch's place in the chart before echarts-gl sees them.
+    this._onTouch = (/** @type {TouchEvent} */ event) => {
+      const touch = event.changedTouches?.[0];
+      if (!touch || !this._camera()) return;
+      const rect = this.el.getBoundingClientRect();
+      for (const [key, value] of [['offsetX', touch.clientX - rect.left], ['offsetY', touch.clientY - rect.top]]) {
+        Object.defineProperty(event, key, { value, configurable: true });
+      }
+    };
+    for (const type of TOUCH_EVENTS) el.addEventListener(type, this._onTouch, { capture: true, passive: true });
   }
 
   /**
@@ -258,6 +272,7 @@ export class ChartHost {
     this.disposed = true;
     this.el.removeEventListener('pointerdown', this._onPointerDown, { capture: true });
     this.el.removeEventListener('wheel', this._onWheel, { capture: true });
+    for (const type of TOUCH_EVENTS) this.el.removeEventListener(type, this._onTouch, { capture: true });
     try {
       this.chart.dispose();
     } catch (error) {
