@@ -38,7 +38,7 @@ import '../components/datasources/lcards-datasource-editor-tab.js';
 import '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
-import { CARTESIAN_CHART_TYPES } from '../../charts/chart-types.js';
+import { optionApplies } from '../../charts/chart-type-options.js';
 
 /** Chart types drawn in 3D (echarts-gl). */
 const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
@@ -873,7 +873,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._renderTimeAndAxes()}
 
-                ${this._renderStateBands()}
+                ${this._applies('state_bands') ? this._renderStateBands() : ''}
 
                 ${this._renderDataSourceHelp()}
             </div>
@@ -1171,7 +1171,7 @@ export class LCARdSChartStudioDialog extends LitElement {
         return html`
             <lcards-form-section header="Time and axes" icon="mdi:clock-outline" ?expanded=${true}>
                 <div class="time-grid">
-                    <ha-selector
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Time span'}
                         .helper=${'e.g. 6h, 2d, 1w (default 24h)'}
@@ -1179,14 +1179,22 @@ export class LCARdSChartStudioDialog extends LitElement {
                         .selector=${{ text: { placeholder: '24h' } }}
                         @value-changed=${(e) => this._updateConfig('graph_span', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Align window'}
                         .value=${config.span?.start ?? ''}
                         .selector=${{ select: { mode: 'dropdown', options: spanUnits } }}
                         @value-changed=${(e) => this._updateConfig('span.start', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    <ha-selector .required=${false}
+                        .hass=${this.hass}
+                        .label=${'End window'}
+                        .helper=${'End at the end of this unit instead (the window then starts that much earlier)'}
+                        .value=${config.span?.end ?? ''}
+                        .selector=${{ select: { mode: 'dropdown', options: spanUnits.map(u => (u.value ? { ...u, label: `End of ${u.value}` } : u)) } }}
+                        @value-changed=${(e) => this._updateConfig('span.end', e.detail.value)}>
+                    </ha-selector>
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Offset'}
                         .helper=${'e.g. -1d to show the same window yesterday'}
@@ -1194,7 +1202,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                         .selector=${{ text: { placeholder: '-1d' } }}
                         @value-changed=${(e) => this._updateConfig('span.offset', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Sync group'}
                         .helper=${'Charts with the same name share a hover cursor and zoom'}
@@ -1204,6 +1212,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     </ha-selector>
                 </div>
 
+                ${this._applies('yaxis') ? html`
                 <h4>Y axes</h4>
                 ${axes.length === 0 ? html`
                     <p class="hint">One automatic axis. Add axes to give series different scales.</p>
@@ -1226,11 +1235,15 @@ export class LCARdSChartStudioDialog extends LitElement {
                             @value-changed=${(e) => patchAxis(index, { decimals: e.detail.value })}>
                         </ha-selector>
                         <div class="axis-toggles">
-                            <ha-selector .hass=${this.hass} .label=${'Right side'} .value=${axis.opposite ?? false}
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Right side'} .value=${axis.opposite ?? false}
                                 .selector=${{ boolean: {} }}
                                 @value-changed=${(e) => patchAxis(index, { opposite: e.detail.value || undefined })}>
                             </ha-selector>
-                            <ha-selector .hass=${this.hass} .label=${'Shown'} .value=${axis.show ?? true}
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Logarithmic'} .value=${axis.logarithmic ?? false}
+                                .selector=${{ boolean: {} }}
+                                @value-changed=${(e) => patchAxis(index, { logarithmic: e.detail.value || undefined })}>
+                            </ha-selector>
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shown'} .value=${axis.show ?? true}
                                 .selector=${{ boolean: {} }}
                                 @value-changed=${(e) => patchAxis(index, { show: e.detail.value === false ? false : undefined })}>
                             </ha-selector>
@@ -1246,6 +1259,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add Y axis
                 </ha-button>
+                ` : ''}
             </lcards-form-section>
         `;
     }
@@ -1266,20 +1280,20 @@ export class LCARdSChartStudioDialog extends LitElement {
         }));
         return html`
             <lcards-form-section header="State bands" icon="mdi:texture-box"
-                description="Shade the times an entity was in a state (a thermostat heating) behind the series. Time charts only."
+                description="Shade the times an entity was in a state (a thermostat heating) behind the series"
                 ?expanded=${bands.length > 0}>
                 ${bands.map((band, index) => html`
                     <lcards-form-section header=${band.entity || `Band ${index + 1}`} icon="mdi:texture-box" nested outlined ?expanded=${true}>
-                        <ha-selector .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
                             .selector=${{ entity: {} }}
                             @value-changed=${(e) => patch(index, { entity: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Attribute'} .value=${band.attribute ?? ''}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Attribute'} .value=${band.attribute ?? ''}
                             .helper=${'Shade an attribute instead of the state, e.g. hvac_action'}
                             .selector=${{ attribute: { entity_id: band.entity } }}
                             @value-changed=${(e) => patch(index, { attribute: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'States'} .value=${band.states ?? ['active']}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'States'} .value=${band.states ?? ['active']}
                             .helper=${'Exact states (heat, playing) or active, inactive, unavailable. Default: active'}
                             .selector=${{ select: { multiple: true, custom_value: true, options: ['active', 'inactive', 'unavailable'] } }}
                             @value-changed=${(e) => {
@@ -1287,7 +1301,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                                 patch(index, { states: Array.isArray(v) && v.length && !(v.length === 1 && v[0] === 'active') ? v : undefined });
                             }}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
                             .helper=${'Shorter states join the run before them, e.g. 30s, 5min'}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patch(index, { min_duration: e.detail.value })}>
@@ -1303,7 +1317,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             .selector=${{ number: { mode: 'slider', min: 0, max: 1, step: 0.05 } }}
                             @value-changed=${(e) => patch(index, { opacity: e.detail.value === 0.2 ? undefined : e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
                             .selector=${{ boolean: {} }}
                             @value-changed=${(e) => patch(index, { label: e.detail.value || undefined })}>
                         </ha-selector>
@@ -1471,13 +1485,42 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Whether an option does anything on the chart type being edited.
+     * @private
+     * @param {string} path
+     */
+    _applies(path) {
+        return optionApplies(path, this._workingConfig.chart_type);
+    }
+
+    /**
+     * Whether any of these options apply (a section with none is left out).
+     * @private
+     * @param {string[]} paths
+     */
+    _anyApplies(paths) {
+        return paths.some((p) => this._applies(p));
+    }
+
+    /**
+     * A form field, left out when its option does nothing on this chart type.
+     * @private
+     * @param {string} path
+     * @param {Object} [options]
+     */
+    _field(path, options) {
+        return this._applies(path) ? FormField.renderField(this, path, options) : '';
+    }
+
+    /**
      * Render single color picker using lcards-color-picker
      * @private
      * @param {string} path - Config path
      * @param {string} label - Field label
-     * @returns {TemplateResult}
+     * @returns {TemplateResult|string} '' when the option does nothing on this chart type
      */
     _renderSingleColorPicker(path, label, helper = '') {
+        if (!this._applies(path)) return '';
         const value = this._getNestedValue(path) || '';
 
         return html`
@@ -1501,9 +1544,10 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @param {string} path - Config path
      * @param {string} label - Field label
      * @param {string} description - Optional description
-     * @returns {TemplateResult}
+     * @returns {TemplateResult|string} '' when the option does nothing on this chart type
      */
     _renderColorList(path, label, description = '') {
+        if (!this._applies(path)) return '';
         const colors = this._getNestedValue(path) || [];
 
         return html`
@@ -1532,17 +1576,17 @@ export class LCARdSChartStudioDialog extends LitElement {
             <div class="gradient-config" style="padding-left: 16px; border-left: 2px solid var(--divider-color); margin-top: 16px;">
                 <h4 style="margin: 0 0 12px 0;">Gradient Settings</h4>
 
-                ${FormField.renderField(this, 'style.fill.gradient.type', {
+                ${this._field('style.fill.gradient.type', {
                     label: 'Gradient Direction'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.gradient.shade_intensity', {
+                ${this._field('style.fill.gradient.shade_intensity', {
                     label: 'Shade Intensity'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.gradient.shade', { label: 'Shade' })}
-                ${FormField.renderField(this, 'style.fill.gradient.opacity_from', { label: 'Start opacity' })}
-                ${FormField.renderField(this, 'style.fill.gradient.opacity_to', { label: 'End opacity' })}
+                ${this._field('style.fill.gradient.shade', { label: 'Shade' })}
+                ${this._field('style.fill.gradient.opacity_from', { label: 'Start opacity' })}
+                ${this._field('style.fill.gradient.opacity_to', { label: 'End opacity' })}
             </div>
         `;
     }
@@ -1566,8 +1610,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="How the timeline's bars are laid out"
                     icon="mdi:chart-timeline"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.group_rows', { label: 'One row per label', helper: 'Bars with the same label share a row' })}
-                    ${FormField.renderField(this, 'style.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
+                    ${this._field('style.group_rows', { label: 'One row per label', helper: 'Bars with the same label share a row' })}
+                    ${this._field('style.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
+                    ${this._field('style.data_labels.font_size', { label: 'Label size' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1577,11 +1622,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The arc, the rings and the value in the middle"
                     icon="mdi:gauge"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
-                    ${FormField.renderField(this, 'style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
-                    ${FormField.renderField(this, 'style.gauge_hollow')}
-                    ${FormField.renderField(this, 'style.gauge_total', { label: 'Show the total' })}
-                    ${FormField.renderField(this, 'style.value_format', { label: 'Values as percent' })}
+                    ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
+                    ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
+                    ${this._field('style.gauge_hollow')}
+                    ${this._field('style.gauge_total', { label: 'Show the total' })}
+                    ${this._field('style.value_format', { label: 'Values as percent' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1591,10 +1636,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The arc and the range of the needle gauge"
                     icon="mdi:gauge"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.gauge_min', { label: 'Lowest value', helper: 'Default 0' })}
-                    ${FormField.renderField(this, 'style.gauge_max', { label: 'Highest value', helper: 'Default 100' })}
-                    ${FormField.renderField(this, 'style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
-                    ${FormField.renderField(this, 'style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
+                    ${this._field('style.gauge_min', { label: 'Lowest value', helper: 'Default 0' })}
+                    ${this._field('style.gauge_max', { label: 'Highest value', helper: 'Default 100' })}
+                    ${this._field('style.gauge_start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
+                    ${this._field('style.gauge_end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1604,7 +1649,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="How many bars the ranking shows"
                     icon="mdi:podium"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.bar_race.max_items', { label: 'Most bars', helper: 'Show only the highest ones (default all)' })}
+                    ${this._field('style.bar_race.max_items', { label: 'Most bars', helper: 'Show only the highest ones (default all)' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1614,7 +1659,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The rings from the middle out"
                     icon="mdi:chart-donut-variant"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
+                    ${this._field('style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1634,9 +1679,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The scene, its rows and the surface"
                     icon="mdi:cube-outline"
                     ?expanded=${true}>
-                    ${this._workingConfig.chart_type !== 'scatter3D' ? FormField.renderField(this, 'style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
-                    ${FormField.renderField(this, 'style.grid3d.rotate', { label: 'Turn slowly by itself', helper: 'Not with reduced motion. Drag to turn it, ctrl and the wheel or a pinch to zoom' })}
-                    ${this._workingConfig.chart_type === 'surface' ? FormField.renderField(this, 'style.surface.wireframe', { label: 'Grid lines on the surface' }) : ''}
+                    ${this._workingConfig.chart_type !== 'scatter3D' ? this._field('style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
+                    ${this._field('style.grid3d.rotate', { label: 'Turn slowly by itself', helper: 'Not with reduced motion. Drag to turn it, ctrl and the wheel or a pinch to zoom' })}
+                    ${this._workingConfig.chart_type === 'surface' ? this._field('style.surface.wireframe', { label: 'Grid lines on the surface' }) : ''}
                 </lcards-form-section>
             ` : ''}
 
@@ -1646,8 +1691,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="Rising and falling candle colours"
                     icon="mdi:chart-gantt"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.colors.candlestick.up', { label: 'Rising' })}
-                    ${FormField.renderField(this, 'style.colors.candlestick.down', { label: 'Falling' })}
+                    ${this._field('style.colors.candlestick.up', { label: 'Rising' })}
+                    ${this._field('style.colors.candlestick.down', { label: 'Falling' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -1662,51 +1707,55 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-form-section>
 
             <!-- Stroke Configuration -->
+            ${this._anyApplies(['style.stroke.width', 'style.stroke.curve', 'style.stroke.dash_array', 'style.colors.stroke']) ? html`
             <lcards-form-section
                 header="Stroke Configuration"
                 description="Line and border styling"
                 icon="mdi:brush"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.stroke.width', {
+                ${this._field('style.stroke.width', {
                     label: 'Stroke Width',
                     helper: 'Line thickness in pixels (affects all series)'
                 })}
 
-                ${FormField.renderField(this, 'style.stroke.curve', {
+                ${this._field('style.stroke.curve', {
                     label: 'Curve Type',
                     helper: 'Choose straight lines or smooth curves between data points'
                 })}
 
-                ${FormField.renderField(this, 'style.stroke.dash_array', {
+                ${this._field('style.stroke.dash_array', {
                     label: 'Dash Pattern',
                     helper: 'Dashed line pattern length (0 = solid line)'
                 })}
 
                 ${this._renderColorList('style.colors.stroke', 'Stroke Colors', 'Outline/line colors - cycles through array')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Fill Configuration -->
+            ${this._anyApplies(['style.fill.type', 'style.fill.opacity', 'style.colors.fill', 'style.bar.border_radius']) ? html`
             <lcards-form-section
                 header="Fill Configuration"
                 description="Area and background fill styling"
                 icon="mdi:format-color-fill"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.fill.type', {
+                ${this._field('style.fill.type', {
                     label: 'Fill Type'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.opacity', {
+                ${this._field('style.fill.opacity', {
                     label: 'Fill Opacity'
                 })}
 
                 ${this._renderColorList('style.colors.fill', 'Fill Colors', 'Area fill colors - cycles through array')}
 
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
-                ${fillType === 'image' ? FormField.renderField(this, 'style.fill.image') : ''}
-                ${['bar', 'column'].includes(this._workingConfig.chart_type) ? FormField.renderField(this, 'style.bar.border_radius') : ''}
+                ${fillType === 'image' ? this._field('style.fill.image') : ''}
+                ${this._field('style.bar.border_radius')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Background & Foreground (Single Colors) -->
             <lcards-form-section
@@ -1723,6 +1772,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-form-section>
 
             <!-- Marker Colors (Collapsed by default) -->
+            ${this._anyApplies(['style.colors.marker.fill', 'style.colors.marker.stroke']) ? html`
             <lcards-form-section
                 header="Marker Colors"
                 description="Data point marker styling (arrays)"
@@ -1732,8 +1782,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._renderColorList('style.colors.marker.fill', 'Marker Fill', 'Fill colors for markers')}
                 ${this._renderColorList('style.colors.marker.stroke', 'Marker Stroke', 'Stroke colors for markers')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Axis Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.axis.x', 'style.colors.axis.y', 'style.colors.axis.border', 'style.colors.axis.ticks']) ? html`
             <lcards-form-section
                 header="Axis Colors"
                 description="X and Y axis styling (single values)"
@@ -1747,8 +1799,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${this._renderSingleColorPicker('style.colors.axis.ticks', 'Axis Ticks', 'Tick mark color')}
                 </div>
             </lcards-form-section>
+            ` : ''}
 
             <!-- Legend Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.legend.default', 'style.colors.legend.items']) ? html`
             <lcards-form-section
                 header="Legend Colors"
                 description="Legend text styling"
@@ -1760,8 +1814,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                 </div>
                 ${this._renderColorList('style.colors.legend.items', 'Legend Items', 'Per-item legend colors (optional)')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Data Label Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.data_labels']) ? html`
             <lcards-form-section
                 header="Data Label Colors"
                 description="On-chart data label styling (array)"
@@ -1770,6 +1826,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._renderColorList('style.colors.data_labels', 'Data Label Colors', 'Colors for data point labels')}
             </lcards-form-section>
+            ` : ''}
         `;
     }
 
@@ -1789,13 +1846,14 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-message>
 
             <!-- Markers Configuration -->
+            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width']) ? html`
             <lcards-form-section
                 header="Markers Configuration"
                 description="Data point marker styling"
                 icon="mdi:circle"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.markers.size', {
+                ${this._field('style.markers.size', {
                     label: 'Marker Size',
                     helper: this._hasScatter()
                         ? 'Size of data point circles. Scatter series need markers: 0 or blank uses 6'
@@ -1803,134 +1861,145 @@ export class LCARdSChartStudioDialog extends LitElement {
                     value: this._workingConfig.style?.markers?.size ?? (this._hasScatter() ? 6 : undefined)
                 })}
 
-                ${FormField.renderField(this, 'style.markers.shape', {
+                ${this._field('style.markers.shape', {
                     label: 'Marker Shape'
                 })}
 
-                ${FormField.renderField(this, 'style.markers.stroke.width', {
+                ${this._field('style.markers.stroke.width', {
                     label: 'Marker Stroke Width',
                     helper: 'Border width around markers'
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Grid Configuration -->
+            ${this._anyApplies(['style.grid.show', 'style.grid.stroke_dash_array', 'style.grid.row_colors', 'style.grid.column_colors']) ? html`
             <lcards-form-section
                 header="Grid Configuration"
                 description="Background grid styling"
                 icon="mdi:grid"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.grid.show', {
+                ${this._field('style.grid.show', {
                     label: 'Show Grid'
                 })}
 
                 ${showGrid ? html`
-                    ${FormField.renderField(this, 'style.grid.stroke_dash_array', { label: 'Dash length', helper: '0 draws solid lines' })}
+                    ${this._field('style.grid.stroke_dash_array', { label: 'Dash length', helper: '0 draws solid lines' })}
                     ${this._renderColorList('style.grid.row_colors', 'Grid Row Colors', 'Alternating row background colors')}
                     ${this._renderColorList('style.grid.column_colors', 'Grid Column Colors', 'Alternating column background colors')}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- X-Axis Configuration -->
+            ${this._anyApplies(['style.xaxis.labels.show', 'style.xaxis.labels.rotate', 'style.xaxis.border.show', 'style.xaxis.ticks.show']) ? html`
             <lcards-form-section
                 header="X-Axis Configuration"
                 description="Horizontal axis styling and labels"
                 icon="mdi:axis-x-arrow"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.xaxis.labels.show', {
+                ${this._field('style.xaxis.labels.show', {
                     label: 'Show X-Axis Labels',
                     helper: 'Display labels below the chart (typically timestamps or categories)'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.labels.rotate', {
+                ${this._field('style.xaxis.labels.rotate', {
                     label: 'Label Rotation (degrees)',
                     helper: 'Rotate labels to prevent overlap (-90 for vertical)'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.border.show', {
+                ${this._field('style.xaxis.border.show', {
                     label: 'Show X-Axis Border'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.ticks.show', {
+                ${this._field('style.xaxis.ticks.show', {
                     label: 'Show X-Axis Ticks'
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Y-Axis Configuration -->
+            ${this._anyApplies(['style.yaxis.labels.show', 'style.yaxis.labels.width', 'style.yaxis.border.show', 'style.yaxis.ticks.show', 'style.yaxis.decimals']) ? html`
             <lcards-form-section
                 header="Y-Axis Configuration"
                 description="Vertical axis styling and labels"
                 icon="mdi:axis-y-arrow"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.yaxis.labels.show', {
+                ${this._field('style.yaxis.labels.show', {
                     label: 'Show Y-Axis Labels',
                     helper: 'Display value labels on the left side of the chart'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.labels.width')}
+                ${this._field('style.yaxis.labels.width')}
 
-                ${FormField.renderField(this, 'style.yaxis.border.show', {
+                ${this._field('style.yaxis.border.show', {
                     label: 'Show Y-Axis Border'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.ticks.show', {
+                ${this._field('style.yaxis.ticks.show', {
                     label: 'Show Y-Axis Ticks'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.decimals', {
+                ${this._field('style.yaxis.decimals', {
                     label: 'Value Decimal Places',
                     helper: 'Round displayed values to N decimal places (applies to axis labels, tooltips, and data labels). Leave empty for full precision.'
                 })}
             </lcards-form-section>
+            ` : ''}
 
-            ${CARTESIAN_CHART_TYPES.has(this._workingConfig.chart_type ?? 'line') ? this._renderReferenceLines() : ''}
+            ${this._anyApplies(['style.zero_line', 'style.thresholds']) ? this._renderReferenceLines() : ''}
 
             <!-- Legend Configuration -->
+            ${this._anyApplies(['style.legend.show']) ? html`
             <lcards-form-section
                 header="Legend Configuration"
                 description="Chart legend positioning and styling"
                 icon="mdi:label-multiple"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.legend.show', {
+                ${this._field('style.legend.show', {
                     label: 'Show Legend'
                 })}
 
                 ${this._legendShown() ? html`
-                    ${FormField.renderField(this, 'style.legend.position', {
+                    ${this._field('style.legend.position', {
                         label: 'Legend Position'
                     })}
 
-                    ${FormField.renderField(this, 'style.legend.align', {
+                    ${this._field('style.legend.align', {
                         label: 'Horizontal Alignment'
                     })}
 
-                    ${FormField.renderField(this, 'style.legend.font_size', { label: 'Font size' })}
+                    ${this._field('style.legend.font_size', { label: 'Font size' })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Data Labels Configuration -->
+            ${this._anyApplies(['style.data_labels.show']) ? html`
             <lcards-form-section
                 header="Data Labels"
                 description="Labels displayed on data points"
                 icon="mdi:label-variant"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.data_labels.show', {
+                ${this._field('style.data_labels.show', {
                     label: 'Show Data Labels',
                     helper: 'Display values directly on data points (can be cluttered with many points)'
                 })}
 
                 ${this._getNestedValue('style.data_labels.show') ? html`
-                    ${FormField.renderField(this, 'style.data_labels.offset_y', {
+                    ${this._field('style.data_labels.offset_y', {
                         label: 'Vertical Offset'
                     })}
 
-                    ${FormField.renderField(this, 'style.data_labels.font_size', { label: 'Font size' })}
+                    ${this._field('style.data_labels.font_size', { label: 'Font size' })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Tooltip Configuration -->
             <lcards-form-section
@@ -1939,12 +2008,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:tooltip-text"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.display.tooltip.show', {
+                ${this._field('style.display.tooltip.show', {
                     label: 'Show Tooltip'
                 })}
 
                 ${this._getNestedValue('style.display.tooltip.show') !== false ? html`
-                    ${FormField.renderField(this, 'style.display.tooltip.theme', {
+                    ${this._field('style.display.tooltip.theme', {
                         label: 'Tooltip Theme'
                     })}
                 ` : ''}
@@ -1973,7 +2042,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:format-horizontal-align-center"
                 ?expanded=${lines.length > 0 || !!this._workingConfig.style?.zero_line}>
 
-                ${FormField.renderField(this, 'style.zero_line', { label: 'Line at zero' })}
+                ${this._field('style.zero_line', { label: 'Line at zero' })}
                 ${this._workingConfig.style?.zero_line ? this._renderSingleColorPicker('style.zero_line_color', 'Zero line colour', 'Default: grey') : ''}
 
                 <h4>Thresholds</h4>
@@ -1998,7 +2067,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             @value-changed=${(e) => patchLine(index, { opacity: e.detail.value })}>
                         </ha-selector>
                         <div class="axis-toggles">
-                            <ha-selector .hass=${this.hass} .label=${'Dashed'} .value=${line.dash ?? false}
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Dashed'} .value=${line.dash ?? false}
                                 .selector=${{ boolean: {} }}
                                 @value-changed=${(e) => patchLine(index, { dash: e.detail.value || undefined })}>
                             </ha-selector>
@@ -2052,7 +2121,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     Theme mode sets the overall look. Use Appearance tab for detailed color control.
                 </lcards-message>
 
-                ${FormField.renderField(this, 'style.theme.mode', {
+                ${this._field('style.theme.mode', {
                     label: 'Theme Mode',
                     helper: 'Choose light or dark base theme'
                 })}
@@ -2061,13 +2130,14 @@ export class LCARdSChartStudioDialog extends LitElement {
 
 
             <!-- Monochrome Mode -->
+            ${this._anyApplies(['style.theme.monochrome.enabled']) ? html`
             <lcards-form-section
                 header="Monochrome Mode"
                 description="Single color with shade variations"
                 icon="mdi:invert-colors"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.theme.monochrome.enabled', {
+                ${this._field('style.theme.monochrome.enabled', {
                     label: 'Enable Monochrome'
                 })}
 
@@ -2078,15 +2148,16 @@ export class LCARdSChartStudioDialog extends LitElement {
                         @value-changed=${(e) => this._setNestedValue('style.theme.monochrome.color', e.detail.value)}>
                     </lcards-color-picker>
 
-                    ${FormField.renderField(this, 'style.theme.monochrome.shade_to', {
+                    ${this._field('style.theme.monochrome.shade_to', {
                         label: 'Shade Direction'
                     })}
 
-                    ${FormField.renderField(this, 'style.theme.monochrome.shade_intensity', {
+                    ${this._field('style.theme.monochrome.shade_intensity', {
                         label: 'Shade Intensity'
                     })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
         `;
     }
 
@@ -2098,7 +2169,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:animation"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.animation.preset', {
+                ${this._field('style.animation.preset', {
                     label: 'Animation Preset'
                 })}
 
@@ -2121,26 +2192,28 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderAdvancedTab() {
         return html`
             <!-- Formatters -->
+            ${this._anyApplies(['style.formatters.xaxis_label', 'style.formatters.yaxis_label', 'style.formatters.tooltip']) ? html`
             <lcards-form-section
                 header="Formatters"
                 description="Custom label and tooltip formatting"
                 icon="mdi:code-braces"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.formatters.xaxis_label', {
+                ${this._field('style.formatters.xaxis_label', {
                     label: 'X-Axis Label Format',
                     helper: "Template: 'MMM DD' or '{value}°C'"
                 })}
 
-                ${FormField.renderField(this, 'style.formatters.yaxis_label', {
+                ${this._field('style.formatters.yaxis_label', {
                     label: 'Y-Axis Label Format'
                 })}
 
-                ${FormField.renderField(this, 'style.formatters.tooltip', {
+                ${this._field('style.formatters.tooltip', {
                     label: 'Tooltip Format',
                     helper: "Template: '{x|MMM DD}: {y}°C'"
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Typography -->
             <lcards-form-section
@@ -2149,11 +2222,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:format-text"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.typography.font_family', {
+                ${this._field('style.typography.font_family', {
                     label: 'Font Family'
                 })}
 
-                ${FormField.renderField(this, 'style.typography.font_size', {
+                ${this._field('style.typography.font_size', {
                     label: 'Font Size'
                 })}
             </lcards-form-section>
@@ -2165,14 +2238,14 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:eye"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.display.toolbar', {
+                ${this._field('style.display.toolbar', {
                     label: 'Show Toolbar',
                     helper: 'Zoom, back, reset zoom and save as image'
                 })}
 
-                ${FormField.renderField(this, 'style.display.zoom_slider')}
+                ${this._field('style.display.zoom_slider')}
 
-                ${FormField.renderField(this, 'style.renderer')}
+                ${this._field('style.renderer')}
             </lcards-form-section>
 
             <!-- Raw ECharts options -->

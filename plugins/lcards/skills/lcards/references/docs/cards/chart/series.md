@@ -315,7 +315,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `stack` | string | - | Stack name: series with the same name are drawn on top of each other (line, area, column and bar) |
+| `stack` | string | - | Stack name: series with the same name are drawn on top of each other (line, area, column, bar and scatter) |
 
 ### Colours by value
 

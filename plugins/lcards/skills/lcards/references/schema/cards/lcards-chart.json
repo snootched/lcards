@@ -269,7 +269,7 @@
        },
        "stack": {
         "type": "string",
-        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up"
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
        },
        "marks": {
         "type": "array",
@@ -492,7 +492,7 @@
        },
        "stack": {
         "type": "string",
-        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up"
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
        },
        "marks": {
         "type": "array",
@@ -628,7 +628,7 @@
        },
        "stack": {
         "type": "string",
-        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up"
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
        },
        "marks": {
         "type": "array",
@@ -1818,7 +1818,7 @@
     },
     "fill": {
      "type": "object",
-     "description": "Fill configuration for area and bar charts",
+     "description": "How areas, bars, slices and radar shapes are filled",
      "properties": {
       "type": {
        "type": "string",
@@ -1943,7 +1943,7 @@
        "minimum": 0,
        "maximum": 20,
        "default": 4,
-       "description": "Grid line dash pattern"
+       "description": "Grid line dash length (0 draws solid lines). Default 4; 0 on a radar"
       },
       "row_colors": {
        "$ref": "#/$defs/lcards_chart_style_colors_series"
@@ -1959,7 +1959,7 @@
      "properties": {
       "show": {
        "type": "boolean",
-       "description": "Show/hide legend. Default: on for pie, donut, polarArea and radialBar (it names the slices and gauges), off for other chart types"
+       "description": "Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on radialBar, gauge, polarBar and a stacked bar3D; off for other chart types"
       },
       "position": {
        "type": "string",
@@ -1986,7 +1986,7 @@
        "type": "number",
        "minimum": 8,
        "maximum": 24,
-       "description": "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2; 12 for scatter and polarArea"
+       "description": "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2"
       }
      }
     },
@@ -2315,7 +2315,7 @@
     "color": {
      "type": "string",
      "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
-     "description": "boxPlot: colour of the boxes (upper and lower quartile). Default: the theme accent colour",
+     "description": "boxPlot: colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)",
      "examples": [
       "#FF9900"
      ]

@@ -18993,7 +18993,7 @@ function getChartSchema(options = {}) {
     color: { ...stateColorSchema, description: "Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest" },
     opacity: { type: "number", minimum: 0, maximum: 1, description: "Fill opacity for area and bar series; how see-through the 3D charts are" },
     yaxis_id: { type: "string", description: "Id of the yaxis[] entry this series uses" },
-    stack: { type: "string", description: "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up" },
+    stack: { type: "string", description: "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up" },
     marks: {
       type: "array",
       items: { type: "string", enum: ["min", "max", "average", "last"] },
@@ -19588,7 +19588,7 @@ function getChartSchema(options = {}) {
           // ================================================================
           fill: {
             type: "object",
-            description: "Fill configuration for area and bar charts",
+            description: "How areas, bars, slices and radar shapes are filled",
             "x-ui-hints": {
               label: "Fill",
               helper: "Configure fill type, opacity, and gradients",
@@ -19874,7 +19874,7 @@ function getChartSchema(options = {}) {
                 minimum: 0,
                 maximum: 20,
                 default: 4,
-                description: "Grid line dash pattern",
+                description: "Grid line dash length (0 draws solid lines). Default 4; 0 on a radar",
                 "x-ui-hints": {
                   label: "Dash Pattern",
                   selector: {
@@ -19906,7 +19906,7 @@ function getChartSchema(options = {}) {
             properties: {
               show: {
                 type: "boolean",
-                description: "Show/hide legend. Default: on for pie, donut, polarArea and radialBar (it names the slices and gauges), off for other chart types",
+                description: "Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on radialBar, gauge, polarBar and a stacked bar3D; off for other chart types",
                 "x-ui-hints": {
                   label: "Show Legend",
                   selector: {
@@ -19961,7 +19961,7 @@ function getChartSchema(options = {}) {
                 type: "number",
                 minimum: 8,
                 maximum: 24,
-                description: "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2; 12 for scatter and polarArea",
+                description: "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2",
                 "x-ui-hints": {
                   label: "Font Size",
                   selector: {
@@ -20544,7 +20544,7 @@ function getChartSchema(options = {}) {
           },
           color: {
             ...simpleColorSchema,
-            description: "boxPlot: colour of the boxes (upper and lower quartile). Default: the theme accent colour"
+            description: "boxPlot: colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)"
           },
           value_format: {
             type: "string",
