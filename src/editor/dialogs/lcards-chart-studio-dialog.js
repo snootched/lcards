@@ -647,6 +647,12 @@ export class LCARdSChartStudioDialog extends LitElement {
 
             // No height of its own: the card fills the preview (a set height shows as it will on the dashboard)
 
+            // Every edit redraws the preview: without a preset of its own it draws at once (no entrance
+            // animation replaying each time); the Effects tab shows the animation
+            if (this._activeTab !== 'effects' && !previewConfig.style?.animation?.preset) {
+                previewConfig.style = { ...(previewConfig.style ?? {}), animation: { ...(previewConfig.style?.animation ?? {}), preset: 'none' } };
+            }
+
             // VALIDATION: Check if config has required data sources
             // Skip preview if no valid data configured yet
             const hasValidData = this._hasValidDataConfig(previewConfig);
@@ -982,82 +988,82 @@ export class LCARdSChartStudioDialog extends LitElement {
             },
             {
                 value: 'area', label: 'Area', icon: 'mdi:chart-areaspline', minSeries: 1,
-                desc: 'Volume visualization', docs: 'chartTypes',
+                desc: 'Filled lines over time', docs: 'chartTypes',
                 infoText: 'Like Line, but fills the area below the curve. Good for showing volume or magnitude over time.'
             },
             {
                 value: 'bar', label: 'Bar', icon: 'mdi:chart-bar', minSeries: 1,
-                desc: 'Horizontal comparisons', docs: 'chartTypes',
+                desc: 'Horizontal bars over time', docs: 'chartTypes',
                 infoText: 'Horizontal bars, one per data point. Use Grouping on the series (for example Average per hour) to get one bar per time bucket.'
             },
             {
                 value: 'column', label: 'Column', icon: 'mdi:chart-bar-stacked', minSeries: 1,
-                desc: 'Vertical comparisons', docs: 'chartGrouping',
+                desc: 'Upright bars over time', docs: 'chartGrouping',
                 infoText: 'Vertical bars over time. Works best with Grouping on the series (for example Average per hour, or Delta per day for energy meters).'
             },
             {
                 value: 'scatter', label: 'Scatter', icon: 'mdi:chart-scatter-plot', minSeries: 1,
-                desc: 'Correlations', docs: 'chartTypes',
+                desc: 'Readings as dots', docs: 'chartTypes',
                 infoText: 'Plots individual readings as dots without connecting lines. Useful for spotting patterns and outliers. Tip: increase Marker Size in the Elements tab if the dots are too small.'
             },
             {
                 value: 'heatmap', label: 'Heatmap', icon: 'mdi:grid', minSeries: 1,
-                desc: 'Matrix / density', docs: 'chartGallery',
+                desc: 'A row of shaded cells per series', docs: 'chartGallery',
                 infoText: 'Grid of colour-intensity cells: each series is one row and time runs across the columns. Add Grouping (for example Average per 2h) so each cell is one bucket.'
             },
             {
                 value: 'pie', label: 'Pie', icon: 'mdi:chart-pie', minSeries: 2,
-                desc: 'Proportions (2+ series)', docs: 'chartGallery',
+                desc: 'Shares of a whole', docs: 'chartGallery',
                 infoText: `${latest} slice, named by the series Name). Use two or more, for example power per room.`
             },
             {
                 value: 'donut', label: 'Donut', icon: 'mdi:chart-donut', minSeries: 2,
-                desc: 'Proportions (2+ series)', docs: 'chartGallery',
+                desc: 'Shares, with a hole', docs: 'chartGallery',
                 infoText: `${latest} slice). Like Pie with an open centre; use two or more series.`
             },
             {
-                value: 'radar', label: 'Radar', icon: 'mdi:radar', minSeries: 1,
-                desc: 'Spider chart', docs: 'chartGallery',
+                value: 'radar', label: 'Radar', icon: 'mdi:radar', minSeries: 3,
+                desc: 'Values on spokes', docs: 'chartGallery',
                 infoText: `${latest} axis of the polygon, labelled by the series Name). Use three or more series that share a unit, for example the temperature of each room.`
             },
             {
                 value: 'radialBar', label: 'Radial Bar', icon: 'mdi:chart-arc', minSeries: 1,
-                desc: 'Circular gauges', docs: 'chartTypeOptions',
+                desc: 'A ring per series', docs: 'chartTypeOptions',
                 infoText: `${latest} gauge arc). Values from 0 to 100 work best (battery %, humidity, CPU %).`
             },
             {
-                value: 'polarArea', label: 'Polar', icon: 'mdi:chart-donut-variant', minSeries: 1,
-                desc: 'Directional data', docs: 'chartGallery',
+                value: 'polarArea', label: 'Polar Area', icon: 'mdi:chart-donut-variant', minSeries: 1,
+                desc: 'Equal wedges sized by value', docs: 'chartGallery',
                 infoText: `${latest} equal-angle segment, sized by its value).`
             },
             {
                 value: 'treemap', label: 'Treemap', icon: 'mdi:view-grid', minSeries: 1,
-                desc: 'Hierarchical data', docs: 'chartGallery',
+                desc: 'Boxes sized by value', docs: 'chartGallery',
                 infoText: `${latest} rectangle, its area sized by the value). Good for breakdowns like power or cost by room.`
             },
             {
                 value: 'rangeBar', label: 'Timeline', icon: 'mdi:chart-timeline', minSeries: 1,
-                desc: 'States over time', docs: 'chartTimeline',
+                desc: 'States over time (range bars)', docs: 'chartTimeline',
                 needs: 'entity history',
-                infoText: 'Each series is a row of bars, one bar for each stretch of time the entity held a state (on, heat, playing), coloured by state as Home Assistant\'s history does. Use entity series with their history (not statistics or data sources); set States to draw only some states.'
+                infoText: 'Each series is a row of bars, one bar for each stretch of time the entity held a state (on, heat, playing), coloured by state as Home Assistant\'s history does. Use entity series with their history (not statistics or data sources); in each series\' Timeline section, States to draw picks some states only.'
             },
             {
                 value: 'rangeArea', label: 'Range Area', icon: 'mdi:chart-bell-curve', minSeries: 1,
-                desc: 'Confidence bands', docs: 'chartRangeCharts',
+                desc: 'A low to high band', docs: 'chartRangeCharts',
                 needs: 'grouping or statistics',
                 infoText: 'Shaded band between a low and a high value over time. Set each series to Grouping: Min/max band, or use long-term statistics (the band runs from each period\'s min to max).'
             },
             {
                 value: 'candlestick', label: 'Candlestick', icon: 'mdi:finance', minSeries: 1,
-                desc: 'OHLC financial data', docs: 'chartRangeCharts',
+                desc: 'Open, high, low, close', docs: 'chartRangeCharts',
                 needs: 'grouping',
                 infoText: 'Open/high/low/close bars per time bucket. Set each series to Grouping: Open/high/low/close with a bucket length (e.g. 1h).'
             },
             {
                 value: 'boxPlot', label: 'Box Plot', icon: 'mdi:chart-box-outline', minSeries: 1,
-                desc: 'Statistical distribution', docs: 'chartRangeCharts',
+                desc: 'The spread of values', docs: 'chartRangeCharts',
                 needs: 'grouping',
-                infoText: 'Distribution per time bucket (min, quartiles, median, max). Set each series to Grouping: Box plot values with a bucket length (e.g. 1d).'
+                infoText: 'Distribution per time bucket (min, quartiles, median, max). Each series is grouped into Box plot values per bucket (1h to start; 1d gives one box a day).'
             },
             {
                 value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
@@ -1277,7 +1283,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Time span'}
-                        .helper=${'e.g. 6h, 2d, 1w (default 24h)'}
+                        .helper=${'e.g. 6h, 2d, 1w, 2mo (default 24h)'}
                         .value=${config.graph_span ?? ''}
                         .selector=${{ text: { placeholder: '24h' } }}
                         @value-changed=${(e) => this._updateConfig('graph_span', e.detail.value)}>
@@ -2277,7 +2283,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                         label: 'Legend Position'
                     })}
 
-                    ${this._field('style.legend.align', {
+                    ${['left', 'right'].includes(this._workingConfig.style?.legend?.position) ? '' : this._field('style.legend.align', {
                         label: 'Horizontal Alignment'
                     })}
 
@@ -2328,6 +2334,18 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ` : ''}
             </lcards-form-section>
         `;
+    }
+
+    /**
+     * A new threshold's value: the first series' current value, rounded (0 would
+     * stretch the axis to zero on most charts).
+     * @private
+     * @returns {number}
+     */
+    _firstValue() {
+        const entity = (this._workingConfig.sources ?? [])[0]?.entity;
+        const v = Number(this.hass?.states?.[entity]?.state);
+        return Number.isFinite(v) ? Math.round(v) : 0;
     }
 
     /**
@@ -2397,7 +2415,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     </div>
                 `)}
                 <ha-button appearance="outlined"
-                    @click=${() => setLines([...lines, { value: 0 }])}>
+                    @click=${() => setLines([...lines, { value: this._firstValue() }])}>
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add threshold
                 </ha-button>
@@ -2545,7 +2563,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Display Options -->
             <lcards-form-section
                 header="Display Options"
-                description="Toolbar and other UI elements"
+                description=${this._applies('style.display.toolbar') ? 'The toolbar, the zoom slider and how the chart is drawn' : 'How the chart is drawn'}
                 icon="mdi:eye"
                 ?expanded=${false}>
 

@@ -59,6 +59,7 @@ export function buildPie(ctx) {
         color: labelColors[0],
         fontFamily: text.fontFamily,
         fontSize: Number(style.data_labels?.font_size ?? text.fontSize),
+        fontWeight: 600,
         formatter: (/** @type {any} */ p) => `${Math.round(p.percent ?? 0)}%`
       },
       labelLine: { show: chartType === 'donut' },

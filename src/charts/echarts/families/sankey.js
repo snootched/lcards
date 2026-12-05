@@ -192,7 +192,7 @@ export function sankeyFlows({ series, amounts, style = {}, hass }) {
     if (!(own > 0)) continue;
     const parts = kids.reduce((sum, c) => sum + boxes[c].value, 0);
     const rest = own - parts;
-    if (rest < 0 && -rest > own * UNTRACKED_SHARE) warnings.push(`The parts of "${boxes[b].name}" add up to more than it.`);
+    if (rest < 0 && -rest > own * UNTRACKED_SHARE) warnings.push(`The parts of "${boxes[b].name}" add up to more than it, so it has no untracked box.`);
     if (untracked && rest > own * UNTRACKED_SHARE) {
       const u = boxes.length;
       boxes.push({ name: untrackedName, value: rest, kind: 'untracked' });
