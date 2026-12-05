@@ -31,7 +31,9 @@ export const VALID_CHART_TYPES = Object.freeze([
   'barRace',      // a live ranking
   'sunburst',     // rings by floor, area, device
   'themeRiver',   // bands flowing over time
-  'bar3D'         // 3D bars, hour of day by day
+  'bar3D',        // 3D bars, hour of day by day
+  'surface',      // the same grid as a 3D sheet
+  'scatter3D'     // three sources as x, y and z
 ]);
 
 /**

@@ -472,7 +472,9 @@ sources:
 
 **A `bar3D` chart is a 3D block of bars: the hours of the day across, the days back into the scene, each bar as tall as that hour's value.** Days of warm afternoons or busy evenings rise up as ridges. Drag it to turn it.
 
-- Use one series over several days (`graph_span: 7d` or more). Bars are shaded from blue (low) through orange to red (high).
+- Use a window of several days (`graph_span: 7d` or more). One series is shaded from blue (low) through its colour to red (high).
+- `style.grid3d.rows: weekday` gives a row for each day of the week instead, every week of the window combined into it: a punch card of the weekly rhythm.
+- Several series stack on top of each other, each in its own colour, so the top of each bar is their total.
 - It draws with WebGL, so it needs a device that has it (any current browser or tablet).
 
 ```yaml live
@@ -480,18 +482,106 @@ type: custom:lcards-chart
 chart_type: bar3D
 graph_span: 7d
 sources:
-  - entity: sensor.outdoor_temperature
+  - entity: sensor.demo_outdoor_temperature
     name: Outside
     unit: °C
 style:
-  bar3d:
+  grid3d:
     rotate: true
+```
+
+This one is a punch card of two weeks of power use, the bars see-through:
+
+```yaml live
+type: custom:lcards-chart
+chart_type: bar3D
+graph_span: 14d
+sources:
+  - entity: sensor.demo_power
+    name: Power
+    unit: W
+    opacity: 0.6
+style:
+  grid3d:
+    rows: weekday
+```
+
+::: details More about the 3D charts
+- **Stacking:** a stack lines its series up hour by hour; an hour a series has no value for counts as 0.
+- **Days of the week** start on the first day of the week set in your Home Assistant profile.
+- **Reduced motion:** `style.grid3d.rotate` does nothing when your device asks for reduced motion.
+- **The camera, light and look** are Apache ECharts options: set them under [`style.echarts_options`](./styling#raw-echarts-options) (`grid3D.viewControl`, `grid3D.light`), or on a series under its `echarts_options` (`shading: realistic`).
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `bar3D` for a 3D skyline |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself (not when your device asks for reduced motion) |
+| `style.grid3d.rows` | string | `day` | `day`: a row for each day of the window; `weekday`: a row for each day of the week |
+| `style.fill.opacity` | number | `1` | How see-through the bars are, 0 to 1 |
+| `opacity` | number | `style.fill.opacity` | On a series: how see-through its bars are |
+| `group_by.func` | string | `avg` | On a series: how an hour's values combine |
+
+## 3D surface
+
+**A `surface` chart draws the 3D skyline's grid as one smooth sheet: hours across, days back, the height that hour's value.** The daily rhythm shows as hills and valleys, shaded from blue (low) to red (high).
+
+- Use one series over several days (`graph_span: 7d` or more); `style.grid3d.rows: weekday` folds the window into a week, as on the [3D skyline](#_3d-skyline).
+- An hour with no value leaves a hole in the sheet, such as the hours still to come today.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: surface
+graph_span: 7d
+sources:
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+    unit: °C
 ```
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.bar3d.rotate` | boolean | `false` | Turn slowly by itself (not when your device asks for reduced motion) |
-| `group_by.func` | string | `avg` | On the series: how an hour's values combine |
+| `chart_type` | string | `line` | `surface` for a 3D surface |
+| `style.surface.wireframe` | boolean | `true` | Draw the grid lines on the sheet |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
+| `style.grid3d.rows` | string | `day` | `day` or `weekday`, as on the 3D skyline |
+| `style.fill.opacity` | number | `1` | How see-through the sheet is, 0 to 1 |
+
+## 3D scatter
+
+**A `scatter3D` chart puts three series against each other, the first on the x axis, the second on y and the third on z, with a dot for every moment over the window.** Values that move together show as a shape: here, a day of outside temperature against humidity against power.
+
+- At each moment it takes every series' latest value, so [group](./series#grouping) the series over the same buckets for one dot per bucket.
+- A fourth series colours the dots by its value, from blue (low) to red (high). Without one, the dots fade from the oldest to the newest.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: scatter3D
+graph_span: 24h
+sources:
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+    unit: °C
+    group_by:
+      duration: 30min
+  - entity: sensor.demo_humidity
+    name: Humidity
+    unit: "%"
+    group_by:
+      duration: 30min
+  - entity: sensor.demo_power
+    name: Power
+    unit: W
+    group_by:
+      duration: 30min
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `scatter3D` for a 3D scatter |
+| `style.markers.size` | number | `6` | The size of the dots |
+| `style.markers.shape` | string | `circle` | The shape of the dots |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
 
 ## Mixing chart types
 

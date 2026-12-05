@@ -160,3 +160,43 @@
           - { entity: input_number.lcards_test_shields, name: Shields, path: [Tactical] }
           - { entity: input_number.lcards_test_humidity, name: Humidity, path: [Operations] }
           - { entity: input_number.lcards_test_value, name: Value, path: [Operations] }
+
+# The 3D charts: a punch card skyline by day of the week, a surface and a 3D scatter
+# (room sensors only behind neutral names).
+- name: charts-3d
+  size: [1300, 380]
+  selector: lcards-layout-card
+  padding: 16
+  settle: 5000
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 380px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: '"sky surface scatter"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: sky }
+        chart_type: bar3D
+        height: 380
+        graph_span: 14d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        style: { grid3d: { rows: weekday } }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: surface }
+        chart_type: surface
+        height: 380
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: scatter }
+        chart_type: scatter3D
+        height: 380
+        graph_span: 24h
+        sources:
+          - { entity: sensor.office_sensor_temperature, name: Temperature, unit: °C, group_by: { duration: 30min } }
+          - { entity: sensor.office_sensor_humidity, name: Humidity, unit: "%", group_by: { duration: 30min } }
+          - { entity: sensor.desk_sensor_illuminance, name: Light, unit: lx, group_by: { duration: 30min } }

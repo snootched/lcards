@@ -408,10 +408,11 @@ test('2026.12.1: the Apache ECharts view draws every chart with no errors', asyn
     expect(view.release).toBe('2026.12.1');
     await openView(page, view);
     const charts = page.locator('.demo-board-stage lcards-chart');
-    await expect(charts).toHaveCount(17);
-    await expect.poll(() => charts.evaluateAll(els => els.filter(el => /** @type {any} */ (el)._chartReady).length), { timeout: 30_000 }).toBe(17);
+    await expect(charts).toHaveCount(20);
+    await expect.poll(() => charts.evaluateAll(els => els.filter(el => /** @type {any} */ (el)._chartReady).length), { timeout: 30_000 }).toBe(20);
     const types = await charts.evaluateAll(els => els.map(el => /** @type {any} */ (el)._chart?.chart.getOption().series[0].type));
     expect(types).toContain('heatmap'); // the calendar
+    for (const gl of ['bar3D', 'surface', 'scatter3D']) expect(types).toContain(gl);
     await page.waitForTimeout(2000); // the charts' entrance animations
     await page.locator('.demo-board-stage').screenshot({ path: 'test-results/live-demo-chart-echarts.png' });
     expect(errors).toEqual([]);

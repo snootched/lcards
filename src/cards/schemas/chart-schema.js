@@ -70,7 +70,9 @@ export function getChartSchema(options = {}) {
         'barRace',
         'sunburst',
         'themeRiver',
-        'bar3D'
+        'bar3D',
+        'surface',
+        'scatter3D'
     ];
 
     const SPAN_UNITS = ['minute', 'hour', 'day', 'week', 'month', 'year'];
@@ -94,7 +96,7 @@ export function getChartSchema(options = {}) {
         stroke_width: { type: 'number', minimum: 0, maximum: 20, description: 'Line width for this series' },
         stroke_dash: { type: 'number', minimum: 0, maximum: 20, description: 'Dash length for this series (0 = solid)' },
         color: { ...stateColorSchema, description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest' },
-        opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area/bar series' },
+        opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area and bar series; how see-through the 3D charts are' },
         yaxis_id: { type: 'string', description: 'Id of the yaxis[] entry this series uses' },
         stack: { type: 'string', description: 'Stack name: series with the same stack are drawn on top of each other (line, area, column, bar). Stack grouped series so their points line up' },
         marks: {
@@ -1772,11 +1774,25 @@ opacityTo: {
                         },
                         additionalProperties: false
                     },
-                    bar3d: {
+                    grid3d: {
                         type: 'object',
-                        description: 'bar3D: the 3D skyline',
+                        description: 'bar3D, surface and scatter3D: the 3D charts',
                         properties: {
-                            rotate: { type: 'boolean', default: false, description: 'Turn slowly by itself (not with reduced motion)' }
+                            rotate: { type: 'boolean', default: false, description: 'Turn slowly by itself (not with reduced motion)' },
+                            rows: {
+                                type: 'string',
+                                enum: ['day', 'weekday'],
+                                default: 'day',
+                                description: 'bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)'
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    surface: {
+                        type: 'object',
+                        description: 'surface: the 3D sheet',
+                        properties: {
+                            wireframe: { type: 'boolean', default: true, description: 'Draw the grid lines on the sheet' }
                         },
                         additionalProperties: false
                     },

@@ -1,6 +1,6 @@
 # Charts drawn with Apache ECharts (2026.12.1): the chart types the chart-types view
 # doesn't have, and what the move to ECharts added (stacking, colours by value,
-# marks, the zoom slider, the calendar, linked charts across types). Same four
+# marks, the zoom slider, the calendar, linked charts across types, the 3D charts). Same four
 # helpers as chart-types, so a slider moves every chart.
 title: Apache ECharts
 path: chart-echarts
@@ -170,7 +170,28 @@ sections:
         graph_span: 7d
         sources:
           - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
-        style: { bar3d: { rotate: true } }
+        style: { grid3d: { rotate: true } }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: bar3D
+        graph_span: 14d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, opacity: 0.6 }
+        style: { grid3d: { rows: weekday } }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: surface
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: scatter3D
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { duration: 1min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, group_by: { duration: 1min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { duration: 1min } }
         grid_options: { columns: 12, rows: 6 }
       - type: custom:lcards-chart
         chart_type: themeRiver

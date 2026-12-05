@@ -43,6 +43,8 @@ import { buildPolarBar } from './echarts/families/polar-bar.js';
 import { buildSunburst } from './echarts/families/sunburst.js';
 import { buildThemeRiver } from './echarts/families/theme-river.js';
 import { buildBar3D } from './echarts/families/bar3d.js';
+import { buildSurface } from './echarts/families/surface.js';
+import { buildScatter3D } from './echarts/families/scatter3d.js';
 import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
@@ -69,7 +71,9 @@ const FAMILIES = [
   { types: new Set(['polarBar']), build: buildPolarBar },
   { types: new Set(['sunburst']), build: buildSunburst },
   { types: new Set(['themeRiver']), build: buildThemeRiver },
-  { types: new Set(['bar3D']), build: buildBar3D }
+  { types: new Set(['bar3D']), build: buildBar3D },
+  { types: new Set(['surface']), build: buildSurface },
+  { types: new Set(['scatter3D']), build: buildScatter3D }
 ];
 
 /**
