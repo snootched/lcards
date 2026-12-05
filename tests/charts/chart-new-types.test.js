@@ -50,7 +50,7 @@ test('sankey: a box with its own sensor shows the rest as untracked; parts that 
     assert.deepEqual(flowText(sankeyFlows({ series, amounts: [1000, 300, 200], style: { sankey: { untracked: false } } })), ['House > Kitchen: 300', 'House > Office: 200']);
     assert.equal(flowText(sankeyFlows({ series, amounts: [1000, 300, 200], style: { sankey: { untracked_name: 'Other' } } }))[2], 'House > Other: 500');
     const over = sankeyFlows({ series, amounts: [400, 300, 200] });
-    assert.deepEqual(over.warnings, ['The parts of "House" add up to more than it.']);
+    assert.deepEqual(over.warnings, ['The parts of "House" add up to more than it, so it has no untracked box.']);
 });
 
 test('sankey: feeds makes a supply on the left, flowing into its box', () => {

@@ -403,7 +403,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           { value: 'state', label: 'By current value' },
           { value: 'none', label: 'As Home Assistant lists them' }
         ], (v) => this._patch(index, { sort: v === 'name' ? undefined : v }))}
-        ${this._number('Most series', series.max_items, (v) => this._patch(index, { max_items: v && v > 0 ? v : undefined }), { min: 1, max: 50 })}
+        ${this._number('Most entities', series.max_items, (v) => this._patch(index, { max_items: v && v > 0 ? v : undefined }), { min: 1, max: 50 })}
       ` : html`
       <ha-selector
         class=${kind === 'statistics' ? '' : 'full'}
@@ -801,6 +801,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             ${!on('marks') ? nothing : html`<ha-selector .required=${false}
               .hass=${this.hass}
               .label=${'Marks'}
+              .helper=${'Label the lowest, highest and latest values, and draw the average (the first of tied points)'}
               .selector=${{ select: { multiple: true, mode: 'dropdown', options: MARKS } }}
               .value=${Array.isArray(series.marks) ? series.marks : []}
               @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { marks: e.detail.value?.length ? e.detail.value : undefined })}>
