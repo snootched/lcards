@@ -10,6 +10,7 @@
 import { textBasics, palette, seriesColor, tooltipBox, animationOption, seriesAmounts } from '../style.js';
 import { tooltipRow } from '../tooltip.js';
 import { formatValue } from '../../chart-format.js';
+import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 
 const LEVELS = ['floor', 'area', 'device'];
 
@@ -77,13 +78,19 @@ export function buildSunburst(ctx) {
   };
   const tree = sunburstTree(series, amounts, pathOf);
   const colors = palette(ctx, Math.max(1, tree.length));
-  // each top ring in its own colour; a source's own colour wins on its slice
+  // each top ring in its own colour, its children shades of it (siblings a little apart);
+  // a source's own colour wins on its slice
   tree.forEach((node, i) => { node.itemStyle = { color: colors[i % colors.length] }; });
-  const own = (/** @type {any[]} */ nodes) => nodes.forEach((n) => {
-    if (n.children) own(n.children);
+  const shade = (/** @type {any[]} */ nodes, /** @type {string} */ parent) => nodes.forEach((n, j) => {
+    const tint = 0.18 + (nodes.length > 1 ? (0.32 * j) / (nodes.length - 1) : 0);
+    n.itemStyle = { color: ColorUtils.mix('#ffffff', parent, tint) };
+    if (n.children) shade(n.children, n.itemStyle.color);
     else if (typeof series[n.index]?.color === 'string') n.itemStyle = { color: seriesColor(ctx, colors, n.index) };
   });
-  own(tree);
+  tree.forEach((node) => {
+    if (node.children) shade(node.children, node.itemStyle.color);
+    else if (typeof series[node.index]?.color === 'string') node.itemStyle = { color: seriesColor(ctx, colors, node.index) };
+  });
   const decimals = style.yaxis?.decimals ?? null;
   const unit = series.find((s) => s.unit)?.unit;
   const gap = color(style.colors?.background && style.colors.background !== 'transparent' ? style.colors.background : undefined, '#000000');

@@ -7,7 +7,7 @@ Every chart type with an example, the options some of them have, and how to mix 
 **Line, area, column, bar, scatter and heatmap charts plot each series over the time window.** Use them for history: how a value moved over hours, days or weeks.
 
 - Columns and heatmaps read best with [grouping](./series#grouping), one column or cell per bucket.
-- A heatmap shades each row on its own scale, from faint (that row's lowest value) to full colour (its highest), so rows in different units still show their ups and downs.
+- A heatmap shades each row on its own scale, from faint (that row's lowest value) to full colour (its highest), so rows in different units still show their ups and downs. Each row's lowest to highest value is written at its right end: compare a row with itself, not with the others.
 - A horizontal `bar` chart draws one bar per point, labelled with its time on the vertical axis, and puts the values along the bottom; group it so there are only a few bars.
 
 ```yaml live
@@ -413,6 +413,7 @@ sources:
 
 - Use a window of several days (`graph_span: 7d`) so each hour is an average of many days. A series' `group_by.func` of `sum`, `max`, `min` or `last` changes how the hours are combined.
 - Hours are in your Home Assistant time zone; several series stack.
+- The scale fits the values, so small differences show (a temperature sits far from 0); the rings are labelled with their values.
 
 ```yaml live
 type: custom:lcards-chart
@@ -434,6 +435,7 @@ sources:
 
 - The rings come from each entity's floor, area and device in Home Assistant; `style.sunburst.levels` picks which. An entity without an area goes under Other.
 - A series' own `path` (a list of ring names) wins: use it for data sources or anything without an area.
+- Each ring in the middle has its own colour, and the rings around it are lighter shades of it; a series' own `color` colours its slice.
 - Click a ring to zoom into it; click the middle to go back.
 
 ```yaml live

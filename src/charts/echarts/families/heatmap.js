@@ -69,6 +69,8 @@ export function buildHeatmap(ctx) {
 
   /** @type {Array<Array<any>>} */
   const seriesItems = [];
+  /** Each row's lowest to highest value, written at its right end (every row has its own scale) */
+  const rowRanges = [];
   const echartsSeries = series.map((s, index) => {
     const list = (points[index] ?? []).filter((p) => typeof p.v === 'number' && Number.isFinite(p.v));
     const width = cellWidth(list.map((p) => p.t));
@@ -77,6 +79,9 @@ export function buildHeatmap(ctx) {
     const values = list.map((p) => p.v);
     const min = values.length ? Math.min(...values) : 0;
     const range = (values.length ? Math.max(...values) : 0) - min;
+    rowRanges[index] = values.length
+      ? `${formatValue(hass, min, { decimals: s.float_precision ?? decimals })}–${formatValue(hass, min + range, { decimals: s.float_precision ?? decimals, unit: s.unit })}`
+      : '';
     /** 0 (lowest in the row) to 1 (highest); a row that never changes is drawn full */
     const level = (/** @type {number} */ v) => (range > 0 ? (v - min) / range : 1);
     const items = list.map((p, i) => {
@@ -153,7 +158,7 @@ export function buildHeatmap(ctx) {
       splitLine: { show: false },
       axisPointer: { show: true, type: 'line', triggerTooltip: false, label: { show: false }, lineStyle: { color: text.axisColor, type: [4, 4] } }
     },
-    yAxis: {
+    yAxis: [{
       type: 'category',
       data: series.map((s) => s.name),
       inverse: true,
@@ -167,7 +172,22 @@ export function buildHeatmap(ctx) {
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false }
-    },
+    }, {
+      // the row's own scale: lowest to highest
+      type: 'category',
+      position: 'right',
+      data: rowRanges,
+      inverse: true,
+      axisLabel: {
+        show: style.yaxis?.labels?.show ?? true,
+        color: color(style.colors?.axis?.y, text.axisColor),
+        fontFamily: text.fontFamily,
+        fontSize: Math.max(9, text.fontSize - 2)
+      },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { show: false }
+    }],
     series: echartsSeries
   };
 }

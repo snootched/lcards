@@ -80,6 +80,9 @@ export function buildGauge(ctx) {
   const half = extent.maxY <= 0.05;
   const total = values.reduce((sum, v) => sum + v, 0);
 
+  const totalDecimals = style.yaxis?.decimals ?? series.find((x) => x.float_precision !== undefined)?.float_precision ?? null;
+  const units = [...new Set(series.map((x) => x.unit).filter(Boolean))];
+  const sharedUnit = units.length === 1 ? units[0] : undefined;
   return {
     ...anim.option,
     backgroundColor: color(style.colors?.background, 'transparent'),
@@ -137,7 +140,8 @@ export function buildGauge(ctx) {
         x: cx,
         y: cy - text.fontSize,
         style: {
-          text: `TOTAL\n${percent ? `${Math.round(total)}%` : formatValue(hass, total, { decimals: 1 })}`,
+          // the sum in the series' decimals and their shared unit (the sum of percents as a plain sum)
+          text: `TOTAL\n${percent ? formatValue(hass, total, { decimals: 0 }) : formatValue(hass, total, { decimals: totalDecimals, unit: sharedUnit })}`,
           fill: valueColor,
           align: 'center',
           verticalAlign: 'middle',

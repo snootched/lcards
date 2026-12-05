@@ -65,8 +65,9 @@ export const OPTION_CHART_TYPES = {
 
     // colours
     'style.colors.series': except(ALL, ['treemap']),
-    'style.colors.stroke': [...CART, ...PIES, 'radar'],
-    'style.colors.fill': [...CART, 'radar'],
+    // candles take their own up and down colours only
+    'style.colors.stroke': [...except(CART, ['candlestick']), ...PIES, 'radar'],
+    'style.colors.fill': [...except(CART, ['candlestick', 'boxPlot']), 'radar'],
     'style.colors.background': ALL,
     'style.colors.foreground': ALL,
     'style.colors.grid': except(ALL, [...PIES, 'radialBar', 'treemap', 'sankey', 'sunburst']),
@@ -83,7 +84,7 @@ export const OPTION_CHART_TYPES = {
     'style.colors.candlestick.down': ['candlestick'],
 
     // stroke and fill
-    'style.stroke.width': [...CART, 'rangeBar', ...PIES, 'radar'],
+    'style.stroke.width': [...except(CART, ['candlestick']), 'rangeBar', ...PIES, 'radar'],
     'style.stroke.curve': LINES,
     'style.stroke.dash_array': LINES,
     'style.fill.type': FILL_TYPE,
@@ -110,7 +111,8 @@ export const OPTION_CHART_TYPES = {
     'style.xaxis.labels.rotate': CART,
     'style.xaxis.border.show': [...CART, 'rangeBar', 'heatmap'],
     'style.xaxis.ticks.show': [...CART, 'rangeBar'],
-    'style.yaxis.labels.show': [...CART, 'rangeBar', 'heatmap'],
+    // on a 24-hour clock: the rings' values
+    'style.yaxis.labels.show': [...CART, 'rangeBar', 'heatmap', 'polarBar'],
     'style.yaxis.labels.width': [...CART, 'rangeBar', 'heatmap'],
     'style.yaxis.border.show': CART,
     'style.yaxis.ticks.show': CART,

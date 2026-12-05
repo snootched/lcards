@@ -202,7 +202,8 @@ test('the series editor edits a sunburst path and raw options per series', async
         const studio = /** @type {any} */ (window).__studio;
         const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
         await list.updateComplete;
-        const path = [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === 'Rings (path)');
+        const rings = [...list.shadowRoot.querySelectorAll('ha-selector')].filter((s) => s.label === 'Middle ring' || /^Ring \d/.test(s.label));
+        const path = { value: rings.map((r) => r.value) };
         const raw = list.shadowRoot.querySelector('lcards-form-section[header="Raw ECharts options"] ha-yaml-editor');
         raw.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { label: { show: true } }, isValid: true } }));
         await studio.updateComplete;
@@ -411,4 +412,32 @@ test('picking a type and adding series sets up what the type needs', async ({ pa
     expect(r.calendarSeries).toEqual({ entity: '', statistics: { type: 'mean', period: 'day' } });
     expect(r.short).toBe('Add 1 more series');
     expect(r.preview).toBe('Add a series');
+});
+
+// Walkthrough 2 blocker: "Add" in the sunburst's path did nothing (the empty new row was dropped)
+test('sunburst rings: Add ring keeps the empty ring, suggests names other series use', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sunburst', sources: [
+        { entity: 'sensor.demo_power', path: ['Engineering'] },
+        { entity: 'sensor.demo_humidity' }
+    ] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 1;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[1];
+        const middle = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Middle ring');
+        const suggested = middle.selector.select.options.map((o) => o.value);
+        middle.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Engineering' } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        [...card.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add ring')).click();
+        await list.updateComplete;
+        const rings = [...card.querySelectorAll('ha-selector')].filter((s) => s.label === 'Middle ring' || /^Ring \d/.test(s.label)).length;
+        return { suggested, rings, path: studio._workingConfig.sources[1].path };
+    });
+    expect(r.suggested).toEqual(['Engineering']);
+    expect(r.rings).toBe(2);
+    expect(r.path).toEqual(['Engineering']);
 });

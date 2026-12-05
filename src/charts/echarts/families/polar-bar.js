@@ -81,7 +81,14 @@ export function buildPolarBar(ctx) {
       type: 'value',
       // fit the values (a temperature sits far from 0); amounts that start at 0 keep it
       scale: true,
-      axisLabel: { show: false },
+      // the rings' values: the scale doesn't start at 0, so say where it is
+      axisLabel: {
+        show: style.yaxis?.labels?.show ?? true,
+        color: text.axisColor,
+        fontFamily: text.fontFamily,
+        fontSize: Math.max(9, text.fontSize - 2),
+        formatter: (/** @type {number} */ v) => formatValue(hass, v, { decimals: style.yaxis?.decimals ?? null, unit: series[0]?.unit })
+      },
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: style.grid?.show ?? true, lineStyle: { color: text.gridColor, type: [4, 4], opacity: 0.5 } }

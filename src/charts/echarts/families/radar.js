@@ -36,11 +36,14 @@ export function fitRadar(box, names, fontSize, showLabels) {
 }
 
 /** A round number at or above the largest value (the shared spoke scale). */
-function niceMax(values) {
+export function niceMax(values) {
   const max = Math.max(0, ...values.filter(Number.isFinite));
   if (max <= 0) return 1;
-  const step = 10 ** Math.floor(Math.log10(max));
-  return Math.ceil((max * 1.05) / step) * step;
+  // round up in steps a tenth of the magnitude (2s below half of it, 5s above): 100 stays 100,
+  // 96 makes 100, 77 makes 80, 23 makes 24 (a 1.05 pad in whole magnitudes sent 100 to 200)
+  const magnitude = 10 ** Math.floor(Math.log10(max));
+  const step = (magnitude / 10) * (max >= magnitude * 5 ? 5 : 2);
+  return Math.round(Math.ceil(max / step - 1e-9) * step * 1e6) / 1e6;
 }
 
 /**
