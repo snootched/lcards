@@ -33,9 +33,9 @@ const CASES = [
     ['boxPlot', grouped('box'), 'boxplot'],
     ['calendar', [{ entity: 'sensor.demo_power', name: 'Power', statistics: { type: 'mean', period: 'day' } }], 'heatmap'],
     ['sankey', [
-        { entity: 'sensor.demo_power', name: 'Solar', from: 'Solar', to: 'House' },
-        { entity: 'sensor.demo_temperature', name: 'Grid', from: 'Grid', to: 'House' },
-        { entity: 'sensor.demo_humidity', name: 'Kitchen', from: 'House', to: 'Kitchen' }
+        { entity: 'sensor.demo_power', name: 'Solar', feeds: 'House' },
+        { entity: 'sensor.demo_temperature', name: 'Grid', feeds: 'House' },
+        { entity: 'sensor.demo_humidity', name: 'Kitchen', part_of: 'House' }
     ], 'sankey'],
     ['gauge', [{ entity: 'sensor.demo_humidity', name: 'Humidity', color: { 'above:70': '#cc6666', default: '#9999ff' } }], 'gauge'],
     ['barRace', three, 'bar'],

@@ -249,9 +249,6 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const [normalized] = normalizeChartSources({ chart_type: this.config?.chart_type, sources: [series] });
     const problem = normalized && arrayChartProblem(normalized, this.config?.chart_type || 'line');
     if (problem) warnings.push(`This chart type plots ranges: ${problem}.`);
-    if (this.config?.chart_type === 'sankey' && (!series.from || !series.to)) {
-      warnings.push('A flow needs a From box and a To box: set them under Display. The flow is left out until both are set.');
-    }
     return warnings;
   }
 
@@ -418,6 +415,97 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
+  /**
+   * A series' name as the chart shows it (its box on a sankey): its own name,
+   * else its entity's friendly name.
+   * @param {Record<string, any>} series
+   */
+  _displayName(series) {
+    if (series.name) return String(series.name).trim();
+    const state = series.entity ? this.hass?.states?.[series.entity] : undefined;
+    return String(state?.attributes?.friendly_name ?? series.entity ?? series.datasource ?? '').trim();
+  }
+
+  /**
+   * Every sankey box by name and the box it is part of: the series, the named
+   * boxes (style.sankey.boxes) and any name a part_of or feeds uses.
+   * @returns {{names: string[], parentOf: Map<string, string>}}
+   */
+  _sankeyBoxes() {
+    /** @type {Map<string, string>} */
+    const parentOf = new Map();
+    const names = [];
+    const add = (/** @type {string} */ n) => { if (n && !names.includes(n)) names.push(n); };
+    for (const s of this._sources) {
+      const name = this._displayName(s);
+      add(name);
+      if (s.part_of) { add(String(s.part_of).trim()); parentOf.set(name, String(s.part_of).trim()); }
+      if (s.feeds) add(String(s.feeds).trim());
+    }
+    for (const b of this.config?.style?.sankey?.boxes ?? []) {
+      add(String(b?.name ?? '').trim());
+      if (b?.part_of) { add(String(b.part_of).trim()); parentOf.set(String(b.name).trim(), String(b.part_of).trim()); }
+    }
+    return { names, parentOf };
+  }
+
+  /**
+   * Sankey: the series' box and where it sits. "Part of" lists the other boxes
+   * except this one and those inside it (a loop); a new name makes a new box.
+   * @param {Record<string, any>} series
+   * @param {number} index
+   */
+  _renderFlowFields(series, index) {
+    const own = this._displayName(series);
+    const role = series.feeds ? 'feeds' : 'part_of';
+    const { names, parentOf } = this._sankeyBoxes();
+    /** Is `name` this box or inside it? */
+    const inside = (/** @type {string} */ name) => {
+      for (let n = name, i = 0; n && i < names.length + 1; n = parentOf.get(n) ?? '', i++) if (n === own) return true;
+      return false;
+    };
+    /** Is `name` above this box? (it can't be fed by a box it holds) */
+    const above = (/** @type {string} */ name) => {
+      for (let n = parentOf.get(own), i = 0; n && i < names.length; n = parentOf.get(n), i++) if (n === name) return true;
+      return false;
+    };
+    const choices = names.filter((n) => n !== own && (role === 'part_of' ? !inside(n) : !above(n)));
+    const current = String(series[role] ?? '').trim();
+    const options = [
+      ...(role === 'part_of' ? [{ value: '', label: '(Top level: beside the other top boxes)' }] : []),
+      ...choices.map((n) => ({ value: n, label: n }))
+    ];
+    if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
+    return html`
+      <lcards-form-section header="Flow" icon="mdi:source-branch" nested outlined ?expanded=${true}
+        description="Each series is a box as big as its value. Put it in another box, or have it feed one.">
+        <div class="grid">
+          ${this._text('Box name', series.name, (v) => this._patch(index, { name: v }), own || 'From entity')}
+          ${this._select('This series', role, [
+            { value: 'part_of', label: 'Is part of a box (uses power)' },
+            { value: 'feeds', label: 'Feeds a box (supplies power)' }
+          ], (v) => {
+            if (v === role) return;
+            const box = series[role];
+            this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
+          })}
+          <div class="full">
+            <ha-selector .required=${false}
+              .hass=${this.hass}
+              .label=${role === 'part_of' ? 'Part of' : 'Feeds'}
+              .helper=${role === 'part_of'
+                ? 'Pick a box, or type a new name (a room, a circuit): series in the same box are drawn side by side inside it'
+                : 'Pick the box it supplies, or type a new name (the house): it is drawn on the left, flowing in'}
+              .selector=${{ select: { mode: 'dropdown', custom_value: true, options } }}
+              .value=${current}
+              @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { [role]: String(e.detail.value ?? '').trim() || undefined })}>
+            </ha-selector>
+          </div>
+        </div>
+      </lcards-form-section>
+    `;
+  }
+
   _renderSeries(series, index, total) {
     const kind = kindOf(series);
     const timeline = (this.config?.chart_type ?? 'line') === 'rangeBar';
@@ -457,6 +545,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           ${this._renderSource(series, index)}
         </div>
 
+        ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
+
         ${timeline ? this._renderTimelineFields(series, index) : html`
         ${on('group_by') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
@@ -472,11 +562,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
-            ${series.target || !on('name') ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
-            ${on('from') ? html`
-              ${this._text('From (box)', series.from, (v) => this._patch(index, { from: v || undefined }), 'Solar')}
-              ${this._text('To (box)', series.to, (v) => this._patch(index, { to: v || undefined }), 'House')}
-            ` : nothing}
+            ${series.target || !on('name') || on('part_of') ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
             ${on('path') && !series.target ? html`<div class="full">
               <ha-selector .required=${false}
                 .hass=${this.hass}

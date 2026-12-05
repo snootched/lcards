@@ -14,7 +14,7 @@ const schema = getChartSchema();
 /** Options whose whole value is one control (a list of objects, raw options) */
 const WHOLE = new Set(['style.thresholds', 'style.echarts_options', 'style.colors.series', 'style.colors.stroke', 'style.colors.fill',
     'style.colors.marker.fill', 'style.colors.marker.stroke', 'style.colors.legend.items', 'style.colors.data_labels',
-    'style.grid.row_colors', 'style.grid.column_colors', 'style.sunburst.levels']);
+    'style.grid.row_colors', 'style.grid.column_colors', 'style.sunburst.levels', 'style.sankey.boxes', 'style.sankey.levels']);
 
 /** Every non-deprecated style option, as the table names them */
 function styleOptions() {

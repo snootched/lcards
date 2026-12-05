@@ -158,6 +158,11 @@ export const OPTION_CHART_TYPES = {
     'style.group_rows': ['rangeBar'],
     'style.show_labels': ['rangeBar'],
     'style.sunburst.levels': ['sunburst'],
+    'style.sankey.boxes': ['sankey'],
+    'style.sankey.levels': ['sankey'],
+    'style.sankey.untracked': ['sankey'],
+    'style.sankey.untracked_name': ['sankey'],
+    'style.sankey.total_name': ['sankey'],
     'style.bar_race.max_items': ['barRace'],
     'style.grid3d.rotate': THREE_D,
     'style.grid3d.rows': ['bar3D', 'surface'],
@@ -170,7 +175,7 @@ export const OPTION_CHART_TYPES = {
  * @type {Record<string, readonly string[]>}
  */
 export const SOURCE_OPTION_CHART_TYPES = {
-    name: except(ALL, ['sankey']),
+    name: ALL,
     unit: except(ALL, ['rangeBar']),
     float_precision: except(ALL, ['rangeBar', 'polarBar', 'sunburst', 'themeRiver']),
     group_by: except(ALL, ['rangeBar']),
@@ -183,8 +188,8 @@ export const SOURCE_OPTION_CHART_TYPES = {
     yaxis_id: CART,
     stack: MIXED,
     marks: MIXED,
-    from: ['sankey'],
-    to: ['sankey'],
+    part_of: ['sankey'],
+    feeds: ['sankey'],
     path: ['sunburst'],
     states: ['rangeBar'],
     min_duration: ['rangeBar'],

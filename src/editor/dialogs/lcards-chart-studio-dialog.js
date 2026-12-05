@@ -39,6 +39,7 @@ import '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
 import { optionApplies, optionDefault } from '../../charts/chart-type-options.js';
+import { sankeyFlows } from '../../charts/echarts/families/sankey.js';
 
 /** Chart types drawn in 3D (echarts-gl). */
 const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
@@ -313,6 +314,30 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
                 gap: var(--ha-space-2);
+            }
+            .box-row {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+                gap: var(--ha-space-2);
+                align-items: center;
+                margin-bottom: var(--ha-space-2);
+            }
+            .flow-list {
+                display: grid;
+                gap: var(--ha-space-1);
+                font-size: var(--ha-font-size-m);
+            }
+            .flow-line {
+                display: flex;
+                justify-content: space-between;
+                gap: var(--ha-space-4);
+            }
+            .flow-line.muted {
+                color: var(--secondary-text-color);
+            }
+            .flow-value {
+                color: var(--secondary-text-color);
+                white-space: nowrap;
             }
             .axis-row {
                 display: grid;
@@ -866,6 +891,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     @config-changed=${this._handleSeriesConfigChanged}>
                 </lcards-chart-series-list-editor>
 
+                ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
+
                 <div class="data-actions">
                     <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
                         <ha-icon icon="mdi:database-cog" slot="start"></ha-icon>
@@ -988,8 +1015,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             },
             {
                 value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
-                desc: 'Flows from box to box', docs: 'chartSankey',
-                infoText: 'Energy or power flowing between boxes. Each series is one flow: set its From and To boxes in its Display settings (boxes are named by the flows); its value sets how wide the flow is. With statistics, a flow is the total over the window.'
+                desc: 'Where power goes', docs: 'chartSankey',
+                infoText: 'Where power or energy goes. Each series is a box as big as its value: in its Flow settings, put it inside another box (an outlet part of the living room; a new name makes a new box) or have it feed one (grid and solar feeding the house). Boxes left at the top stand side by side under a total. With statistics, a box is the total over the window.'
             },
             {
                 value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
@@ -1257,6 +1284,119 @@ export class LCARdSChartStudioDialog extends LitElement {
                     Add Y axis
                 </ha-button>
                 ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Sankey settings: the total and untracked boxes, grouping by area and
+     * floor, and named boxes (a room part of a floor).
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeySettings() {
+        const boxes = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
+        const setBoxes = (next) => this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
+        const patchBox = (index, patch) => setBoxes(boxes.map((b, i) => {
+            if (i !== index) return b;
+            const merged = { ...b, ...patch };
+            return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== '' && v !== null));
+        }));
+        const states = this.hass?.states ?? {};
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const names = [...new Set([
+            ...sources.map((s) => String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? '').trim()),
+            ...sources.flatMap((s) => [s.part_of, s.feeds]),
+            ...boxes.flatMap((b) => [b.name, b.part_of])
+        ].filter(Boolean).map(String))];
+        return html`
+            <lcards-form-section
+                header="Sankey"
+                description="The boxes around the series: a total, the untracked rest, rooms and floors"
+                icon="mdi:source-branch"
+                ?expanded=${true}>
+                ${this._field('style.sankey.levels', { label: 'Group by', helper: 'Put series that are part of nothing under their area (and floor) in Home Assistant' })}
+                ${this._field('style.sankey.total_name', { label: 'Total box name', helper: 'The box that holds several boxes at the top (default Total)' })}
+                ${this._field('style.sankey.untracked', { label: 'Show untracked', helper: 'What a box\'s parts don\'t account for, as a box of its own' })}
+                ${this._getConfigValue('style.sankey.untracked') !== false ? this._field('style.sankey.untracked_name', { label: 'Untracked box name', helper: 'Default Untracked' }) : ''}
+
+                <h4>Boxes</h4>
+                ${boxes.length === 0 ? html`
+                    <p class="hint">A series' Part of can name a new box (a room). Add it here to put that box inside another one (a room on a floor).</p>
+                ` : boxes.map((box, index) => html`
+                    <div class="box-row">
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Box name'} .value=${box.name ?? ''}
+                            .selector=${{ select: { mode: 'dropdown', custom_value: true, options: names.filter((n) => n !== box.part_of).map((n) => ({ value: n, label: n })) } }}
+                            @value-changed=${(e) => patchBox(index, { name: e.detail.value })}>
+                        </ha-selector>
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Part of'} .value=${box.part_of ?? ''}
+                            .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: '(Top level)' }, ...names.filter((n) => n !== box.name).map((n) => ({ value: n, label: n }))] } }}
+                            @value-changed=${(e) => patchBox(index, { part_of: e.detail.value })}>
+                        </ha-selector>
+                        <ha-icon-button .label=${'Remove box'}
+                            @click=${() => setBoxes(boxes.filter((_, i) => i !== index))}>
+                            <ha-icon icon="mdi:delete"></ha-icon>
+                        </ha-icon-button>
+                    </div>
+                `)}
+                <ha-button appearance="outlined" @click=${() => setBoxes([...boxes, { name: '' }])}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    Add box
+                </ha-button>
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Sankey: the flows the series make now, as a tree (values from the
+     * entities' current states), and what is wrong with the setup.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeyFlows() {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const states = this.hass?.states ?? {};
+        const series = sources.map((s) => ({
+            ...s,
+            name: String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? s.datasource ?? '').trim()
+        }));
+        // the current state where there is one; 1 keeps a source with no value yet in the picture
+        const now = sources.map((s) => {
+            const v = Number(states[s.entity]?.state);
+            return s.statistics || s.datasource || !Number.isFinite(v) ? null : v;
+        });
+        const { boxes, flows, warnings } = sankeyFlows({ series, amounts: now.map((v) => (v === null ? 1 : Math.max(v, 0) || 0.0001)), style: this._workingConfig.style ?? {}, hass: this.hass });
+        const unitOf = (i) => sources[i]?.unit ?? states[sources[i]?.entity]?.attributes?.unit_of_measurement ?? '';
+        const valueOf = (f) => {
+            // a box without a series takes the unit of what flows out of it (or into it)
+            const i = f.index ?? flows.find((g) => (g.from === f.to || g.to === f.to) && g.index !== undefined)?.index;
+            if (f.index !== undefined && now[f.index] === null) return '';
+            return `${Math.round(f.value * 10) / 10} ${i !== undefined ? unitOf(i) : ''}`.trim();
+        };
+        // a tree from the left: supplies, then boxes without a parent
+        const into = new Set(flows.map((f) => f.to));
+        const roots = boxes.map((_, i) => i).filter((i) => !into.has(i) && flows.some((f) => f.from === i));
+        const lines = [];
+        const walk = (b, depth, seen) => {
+            for (const f of flows.filter((g) => g.from === b)) {
+                lines.push({ depth, text: `${boxes[f.from].name} → ${boxes[f.to].name}`, value: valueOf(f), muted: f.kind === 'untracked' || f.kind === 'total' });
+                if (!seen.has(f.to)) walk(f.to, depth + 1, new Set([...seen, f.to]));
+            }
+        };
+        for (const r of roots) walk(r, 0, new Set([r]));
+        return html`
+            <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
+                description="What the chart draws from the series above, with their current values">
+                ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
+                ${lines.length ? html`
+                    <div class="flow-list">
+                        ${lines.map((l) => html`<div class="flow-line ${l.muted ? 'muted' : ''}" style="padding-left: calc(${l.depth} * var(--ha-space-4))">
+                            <span>${l.text}</span><span class="flow-value">${l.value}</span>
+                        </div>`)}
+                    </div>
+                ` : html`<p class="hint">${sources.length
+                    ? 'One box so far. Add more series: they stand side by side under a total, or put them in a box with Part of.'
+                    : 'Add a series for each meter: a device, a circuit or the whole house.'}</p>`}
             </lcards-form-section>
         `;
     }
@@ -1659,6 +1799,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${this._field('style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
                 </lcards-form-section>
             ` : ''}
+
+            ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeySettings() : ''}
 
             ${this._workingConfig.chart_type === 'boxPlot' ? html`
                 <lcards-form-section

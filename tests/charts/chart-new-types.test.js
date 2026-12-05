@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
 const { buildChartOptions, isChartTypeSupported } = await import('../../src/charts/chart-options-builder.js');
-const { sankeyLinks } = await import('../../src/charts/echarts/families/sankey.js');
+const { sankeyFlows } = await import('../../src/charts/echarts/families/sankey.js');
 const { dialBands } = await import('../../src/charts/echarts/families/dial.js');
 const { hourOfDay } = await import('../../src/charts/echarts/families/polar-bar.js');
 const { entityPlace, sunburstTree } = await import('../../src/charts/echarts/families/sunburst.js');
@@ -26,20 +26,75 @@ test('every new type has a builder', () => {
     for (const type of ['sankey', 'gauge', 'barRace', 'polarBar', 'sunburst', 'themeRiver', 'bar3D', 'surface', 'scatter3D']) assert.ok(isChartTypeSupported(type), type);
 });
 
-test('sankey: one link per source from/to, boxes named by the links; loops, empty flows and missing ends left out', () => {
-    const series = [
-        { from: 'Solar', to: 'House' }, { from: 'Grid', to: 'House' }, { from: 'House', to: 'Kitchen' },
-        { from: 'Kitchen', to: 'Solar' }, { from: 'House', to: 'Office' }, { from: 'House' }, { from: 'A', to: 'A' }
-    ];
-    const links = sankeyLinks(series, [5, 2, 4, 1, 0, 3, 1]);
-    assert.deepEqual(links.map(l => `${l.from}>${l.to}:${l.value}`), ['Solar>House:5', 'Grid>House:2', 'House>Kitchen:4']);
-    const o = build('sankey', series.slice(0, 3).map((s, i) => ({ ...s, name: `s${i}`, unit: 'W' })), [at(5), at(2), at(4)]);
-    assert.deepEqual(o.series[0].data.map(n => n.name), ['Solar', 'House', 'Grid', 'Kitchen']);
-    assert.deepEqual(o.series[0].links, [{ source: 'Solar', target: 'House', value: 5 }, { source: 'Grid', target: 'House', value: 2 }, { source: 'House', target: 'Kitchen', value: 4 }]);
+/** A sankey's flows as "From > To: value" (boxes by name). */
+const flowText = ({ boxes, flows }) => flows.map((f) => `${boxes[f.from].name} > ${boxes[f.to].name}: ${f.value}`);
+
+test('sankey: two sources and nothing else stand side by side under a total (the tester\'s outlet and light)', () => {
+    const r = sankeyFlows({ series: [{ name: 'Outlet 1' }, { name: 'Overhead' }], amounts: [120, 60] });
+    assert.deepEqual(flowText(r), ['Total > Outlet 1: 120', 'Total > Overhead: 60']);
+    assert.deepEqual(r.warnings, []);
+    // one box alone has no flow but still shows
+    const o = build('sankey', [{ name: 'Outlet 1' }], [at(120)]);
+    assert.deepEqual(o.series[0].data.map((n) => n.name), ['Outlet 1']);
 });
 
-test('sankey with statistics: a flow is the total over the window', () => {
-    const o = build('sankey', [{ name: 'Solar', from: 'Solar', to: 'House', kind: 'statistics' }], [[{ t: 0, v: 2 }, { t: H, v: 3 }]]);
+test('sankey: part_of puts a source in a box; a name no source has makes the box, as big as its parts', () => {
+    const r = sankeyFlows({ series: [{ name: 'Outlet 1', part_of: 'Living room' }, { name: 'Overhead', part_of: 'Living room' }], amounts: [120, 60] });
+    assert.deepEqual(flowText(r), ['Living room > Outlet 1: 120', 'Living room > Overhead: 60']);
+    assert.equal(r.boxes.find((b) => b.name === 'Living room').value, 180);
+});
+
+test('sankey: a box with its own sensor shows the rest as untracked; parts that add up to more warn', () => {
+    const series = [{ name: 'House' }, { name: 'Kitchen', part_of: 'House' }, { name: 'Office', part_of: 'House' }];
+    assert.deepEqual(flowText(sankeyFlows({ series, amounts: [1000, 300, 200] })), ['House > Kitchen: 300', 'House > Office: 200', 'House > Untracked: 500']);
+    assert.deepEqual(flowText(sankeyFlows({ series, amounts: [1000, 300, 200], style: { sankey: { untracked: false } } })), ['House > Kitchen: 300', 'House > Office: 200']);
+    assert.equal(flowText(sankeyFlows({ series, amounts: [1000, 300, 200], style: { sankey: { untracked_name: 'Other' } } }))[2], 'House > Other: 500');
+    const over = sankeyFlows({ series, amounts: [400, 300, 200] });
+    assert.deepEqual(over.warnings, ['The parts of "House" add up to more than it.']);
+});
+
+test('sankey: feeds makes a supply on the left, flowing into its box', () => {
+    const series = [{ name: 'Grid', feeds: 'House' }, { name: 'Solar', feeds: 'House' }, { name: 'Kitchen', part_of: 'House' }];
+    const r = sankeyFlows({ series, amounts: [700, 300, 400] });
+    assert.deepEqual(flowText(r), ['Grid > House: 700', 'Solar > House: 300', 'House > Kitchen: 400', 'House > Untracked: 600']);
+});
+
+test('sankey: named boxes nest (a room in a floor); levels put top boxes under their area and floor', () => {
+    const r = sankeyFlows({ series: [{ name: 'Lamp', part_of: 'Office' }, { name: 'Fan', part_of: 'Bedroom' }], amounts: [40, 30],
+        style: { sankey: { boxes: [{ name: 'Office', part_of: 'Upstairs' }, { name: 'Bedroom', part_of: 'Upstairs' }] } } });
+    assert.deepEqual(flowText(r).sort(), ['Bedroom > Fan: 30', 'Office > Lamp: 40', 'Upstairs > Bedroom: 30', 'Upstairs > Office: 40']);
+    const hass = {
+        entities: { 'sensor.lamp': { area_id: 'office' }, 'sensor.fan': { area_id: 'bed' } },
+        areas: { office: { name: 'Office', floor_id: 'up' }, bed: { name: 'Bedroom', floor_id: 'up' } },
+        floors: { up: { name: 'Upstairs' } }, devices: {}
+    };
+    const byPlace = sankeyFlows({ series: [{ name: 'Lamp', entity: 'sensor.lamp' }, { name: 'Fan', entity: 'sensor.fan' }], amounts: [40, 30], hass, style: { sankey: { levels: ['floor', 'area'] } } });
+    assert.deepEqual(flowText(byPlace).sort(), ['Bedroom > Fan: 30', 'Office > Lamp: 40', 'Upstairs > Bedroom: 30', 'Upstairs > Office: 40']);
+});
+
+test('sankey: loops, look-alike names and empty flows are caught', () => {
+    const loop = sankeyFlows({ series: [{ name: 'A', part_of: 'B' }, { name: 'B', part_of: 'A' }], amounts: [1, 2] });
+    // B keeps A as its part (B's own amount, 2, leaves 1 untracked); A part of B would close a loop
+    assert.deepEqual(flowText(loop), ['B > A: 1', 'B > Untracked: 1']);
+    assert.match(loop.warnings[0], /can't be part of/);
+    const spelled = sankeyFlows({ series: [{ name: 'Lamp', part_of: 'Living room' }, { name: 'Fan', part_of: 'living  room' }], amounts: [1, 2] });
+    assert.match(spelled.warnings.join(' '), /two different boxes/);
+    assert.deepEqual(flowText(sankeyFlows({ series: [{ name: 'A', part_of: 'X' }, { name: 'B', part_of: 'X' }], amounts: [0, 2] })), ['X > B: 2']);
+});
+
+test('sankey: the chart draws each box once by place (untracked boxes may share a name)', () => {
+    const series = [{ name: 'House', unit: 'W' }, { name: 'Kitchen', part_of: 'House', unit: 'W' }, { name: 'Den', unit: 'W' }, { name: 'Lamp', part_of: 'Den', unit: 'W' }];
+    const o = build('sankey', series, [at(1000), at(300), at(50), at(20)]);
+    const { data, links } = o.series[0];
+    assert.equal(new Set(data.map((n) => n.id)).size, data.length);
+    assert.equal(data.filter((n) => n.name === 'Untracked').length, 2);
+    for (const l of links) assert.ok(data[l.source] && data[l.target], 'links point at boxes');
+});
+
+test('sankey with statistics: a box is the total over the window', () => {
+    const r = sankeyFlows({ series: [{ name: 'Solar', feeds: 'House', kind: 'statistics' }], amounts: [5] });
+    assert.deepEqual(flowText(r), ['Solar > House: 5']);
+    const o = build('sankey', [{ name: 'Solar', feeds: 'House', kind: 'statistics' }], [[{ t: 0, v: 2 }, { t: H, v: 3 }]]);
     assert.equal(o.series[0].links[0].value, 5);
 });
 
