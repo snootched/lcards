@@ -18,6 +18,7 @@ import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
 import { arrayChartProblem, normalizeChartSources } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
+import { sourceOptionApplies } from '../../charts/chart-type-options.js';
 import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-color-picker.js';
@@ -252,7 +253,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
   _select(label, value, options, onChange, extra = {}) {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
         .value=${value ?? ''}
@@ -264,7 +265,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
   _text(label, value, onChange, placeholder = '') {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
         .value=${value ?? ''}
@@ -276,7 +277,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
   _number(label, value, onChange, { min = 0, max = 20, step = 1 } = {}) {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
         .value=${value}
@@ -310,7 +311,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           : { target: undefined, sort: undefined, max_items: undefined, entity: '' }))}
       </div>
       ${fromTarget ? html`
-        <ha-selector
+        <ha-selector .required=${false}
           class="full"
           .hass=${this.hass}
           .label=${'Label, area or device'}
@@ -341,7 +342,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${this._select('Period', series.statistics?.period ?? 'hour', STAT_PERIODS,
           (v) => this._patch(index, { statistics: { ...series.statistics, period: v } }))}
       ` : html`
-        <ha-selector
+        <ha-selector .required=${false}
           class="full"
           .hass=${this.hass}
           .label=${'Attribute (optional)'}
@@ -388,7 +389,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         <div class="grid">
           ${series.target ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
           ${this._text('Shortest state', series.min_duration, (v) => this._patch(index, { min_duration: v }), 'e.g. 30s')}
-          <ha-selector
+          <ha-selector .required=${false}
             class="full"
             .hass=${this.hass}
             .label=${'States to draw (default: all)'}
@@ -419,6 +420,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const title = series.name || series.entity || series.datasource || (series.target ? 'Entities from Home Assistant' : `Series ${index + 1}`);
     const yaxisIds = (this.config?.yaxis ?? []).map(a => a.id).filter(Boolean);
     const groupBy = series.group_by ?? {};
+    /** Whether a per-source option does anything on this chart type */
+    const on = (/** @type {string} */ key) => sourceOptionApplies(key, this.config?.chart_type, index);
 
     return html`
       <lcards-form-section
@@ -445,13 +448,13 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <div class="grid">
           <div class="full">
-            ${this._select('Source', kind, SOURCE_KINDS, (v) => this._setKind(index, v))}
+            ${this._select('Source', kind, timeline ? SOURCE_KINDS.filter(k => k.value === 'history' || k.value === kind) : SOURCE_KINDS, (v) => this._setKind(index, v))}
           </div>
           ${this._renderSource(series, index)}
         </div>
 
         ${timeline ? this._renderTimelineFields(series, index) : html`
-        <lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
+        ${on('group_by') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
             ${this._select('Group points by', groupBy.func ?? '', GROUP_FUNCS,
               (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: 'last', ...groupBy, func: v } : undefined }))}
@@ -461,17 +464,17 @@ export class LCARdSChartSeriesListEditor extends LitElement {
                 (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }))}
             ` : nothing}
           </div>
-        </lcards-form-section>
+        </lcards-form-section>` : nothing}
 
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
-            ${series.target ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
-            ${(this.config?.chart_type ?? 'line') === 'sankey' ? html`
+            ${series.target || !on('name') ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
+            ${on('from') ? html`
               ${this._text('From (box)', series.from, (v) => this._patch(index, { from: v || undefined }), 'Solar')}
               ${this._text('To (box)', series.to, (v) => this._patch(index, { to: v || undefined }), 'House')}
             ` : nothing}
-            ${(this.config?.chart_type ?? 'line') === 'sunburst' && !series.target ? html`<div class="full">
-              <ha-selector
+            ${on('path') && !series.target ? html`<div class="full">
+              <ha-selector .required=${false}
                 .hass=${this.hass}
                 .label=${'Rings (path)'}
                 .helper=${'From the middle out, e.g. Ground then Kitchen. Empty: its floor and area in Home Assistant'}
@@ -483,25 +486,25 @@ export class LCARdSChartSeriesListEditor extends LitElement {
                 }}>
               </ha-selector>
             </div>` : nothing}
-            ${this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
-            ${this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
-            ${this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
-            ${this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
-            ${this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
-            ${this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
-            ${this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
-            ${this._text('Stack', series.stack, (v) => this._patch(index, { stack: v || undefined }), 'Not stacked')}
-            <ha-selector
+            ${!on('unit') ? nothing : this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
+            ${!on('type') ? nothing : this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
+            ${!on('curve') ? nothing : this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
+            ${!on('stroke_width') ? nothing : this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
+            ${!on('stroke_dash') ? nothing : this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
+            ${!on('float_precision') ? nothing : this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
+            ${!on('opacity') ? nothing : this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
+            ${!on('stack') ? nothing : this._text('Stack', series.stack, (v) => this._patch(index, { stack: v || undefined }), 'Not stacked')}
+            ${!on('marks') ? nothing : html`<ha-selector .required=${false}
               .hass=${this.hass}
               .label=${'Marks'}
               .selector=${{ select: { multiple: true, mode: 'dropdown', options: MARKS } }}
               .value=${Array.isArray(series.marks) ? series.marks : []}
               @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { marks: e.detail.value?.length ? e.detail.value : undefined })}>
-            </ha-selector>
-            ${yaxisIds.length ? this._select('Y axis', series.yaxis_id ?? '',
+            </ha-selector>`}
+            ${yaxisIds.length && on('yaxis_id') ? this._select('Y axis', series.yaxis_id ?? '',
               [{ value: '', label: '(First axis)' }, ...yaxisIds.map(id => ({ value: id, label: id }))],
               (v) => this._patch(index, { yaxis_id: v || undefined })) : nothing}
-            ${series.target ? nothing : series.color && typeof series.color === 'object' ? html`<div class="full">
+            ${series.target || !on('color') ? nothing : series.color && typeof series.color === 'object' ? html`<div class="full">
               <lcards-message type="info">This series has colours by value: edit them in YAML.</lcards-message>
             </div>` : html`<div class="full">
               <lcards-color-picker
@@ -514,7 +517,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           </div>
         </lcards-form-section>`}
 
-        <lcards-form-section header="Raw ECharts options" icon="mdi:code-braces" nested outlined
+        ${!on('echarts_options') ? nothing : html`<lcards-form-section header="Raw ECharts options" icon="mdi:code-braces" nested outlined
           description="Apache ECharts series options for this series alone, merged over what the card sets"
           ?expanded=${!!series.echarts_options}>
           <ha-yaml-editor
@@ -526,7 +529,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               this._patch(index, { echarts_options: value && typeof value === 'object' && Object.keys(value).length ? value : undefined });
             }}>
           </ha-yaml-editor>
-        </lcards-form-section>
+        </lcards-form-section>`}
       </lcards-form-section>
     `;
   }

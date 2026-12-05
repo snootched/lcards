@@ -72,7 +72,7 @@ sources:
 
 **Gauges (`radialBar`), `pie`, `donut`, `polarArea`, `radar` and `treemap` show the latest value of each series, not its history.** Use them for "right now": battery levels, where the power is going, rooms compared.
 
-- Each series becomes one gauge, slice, spoke or rectangle, named after the series. Pie, donut, polar area and gauge charts show their legend unless `style.legend.show` is `false`, because it names the slices.
+- Each series becomes one gauge, slice, spoke or rectangle, named after the series. Pie, donut and polar area charts show their legend unless `style.legend.show` is `false`, because it names the slices; gauges show it when there is more than one.
 - Several series read better than one: a pie of one value is a full circle.
 
 ```yaml live
@@ -145,7 +145,7 @@ sources:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `radialBar`, `pie`, `donut`, `polarArea`, `radar` or `treemap` for a current-value chart |
-| `style.legend.show` | boolean | on for `pie`, `donut`, `polarArea` and `radialBar` | Show the legend: see [style.legend](./labels#style-legend) |
+| `style.legend.show` | boolean | on for `pie`, `donut` and `polarArea`; on for `radialBar` with more than one series | Show the legend: see [style.legend](./labels#style-legend) |
 
 ## Gauges
 
