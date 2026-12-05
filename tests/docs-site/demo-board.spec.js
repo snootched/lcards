@@ -400,3 +400,19 @@ test('picking another view from far down the page shows the new view from its he
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThan(200);
 });
+
+test('2026.12.1: the Apache ECharts view draws every chart with no errors', async ({ page }) => {
+    const errors = watchErrors(page);
+    const view = VIEWS.find(v => v.path === 'chart-echarts');
+    expect(view, 'chart-echarts is a public view').toBeTruthy();
+    expect(view.release).toBe('2026.12.1');
+    await openView(page, view);
+    const charts = page.locator('.demo-board-stage lcards-chart');
+    await expect(charts).toHaveCount(10);
+    await expect.poll(() => charts.evaluateAll(els => els.filter(el => /** @type {any} */ (el)._chartReady).length), { timeout: 30_000 }).toBe(10);
+    const types = await charts.evaluateAll(els => els.map(el => /** @type {any} */ (el)._chart?.chart.getOption().series[0].type));
+    expect(types).toContain('heatmap'); // the calendar
+    await page.waitForTimeout(2000); // the charts' entrance animations
+    await page.locator('.demo-board-stage').screenshot({ path: 'test-results/live-demo-chart-echarts.png' });
+    expect(errors).toEqual([]);
+});
