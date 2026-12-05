@@ -167,7 +167,9 @@ export function scene3d(ctx, box = {}) {
         distance: 260,
         autoRotate: ctx.style.grid3d?.rotate === true && !ctx.reducedMotion,
         autoRotateSpeed: 6,
-        damping: 0.85
+        damping: 0.85,
+        // set straight away: an eased camera ignores the mouse while it moves
+        animation: false
       },
       light: { main: { intensity: 1.1, shadow: false, alpha: 40, beta: 30 }, ambient: { intensity: 0.45 } }
     }

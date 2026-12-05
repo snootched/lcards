@@ -470,6 +470,19 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               ${this._text('From (box)', series.from, (v) => this._patch(index, { from: v || undefined }), 'Solar')}
               ${this._text('To (box)', series.to, (v) => this._patch(index, { to: v || undefined }), 'House')}
             ` : nothing}
+            ${(this.config?.chart_type ?? 'line') === 'sunburst' && !series.target ? html`<div class="full">
+              <ha-selector
+                .hass=${this.hass}
+                .label=${'Rings (path)'}
+                .helper=${'From the middle out, e.g. Ground then Kitchen. Empty: its floor and area in Home Assistant'}
+                .selector=${{ text: { multiple: true } }}
+                .value=${Array.isArray(series.path) ? series.path : []}
+                @value-changed=${(/** @type {CustomEvent} */ e) => {
+                  const path = (e.detail.value ?? []).filter((/** @type {string} */ p) => p);
+                  this._patch(index, { path: path.length ? path : undefined });
+                }}>
+              </ha-selector>
+            </div>` : nothing}
             ${this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
             ${this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
             ${this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
@@ -500,6 +513,20 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             </div>`}
           </div>
         </lcards-form-section>`}
+
+        <lcards-form-section header="Raw ECharts options" icon="mdi:code-braces" nested outlined
+          description="Apache ECharts series options for this series alone, merged over what the card sets"
+          ?expanded=${!!series.echarts_options}>
+          <ha-yaml-editor
+            .hass=${this.hass}
+            .defaultValue=${series.echarts_options ?? {}}
+            @value-changed=${(/** @type {CustomEvent} */ e) => {
+              if (e.detail.isValid === false) return;
+              const value = e.detail.value;
+              this._patch(index, { echarts_options: value && typeof value === 'object' && Object.keys(value).length ? value : undefined });
+            }}>
+          </ha-yaml-editor>
+        </lcards-form-section>
       </lcards-form-section>
     `;
   }

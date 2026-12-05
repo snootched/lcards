@@ -201,3 +201,38 @@ test('colours by value and the zoom slider draw (2026.12.1)', async ({ page }) =
     expect(strokes).toContain('gradient');
     await expectNoErrors(page);
 });
+
+test('a 3D chart keeps the camera the user turned it to, and a plain wheel scrolls past it', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'bar3D', graph_span: '7d', sources: [{ entity: 'sensor.demo_temperature', name: 'T' }] }));
+    await chartReady(card);
+    const camera = () => card.evaluate((el) => {
+        const control = /** @type {any} */ (el)._chart._camera();
+        return { alpha: Math.round(control.getAlpha()), beta: Math.round(control.getBeta()), distance: Math.round(control.getDistance()) };
+    });
+    await expect.poll(camera).toEqual({ alpha: 28, beta: 35, distance: 260 });
+    const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    for (let i = 1; i <= 20; i++) await page.mouse.move(cx + i * 10, cy + i * 6);
+    await page.mouse.up();
+    await page.waitForTimeout(1000);
+    const turned = await camera();
+    expect(turned.beta).toBeLessThan(33);
+    expect(turned.alpha).toBeGreaterThan(29);
+    // new data redraws the chart: the scene stays where it was turned
+    await card.evaluate((el) => /** @type {any} */ (el)._draw());
+    await page.waitForTimeout(1200);
+    expect(await camera()).toEqual(turned);
+    // a plain wheel is the page's; ctrl+wheel zooms the scene
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(800);
+    expect((await camera()).distance).toBe(turned.distance);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up('Control');
+    await expect.poll(async () => (await camera()).distance).toBeLessThan(turned.distance);
+    await expectNoErrors(page);
+});

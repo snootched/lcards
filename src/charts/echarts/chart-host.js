@@ -6,6 +6,8 @@
  * - Zoom: drag on the plot (mouse; touch keeps scrolling), pinch, ctrl+wheel.
  *   A zoomed chart keeps its zoom through data updates until reset.
  * - Sync: hover time and zoom window in and out (chart-sync-group.js decides who hears them).
+ * - 3D (grid3D): drag turns the scene, ctrl+wheel and pinch zoom it, a plain
+ *   wheel scrolls the dashboard; the camera the user chose stays through updates.
  * - Locale: month and day names from Home Assistant's language.
  *
  * @module charts/echarts/chart-host
@@ -110,6 +112,12 @@ export class ChartHost {
       }
     };
     el.addEventListener('pointerdown', this._onPointerDown, { capture: true, passive: true });
+    // A plain wheel over a 3D scene scrolls the dashboard (echarts-gl would zoom
+    // and hold the page still); ctrl+wheel still zooms it, as on the other charts.
+    this._onWheel = (/** @type {WheelEvent} */ event) => {
+      if (!event.ctrlKey && this._camera()) event.stopPropagation();
+    };
+    el.addEventListener('wheel', this._onWheel, { capture: true, passive: true });
   }
 
   /**
@@ -121,6 +129,7 @@ export class ChartHost {
    */
   setOption(option, { replace = false } = {}) {
     if (this.disposed) return;
+    option = this._keepCamera(option);
     const zoom = this._zoomed ? this._keptZoom : null;
     this._hasZoom = Array.isArray(option.dataZoom) && option.dataZoom.some((z) => z.id === ZOOM_ID);
     if (option.tooltip) this._axisTooltip = option.tooltip.trigger === 'axis';
@@ -247,11 +256,46 @@ export class ChartHost {
     if (this.disposed) return;
     this.disposed = true;
     this.el.removeEventListener('pointerdown', this._onPointerDown, { capture: true });
+    this.el.removeEventListener('wheel', this._onWheel, { capture: true });
     try {
       this.chart.dispose();
     } catch (error) {
       lcardsLog.warn('[ChartHost] dispose failed:', error);
     }
+  }
+
+  /**
+   * @private The 3D scene's camera control (echarts-gl's OrbitControl), null without one.
+   * @returns {any}
+   */
+  _camera() {
+    try {
+      const views = /** @type {any} */ (this.chart)._componentsViews ?? [];
+      return views.find((/** @type {any} */ v) => v?.type === 'grid3D')?._control ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * @private echarts-gl sets the camera from the option on every update, so a
+   * redraw (new data, the minute tick) would turn the scene back from where the
+   * user dragged it. Once a scene is up, the option carries the camera as it is.
+   * @param {Record<string, any>} option
+   * @returns {Record<string, any>}
+   */
+  _keepCamera(option) {
+    const camera = option.grid3D ? this._camera() : null;
+    if (!camera) return option;
+    const grid3D = /** @type {Record<string, any>} */ (Array.isArray(option.grid3D) ? option.grid3D[0] : option.grid3D);
+    const viewControl = {
+      ...grid3D.viewControl,
+      alpha: camera.getAlpha(),
+      beta: camera.getBeta(),
+      distance: camera.getDistance(),
+      center: camera.getCenter()
+    };
+    return { ...option, grid3D: { ...grid3D, viewControl } };
   }
 
   /** @private @param {() => void} fn */
