@@ -341,7 +341,7 @@ style:
 ```
 
 ::: details More about sankey charts
-- **Building one in the chart studio:** pick Sankey, add a series per meter, and in each series' Flow settings choose what it is part of (or what it feeds) from the boxes already there, or type a new name. The Flows list under the series shows what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
+- **Building one in the chart studio:** pick Sankey, add a series per meter, and in each series' Flow settings choose what it is part of (or what it feeds) from the boxes already there, or type a new name. A new box shows in the Flows list under the series with its own Part of, to put it inside another box. The Flows list shows what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
 - **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
 - **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
