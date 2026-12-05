@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts]
       - title: Chart
-        views: [chart-sources, chart-types, chart-styling, chart-timeline]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -95,6 +95,18 @@ topics:
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
 releases:
+  - version: "2026.12.1"
+    views:
+      - file: chart-echarts
+        summary: "Charts drawn with Apache ECharts: every chart type, stacking, colours by value, marks, the zoom slider and a calendar"
+        description:
+          - "Charts are drawn with Apache ECharts since 2026.12.1. Drag the sliders: every chart follows."
+          - "Pie, a single gauge on a 270 degree arc, horizontal bars with rounded corners."
+          - "Scatter, range area, candlestick and box plot of the desk temperature share a sync_group: hover one and all of them show that moment; drag across one to zoom them all."
+          - "Stacked columns (stack), the desk temperature coloured by value (blue, orange above 20, red above 21) with its lowest, highest and latest points marked and a zoom slider under it, and a calendar of daily desk temperatures."
+        session: "ECharts 2026-12-04"
+        docs: /cards/chart/types
+        public: true
   - version: "2026.12.0"
     views:
       - file: fonts
