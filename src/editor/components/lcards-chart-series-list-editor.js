@@ -33,6 +33,8 @@ const SOURCE_KINDS = [
   { value: 'datasource', label: 'Data source' }
 ];
 const STAT_TYPES = ['mean', 'min', 'max', 'sum', 'state', 'change'];
+/** @type {Record<string, string>} */
+const STAT_LABELS = { mean: 'Average (mean)', min: 'Lowest (min)', max: 'Highest (max)', sum: 'Total meter reading (sum)', state: 'Meter state (state)', change: 'Change in the period (change)' };
 const STAT_PERIODS = [
   { value: '5minute', label: '5 minutes' },
   { value: 'hour', label: 'Hour' },
@@ -61,7 +63,7 @@ const FILL_MODES = [
   { value: 'zero', label: 'Zero' }
 ];
 const SERIES_TYPES = [
-  { value: '', label: '(Chart type)' },
+  { value: '', label: '(Same as chart type)' },
   { value: 'line', label: 'Line' },
   { value: 'area', label: 'Area' },
   { value: 'column', label: 'Column' },
@@ -101,7 +103,9 @@ export function seriesPreset(chartType) {
     case 'candlestick': return group('ohlc');
     case 'boxPlot': return group('box');
     case 'rangeArea': return group('minmax');
-    case 'heatmap': return group('avg', '1h', 'last');
+    case 'heatmap':
+    case 'column':
+    case 'bar': return group('avg', '1h', 'last');
     case 'themeRiver': return group('avg', '30min', 'last');
     case 'calendar': return { statistics: { type: 'mean', period: 'day' } };
     default: return {};
@@ -171,6 +175,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         align-items: center;
         margin: var(--ha-space-2) 0;
       }
+      .ring-field {
+        grid-column: 1 / -2;
+      }
       .band-colour {
         grid-column: 1 / -1;
       }
@@ -207,6 +214,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this._expanded = 0;
     /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
     this._sankeyRoles = new Map();
+    /** @type {Map<number, string[]>} sunburst rings being edited (empty rings aren't in the config yet) */
+    this._ringDrafts = new Map();
     /** @type {Map<number, Array<any>>} colour-by-value rows being edited (unfinished rows aren't in the config yet) */
     this._bandDrafts = new Map();
     /** @type {Map<number, string>} the Other values colour, kept while the bands are being filled in */
@@ -335,6 +344,20 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
+  /** A text field with help under it. */
+  _textHelp(label, value, onChange, placeholder, helper) {
+    return html`
+      <ha-selector .required=${false}
+        .hass=${this.hass}
+        .label=${label}
+        .helper=${helper}
+        .value=${value ?? ''}
+        .selector=${{ text: placeholder ? { placeholder } : {} }}
+        @value-changed=${(e) => onChange(e.detail.value || undefined)}>
+      </ha-selector>
+    `;
+  }
+
   _text(label, value, onChange, placeholder = '') {
     return html`
       <ha-selector .required=${false}
@@ -415,7 +438,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         @value-changed=${(e) => this._patch(index, { entity: e.detail.value, attribute: undefined })}>
       </ha-selector>`}
       ${kind === 'statistics' ? html`
-        ${this._select('Statistic', series.statistics?.type ?? 'mean', STAT_TYPES.map(t => ({ value: t, label: t })),
+        ${this._select('Statistic', series.statistics?.type ?? 'mean', STAT_TYPES.map(t => ({ value: t, label: STAT_LABELS[t] ?? t })),
           (v) => this._patch(index, { statistics: { ...series.statistics, type: v } }))}
         ${this._select('Period', series.statistics?.period ?? 'hour', STAT_PERIODS,
           (v) => this._patch(index, { statistics: { ...series.statistics, period: v } }))}
@@ -482,7 +505,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               basePath="color"
               header="Bar colours"
               description="States left out take the theme's state colours, as Home Assistant's history does"
-              .suggestedStates=${['default', 'active', 'inactive', 'unavailable', ...known]}
+              .suggestedStates=${known.length ? ['default', ...known, 'unavailable'] : ['default', 'active', 'inactive', 'unavailable']}
+              ?statesOnly=${true}
               ?allowCustomStates=${true}
               ?expanded=${false}>
             </lcards-color-section-v2>
@@ -534,6 +558,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           { value: 'one', label: 'One colour' },
           { value: 'value', label: 'By value (bands)' }
         ], (v) => {
+          if (!v) return;
           if (v === 'value' && !byValue) {
             this._bandDrafts.set(index, [{ op: 'below', a: '', color: '' }]);
             this._patch(index, { color: undefined });
@@ -550,7 +575,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
                 { value: 'below', label: 'Below' },
                 { value: 'above', label: 'Above' },
                 { value: 'between', label: 'Between' }
-              ], (v) => commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))))}
+              // the field's clear button: a band always has a When
+              ], (v) => { if (v) commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))); })}
               ${this._number(r.op === 'between' ? 'From' : 'Value', r.a === '' ? undefined : r.a, (v) => commit(rows.map((x, j) => (j === i ? { ...x, a: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' })}
               ${r.op === 'between' ? this._number('To', r.b === '' ? undefined : r.b, (v) => commit(rows.map((x, j) => (j === i ? { ...x, b: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' }) : html`<span></span>`}
               <ha-icon-button .label=${'Remove band'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
@@ -595,6 +621,54 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         === JSON.stringify(fromMap.map((r) => [r.op, r.a, r.op === 'between' ? r.b : '', r.color]))) return draft;
     }
     return fromMap.length ? fromMap : [{ op: 'below', a: '', color: '' }];
+  }
+
+  /**
+   * Sunburst: the rings a series sits in, from the middle out, one field per
+   * ring. Each suggests the names other series use at that ring (a typo would
+   * make a new slice); empty rings stay while being filled in.
+   * @param {Record<string, any>} series
+   * @param {number} index
+   */
+  _renderRings(series, index) {
+    const saved = Array.isArray(series.path) ? series.path.map(String) : [];
+    const draft = this._ringDrafts.get(index);
+    const rows = draft && draft.filter(Boolean).join('|') === saved.join('|') ? draft : (saved.length ? saved : ['']);
+    const commit = (next) => {
+      this._ringDrafts.set(index, next);
+      const path = next.map((p) => String(p ?? '').trim()).filter(Boolean);
+      this._patch(index, { path: path.length ? path : undefined });
+      this.requestUpdate();
+    };
+    const usedAt = (ring) => [...new Set(this._sources
+      .filter((_, i) => i !== index)
+      .map((s) => (Array.isArray(s.path) ? s.path[ring] : undefined))
+      .filter(Boolean).map(String))];
+    return html`
+      <lcards-form-section header="Rings" icon="mdi:chart-donut-variant" nested outlined ?expanded=${true}
+        description="The rings this series sits in, from the middle out (Ground, then Kitchen). None: its floor and area in Home Assistant">
+        ${rows.map((ring, i) => html`
+          <div class="band-row">
+            <div class="ring-field">
+              <ha-selector .required=${false} .hass=${this.hass}
+                .label=${i === 0 ? 'Middle ring' : `Ring ${i + 1}`}
+                .helper=${'Pick a name another series uses, or type one and press Enter'}
+                .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [...new Set([...usedAt(i), ...(ring ? [ring] : [])])].map((n) => ({ value: n, label: n })) } }}
+                .value=${ring ?? ''}
+                @value-changed=${(e) => commit(rows.map((r, j) => (j === i ? String(e.detail.value ?? '').trim() : r)))}>
+              </ha-selector>
+            </div>
+            <ha-icon-button .label=${'Remove ring'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
+              <ha-icon icon="mdi:delete"></ha-icon>
+            </ha-icon-button>
+          </div>
+        `)}
+        <ha-button appearance="plain" @click=${() => commit([...rows, ''])}>
+          <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+          Add ring
+        </ha-button>
+      </lcards-form-section>
+    `;
   }
 
   /**
@@ -663,7 +737,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       for (let n = parentOf.get(own), i = 0; n && i < names.length; n = parentOf.get(n), i++) if (n === name) return true;
       return false;
     };
-    const choices = names.filter((n) => n !== own && (role === 'part_of' ? !inside(n) : !above(n)));
+    // supplies (series that feed a box) aren't boxes to be part of
+    const supplies = new Set(this._sources.filter((x) => x.feeds).map((x) => this._displayName(x)));
+    const choices = names.filter((n) => n !== own && (role === 'part_of' ? !inside(n) && !supplies.has(n) : !above(n)));
     const current = String(series[role] ?? '').trim();
     const options = [
       // not '': Home Assistant's typed-value picker ignores choosing an empty value
@@ -692,8 +768,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               .hass=${this.hass}
               .label=${role === 'part_of' ? 'Part of' : 'Feeds'}
               .helper=${role === 'part_of'
-                ? 'Pick a box, or type a new name (a room, a circuit): series in the same box are drawn side by side inside it'
-                : 'Pick the box it supplies, or type a new name (the house): it is drawn on the left, flowing in'}
+                ? 'Pick a box, or type a new name (a room, a circuit) and press Enter: series in the same box are drawn side by side inside it'
+                : 'Pick the box it supplies, or type a new name (the house) and press Enter: it is drawn on the left, flowing in'}
               .selector=${{ select: { mode: 'dropdown', custom_value: true, options } }}
               .value=${current || (role === 'part_of' ? TOP_LEVEL : '')}
               @value-changed=${(/** @type {CustomEvent} */ e) => {
@@ -761,14 +837,15 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         </div>
 
         ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
+        ${on('path') && !series.target ? this._renderRings(series, index) : nothing}
 
         ${timeline ? this._renderTimelineFields(series, index) : html`
-        ${on('group_by') && !(chartType === 'rangeArea' && kind === 'statistics') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
+        ${on('group_by') && !(['rangeArea', 'calendar'].includes(chartType) && kind === 'statistics') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
             ${this._select('Group points by', groupBy.func ?? '', funcs,
               (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: TYPE_FUNCS[v] ? 'null' : 'last', ...groupBy, func: v } : undefined }))}
             ${groupBy.func ? html`
-              ${this._text('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h')}
+              ${this._textHelp('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h', 'e.g. 15min, 1h, 1d')}
               ${this._select('Empty buckets', groupBy.fill ?? 'last', FILL_MODES,
                 (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }), {}, 'A bucket with no readings: repeat the value before it, leave a gap, or count it as 0')}
             ` : nothing}
@@ -777,19 +854,6 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
-            ${on('path') && !series.target ? html`<div class="full">
-              <ha-selector .required=${false}
-                .hass=${this.hass}
-                .label=${'Rings (path)'}
-                .helper=${'From the middle out, e.g. Ground then Kitchen. Empty: its floor and area in Home Assistant'}
-                .selector=${{ text: { multiple: true } }}
-                .value=${Array.isArray(series.path) ? series.path : []}
-                @value-changed=${(/** @type {CustomEvent} */ e) => {
-                  const path = (e.detail.value ?? []).filter((/** @type {string} */ p) => p);
-                  this._patch(index, { path: path.length ? path : undefined });
-                }}>
-              </ha-selector>
-            </div>` : nothing}
             ${!on('unit') ? nothing : this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
             ${!on('type') ? nothing : this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
             ${!on('curve') || !lines ? nothing : this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}

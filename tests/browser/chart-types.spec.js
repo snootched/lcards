@@ -253,12 +253,19 @@ test.describe('on a touch screen', () => {
             await chartReady(card);
             await page.waitForTimeout(1000);
             const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
-            await page.touchscreen.tap(box.x + box.width * 0.45, box.y + box.height * 0.5);
-            await page.waitForTimeout(400);
-            const tip = await card.evaluate((el) => {
+            const shown = () => card.evaluate((el) => {
                 const t = [...el.shadowRoot.querySelectorAll('.chart-container div')].find((d) => d.style.position === 'absolute' && d.textContent.trim());
                 return t ? { visible: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden' && getComputedStyle(t).opacity !== '0', text: t.textContent } : null;
             });
+            // the sample values follow the time of day, so the shape moves: tap near the middle
+            // until a tap lands on it (a surface has holes where an hour has no value)
+            let tip = null;
+            for (const [fx, fy] of [[0.45, 0.5], [0.5, 0.55], [0.55, 0.5], [0.4, 0.55], [0.5, 0.45], [0.6, 0.55]]) {
+                await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * fy);
+                await page.waitForTimeout(400);
+                tip = await shown();
+                if (tip?.visible) break;
+            }
             expect(tip?.visible).toBe(true);
             expect(tip?.text).toMatch(/°C/);
             await expectNoErrors(page);

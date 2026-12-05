@@ -233,14 +233,14 @@ export class LCARdSColorPicker extends LitElement {
                 padding: 0;
                 width: max(var(--body-width, 320px), 280px);
                 max-width: max(var(--body-width, 320px), 280px);
-                max-height: 500px;
-                height: 70vh;
+                max-height: 600px;
+                height: 75vh;
                 overflow: hidden;
             }
 
             @media (max-height: 1000px) {
                 wa-popover::part(body) {
-                    max-height: 400px;
+                    max-height: 520px;
                 }
             }
 
@@ -914,6 +914,20 @@ export class LCARdSColorPicker extends LitElement {
             );
         }
 
+        if (this._searchText) {
+            // A search lists the best matches first: the name itself, then names starting
+            // with it, then names containing it, then colours only in a matching family
+            const q = this._searchText.toLowerCase().replace(/^--/, '');
+            const score = (v) => {
+                const names = [v.label.toLowerCase(), v.name.toLowerCase().replace(/^--/, ''), v.name.toLowerCase().replace(/^--(lcars|lcards)-/, '')];
+                if (names.some((n) => n === q)) return 0;
+                if (names.some((n) => n.startsWith(q) || n.includes(`-${q}`))) return 1;
+                if (names.some((n) => n.includes(q))) return 2;
+                return 3;
+            };
+            return [...vars].map((v, i) => ({ v, i, s: score(v) })).sort((a, b) => a.s - b.s || a.v.label.localeCompare(b.v.label)).map(({ v }) => v);
+        }
+
         if (this._sortMode === 'gradient') {
             // Pre-compute sort keys once (avoids n·log(n) DOM reads inside comparator)
             const withKeys = vars.map(v => ({ v, k: getColorSortKey(v.value) }));
@@ -1090,17 +1104,19 @@ export class LCARdSColorPicker extends LitElement {
 
         return html`
             <div class="color-list" role="listbox">
+                ${!this._searchText || 'none'.includes(this._searchText.toLowerCase()) ? html`
                 <ha-combo-box-item role="option" tabindex="0"
                     @click=${() => this._selectAndClose('')}
                     @keydown=${(e) => this._onRowKeydown(e, '')}>
                     <span slot="headline">(None)</span>
-                </ha-combo-box-item>
+                </ha-combo-box-item>` : nothing}
+                ${!this._searchText || 'transparent'.includes(this._searchText.toLowerCase()) ? html`
                 <ha-combo-box-item role="option" tabindex="0"
                     @click=${() => this._selectAndClose('transparent')}
                     @keydown=${(e) => this._onRowKeydown(e, 'transparent')}>
                     <span slot="start" class="swatch-transparent"></span>
                     <span slot="headline">Transparent</span>
-                </ha-combo-box-item>
+                </ha-combo-box-item>` : nothing}
                 ${this.allowMatchLight ? html`
                     <ha-combo-box-item role="option" tabindex="0"
                         @click=${() => this._selectAndClose('match-light')}
@@ -1481,6 +1497,7 @@ export class LCARdSColorPicker extends LitElement {
                             auto-size-padding="16"
                             @wa-after-show=${this._onPopoverOpened}
                             @wa-after-hide=${this._closePickerPopover}
+                            @keydown=${this._onPopoverKeydown}
                             trap-focus
                             role="dialog"
                             aria-modal="true"
@@ -1789,8 +1806,34 @@ export class LCARdSColorPicker extends LitElement {
     }
 
     // Called by @wa-after-show — popover animation complete, now render content
-    _onPopoverOpened() {
+    async _onPopoverOpened() {
         this._popoverMounted = true;
+        // typing goes to the search box (not to Home Assistant's keyboard shortcuts)
+        await this.updateComplete;
+        // after the popover has put focus on itself
+        setTimeout(() => {
+            const search = /** @type {any} */ (this.shadowRoot?.querySelector('.popover-content ha-input-search'));
+            const input = search?.shadowRoot?.querySelector('input') ?? search?.shadowRoot?.querySelector('ha-input')?.shadowRoot?.querySelector('input');
+            (input ?? search)?.focus?.();
+        }, 50);
+    }
+
+    /**
+     * Keys inside the popover stay there: Escape closes the popover only (not the
+     * dialog around it), and letters don't reach Home Assistant's shortcuts.
+     * @param {KeyboardEvent} e
+     * @private
+     */
+    _onPopoverKeydown(e) {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            this._popoverOpen = false;
+        } else if (e.key === 'Enter' && this._searchText && /** @type {HTMLElement} */ (e.target)?.tagName === 'HA-INPUT-SEARCH') {
+            // Enter in the search picks the first match
+            const first = this._getFilteredVariables()[0];
+            if (first) this._selectAndClose(first.value);
+        }
     }
 
     // Called by @wa-after-hide — animation complete, now safe to remove from DOM
@@ -1872,6 +1915,7 @@ export class LCARdSColorPicker extends LitElement {
                     auto-size="vertical"
                     auto-size-padding="16"
                     @wa-after-show=${this._onBuilderPopoverOpened}
+                    @keydown=${(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); this._builderPopoverOpen = false; } }}
                     @wa-after-hide=${this._closeBuilderPopover}
                     trap-focus
                     role="dialog"

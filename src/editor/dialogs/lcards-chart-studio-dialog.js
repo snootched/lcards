@@ -964,7 +964,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 const { group_by, ...rest } = s;
                 return OWN[preset?.func] === type ? { ...rest, group_by: preset } : rest;
             }
-            if (!func && preset && OWN[preset.func] === type) return { ...s, group_by: preset };
+            // the grouping this type starts with (candles, boxes, bands; buckets for columns, bars, heatmaps, rivers)
+            if (!func && preset) return { ...s, group_by: preset };
             return s;
         });
         if (next.some((s, i) => s !== sources[i])) this._updateConfig('sources', next);
@@ -1009,7 +1010,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'heatmap', label: 'Heatmap', icon: 'mdi:grid', minSeries: 1,
                 desc: 'A row of shaded cells per series', docs: 'chartGallery',
-                infoText: 'Grid of colour-intensity cells: each series is one row and time runs across the columns. Add Grouping (for example Average per 2h) so each cell is one bucket.'
+                infoText: 'Cells shaded by value: each series is one row, time runs across. Each row is shaded on its own scale, lowest to highest, written at its right end, so compare a row with itself, not with the others. New series are grouped by the hour for you (change it under Grouping).'
             },
             {
                 value: 'pie', label: 'Pie', icon: 'mdi:chart-pie', minSeries: 2,
@@ -1050,19 +1051,16 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'rangeArea', label: 'Range Area', icon: 'mdi:chart-bell-curve', minSeries: 1,
                 desc: 'A low to high band', docs: 'chartRangeCharts',
-                needs: 'grouping or statistics',
-                infoText: 'Shaded band between a low and a high value over time. Set each series to Grouping: Min/max band, or use long-term statistics (the band runs from each period\'s min to max).'
+                infoText: 'A shaded band from the low to the high value of each time bucket. New series are grouped into a Min/max band by the hour for you; with long-term statistics the band runs from each period\'s min to max.'
             },
             {
                 value: 'candlestick', label: 'Candlestick', icon: 'mdi:finance', minSeries: 1,
                 desc: 'Open, high, low, close', docs: 'chartRangeCharts',
-                needs: 'grouping',
-                infoText: 'Open/high/low/close bars per time bucket. Set each series to Grouping: Open/high/low/close with a bucket length (e.g. 1h).'
+                infoText: 'Open, high, low and close of each time bucket. New series are grouped by the hour for you (change the bucket under Grouping).'
             },
             {
                 value: 'boxPlot', label: 'Box Plot', icon: 'mdi:chart-box-outline', minSeries: 1,
                 desc: 'The spread of values', docs: 'chartRangeCharts',
-                needs: 'grouping',
                 infoText: 'Distribution per time bucket (min, quartiles, median, max). Each series is grouped into Box plot values per bucket (1h to start; 1d gives one box a day).'
             },
             {
@@ -1088,7 +1086,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'polarBar', label: '24-hour Clock', icon: 'mdi:clock-time-four-outline', minSeries: 1,
                 desc: 'Values by hour of day', docs: 'chartPolarBar',
-                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: the daily pattern over the window (a Time span of 7d or more). Several series stack.'
+                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: each bar is the average of that hour\'s readings over the window (a Time span of 7d or more). The scale fits your values, so small differences show; the rings are labelled. Several series stack.'
             },
             {
                 value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
@@ -1098,7 +1096,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'themeRiver', label: 'Theme River', icon: 'mdi:waves', minSeries: 2,
                 desc: 'Bands flowing over time', docs: 'chartThemeRiver',
-                infoText: 'Every series as a band flowing along time, stacked around the middle: how a whole is made up over the day. Group the series over the same buckets.'
+                infoText: 'Every series as a band flowing along time, stacked around the middle: how a whole is made up over the day. New series are grouped by 30 minutes for you (change it under Grouping; keep the same bucket on every series).'
             },
             {
                 value: 'bar3D', label: '3D Skyline', icon: 'mdi:chart-box', minSeries: 1,
@@ -1266,7 +1264,7 @@ export class LCARdSChartStudioDialog extends LitElement {
         const config = this._workingConfig;
         const axes = Array.isArray(config.yaxis) ? config.yaxis : [];
         const spanUnits = [
-            { value: '', label: '(Rolling, ends now)' },
+            { value: '', label: '(Not aligned: ends now)' },
             ...['minute', 'hour', 'day', 'week', 'month', 'year'].map(u => ({ value: u, label: `Start of ${u}` }))
         ];
         const setAxes = (next) => this._updateConfig('yaxis', next.length ? next : undefined);
@@ -1291,6 +1289,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Align window'}
+                        .helper=${'Start at the start of this unit, then run on for the Time span (Start of day with 24h shows today, into the evening)'}
                         .value=${config.span?.start ?? ''}
                         .selector=${{ select: { mode: 'dropdown', options: spanUnits } }}
                         @value-changed=${(e) => this._updateConfig('span.start', e.detail.value)}>
@@ -1308,15 +1307,15 @@ export class LCARdSChartStudioDialog extends LitElement {
                         .label=${'Offset'}
                         .helper=${'e.g. -1d to show the same window yesterday'}
                         .value=${config.span?.offset ?? ''}
-                        .selector=${{ text: { placeholder: '-1d' } }}
+                        .selector=${{ text: {} }}
                         @value-changed=${(e) => this._updateConfig('span.offset', e.detail.value)}>
                     </ha-selector>
                     ${this._applies('sync_group') ? html`<ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Sync group'}
-                        .helper=${'Charts with the same name share a hover cursor and zoom'}
+                        .helper=${'Charts with the same name (e.g. climate) share a hover cursor and zoom'}
                         .value=${config.sync_group ?? ''}
-                        .selector=${{ text: { placeholder: 'climate' } }}
+                        .selector=${{ text: {} }}
                         @value-changed=${(e) => this._updateConfig('sync_group', e.detail.value || undefined)}>
                     </ha-selector>` : ''}
                 </div>
@@ -1373,6 +1372,14 @@ export class LCARdSChartStudioDialog extends LitElement {
         `;
     }
 
+    /** The radial bar's shape from its angles: half, three_quarters, full or custom. @private */
+    _ringShape() {
+        const g = this._workingConfig.style?.gauge ?? {};
+        const start = g.start_angle ?? -90;
+        const end = g.end_angle ?? 90;
+        return ({ '-90,90': 'half', '-135,135': 'three_quarters', '0,360': 'full' })[`${start},${end}`] ?? 'custom';
+    }
+
     /**
      * Radial bar: the ring's shape as a choice (half, three quarters, full), which
      * sets the start and end angles; Custom for anything else.
@@ -1385,16 +1392,19 @@ export class LCARdSChartStudioDialog extends LitElement {
             { value: 'three_quarters', label: 'Three quarters', start: -135, end: 135 },
             { value: 'full', label: 'Full ring', start: 0, end: 360 }
         ];
-        const style = this._workingConfig.style ?? {};
-        const start = style.gauge?.start_angle ?? -90;
-        const end = style.gauge?.end_angle ?? 90;
-        const shape = SHAPES.find((x) => x.start === start && x.end === end)?.value ?? 'custom';
+        const shape = this._ringShape();
         return html`
             <ha-selector .required=${false} .hass=${this.hass} .label=${'Shape'}
                 .value=${shape}
                 .selector=${{ select: { mode: 'dropdown', options: [...SHAPES.map((x) => ({ value: x.value, label: x.label })), { value: 'custom', label: 'Custom (the angles below)' }] } }}
                 @value-changed=${(e) => {
                     const pick = SHAPES.find((x) => x.value === e.detail.value);
+                    // Custom: start from the current arc, one degree off a preset so the angle fields show
+                    if (e.detail.value === 'custom' && this._ringShape() !== 'custom') {
+                        const g = this._workingConfig.style?.gauge ?? {};
+                        this._updateConfig('style.gauge.end_angle', (g.end_angle ?? 90) - 1);
+                        return;
+                    }
                     if (!pick) return;
                     this._updateConfig('style.gauge.start_angle', pick.start === -90 ? undefined : pick.start);
                     this._updateConfig('style.gauge.end_angle', pick.end === 90 ? undefined : pick.end);
@@ -1515,7 +1525,9 @@ export class LCARdSChartStudioDialog extends LitElement {
             // a box without a series takes the unit of what flows out of it (or into it)
             const i = f.index ?? flows.find((g) => (g.from === f.to || g.to === f.to) && g.index !== undefined)?.index;
             if (f.index !== undefined && now[f.index] === null) return '';
-            return `${Math.round(f.value * 10) / 10} ${i !== undefined ? unitOf(i) : ''}`.trim();
+            // the series' shared unit where a box has none of its own
+            const unit = (i !== undefined ? unitOf(i) : '') || sources.map((_, k) => unitOf(k)).find(Boolean) || '';
+            return `${Math.round(f.value * 10) / 10} ${unit}`.trim();
         };
         // a tree from the left: supplies, then boxes without a parent
         const into = new Set(flows.map((f) => f.to));
@@ -1922,8 +1934,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                     icon="mdi:gauge"
                     ?expanded=${true}>
                     ${this._renderRingShape()}
-                    ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -90)' })}
-                    ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 90)' })}
+                    ${this._ringShape() === 'custom' ? html`
+                        ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (0 is the top)' })}
+                        ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top' })}
+                    ` : ''}
                     ${this._field('style.gauge.hollow', { label: 'Hollow', helper: 'The empty middle, in percent of the radius (default 65)' })}
                     ${this._field('style.gauge.total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
                     ${this._field('style.gauge.percent', { label: 'Values as percent', helper: 'Write each gauge\'s value as a percent of its range' })}
@@ -2004,8 +2018,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="Rising and falling candle colours"
                     icon="mdi:chart-gantt"
                     ?expanded=${true}>
-                    ${this._field('style.colors.candlestick.up', { label: 'Rising' })}
-                    ${this._field('style.colors.candlestick.down', { label: 'Falling' })}
+                    ${this._renderSingleColorPicker('style.colors.candlestick.up', 'Rising', 'Default: the theme\'s success colour')}
+                    ${this._renderSingleColorPicker('style.colors.candlestick.down', 'Falling', 'Default: the theme\'s error colour')}
                 </lcards-form-section>
             ` : ''}
 
@@ -2038,7 +2052,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${this._field('style.stroke.dash_array', {
-                    label: 'Dash Pattern',
+                    label: 'Dash length',
                     helper: 'Dashed line pattern length (0 = solid line)'
                 })}
 
@@ -2206,8 +2220,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- X-Axis Configuration -->
             ${this._anyApplies(['style.xaxis.labels.show', 'style.xaxis.labels.rotate', 'style.xaxis.border.show', 'style.xaxis.ticks.show']) ? html`
             <lcards-form-section
-                header=${this._workingConfig.chart_type === 'bar' ? 'Category axis (left)' : 'X-Axis Configuration'}
-                description=${this._workingConfig.chart_type === 'bar' ? 'The times or categories down the side' : 'The axis along the bottom: times or categories'}
+                header=${({ bar: 'Category axis (left)', radar: 'Spoke names', barRace: 'Value labels' })[this._workingConfig.chart_type] ?? 'X-Axis Configuration'}
+                description=${({ bar: 'The times or categories down the side', radar: 'The names at the end of each spoke', barRace: 'The values along the bottom' })[this._workingConfig.chart_type] ?? 'The axis along the bottom: times or categories'}
                 icon="mdi:axis-x-arrow"
                 ?expanded=${true}>
 
@@ -2234,8 +2248,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Y-Axis Configuration -->
             ${this._anyApplies(['style.yaxis.labels.show', 'style.yaxis.labels.width', 'style.yaxis.border.show', 'style.yaxis.ticks.show', 'style.yaxis.decimals']) ? html`
             <lcards-form-section
-                header=${this._applies('style.yaxis.labels.show') ? (this._workingConfig.chart_type === 'bar' ? 'Value axis (bottom)' : 'Y-Axis Configuration') : 'Values'}
-                description=${this._applies('style.yaxis.labels.show') ? 'The axis the values are measured on' : 'How the values are written'}
+                header=${['rangeBar', 'heatmap', ...CARTESIAN_TYPES].includes(this._workingConfig.chart_type ?? 'line') ? (this._workingConfig.chart_type === 'bar' ? 'Value axis (bottom)' : 'Y-Axis Configuration') : 'Values'}
+                description=${['rangeBar', 'heatmap', ...CARTESIAN_TYPES].includes(this._workingConfig.chart_type ?? 'line') ? 'The axis the values are measured on' : 'How the values are written'}
                 icon="mdi:axis-y-arrow"
                 ?expanded=${true}>
 

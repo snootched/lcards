@@ -18,10 +18,13 @@ import { timeAxisLevels } from './cartesian.js';
  * each source carrying its last value forward (0 before its first).
  * @param {Array<{name?: string}>} series
  * @param {Array<Array<{t: number, v: any}>|undefined>} points
+ * @param {number} [end] - the window's end: each band runs on to it with its latest value
+ *   (grouped bands would otherwise stop at the last whole bucket, short of now)
  * @returns {Array<[number, number, string]>}
  */
-export function riverRows(series, points) {
+export function riverRows(series, points, end) {
   const times = [...new Set(points.flatMap((list) => (list ?? []).map((p) => p.t)))].sort((a, b) => a - b);
+  if (Number.isFinite(end) && times.length && /** @type {number} */ (end) > times[times.length - 1]) times.push(/** @type {number} */ (end));
   /** @type {Array<[number, number, string]>} */
   const rows = [];
   series.forEach((s, i) => {
@@ -91,7 +94,7 @@ export function buildThemeRiver(ctx) {
       label: { show: false },
       emphasis: { focus: 'series' },
       itemStyle: { opacity: Number(style.fill?.opacity ?? 0.85) },
-      data: riverRows(series, points)
+      data: riverRows(series, points, axis.max)
     }]
   };
 }

@@ -479,7 +479,7 @@ sources:
 | `ohlc` | Open, high, low and close, for [candlesticks](./types#range-charts) |
 
 ::: details More about grouping
-- **Buckets** start at the window's start, one every `duration`, and stop at now; each value is drawn at the start of its bucket.
+- **Buckets** of an hour or less, and of whole hours under a day, start on the clock (hourly at :00, every 15 minutes at :00, :15 and so on); longer ones start at the window's start. They stop at now, and each value is drawn at the start of its bucket.
 - **Empty buckets with `fill: last`:** `delta`, `diff` and `sum` give `0` (nothing changed); the other functions repeat the last reading.
 - **`diff` in the first bucket** compares with the last reading before the window, and is `0` when there is none.
 :::

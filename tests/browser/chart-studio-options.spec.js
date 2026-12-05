@@ -24,7 +24,7 @@ const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offs
 const SOURCE_LABELS = {
     name: 'Name', unit: 'Unit', float_precision: 'Decimals', type: 'Series type', curve: 'Line', stroke_width: 'Line width',
     stroke_dash: 'Dash length', opacity: 'Fill opacity', stack: 'Stack', marks: 'Marks', part_of: 'Part of', feeds: 'This series',
-    path: 'Rings (path)', group_by: 'Group points by', min_duration: 'Shortest state', states: 'States to draw (default: all)'
+    path: 'Middle ring', group_by: 'Group points by', min_duration: 'Shortest state', states: 'States to draw (default: all)'
 };
 
 /** Open the studio on a config and record, per tab, the options its fields edit and its labels. */
@@ -84,8 +84,10 @@ for (const type of VALID_CHART_TYPES) {
         const lineish = (path) => !mixed
             || (['style.stroke.curve', 'style.stroke.dash_array'].includes(path) ? ['line', 'area'].includes(type)
                 : /^style\.(markers|colors\.marker)\./.test(path) ? ['line', 'area', 'scatter'].includes(type) : true);
+        // a radial bar's angles show for a Custom shape only (the default here is the half ring)
+        const shaped = (path) => !(type === 'radialBar' && ['style.gauge.start_angle', 'style.gauge.end_angle'].includes(path));
         const expected = Object.entries(OPTION_CHART_TYPES)
-            .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path) && lineish(path))
+            .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path) && lineish(path) && shaped(path))
             .map(([path]) => path).sort();
         expect.soft(r.shown.filter((p) => !expected.includes(p)), 'shown but does nothing on this type').toEqual([]);
         expect.soft(expected.filter((p) => !r.shown.includes(p)), 'applies but the studio has no field').toEqual([]);

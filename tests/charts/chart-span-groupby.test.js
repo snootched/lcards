@@ -102,3 +102,12 @@ test('groupBy: invalid duration returns points unchanged', () => {
     const points = pts([0, 1]);
     assert.equal(groupBy(points, { duration: 'nope' }, win, NOW), points);
 });
+// walkthrough 2: hourly candles fell on odd minutes (buckets started at the window start)
+test('buckets of an hour or less start on the clock', () => {
+    const H = 3_600_000;
+    const start = 10 * H + 37 * 60_000;
+    const out = groupBy([{ t: start + 60_000, v: 1 }, { t: 11 * H + 5 * 60_000, v: 3 }], { func: 'avg', duration: '1h' }, { start, end: 12 * H }, 12 * H);
+    assert.deepEqual(out.map((p) => p.t), [10 * H, 11 * H]);
+    const quarter = groupBy([], { func: 'avg', duration: '15min', fill: 'zero' }, { start, end: 11 * H }, 11 * H);
+    assert.equal(quarter[0].t, 10 * H + 30 * 60_000);
+});

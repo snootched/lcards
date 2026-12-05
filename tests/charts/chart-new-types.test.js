@@ -250,3 +250,8 @@ test('scatter3D: three sources paired by time with their latest values; a fourth
     assert.equal(shaded.series[0].data[0].itemStyle.color.toLowerCase(), '#cc6666', 'one shade value: the top of the ramp');
     assert.equal(build('scatter3D', three.slice(0, 2), pts.slice(0, 2)).series[0].data.length, 0, 'two sources draw nothing');
 });
+
+test('theme river: the bands run on to the window\'s end with their latest value', () => {
+    const rows = riverRows([{ name: 'A' }], [[{ t: 0, v: 1 }, { t: 20, v: 3 }]], 35);
+    assert.deepEqual(rows, [[0, 1, 'A'], [20, 3, 'A'], [35, 3, 'A']]);
+});

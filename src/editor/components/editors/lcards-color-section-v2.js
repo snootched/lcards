@@ -45,6 +45,8 @@ export class LCARdSColorSectionV2 extends LitElement {
             description: { type: String },      // Section description
             expanded: { type: Boolean },        // Expanded state
             allowMatchLight: { type: Boolean }, // Show "Match Light Colour" option
+            // States only (a timeline's bars): no range conditions, no numeric or hover/pressed guide
+            statesOnly: { type: Boolean },
             // Explicit entity ID — passing this as a string prop ensures the component
             // re-renders when the entity changes (object-ref editor prop won't trigger it).
             entityId: { type: String },
@@ -82,6 +84,7 @@ export class LCARdSColorSectionV2 extends LitElement {
         this.description = '';
         this.expanded = false;
         this.allowMatchLight = false;
+        this.statesOnly = false;
         this.entityId = '';          // Explicit entity ID for reactivity
         this.suggestedStates = ['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero', 'hover', 'pressed'];
         this.allowCustomStates = true;
@@ -346,7 +349,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                         • <strong>inactive</strong> → off, paused, idle, stopped, unlocked, closed, etc.<br>
                         • <strong>unavailable</strong> → unavailable, unknown<br>
                         • <strong>default</strong> → fallback for all other states
-                        <br><br>
+                        ${this.statesOnly ? '' : html`<br><br>
                         Numeric states (e.g. counts, sensor values):<br>
                         • <strong>zero</strong> → entity state is exactly 0, higher priority than ranges<br>
                         • <strong>above:N</strong> → value &gt; N, e.g. <code>above:50</code><br>
@@ -359,7 +362,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                         • <strong>non_zero</strong> → any non-zero number, catch-all when no range matched<br>
                         ${this.valueKind === 'number' ? '' : html`<br>
                         Interactive element states (if supported by card):<br>
-                        • <strong>hover</strong> · <strong>pressed</strong>`}
+                        • <strong>hover</strong> · <strong>pressed</strong>`}`}
                     </div>
                     ` : ''}
                 </div>
@@ -515,6 +518,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                 ` : ''}
 
                 <!-- Range Condition Input -->
+                ${this.statesOnly ? '' : html`
                 <div class="range-condition-input">
                     <div class="field-label">Add Range Condition</div>
                     <div class="range-condition-row">
@@ -565,7 +569,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                             Add
                         </ha-button>
                     </div>
-                </div>
+                </div>`}
             </div>
         `;
     }

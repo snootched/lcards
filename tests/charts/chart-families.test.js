@@ -69,7 +69,8 @@ test('radialBar: one ring per source; the legend carries the values (an empty pi
     assert.equal(o.legend.formatter('B'), 'B: 30%');
     assert.deepEqual(o.series[1].data.map(d => d.name), ['A', 'B', 'C']);
     assert.deepEqual(o.series[1].radius, [0, 0]);
-    assert.match(o.graphic[0].style.text, /TOTAL\n50%/);
+    // a sum of percents is a plain sum (a "129%" total read as a share)
+    assert.match(o.graphic[0].style.text, /^TOTAL\n50$/);
     // one gauge: name and value in the middle, no legend
     const one = buildChartOptions({ config: { chart_type: 'radialBar' }, style: {}, series: [{ name: 'A' }], points: [latest[0]], size: [600, 300] });
     assert.equal(one.series[0].title.show, true);
@@ -107,7 +108,9 @@ test('treemap: value bands colour the tiles unless a source has its own; data_la
 test('heatmap: a row per source along the time axis, cells shaded by value within their row', () => {
     const o = buildChartOptions({ config: { chart_type: 'heatmap' }, style: { colors: { series: ['#ff0000'] } }, series: [{ name: 'A' }], points: [[{ t: 0, v: 1 }, { t: 10, v: 5 }, { t: 20, v: 3 }]], span: { start: 0, end: 30 } });
     assert.equal(o.xAxis.type, 'time');
-    assert.deepEqual(o.yAxis.data, ['A']);
+    assert.deepEqual(o.yAxis[0].data, ['A']);
+    // each row's own scale, lowest to highest, at its right end
+    assert.deepEqual(o.yAxis[1].data, ['1–5']);
     assert.equal(o.series[0].type, 'custom');
     assert.deepEqual(o.series[0].data.map(d => d.value), [[0, 0, 10, 1], [0, 10, 20, 5], [0, 20, 30, 3]]);
     assert.ok(o.dataZoom, 'zooms with the others');
@@ -150,4 +153,10 @@ test('boxPlot: the five numbers as ECharts wants them; the user stroke wins; sty
     assert.match(own.series[0].itemStyle.color, /rgba\(0,\s*255,\s*0/);
     const plain = buildChartOptions({ config: { chart_type: 'boxPlot' }, style: {}, series: [{ name: 'T' }], points: array([[1, 2, 3, 4, 5]]) });
     assert.equal(plain.series[0].itemStyle.borderWidth, 2);
+});
+
+// walkthrough 2: a highest value of 100 put the radar's rim at 200
+test('radar: the automatic rim is the next round step at or above the highest value', async () => {
+    const { niceMax } = await import('../../src/charts/echarts/families/radar.js');
+    assert.deepEqual([100, 96, 77, 23, 1.7, 0].map((v) => niceMax([v])), [100, 100, 80, 24, 1.8, 1]);
 });

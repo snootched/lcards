@@ -1519,7 +1519,8 @@ opacityTo: {
                                         select: {
                                             options: availableAnimationPresets.map(preset => ({
                                                 value: preset,
-                                                label: preset.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+                                                // LCARS in capitals: "LCARS standard", "None"
+                                                label: preset === 'none' ? 'None' : preset.replace(/^lcars_/, 'LCARS ').replace(/_/g, ' ')
                                             }))
                                         }
                                     }
