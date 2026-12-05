@@ -93,3 +93,70 @@
         graph_span: 60d
         sources:
           - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, statistics: { type: mean, period: day } }
+
+# New chart types: sankey, needle gauge, bar race, sunburst, 24-hour clock, 3D skyline.
+- name: new-types
+  size: [1300, 640]
+  selector: lcards-layout-card
+  padding: 16
+  settle: 4000
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 640px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-rows: 312px 312px
+      grid-template-areas: '"sankey gauge race" "sky clock sun"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: sankey }
+        chart_type: sankey
+        height: 312
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, from: Reactor, to: Ship }
+          - { entity: input_number.lcards_test_value, name: Auxiliary, from: Auxiliary, to: Ship }
+          - { entity: input_number.lcards_test_shields, name: Shields, from: Ship, to: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Life support, from: Ship, to: Life support }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: gauge }
+        chart_type: gauge
+        height: 312
+        sources:
+          - entity: input_number.lcards_test_shields
+            name: Shields
+            unit: "%"
+            color: { below:30: var(--lcars-red), between:30:60: var(--lcars-orange), default: var(--lcars-blue) }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: race }
+        chart_type: barRace
+        height: 312
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
+        style: { bar: { border_radius: 6 } }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: sky }
+        chart_type: bar3D
+        height: 312
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: clock }
+        chart_type: polarBar
+        height: 312
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: sun }
+        chart_type: sunburst
+        height: 312
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, path: [Engineering] }
+          - { entity: input_number.lcards_test_shields, name: Shields, path: [Tactical] }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, path: [Operations] }
+          - { entity: input_number.lcards_test_value, name: Value, path: [Operations] }

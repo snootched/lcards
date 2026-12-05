@@ -98,12 +98,13 @@ releases:
   - version: "2026.12.1"
     views:
       - file: chart-echarts
-        summary: "Charts drawn with Apache ECharts: every chart type, stacking, colours by value, marks, the zoom slider and a calendar"
+        summary: "Charts drawn with Apache ECharts: every chart type, the new sankey, gauge, bar race, sunburst, 24-hour clock, 3D skyline and theme river, stacking, colours by value, marks, the zoom slider and a calendar"
         description:
           - "Charts are drawn with Apache ECharts since 2026.12.1. Drag the sliders: every chart follows."
           - "Pie, a single gauge on a 270 degree arc, horizontal bars with rounded corners."
           - "Scatter, range area, candlestick and box plot of the desk temperature share a sync_group: hover one and all of them show that moment; drag across one to zoom them all."
           - "Stacked columns (stack), the desk temperature coloured by value (blue, orange above 20, red above 21) with its lowest, highest and latest points marked and a zoom slider under it, and a calendar of daily desk temperatures."
+          - "New chart types: a sankey of the ship's power, a needle gauge banded by value, a bar race that re-sorts as you drag the sliders, a sunburst by department, a 24-hour clock and a turning 3D skyline of the desk temperature over a week, and a theme river."
         session: "ECharts 2026-12-04"
         docs: /cards/chart/types
         public: true

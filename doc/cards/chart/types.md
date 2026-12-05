@@ -304,6 +304,199 @@ sources:
 | `chart_type` | string | `line` | `calendar` for a calendar of days |
 | `color` | colour | the first series colour | On the series: the colour the busiest days are shaded in |
 
+## Sankey
+
+**A `sankey` chart draws energy or power flowing between boxes: solar and grid into the house, the house out to its rooms.** Each series is one flow, from its `from` box to its `to` box, as wide as its value.
+
+- The boxes are named by the flows: write the same name in a `to` and a later `from` to chain them.
+- With [long-term statistics](./series#long-term-statistics), a flow is the total over the window (energy for the day, say); otherwise its latest value.
+- A flow that would lead back into itself, or with nothing flowing, is left out.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+sources:
+  - entity: sensor.solar_power
+    name: Solar
+    from: Solar
+    to: House
+  - entity: sensor.grid_power
+    name: Grid
+    from: Grid
+    to: House
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    from: House
+    to: Kitchen
+  - entity: sensor.office_power
+    name: Office
+    from: House
+    to: Office
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `from` | string | - | On a series: the box the flow comes from |
+| `to` | string | - | On a series: the box the flow goes to |
+| `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
+
+## Needle gauge
+
+**A `gauge` chart is a dial with ticks and a needle, the value large in the middle: the classic gauge for a level, a speed or a load.** One needle per series.
+
+- A series colour by value (`above:N`, `between:N:M`, `default`, see [Colours by value](./series#colours-by-value)) bands the dial, and the needle takes the colour of the band it points at.
+- For rings instead of a needle, see [Gauges](#gauges) (`radialBar`).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: gauge
+sources:
+  - entity: sensor.living_room_humidity
+    name: Humidity
+    unit: "%"
+    color:
+      above:70: var(--lcars-red)
+      between:40:70: var(--lcars-orange)
+      default: var(--lcars-blue)
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.gauge_min` | number | `0` | The lowest value on the dial |
+| `style.gauge_max` | number | `100` | The highest value on the dial |
+| `style.gauge_start_angle` | number | `-135` | Where the dial starts, degrees clockwise from the top |
+| `style.gauge_end_angle` | number | `135` | Where the dial ends |
+
+## Bar race
+
+**A `barRace` chart ranks its series: one bar each, highest first, sliding into a new order as the values change.** Good for "who is using the most right now", especially with a [source that targets a label](./series#entities-from-home-assistant).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: barRace
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+  - entity: sensor.office_power
+    name: Office
+  - entity: sensor.garage_power
+    name: Garage
+  - entity: sensor.laundry_power
+    name: Laundry
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.bar_race.max_items` | number | every series | Show only the highest few |
+| `style.bar.border_radius` | number | `0` | Rounded bar ends, px |
+
+## 24-hour clock
+
+**A `polarBar` chart is a 24-hour clock: a bar for each hour of the day around a dial, midnight at the top, as long as that hour's value over the window.** It shows the daily rhythm: when power is used, when the house is warm.
+
+- Use a window of several days (`graph_span: 7d`) so each hour is an average of many days. A series' `group_by.func` of `sum`, `max`, `min` or `last` changes how the hours are combined.
+- Hours are in your Home Assistant time zone; several series stack.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: polarBar
+graph_span: 7d
+sources:
+  - entity: sensor.house_power
+    name: Power
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `polarBar` for a 24-hour clock |
+| `group_by.func` | string | `avg` | On a series: how an hour's values combine (`avg`, `sum`, `max`, `min`, `last`) |
+
+## Sunburst
+
+**A `sunburst` chart puts your series in rings by where they are in Home Assistant: floors in the middle, areas around them, each slice as big as its value.** Use it for where the power is going, room by room.
+
+- The rings come from each entity's floor, area and device in Home Assistant; `style.sunburst.levels` picks which. An entity without an area goes under Other.
+- A series' own `path` (a list of ring names) wins: use it for data sources or anything without an area.
+- Click a ring to zoom into it; click the middle to go back.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sunburst
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    path: [Ground floor]
+  - entity: sensor.laundry_power
+    name: Laundry
+    path: [Ground floor]
+  - entity: sensor.office_power
+    name: Office
+    path: [Upstairs]
+  - entity: sensor.garage_power
+    name: Garage
+    path: [Outside]
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.sunburst.levels` | list | `[area]` | The rings from the middle out: any of `floor`, `area`, `device` |
+| `path` | list | - | On a series: its rings, from the middle out (instead of Home Assistant's) |
+
+## Theme river
+
+**A `themeRiver` chart lets every series flow along the time axis as a band, the bands stacked around a middle line.** It shows how a whole is made up over the day: which rooms used the power, and when.
+
+- [Group](./series#grouping) the series over the same buckets so their bands line up.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: themeRiver
+graph_span: 12h
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    group_by:
+      duration: 30min
+  - entity: sensor.office_power
+    name: Office
+    group_by:
+      duration: 30min
+  - entity: sensor.garage_power
+    name: Garage
+    group_by:
+      duration: 30min
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `themeRiver` for a theme river |
+| `style.fill.opacity` | number | `0.85` | How solid the bands are |
+
+## 3D skyline
+
+**A `bar3D` chart is a 3D block of bars: the hours of the day across, the days back into the scene, each bar as tall as that hour's value.** Days of warm afternoons or busy evenings rise up as ridges. Drag it to turn it.
+
+- Use one series over several days (`graph_span: 7d` or more). Bars are shaded from blue (low) through orange to red (high).
+- It draws with WebGL, so it needs a device that has it (any current browser or tablet).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: bar3D
+graph_span: 7d
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    unit: °C
+style:
+  bar3d:
+    rotate: true
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.bar3d.rotate` | boolean | `false` | Turn slowly by itself (not when your device asks for reduced motion) |
+| `group_by.func` | string | `avg` | On the series: how an hour's values combine |
+
 ## Mixing chart types
 
 **A series' `type` overrides the chart type, so one chart can show columns and lines together.** Give the line its own [Y axis](./series#y-axes) when the two have different units.

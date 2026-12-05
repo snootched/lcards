@@ -1,5 +1,9 @@
 {
   "$comment": "Third-party libraries for the docs About page (<LibraryTable />, doc/credits.md) and custom_components/lcards/THIRD_PARTY_NOTICES.txt. Hand-written: what package.json cannot say. Versions and licenses are read from node_modules/<pkg>/package.json (scripts/lib/third-party.js), never typed here. `packages` are the package.json dependencies a row stands for; `family` the transitive packages that land in the bundle with them; `license` overrides the package.json license for display (needs `licenseNote`); `load` is main (the main chunk, every page) or lazy (a chunk loaded on demand). tests/docs/third-party.test.js keeps this in step with src/ imports, package.json and the built sourcemaps.",
+  "packageLicenses": {
+    "$comment": "Licences of bundled packages whose package.json names none, read from their LICENSE file.",
+    "claygl": "BSD-2-Clause"
+  },
   "runtime": [
     {
       "id": "lit",
@@ -42,6 +46,15 @@
       "load": "lazy",
       "packages": ["echarts"],
       "family": ["zrender", "tslib"]
+    },
+    {
+      "id": "echarts-gl",
+      "name": "ECharts GL",
+      "url": "https://github.com/ecomfe/echarts-gl",
+      "purpose": "3D charts for the chart card (bar3D), with its claygl WebGL engine",
+      "load": "lazy",
+      "packages": ["echarts-gl"],
+      "family": ["claygl"]
     },
     {
       "id": "codemirror",

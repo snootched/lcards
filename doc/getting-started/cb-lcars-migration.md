@@ -36,7 +36,7 @@ The configuration formats differ, so card configs don't carry over directly.
 | Layouts | ⚠️ `custom:layout-card` (separate install) | ✅ `lcards-layout-card`, `lcards-layout-view` | LCARdS has its own grid layouts with visual editors. Replace `custom:layout-card` with `lcards-layout-card`: change the `type` and remove `layout_type`; the `layout` and `view_layout` keys stay the same. See [Layout Card](../cards/layout-card/). |
 | Select menu | ❌ | ✅ `lcards-select-menu` | A grid of buttons for an `input_select` or `select` entity. |
 | card-mod | ⚠️ required | ✅ not needed | LCARdS needs no other custom cards or card-mod. |
-| Charts / Graphs | ❌ | ✅ `lcards-chart` | 16 chart types drawn with Apache ECharts, from entity history, statistics and data sources. |
+| Charts / Graphs | ❌ | ✅ `lcards-chart` | 24 chart types drawn with Apache ECharts, from entity history, statistics and data sources. |
 | MSD (Master Systems Display) | ❌ | ✅ `lcards-msd-card` | Full MSD system in a card. Embed controls, connect routing lines, add animations to reflect statuses. |
 | Background Animations | ✅ GRID, ALERT, GEO Array, Pulsewave | ⚠️ ✅ | Background animations split into stackable layers: mix and match building blocks. ✅ GRID (enhanced), ✅ ALERT (button component), ✅ Starfield & Nebula (enhanced). ⚠️ GEO Array, Pulsewave (pending). |
 | Element Animations | ❌ | ✅ | Embedded Anime.js v4 enabling animation of any SVG element (cards, lines/stroke, text, etc.). |

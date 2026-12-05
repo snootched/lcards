@@ -25,6 +25,7 @@ import {
   CARTESIAN_CHART_TYPES,
   LATEST_VALUE_CHART_TYPES,
   TIME_AXIS_CHART_TYPES,
+  X_AXIS_CHART_TYPES,
   SYNC_WINDOW_STEP_MS
 } from './chart-types.js';
 import { buildCartesian } from './echarts/families/cartesian.js';
@@ -35,6 +36,13 @@ import { buildRadar } from './echarts/families/radar.js';
 import { buildHeatmap } from './echarts/families/heatmap.js';
 import { buildTreemap } from './echarts/families/treemap.js';
 import { buildCalendar } from './echarts/families/calendar.js';
+import { buildSankey } from './echarts/families/sankey.js';
+import { buildDial } from './echarts/families/dial.js';
+import { buildBarRace } from './echarts/families/bar-race.js';
+import { buildPolarBar } from './echarts/families/polar-bar.js';
+import { buildSunburst } from './echarts/families/sunburst.js';
+import { buildThemeRiver } from './echarts/families/theme-river.js';
+import { buildBar3D } from './echarts/families/bar3d.js';
 import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
@@ -54,7 +62,14 @@ const FAMILIES = [
   { types: new Set(['radialBar']), build: buildGauge },
   { types: new Set(['radar']), build: buildRadar },
   { types: new Set(['treemap']), build: buildTreemap },
-  { types: new Set(['calendar']), build: buildCalendar }
+  { types: new Set(['calendar']), build: buildCalendar },
+  { types: new Set(['sankey']), build: buildSankey },
+  { types: new Set(['gauge']), build: buildDial },
+  { types: new Set(['barRace']), build: buildBarRace },
+  { types: new Set(['polarBar']), build: buildPolarBar },
+  { types: new Set(['sunburst']), build: buildSunburst },
+  { types: new Set(['themeRiver']), build: buildThemeRiver },
+  { types: new Set(['bar3D']), build: buildBar3D }
 ];
 
 /**
@@ -252,7 +267,7 @@ export function buildChartOptions({
 
   const option = family.build(ctx);
 
-  if (TIME_AXIS_CHART_TYPES.has(chartType) && !LATEST_VALUE_CHART_TYPES.has(chartType)) {
+  if (X_AXIS_CHART_TYPES.has(chartType)) {
     // Thresholds, the zero line and state bands ride on one series of their own.
     const lines = chartType === 'rangeBar' || chartType === 'heatmap' ? [] : thresholdLines(ctx);
     const runs = bands.length
