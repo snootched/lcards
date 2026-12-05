@@ -90,6 +90,29 @@ test('thresholds and the zero line ride on the marks series, which has no data a
     assert.equal(plain.series.some(s => s.id === MARKS_SERIES_ID), false);
 });
 
+test('the value axis stretches to every threshold and the zero line, and back when they go', () => {
+    const axis = (style, config = { chart_type: 'line' }) => {
+        const y = buildChartOptions({ config, style, series, points }).yAxis;
+        return Array.isArray(y) ? y[0] : y;
+    };
+    const lines = axis({ zero_line: true, thresholds: [{ value: 25 }, { value: -3 }] });
+    assert.equal(lines.dataMin, -3);
+    assert.equal(lines.dataMax, 25);
+    // room above the highest line for its label
+    assert.deepEqual(lines.boundaryGap, [0, '8%']);
+    // null rather than missing: a merge update must undo the last stretch
+    const none = axis({});
+    assert.equal(none.dataMin, null);
+    assert.equal(none.dataMax, null);
+    assert.deepEqual(none.boundaryGap, [0, 0]);
+    // a logarithmic axis has no 0 or below
+    const log = axis({ zero_line: true, thresholds: [{ value: 100 }] }, { chart_type: 'line', yaxis: [{ logarithmic: true }] });
+    assert.equal(log.dataMin, 100);
+    // a horizontal bar chart draws no lines
+    const bar = buildChartOptions({ config: { chart_type: 'bar' }, style: { thresholds: [{ value: 25 }] }, series, points });
+    assert.equal(bar.xAxis[0].dataMin, undefined);
+});
+
 test('time charts can zoom (inside dataZoom, ctrl+wheel); the toolbox is invisible unless style.display.toolbar', () => {
     const opts = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series, points });
     assert.equal(opts.dataZoom[0].type, 'inside');

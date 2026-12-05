@@ -77,6 +77,26 @@ const FAMILIES = [
 ];
 
 /**
+ * Stretch the first value axis so every threshold and the zero line are on it
+ * (an axis otherwise stops at the data, and a line beyond it is not drawn).
+ * ECharts' dataMin/dataMax join the data's range before the axis picks round
+ * ends; an axis min or max the user set still wins.
+ * @param {Record<string, any>} option
+ * @param {Array<{yAxis?: number, label?: {show?: boolean}}>} lines
+ */
+function stretchToLines(option, lines) {
+  const axis = Array.isArray(option.yAxis) ? option.yAxis[0] : option.yAxis;
+  if (!axis || axis.type === 'category' || axis.type === 'time') return;
+  const values = /** @type {number[]} */ (lines.map((l) => l.yAxis)).filter((v) => typeof v === 'number' && Number.isFinite(v) && (axis.type !== 'log' || v > 0));
+  // null, not left out: a merge update would keep the last chart's stretch
+  axis.dataMin = values.length ? Math.min(...values) : null;
+  axis.dataMax = values.length ? Math.max(...values) : null;
+  // a label sits above its line: room at the top so the highest one isn't cut off
+  const labelled = lines.some((l) => /** @type {any} */ (l).label?.show !== false);
+  axis.boundaryGap = labelled ? [0, '8%'] : [0, 0];
+}
+
+/**
  * Whether this build can draw a chart type yet.
  * @param {string} chartType
  */
@@ -285,6 +305,7 @@ export function buildChartOptions({
     if (lines.length || runs.length) {
       option.series.push(marksSeries(ctx, { lines: vertical ? [] : lines, areas: vertical ? [] : bandAreas(ctx, runs) }));
     }
+    if (!vertical) stretchToLines(option, lines);
     if (chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') {
       Object.assign(option, zoomAndToolbox(ctx));
       // room under the plot for the slider

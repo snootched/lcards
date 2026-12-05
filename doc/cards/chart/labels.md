@@ -11,6 +11,7 @@ Everything on a chart that reads as text or marks a value: reference lines, the 
 **`style.thresholds` draws horizontal lines at fixed values, such as a target, a limit or a comfort band, and `style.zero_line` draws one at 0.** A line with a `label` names itself on the right.
 
 - The label is drawn in dark text on a tab of the line's colour.
+- The Y axis stretches to show every line, even one beyond the data: a limit of 30 on readings that stay near 20 still shows. A `min` or `max` you set on the axis wins.
 
 ```yaml live
 type: custom:lcards-chart
