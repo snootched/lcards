@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     resolveTarget, labelsOf, hasLabel, entityArea, registryKey, sameRegistries,
-    fetchLabelRegistry, clearLabelRegistry,
+    fetchLabelRegistry, clearLabelRegistry, filterTargetIds,
 } from '../../src/utils/ha-targets.js';
 
 const state = (id) => ({ entity_id: id, state: 'on', attributes: {} });
@@ -117,4 +117,29 @@ test('fetchLabelRegistry: one call, kept; a failure gives an empty map and tries
     clearLabelRegistry();
     assert.equal((await fetchLabelRegistry({})).size, 0, 'no connection');
     clearLabelRegistry();
+});
+
+// the user (2026-12-05): an area target on a sankey brought in every light and switch;
+// filter keeps only the power sensors, with Home Assistant's filter words
+test('filterTargetIds: domain, device_class, unit_of_measurement, integration; named entities stay', () => {
+    const h = {
+        states: {
+            'sensor.oven_power': { attributes: { device_class: 'power', unit_of_measurement: 'W' } },
+            'sensor.tv_power': { attributes: { device_class: 'power', unit_of_measurement: 'kW' } },
+            'sensor.oven_energy': { attributes: { device_class: 'energy', unit_of_measurement: 'kWh' } },
+            'light.overhead': { attributes: {} },
+        },
+        entities: { 'sensor.oven_power': { platform: 'zha' }, 'sensor.tv_power': { platform: 'hue' } },
+    };
+    const all = Object.keys(h.states);
+    assert.deepEqual(filterTargetIds(h, all, undefined), all);
+    assert.deepEqual(filterTargetIds(h, all, {}), all);
+    assert.deepEqual(filterTargetIds(h, all, { device_class: 'power' }), ['sensor.oven_power', 'sensor.tv_power']);
+    assert.deepEqual(filterTargetIds(h, all, { device_class: 'power', unit_of_measurement: 'W' }), ['sensor.oven_power']);
+    assert.deepEqual(filterTargetIds(h, all, { device_class: ['power', 'energy'], unit_of_measurement: ['W', 'kWh'] }), ['sensor.oven_power', 'sensor.oven_energy']);
+    assert.deepEqual(filterTargetIds(h, all, { domain: 'light' }), ['light.overhead']);
+    assert.deepEqual(filterTargetIds(h, all, { integration: 'hue' }), ['sensor.tv_power']);
+    // an entity the target names directly always stays
+    assert.deepEqual(filterTargetIds(h, all, { device_class: 'power' }, { area_id: 'kitchen', entity_id: 'light.overhead' }),
+        ['sensor.oven_power', 'sensor.tv_power', 'light.overhead']);
 });

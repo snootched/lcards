@@ -59,7 +59,7 @@ export function normalizeChartSources(config, expand = undefined) {
       if (!expand) return [];
       // each series is named by its entity and takes the next palette colour; a state
       // colour map (a rangeBar timeline) applies to every one
-      const { target, sort, max_items, name, color, ...rest } = item;
+      const { target, filter, sort, max_items, name, color, ...rest } = item;
       const shared = color && typeof color === 'object' ? { color } : {};
       return expand(item).map(entity => ({ ...rest, ...shared, entity, fromTarget: true }));
     })

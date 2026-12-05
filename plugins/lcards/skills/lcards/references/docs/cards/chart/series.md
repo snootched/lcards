@@ -154,6 +154,7 @@ data_sources:
 - `target` is Home Assistant's target object: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id`, each one id or a list. A label counts on the entity, its device or its area.
 - Each series is named by its entity's name and takes the next colour of `style.colors.series`. The source's other keys (`statistics`, `attribute`, `type`, `curve`, `stroke_width`, `unit` ...) apply to every series; `name` is not used.
 - `sort` orders the series (and so their colours and legend entries): `name` (default), `state` (current value, low to high) or `none`. `max_items` keeps the first ones.
+- `filter` keeps only the entities of a kind: an area brings in its lights and switches too, so `device_class: power` keeps its power meters. It takes Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`.
 - The chart loads again when a label, area or device change in Home Assistant adds or removes an entity, not on every state change.
 
 ```yaml live
@@ -165,16 +166,35 @@ sources:
     stroke_width: 2
 ```
 
+```yaml live
+type: custom:lcards-chart
+sources:
+  # two rooms, but only the readings in percent: the bridge's temperature is left out
+  - target:
+      area_id:
+        - lcards_test_engineering
+        - lcards_test_bridge
+    filter:
+      unit_of_measurement: "%"
+```
+
 ::: details More about entities from Home Assistant
 - **Which entities:** hidden entities and configuration or diagnostic entities are left out unless named in `entity_id`, as in Home Assistant's own sections.
 - **Timelines:** on a `rangeBar` timeline, a `color` map (a colour per state) applies to every series. A single `color` is not used.
 - **Many entities:** every series is one more history fetch; use `max_items` on a label with many entities.
+- **Filter keys:** each takes one value or a list (`device_class: [power, energy]`); an entity is kept when it matches one value of every key given. Entities named in `entity_id` always stay.
+- **A sankey by room:** a target over your areas with `filter: { device_class: power }` and `style.sankey.levels: [area]` places every power meter under its room, without labelling each one. See [Sankey](./types#sankey).
 - **In Chart Studio:** a series' Entities choice switches between one entity and every entity of a label, area or device.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `sources[].target` | object | - | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list). One series per entity |
+| `sources[].filter` | object | - | Keep only the entities that match every key given |
+| `sources[].filter.domain` | string / list | - | Entity domains, such as `sensor` |
+| `sources[].filter.device_class` | string / list | - | Device classes, such as `power` or `energy` |
+| `sources[].filter.unit_of_measurement` | string / list | - | Units, such as `W` or `kWh` |
+| `sources[].filter.integration` | string / list | - | Integrations that provide the entity, such as `zha` |
 | `sources[].sort` | string | `name` | `name`, `state` or `none` |
 | `sources[].max_items` | number | - | At most this many series |
 

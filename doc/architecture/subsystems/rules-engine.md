@@ -32,7 +32,7 @@ The engine:
 | `src/utils/linearMap.js` | `linearMap()` (used by `map_range_cond`) and `mapRangeOutput()` (map_range in animation params) |
 | `src/core/animation/resolveAnimParams.js` | `resolveAnimParam()` / `resolveAnimCommandParams()`: map_range descriptors in rule animations and `shape_texture` patches |
 | `src/base/LCARdSCard.js` | Card side: `_loadRulesFromConfig()`, `_registerOverlayForRules()`, `_applyRulePatches()`, `_applyRuleResults()`, `_getMergedStyleWithRules()` |
-| `src/utils/ha-targets.js` | Home Assistant targets and labels: `resolveTarget()`, `labelsOf()` / `hasLabel()` for `ha_label:`, `registryKey()` |
+| `src/utils/ha-targets.js` | Home Assistant targets and labels: `resolveTarget()`, `filterTargetIds()` (a chart source's or data grid row's `filter`), `orderTargetIds()`, `labelsOf()` / `hasLabel()` for `ha_label:`, `registryKey()` |
 | `src/cards/lcards-msd.js` | MSD side: overlay registration, `_applyRulePatches()` override, `_applyRuleResults()` (base SVG) |
 | `src/cards/schemas/common-schemas.js` | `rulesSchema`: the published rule schema (shared by every card) |
 

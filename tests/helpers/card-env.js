@@ -173,7 +173,8 @@ const TEXT_STATE_DOMAINS = new Set(['climate', 'media_player', 'cover', 'person'
 /**
  * Home Assistant labels in the sample registries (reports/ha-labels-plan.md): `lcards_test_crew`
  * on the lights helper itself and on the doors helper's device; `lcards_test_engine` on the
- * engineering area, where the power and shields helpers are.
+ * engineering area, where the power and shields helpers are. The temperature helper is in the
+ * bridge area, without a label.
  */
 export const SAMPLE_REGISTRIES = {
     entities: {
@@ -181,12 +182,15 @@ export const SAMPLE_REGISTRIES = {
         'input_boolean.lcards_test_doors': { entity_id: 'input_boolean.lcards_test_doors', device_id: 'lcards_test_door_panel', labels: [] },
         'input_number.lcards_test_power': { entity_id: 'input_number.lcards_test_power', area_id: 'lcards_test_engineering', labels: [] },
         'input_number.lcards_test_shields': { entity_id: 'input_number.lcards_test_shields', area_id: 'lcards_test_engineering', labels: [] },
+        // a reading in another room, in degrees: what a target's filter on % leaves out
+        'input_number.lcards_test_temperature': { entity_id: 'input_number.lcards_test_temperature', area_id: 'lcards_test_bridge', labels: [] },
     },
     devices: {
         lcards_test_door_panel: { id: 'lcards_test_door_panel', name: 'Door panel', area_id: null, labels: ['lcards_test_crew'] },
     },
     areas: {
         lcards_test_engineering: { area_id: 'lcards_test_engineering', name: 'Engineering', floor_id: null, labels: ['lcards_test_engine'] },
+        lcards_test_bridge: { area_id: 'lcards_test_bridge', name: 'Bridge', floor_id: null, labels: [] },
     },
 };
 

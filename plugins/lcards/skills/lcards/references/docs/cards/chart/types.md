@@ -341,7 +341,7 @@ style:
 
 ::: details More about sankey charts
 - **Building one in the chart studio:** pick Sankey and add a series per meter. The Flows section comes before the series, with a picture of how the boxes connect: there, drag each box into the box it is part of, onto a box's Fed by to make it a supply, or back to Top level; New box adds a room or a floor. Each series' Flow settings do the same from a list (type a new name and press Enter). The Flows section also lists what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
-- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
+- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. With one source whose `target` covers your areas and whose [`filter`](./series#entities-from-home-assistant) is `device_class: power`, every power meter lands under its room. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
 - **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
 :::

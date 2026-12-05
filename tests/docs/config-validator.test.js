@@ -593,3 +593,19 @@ test('font_family: included fonts pass, a BYOF key is a note, a user key passes,
     assert.equal(issues('lcards_user_Bad-Key')[0].severity, 'warning');
     assert.deepEqual(issues('[[[ return "lcards_whatever" ]]]'), [], 'templates are not checked');
 });
+
+// the target filter (2026-12-05): chart sources and data grid rows take it; a wrong key fails
+test('a target\'s filter: chart sources and data grid rows accept it; unknown filter keys are reported', () => {
+    const chart = {
+        type: 'custom:lcards-chart', chart_type: 'sankey',
+        sources: [{ target: { area_id: ['kitchen', 'living_room'] }, filter: { device_class: 'power', unit_of_measurement: ['W', 'kW'] } }]
+    };
+    assert.deepEqual(messages(check(chart)), []);
+    const grid = {
+        type: 'custom:lcards-data-grid', data_mode: 'data',
+        rows: [{ target: { area_id: 'kitchen' }, filter: { domain: 'sensor', integration: 'zha' }, values: ['{entity.name}', '{entity}'] }]
+    };
+    assert.deepEqual(messages(check(grid)), []);
+    const wrong = check({ ...chart, sources: [{ target: { area_id: 'kitchen' }, filter: { unit: 'W' } }] });
+    assert.ok(wrong.some(i => /filter/.test(i.path) && i.severity === 'error'), messages(wrong).join('\n'));
+});

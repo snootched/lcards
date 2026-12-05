@@ -226,6 +226,14 @@ export function buildSankey(ctx) {
     return unitOf(flow?.index);
   };
   const decimals = style.yaxis?.decimals ?? null;
+  // the last column's labels sit right of their boxes: keep room for the longest
+  // (a box name such as "Kitchen Fridge Power" ran off the card), up to 40% of the width
+  const labelSize = Number(style.data_labels?.font_size ?? text.fontSize);
+  const labelText = (/** @type {{name: string, value: number}} */ b) => `${b.name}  ${formatValue(hass, b.value, { decimals: decimals ?? 0 })}`;
+  const leaves = shown.filter((b) => !flows.some((f) => f.from === b.i && place.has(f.to)));
+  const width = Number(ctx.size?.[0]) || 600;
+  const longest = Math.max(0, ...leaves.map((b) => labelText(b).length));
+  const right = Math.round(Math.min(width * 0.4, Math.max(48, longest * labelSize * 0.55 + 16)));
   const boxColor = (/** @type {any} */ b, /** @type {number} */ n) => {
     if (b.kind === 'untracked') return muted;
     const own = b.index !== undefined ? series[b.index]?.color : undefined;
@@ -252,7 +260,7 @@ export function buildSankey(ctx) {
       name: 'lcards-sankey',
       type: 'sankey',
       left: 8,
-      right: 96,
+      right,
       top: 12,
       bottom: 12,
       nodeGap: 12,
@@ -267,7 +275,10 @@ export function buildSankey(ctx) {
         color: text.foreground,
         fontFamily: text.fontFamily,
         fontSize: Number(style.data_labels?.font_size ?? text.fontSize),
-        formatter: (/** @type {any} */ p) => `${p.name}  ${formatValue(hass, p.value, { decimals: decimals ?? 0 })}`
+        formatter: (/** @type {any} */ p) => labelText({ name: p.name, value: p.value }),
+        // a label longer than the room left is cut short with an ellipsis
+        width: right - 8,
+        overflow: 'truncate'
       },
       // boxes by place (an untracked box shares its name with others), named for their label
       data: shown.map((b, n) => ({ id: `box-${b.i}`, name: b.name, value: b.value, box: b.i, itemStyle: { color: boxColor(b, n) } })),

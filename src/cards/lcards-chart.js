@@ -43,7 +43,7 @@ import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
 import { normalizeChartSources, normalizeStateBands, arrayChartProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
-import { resolveTarget, orderTargetIds } from '../utils/ha-targets.js';
+import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { createTimelineColorer } from '../utils/ha-state-color.js';
 import { joinSyncGroup, publishSyncTime, publishSyncZoom } from '../charts/chart-sync-group.js';
@@ -493,7 +493,7 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _targetEntities(item) {
-    return orderTargetIds(resolveTarget(this.hass, item.target), this.hass?.states, item);
+    return orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item);
   }
 
   /**

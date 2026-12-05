@@ -461,3 +461,50 @@ export async function ensureTestRooms(client) {
     }
     return /** @type {{ bridge: string, cargo: string }} */ (areaIds);
 }
+
+/**
+ * Power meters for the sankey and the target filter (2026-12-05): template sensors in
+ * watts (device class power) that follow the clock, so their history moves on its own.
+ * Loads sit in the TEST_ROOMS areas next to the bridge's lamp and climate sensors (what
+ * a filter leaves out); solar and grid supply them, grid being the loads plus a little
+ * untracked use, less solar. `phase` turns once an hour.
+ */
+const PHASE = '(now().minute + now().second / 60) / 60 * 2 * pi';
+export const TEST_POWER = {
+    'sensor.lcards_test_bridge_console_power': { name: 'LCARdS Test Bridge Console Power', area: 'bridge', state: `{{ (180 + 60 * sin(${PHASE})) | round(0) }}` },
+    'sensor.lcards_test_bridge_lighting_power': { name: 'LCARdS Test Bridge Lighting Power', area: 'bridge', state: `{{ (90 + 30 * cos(${PHASE})) | round(0) }}` },
+    'sensor.lcards_test_cargo_transporter_power': { name: 'LCARdS Test Cargo Transporter Power', area: 'cargo', state: `{{ (400 + 200 * sin(2 * ${PHASE})) | round(0) }}` },
+    'sensor.lcards_test_cargo_climate_power': { name: 'LCARdS Test Cargo Climate Power', area: 'cargo', state: `{{ (650 + 150 * cos(${PHASE})) | round(0) }}` },
+    'sensor.lcards_test_solar_power': { name: 'LCARdS Test Solar Power', area: null, state: `{{ (500 + 250 * sin(${PHASE} + 1)) | round(0) }}` },
+    'sensor.lcards_test_grid_power': {
+        name: 'LCARdS Test Grid Power', area: null,
+        state: "{{ (states('sensor.lcards_test_bridge_console_power') | float(0) + states('sensor.lcards_test_bridge_lighting_power') | float(0) + states('sensor.lcards_test_cargo_transporter_power') | float(0) + states('sensor.lcards_test_cargo_climate_power') | float(0) + 120 - states('sensor.lcards_test_solar_power') | float(0)) | round(0) }}",
+    },
+};
+
+/**
+ * Create the TEST_POWER sensors when missing and put each in its TEST_ROOMS area.
+ * @param {HAClient} client
+ */
+export async function ensureTestPower(client) {
+    const areaIds = await ensureTestRooms(client);
+    const token = /** @type {any} */ (client)._token;
+    const rest = async (/** @type {string} */ path, /** @type {any} */ body) => {
+        const res = await fetch(`${HA_URL}${path}`, {
+            method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+        return res.json();
+    };
+    const existing = new Set((await client.call({ type: 'get_states' })).map((/** @type {any} */ s) => s.entity_id));
+    for (const [entityId, sensor] of Object.entries(TEST_POWER)) {
+        if (!existing.has(entityId)) {
+            const flow = await rest('/api/config/config_entries/flow', { handler: 'template', show_advanced_options: false });
+            const step = await rest(`/api/config/config_entries/flow/${flow.flow_id}`, { next_step_id: 'sensor' });
+            await rest(`/api/config/config_entries/flow/${step.flow_id}`, {
+                name: sensor.name, state: sensor.state, device_class: 'power', state_class: 'measurement', unit_of_measurement: 'W',
+            });
+        }
+        await client.call({ type: 'config/entity_registry/update', entity_id: entityId, area_id: sensor.area ? areaIds[/** @type {'bridge'|'cargo'} */ (sensor.area)] : null });
+    }
+}

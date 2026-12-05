@@ -16,6 +16,8 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
+import { renderTargetFilter } from './shared/target-filter.js';
+import { editorStyles } from '../base/editor-styles.js';
 import { arrayChartProblem, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
@@ -116,7 +118,7 @@ export function seriesPreset(chartType) {
 const KIND_FIELDS = ['entity', 'attribute', 'statistics', 'datasource', 'buffer'];
 
 /** Keys of a source that picks its entities with a Home Assistant target. */
-const TARGET_FIELDS = ['target', 'sort', 'max_items'];
+const TARGET_FIELDS = ['target', 'filter', 'sort', 'max_items'];
 
 /**
  * @param {Object} series
@@ -142,7 +144,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   static get styles() {
-    return css`
+    return [editorStyles, css`
       :host {
         display: block;
       }
@@ -227,7 +229,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         display: block;
         margin-bottom: var(--ha-space-2);
       }
-    `;
+    `];
   }
 
   constructor() {
@@ -456,7 +458,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           { value: 'target', label: 'Every entity of a label, area or device' }
         ], (v) => this._patch(index, v === 'target'
           ? { target: series.target ?? { label_id: [] }, entity: undefined, attribute: undefined, name: undefined, color: typeof series.color === 'object' ? series.color : undefined }
-          : { target: undefined, sort: undefined, max_items: undefined, entity: '' }))}
+          : { target: undefined, filter: undefined, sort: undefined, max_items: undefined, entity: '' }))}
       </div>
       ${fromTarget ? html`
         <ha-selector .required=${false}
@@ -468,6 +470,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           .selector=${{ target: {} }}
           @value-changed=${(e) => this._patch(index, { target: e.detail.value && Object.keys(e.detail.value).length ? e.detail.value : { label_id: [] } })}>
         </ha-selector>
+        ${renderTargetFilter({ hass: this.hass, target: series.target, filter: series.filter, what: 'series',
+          onChange: (filter) => this._patch(index, { filter }) })}
         ${this._select('Order', series.sort ?? 'name', [
           { value: 'name', label: 'By name' },
           { value: 'state', label: 'By current value' },

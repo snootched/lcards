@@ -88,7 +88,7 @@ import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import { migrateChartConfig, isTargetSource } from '../../charts/chart-config-migration.js';
 import { normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
-import { resolveTarget, orderTargetIds } from '../../utils/ha-targets.js';
+import { resolveTarget, orderTargetIds, filterTargetIds } from '../../utils/ha-targets.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
@@ -1353,7 +1353,7 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _getSeriesCount() {
         return normalizeChartSources(this._workingConfig,
-            (item) => orderTargetIds(resolveTarget(this.hass, item.target), this.hass?.states, item)).length;
+            (item) => orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item)).length;
     }
 
     /**

@@ -223,7 +223,7 @@ async function render() {
     out.push({ level: 'info', text: `Older format: the editor would convert it (${migration.notes.join('; ')}).` })
   }
   const canonical = migration.config
-  const series = normalizeChartSources(canonical)
+  const series = normalizeChartSources(canonical, (item) => mods.expandTarget(mods.sampleHass, item))
   if (!series.length) {
     fatal.value = 'Add at least one series under sources.'
     messages.value = out
@@ -244,7 +244,9 @@ async function render() {
   const span = computeSpan(canonical, now)
   const display = series.map(s => {
     const info = describeEntity(s.entity ?? canonical.data_sources?.[s.datasource]?.entity ?? s.datasource)
-    return { ...s, name: s.name ?? info.name, unit: s.unit ?? (s.attribute ? undefined : info.unit) }
+    // a series from a target is named by its entity, with the entity's unit
+    const own = s.fromTarget ? mods.sampleHass.states[s.entity]?.attributes : undefined
+    return { ...s, name: s.name ?? own?.friendly_name ?? info.name, unit: s.unit ?? (s.attribute ? undefined : own?.unit_of_measurement ?? info.unit) }
   })
   const points = series.map(s => seriesPoints(s, canonical, span, now))
   const bands = normalizeStateBands(canonical)
@@ -290,7 +292,7 @@ watch(yamlText, () => {
 
 onMounted(async () => {
   globalThis.__LCARDS_VERSION__ ??= 'docs'
-  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema] =
+  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema, targets, cardEnv, demoStates] =
     await Promise.all([
       import('../../../src/charts/echarts/chart-host.js'),
       import('js-yaml'),
@@ -303,7 +305,10 @@ onMounted(async () => {
       import('../../../src/core/themes/paletteInjector.js'),
       import('../../../src/core/packs/themes/tokens/lcardsDefaultTokens.js'),
       import('../../../src/core/validation-service/index.js'),
-      import('../../../src/cards/schemas/chart-schema.js')
+      import('../../../src/cards/schemas/chart-schema.js'),
+      import('../../../src/utils/ha-targets.js'),
+      import('../../../tests/helpers/card-env.js'),
+      import('../../../tests/helpers/demo-states.js')
     ])
 
   // The default LCARS palette the card gets on a dashboard (once per page).
@@ -331,7 +336,12 @@ onMounted(async () => {
     deepMerge: merge.deepMerge,
     getToken: tokenLookup(tokens.lcardsDefaultTokens),
     validator: new validation.CoreValidationService({ cacheResults: false }),
-    schema: chartSchema.getChartSchema()
+    schema: chartSchema.getChartSchema(),
+    // the sample states and registries the other demos use: a target source (a label,
+    // an area) expands to its entities, narrowed by its filter, as on a dashboard
+    sampleHass: { states: demoStates.DEMO_STATES, ...cardEnv.SAMPLE_REGISTRIES },
+    expandTarget: (/** @type {any} */ hass, /** @type {any} */ item) => targets.orderTargetIds(
+      targets.filterTargetIds(hass, targets.resolveTarget(hass, item.target), item.filter, item.target), hass.states, item)
   }
   schemaRef.value = mods.schema
   ready.value = true

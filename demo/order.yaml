@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -109,6 +109,15 @@ releases:
         session: "ECharts 2026-12-04"
         docs: /cards/chart/types
         public: true
+      - file: chart-sankey-areas
+        summary: "Sankey by area: a target over two rooms, filtered to power sensors, placed under each room"
+        description:
+          - "One source covers both test rooms; filter (device_class power) leaves out the bridge's lamp and climate sensors."
+          - "levels: [area] puts each meter under its room; solar and grid feed the ship."
+          - "Below, the same filtered target as lines, and a data grid row per power sensor."
+        session: "Target filter 2026-12-05"
+        docs: /cards/chart/series#entities-from-home-assistant
+        public: false
   - version: "2026.12.0"
     views:
       - file: fonts

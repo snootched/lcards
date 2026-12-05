@@ -953,6 +953,24 @@ export const haTargetSchema = {
     'x-ui-hints': { selector: { target: {} } }
 };
 
+/**
+ * Narrows what a target brings in, with Home Assistant's filter words (its entity and
+ * target selectors' `filter`) plus the entity's unit_of_measurement
+ * (filterTargetIds in src/utils/ha-targets.js). Entities the target names directly
+ * always stay.
+ */
+export const haTargetFilterSchema = {
+    type: 'object',
+    description: "Keep only the target's entities that match every key given (one value or a list each): so an area brings in only its power sensors. Entities the target names directly always stay.",
+    properties: {
+        domain: { ...targetIds('Entity domains such as sensor or light'), description: 'Entity domains such as sensor or light: one or a list' },
+        device_class: { ...targetIds('Device classes'), description: 'Device classes such as power, energy or temperature: one or a list' },
+        unit_of_measurement: { ...targetIds('Units'), description: 'Units of measurement such as W or kWh: one or a list' },
+        integration: { ...targetIds('Integrations'), description: 'Integrations that provide the entity, such as hue or zha: one or a list' }
+    },
+    additionalProperties: false
+};
+
 export const tagsSchema = {
     type: 'array',
     items: {

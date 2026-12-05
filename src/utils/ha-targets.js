@@ -13,6 +13,8 @@
 /**
  * @typedef {{ entity_id?: string|string[], device_id?: string|string[], area_id?: string|string[],
  *   floor_id?: string|string[], label_id?: string|string[] }} Target
+ * @typedef {{ domain?: string|string[], device_class?: string|string[], unit_of_measurement?: string|string[],
+ *   integration?: string|string[] }} TargetFilter
  * @typedef {{ id: string, from: 'entity'|'device'|'area' }} EntityLabel
  * @typedef {{ label_id: string, name: string, icon?: string|null, color?: string|null,
  *   description?: string|null }} LabelEntry
@@ -124,6 +126,37 @@ export function registryKey(hass) {
  */
 export function sameRegistries(a, b) {
     return !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+/**
+ * Narrow a target's entities with Home Assistant's filter words (its entity and target
+ * selectors' `filter`): `domain`, `device_class`, `integration`, plus the entity's
+ * `unit_of_measurement`. Each takes one value or a list; an entity passes when it
+ * matches one value of every key given. Entities the target names directly
+ * (`entity_id`) always pass: the user picked them, as the section strategies do.
+ * @param {any} hass
+ * @param {string[]} ids - resolveTarget()'s result
+ * @param {TargetFilter|undefined|null} filter
+ * @param {Target|undefined|null} [target] - for the entities named directly
+ * @returns {string[]}
+ */
+export function filterTargetIds(hass, ids, filter, target = null) {
+    if (!filter || typeof filter !== 'object') return ids;
+    const want = (/** @type {string} */ key) => list(/** @type {any} */ (filter)[key]).map(String).filter(Boolean);
+    const domains = want('domain');
+    const classes = want('device_class');
+    const units = want('unit_of_measurement');
+    const integrations = want('integration');
+    if (!domains.length && !classes.length && !units.length && !integrations.length) return ids;
+    const named = new Set(list(target?.entity_id));
+    return ids.filter((id) => {
+        if (named.has(id)) return true;
+        const attributes = hass?.states?.[id]?.attributes ?? {};
+        return (!domains.length || domains.includes(id.split('.')[0]))
+            && (!classes.length || classes.includes(String(attributes.device_class ?? '')))
+            && (!units.length || units.includes(String(attributes.unit_of_measurement ?? '')))
+            && (!integrations.length || integrations.includes(String(hass?.entities?.[id]?.platform ?? '')));
+    });
 }
 
 /**
