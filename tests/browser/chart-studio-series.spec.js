@@ -93,3 +93,31 @@ test('chart types and tabs link to the chart docs', async ({ page }) => {
     expect(result.links.pie).toBeTruthy();
     expect(result.tabs).toEqual({ data: '/cards/chart/series', appearance: '/cards/chart/styling', advanced: '/cards/chart/styling#raw-echarts-options' });
 });
+
+test('Chart Studio appearance tab: gauge and candle sections for their chart types, new ECharts-era fields', async ({ page }) => {
+    await mountCase(page, 'chart-line', { height: '300' });
+    const sections = await page.evaluate(async () => {
+        await customElements.get('lcards-chart').getConfigElement(); // loads the editor chunk
+        await customElements.whenDefined('lcards-chart-studio-dialog');
+        const open = async (config) => {
+            const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+            studio.config = config;
+            document.body.appendChild(studio);
+            await studio.updateComplete;
+            studio._activeTab = 'appearance';
+            await studio.updateComplete;
+            const headers = [...studio.shadowRoot.querySelectorAll('lcards-form-section')].map(s => s.getAttribute('header'));
+            const html = studio.shadowRoot.innerHTML;
+            studio.remove();
+            return { headers, html };
+        };
+        const gauge = await open({ type: 'custom:lcards-chart', chart_type: 'radialBar', sources: [{ entity: 'sensor.demo_temperature' }] });
+        const candle = await open({ type: 'custom:lcards-chart', chart_type: 'candlestick', sources: [{ entity: 'sensor.demo_temperature', group_by: { func: 'ohlc', duration: '1h' } }] });
+        const line = await open({ type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] });
+        return { gauge: gauge.headers, candle: candle.headers, line: line.headers };
+    });
+    expect(sections.gauge).toContain('Gauges');
+    expect(sections.candle).toContain('Candles');
+    expect(sections.line).not.toContain('Gauges');
+    expect(sections.line).not.toContain('Candles');
+});

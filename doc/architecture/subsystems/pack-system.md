@@ -9,7 +9,7 @@
 
 A **pack** is a plain JavaScript object that contributes data to LCARdS: themes, style presets, components, rules, assets and sound schemes. At startup `PackManager` (`src/core/PackManager.js`) registers each built-in pack, handing each key to the singleton that owns it.
 
-**Rule**: cards and editors query a singleton registry (`themeManager`, `stylePresetManager`, `componentManager`, `assetManager`, `soundManager`), not the pack data files. Packs are the source of truth; registries are the query interface. Known exceptions in the code today: `CoreConfigManager._getComponentDefaults()` and the button editor import `src/core/packs/components/index.js` directly, and `ApexChartsAdapter` reads `BUILTIN_THEMES_PACK.chartAnimationPresets` directly (`src/charts/ApexChartsAdapter.js`).
+**Rule**: cards and editors query a singleton registry (`themeManager`, `stylePresetManager`, `componentManager`, `assetManager`, `soundManager`), not the pack data files. Packs are the source of truth; registries are the query interface. Known exceptions in the code today: `CoreConfigManager._getComponentDefaults()` and the button editor import `src/core/packs/components/index.js` directly, and the chart card's `animationOption()` reads `BUILTIN_THEMES_PACK.chartAnimationPresets` directly (`src/charts/echarts/style.js`).
 
 All packs are built in: there is no external or user pack loader. A third-party pack is added to the bundle like a built-in one (see [How to Add a New Pack](#how-to-add-a-new-pack)).
 
@@ -156,7 +156,7 @@ Every key except `id` is optional. `registerPack()` acts only on the keys below;
 | `lcards_buttons` | `lcards-buttons-pack.js` | `style_presets.button` | StylePresetManager |
 | `lcards_sliders` | `lcards-sliders-pack.js` | `style_presets.slider` | StylePresetManager |
 | `lcards_elbows` | `lcards-elbows-pack.js` | `components` (type `elbow`) | ComponentManager |
-| `builtin_themes` | `builtin-themes.js` | `themes`, `defaultTheme`, `chartAnimationPresets` | ThemeManager (the chart presets are read by `ApexChartsAdapter`) |
+| `builtin_themes` | `builtin-themes.js` | `themes`, `defaultTheme`, `chartAnimationPresets` | ThemeManager (the chart presets are read by `src/charts/echarts/style.js`) |
 | `builtin_msd_backgrounds` | `builtin-msd.js` | `svg_assets` | AssetManager |
 | `core_fonts` | `core-fonts-pack.js` | `font_assets` (built from `core_fonts.json`) | AssetManager |
 | `lcards_sounds_default` | `lcards-default-sound-scheme.js` | `audio_assets`, `sound_schemes` | AssetManager, SoundManager |

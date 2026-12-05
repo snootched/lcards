@@ -16,14 +16,14 @@ const LAB_COUNT = (readFileSync('doc/core/datasources/processor-reference.md', '
  */
 async function openLab(page, index) {
     const lab = page.locator('.processor-lab').nth(index);
-    const chart = lab.locator('.processor-lab-chart .apexcharts-svg');
+    const chart = lab.locator('.processor-lab-chart canvas');
     await expect.poll(async () => {
         await lab.scrollIntoViewIfNeeded();
         return chart.isVisible();
     }, { timeout: 20_000, intervals: [250, 500, 1000] }).toBe(true);
     return lab;
 }
-const seriesCount = (lab) => lab.locator('.apexcharts-series[seriesName]').count();
+const seriesCount = async (lab) => Number(await lab.locator('.processor-lab-chart').getAttribute('data-series'));
 /** Replace the editor's YAML (CodeMirror view from the DOM). */
 const setYaml = (lab, text) => lab.locator('.cm-content').evaluate((el, t) => {
     const view = el.cmTile.root.view;

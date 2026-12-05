@@ -442,9 +442,9 @@ state_bands:
 
 **`sync_group` links chart cards: hovering one shows the same moment on all of them, so a temperature and the thermostat's timeline read together.**
 
-- Give every chart the same `sync_group` name. Charts with the same time window show their tooltips together, as one; the others (timelines, or a chart over a shorter window) show a dashed line at that moment.
-- The plots line up when the cards are stacked: the y-axis labels of linked charts are at least 60 px wide.
-- Drag across a chart to zoom in: the other linked charts zoom to the same time, each with a reset button, and resetting any of them resets them all. New data keeps the zoom until you reset it.
+- Give every chart the same `sync_group` name. Hovering one shows the tooltip for that moment on every other chart whose window includes it; a timeline or heatmap shows the moment as a dashed line.
+- The plots line up when the cards are stacked: the y-axis labels of linked charts get a column 60 px wide.
+- Drag across a chart to zoom in: the other linked charts zoom to the same time, and resetting any of them resets them all. New data keeps the zoom until you reset it.
 
 ```yaml live
 # hover this chart, then the next one: their tooltips move together; drag across one to zoom both
@@ -469,8 +469,8 @@ sources:
 
 ::: details More about linked charts
 - **Same window** means the same `graph_span` (and `span`, if set). A linked chart's rolling window ends on the next whole minute, so cards that load a few seconds apart still match.
-- **The dashed line** comes from LCARdS, so it also works between a timeline and a line chart, or a 12 hour chart and a 6 hour one; it shows only where the moment is inside that chart's window.
-- **Wider labels:** set `style.chart_options.yaxis.labels.minWidth` for labels wider than 60 px, on every chart in the group.
+- **Different windows:** a 12 hour chart and a 6 hour one still link; the moment shows only on the charts whose window includes it, and a zoom applies to each chart as far as its window goes.
+- **Wider labels:** set [`style.yaxis.labels.width`](./labels#style-xaxis-and-style-yaxis) on every chart in the group for labels wider than 60 px; longer labels are cut.
 :::
 
 | Key | Type | Default | Description |

@@ -215,9 +215,9 @@ export function buildCartesian(ctx) {
   const labelOffset = Number(style.data_labels?.offset_y ?? 0);
   const fillOpacity = Number(style.fill?.opacity ?? (chartType === 'rangeArea' ? 0.35 : 0.7));
   const markerSize = Number(style.markers?.size ?? 0);
-  const upColor = color(style.candlestick?.up_color, color('theme:colors.status.success', 'var(--lcars-green, #99CC99)'));
-  const downColor = color(style.candlestick?.down_color, color('theme:colors.status.error', 'var(--lcars-red, #CC6666)'));
-  const ownCandleColors = style.candlestick?.up_color !== undefined || style.candlestick?.down_color !== undefined;
+  const upColor = color(style.colors?.candlestick?.up, color('theme:colors.status.success', 'var(--lcars-green, #99CC99)'));
+  const downColor = color(style.colors?.candlestick?.down, color('theme:colors.status.error', 'var(--lcars-red, #CC6666)'));
+  const ownCandleColors = style.colors?.candlestick?.up !== undefined || style.colors?.candlestick?.down !== undefined;
 
   const echartsSeries = series.flatMap((s, i) => {
     const kind = drawType(chartType, s.type);

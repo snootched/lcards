@@ -134,7 +134,7 @@ test('candlestick: [first, max, min, last] drawn as open/close/low/high; one ser
     assert.deepEqual(o.series[0].data, [[0, 1, 5, 0, 9]]);
     assert.equal(o.series[0].itemStyle.color.toLowerCase(), '#99cc99');
     assert.equal(o.series[0].itemStyle.color0.toLowerCase(), '#cc6666');
-    const own = buildChartOptions({ config: { chart_type: 'candlestick' }, style: { candlestick: { up_color: '#00ff00', down_color: '#ff00ff' } }, series: [{ name: 'T' }], points: array([[1, 9, 0, 5]]) });
+    const own = buildChartOptions({ config: { chart_type: 'candlestick' }, style: { colors: { candlestick: { up: '#00ff00', down: '#ff00ff' } } }, series: [{ name: 'T' }], points: array([[1, 9, 0, 5]]) });
     assert.equal(own.series[0].itemStyle.color, '#00ff00');
     assert.equal(own.series[0].itemStyle.color0, '#ff00ff');
     const two = buildChartOptions({ config: { chart_type: 'candlestick' }, style: { colors: { series: ['#ff9900', '#9999ff'] } }, series: [{ name: 'A' }, { name: 'B' }], points: [array([[1, 9, 0, 5]])[0], array([[1, 9, 0, 5]])[0]] });

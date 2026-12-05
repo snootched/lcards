@@ -236,7 +236,7 @@ sequenceDiagram
 | Grid edit overlay (`lcards-grid-edit-overlay-*.js`) | `src/views/lcards-layout-view.js` when dashboard edit mode starts |
 | Theme generator (`lcards-theme-generator-view-*.js`) | the theme token browser tab |
 | Alert preview (`lcards-alert-preview-*.js`) | `window.lcards.loadAlertPreview()` (docs demos, Alert Studio) |
-| ApexCharts (`apexcharts.esm-*.js`) | `src/cards/lcards-chart.js` when a chart renders, and the processor preview |
+| Apache ECharts (`echarts-*.js`) and the chart option builders (`chart-options-builder-*.js`) | `src/cards/lcards-chart.js` when a chart renders (one chunk per chart family, `src/charts/echarts/loader.js`), the processor preview |
 | three.js and WebGL scenes (`three.module-*`, `three-runtime-*`, `warp-starfield-*`, `holo-sphere-*`, `nebula-*`, ...) | `ThreeSceneEffect` (`src/core/packs/backgrounds/webgl/`) for WebGL background presets |
 | Astrometrics runtime and schema (`scene-runtime`, `astrometrics-schema-*`, ...) | `src/cards/lcards-astrometrics-card.js` (`import('../core/astrometrics/index.js')`) |
 

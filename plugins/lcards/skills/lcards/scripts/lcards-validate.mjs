@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-lcards-validate (LCARdS 2026.12.0): third-party notices
+lcards-validate (LCARdS 2026.12.1): third-party notices
 
 LCARdS itself is released under the MIT License (LICENSE in the repository,
 https://github.com/snootched/lcards/blob/main/LICENSE).
@@ -19334,7 +19334,7 @@ function getChartSchema(options = {}) {
         type: "string",
         enum: VALID_CHART_TYPES,
         default: "line",
-        description: "ApexCharts chart type",
+        description: "Chart type",
         "x-ui-hints": {
           label: "Chart Type",
           helper: "Select the type of chart to display",
@@ -19476,7 +19476,16 @@ function getChartSchema(options = {}) {
                   items: colorArraySchema
                 }
               },
-              data_labels: colorArraySchema
+              data_labels: colorArraySchema,
+              candlestick: {
+                type: "object",
+                description: "candlestick: candle colours (default the theme success and error colours with one series, each series' own colour with several)",
+                properties: {
+                  up: { ...simpleColorSchema, description: "Colour of rising candles" },
+                  down: { ...simpleColorSchema, description: "Colour of falling candles" }
+                },
+                additionalProperties: false
+              }
             }
           },
           // ================================================================
@@ -19599,6 +19608,11 @@ function getChartSchema(options = {}) {
                   }
                 }
               },
+              image: {
+                type: "string",
+                description: "With type image: the picture that fills areas and bars (a URL), repeated",
+                "x-ui-hints": { label: "Image URL", helper: "A picture that fills areas and bars, repeated", selector: { text: {} } }
+              },
               gradient: {
                 type: "object",
                 description: "Gradient fill configuration",
@@ -19647,6 +19661,12 @@ function getChartSchema(options = {}) {
                   },
                   shadeIntensity: {
                     type: "number",
+                    deprecated: true,
+                    "x-replacement": "style.fill.gradient.shade_intensity",
+                    description: "Renamed to shade_intensity (converted automatically)"
+                  },
+                  shade_intensity: {
+                    type: "number",
                     minimum: 0,
                     maximum: 1,
                     description: "Intensity of shading",
@@ -19665,6 +19685,12 @@ function getChartSchema(options = {}) {
                   },
                   opacityFrom: {
                     type: "number",
+                    deprecated: true,
+                    "x-replacement": "style.fill.gradient.opacity_from",
+                    description: "Renamed to opacity_from (converted automatically)"
+                  },
+                  opacity_from: {
+                    type: "number",
                     minimum: 0,
                     maximum: 1,
                     description: "Starting opacity",
@@ -19682,6 +19708,12 @@ function getChartSchema(options = {}) {
                     }
                   },
                   opacityTo: {
+                    type: "number",
+                    deprecated: true,
+                    "x-replacement": "style.fill.gradient.opacity_to",
+                    description: "Renamed to opacity_to (converted automatically)"
+                  },
+                  opacity_to: {
                     type: "number",
                     minimum: 0,
                     maximum: 1,
@@ -19810,7 +19842,7 @@ function getChartSchema(options = {}) {
                 type: "number",
                 deprecated: true,
                 "x-replacement": "an rgba/alpha() colour in style.colors.grid",
-                description: "Not an ApexCharts option; it never had an effect"
+                description: "Never had an effect; use an rgba or alpha() colour in style.colors.grid"
               },
               stroke_dash_array: {
                 type: "number",
@@ -19878,11 +19910,17 @@ function getChartSchema(options = {}) {
               },
               horizontalAlign: {
                 type: "string",
+                deprecated: true,
+                "x-replacement": "style.legend.align",
+                description: "Renamed to align (converted automatically)"
+              },
+              align: {
+                type: "string",
                 enum: ["left", "center", "right"],
                 default: "center",
-                description: "Legend horizontal alignment",
+                description: "Where a legend at the top or bottom sits: left, center or right",
                 "x-ui-hints": {
-                  label: "Horizontal Alignment",
+                  label: "Alignment",
                   selector: {
                     select: {
                       options: [
@@ -19937,6 +19975,12 @@ function getChartSchema(options = {}) {
                 }
               },
               offsetY: {
+                type: "number",
+                deprecated: true,
+                "x-replacement": "style.data_labels.offset_y",
+                description: "Renamed to offset_y (converted automatically)"
+              },
+              offset_y: {
                 type: "number",
                 minimum: -50,
                 maximum: 50,
@@ -20084,6 +20128,16 @@ function getChartSchema(options = {}) {
                       selector: {
                         boolean: {}
                       }
+                    }
+                  },
+                  width: {
+                    type: "number",
+                    minimum: 0,
+                    maximum: 300,
+                    description: "Room for the y-axis labels in px; longer labels are cut. In a sync_group every chart gets this width (default 60) so their plots line up",
+                    "x-ui-hints": {
+                      label: "Label width",
+                      selector: { number: { mode: "box", min: 0, max: 300, unit_of_measurement: "px" } }
                     }
                   }
                 }
@@ -20493,26 +20547,60 @@ function getChartSchema(options = {}) {
             default: true,
             description: "rangeBar: show labels on the bars"
           },
-          // ================================================================
-          // GROUP 13: CHART_OPTIONS - Raw ApexCharts pass-through
-          // ================================================================
-          chart_options: {
+          gauge_hollow: {
+            type: "number",
+            minimum: 0,
+            maximum: 95,
+            description: "radialBar: the empty middle of the gauges, in percent of the radius (default 65)",
+            "x-ui-hints": { label: "Hollow", selector: { number: { mode: "slider", min: 0, max: 95, step: 5, unit_of_measurement: "%" } } }
+          },
+          bar: {
             type: "object",
-            description: "Raw ApexCharts options (highest precedence - overrides all other settings)",
+            description: "Bars and columns",
+            properties: {
+              border_radius: {
+                type: "number",
+                minimum: 0,
+                maximum: 50,
+                description: "Corner radius of bars and columns in px (default 0)",
+                "x-ui-hints": {
+                  label: "Corner radius",
+                  selector: { number: { mode: "slider", min: 0, max: 50, step: 1, unit_of_measurement: "px" } }
+                }
+              }
+            },
+            additionalProperties: false
+          },
+          renderer: {
+            type: "string",
+            enum: ["canvas", "svg"],
+            default: "canvas",
+            description: "How the chart is drawn: canvas (default, fast with long histories) or svg (vector drawing, sharp when the page is zoomed)",
             "x-ui-hints": {
-              label: "Chart Options",
-              helper: "Raw ApexCharts options object - overrides all other settings",
+              label: "Renderer",
+              helper: "Canvas suits most dashboards; SVG stays sharp when zoomed",
+              selector: { select: { mode: "dropdown", options: [{ value: "canvas", label: "Canvas" }, { value: "svg", label: "SVG" }] } }
+            }
+          },
+          // ================================================================
+          // GROUP 13: raw Apache ECharts options
+          // ================================================================
+          echarts_options: {
+            type: "object",
+            description: "Apache ECharts options merged over everything the card sets (highest precedence); see the ECharts option reference",
+            "x-ui-hints": {
+              label: "ECharts options",
+              helper: "Raw Apache ECharts options, merged last",
               collapsible: true,
               defaultCollapsed: true,
-              examples: [{
-                plotOptions: {
-                  bar: {
-                    borderRadius: 4,
-                    horizontal: false
-                  }
-                }
-              }]
+              examples: [{ yAxis: { min: 0, max: 100 } }]
             }
+          },
+          chart_options: {
+            type: "object",
+            deprecated: true,
+            "x-replacement": "style.echarts_options",
+            description: "ApexCharts options from before 2026.12.1: converted where possible, otherwise removed (the chart now uses Apache ECharts)"
           }
         }
       }
@@ -35214,9 +35302,146 @@ function isCanonical$1(config) {
   return Object.entries(dataSources).every(([name, ds]) => !EDITOR_SERIES.test(name) && !EDITOR_PLACEHOLDER.test(name) && !(ds && typeof ds === "object" && ("name" in ds || "type" in ds || ds.attribute === "state" || ds.attribute === "")));
 }
 function migrateChartConfig(config) {
-  if (!config || typeof config !== "object" || isCanonical$1(config)) {
+  if (!config || typeof config !== "object") {
     return { config, changed: false, notes: [] };
   }
+  const sources = isCanonical$1(config) ? { config, changed: false, notes: [] } : migrateChartSources(config);
+  const style = migrateChartStyle(sources.config);
+  if (!style.changed) return sources;
+  return { config: style.config, changed: true, notes: [...sources.notes, ...style.notes] };
+}
+const STYLE_RENAMES = [
+  [["legend", "horizontalAlign"], "align"],
+  [["data_labels", "offsetY"], "offset_y"],
+  [["fill", "gradient", "shadeIntensity"], "shade_intensity"],
+  [["fill", "gradient", "opacityFrom"], "opacity_from"],
+  [["fill", "gradient", "opacityTo"], "opacity_to"]
+];
+const isPlainObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+function styleNeedsMigration(style) {
+  if (!isPlainObject(style)) return false;
+  if ("chart_options" in style) return true;
+  return STYLE_RENAMES.some(([path]) => {
+    const parent = path.slice(0, -1).reduce((node, key) => isPlainObject(node) ? node[key] : void 0, style);
+    return isPlainObject(parent) && path[path.length - 1] in parent;
+  });
+}
+function leafPaths(value, prefix) {
+  if (!isPlainObject(value)) return [prefix];
+  const entries = Object.entries(value);
+  if (!entries.length) return [];
+  return entries.flatMap(([key, child]) => leafPaths(child, `${prefix}.${key}`));
+}
+function deletePath(root, path) {
+  const parents = [];
+  let node = root;
+  for (const key of path.slice(0, -1)) {
+    if (!isPlainObject(node?.[key])) return;
+    parents.push([node, key]);
+    node = node[key];
+  }
+  delete node[path[path.length - 1]];
+  for (let i = parents.length - 1; i >= 0; i--) {
+    const [parent, key] = parents[i];
+    if (isPlainObject(parent[key]) && !Object.keys(parent[key]).length) delete parent[key];
+  }
+}
+function migrateChartStyle(config) {
+  if (!config || typeof config !== "object" || !styleNeedsMigration(
+    /** @type {any} */
+    config.style
+  )) {
+    return { config, changed: false, notes: [] };
+  }
+  const out = clone$1(config);
+  const style = out.style;
+  const notes = [];
+  const setIfUnset = (path, value) => {
+    let node = style;
+    for (const key of path.slice(0, -1)) {
+      if (!isPlainObject(node[key])) node[key] = {};
+      node = node[key];
+    }
+    const last = path[path.length - 1];
+    if (node[last] === void 0) node[last] = value;
+  };
+  for (const [path, newKey] of STYLE_RENAMES) {
+    const parent = path.slice(0, -1).reduce((node, key) => isPlainObject(node) ? node[key] : void 0, style);
+    const oldKey = path[path.length - 1];
+    if (!isPlainObject(parent) || !(oldKey in parent)) continue;
+    if (parent[newKey] === void 0) parent[newKey] = parent[oldKey];
+    delete parent[oldKey];
+    notes.push(`style.${path.join(".")} renamed to style.${[...path.slice(0, -1), newKey].join(".")}`);
+  }
+  const raw = style.chart_options;
+  delete style.chart_options;
+  if (isPlainObject(raw)) {
+    const options = clone$1(raw);
+    const take = (path) => {
+      const value = path.reduce((node, key) => isPlainObject(node) ? node[key] : void 0, options);
+      if (value !== void 0) deletePath(options, path);
+      return value;
+    };
+    const kept = [];
+    const borderRadius = take(["plotOptions", "bar", "borderRadius"]);
+    if (typeof borderRadius === "number") {
+      setIfUnset(["bar", "border_radius"], borderRadius);
+      kept.push("style.bar.border_radius");
+    }
+    const yaxisOptions = Array.isArray(options.yaxis) ? options.yaxis[0] : options.yaxis;
+    const minWidth = yaxisOptions?.labels?.minWidth;
+    if (typeof minWidth === "number") {
+      if (Array.isArray(options.yaxis)) {
+        deletePath(options.yaxis[0], ["labels", "minWidth"]);
+        if (options.yaxis.every((axis) => isPlainObject(axis) && !Object.keys(axis).length)) delete options.yaxis;
+      } else {
+        take(["yaxis", "labels", "minWidth"]);
+      }
+      setIfUnset(["yaxis", "labels", "width"], minWidth);
+      kept.push("style.yaxis.labels.width");
+    }
+    const upward = take(["plotOptions", "candlestick", "colors", "upward"]);
+    const downward = take(["plotOptions", "candlestick", "colors", "downward"]);
+    if (typeof upward === "string") {
+      setIfUnset(["colors", "candlestick", "up"], upward);
+      kept.push("style.colors.candlestick.up");
+    }
+    if (typeof downward === "string") {
+      setIfUnset(["colors", "candlestick", "down"], downward);
+      kept.push("style.colors.candlestick.down");
+    }
+    const image = take(["fill", "image", "src"]);
+    const imageSrc2 = Array.isArray(image) ? image[0] : image;
+    if (typeof imageSrc2 === "string") {
+      setIfUnset(["fill", "image"], imageSrc2);
+      kept.push("style.fill.image");
+    }
+    const startAngle = take(["plotOptions", "radialBar", "startAngle"]);
+    const endAngle = take(["plotOptions", "radialBar", "endAngle"]);
+    if (typeof startAngle === "number") {
+      setIfUnset(["gauge_start_angle"], startAngle);
+      kept.push("style.gauge_start_angle");
+    }
+    if (typeof endAngle === "number") {
+      setIfUnset(["gauge_end_angle"], endAngle);
+      kept.push("style.gauge_end_angle");
+    }
+    const hollow = take(["plotOptions", "radialBar", "hollow", "size"]);
+    const hollowPercent = typeof hollow === "string" ? parseFloat(hollow) : hollow;
+    if (typeof hollowPercent === "number" && Number.isFinite(hollowPercent)) {
+      setIfUnset(["gauge_hollow"], hollowPercent);
+      kept.push("style.gauge_hollow");
+    }
+    if (kept.length) notes.push(`style.chart_options converted to ${kept.join(", ")}`);
+    const dropped = leafPaths(options, "style.chart_options");
+    if (dropped.length) {
+      notes.push(`ApexCharts options removed (the chart now uses Apache ECharts; use style.echarts_options): ${dropped.join(", ")}`);
+    }
+  }
+  if (!Object.keys(style).length) delete out.style;
+  return { config: out, changed: true, notes };
+}
+function migrateChartSources(config) {
   const out = clone$1(config);
   const notes = [];
   const dataSources = out.data_sources && typeof out.data_sources === "object" ? out.data_sources : {};
@@ -36295,9 +36520,9 @@ const _lcardsRegistriesStub = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Obje
   __proto__: null,
   buildRegistries
 }, Symbol.toStringTag, { value: "Module" }));
-var define_LCARDS_REGISTRIES_default = { $comment: "LCARdS 2026.12.0: built-in names a config can refer to. Generated by scripts/generate-llm-schema.js; do not hand-edit. User packs can add more at runtime.", lcards_version: "2026.12.0", button_presets: ["bar-label-base", "bar-label-bullet-left", "bar-label-bullet-right", "bar-label-capped-left", "bar-label-capped-right", "bar-label-center", "bar-label-left", "bar-label-lozenge", "bar-label-right", "bar-label-square", "barrel", "barrel-right", "bullet", "bullet-right", "capped", "capped-right", "filled", "filled-right", "icon", "lozenge", "lozenge-right", "outline", "outline-right", "panel-dark", "panel-flagged", "panel-light", "text-only", "toggle-tab"], slider_presets: ["gauge-basic", "gauge-left-border", "gauge-left-border-rounded", "picard-gauge-column", "picard-gauge-vertical", "picard-ring", "pills-basic", "pills-left-border", "pills-left-border-rounded", "ring", "shaped-horizontal", "shaped-vertical"], components: { dpad: ["dpad"], dpad_voyager: ["dpad_voyager"], slider: ["default", "demo", "picard", "ring", "shaped"], elbow: ["bar-parallelogram", "bar-slant-left", "bar-slant-right", "diagonal-cap-footer-left", "diagonal-cap-footer-right", "diagonal-cap-left", "diagonal-cap-right", "footer-contained", "footer-left", "footer-open", "footer-right", "frame", "header-contained", "header-left", "header-open", "header-right"], alert: ["alert"], brackets: ["brackets"] }, component_presets: { dpad: ["default"], dpad_voyager: ["default"], alert: ["condition_black", "condition_blue", "condition_gray", "condition_green", "condition_red", "condition_yellow", "default"], brackets: ["default"] }, animation_presets: ["blink", "boot-sequence", "bounce", "cascade", "cascade-color", "chaos", "color-shift", "custom", "draw", "fade", "flicker", "glitch", "glow", "march", "morph", "motionpath", "physics-spring", "pulse", "ripple", "rotate", "scale", "scale-reset", "sensor-sweep", "sequence", "set", "shake", "shimmer", "skew", "slide", "stagger-flash", "stagger-grid", "stagger-radial", "stagger-wave", "strobe", "tap-ripple", "text-decode", "text-glitch", "text-reveal", "text-scramble", "text-typewriter", "timeline-attention", "timeline-cascade"], background_presets: ["cascade", "contour-field", "flow", "fluid", "grid", "grid-diagonal", "grid-hexagonal", "holo-sphere", "image", "level", "nebula", "plasma", "scanlines", "shimmer", "solid", "starfield", "warp-starfield"], filters: ["blur", "brightness", "contrast", "drop-shadow", "feBlend", "feColorMatrix", "feComposite", "feDisplacementMap", "feGaussianBlur", "feMorphology", "feOffset", "feTurbulence", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia", "tint"], sound_events: ["alert_black", "alert_blue", "alert_clear", "alert_gray", "alert_red", "alert_yellow", "borg_assimilate", "borg_deassimilate", "card_double_tap", "card_hold", "card_hover", "card_tap", "dashboard_edit_save", "dashboard_edit_start", "dialog_close", "dialog_open", "error", "menu_expand", "more_info_open", "nav_page", "notification", "slider_change", "slider_drag_end", "slider_drag_start", "system_ready", "toggle_off", "toggle_on"], sound_schemes: ["lcards_default"], sound_assets: ["alert_klaxon_1", "alert_klaxon_2", "astrometrics_controls", "computer_activate", "computer_beep_sequence_1", "computer_beep_sequence_2", "computer_beep_sequence_3", "computer_beep_sequence_4", "computer_beep_sequence_5", "computer_screen_off_button_push", "ds9_bajoran_comm", "ds9_doorchime", "ent_b_swoosh_clean", "ent_doorchime", "forcefield_powering_down", "helm_beep_sequence_1", "helm_beep_sequence_2", "helm_beep_sequence_3", "jefferies_tube", "key_ok_1", "key_ok_2", "key_ok_3", "key_ok_4", "key_ok_5", "key_ok_6", "lcards_default_alert_black", "lcards_default_alert_blue", "lcards_default_alert_clear", "lcards_default_alert_gray", "lcards_default_alert_red", "lcards_default_alert_yellow", "lcards_default_dashboard_edit_save", "lcards_default_dashboard_edit_start", "lcards_default_dialog_close", "lcards_default_dialog_open", "lcards_default_double_tap", "lcards_default_error", "lcards_default_hold", "lcards_default_hover", "lcards_default_menu_expand", "lcards_default_nav", "lcards_default_notification", "lcards_default_slider_grab", "lcards_default_slider_release", "lcards_default_system_ready", "lcards_default_tap", "lcards_default_toggle_off", "lcards_default_toggle_on", "ops_beep_sequence", "padd_1", "padd_2", "padd_3", "padd_button_sequence", "power_down", "power_hold_and_off", "power_up1", "power_up2", "power_up3", "power_up4", "screen_scroll_1", "screen_scroll_2", "screen_scroll_3", "sensors_1", "short", "tactical_beep_sequence", "ten_forward_doors", "tng_chime_clean", "tng_chirp_1", "tng_chirp_2", "tng_chirp_3", "tng_nemesis_intruder_alert", "tng_poweringdown", "tng_poweringup", "tng_powerloss", "tng_red_alert_1", "tng_red_alert_2", "tng_red_alert_3", "tng_red_alert_4", "tng_swoosh_clean", "voy_blue_alert", "voy_door_chime_1", "voy_door_chime_2", "voy_intruder_alert", "voy_red_alert_1", "voy_red_alert_2"], msd_backgrounds: ["builtin:enterprise-d-shuttlecraft15-anomaly", "builtin:galaxy-class-lineart", "builtin:ncc-1701-a", "builtin:ncc-1701-a-blue", "builtin:ncc-1701-kelvin"], text_positions: ["top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right", "top", "bottom", "left", "right", "left-center", "right-center"], fonts: { included: ["Antonio", "lcards_bajoran_ancient", "lcards_bajoran_ideogram", "lcards_binar", "lcards_borg", "lcards_cardassian", "lcards_dominion", "lcards_ferengi_left", "lcards_ferengi_right", "lcards_michroma", "lcards_tellarite", "lcards_trekarrowcaps", "lcards_trill", "lcards_vulcan"], byof: ["lcards_changeling", "lcards_context_ultra_condensed", "lcards_crillee", "lcards_eurostile", "lcards_eurostile_oblique", "lcards_fabrini", "lcards_federation", "lcards_galaxy", "lcards_handel_gothic", "lcards_jeffries", "lcards_klingon", "lcards_microgramma", "lcards_microgramma_regular", "lcards_millenium_extended_bold", "lcards_romulan", "lcards_sonic", "lcards_sqaure_721", "lcards_stellar", "lcards_swiss_911", "lcards_tholian", "lcards_tungsten"], legacy: {}, user_key_pattern: "^lcards_user_[a-z0-9_]{1,40}$" }, theme_tokens: ["borders.radius.base", "borders.radius.full", "borders.radius.lg", "borders.radius.none", "borders.radius.sm", "borders.radius.xl", "borders.width.base", "borders.width.none", "borders.width.thick", "borders.width.thin", "colors.alert.black", "colors.alert.blue", "colors.alert.gray", "colors.alert.green", "colors.alert.red", "colors.alert.yellow", "colors.card.bottomColor", "colors.card.button", "colors.card.buttonOff", "colors.card.buttonOn", "colors.card.buttonUnavailable", "colors.card.topColor", "colors.chart.axis", "colors.chart.background", "colors.chart.grid", "colors.chart.series", "colors.chart.stroke", "colors.grid.cascadeEnd", "colors.grid.cascadeMid", "colors.grid.cascadeStart", "colors.status.error", "colors.status.success", "colors.status.unknown", "colors.status.warning", "colors.text.disabled", "colors.text.onDark", "colors.text.onLight", "colors.ui.primary", "colors.ui.quaternary", "colors.ui.secondary", "colors.ui.tertiary", "components.alert.bars.stroke.default", "components.alert.shape.fill.active", "components.alert.shape.fill.default", "components.alert.shape.fill.hover", "components.alert.shape.fill.inactive", "components.alert.shape.fill.pressed", "components.alert.shape.fill.unavailable", "components.alert.text.alert_text.fill.default", "components.alert.text.sub_text.fill.default", "components.backgroundAnimation.grid.fill.color", "components.backgroundAnimation.grid.intervals.majorCol", "components.backgroundAnimation.grid.intervals.majorRow", "components.backgroundAnimation.grid.line.color", "components.backgroundAnimation.grid.line.colorMajor", "components.backgroundAnimation.grid.line.width", "components.backgroundAnimation.grid.line.widthMajor", "components.backgroundAnimation.grid.scroll.speedDiagonal", "components.backgroundAnimation.grid.scroll.speedFilled", "components.backgroundAnimation.grid.scroll.speedX", "components.backgroundAnimation.grid.scroll.speedY", "components.backgroundAnimation.grid.spacing.default", "components.backgroundAnimation.grid.spacing.diagonal", "components.backgroundAnimation.grid.spacing.filled", "components.backgroundAnimation.grid.spacing.hexRadius", "components.backgroundAnimation.nebula.cloud.colors", "components.backgroundAnimation.nebula.cloud.count", "components.backgroundAnimation.nebula.cloud.maxOpacity", "components.backgroundAnimation.nebula.cloud.maxRadius", "components.backgroundAnimation.nebula.cloud.minOpacity", "components.backgroundAnimation.nebula.cloud.minRadius", "components.backgroundAnimation.nebula.scroll.speedX", "components.backgroundAnimation.nebula.scroll.speedY", "components.backgroundAnimation.nebula.turbulence.intensity", "components.backgroundAnimation.nebula.turbulence.noiseScale", "components.backgroundAnimation.starfield.parallax.depthFactor", "components.backgroundAnimation.starfield.parallax.layers", "components.backgroundAnimation.starfield.scroll.speedX", "components.backgroundAnimation.starfield.scroll.speedY", "components.backgroundAnimation.starfield.star.color", "components.backgroundAnimation.starfield.star.count", "components.backgroundAnimation.starfield.star.maxOpacity", "components.backgroundAnimation.starfield.star.maxRadius", "components.backgroundAnimation.starfield.star.minOpacity", "components.backgroundAnimation.starfield.star.minRadius", "components.button.background.active", "components.button.background.default", "components.button.background.hover", "components.button.background.inactive", "components.button.background.pressed", "components.button.background.transparent", "components.button.background.unavailable", "components.button.border.color.active", "components.button.border.color.default", "components.button.border.color.hover", "components.button.border.color.inactive", "components.button.border.color.pressed", "components.button.border.color.unavailable", "components.button.border.radius", "components.button.border.width", "components.button.icon.color.active", "components.button.icon.color.default", "components.button.icon.color.inactive", "components.button.icon.color.unavailable", "components.button.icon.divider.color.active", "components.button.icon.divider.color.default", "components.button.icon.divider.color.inactive", "components.button.icon.divider.color.unavailable", "components.button.icon.divider.width", "components.button.icon.layout_spacing", "components.button.icon.size", "components.button.layout.height.icon", "components.button.layout.height.standard", "components.button.layout.minHeight", "components.button.layout.minWidth", "components.button.radius.full", "components.button.radius.large", "components.button.radius.none", "components.button.text.cap_height_ratio", "components.button.text.color.active", "components.button.text.color.default", "components.button.text.color.inactive", "components.button.text.color.unavailable", "components.button.text.font_family", "components.button.text.font_size", "components.button.text.font_weight", "components.button.text.text_transform", "components.chart.axisColor", "components.chart.colors", "components.chart.fontFamily", "components.chart.fontSize", "components.chart.gridColor", "components.chart.strokeWidth", "components.dpad.segment.center.fill.active", "components.dpad.segment.center.fill.default", "components.dpad.segment.center.fill.hover", "components.dpad.segment.center.fill.inactive", "components.dpad.segment.center.fill.pressed", "components.dpad.segment.center.fill.unavailable", "components.dpad.segment.center.fill.unknown", "components.dpad.segment.center.glyph.default", "components.dpad.segment.center.stroke-width.active", "components.dpad.segment.center.stroke-width.default", "components.dpad.segment.center.stroke-width.hover", "components.dpad.segment.center.stroke-width.inactive", "components.dpad.segment.center.stroke-width.pressed", "components.dpad.segment.center.stroke-width.unavailable", "components.dpad.segment.center.stroke-width.unknown", "components.dpad.segment.center.stroke.active", "components.dpad.segment.center.stroke.default", "components.dpad.segment.center.stroke.hover", "components.dpad.segment.center.stroke.inactive", "components.dpad.segment.center.stroke.pressed", "components.dpad.segment.center.stroke.unavailable", "components.dpad.segment.center.stroke.unknown", "components.dpad.segment.diagonal.fill.active", "components.dpad.segment.diagonal.fill.default", "components.dpad.segment.diagonal.fill.hover", "components.dpad.segment.diagonal.fill.inactive", "components.dpad.segment.diagonal.fill.pressed", "components.dpad.segment.diagonal.fill.unavailable", "components.dpad.segment.diagonal.fill.unknown", "components.dpad.segment.diagonal.glyph.default", "components.dpad.segment.diagonal.stroke-width.active", "components.dpad.segment.diagonal.stroke-width.default", "components.dpad.segment.diagonal.stroke-width.hover", "components.dpad.segment.diagonal.stroke-width.inactive", "components.dpad.segment.diagonal.stroke-width.pressed", "components.dpad.segment.diagonal.stroke-width.unavailable", "components.dpad.segment.diagonal.stroke-width.unknown", "components.dpad.segment.diagonal.stroke.active", "components.dpad.segment.diagonal.stroke.default", "components.dpad.segment.diagonal.stroke.hover", "components.dpad.segment.diagonal.stroke.inactive", "components.dpad.segment.diagonal.stroke.pressed", "components.dpad.segment.diagonal.stroke.unavailable", "components.dpad.segment.diagonal.stroke.unknown", "components.dpad.segment.directional.fill.active", "components.dpad.segment.directional.fill.default", "components.dpad.segment.directional.fill.hover", "components.dpad.segment.directional.fill.inactive", "components.dpad.segment.directional.fill.pressed", "components.dpad.segment.directional.fill.unavailable", "components.dpad.segment.directional.fill.unknown", "components.dpad.segment.directional.glyph.default", "components.dpad.segment.directional.stroke-width.active", "components.dpad.segment.directional.stroke-width.default", "components.dpad.segment.directional.stroke-width.hover", "components.dpad.segment.directional.stroke-width.inactive", "components.dpad.segment.directional.stroke-width.pressed", "components.dpad.segment.directional.stroke-width.unavailable", "components.dpad.segment.directional.stroke-width.unknown", "components.dpad.segment.directional.stroke.active", "components.dpad.segment.directional.stroke.default", "components.dpad.segment.directional.stroke.hover", "components.dpad.segment.directional.stroke.inactive", "components.dpad.segment.directional.stroke.pressed", "components.dpad.segment.directional.stroke.unavailable", "components.dpad.segment.directional.stroke.unknown", "components.dpad.segment.ring.fill.active", "components.dpad.segment.ring.fill.default", "components.dpad.segment.ring.fill.hover", "components.dpad.segment.ring.fill.inactive", "components.dpad.segment.ring.fill.pressed", "components.dpad.segment.ring.fill.unavailable", "components.dpad.segment.ring.fill.unknown", "components.dpad.segment.ring.stroke-width.active", "components.dpad.segment.ring.stroke-width.hover", "components.dpad.segment.ring.stroke-width.inactive", "components.dpad.segment.ring.stroke-width.pressed", "components.dpad.segment.ring.stroke-width.unavailable", "components.dpad.segment.ring.stroke-width.unknown", "components.dpad.segment.ring.stroke.active", "components.dpad.segment.ring.stroke.hover", "components.dpad.segment.ring.stroke.inactive", "components.dpad.segment.ring.stroke.pressed", "components.dpad.segment.ring.stroke.unavailable", "components.dpad.segment.ring.stroke.unknown", "components.elbow.footer.background.active", "components.elbow.footer.background.default", "components.elbow.footer.background.hover", "components.elbow.footer.background.inactive", "components.elbow.footer.background.pressed", "components.elbow.footer.background.unavailable", "components.elbow.header.background.active", "components.elbow.header.background.default", "components.elbow.header.background.hover", "components.elbow.header.background.inactive", "components.elbow.header.background.pressed", "components.elbow.header.background.unavailable", "components.elbow.stroke.color.active", "components.elbow.stroke.color.default", "components.elbow.stroke.color.hover", "components.elbow.stroke.color.inactive", "components.elbow.stroke.color.pressed", "components.elbow.stroke.color.unavailable", "components.elbow.stroke.width", "components.elbow.text", "components.line.defaultColor", "components.line.defaultLineCap", "components.line.defaultLineJoin", "components.line.defaultOpacity", "components.line.defaultWidth", "components.slider.animation.indicator.color", "components.slider.border.color.active", "components.slider.border.color.default", "components.slider.border.color.hover", "components.slider.border.color.inactive", "components.slider.border.color.pressed", "components.slider.border.color.unavailable", "components.slider.border.radius", "components.slider.border.width", "components.slider.gauge.label.color.active", "components.slider.gauge.label.color.default", "components.slider.gauge.label.color.inactive", "components.slider.gauge.label.color.unavailable", "components.slider.gauge.progress_bar.color.active", "components.slider.gauge.progress_bar.color.default", "components.slider.gauge.progress_bar.color.inactive", "components.slider.gauge.progress_bar.color.unavailable", "components.slider.gauge.tick.major.color.active", "components.slider.gauge.tick.major.color.default", "components.slider.gauge.tick.major.color.inactive", "components.slider.gauge.tick.major.color.unavailable", "components.slider.gauge.tick.minor.color.active", "components.slider.gauge.tick.minor.color.default", "components.slider.gauge.tick.minor.color.inactive", "components.slider.gauge.tick.minor.color.unavailable", "components.slider.indicator.border.color", "components.slider.indicator.color", "components.slider.indicator.label.color", "components.slider.pills.gap", "components.slider.pills.gradient.end", "components.slider.pills.gradient.start", "components.slider.pills.radius", "components.slider.pills.segment.width", "components.slider.range.border.color", "components.slider.range.color", "components.slider.ring.fill.color", "components.slider.ring.track.color", "components.slider.shaped.fill.color", "components.slider.text", "components.slider.track.background.active", "components.slider.track.background.default", "components.slider.track.height", "components.slider.track.margin", "effects.opacity.base", "effects.opacity.disabled", "effects.opacity.inactive", "effects.opacity.overlay", "effects.opacity.unavailable", "typography.fontFamily.primary", "typography.fontSize.2xl", "typography.fontSize.3xl", "typography.fontSize.base", "typography.fontSize.lg", "typography.fontSize.sm", "typography.fontSize.xl", "typography.fontWeight.bold", "typography.fontWeight.normal", "typography.textTransform.none", "typography.textTransform.uppercase"], theme_token_open_prefixes: ["components.", "colors.grid.", "colors.lcars.", "palette.", "colors.ui."], ha_lcars_vars: ["lcars-african-violet", "lcars-alert-blue", "lcars-alert-color", "lcars-alert-red", "lcars-alert-uv", "lcars-alert-uvc", "lcars-alert-white", "lcars-alert-yellow", "lcars-almond", "lcars-almond-creme", "lcars-alt-blue", "lcars-alt-dark-gray", "lcars-alt-green", "lcars-alt-orange", "lcars-amber", "lcars-antique-gold", "lcars-apricot", "lcars-aqua", "lcars-background-color", "lcars-background-text", "lcars-backlight-center", "lcars-backlight-middle", "lcars-backlight-middle-location", "lcars-backlight-outer", "lcars-beige", "lcars-black", "lcars-black-cherry", "lcars-blue", "lcars-bluey", "lcars-brick-red", "lcars-butter", "lcars-butterscotch", "lcars-capped", "lcars-card-background", "lcars-card-bottom-color", "lcars-card-bottom-text", "lcars-card-button", "lcars-card-button-barrel", "lcars-card-button-color", "lcars-card-button-off", "lcars-card-button-text", "lcars-card-mid-color", "lcars-card-mid-left-color", "lcars-card-mid-text", "lcars-card-top-color", "lcars-card-top-text", "lcars-cardassia-maroon", "lcars-cardinal", "lcars-cerulean", "lcars-charcoal", "lcars-cool", "lcars-coral", "lcars-cornflower", "lcars-crimson", "lcars-cyan", "lcars-dark-blue", "lcars-dark-gray", "lcars-dark-red", "lcars-darkpumpkin", "lcars-deep-maroon", "lcars-deep-navy", "lcars-dunkelgrau", "lcars-eggplant", "lcars-emerald", "lcars-entity-class", "lcars-error", "lcars-evening", "lcars-fallback-font", "lcars-feuerrot", "lcars-font", "lcars-font-color", "lcars-galaxy", "lcars-ghost", "lcars-ghost-gray", "lcars-global-readout-width", "lcars-gold", "lcars-graphite", "lcars-gray", "lcars-green", "lcars-green-footer", "lcars-green-middle", "lcars-green-primary", "lcars-green-secondary", "lcars-green-tertiary", "lcars-harvestgold", "lcars-height", "lcars-hellgrau", "lcars-honey", "lcars-horizontal-border", "lcars-ice", "lcars-inner-radius", "lcars-inner-readout-width", "lcars-khaki", "lcars-khaki-dark", "lcars-khaki-light", "lcars-lavender", "lcars-lavender-mist", "lcars-lavender-rose", "lcars-lemon", "lcars-light-gray", "lcars-light-orange", "lcars-lilac", "lcars-lilac-light", "lcars-lime", "lcars-magenta", "lcars-mahogany", "lcars-mango", "lcars-maroon", "lcars-mars", "lcars-martian", "lcars-mauve", "lcars-medium-dark-blue", "lcars-medium-dark-gray", "lcars-medium-gray", "lcars-middle-vertical-border", "lcars-midnight", "lcars-midnight-blue", "lcars-mint", "lcars-mittelgrau", "lcars-modern-light-gray", "lcars-moonbeam", "lcars-moonshine", "lcars-muted-coral", "lcars-navy-gray", "lcars-october-sunset", "lcars-olive", "lcars-orange", "lcars-orchid", "lcars-orchid-light", "lcars-outer-radius", "lcars-pale-orange", "lcars-peach", "lcars-peach-cream", "lcars-peach-light", "lcars-pearl", "lcars-periwinkle", "lcars-periwinkle-light", "lcars-plum", "lcars-plum-medium", "lcars-powder-blue", "lcars-primary-gray", "lcars-primary-text", "lcars-pumpkinshade", "lcars-red", "lcars-ripple-color", "lcars-ripple-hover-opacity", "lcars-ripple-pressed-opacity", "lcars-roseblush", "lcars-ruby", "lcars-sage", "lcars-sand", "lcars-scarlet", "lcars-seafoam", "lcars-secondary-text", "lcars-settings-card-color", "lcars-settings-card-text", "lcars-sidebar-background", "lcars-sidebar-icon-background", "lcars-sidebar-icon-color", "lcars-sidebar-item-color", "lcars-sidebar-notification-color", "lcars-sidebar-selected-color", "lcars-sidebar-text", "lcars-sienna", "lcars-silver", "lcars-sky", "lcars-sky-blue", "lcars-slate", "lcars-slate-gray", "lcars-sound", "lcars-space-white", "lcars-starlight", "lcars-steel-blue", "lcars-sunflower", "lcars-tab-selected-bg", "lcars-tan", "lcars-tangerine", "lcars-taupe", "lcars-teal", "lcars-text-blue", "lcars-text-coal", "lcars-text-dark", "lcars-text-gray", "lcars-text-light", "lcars-text-mist", "lcars-text-purple", "lcars-text-smoke", "lcars-text-stone", "lcars-texture", "lcars-tomato", "lcars-tooltip-background", "lcars-tooltip-text", "lcars-turquoise", "lcars-type", "lcars-ui-accent-color", "lcars-ui-accent-text", "lcars-ui-app-header-background-color", "lcars-ui-app-header-clock", "lcars-ui-app-header-text-color", "lcars-ui-config-button", "lcars-ui-config-icon", "lcars-ui-mix-color", "lcars-ui-primary", "lcars-ui-primary-text", "lcars-ui-quaternary", "lcars-ui-quaternary-text", "lcars-ui-secondary", "lcars-ui-secondary-text", "lcars-ui-tertiary", "lcars-ui-tertiary-text", "lcars-ui-text-heading", "lcars-vanilla", "lcars-vermilion", "lcars-vertical-border", "lcars-violet", "lcars-violet-creme", "lcars-vivid-crimson", "lcars-warm-gold", "lcars-wheat", "lcars-wheat-light", "lcars-yam", "lcars-yellow"], ha_lcars_commit: "0c4ce1865340035fe288986b03382a65dbe11e8e", lcards_palette_vars: ["lcards-blue", "lcards-blue-10", "lcards-blue-50", "lcards-blue-60", "lcards-blue-95", "lcards-blue-dark", "lcards-blue-darkest", "lcards-blue-light", "lcards-blue-lightest", "lcards-blue-medium", "lcards-blue-medium-dark", "lcards-blue-medium-light", "lcards-gray", "lcards-gray-10", "lcards-gray-50", "lcards-gray-60", "lcards-gray-95", "lcards-gray-dark", "lcards-gray-darkest", "lcards-gray-light", "lcards-gray-lightest", "lcards-gray-medium", "lcards-gray-medium-dark", "lcards-gray-medium-light", "lcards-green", "lcards-green-10", "lcards-green-50", "lcards-green-60", "lcards-green-95", "lcards-green-dark", "lcards-green-darkest", "lcards-green-light", "lcards-green-lightest", "lcards-green-medium", "lcards-green-medium-dark", "lcards-green-medium-light", "lcards-moonlight", "lcards-orange", "lcards-orange-10", "lcards-orange-50", "lcards-orange-60", "lcards-orange-95", "lcards-orange-dark", "lcards-orange-darkest", "lcards-orange-light", "lcards-orange-lightest", "lcards-orange-medium", "lcards-orange-medium-dark", "lcards-orange-medium-light", "lcards-yellow", "lcards-yellow-10", "lcards-yellow-50", "lcards-yellow-60", "lcards-yellow-95", "lcards-yellow-dark", "lcards-yellow-darkest", "lcards-yellow-light", "lcards-yellow-lightest", "lcards-yellow-medium", "lcards-yellow-medium-dark", "lcards-yellow-medium-light"], astrometrics: { object_types: ["grid", "volume", "sphere", "image", "glow", "nebula", "model", "ring", "path", "beam", "belt", "asteroid", "comet", "galaxy", "trail", "cube", "lightning", "crystalline", "satellites", "system"], grid_shapes: ["plane", "disc", "dome", "sphere", "cylinder", "well"], grid_patterns: ["both", "horizontal", "vertical", "diagonal", "hexagonal", "dots", "polar"], volume_shapes: ["sector", "box", "prism"], image_shapes: ["plane", "disc"], fill_effects: ["plasma", "fluid", "contour", "bands", "swirl"], markers: ["dot", "triangle", "diamond", "square", "reticle", "ship", "starbase", "moon_phase", "none"], label_styles: ["title", "major", "minor", "tiny"], sky_bodies: ["sun", "moon"], bodies: ["sun", "mercury", "venus", "earth", "moon", "mars", "phobos", "deimos", "ceres", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "titan", "uranus", "neptune", "triton", "pluto", "charon"], placement_forms: ["xyz", "polar", "latlon", "altaz", "sky", "body", "satellite", "at", "cell"], model_materials: ["hologram", "original"], builtin_images: ["builtin:borg_cube", "builtin:callisto_galileo", "builtin:ceres_dawn", "builtin:charon_new_horizons", "builtin:ds9_station", "builtin:earth_blue_marble", "builtin:europa_galileo", "builtin:ganymede_galileo", "builtin:io_galileo", "builtin:jupiter_cassini", "builtin:mars_viking", "builtin:mercury_messenger", "builtin:moon_lroc", "builtin:nebula_green_orange", "builtin:nebula_orange_red", "builtin:phobos_viking", "builtin:pluto_new_horizons", "builtin:saturn_rings", "builtin:starry_sky", "builtin:stars_blue", "builtin:stars_blue_green", "builtin:sun", "builtin:sun_sdo", "builtin:titan_cassini", "builtin:triton_voyager", "builtin:venus_magellan"], fill_presets: ["gas_giant", "ringed_giant", "ice_giant", "storm_giant", "clouds", "lava", "ice", "rocky", "terran"], satellite_names: ["iss", "tiangong", "hubble", "goes_east", "goes_west", "meteosat", "meteosat_iodc", "himawari", "geo_kompsat", "insat", "fengyun_4a"], satellite_groups: ["gps", "galileo", "geostationary", "stations"], satellite_ids: [20580, 25544, 26407, 27663, 28190, 28474, 28874, 28912, 29486, 29601, 32260, 32384, 32711, 35752, 36585, 37846, 37847, 38833, 38857, 39166, 39533, 39741, 40105, 40128, 40129, 40294, 40534, 40544, 40545, 40730, 40890, 41019, 41174, 41175, 41328, 41549, 41550, 41836, 41859, 41860, 41861, 41862, 41882, 43055, 43056, 43057, 43058, 43564, 43565, 43566, 43567, 43823, 43873, 44506, 45854, 46826, 48274, 48859, 49809, 49810, 51850, 54743, 55268, 58990, 59598, 59600, 60133, 61182, 61183, 62339, 64202, 67160, 67162, 67588, 68791], builtin_models: { "builtin:constitution_class_refit": ["saucer", "bridge", "sensor_dome", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:galaxy_class": ["saucer", "bridge", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:deep_space_nine": ["ops", "upper_core", "promenade", "lower_core", "habitat_ring", "docking_ring", "windows", "spokes", "crossover_bridges", "docking_ports", "sail_towers", "upper_pylon_1", "upper_pylon_2", "upper_pylon_3", "lower_pylon_1", "lower_pylon_2", "lower_pylon_3"], "builtin:earth_spacedock": ["antennas", "cap", "space_doors", "underdish", "neck", "hull", "stem", "base", "towers", "windows", "panels"], "builtin:utopia_planitia_drydock": ["frame", "deck", "keel", "lights", "berth", "bow", "stern"] } } };
+var define_LCARDS_REGISTRIES_default = { $comment: "LCARdS 2026.12.1: built-in names a config can refer to. Generated by scripts/generate-llm-schema.js; do not hand-edit. User packs can add more at runtime.", lcards_version: "2026.12.1", button_presets: ["bar-label-base", "bar-label-bullet-left", "bar-label-bullet-right", "bar-label-capped-left", "bar-label-capped-right", "bar-label-center", "bar-label-left", "bar-label-lozenge", "bar-label-right", "bar-label-square", "barrel", "barrel-right", "bullet", "bullet-right", "capped", "capped-right", "filled", "filled-right", "icon", "lozenge", "lozenge-right", "outline", "outline-right", "panel-dark", "panel-flagged", "panel-light", "text-only", "toggle-tab"], slider_presets: ["gauge-basic", "gauge-left-border", "gauge-left-border-rounded", "picard-gauge-column", "picard-gauge-vertical", "picard-ring", "pills-basic", "pills-left-border", "pills-left-border-rounded", "ring", "shaped-horizontal", "shaped-vertical"], components: { dpad: ["dpad"], dpad_voyager: ["dpad_voyager"], slider: ["default", "demo", "picard", "ring", "shaped"], elbow: ["bar-parallelogram", "bar-slant-left", "bar-slant-right", "diagonal-cap-footer-left", "diagonal-cap-footer-right", "diagonal-cap-left", "diagonal-cap-right", "footer-contained", "footer-left", "footer-open", "footer-right", "frame", "header-contained", "header-left", "header-open", "header-right"], alert: ["alert"], brackets: ["brackets"] }, component_presets: { dpad: ["default"], dpad_voyager: ["default"], alert: ["condition_black", "condition_blue", "condition_gray", "condition_green", "condition_red", "condition_yellow", "default"], brackets: ["default"] }, animation_presets: ["blink", "boot-sequence", "bounce", "cascade", "cascade-color", "chaos", "color-shift", "custom", "draw", "fade", "flicker", "glitch", "glow", "march", "morph", "motionpath", "physics-spring", "pulse", "ripple", "rotate", "scale", "scale-reset", "sensor-sweep", "sequence", "set", "shake", "shimmer", "skew", "slide", "stagger-flash", "stagger-grid", "stagger-radial", "stagger-wave", "strobe", "tap-ripple", "text-decode", "text-glitch", "text-reveal", "text-scramble", "text-typewriter", "timeline-attention", "timeline-cascade"], background_presets: ["cascade", "contour-field", "flow", "fluid", "grid", "grid-diagonal", "grid-hexagonal", "holo-sphere", "image", "level", "nebula", "plasma", "scanlines", "shimmer", "solid", "starfield", "warp-starfield"], filters: ["blur", "brightness", "contrast", "drop-shadow", "feBlend", "feColorMatrix", "feComposite", "feDisplacementMap", "feGaussianBlur", "feMorphology", "feOffset", "feTurbulence", "grayscale", "hue-rotate", "invert", "opacity", "saturate", "sepia", "tint"], sound_events: ["alert_black", "alert_blue", "alert_clear", "alert_gray", "alert_red", "alert_yellow", "borg_assimilate", "borg_deassimilate", "card_double_tap", "card_hold", "card_hover", "card_tap", "dashboard_edit_save", "dashboard_edit_start", "dialog_close", "dialog_open", "error", "menu_expand", "more_info_open", "nav_page", "notification", "slider_change", "slider_drag_end", "slider_drag_start", "system_ready", "toggle_off", "toggle_on"], sound_schemes: ["lcards_default"], sound_assets: ["alert_klaxon_1", "alert_klaxon_2", "astrometrics_controls", "computer_activate", "computer_beep_sequence_1", "computer_beep_sequence_2", "computer_beep_sequence_3", "computer_beep_sequence_4", "computer_beep_sequence_5", "computer_screen_off_button_push", "ds9_bajoran_comm", "ds9_doorchime", "ent_b_swoosh_clean", "ent_doorchime", "forcefield_powering_down", "helm_beep_sequence_1", "helm_beep_sequence_2", "helm_beep_sequence_3", "jefferies_tube", "key_ok_1", "key_ok_2", "key_ok_3", "key_ok_4", "key_ok_5", "key_ok_6", "lcards_default_alert_black", "lcards_default_alert_blue", "lcards_default_alert_clear", "lcards_default_alert_gray", "lcards_default_alert_red", "lcards_default_alert_yellow", "lcards_default_dashboard_edit_save", "lcards_default_dashboard_edit_start", "lcards_default_dialog_close", "lcards_default_dialog_open", "lcards_default_double_tap", "lcards_default_error", "lcards_default_hold", "lcards_default_hover", "lcards_default_menu_expand", "lcards_default_nav", "lcards_default_notification", "lcards_default_slider_grab", "lcards_default_slider_release", "lcards_default_system_ready", "lcards_default_tap", "lcards_default_toggle_off", "lcards_default_toggle_on", "ops_beep_sequence", "padd_1", "padd_2", "padd_3", "padd_button_sequence", "power_down", "power_hold_and_off", "power_up1", "power_up2", "power_up3", "power_up4", "screen_scroll_1", "screen_scroll_2", "screen_scroll_3", "sensors_1", "short", "tactical_beep_sequence", "ten_forward_doors", "tng_chime_clean", "tng_chirp_1", "tng_chirp_2", "tng_chirp_3", "tng_nemesis_intruder_alert", "tng_poweringdown", "tng_poweringup", "tng_powerloss", "tng_red_alert_1", "tng_red_alert_2", "tng_red_alert_3", "tng_red_alert_4", "tng_swoosh_clean", "voy_blue_alert", "voy_door_chime_1", "voy_door_chime_2", "voy_intruder_alert", "voy_red_alert_1", "voy_red_alert_2"], msd_backgrounds: ["builtin:enterprise-d-shuttlecraft15-anomaly", "builtin:galaxy-class-lineart", "builtin:ncc-1701-a", "builtin:ncc-1701-a-blue", "builtin:ncc-1701-kelvin"], text_positions: ["top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right", "top", "bottom", "left", "right", "left-center", "right-center"], fonts: { included: ["Antonio", "lcards_bajoran_ancient", "lcards_bajoran_ideogram", "lcards_binar", "lcards_borg", "lcards_cardassian", "lcards_dominion", "lcards_ferengi_left", "lcards_ferengi_right", "lcards_michroma", "lcards_tellarite", "lcards_trekarrowcaps", "lcards_trill", "lcards_vulcan"], byof: ["lcards_changeling", "lcards_context_ultra_condensed", "lcards_crillee", "lcards_eurostile", "lcards_eurostile_oblique", "lcards_fabrini", "lcards_federation", "lcards_galaxy", "lcards_handel_gothic", "lcards_jeffries", "lcards_klingon", "lcards_microgramma", "lcards_microgramma_regular", "lcards_millenium_extended_bold", "lcards_romulan", "lcards_sonic", "lcards_sqaure_721", "lcards_stellar", "lcards_swiss_911", "lcards_tholian", "lcards_tungsten"], legacy: {}, user_key_pattern: "^lcards_user_[a-z0-9_]{1,40}$" }, theme_tokens: ["borders.radius.base", "borders.radius.full", "borders.radius.lg", "borders.radius.none", "borders.radius.sm", "borders.radius.xl", "borders.width.base", "borders.width.none", "borders.width.thick", "borders.width.thin", "colors.alert.black", "colors.alert.blue", "colors.alert.gray", "colors.alert.green", "colors.alert.red", "colors.alert.yellow", "colors.card.bottomColor", "colors.card.button", "colors.card.buttonOff", "colors.card.buttonOn", "colors.card.buttonUnavailable", "colors.card.topColor", "colors.chart.axis", "colors.chart.background", "colors.chart.grid", "colors.chart.series", "colors.chart.stroke", "colors.grid.cascadeEnd", "colors.grid.cascadeMid", "colors.grid.cascadeStart", "colors.status.error", "colors.status.success", "colors.status.unknown", "colors.status.warning", "colors.text.disabled", "colors.text.onDark", "colors.text.onLight", "colors.ui.primary", "colors.ui.quaternary", "colors.ui.secondary", "colors.ui.tertiary", "components.alert.bars.stroke.default", "components.alert.shape.fill.active", "components.alert.shape.fill.default", "components.alert.shape.fill.hover", "components.alert.shape.fill.inactive", "components.alert.shape.fill.pressed", "components.alert.shape.fill.unavailable", "components.alert.text.alert_text.fill.default", "components.alert.text.sub_text.fill.default", "components.backgroundAnimation.grid.fill.color", "components.backgroundAnimation.grid.intervals.majorCol", "components.backgroundAnimation.grid.intervals.majorRow", "components.backgroundAnimation.grid.line.color", "components.backgroundAnimation.grid.line.colorMajor", "components.backgroundAnimation.grid.line.width", "components.backgroundAnimation.grid.line.widthMajor", "components.backgroundAnimation.grid.scroll.speedDiagonal", "components.backgroundAnimation.grid.scroll.speedFilled", "components.backgroundAnimation.grid.scroll.speedX", "components.backgroundAnimation.grid.scroll.speedY", "components.backgroundAnimation.grid.spacing.default", "components.backgroundAnimation.grid.spacing.diagonal", "components.backgroundAnimation.grid.spacing.filled", "components.backgroundAnimation.grid.spacing.hexRadius", "components.backgroundAnimation.nebula.cloud.colors", "components.backgroundAnimation.nebula.cloud.count", "components.backgroundAnimation.nebula.cloud.maxOpacity", "components.backgroundAnimation.nebula.cloud.maxRadius", "components.backgroundAnimation.nebula.cloud.minOpacity", "components.backgroundAnimation.nebula.cloud.minRadius", "components.backgroundAnimation.nebula.scroll.speedX", "components.backgroundAnimation.nebula.scroll.speedY", "components.backgroundAnimation.nebula.turbulence.intensity", "components.backgroundAnimation.nebula.turbulence.noiseScale", "components.backgroundAnimation.starfield.parallax.depthFactor", "components.backgroundAnimation.starfield.parallax.layers", "components.backgroundAnimation.starfield.scroll.speedX", "components.backgroundAnimation.starfield.scroll.speedY", "components.backgroundAnimation.starfield.star.color", "components.backgroundAnimation.starfield.star.count", "components.backgroundAnimation.starfield.star.maxOpacity", "components.backgroundAnimation.starfield.star.maxRadius", "components.backgroundAnimation.starfield.star.minOpacity", "components.backgroundAnimation.starfield.star.minRadius", "components.button.background.active", "components.button.background.default", "components.button.background.hover", "components.button.background.inactive", "components.button.background.pressed", "components.button.background.transparent", "components.button.background.unavailable", "components.button.border.color.active", "components.button.border.color.default", "components.button.border.color.hover", "components.button.border.color.inactive", "components.button.border.color.pressed", "components.button.border.color.unavailable", "components.button.border.radius", "components.button.border.width", "components.button.icon.color.active", "components.button.icon.color.default", "components.button.icon.color.inactive", "components.button.icon.color.unavailable", "components.button.icon.divider.color.active", "components.button.icon.divider.color.default", "components.button.icon.divider.color.inactive", "components.button.icon.divider.color.unavailable", "components.button.icon.divider.width", "components.button.icon.layout_spacing", "components.button.icon.size", "components.button.layout.height.icon", "components.button.layout.height.standard", "components.button.layout.minHeight", "components.button.layout.minWidth", "components.button.radius.full", "components.button.radius.large", "components.button.radius.none", "components.button.text.cap_height_ratio", "components.button.text.color.active", "components.button.text.color.default", "components.button.text.color.inactive", "components.button.text.color.unavailable", "components.button.text.font_family", "components.button.text.font_size", "components.button.text.font_weight", "components.button.text.text_transform", "components.chart.axisColor", "components.chart.colors", "components.chart.fontFamily", "components.chart.fontSize", "components.chart.gridColor", "components.chart.strokeWidth", "components.dpad.segment.center.fill.active", "components.dpad.segment.center.fill.default", "components.dpad.segment.center.fill.hover", "components.dpad.segment.center.fill.inactive", "components.dpad.segment.center.fill.pressed", "components.dpad.segment.center.fill.unavailable", "components.dpad.segment.center.fill.unknown", "components.dpad.segment.center.glyph.default", "components.dpad.segment.center.stroke-width.active", "components.dpad.segment.center.stroke-width.default", "components.dpad.segment.center.stroke-width.hover", "components.dpad.segment.center.stroke-width.inactive", "components.dpad.segment.center.stroke-width.pressed", "components.dpad.segment.center.stroke-width.unavailable", "components.dpad.segment.center.stroke-width.unknown", "components.dpad.segment.center.stroke.active", "components.dpad.segment.center.stroke.default", "components.dpad.segment.center.stroke.hover", "components.dpad.segment.center.stroke.inactive", "components.dpad.segment.center.stroke.pressed", "components.dpad.segment.center.stroke.unavailable", "components.dpad.segment.center.stroke.unknown", "components.dpad.segment.diagonal.fill.active", "components.dpad.segment.diagonal.fill.default", "components.dpad.segment.diagonal.fill.hover", "components.dpad.segment.diagonal.fill.inactive", "components.dpad.segment.diagonal.fill.pressed", "components.dpad.segment.diagonal.fill.unavailable", "components.dpad.segment.diagonal.fill.unknown", "components.dpad.segment.diagonal.glyph.default", "components.dpad.segment.diagonal.stroke-width.active", "components.dpad.segment.diagonal.stroke-width.default", "components.dpad.segment.diagonal.stroke-width.hover", "components.dpad.segment.diagonal.stroke-width.inactive", "components.dpad.segment.diagonal.stroke-width.pressed", "components.dpad.segment.diagonal.stroke-width.unavailable", "components.dpad.segment.diagonal.stroke-width.unknown", "components.dpad.segment.diagonal.stroke.active", "components.dpad.segment.diagonal.stroke.default", "components.dpad.segment.diagonal.stroke.hover", "components.dpad.segment.diagonal.stroke.inactive", "components.dpad.segment.diagonal.stroke.pressed", "components.dpad.segment.diagonal.stroke.unavailable", "components.dpad.segment.diagonal.stroke.unknown", "components.dpad.segment.directional.fill.active", "components.dpad.segment.directional.fill.default", "components.dpad.segment.directional.fill.hover", "components.dpad.segment.directional.fill.inactive", "components.dpad.segment.directional.fill.pressed", "components.dpad.segment.directional.fill.unavailable", "components.dpad.segment.directional.fill.unknown", "components.dpad.segment.directional.glyph.default", "components.dpad.segment.directional.stroke-width.active", "components.dpad.segment.directional.stroke-width.default", "components.dpad.segment.directional.stroke-width.hover", "components.dpad.segment.directional.stroke-width.inactive", "components.dpad.segment.directional.stroke-width.pressed", "components.dpad.segment.directional.stroke-width.unavailable", "components.dpad.segment.directional.stroke-width.unknown", "components.dpad.segment.directional.stroke.active", "components.dpad.segment.directional.stroke.default", "components.dpad.segment.directional.stroke.hover", "components.dpad.segment.directional.stroke.inactive", "components.dpad.segment.directional.stroke.pressed", "components.dpad.segment.directional.stroke.unavailable", "components.dpad.segment.directional.stroke.unknown", "components.dpad.segment.ring.fill.active", "components.dpad.segment.ring.fill.default", "components.dpad.segment.ring.fill.hover", "components.dpad.segment.ring.fill.inactive", "components.dpad.segment.ring.fill.pressed", "components.dpad.segment.ring.fill.unavailable", "components.dpad.segment.ring.fill.unknown", "components.dpad.segment.ring.stroke-width.active", "components.dpad.segment.ring.stroke-width.hover", "components.dpad.segment.ring.stroke-width.inactive", "components.dpad.segment.ring.stroke-width.pressed", "components.dpad.segment.ring.stroke-width.unavailable", "components.dpad.segment.ring.stroke-width.unknown", "components.dpad.segment.ring.stroke.active", "components.dpad.segment.ring.stroke.hover", "components.dpad.segment.ring.stroke.inactive", "components.dpad.segment.ring.stroke.pressed", "components.dpad.segment.ring.stroke.unavailable", "components.dpad.segment.ring.stroke.unknown", "components.elbow.footer.background.active", "components.elbow.footer.background.default", "components.elbow.footer.background.hover", "components.elbow.footer.background.inactive", "components.elbow.footer.background.pressed", "components.elbow.footer.background.unavailable", "components.elbow.header.background.active", "components.elbow.header.background.default", "components.elbow.header.background.hover", "components.elbow.header.background.inactive", "components.elbow.header.background.pressed", "components.elbow.header.background.unavailable", "components.elbow.stroke.color.active", "components.elbow.stroke.color.default", "components.elbow.stroke.color.hover", "components.elbow.stroke.color.inactive", "components.elbow.stroke.color.pressed", "components.elbow.stroke.color.unavailable", "components.elbow.stroke.width", "components.elbow.text", "components.line.defaultColor", "components.line.defaultLineCap", "components.line.defaultLineJoin", "components.line.defaultOpacity", "components.line.defaultWidth", "components.slider.animation.indicator.color", "components.slider.border.color.active", "components.slider.border.color.default", "components.slider.border.color.hover", "components.slider.border.color.inactive", "components.slider.border.color.pressed", "components.slider.border.color.unavailable", "components.slider.border.radius", "components.slider.border.width", "components.slider.gauge.label.color.active", "components.slider.gauge.label.color.default", "components.slider.gauge.label.color.inactive", "components.slider.gauge.label.color.unavailable", "components.slider.gauge.progress_bar.color.active", "components.slider.gauge.progress_bar.color.default", "components.slider.gauge.progress_bar.color.inactive", "components.slider.gauge.progress_bar.color.unavailable", "components.slider.gauge.tick.major.color.active", "components.slider.gauge.tick.major.color.default", "components.slider.gauge.tick.major.color.inactive", "components.slider.gauge.tick.major.color.unavailable", "components.slider.gauge.tick.minor.color.active", "components.slider.gauge.tick.minor.color.default", "components.slider.gauge.tick.minor.color.inactive", "components.slider.gauge.tick.minor.color.unavailable", "components.slider.indicator.border.color", "components.slider.indicator.color", "components.slider.indicator.label.color", "components.slider.pills.gap", "components.slider.pills.gradient.end", "components.slider.pills.gradient.start", "components.slider.pills.radius", "components.slider.pills.segment.width", "components.slider.range.border.color", "components.slider.range.color", "components.slider.ring.fill.color", "components.slider.ring.track.color", "components.slider.shaped.fill.color", "components.slider.text", "components.slider.track.background.active", "components.slider.track.background.default", "components.slider.track.height", "components.slider.track.margin", "effects.opacity.base", "effects.opacity.disabled", "effects.opacity.inactive", "effects.opacity.overlay", "effects.opacity.unavailable", "typography.fontFamily.primary", "typography.fontSize.2xl", "typography.fontSize.3xl", "typography.fontSize.base", "typography.fontSize.lg", "typography.fontSize.sm", "typography.fontSize.xl", "typography.fontWeight.bold", "typography.fontWeight.normal", "typography.textTransform.none", "typography.textTransform.uppercase"], theme_token_open_prefixes: ["components.", "colors.grid.", "colors.lcars.", "palette.", "colors.ui."], ha_lcars_vars: ["lcars-african-violet", "lcars-alert-blue", "lcars-alert-color", "lcars-alert-red", "lcars-alert-uv", "lcars-alert-uvc", "lcars-alert-white", "lcars-alert-yellow", "lcars-almond", "lcars-almond-creme", "lcars-alt-blue", "lcars-alt-dark-gray", "lcars-alt-green", "lcars-alt-orange", "lcars-amber", "lcars-antique-gold", "lcars-apricot", "lcars-aqua", "lcars-background-color", "lcars-background-text", "lcars-backlight-center", "lcars-backlight-middle", "lcars-backlight-middle-location", "lcars-backlight-outer", "lcars-beige", "lcars-black", "lcars-black-cherry", "lcars-blue", "lcars-bluey", "lcars-brick-red", "lcars-butter", "lcars-butterscotch", "lcars-capped", "lcars-card-background", "lcars-card-bottom-color", "lcars-card-bottom-text", "lcars-card-button", "lcars-card-button-barrel", "lcars-card-button-color", "lcars-card-button-off", "lcars-card-button-text", "lcars-card-mid-color", "lcars-card-mid-left-color", "lcars-card-mid-text", "lcars-card-top-color", "lcars-card-top-text", "lcars-cardassia-maroon", "lcars-cardinal", "lcars-cerulean", "lcars-charcoal", "lcars-cool", "lcars-coral", "lcars-cornflower", "lcars-crimson", "lcars-cyan", "lcars-dark-blue", "lcars-dark-gray", "lcars-dark-red", "lcars-darkpumpkin", "lcars-deep-maroon", "lcars-deep-navy", "lcars-dunkelgrau", "lcars-eggplant", "lcars-emerald", "lcars-entity-class", "lcars-error", "lcars-evening", "lcars-fallback-font", "lcars-feuerrot", "lcars-font", "lcars-font-color", "lcars-galaxy", "lcars-ghost", "lcars-ghost-gray", "lcars-global-readout-width", "lcars-gold", "lcars-graphite", "lcars-gray", "lcars-green", "lcars-green-footer", "lcars-green-middle", "lcars-green-primary", "lcars-green-secondary", "lcars-green-tertiary", "lcars-harvestgold", "lcars-height", "lcars-hellgrau", "lcars-honey", "lcars-horizontal-border", "lcars-ice", "lcars-inner-radius", "lcars-inner-readout-width", "lcars-khaki", "lcars-khaki-dark", "lcars-khaki-light", "lcars-lavender", "lcars-lavender-mist", "lcars-lavender-rose", "lcars-lemon", "lcars-light-gray", "lcars-light-orange", "lcars-lilac", "lcars-lilac-light", "lcars-lime", "lcars-magenta", "lcars-mahogany", "lcars-mango", "lcars-maroon", "lcars-mars", "lcars-martian", "lcars-mauve", "lcars-medium-dark-blue", "lcars-medium-dark-gray", "lcars-medium-gray", "lcars-middle-vertical-border", "lcars-midnight", "lcars-midnight-blue", "lcars-mint", "lcars-mittelgrau", "lcars-modern-light-gray", "lcars-moonbeam", "lcars-moonshine", "lcars-muted-coral", "lcars-navy-gray", "lcars-october-sunset", "lcars-olive", "lcars-orange", "lcars-orchid", "lcars-orchid-light", "lcars-outer-radius", "lcars-pale-orange", "lcars-peach", "lcars-peach-cream", "lcars-peach-light", "lcars-pearl", "lcars-periwinkle", "lcars-periwinkle-light", "lcars-plum", "lcars-plum-medium", "lcars-powder-blue", "lcars-primary-gray", "lcars-primary-text", "lcars-pumpkinshade", "lcars-red", "lcars-ripple-color", "lcars-ripple-hover-opacity", "lcars-ripple-pressed-opacity", "lcars-roseblush", "lcars-ruby", "lcars-sage", "lcars-sand", "lcars-scarlet", "lcars-seafoam", "lcars-secondary-text", "lcars-settings-card-color", "lcars-settings-card-text", "lcars-sidebar-background", "lcars-sidebar-icon-background", "lcars-sidebar-icon-color", "lcars-sidebar-item-color", "lcars-sidebar-notification-color", "lcars-sidebar-selected-color", "lcars-sidebar-text", "lcars-sienna", "lcars-silver", "lcars-sky", "lcars-sky-blue", "lcars-slate", "lcars-slate-gray", "lcars-sound", "lcars-space-white", "lcars-starlight", "lcars-steel-blue", "lcars-sunflower", "lcars-tab-selected-bg", "lcars-tan", "lcars-tangerine", "lcars-taupe", "lcars-teal", "lcars-text-blue", "lcars-text-coal", "lcars-text-dark", "lcars-text-gray", "lcars-text-light", "lcars-text-mist", "lcars-text-purple", "lcars-text-smoke", "lcars-text-stone", "lcars-texture", "lcars-todo-direction", "lcars-tomato", "lcars-tooltip-background", "lcars-tooltip-text", "lcars-turquoise", "lcars-type", "lcars-ui-accent-color", "lcars-ui-accent-text", "lcars-ui-app-header-background-color", "lcars-ui-app-header-clock", "lcars-ui-app-header-text-color", "lcars-ui-config-button", "lcars-ui-config-icon", "lcars-ui-mix-color", "lcars-ui-primary", "lcars-ui-primary-text", "lcars-ui-quaternary", "lcars-ui-quaternary-text", "lcars-ui-secondary", "lcars-ui-secondary-text", "lcars-ui-tertiary", "lcars-ui-tertiary-text", "lcars-ui-text-heading", "lcars-vanilla", "lcars-vermilion", "lcars-vertical-border", "lcars-violet", "lcars-violet-creme", "lcars-vivid-crimson", "lcars-warm-gold", "lcars-wheat", "lcars-wheat-light", "lcars-yam", "lcars-yellow"], ha_lcars_commit: "eca3e15a016432cb2bc3cbea26244a35b1810a10", lcards_palette_vars: ["lcards-blue", "lcards-blue-10", "lcards-blue-50", "lcards-blue-60", "lcards-blue-95", "lcards-blue-dark", "lcards-blue-darkest", "lcards-blue-light", "lcards-blue-lightest", "lcards-blue-medium", "lcards-blue-medium-dark", "lcards-blue-medium-light", "lcards-gray", "lcards-gray-10", "lcards-gray-50", "lcards-gray-60", "lcards-gray-95", "lcards-gray-dark", "lcards-gray-darkest", "lcards-gray-light", "lcards-gray-lightest", "lcards-gray-medium", "lcards-gray-medium-dark", "lcards-gray-medium-light", "lcards-green", "lcards-green-10", "lcards-green-50", "lcards-green-60", "lcards-green-95", "lcards-green-dark", "lcards-green-darkest", "lcards-green-light", "lcards-green-lightest", "lcards-green-medium", "lcards-green-medium-dark", "lcards-green-medium-light", "lcards-moonlight", "lcards-orange", "lcards-orange-10", "lcards-orange-50", "lcards-orange-60", "lcards-orange-95", "lcards-orange-dark", "lcards-orange-darkest", "lcards-orange-light", "lcards-orange-lightest", "lcards-orange-medium", "lcards-orange-medium-dark", "lcards-orange-medium-light", "lcards-yellow", "lcards-yellow-10", "lcards-yellow-50", "lcards-yellow-60", "lcards-yellow-95", "lcards-yellow-dark", "lcards-yellow-darkest", "lcards-yellow-light", "lcards-yellow-lightest", "lcards-yellow-medium", "lcards-yellow-medium-dark", "lcards-yellow-medium-light"], astrometrics: { object_types: ["grid", "volume", "sphere", "image", "glow", "nebula", "model", "ring", "path", "beam", "belt", "asteroid", "comet", "galaxy", "trail", "cube", "lightning", "crystalline", "satellites", "system"], grid_shapes: ["plane", "disc", "dome", "sphere", "cylinder", "well"], grid_patterns: ["both", "horizontal", "vertical", "diagonal", "hexagonal", "dots", "polar"], volume_shapes: ["sector", "box", "prism"], image_shapes: ["plane", "disc"], fill_effects: ["plasma", "fluid", "contour", "bands", "swirl"], markers: ["dot", "triangle", "diamond", "square", "reticle", "ship", "starbase", "moon_phase", "none"], label_styles: ["title", "major", "minor", "tiny"], sky_bodies: ["sun", "moon"], bodies: ["sun", "mercury", "venus", "earth", "moon", "mars", "phobos", "deimos", "ceres", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "titan", "uranus", "neptune", "triton", "pluto", "charon"], placement_forms: ["xyz", "polar", "latlon", "altaz", "sky", "body", "satellite", "at", "cell"], model_materials: ["hologram", "original"], builtin_images: ["builtin:borg_cube", "builtin:callisto_galileo", "builtin:ceres_dawn", "builtin:charon_new_horizons", "builtin:ds9_station", "builtin:earth_blue_marble", "builtin:europa_galileo", "builtin:ganymede_galileo", "builtin:io_galileo", "builtin:jupiter_cassini", "builtin:mars_viking", "builtin:mercury_messenger", "builtin:moon_lroc", "builtin:nebula_green_orange", "builtin:nebula_orange_red", "builtin:phobos_viking", "builtin:pluto_new_horizons", "builtin:saturn_rings", "builtin:starry_sky", "builtin:stars_blue", "builtin:stars_blue_green", "builtin:sun", "builtin:sun_sdo", "builtin:titan_cassini", "builtin:triton_voyager", "builtin:venus_magellan"], fill_presets: ["gas_giant", "ringed_giant", "ice_giant", "storm_giant", "clouds", "lava", "ice", "rocky", "terran"], satellite_names: ["iss", "tiangong", "hubble", "goes_east", "goes_west", "meteosat", "meteosat_iodc", "himawari", "geo_kompsat", "insat", "fengyun_4a"], satellite_groups: ["gps", "galileo", "geostationary", "stations"], satellite_ids: [20580, 25544, 26407, 27663, 28190, 28474, 28874, 28912, 29486, 29601, 32260, 32384, 32711, 35752, 36585, 37846, 37847, 38833, 38857, 39166, 39533, 39741, 40105, 40128, 40129, 40294, 40534, 40544, 40545, 40730, 40890, 41019, 41174, 41175, 41328, 41549, 41550, 41836, 41859, 41860, 41861, 41862, 41882, 43055, 43056, 43057, 43058, 43564, 43565, 43566, 43567, 43823, 43873, 44506, 45854, 46826, 48274, 48859, 49809, 49810, 51850, 54743, 55268, 58990, 59598, 59600, 60133, 61182, 61183, 62339, 64202, 67160, 67162, 67588, 68791], builtin_models: { "builtin:constitution_class_refit": ["saucer", "bridge", "sensor_dome", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:galaxy_class": ["saucer", "bridge", "impulse", "neck", "torpedo_launcher", "secondary_hull", "deflector", "shuttle_bay", "pylon_port", "pylon_starboard", "nacelle_port", "nacelle_starboard", "bussard_port", "bussard_starboard", "grille_port", "grille_starboard", "windows"], "builtin:deep_space_nine": ["ops", "upper_core", "promenade", "lower_core", "habitat_ring", "docking_ring", "windows", "spokes", "crossover_bridges", "docking_ports", "sail_towers", "upper_pylon_1", "upper_pylon_2", "upper_pylon_3", "lower_pylon_1", "lower_pylon_2", "lower_pylon_3"], "builtin:earth_spacedock": ["antennas", "cap", "space_doors", "underdish", "neck", "hull", "stem", "base", "towers", "windows", "panels"], "builtin:utopia_planitia_drydock": ["frame", "deck", "keel", "lights", "berth", "bow", "stern"] } } };
 const BUNDLED_REGISTRIES = typeof define_LCARDS_REGISTRIES_default !== "undefined" ? define_LCARDS_REGISTRIES_default : null;
-const BUNDLED_VERSION = "2026.12.0";
+const BUNDLED_VERSION = "2026.12.1";
 const HA_TAGS = ["!include", "!include_dir_list", "!include_dir_named", "!include_dir_merge_list", "!include_dir_merge_named", "!secret", "!env_var", "!input"];
 const HA_SCHEMA = yaml.DEFAULT_SCHEMA.extend(HA_TAGS.flatMap((tag) => ["scalar", "sequence", "mapping"].map((kind) => new yaml.Type(tag, { kind, construct: (data) => `${tag} ${typeof data === "string" ? data : JSON.stringify(data)}` }))));
 const isHaTagValue = (v) => typeof v === "string" && HA_TAGS.some((tag) => v.startsWith(`${tag} `));

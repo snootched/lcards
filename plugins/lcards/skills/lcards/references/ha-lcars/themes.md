@@ -1,6 +1,6 @@
 # HA-LCARS themes
 
-From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `0c4ce18` (2026-09-21), MIT (c) Jesse Wisener. The themes HA-LCARS installs and the colour each puts behind the main role variables.
+From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `eca3e15` (2026-12-04), MIT (c) Jesse Wisener. The themes HA-LCARS installs and the colour each puts behind the main role variables.
 
 ## Selecting a theme
 

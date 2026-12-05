@@ -1,10 +1,10 @@
 ---
-description: "Chart card upgrades: how older chart configs (source, series_names, series_N data sources) keep working and are converted to sources, and how apexcharts-card options map to lcards-chart."
+description: "Chart card upgrades: how older chart configs (source, series_names, series_N data sources, ApexCharts-era style keys) keep working and are converted, and how apexcharts-card options map to lcards-chart."
 ---
 
 # Upgrading
 
-How older chart configs keep working and get converted, and how to move a chart over from apexcharts-card.
+How older chart configs keep working and get converted (including the move to Apache ECharts in 2026.12.1), and how to move a chart over from apexcharts-card.
 
 ## Older chart configs
 
@@ -57,7 +57,53 @@ sources:
 | `show_legend: true` | `style.legend.show: true` |
 | `yaxis` on a series | removed: it never had an effect. Use [`yaxis_id`](./series#y-axes) |
 | `max_points` | removed: it never had an effect. Use [`group_by`](./series#grouping) |
-| `style.grid.opacity` | not an ApexCharts option and never had an effect; use a semi-transparent `style.colors.grid` |
+| `style.grid.opacity` | removed: it never had an effect; use a semi-transparent `style.colors.grid` |
+
+## Charts before 2026.12.1
+
+**Since 2026.12.1 charts are drawn with Apache ECharts instead of ApexCharts, and a few style keys changed with it.** Your charts keep working: the card converts the old keys when it loads, and the editor writes the new ones when you save.
+
+- Open each chart card in the editor and save it once to keep the conversion; the editor lists what it changed.
+- Raw ApexCharts options in `style.chart_options` mean nothing to ECharts. The card converts the few the docs described and drops the rest; write their ECharts equivalent under [`style.echarts_options`](./styling#raw-echarts-options) if you need them.
+
+```yaml live
+# the same chart as before, in the current keys
+type: custom:lcards-chart
+chart_type: area
+graph_span: 12h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+style:
+  legend:
+    show: true
+    align: left
+  fill:
+    type: gradient
+    gradient:
+      opacity_from: 0.6
+      opacity_to: 0.05
+```
+
+::: details More about the change
+- **What looks different:** fonts, label placement and animation are close to before but not identical. Polar area charts no longer draw rings and spokes behind the slices. Pattern fills draw diagonal stripes.
+- **Zoom:** a mouse drag or a pinch zooms a time chart, Ctrl and the wheel zoom too, and a plain wheel scrolls the dashboard. The toolbar saves a picture but no longer exports CSV.
+- **Linked charts** (`sync_group`) now share the hovered moment and the zoom with every chart in the group, timelines and charts over other windows included.
+- **Older releases** were withdrawn: they bundled an ApexCharts version whose licence does not allow it in LCARdS.
+:::
+
+| Before 2026.12.1 | Since 2026.12.1 |
+|------------------|-----------------|
+| `style.legend.horizontalAlign` | `style.legend.align` |
+| `style.data_labels.offsetY` | `style.data_labels.offset_y` |
+| `style.fill.gradient.shadeIntensity`, `opacityFrom`, `opacityTo` | `style.fill.gradient.shade_intensity`, `opacity_from`, `opacity_to` |
+| `style.chart_options.plotOptions.bar.borderRadius` | `style.bar.border_radius` |
+| `style.chart_options.yaxis.labels.minWidth` | `style.yaxis.labels.width` |
+| `style.chart_options.plotOptions.radialBar.startAngle`, `endAngle` | `style.gauge_start_angle`, `style.gauge_end_angle` |
+| `style.chart_options.plotOptions.radialBar.hollow.size` | `style.gauge_hollow` |
+| `style.chart_options.plotOptions.candlestick.colors.upward`, `downward` | `style.colors.candlestick.up`, `down` |
+| `style.chart_options.fill.image.src` | `style.fill.image` |
+| anything else in `style.chart_options` | removed; see [`style.echarts_options`](./styling#raw-echarts-options) |
 
 ## Coming from apexcharts-card
 

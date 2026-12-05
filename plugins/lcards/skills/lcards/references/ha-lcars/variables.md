@@ -1,6 +1,6 @@
 # HA-LCARS variables
 
-From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `0c4ce18` (2026-09-21), MIT (c) Jesse Wisener. Every `--lcars-*` CSS variable the theme sets. Use them in LCARdS colours as `var(--lcars-...)`; names outside this list only exist in a user's own theme.
+From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `eca3e15` (2026-12-04), MIT (c) Jesse Wisener. Every `--lcars-*` CSS variable the theme sets. Use them in LCARdS colours as `var(--lcars-...)`; names outside this list only exist in a user's own theme.
 
 ## Role variables
 
@@ -390,4 +390,4 @@ Fixed colours, the same in every theme. Use them for a colour that must not foll
 
 Set by individual themes or by the HA-LCARS CSS itself (some from the helper entities, e.g. `--lcars-sound`, `--lcars-vertical-border`). Valid to read, rarely needed.
 
-`--lcars-alert-color`, `--lcars-capped`, `--lcars-card-background`, `--lcars-card-button`, `--lcars-card-button-barrel`, `--lcars-card-button-off`, `--lcars-card-mid-left-color`, `--lcars-entity-class`, `--lcars-global-readout-width`, `--lcars-height`, `--lcars-inner-readout-width`, `--lcars-primary-text`, `--lcars-secondary-text`, `--lcars-sound`, `--lcars-tab-selected-bg`, `--lcars-texture`, `--lcars-type`
+`--lcars-alert-color`, `--lcars-capped`, `--lcars-card-background`, `--lcars-card-button`, `--lcars-card-button-barrel`, `--lcars-card-button-off`, `--lcars-card-mid-left-color`, `--lcars-entity-class`, `--lcars-global-readout-width`, `--lcars-height`, `--lcars-inner-readout-width`, `--lcars-primary-text`, `--lcars-secondary-text`, `--lcars-sound`, `--lcars-tab-selected-bg`, `--lcars-texture`, `--lcars-todo-direction`, `--lcars-type`

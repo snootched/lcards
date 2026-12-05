@@ -9,7 +9,7 @@
 
 import { textBasics, palette, seriesColor, tooltipBox, animationOption, legendOption, legendRoom } from '../style.js';
 import { tooltipHeader, tooltipRow } from '../tooltip.js';
-import { formatValue } from '../../chart-format.js';
+import { formatValue, createLabelFormatter } from '../../chart-format.js';
 import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { timeAxisLevels, SYNC_GROUP_LABEL_WIDTH } from './cartesian.js';
@@ -142,7 +142,9 @@ export function buildHeatmap(ctx) {
         fontFamily: text.fontFamily,
         fontSize: text.fontSize,
         hideOverlap: true,
-        formatter: timeAxisLevels(amPm)
+        formatter: style.formatters?.xaxis_label
+          ? createLabelFormatter(style.formatters.xaxis_label, 'xaxis', hass, ctx.wallClock ? 'UTC' : ctx.timeZone)
+          : timeAxisLevels(amPm)
       },
       axisLine: { show: style.xaxis?.border?.show ?? false, lineStyle: { color: text.gridColor } },
       axisTick: { show: false },

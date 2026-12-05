@@ -66,7 +66,7 @@ One theme ships, in the `builtin_themes` pack (`src/core/packs/builtin-themes.js
 |---|---|---|
 | `lcards-default` | `LCARdS Default` | `lcardsDefaultTokens` (`src/core/packs/themes/tokens/lcardsDefaultTokens.js`); also the pack's `defaultTheme` |
 
-The same pack carries `chartAnimationPresets` (ApexCharts animation profiles), which are not themes. `tm.listThemes()` is the authoritative list at runtime.
+The same pack carries `chartAnimationPresets` (the chart card's animation profiles: duration, easing, stagger, update duration), which are not themes. `tm.listThemes()` is the authoritative list at runtime.
 
 ---
 
@@ -225,7 +225,7 @@ sequenceDiagram
 
 `black_alert` adds `contrastEnhancement` (`threshold`, `darkMultiplier`, `lightMultiplier`). The values used are the helper value where the helper exists, else the built-in default: `loadAlertTransformsFromHelpers()` reads `input_number.lcards_alert_lab_<mode>_*` for red, yellow, blue, gray and black, skips a mode whose `..._hue` helper is missing, and skips each parameter whose value is not a number. Runtime changes go through `setAlertModeTransformParameter()` / `resetAlertModeTransform()`.
 
-**Repainting cards.** Colours that stay `var()` in CSS follow the variable change by themselves. Colours a card resolved to concrete values (SVG attributes, Canvas2D, WebGL, anime.js, ApexCharts) need a repaint. Every `LCARdSCard` subscribes in `_subscribeThemeChanges()` (`themeManager.subscribeToAlertMode()`, re-made on reconnect; the same method listens for `lcards:theme-overrides-changed`) and calls `_onAlertModeChanged(mode)`:
+**Repainting cards.** Colours that stay `var()` in CSS follow the variable change by themselves. Colours a card resolved to concrete values (SVG attributes, Canvas2D, WebGL, anime.js, ECharts) need a repaint. Every `LCARdSCard` subscribes in `_subscribeThemeChanges()` (`themeManager.subscribeToAlertMode()`, re-made on reconnect; the same method listens for `lcards:theme-overrides-changed`) and calls `_onAlertModeChanged(mode)`:
 
 | Card | `_onAlertModeChanged` |
 |---|---|

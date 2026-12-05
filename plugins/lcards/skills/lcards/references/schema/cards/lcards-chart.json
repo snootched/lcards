@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.0: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "title": "LCARdS Chart Card Configuration",
  "description": "Complete configuration schema for lcards-chart custom card (v1.18.0+ nested structure)",
  "type": "object",
@@ -1425,7 +1425,7 @@
     "boxPlot"
    ],
    "default": "line",
-   "description": "ApexCharts chart type"
+   "description": "Chart type"
   },
   "height": {
    "oneOf": [
@@ -1633,6 +1633,29 @@
       },
       "data_labels": {
        "$ref": "#/$defs/lcards_chart_style_colors_series"
+      },
+      "candlestick": {
+       "type": "object",
+       "description": "candlestick: candle colours (default the theme success and error colours with one series, each series' own colour with several)",
+       "properties": {
+        "up": {
+         "type": "string",
+         "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+         "description": "Colour of rising candles",
+         "examples": [
+          "#FF9900"
+         ]
+        },
+        "down": {
+         "type": "string",
+         "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+         "description": "Colour of falling candles",
+         "examples": [
+          "#FF9900"
+         ]
+        }
+       },
+       "additionalProperties": false
       }
      }
     },
@@ -1689,6 +1712,10 @@
        "default": 0.7,
        "description": "Fill opacity (0-1)"
       },
+      "image": {
+       "type": "string",
+       "description": "With type image: the picture that fills areas and bars (a URL), repeated"
+      },
       "gradient": {
        "type": "object",
        "description": "Gradient fill configuration",
@@ -1711,19 +1738,19 @@
          ],
          "description": "Gradient direction"
         },
-        "shadeIntensity": {
+        "shade_intensity": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
          "description": "Intensity of shading"
         },
-        "opacityFrom": {
+        "opacity_from": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
          "description": "Starting opacity"
         },
-        "opacityTo": {
+        "opacity_to": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
@@ -1819,7 +1846,7 @@
        "default": "bottom",
        "description": "Legend position"
       },
-      "horizontalAlign": {
+      "align": {
        "type": "string",
        "enum": [
         "left",
@@ -1827,7 +1854,7 @@
         "right"
        ],
        "default": "center",
-       "description": "Legend horizontal alignment"
+       "description": "Where a legend at the top or bottom sits: left, center or right"
       },
       "font_size": {
        "type": "number",
@@ -1846,7 +1873,7 @@
        "default": false,
        "description": "Show/hide data labels"
       },
-      "offsetY": {
+      "offset_y": {
        "type": "number",
        "minimum": -50,
        "maximum": 50,
@@ -1920,6 +1947,12 @@
          "type": "boolean",
          "default": true,
          "description": "Show/hide y-axis labels"
+        },
+        "width": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 300,
+         "description": "Room for the y-axis labels in px; longer labels are cut. In a sync_group every chart gets this width (default 60) so their plots line up"
         }
        }
       },
@@ -2190,9 +2223,37 @@
      "default": true,
      "description": "rangeBar: show labels on the bars"
     },
-    "chart_options": {
+    "gauge_hollow": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 95,
+     "description": "radialBar: the empty middle of the gauges, in percent of the radius (default 65)"
+    },
+    "bar": {
      "type": "object",
-     "description": "Raw ApexCharts options (highest precedence - overrides all other settings)"
+     "description": "Bars and columns",
+     "properties": {
+      "border_radius": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 50,
+       "description": "Corner radius of bars and columns in px (default 0)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "renderer": {
+     "type": "string",
+     "enum": [
+      "canvas",
+      "svg"
+     ],
+     "default": "canvas",
+     "description": "How the chart is drawn: canvas (default, fast with long histories) or svg (vector drawing, sharp when the page is zoomed)"
+    },
+    "echarts_options": {
+     "type": "object",
+     "description": "Apache ECharts options merged over everything the card sets (highest precedence); see the ECharts option reference"
     }
    }
   },

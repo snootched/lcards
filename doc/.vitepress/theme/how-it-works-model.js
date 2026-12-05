@@ -38,7 +38,7 @@ export const BANDS = [
       { id: 'button', label: 'Button', text: 'LCARS buttons, labels and multi-part controls like D-PADs.', link: '/cards/button/' },
       { id: 'elbow', label: 'Elbow', text: 'The iconic corner frames that give LCARS its shape.  Multiple styles and sizes are available.  Supports hosting other cards within.', link: '/cards/elbow/' },
       { id: 'slider', label: 'Slider', text: 'Multiple types of bars and gauges to show or set values - fully customizable.', link: '/cards/slider-card/' },
-      { id: 'chart', label: 'Chart', text: 'Builtin ApexCharts for charting history, statistics, and live data as lines, areas, bars and more.', link: '/cards/chart/' },
+      { id: 'chart', label: 'Chart', text: 'Charts of history, statistics and live data as lines, areas, bars, gauges, timelines and more.', link: '/cards/chart/' },
       { id: 'grid', label: 'Data grid', text: 'Create custom tables of live data, or use the decorative number cascades mode.', link: '/cards/data-grid/' },
       { id: 'select', label: 'Select menu', text: 'Instead of using dropdowns, turn your select entities into a customizable grid of buttons to pick an option.', link: '/cards/select-menu/' },
       { id: 'msd', label: 'MSD', text: 'A system within itself - build an LCARS MSD with a full ship display, embedded controls/cards, joined by entity-reactive routed lines.', link: '/cards/msd/' },

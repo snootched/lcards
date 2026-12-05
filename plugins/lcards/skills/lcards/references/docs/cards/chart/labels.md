@@ -67,9 +67,9 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.legend.show` | boolean | `false` (`true` for `pie`, `donut`, `polarArea` and `radialBar`) | Show the legend |
-| `style.legend.position` | string | `bottom` (`top` on scatter) | `top`, `bottom`, `left` or `right` |
-| `style.legend.horizontalAlign` | string | `center` | `left`, `center` or `right` |
-| `style.legend.font_size` | number | font size + 2 (`12` on scatter and polar area) | Legend font size, px (8 to 24) |
+| `style.legend.position` | string | `bottom` | `top`, `bottom`, `left` or `right` |
+| `style.legend.align` | string | `center` | Where a legend at the top or bottom sits: `left`, `center` or `right` |
+| `style.legend.font_size` | number | font size + 2 | Legend font size, px (8 to 24) |
 
 The legend's text colours are [`style.colors.legend`](./styling#colours).
 
@@ -104,7 +104,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.data_labels.show` | boolean | `false` | Show value labels |
-| `style.data_labels.offsetY` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
+| `style.data_labels.offset_y` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
 | `style.data_labels.font_size` | number | the base font size | Label font size, px (8 to 24) |
 
 ## style.xaxis and style.yaxis
@@ -134,7 +134,7 @@ style:
 
 ::: details More about axes
 - **Time labels:** the X axis picks its own time format to suit the window. Times show in the time zone and clock (12 or 24 hour) set in your Home Assistant profile, the same zone the [time window](./series#time-window) uses; the tooltip time too. Set your own format with [`style.formatters.xaxis_label`](#formatters).
-- **Rotating labels** works on category axes only; time axes don't rotate.
+- **Crowded labels** are skipped where they would overlap, so a narrow card shows fewer.
 - **Colours** are [`style.colors.axis`](./styling#colours).
 :::
 
@@ -145,6 +145,7 @@ style:
 | `style.xaxis.border.show` | boolean | `false` | Show the X axis line |
 | `style.xaxis.ticks.show` | boolean | `false` | Show the X axis tick marks |
 | `style.yaxis.labels.show` | boolean | `true` | Show the Y axis labels |
+| `style.yaxis.labels.width` | number | as wide as the labels (`60` in a `sync_group`) | Room for the Y axis labels, px (0 to 300); longer labels are cut |
 | `style.yaxis.decimals` | number | up to 2 places | Decimal places for the labels, the tooltip and value labels (0 to 10) |
 | `style.yaxis.border.show` | boolean | `false` | Show the Y axis line |
 | `style.yaxis.ticks.show` | boolean | `false` | Show the Y axis tick marks |
@@ -184,7 +185,10 @@ style:
 
 ## style.display
 
-**`style.display` turns the hover tooltip and the ApexCharts toolbar (zoom, pan, download) on or off.** The toolbar is off, because most dashboards don't need it.
+**`style.display` turns the hover tooltip and the toolbar (zoom, back, reset zoom, save as image) on or off.** The toolbar is off, because most dashboards don't need it: you can zoom a time chart without it.
+
+- **Zoom:** drag across a time chart with a mouse or pen to zoom into that stretch; pinch on a touch screen, or hold Ctrl and use the mouse wheel. A plain wheel or a swipe still scrolls the dashboard.
+- **Reset:** a zoomed chart keeps its zoom while new data arrives. With the toolbar off, a **Reset zoom** button appears in the chart's corner; with it on, use the toolbar's reset button.
 
 ```yaml live
 type: custom:lcards-chart
@@ -199,8 +203,14 @@ style:
       theme: light
 ```
 
+::: details More about zoom
+- **Timelines and heatmaps** show a tooltip for the bar or cell under the pointer, so a drag doesn't zoom them; pinch, Ctrl and the wheel, or a zoom in their [`sync_group`](./series#linked-charts) does.
+- **Charts without a time axis** (pie, gauge, radar, treemap, horizontal bars) don't zoom.
+- **Save as image** saves a PNG of the chart as it is drawn.
+:::
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.display.toolbar` | boolean | `false` | Show the zoom, pan and download toolbar |
+| `style.display.toolbar` | boolean | `false` | Show the toolbar: zoom by selection, back, reset zoom, save as image |
 | `style.display.tooltip.show` | boolean | `true` | Show the tooltip on hover |
-| `style.display.tooltip.theme` | string | `dark` | `dark` or `light` |
+| `style.display.tooltip.theme` | string | `style.theme.mode` (`dark`) | The tooltip box: `dark` (black, your text colour) or `light` (white, black text) |

@@ -29,7 +29,11 @@ export function buildTreemap(ctx) {
   const bandOf = (/** @type {number} */ v) => bands[v < 25 ? 0 : v < 50 ? 1 : v < 75 ? 2 : 3];
   const gap = color(style.colors?.background && style.colors.background !== 'transparent' ? style.colors.background : undefined, '#000000');
   const decimals = style.yaxis?.decimals ?? null;
-  const value = (/** @type {number} */ i) => formatValue(hass, values[i], { decimals: series[i]?.float_precision ?? decimals, unit: series[i]?.unit });
+  /** A tile's value, formatted as its own series wants (tiles carry their series index). */
+  const value = (/** @type {any} */ p) => {
+    const s = series[p.data?.index ?? -1] ?? {};
+    return formatValue(hass, p.data?.raw ?? p.value, { decimals: s.float_precision ?? decimals, unit: s.unit });
+  };
 
   return {
     ...anim.option,
@@ -38,7 +42,7 @@ export function buildTreemap(ctx) {
     tooltip: {
       ...tooltipBox(ctx),
       trigger: 'item',
-      formatter: (/** @type {any} */ p) => tooltipRow(p.marker, p.name, value(series.findIndex((s) => s.name === p.name)))
+      formatter: (/** @type {any} */ p) => tooltipRow(p.marker, p.name, value(p))
     },
     series: [{
       id: 's0',
@@ -55,12 +59,14 @@ export function buildTreemap(ctx) {
         fontSize: Number(style.data_labels?.font_size ?? text.fontSize),
         fontWeight: 'bold',
         overflow: 'truncate',
-        formatter: (/** @type {any} */ p) => `${p.name}\n${value(series.findIndex((s) => s.name === p.name))}`
+        formatter: (/** @type {any} */ p) => `${p.name}\n${value(p)}`
       },
       data: series.map((s, i) => {
         const fill = typeof s.color === 'string' ? color(s.color, s.color) : bandOf(values[i]);
         return {
           name: s.name,
+          index: i,
+          raw: values[i],
           value: Math.max(0, values[i]),
           itemStyle: { color: fill },
           label: { color: ColorUtils.contrastColor(fill) }

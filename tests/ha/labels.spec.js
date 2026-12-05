@@ -100,7 +100,8 @@ test('labels: a data grid row repeats per labelled entity and follows a label ch
 
 test('labels: a chart draws a series per labelled entity and follows a label change', async ({ page }) => {
     const errors = await open(page);
-    const legend = page.locator('lcards-chart').locator('.apexcharts-legend-text');
+    const chart = page.locator('lcards-chart').first();
+    const legend = { allTextContents: () => chart.evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().legend?.[0]?.data ?? []) };
     await expect.poll(() => legend.allTextContents(), { timeout: 15_000 }).toEqual(['LCARdS Test Power', 'LCARdS Test Shields']);
     await setEntityLabel(client, 'input_number.lcards_test_shields', 'lcards_test_engine', false);
     try {
