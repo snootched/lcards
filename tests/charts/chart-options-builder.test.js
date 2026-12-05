@@ -1,6 +1,7 @@
 /**
- * chart-options-builder: series conversion per chart type, window axis,
- * theme defaults. Shared by the card and the docs' live demos.
+ * chart-options-builder: the ECharts option per chart type, window axis,
+ * theme defaults, marks, zoom and raw options. Shared by the card, the studio
+ * and the docs' live demos.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,31 +10,26 @@ import assert from 'node:assert/strict';
 // stubs must exist before the module loads, hence the dynamic import.
 globalThis.document ??= { documentElement: {} };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
-const { buildApexSeries, buildChartOptions, windowAxis, chartStyleDefaults } =
+const { buildChartOptions, windowAxis, chartStyleDefaults, isChartTypeSupported, expandCssVars } =
     await import('../../src/charts/chart-options-builder.js');
+const { MARKS_SERIES_ID } = await import('../../src/charts/echarts/style.js');
 
 const series = [{ name: 'A' }, { name: 'B', type: 'column' }];
 const points = [[{ t: 1, v: 3 }, { t: 2, v: 4 }], [{ t: 1, v: 7 }]];
 
-test('time charts get {x, y} data and per-series type (column -> bar)', () => {
-    const out = buildApexSeries({ series, points, chartType: 'line' });
-    assert.deepEqual(out[0], { name: 'A', data: [{ x: 1, y: 3 }, { x: 2, y: 4 }] });
-    assert.equal(out[1].type, 'bar');
+test('time charts get [t, v] data, stable ids and per-series type (column -> bar)', () => {
+    const opts = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series, points });
+    assert.deepEqual(opts.series[0].data, [[1, 3], [2, 4]]);
+    assert.equal(opts.series[0].id, 's0');
+    assert.equal(opts.series[0].type, 'line');
+    assert.equal(opts.series[1].type, 'bar');
+    assert.equal(opts.series[1].id, 's1');
 });
 
-test('one-value charts get the latest value of each series', () => {
-    assert.deepEqual(buildApexSeries({ series, points, chartType: 'pie' }), [4, 7]);
-    assert.deepEqual(buildApexSeries({ series, points, chartType: 'radialBar' }), [4, 7]);
-    assert.deepEqual(buildApexSeries({ series, points, chartType: 'treemap' }), [{ data: [{ x: 'A', y: 4 }, { x: 'B', y: 7 }] }]);
-    assert.deepEqual(buildApexSeries({ series, points, chartType: 'radar' }), [{ name: 'Current', data: [4, 7] }]);
-});
-
-test('buildChartOptions labels one-value charts and categorises radar', () => {
-    const pie = buildChartOptions({ config: { chart_type: 'pie' }, style: {}, series, points });
-    assert.deepEqual(pie.labels, ['A', 'B']);
-    assert.deepEqual(pie.series, [4, 7]);
-    const radar = buildChartOptions({ config: { chart_type: 'radar' }, style: {}, series, points });
-    assert.deepEqual(radar.xaxis.categories, ['A', 'B']);
+test('area series fill to the axis; a non-number value is a gap', () => {
+    const opts = buildChartOptions({ config: { chart_type: 'area' }, style: {}, series: [{ name: 'A' }], points: [[{ t: 1, v: 3 }, { t: 2, v: 'unavailable' }]] });
+    assert.equal(opts.series[0].areaStyle.origin, 'start');
+    assert.deepEqual(opts.series[0].data, [[1, 3], [2, null]]);
 });
 
 test('windowAxis only applies to datetime time charts', () => {
@@ -44,7 +40,8 @@ test('windowAxis only applies to datetime time charts', () => {
     assert.deepEqual(windowAxis({ chart_type: 'bar' }, span), {});
     assert.deepEqual(windowAxis({ chart_type: 'line', xaxis_type: 'category' }, span), {});
     const opts = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series, points, span });
-    assert.equal(opts.xaxis.min, 10);
+    assert.equal(opts.xAxis.min, 10);
+    assert.equal(opts.xAxis.max, 20);
 });
 
 test('chartStyleDefaults maps components.chart tokens to style', () => {
@@ -55,15 +52,85 @@ test('chartStyleDefaults maps components.chart tokens to style', () => {
     });
 });
 
-test('time charts default to a datetime x-axis without xaxis_type', () => {
+test('time charts default to a time x-axis without xaxis_type; category and numeric on request', () => {
     const opts = buildChartOptions({ config: { chart_type: 'column' }, style: {}, series, points });
-    assert.equal(opts.xaxis.type, 'datetime');
+    assert.equal(opts.xAxis.type, 'time');
     const cat = buildChartOptions({ config: { chart_type: 'line', xaxis_type: 'category' }, style: {}, series, points });
-    assert.equal(cat.xaxis.type, 'category');
+    assert.equal(cat.xAxis.type, 'category');
+    // values line up by category (the union of every series' times)
+    assert.deepEqual(cat.series[0].data, [3, 4]);
+    assert.deepEqual(cat.series[1].data, [7, null]);
+    const num = buildChartOptions({ config: { chart_type: 'scatter', xaxis_type: 'numeric' }, style: {}, series, points });
+    assert.equal(num.xAxis.type, 'value');
 });
 
-test('horizontal bars use a category axis (one time label per bar)', () => {
+test('horizontal bars: a category y axis (one time label per bar), the value axis along x, no window', () => {
     const opts = buildChartOptions({ config: { chart_type: 'bar' }, style: {}, series: [{ name: 'a' }], points: [[{ t: 1, v: 2 }]], span: { start: 0, end: 10 } });
-    assert.equal(opts.xaxis.type, 'category');
-    assert.equal(opts.xaxis.min, undefined);
+    assert.equal(opts.yAxis.type, 'category');
+    assert.equal(opts.yAxis.min, undefined);
+    assert.equal(opts.xAxis[0].type, 'value');
+    assert.equal(opts.series[0].type, 'bar');
+});
+
+test('thresholds and the zero line ride on the marks series, which has no data and no legend entry', () => {
+    const opts = buildChartOptions({
+        config: { chart_type: 'line' },
+        style: { zero_line: true, thresholds: [{ value: 25, label: 'High', color: '#ff0000', dash: true }] },
+        series, points
+    });
+    const marks = opts.series.find(s => s.id === MARKS_SERIES_ID);
+    assert.ok(marks);
+    assert.deepEqual(marks.data, []);
+    assert.deepEqual(marks.markLine.data.map(l => l.yAxis), [0, 25]);
+    assert.equal(marks.markLine.data[1].label.formatter, 'High');
+    assert.deepEqual(marks.markLine.data[1].lineStyle.type, [4, 4]);
+    assert.deepEqual(opts.legend.data, ['A', 'B']);
+    // no thresholds, no marks series
+    const plain = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series, points });
+    assert.equal(plain.series.some(s => s.id === MARKS_SERIES_ID), false);
+});
+
+test('time charts can zoom (inside dataZoom, ctrl+wheel); the toolbox is invisible unless style.display.toolbar', () => {
+    const opts = buildChartOptions({ config: { chart_type: 'line' }, style: {}, series, points });
+    assert.equal(opts.dataZoom[0].type, 'inside');
+    assert.equal(opts.dataZoom[0].zoomOnMouseWheel, 'ctrl');
+    assert.equal(opts.dataZoom[0].moveOnMouseMove, false);
+    assert.equal(opts.toolbox.iconStyle.opacity, 0);
+    const shown = buildChartOptions({ config: { chart_type: 'line' }, style: { display: { toolbar: true } }, series, points });
+    assert.ok(shown.toolbox.feature.myResetZoom);
+    assert.equal(shown.toolbox.feature.restore, undefined, 'restore would put back the first data');
+    assert.ok(shown.toolbox.feature.saveAsImage);
+    // category axes don't zoom
+    const cat = buildChartOptions({ config: { chart_type: 'bar' }, style: {}, series, points });
+    assert.equal(cat.dataZoom, undefined);
+});
+
+test('style.echarts_options is merged last, with its colours made concrete', () => {
+    const opts = buildChartOptions({
+        config: { chart_type: 'line' },
+        style: { echarts_options: { yAxis: [{ min: 0, max: 100 }], backgroundColor: 'var(--nope, #123456)' } },
+        series, points
+    });
+    assert.equal(opts.yAxis[0].min, 0);
+    assert.equal(opts.yAxis[0].max, 100);
+    assert.equal(opts.backgroundColor, '#123456');
+});
+
+test('sync_group: a fixed label column so every member plots from the same x', () => {
+    const opts = buildChartOptions({ config: { chart_type: 'line', sync_group: 'g' }, style: {}, series, points });
+    assert.equal(opts.grid.left, 68);
+    assert.equal(opts.grid.outerBoundsMode, 'none');
+    const wide = buildChartOptions({ config: { chart_type: 'line', sync_group: 'g' }, style: { yaxis: { labels: { width: 90 } } }, series, points });
+    assert.equal(wide.grid.left, 98);
+});
+
+test('chart types this build draws', () => {
+    for (const type of ['line', 'area', 'column', 'bar', 'scatter']) assert.ok(isChartTypeSupported(type), type);
+});
+
+test('expandCssVars: canvas fonts get the variables expanded (fallbacks without a DOM)', () => {
+    assert.equal(expandCssVars("var(--lcars-font, var(--x, 'Antonio')), sans-serif", null), "'Antonio', sans-serif");
+    assert.equal(expandCssVars('Roboto', null), 'Roboto');
+    const opts = buildChartOptions({ config: { chart_type: 'line' }, style: { typography: { font_family: "var(--f, 'Antonio')" } }, series, points });
+    assert.equal(opts.textStyle.fontFamily, "'Antonio'");
 });

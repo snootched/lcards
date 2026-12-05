@@ -72,14 +72,13 @@ export function timelineColor(series, state, stateObj, ctx) {
 }
 
 /**
- * ApexCharts rangeBar series: one per source, its bars on one row named after
- * the source. Each data point carries the state and its text for the label and
- * tooltip.
+ * rangeBar rows: one per source, its runs (bars) named after the source. Each
+ * run carries the state and its text for the label and tooltip.
  * @param {Object} args
  * @param {Array<Object>} args.series - Normalised series, `name` resolved
  * @param {Array<Array<{t: number, v: any}>|undefined>} args.points - Points per series (text states)
  * @param {TimelineContext} args.ctx
- * @returns {Array<{name: string, data: Array<{x: string, y: [number, number], fillColor: string, strokeColor: string, state: string, label: string}>}>}
+ * @returns {Array<{name: string, runs: Array<{start: number, end: number, color: string, state: string, label: string}>}>}
  */
 export function buildTimelineSeries({ series, points, ctx }) {
   return series.map((s, index) => {
@@ -87,18 +86,13 @@ export function buildTimelineSeries({ series, points, ctx }) {
     const runs = visibleRuns(points[index] ?? [], s, stateObj);
     return {
       name: s.name,
-      data: runs.map((run) => {
-        const color = timelineColor(s, run.state, stateObj, ctx);
-        return {
-          x: s.name,
-          y: /** @type {[number, number]} */ ([run.start, run.end]),
-          // the outline in the bar's own colour, not the series colour
-          fillColor: color,
-          strokeColor: color,
-          state: run.state,
-          label: ctx.formatState(stateObj, run.state) || run.state
-        };
-      })
+      runs: runs.map((run) => ({
+        start: run.start,
+        end: run.end,
+        color: timelineColor(s, run.state, stateObj, ctx),
+        state: run.state,
+        label: ctx.formatState(stateObj, run.state) || run.state
+      }))
     };
   });
 }
@@ -127,42 +121,28 @@ export function formatRunDuration(ms) {
 export const STATE_BAND_OPACITY = 0.2;
 
 /**
- * State bands: each band's runs (active ones by default) as x-axis range
- * annotations behind every series, coloured as timeline bars are, optionally
- * labelled with the state at the top (dark text on the band colour, like
- * threshold labels). Fully transparent states draw nothing.
+ * State bands: each band's runs (active ones by default) as x ranges behind
+ * every series, coloured as timeline bars are, optionally labelled with the
+ * state. Fully transparent states draw nothing. Engine-neutral: the chart
+ * family turns runs into shaded areas.
  * @param {Object} args
  * @param {Array<Object>} args.bands - From normalizeStateBands()
  * @param {Array<Array<{t: number, v: any}>|undefined>} args.points - Text points per band (wall clock already applied)
  * @param {TimelineContext} args.ctx
- * @param {{fontFamily?: string, fontSize?: string}} [args.font]
- * @returns {Array<Object>} ApexCharts xaxis annotations
+ * @returns {Array<{start: number, end: number, color: string, opacity: number, label?: string}>}
  */
-export function buildBandAnnotations({ bands, points, ctx, font = {} }) {
-  // SVG text fills can't read var(): the theme's dark text colour made concrete
-  const dark = ctx.resolve('var(--lcars-text-dark, #000000)');
-  const labelText = dark && !dark.includes('var(') ? dark : '#000000';
+export function buildBandRuns({ bands, points, ctx }) {
   return bands.flatMap((band, index) => {
     const stateObj = entityStateObj(band.entity, ctx);
     return visibleRuns(points[index] ?? [], band, stateObj).flatMap((run) => {
       const color = timelineColor(band, run.state, stateObj, ctx);
       if (!color || color === 'transparent') return [];
       return [{
-        x: run.start,
-        x2: run.end,
-        fillColor: color,
+        start: run.start,
+        end: run.end,
+        color,
         opacity: band.opacity ?? STATE_BAND_OPACITY,
-        borderColor: 'transparent',
-        strokeDashArray: 0,
-        label: band.label ? {
-          text: ctx.formatState(stateObj, run.state) || run.state,
-          borderColor: 'transparent',
-          orientation: 'horizontal',
-          position: 'top',
-          textAnchor: 'start',
-          offsetY: -4,
-          style: { background: color, color: labelText, ...font }
-        } : { text: '' }
+        ...(band.label && { label: ctx.formatState(stateObj, run.state) || run.state })
       }];
     });
   });

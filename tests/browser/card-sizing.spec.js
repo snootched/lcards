@@ -56,7 +56,7 @@ test('a chart keeps its configured height after it first measures its cell', asy
 
 test('a chart reconfigured on a slow machine does not resize the new chart while it is still rendering', async ({ page }) => {
     // CI runners are slow enough that the old chart's resize timer fired on the new chart
-    // mid-render, and ApexCharts threw "reading 'radar'". 8x CPU throttling reproduces it.
+    // mid-render (ApexCharts threw "reading 'radar'"). 8x CPU throttling reproduces it.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
     await mountCase(page, 'chart-line', { width: '400', height: '300' });
@@ -65,17 +65,18 @@ test('a chart reconfigured on a slow machine does not resize the new chart while
     await expectNoErrors(page);
 });
 
-test('a line chart keeps working after it is resized (no plotOptions wiped)', async ({ page }) => {
-    // The resize update sent plotOptions: undefined for a line chart, which wiped
-    // ApexCharts' own plotOptions; every later update threw "reading 'radar'"
-    // (entering edit mode on a layout view resized it; tests/ha/issues.spec.js).
+test('a line chart keeps working after it is resized', async ({ page }) => {
+    // With ApexCharts, the resize update wiped the chart's plotOptions and every
+    // later update threw "reading 'radar'" (entering edit mode on a layout view
+    // resized it; tests/ha/issues.spec.js). A resize, then live data, still draws.
     const card = await mountCase(page, 'chart-line', { width: '400', height: '300' });
     await page.waitForFunction(() => document.querySelector('lcards-chart')?._chartReady === true, null, { timeout: 15_000 });
     await page.evaluate(() => { document.getElementById('mount').style.width = '520px'; });
     await page.waitForTimeout(600);
     await page.evaluate(() => window.__setState('sensor.demo_temperature', '23.5'));
     await page.waitForTimeout(600);
-    expect(await card.evaluate((el) => !!el._chart?.w?.config?.plotOptions)).toBe(true);
+    await expect.poll(() => card.evaluate((el) => el._chart?.chart.getOption().series[0].data.at(-1)[1])).toBe(23.5);
+    expect(await card.evaluate((el) => Math.round(el.shadowRoot.querySelector('.chart-container canvas').getBoundingClientRect().width))).toBe(520);
     await expectNoErrors(page);
 });
 

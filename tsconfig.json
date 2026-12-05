@@ -27,7 +27,7 @@
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
 
-        // Allow default imports from CommonJS modules (animejs, apexcharts, etc.)
+        // Allow default imports from CommonJS modules (animejs, etc.)
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
 

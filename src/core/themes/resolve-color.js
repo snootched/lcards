@@ -10,7 +10,7 @@
  *     color-mix(var(...))), so alert-mode palette changes apply without a
  *     re-render.
  *   - concrete: for Canvas2D, SVG attributes set from JS, anime.js and
- *     ApexCharts. Returns `#rrggbb` or `rgba(r, g, b, a)`, read at call time
+ *     ECharts. Returns `#rrggbb` or `rgba(r, g, b, a)`, read at call time
  *     from `element` (so section-scoped theme variables apply).
  *
  * Card state maps (`{ active: ..., inactive: ... }`) and match-light belong to

@@ -31,7 +31,7 @@ sections:
           - { id: percent, min: 0, max: 100 }
         style:
           colors: { series: [ "var(--lcars-blue)" ] }
-          fill: { type: gradient, gradient: { opacityFrom: 0.6, opacityTo: 0.05 } }
+          fill: { type: gradient, gradient: { opacity_from: 0.6, opacity_to: 0.05 } }
           yaxis: { decimals: 0 }
           thresholds:
             - { value: 75, label: Nominal, color: var(--lcars-green) }
@@ -56,7 +56,7 @@ sections:
             group_by: { func: max, duration: 30min }
         style:
           colors: { series: [ "var(--lcars-orange)", "var(--lcards-moonlight)" ] }
-          fill: { type: gradient, gradient: { opacityFrom: 0.6, opacityTo: 0.05 } }
+          fill: { type: gradient, gradient: { opacity_from: 0.6, opacity_to: 0.05 } }
           thresholds:
             - { value: 18, label: Cool, color: var(--lcars-blue), dash: true }
             - { value: 19.5, label: Warm, color: var(--lcars-red) }
@@ -79,7 +79,7 @@ sections:
           colors: { series: [ "var(--lcars-yellow)" ] }
           data_labels: { show: true, font_size: 10 }
           yaxis: { decimals: 0 }
-          chart_options: { plotOptions: { bar: { borderRadius: 4 } } }
+          bar: { border_radius: 4 }
         grid_options: { columns: 24, rows: 5 }
       - type: custom:lcards-chart
         chart_type: rangeArea

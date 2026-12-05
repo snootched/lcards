@@ -500,7 +500,7 @@ export class ThemeTokenResolver {
       // CSS variables stay live by default: ColorUtils then emits color-mix(),
       // which the browser re-evaluates when the variable changes (alert modes
       // rewrite the palette variables without re-rendering cards). Callers that
-      // need a concrete colour (Canvas2D, anime.js, ApexCharts) pass
+      // need a concrete colour (Canvas2D, anime.js, ECharts) pass
       // context.materialize (see resolveColor()). saturate/desaturate have no
       // color-mix() equivalent, so they always read the current value.
       const materialize = !!context?.materialize || functionName === 'saturate' || functionName === 'desaturate';

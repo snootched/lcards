@@ -22,6 +22,7 @@ import { runProcessorPreview } from '../../../core/data-sources/processor-previe
 import { processorPreviewChartOptions, PREVIEW_COLORS } from '../../../core/data-sources/processor-preview-chart.js';
 import { fetchDataSourceHistory, historySettings, HISTORY_DEFAULT_HOURS } from '../../../core/data-sources/history-fetch.js';
 import '../shared/lcards-message.js';
+import { ChartHost } from '../../../charts/echarts/chart-host.js';
 
 /** History fetched recently: key -> { at, promise }. Shared by every preview on the page. */
 const HISTORY_CACHE = new Map();
@@ -112,6 +113,9 @@ export class LCARdSProcessorPreview extends LitElement {
           var(--secondary-background-color) 50%,
           color-mix(in srgb, var(--primary-background-color) 25%, transparent)
         );
+      }
+      .chart {
+        height: 240px;
       }
       .overlay {
         position: absolute;
@@ -210,7 +214,9 @@ export class LCARdSProcessorPreview extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     clearTimeout(this._timer ?? undefined);
-    this._chart?.destroy();
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
+    this._chart?.dispose();
     this._chart = null;
   }
 
@@ -284,15 +290,20 @@ export class LCARdSProcessorPreview extends LitElement {
   async _draw(series) {
     const el = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart'));
     if (!el) return;
-    const options = processorPreviewChartOptions(series, { ...this._themeColors(), selected: this.selectedKey || null, height: 240 });
+    const options = processorPreviewChartOptions(series, { ...this._themeColors(), selected: this.selectedKey || null });
     try {
-      const ApexCharts = (await import('apexcharts')).default;
-      // Closed (dialog shut, tab changed) while ApexCharts loaded: nothing to draw.
-      if (!this.isConnected || !el.isConnected) return;
-      // Series and axes change shape between edits: rebuild rather than update.
-      this._chart?.destroy();
-      this._chart = new ApexCharts(el, options);
-      await this._chart.render();
+      if (!this._chart || this._chart.el !== el || this._chart.disposed) {
+        this._chart?.dispose();
+        // Closed (dialog shut, tab changed) while ECharts loaded: nothing to draw.
+        const chart = await ChartHost.create(el, { hass: this.hass, isCurrent: () => this.isConnected && el.isConnected });
+        if (!chart) return;
+        this._chart = chart;
+        this._resizeObserver?.disconnect();
+        this._resizeObserver = new ResizeObserver(() => chart.resize());
+        this._resizeObserver.observe(el);
+      }
+      // Series and axes change shape between edits: replace, not merge.
+      this._chart.setOption(options, { replace: true });
     } catch (error) {
       if (this.isConnected) lcardsLog.error('[ProcessorPreview] Chart failed:', error);
     }

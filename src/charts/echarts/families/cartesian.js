@@ -1,0 +1,405 @@
+/**
+ * Cartesian charts: line, area, column, bar (horizontal), scatter, and series
+ * that mix them (a source's `type`). One x axis (time, category or numeric),
+ * one or more y axes (config.yaxis). Pure: returns an ECharts option.
+ *
+ * @module charts/echarts/families/cartesian
+ */
+
+import {
+  textBasics, palette, seriesColor, legendOption, legendRoom, tooltipBox, animationOption,
+  markerSymbol, fillStyle, lineType, asArray
+} from '../style.js';
+import { tooltipHeader, tooltipRow } from '../tooltip.js';
+import { ColorUtils } from '../../../core/themes/ColorUtils.js';
+import { formatDate, formatValue, timeLabelFormat, createLabelFormatter, createTooltipTemplate } from '../../chart-format.js';
+import { tooltipTimeFormatter, useAmPm } from '../../chart-time-labels.js';
+
+/** px reserved for y-axis labels on charts in a sync_group, so their plots line up. */
+export const SYNC_GROUP_LABEL_WIDTH = 60;
+
+/**
+ * ECharts time-axis label templates per tick level ({MMM} etc. come from the
+ * chart's locale, built from Home Assistant's language).
+ * @param {boolean} amPm
+ */
+export function timeAxisLevels(amPm) {
+  const time = amPm ? '{h}:{mm} {A}' : '{HH}:{mm}';
+  return {
+    year: '{yyyy}',
+    month: '{MMM}',
+    day: '{d} {MMM}',
+    hour: time,
+    minute: time,
+    second: amPm ? '{h}:{mm}:{ss} {A}' : '{HH}:{mm}:{ss}',
+    millisecond: amPm ? '{h}:{mm}:{ss} {A}' : '{HH}:{mm}:{ss}'
+  };
+}
+
+/**
+ * The drawing a series uses: its own `type`, else the chart's. Range, candle and
+ * box charts draw every series their way (their values are arrays).
+ * @param {string} chartType
+ * @param {string|undefined} seriesType
+ */
+function drawType(chartType, seriesType) {
+  if (chartType === 'rangeArea') return 'range';
+  if (chartType === 'candlestick') return 'candle';
+  if (chartType === 'boxPlot') return 'box';
+  const type = seriesType ?? chartType;
+  if (type === 'column' || type === 'bar') return 'bar';
+  if (type === 'area') return 'area';
+  if (type === 'scatter') return 'scatter';
+  return 'line';
+}
+
+/**
+ * style.stroke.curve / a series' curve, in ECharts line options.
+ * @param {string} curve
+ */
+function curveOptions(curve) {
+  switch (curve) {
+    case 'straight': return { smooth: false };
+    case 'stepline': return { smooth: false, step: 'end' };
+    case 'monotoneCubic': return { smooth: true, smoothMonotone: 'x' };
+    default: return { smooth: true };
+  }
+}
+
+/**
+ * @param {import('../style.js').BuildContext} ctx
+ * @returns {Record<string, any>}
+ */
+export function buildCartesian(ctx) {
+  const { chartType, config, style, series, points, axis, hass, color } = ctx;
+  const text = textBasics(ctx);
+  const colors = palette(ctx, series.length);
+  const anim = animationOption(ctx);
+  const horizontal = chartType === 'bar';
+  const xaxisType = config.xaxis_type ?? (horizontal ? 'category' : 'datetime');
+  const valueTimeZone = ctx.wallClock ? 'UTC' : ctx.timeZone;
+
+  // ---- x values ----------------------------------------------------------
+  // A category axis lists every time any series has, formatted; values line up by index.
+  const categories = xaxisType === 'category'
+    ? [...new Set(points.flatMap((list) => (list ?? []).map((p) => p.t)))].sort((a, b) => a - b)
+    : null;
+  const categoryIndex = categories ? new Map(categories.map((t, i) => [t, i])) : null;
+  const xLabelFormat = style.formatters?.xaxis_label
+    ? createLabelFormatter(style.formatters.xaxis_label, 'xaxis', hass, valueTimeZone)
+    : null;
+  const categoryLabels = categories?.map((t) => (typeof t === 'number' && t > 1e11
+    ? formatDate(t, timeLabelFormat(ctx.span), hass, valueTimeZone)
+    : String(t)));
+
+  /** @param {number} index */
+  const seriesData = (index) => {
+    const list = points[index] ?? [];
+    if (categories && categoryIndex) {
+      const values = new Array(categories.length).fill(null);
+      for (const p of list) values[/** @type {number} */ (categoryIndex.get(p.t))] = typeof p.v === 'number' ? p.v : null;
+      return values;
+    }
+    const kind = drawType(chartType, series[index]?.type);
+    if (kind === 'candle') {
+      // ohlc -> [first, max, min, last]; ECharts wants [open, close, lowest, highest]
+      return list.filter((p) => Array.isArray(p.v) && p.v.length === 4).map((p) => [p.t, p.v[0], p.v[3], p.v[2], p.v[1]]);
+    }
+    if (kind === 'box') {
+      // box -> [min, q1, median, q3, max], as ECharts wants it
+      return list.filter((p) => Array.isArray(p.v) && p.v.length === 5).map((p) => [p.t, ...p.v]);
+    }
+    return list.map((p) => [p.t, typeof p.v === 'number' ? p.v : null]);
+  };
+  /** rangeArea: [t, min] and [t, max - min] (stacked on the min). @param {number} index */
+  const rangeData = (index) => {
+    const list = points[index] ?? [];
+    const pairs = list.map((p) => (Array.isArray(p.v) && p.v.length === 2 && p.v.every((n) => typeof n === 'number') ? p.v : null));
+    return {
+      low: list.map((p, i) => [p.t, pairs[i] ? pairs[i][0] : null]),
+      span: list.map((p, i) => [p.t, pairs[i] ? pairs[i][1] - pairs[i][0] : null])
+    };
+  };
+
+  // ---- y axes ------------------------------------------------------------
+  const decimals = style.yaxis?.decimals ?? null;
+  const yLabelTemplate = style.formatters?.yaxis_label ? createLabelFormatter(style.formatters.yaxis_label, 'yaxis', hass) : null;
+  const axisConfigs = Array.isArray(config.yaxis) && config.yaxis.length ? config.yaxis : [{}];
+  const firstAxisId = axisConfigs[0].id;
+  const axisIndexOf = (/** @type {any} */ s) => {
+    if (axisConfigs.length < 2) return 0;
+    const index = axisConfigs.findIndex((a) => a.id === (s.yaxis_id ?? firstAxisId));
+    return index < 0 ? 0 : index;
+  };
+  const gridColor = text.gridColor;
+  const gridShow = style.grid?.show ?? true;
+  const gridLine = {
+    show: gridShow,
+    lineStyle: { color: gridColor, type: lineType(style.grid?.stroke_dash_array ?? 4), opacity: style.grid?.opacity ?? 1, width: 1 }
+  };
+  const axisBorder = color(style.colors?.axis?.border, gridColor);
+  const axisTicks = color(style.colors?.axis?.ticks, gridColor);
+  const xColor = color(style.colors?.axis?.x, text.axisColor);
+  const yColor = color(style.colors?.axis?.y, text.axisColor);
+  const labelFont = { fontFamily: text.fontFamily, fontSize: text.fontSize };
+  const zeroBased = series.some((s) => drawType(chartType, s.type) === 'bar');
+  const arrayValues = ['range', 'candle', 'box'].includes(drawType(chartType, undefined));
+  const rowColors = asArray(style.grid?.row_colors)?.map((c) => color(c, c));
+  const columnColors = asArray(style.grid?.column_colors)?.map((c) => color(c, c));
+  const synced = !!config.sync_group;
+  const sideCount = { left: 0, right: 0 };
+
+  const valueAxes = axisConfigs.map((axisConfig, index) => {
+    const members = series.filter((s) => axisIndexOf(s) === index);
+    const unit = axisConfigs.length > 1 && members.length && members.every((m) => m.unit === members[0].unit) ? members[0].unit : undefined;
+    const axisDecimals = axisConfig.decimals ?? decimals;
+    const side = axisConfig.opposite ? 'right' : 'left';
+    const offset = sideCount[side]++ * (SYNC_GROUP_LABEL_WIDTH + 4);
+    return {
+      type: 'value',
+      show: axisConfig.show ?? true,
+      position: horizontal ? undefined : side,
+      offset: horizontal ? 0 : offset,
+      scale: !zeroBased,
+      ...(axisConfig.min !== undefined && { min: axisConfig.min }),
+      ...(axisConfig.max !== undefined && { max: axisConfig.max }),
+      axisLabel: {
+        show: style.yaxis?.labels?.show ?? true,
+        color: horizontal ? xColor : yColor,
+        ...labelFont,
+        hideOverlap: true,
+        ...(style.yaxis?.labels?.width !== undefined && { width: style.yaxis.labels.width, overflow: 'truncate' }),
+        formatter: yLabelTemplate ?? ((/** @type {number} */ value) => formatValue(hass, value, { decimals: axisDecimals, unit }))
+      },
+      axisLine: { show: horizontal ? (style.xaxis?.border?.show ?? false) : (style.yaxis?.border?.show ?? false), lineStyle: { color: axisBorder } },
+      axisTick: { show: horizontal ? (style.xaxis?.ticks?.show ?? false) : (style.yaxis?.ticks?.show ?? false), lineStyle: { color: axisTicks } },
+      splitLine: index === 0 ? gridLine : { show: false },
+      ...(index === 0 && rowColors?.length && !horizontal && { splitArea: { show: true, areaStyle: { color: rowColors, opacity: 0.5 } } })
+    };
+  });
+
+  // ---- x axis ------------------------------------------------------------
+  const amPm = useAmPm(hass);
+  const xAxis = {
+    type: categories ? 'category' : (xaxisType === 'numeric' ? 'value' : 'time'),
+    ...(categories && { data: categoryLabels, boundaryGap: zeroBased }),
+    ...(!categories && axis.min !== undefined && { min: axis.min }),
+    ...(!categories && axis.max !== undefined && { max: axis.max }),
+    ...(xaxisType === 'numeric' && { scale: true }),
+    axisLabel: {
+      show: style.xaxis?.labels?.show ?? true,
+      rotate: Number(style.xaxis?.labels?.rotate ?? 0),
+      color: horizontal ? yColor : xColor,
+      ...labelFont,
+      hideOverlap: true,
+      ...(xLabelFormat && !categories
+        ? { formatter: xLabelFormat }
+        : (!categories && xaxisType !== 'numeric' ? { formatter: timeAxisLevels(amPm) } : {}))
+    },
+    axisLine: { show: horizontal ? (style.yaxis?.border?.show ?? false) : (style.xaxis?.border?.show ?? false), lineStyle: { color: axisBorder } },
+    axisTick: { show: horizontal ? (style.yaxis?.ticks?.show ?? false) : (style.xaxis?.ticks?.show ?? false), lineStyle: { color: axisTicks } },
+    splitLine: { show: false },
+    ...(columnColors?.length && !horizontal && { splitArea: { show: true, areaStyle: { color: columnColors, opacity: 0.5 } } })
+  };
+  if (xLabelFormat && categories) {
+    xAxis.data = categories.map((t) => xLabelFormat(t));
+  }
+
+  // ---- series ------------------------------------------------------------
+  const strokeColors = asArray(style.colors?.stroke)?.map((c) => color(c, c));
+  const fillColors = asArray(style.colors?.fill)?.map((c) => color(c, c));
+  const markerFill = asArray(style.colors?.marker?.fill)?.map((c) => color(c, c));
+  const markerStroke = asArray(style.colors?.marker?.stroke)?.map((c) => color(c, c)) ?? [text.foreground];
+  const labelColors = asArray(style.colors?.data_labels)?.map((c) => color(c, c)) ?? [text.foreground];
+  const showLabels = style.data_labels?.show ?? false;
+  const labelOffset = Number(style.data_labels?.offset_y ?? 0);
+  const fillOpacity = Number(style.fill?.opacity ?? (chartType === 'rangeArea' ? 0.35 : 0.7));
+  const markerSize = Number(style.markers?.size ?? 0);
+  const upColor = color(style.candlestick?.up_color, color('theme:colors.status.success', 'var(--lcars-green, #99CC99)'));
+  const downColor = color(style.candlestick?.down_color, color('theme:colors.status.error', 'var(--lcars-red, #CC6666)'));
+  const ownCandleColors = style.candlestick?.up_color !== undefined || style.candlestick?.down_color !== undefined;
+
+  const echartsSeries = series.flatMap((s, i) => {
+    const kind = drawType(chartType, s.type);
+    const c = seriesColor(ctx, colors, i);
+    const stroke = strokeColors?.[i % strokeColors.length] ?? c;
+    const fillBase = fillColors?.[i % fillColors.length] ?? c;
+    const opacity = Number(s.opacity ?? fillOpacity);
+    const seriesDecimals = s.float_precision ?? axisConfigs[axisIndexOf(s)]?.decimals ?? decimals;
+    const label = {
+      show: showLabels,
+      position: kind === 'bar' ? (horizontal ? 'right' : 'top') : 'top',
+      offset: [0, -labelOffset],
+      color: labelColors[i % labelColors.length],
+      fontFamily: text.fontFamily,
+      fontSize: Number(style.data_labels?.font_size ?? text.fontSize),
+      formatter: (/** @type {any} */ p) => formatValue(hass, Array.isArray(p.value) ? p.value[1] : p.value, { decimals: seriesDecimals })
+    };
+    const size = kind === 'scatter' ? (markerSize || 6) : markerSize;
+    const markers = {
+      symbol: markerSymbol(style.markers?.shape),
+      symbolSize: size * 2,
+      itemStyle: {
+        color: markerFill?.[i % markerFill.length] ?? c,
+        borderColor: markerStroke[i % markerStroke.length],
+        borderWidth: Number(style.markers?.stroke?.width ?? (kind === 'scatter' ? 0 : 2))
+      }
+    };
+    const base = {
+      id: `s${i}`,
+      name: s.name,
+      yAxisIndex: horizontal ? undefined : axisIndexOf(s),
+      xAxisIndex: horizontal ? axisIndexOf(s) : undefined,
+      data: seriesData(i),
+      color: c,
+      label,
+      animationDelay: anim.seriesDelay(i),
+      emphasis: { focus: 'none' }
+    };
+    if (kind === 'bar') {
+      const fill = fillStyle(ctx, fillBase, opacity);
+      return {
+        ...base,
+        type: 'bar',
+        barMaxWidth: 48,
+        itemStyle: {
+          color: fill.color,
+          opacity: fill.opacity,
+          ...(fill.decal && { decal: fill.decal }),
+          borderRadius: Number(style.bar?.border_radius ?? 0),
+          ...(strokeColors && { borderColor: stroke, borderWidth: Number(s.stroke_width ?? style.stroke?.width ?? 2) })
+        }
+      };
+    }
+    if (kind === 'scatter') {
+      return { ...base, type: 'scatter', ...markers };
+    }
+    if (kind === 'candle') {
+      // one series: rising and falling in the status colours; several: each in
+      // its own colour (full up, darker down), so they match the legend
+      const up = series.length > 1 && !ownCandleColors ? c : upColor;
+      const down = series.length > 1 && !ownCandleColors ? ColorUtils.darken(c, 0.5) : downColor;
+      return {
+        ...base,
+        type: 'candlestick',
+        encode: { x: 0, y: [1, 2, 3, 4] },
+        barMaxWidth: 24,
+        itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down }
+      };
+    }
+    if (kind === 'box') {
+      const boxFill = color(style.color, color('var(--lcars-blue, #9999FF)'));
+      const boxStroke = strokeColors?.[i % strokeColors.length] ?? color('theme:colors.chart.axis', text.axisColor);
+      return {
+        ...base,
+        type: 'boxplot',
+        encode: { x: 0, y: [1, 2, 3, 4, 5] },
+        boxWidth: [4, 40],
+        itemStyle: { color: ColorUtils.alpha(boxFill, opacity), borderColor: boxStroke, borderWidth: Number(s.stroke_width ?? style.stroke?.width ?? 2) }
+      };
+    }
+    if (kind === 'range') {
+      const { low, span } = rangeData(i);
+      const width = Number(s.stroke_width ?? style.stroke?.width ?? 1);
+      const curve = s.curve ?? style.stroke?.curve ?? 'straight';
+      const edge = { color: stroke, width, type: lineType(s.stroke_dash ?? style.stroke?.dash_array) };
+      const fill = fillStyle(ctx, fillBase, opacity);
+      const stack = `lcards-range-${i}`;
+      return [
+        // the lower edge (the stack's base): a line, no fill, no tooltip row
+        { ...base, id: `s${i}-low`, name: s.name, data: low, type: 'line', ...curveOptions(curve), stack, stackStrategy: 'all', showSymbol: false, lineStyle: edge, label: { show: false }, tooltip: { show: false } },
+        // the band up to the upper edge
+        { ...base, data: span, type: 'line', ...curveOptions(curve), stack, stackStrategy: 'all', showSymbol: markerSize > 0, ...markers, lineStyle: edge, areaStyle: { color: fill.color, opacity: fill.opacity } }
+      ];
+    }
+    const width = Number(s.stroke_width ?? style.stroke?.width ?? 2);
+    const curve = s.curve ?? style.stroke?.curve ?? 'smooth';
+    /** @type {Record<string, any>} */
+    const line = {
+      ...base,
+      type: 'line',
+      ...curveOptions(curve),
+      connectNulls: false,
+      showSymbol: markerSize > 0,
+      ...markers,
+      ...(curve !== 'stepline' && { sampling: 'lttb' }),
+      lineStyle: { color: stroke, width, type: lineType(s.stroke_dash ?? style.stroke?.dash_array) }
+    };
+    if (kind === 'area') {
+      const fill = fillStyle(ctx, fillBase, opacity);
+      line.areaStyle = { color: fill.color, opacity: fill.opacity, origin: 'start', ...(fill.decal && { decal: fill.decal }) };
+    }
+    return line;
+  });
+
+  // ---- tooltip -----------------------------------------------------------
+  const template = style.formatters?.tooltip ? createTooltipTemplate(style.formatters.tooltip, hass, valueTimeZone) : null;
+  const headerTime = ctx.wallClock
+    ? tooltipTimeFormatter(hass, ctx.span)
+    : (/** @type {number} */ v) => new Date(v).toLocaleString(hass?.locale?.language || undefined);
+  const tooltip = {
+    ...tooltipBox(ctx),
+    trigger: 'axis',
+    axisPointer: horizontal
+      ? { type: 'shadow' }
+      : { type: 'line', lineStyle: { color: text.axisColor, type: [4, 4], width: 1 }, label: { show: false } },
+    formatter: (/** @type {any} */ params) => {
+      const list = (Array.isArray(params) ? params : [params]).filter((p) => p.seriesId !== undefined && /^s\d+$/.test(p.seriesId));
+      if (!list.length) return '';
+      const first = list[0];
+      const xValue = categories ? categories[first.dataIndex] : (Array.isArray(first.value) ? first.value[0] : first.axisValue);
+      const kind = drawType(chartType, undefined);
+      const rows = list.map((p) => {
+        const index = Number(p.seriesId.slice(1));
+        const s = series[index] ?? {};
+        const raw = points[index]?.[p.dataIndex]?.v;
+        const y = arrayValues ? raw : (Array.isArray(p.value) ? p.value[1] : p.value);
+        if (template) return `<div>${template({ x: xValue, y: Array.isArray(y) ? y.join(' / ') : y, seriesName: s.name ?? '' })}</div>`;
+        const seriesDecimals = s.float_precision ?? axisConfigs[axisIndexOf(s)]?.decimals ?? decimals;
+        const value = (/** @type {any} */ v) => formatValue(hass, v, { decimals: seriesDecimals, unit: s.unit });
+        if (kind === 'range' && Array.isArray(y)) return tooltipRow(p.marker, s.name, `${value(y[0])} – ${value(y[1])}`);
+        if (kind === 'candle' && Array.isArray(p.value)) {
+          const [, open, close, low, high] = p.value;
+          return tooltipRow(p.marker, s.name, '') + tooltipRow('', 'Open', value(open)) + tooltipRow('', 'High', value(high)) + tooltipRow('', 'Low', value(low)) + tooltipRow('', 'Close', value(close));
+        }
+        if (kind === 'box' && Array.isArray(p.value)) {
+          const [, min, q1, median, q3, max] = p.value;
+          return tooltipRow(p.marker, s.name, '') + tooltipRow('', 'Max', value(max)) + tooltipRow('', 'Q3', value(q3)) + tooltipRow('', 'Median', value(median)) + tooltipRow('', 'Q1', value(q1)) + tooltipRow('', 'Min', value(min));
+        }
+        return tooltipRow(p.marker, s.name, value(y));
+      });
+      if (template) return rows.join('');
+      const header = typeof xValue === 'number' && xValue > 1e11 ? headerTime(xValue) : (categories ? first.name : String(xValue ?? ''));
+      return tooltipHeader(header) + rows.join('');
+    }
+  };
+
+  // ---- legend and layout -------------------------------------------------
+  const legend = legendOption(ctx, series.map((s) => s.name), false);
+  const room = legendRoom(ctx, legend);
+  const labelsLeft = !horizontal && synced;
+  const grid = {
+    left: labelsLeft ? Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH) + 8 : 8,
+    right: 16 + (sideCount.right > 1 ? (sideCount.right - 1) * (SYNC_GROUP_LABEL_WIDTH + 4) : 0),
+    top: 12 + (room.top ?? 0),
+    // a fixed grid (sync_group) leaves the x labels' room itself
+    bottom: 8 + (room.bottom ?? 0) + (labelsLeft && (style.xaxis?.labels?.show ?? true) ? text.fontSize + 12 : 0),
+    ...(labelsLeft
+      ? { outerBoundsMode: 'none' }
+      : { outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' })
+  };
+
+  return {
+    ...anim.option,
+    backgroundColor: color(style.colors?.background, 'transparent'),
+    textStyle: { fontFamily: text.fontFamily, fontSize: text.fontSize, color: text.foreground },
+    color: colors,
+    useUTC: ctx.wallClock,
+    grid,
+    legend,
+    tooltip,
+    xAxis: horizontal ? valueAxes : xAxis,
+    yAxis: horizontal ? { ...xAxis, inverse: true } : valueAxes,
+    series: echartsSeries
+  };
+}

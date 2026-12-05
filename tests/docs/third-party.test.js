@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import {
     ROOT, LICENSE_ALLOWLIST, loadMetadata, loadPackageJson, packageInfo, libraryRows,
     rowPackages, srcBareImports, bundledPackagesFromMaps, sourcemapFiles, packageFromPath,
-    packageRoot, handNotices, noticesText,
+    packageRoot, handNotices, noticesText, packageNotice,
 } from '../../scripts/lib/third-party.js';
 
 const pkg = loadPackageJson();
@@ -78,12 +78,19 @@ test('a licence outside the allowlist needs the row\'s license override and note
     }
 });
 
-test('ApexCharts shows its Community License, never MIT', () => {
-    const apex = libraryRows('runtime').find(r => r.packages.includes('apexcharts'));
-    assert.ok(apex, 'an ApexCharts row');
-    assert.equal(apex.license.name, 'ApexCharts Community License');
-    assert.equal(apex.license.url, 'https://apexcharts.com/license/community/');
-    assert.ok(apex.licenseNote);
+test('Apache ECharts is Apache-2.0, with zrender and tslib in its family; ApexCharts is gone', () => {
+    const echarts = libraryRows('runtime').find(r => r.packages.includes('echarts'));
+    assert.ok(echarts, 'an ECharts row');
+    assert.deepEqual(echarts.licenses.sort(), ['0BSD', 'Apache-2.0', 'BSD-3-Clause']);
+    assert.ok(echarts.family.includes('zrender') && echarts.family.includes('tslib'));
+    assert.equal(libraryRows('runtime').some(r => r.packages.includes('apexcharts')), false);
+});
+
+test('a package with a NOTICE file (Apache-2.0) carries it, and its embedded licenses, into the notices', () => {
+    const notice = packageNotice('echarts');
+    assert.match(notice, /--- echarts\/NOTICE ---/);
+    assert.match(notice, /The Apache Software Foundation/);
+    assert.match(notice, /--- echarts\/licenses\/LICENSE-d3 ---/);
 });
 
 test('versions and licences come from node_modules', () => {
@@ -148,6 +155,7 @@ test('built bundle: the notices text names every bundled package', (t) => {
     const bundled = [...bundledPackagesFromMaps(BUILD).keys()];
     const text = noticesText(bundled);
     for (const name of bundled) assert.match(text, new RegExp(`^${name.replace(/[/.]/g, '\\$&')} \\d`, 'm'), `${name} notice`);
-    assert.match(text, /ApexCharts Community License/);
+    assert.match(text, /--- echarts\/NOTICE ---/);
+    assert.doesNotMatch(text, /apexcharts/i);
     assert.match(text, /'ha-lcars'/);
 });

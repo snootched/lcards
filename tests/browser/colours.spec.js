@@ -77,14 +77,14 @@ test('frame elbow: the outer ring takes elbow.segment.color, the inner ring its 
     await expectNoErrors(page);
 });
 
-test('chart series colour: a computed colour over a CSS variable in sources[] reaches ApexCharts concrete', async ({ page }) => {
+test('chart series colour: a computed colour over a CSS variable in sources[] reaches the chart concrete', async ({ page }) => {
     await mountCase(page, 'chart-line', { height: '300' });
     await reconfigure(page, {
         type: 'custom:lcards-chart',
         sources: [{ entity: 'sensor.demo_temperature', color: 'alpha(darken(var(--test-orange), 0.2), 0.5)' }],
     });
-    const line = page.locator('lcards-chart path.apexcharts-line').first();
-    await expect.poll(() => line.getAttribute('stroke')).toBe('rgba(204, 122, 0, 0.5)');
+    const stroke = () => page.locator('lcards-chart').evaluate(el => /** @type {any} */ (el)._chart?.chart.getOption().series[0].lineStyle.color);
+    await expect.poll(stroke).toBe('rgba(204, 122, 0, 0.5)');
     await expectNoErrors(page);
 });
 

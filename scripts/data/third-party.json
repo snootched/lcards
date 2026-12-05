@@ -35,17 +35,13 @@
       "packages": ["three"]
     },
     {
-      "id": "apexcharts",
-      "name": "ApexCharts",
-      "url": "https://apexcharts.com",
+      "id": "echarts",
+      "name": "Apache ECharts",
+      "url": "https://echarts.apache.org",
       "purpose": "Chart rendering for the chart card and the editor's processor preview",
       "load": "lazy",
-      "packages": ["apexcharts"],
-      "license": {
-        "name": "ApexCharts Community License",
-        "url": "https://apexcharts.com/license/community/"
-      },
-      "licenseNote": "Not MIT: ApexCharts is dual-licensed (a free Community License, and paid Commercial and OEM licenses). The full terms are in its LICENSE file."
+      "packages": ["echarts"],
+      "family": ["zrender", "tslib"]
     },
     {
       "id": "codemirror",

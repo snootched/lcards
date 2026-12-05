@@ -2,7 +2,7 @@
  * Alert modes recolour every card immediately (Layer A, built bundle).
  *
  * Alert modes rewrite the palette CSS variables; colours a card resolved to
- * concrete values (SVG attributes, Canvas2D, ApexCharts) cannot follow that on
+ * concrete values (SVG attributes, Canvas2D, ECharts) cannot follow that on
  * their own. ThemeManager notifies LCARdSCard (subscribeToAlertMode) the moment
  * the variables are written, mid-transition, and LCARdSCard
  * re-resolves. Regression: with an alert transition, cards were notified only
@@ -15,9 +15,19 @@
 import { test, expect } from '@playwright/test';
 import { mountCase, expectNoErrors } from './support.js';
 
-/** The set of painted colours in the card (computed fill/stroke), sorted: ApexCharts rebuilds its SVG, so DOM order varies. */
+/**
+ * The set of painted colours in the card (computed fill/stroke), sorted. A chart
+ * draws on a canvas: its colours are the ones in its ECharts option.
+ */
 const paint = (page, tag) => page.evaluate((t) => {
     const out = [];
+    if (t === 'lcards-chart') {
+        const option = /** @type {any} */ (document.querySelector(t))._chart?.chart.getOption();
+        if (!option) return '';
+        for (const s of option.series) out.push(s.color, s.lineStyle?.color, s.itemStyle?.color);
+        for (const axis of option.yAxis) out.push(axis.splitLine?.lineStyle?.color, axis.axisLabel?.color);
+        return [...new Set(out.filter(c => typeof c === 'string'))].sort().join('|');
+    }
     const walk = (root) => {
         for (const el of root.querySelectorAll('*')) {
             if (el instanceof SVGElement && !['svg', 'g', 'defs'].includes(el.tagName)) {

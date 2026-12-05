@@ -96,5 +96,5 @@ sources:
 | `series[].group_by.func`, `duration`, `fill` | `sources[].group_by.func`, `duration`, `fill` |
 | `yaxis[]`, `series[].yaxis_id` | `yaxis[]`, `sources[].yaxis_id` |
 | `series[].name`, `unit`, `float_precision`, `curve`, `stroke_width`, `color`, `opacity`, `type` | the same names on `sources[]` |
-| `apex_config` | `style.chart_options` |
+| `apex_config` | `style.echarts_options` (Apache ECharts options; ApexCharts options need rewriting) |
 | `transform`, `data_generator` (JavaScript) | an [LCARdS data source](../../core/datasources/) with processors |

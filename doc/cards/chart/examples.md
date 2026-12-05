@@ -90,10 +90,8 @@ style:
     - value: 5
       label: Target
       color: var(--lcars-green)
-  chart_options:
-    plotOptions:
-      bar:
-        borderRadius: 4
+  bar:
+    border_radius: 4
 ```
 
 ## Power monitor

@@ -50,7 +50,7 @@ sections:
           - { entity: input_number.lcards_test_value, name: Value, curve: stepline }
         style:
           legend: { show: true, position: top }
-          fill: { type: gradient, gradient: { opacityFrom: 0.4, opacityTo: 0.05 } }
+          fill: { type: gradient, gradient: { opacity_from: 0.4, opacity_to: 0.05 } }
         grid_options: { columns: 24, rows: 5 }
       - type: custom:lcards-chart
         chart_type: column

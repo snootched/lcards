@@ -72,7 +72,7 @@ style:
 |-----|------|---------|-------------|
 | `style.legend.show` | boolean | `false` (`true` for `pie`, `donut`, `polarArea` and `radialBar`) | Show the legend |
 | `style.legend.position` | string | `bottom` (`top` on scatter) | `top`, `bottom`, `left` or `right` |
-| `style.legend.horizontalAlign` | string | `center` | `left`, `center` or `right` |
+| `style.legend.align` | string | `center` | `left`, `center` or `right` |
 | `style.legend.font_size` | number | font size + 2 (`12` on scatter and polar area) | Legend font size, px (8 to 24) |
 
 The legend's text colours are [`style.colors.legend`](./styling#colours).
@@ -108,7 +108,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.data_labels.show` | boolean | `false` | Show value labels |
-| `style.data_labels.offsetY` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
+| `style.data_labels.offset_y` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
 | `style.data_labels.font_size` | number | the base font size | Label font size, px (8 to 24) |
 
 ## style.xaxis and style.yaxis

@@ -14,7 +14,7 @@
  * 7. Legend & Labels - Legend position, data labels
  * 8. Theme - Mode, palette, monochrome settings
  * 9. Animation - Preset selector, animation configuration
- * 10. Advanced - Formatters, typography, display options, raw chart_options
+ * 10. Advanced - Formatters, typography, display options, raw echarts_options
  *
  * @element lcards-chart-studio-dialog
  * @fires config-changed - When configuration is saved (detail: { config })
@@ -48,7 +48,7 @@ import { resolveTarget, orderTargetIds } from '../../utils/ha-targets.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
-import { ApexChartsAdapter } from '../../charts/ApexChartsAdapter.js';
+import { LEGEND_ON_BY_DEFAULT } from '../../charts/chart-types.js';
 
 export class LCARdSChartStudioDialog extends LitElement {
     static get properties() {
@@ -755,7 +755,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
     _legendShown() {
         return this._workingConfig?.style?.legend?.show
-            ?? ApexChartsAdapter.LEGEND_ON_BY_DEFAULT.has(this._workingConfig?.chart_type ?? 'line');
+            ?? LEGEND_ON_BY_DEFAULT.has(this._workingConfig?.chart_type ?? 'line');
     }
 
     /**
@@ -1471,7 +1471,7 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _renderGradientConfig() {
         const gradientType = this._getNestedValue('style.fill.gradient.type') || 'vertical';
-        const shadeIntensity = this._getNestedValue('style.fill.gradient.shadeIntensity') ?? 0.5;
+        const shadeIntensity = this._getNestedValue('style.fill.gradient.shade_intensity') ?? 0.5;
 
         return html`
             <div class="gradient-config" style="padding-left: 16px; border-left: 2px solid var(--divider-color); margin-top: 16px;">
@@ -1481,7 +1481,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Gradient Direction'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.gradient.shadeIntensity', {
+                ${FormField.renderField(this, 'style.fill.gradient.shade_intensity', {
                     label: 'Shade Intensity'
                 })}
             </div>
@@ -1757,7 +1757,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                         label: 'Legend Position'
                     })}
 
-                    ${FormField.renderField(this, 'style.legend.horizontalAlign', {
+                    ${FormField.renderField(this, 'style.legend.align', {
                         label: 'Horizontal Alignment'
                     })}
                 ` : ''}
@@ -1776,7 +1776,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${this._getNestedValue('style.data_labels.show') ? html`
-                    ${FormField.renderField(this, 'style.data_labels.offsetY', {
+                    ${FormField.renderField(this, 'style.data_labels.offset_y', {
                         label: 'Vertical Offset'
                     })}
                 ` : ''}
@@ -1947,33 +1947,28 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
             </lcards-form-section>
 
-            <!-- Raw chart_options Override -->
+            <!-- Raw ECharts options -->
             <lcards-form-section
-                header="Raw ApexCharts Options"
-                description="Advanced: Direct ApexCharts configuration override"
+                header="Raw ECharts options"
+                description="Apache ECharts options merged over everything above"
                 icon="mdi:code-json"
                 ?expanded=${false}>
 
                 <lcards-message type="warning">
-                    <strong>Advanced Users Only:</strong> Direct ApexCharts options override.
-                    These settings have highest precedence and may conflict with visual settings above.
+                    These options are passed to Apache ECharts as they are and win over every setting above.
                 </lcards-message>
 
                 <ha-yaml-editor
                     .hass=${this.hass}
-                    .value=${this._getNestedValue('style.chart_options') || {}}
-                    .label=${"chart_options (YAML)"}
-                    @value-changed=${(e) => this._setNestedValue('style.chart_options', e.detail.value)}>
+                    .value=${this._getNestedValue('style.echarts_options') || {}}
+                    .label=${"echarts_options (YAML)"}
+                    @value-changed=${(e) => this._setNestedValue('style.echarts_options', e.detail.value)}>
                 </ha-yaml-editor>
 
                 <lcards-message type="info">
                     <strong>Example:</strong>
-                    <pre style="background: var(--secondary-background-color); padding: 8px; border-radius: 4px; overflow-x: auto;">
-xaxis:
-  type: datetime
-  labels:
-    format: 'HH:mm'
-yaxis:
+                    <pre style="background: var(--secondary-background-color); padding: var(--ha-space-2); border-radius: var(--ha-border-radius-sm); overflow-x: auto;">
+yAxis:
   min: 0
   max: 100
                     </pre>

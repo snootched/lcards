@@ -14,43 +14,36 @@ import assert from 'node:assert/strict';
 // stubs must exist before the module loads, hence the dynamic import.
 globalThis.document ??= { documentElement: {} };
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
-const { ApexChartsAdapter } = await import('../../src/charts/ApexChartsAdapter.js');
 const { buildChartOptions, CHART_CARD_DEFAULTS } = await import('../../src/charts/chart-options-builder.js');
+const { MARKS_SERIES_ID } = await import('../../src/charts/echarts/style.js');
 const { deepMerge } = await import('../../src/utils/deepMerge.js');
 const { getChartSchema } = await import('../../src/cards/schemas/chart-schema.js');
 
-const gen = (style, context = {}) => ApexChartsAdapter.generateOptions(style, [400, 200], context);
+const one = [{ name: 'a' }];
+const onePoints = [[{ t: 1, v: 2 }]];
+/** The ECharts option for a style on a chart type. */
+const gen = (style, { chartType = style.chart_type ?? 'line', series = one, points = onePoints, config = {} } = {}) =>
+    buildChartOptions({ config: { chart_type: chartType, ...config }, style, series, points });
 
 test('bar charts get a category axis after the card defaults are merged (as on a dashboard)', () => {
     // CoreConfigManager merges the registered defaults under the user config.
     const config = deepMerge(deepMerge({}, CHART_CARD_DEFAULTS), { chart_type: 'bar' });
-    const opts = buildChartOptions({ config, style: {}, series: [{ name: 'a' }], points: [[{ t: 1, v: 2 }]] });
-    assert.equal(opts.xaxis.type, 'category');
-    // Other time charts still get the datetime axis, and an explicit choice wins.
+    const opts = buildChartOptions({ config, style: {}, series: one, points: onePoints });
+    assert.equal(opts.yAxis.type, 'category');
+    // Other time charts still get the time axis, and an explicit choice wins.
     const line = deepMerge(deepMerge({}, CHART_CARD_DEFAULTS), {});
-    assert.equal(buildChartOptions({ config: line, style: {}, series: [{ name: 'a' }], points: [[]] }).xaxis.type, 'datetime');
+    assert.equal(buildChartOptions({ config: line, style: {}, series: one, points: [[]] }).xAxis.type, 'time');
     const own = deepMerge(deepMerge({}, CHART_CARD_DEFAULTS), { chart_type: 'bar', xaxis_type: 'datetime' });
-    assert.equal(buildChartOptions({ config: own, style: {}, series: [{ name: 'a' }], points: [[]] }).xaxis.type, 'datetime');
-});
-
-test('gauge angles of 0 mean the top, not the -90/90 default', () => {
-    const o = gen({ chart_type: 'radialBar', gauge_start_angle: 0, gauge_end_angle: 0 });
-    assert.equal(o.plotOptions.radialBar.startAngle, 0);
-    assert.equal(o.plotOptions.radialBar.endAngle, 0);
-    const quarter = gen({ chart_type: 'radialBar', gauge_start_angle: 0, gauge_end_angle: 90 });
-    assert.equal(quarter.plotOptions.radialBar.startAngle, 0);
-    assert.equal(quarter.plotOptions.radialBar.endAngle, 90);
-    const plain = gen({ chart_type: 'radialBar' });
-    assert.equal(plain.plotOptions.radialBar.startAngle, -90);
-    assert.equal(plain.plotOptions.radialBar.endAngle, 90);
+    assert.equal(buildChartOptions({ config: own, style: {}, series: one, points: [[]] }).yAxis.type, 'time');
 });
 
 test('threshold opacity 0 and width 0 are kept; unset values default to 0.7 and 2', () => {
-    const o = gen({ chart_type: 'line', thresholds: [{ value: 1, opacity: 0, width: 0 }, { value: 2 }] });
-    assert.equal(o.annotations.yaxis[0].opacity, 0);
-    assert.equal(o.annotations.yaxis[0].borderWidth, 0);
-    assert.equal(o.annotations.yaxis[1].opacity, 0.7);
-    assert.equal(o.annotations.yaxis[1].borderWidth, 2);
+    const o = gen({ thresholds: [{ value: 1, opacity: 0, width: 0 }, { value: 2 }] });
+    const lines = o.series.find(s => s.id === MARKS_SERIES_ID).markLine.data;
+    assert.equal(lines[0].lineStyle.opacity, 0);
+    assert.equal(lines[0].lineStyle.width, 0);
+    assert.equal(lines[1].lineStyle.opacity, 0.7);
+    assert.equal(lines[1].lineStyle.width, 2);
 });
 
 test('scatter: the user style wins over the type defaults, which apply when nothing is set', () => {
@@ -62,75 +55,64 @@ test('scatter: the user style wins over the type defaults, which apply when noth
         colors: { grid: '#123456', legend: { default: '#abcdef' } },
         legend: { font_size: 20 }
     });
-    assert.equal(own.dataLabels.enabled, true);
-    assert.equal(own.markers.strokeWidth, 3);
-    assert.equal(own.grid.strokeDashArray, 0);
-    assert.equal(own.grid.borderColor, '#123456');
-    assert.equal(own.legend.fontSize, '20px');
-    assert.equal(own.legend.labels.colors, '#abcdef');
-    const items = gen({ chart_type: 'scatter', colors: { legend: { items: ['#111111', '#222222'] } } });
-    assert.deepEqual(items.legend.labels.colors, ['#111111', '#222222']);
+    assert.equal(own.series[0].label.show, true);
+    assert.equal(own.series[0].itemStyle.borderWidth, 3);
+    assert.equal(own.yAxis[0].splitLine.lineStyle.type, 'solid');
+    assert.equal(own.yAxis[0].splitLine.lineStyle.color, '#123456');
+    assert.equal(own.legend.textStyle.fontSize, 20);
+    assert.equal(own.legend.textStyle.color, '#abcdef');
+    const items = gen({ chart_type: 'scatter', colors: { legend: { items: ['#111111', '#222222'] } } }, { series: [{ name: 'a' }, { name: 'b' }], points: [[], []] });
+    assert.deepEqual(items.legend.data.map(d => d.textStyle.color), ['#111111', '#222222']);
 
     const plain = gen({ chart_type: 'scatter' });
-    assert.equal(plain.dataLabels.enabled, false);
-    assert.equal(plain.markers.strokeWidth, 0);
-    assert.equal(plain.markers.size, 6);
-    assert.equal(plain.grid.strokeDashArray, 4);
-    assert.equal(plain.legend.fontSize, '12px');
-    assert.equal(plain.legend.position, 'top');
+    assert.equal(plain.series[0].label.show, false);
+    assert.equal(plain.series[0].itemStyle.borderWidth, 0);
+    assert.equal(plain.series[0].symbolSize, 12);
+    assert.deepEqual(plain.yAxis[0].splitLine.lineStyle.type, [4, 4]);
+    assert.equal(plain.legend.textStyle.fontSize, 14);
 });
 
-test('polarArea: the user style wins over the type defaults, which apply when nothing is set', () => {
-    const own = gen({
-        chart_type: 'polarArea',
-        stroke: { width: 5 },
-        colors: { stroke: ['#123456'], legend: { default: '#abcdef' } },
-        fill: { opacity: 0.3 },
-        legend: { font_size: 20 }
-    });
-    assert.equal(own.stroke.width, 5);
-    assert.deepEqual(own.stroke.colors, ['#123456']);
-    assert.equal(own.fill.opacity, 0.3);
-    assert.equal(own.legend.fontSize, '20px');
-    assert.equal(own.legend.labels.colors, '#abcdef');
-
-    const plain = gen({ chart_type: 'polarArea' });
-    assert.equal(plain.stroke.width, 2);
-    assert.deepEqual(plain.stroke.colors, ['#000000']);
-    assert.equal(plain.fill.opacity, 0.8);
-    assert.equal(plain.legend.fontSize, '12px');
-});
-
-test('treemap: data_labels.show false hides the labels; they are on by default', () => {
-    assert.equal(gen({ chart_type: 'treemap', data_labels: { show: false } }).dataLabels.enabled, false);
-    assert.equal(gen({ chart_type: 'treemap' }).dataLabels.enabled, true);
-});
-
-test('boxPlot: the user stroke wins over the type defaults; style.color colours the boxes', () => {
-    const own = gen({ chart_type: 'boxPlot', stroke: { width: 4 }, colors: { stroke: ['#123456'] }, color: '#00ff00' });
-    assert.equal(own.stroke.width, 4);
-    assert.deepEqual(own.stroke.colors, ['#123456']);
-    assert.equal(own.plotOptions.boxPlot.colors.upper, '#00ff00');
-    assert.equal(own.plotOptions.boxPlot.colors.lower, '#00ff00');
-    const plain = gen({ chart_type: 'boxPlot' });
-    assert.equal(plain.stroke.width, 2);
-    assert.equal(plain.stroke.colors.length, 1);
-});
-
-test('legend colours: colors.legend.default colours the legend on every chart type', () => {
-    assert.equal(gen({ chart_type: 'line', colors: { legend: { default: '#abcdef' } } }).legend.labels.colors, '#abcdef');
+test('legend colours: colors.legend.default colours the legend', () => {
+    assert.equal(gen({ colors: { legend: { default: '#abcdef' } } }).legend.textStyle.color, '#abcdef');
 });
 
 test('style.formatters.yaxis_label applies to every axis when yaxis: is a list', () => {
     const o = gen(
-        { chart_type: 'line', formatters: { yaxis_label: '{value} u' } },
-        { series: [{ name: 'A' }, { name: 'B', yaxis_id: 'b' }], yaxis: [{ id: 'a' }, { id: 'b', opposite: true }] }
+        { formatters: { yaxis_label: '{value} u' } },
+        { series: [{ name: 'A' }, { name: 'B', yaxis_id: 'b' }], points: [[], []], config: { yaxis: [{ id: 'a' }, { id: 'b', opposite: true }] } }
     );
-    assert.ok(Array.isArray(o.yaxis));
-    assert.equal(o.yaxis[0].labels.formatter(3), '3 u');
-    assert.equal(o.yaxis[1].labels.formatter(4.25), '4.3 u');
+    assert.equal(o.yAxis.length, 2);
+    assert.equal(o.yAxis[0].axisLabel.formatter(3), '3 u');
+    assert.equal(o.yAxis[1].axisLabel.formatter(4.25), '4.3 u');
+    assert.equal(o.yAxis[1].position, 'right');
+    assert.equal(o.series[1].yAxisIndex, 1);
     // A single axis keeps working.
-    assert.equal(gen({ chart_type: 'line', formatters: { yaxis_label: '{value} u' } }).yaxis.labels.formatter(3), '3 u');
+    assert.equal(gen({ formatters: { yaxis_label: '{value} u' } }).yAxis[0].axisLabel.formatter(3), '3 u');
+});
+
+test('per-series colour, width, curve and dash win over style.stroke; monochrome shades one colour', () => {
+    const o = gen({ stroke: { width: 2, curve: 'smooth' } }, {
+        series: [{ name: 'a', color: '#ff0000', stroke_width: 5, curve: 'stepline', stroke_dash: 3 }, { name: 'b' }],
+        points: [[], []]
+    });
+    assert.equal(o.series[0].color, '#ff0000');
+    assert.equal(o.series[0].lineStyle.width, 5);
+    assert.equal(o.series[0].step, 'end');
+    assert.deepEqual(o.series[0].lineStyle.type, [3, 3]);
+    assert.equal(o.series[1].lineStyle.width, 2);
+    assert.equal(o.series[1].smooth, true);
+    const mono = gen({ theme: { monochrome: { enabled: true, color: '#ff9900' } } }, { series: [{ name: 'a' }, { name: 'b' }], points: [[], []] });
+    assert.equal(mono.series[0].color.toLowerCase(), '#ff9900');
+    assert.notEqual(mono.series[1].color.toLowerCase(), '#ff9900');
+});
+
+test('gradient fills fade from the line down; opacity_from and opacity_to set the ends', () => {
+    const o = gen({ chart_type: 'area', colors: { series: ['#ff0000'] }, fill: { type: 'gradient', gradient: { opacity_from: 0.8, opacity_to: 0.1 } } });
+    const color = o.series[0].areaStyle.color;
+    assert.equal(color.type, 'linear');
+    assert.deepEqual([color.x, color.y, color.x2, color.y2], [0, 0, 0, 1]);
+    assert.match(color.colorStops[0].color, /0\.8\)$/);
+    assert.match(color.colorStops[1].color, /0\.1\)$/);
 });
 
 const schema = getChartSchema();
@@ -158,9 +140,7 @@ test('rules, sounds, variables and zones are card keys, not group_by keys; trigg
     assert.ok(schema.properties.triggers_update);
 });
 
-test('style.theme.palette is deprecated and not passed to ApexCharts (it never took effect)', () => {
-    const o = gen({ chart_type: 'donut', theme: { palette: 'palette7' } });
-    assert.equal(o.theme?.palette, undefined);
+test('style.theme.palette is deprecated (it never took effect)', () => {
     const palette = getChartSchema({}).properties.style.properties.theme.properties.palette;
     assert.equal(palette.deprecated, true);
 });

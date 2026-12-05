@@ -66,7 +66,7 @@ export const DOCS = Object.freeze({
   chartTimeline: '/cards/chart/types#timelines',
   chartStyling: '/cards/chart/styling',
   chartTypeOptions: '/cards/chart/types#gauges',
-  chartRawOptions: '/cards/chart/styling#raw-apexcharts-options',
+  chartRawOptions: '/cards/chart/styling#raw-echarts-options',
   slider: '/cards/slider-card/',
   dataGrid: '/cards/data-grid/',
   astrometrics: '/cards/astrometrics/',

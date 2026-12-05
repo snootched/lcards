@@ -124,7 +124,7 @@ export default {
     // (own IntersectionObserver) since several presets do real per-frame
     // per-pixel noise generation.
     app.component('EffectPlayground', EffectPlayground)
-    // Live chart demos (imports the real src/charts pipeline + ApexCharts
+    // Live chart demos (imports the real src/charts pipeline + Apache ECharts
     // client-side, on generated sample data). Used by ```yaml live fences and
     // <ChartDemo editable /> on the chart playground page.
     app.component('ChartDemo', ChartDemo)
