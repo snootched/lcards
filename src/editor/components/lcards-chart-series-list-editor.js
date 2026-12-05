@@ -88,6 +88,26 @@ const TYPE_FUNCS = { minmax: 'rangeArea', box: 'boxPlot', ohlc: 'candlestick' };
 /** Charts whose series can each be drawn as another kind (a series' `type`). */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
 
+/**
+ * What a new series starts with on a chart type: the grouping range, candle and
+ * box charts need, buckets for heatmaps and theme rivers, daily statistics for a
+ * calendar (entity history covers only the recorder's last days).
+ * @param {string|undefined} chartType
+ * @returns {Record<string, any>}
+ */
+export function seriesPreset(chartType) {
+  const group = (func, duration = '1h', fill = 'null') => ({ group_by: { func, duration, fill } });
+  switch (chartType) {
+    case 'candlestick': return group('ohlc');
+    case 'boxPlot': return group('box');
+    case 'rangeArea': return group('minmax');
+    case 'heatmap': return group('avg', '1h', 'last');
+    case 'themeRiver': return group('avg', '30min', 'last');
+    case 'calendar': return { statistics: { type: 'mean', period: 'day' } };
+    default: return {};
+  }
+}
+
 /** Fields that belong to one source kind; dropped when switching kinds. */
 const KIND_FIELDS = ['entity', 'attribute', 'statistics', 'datasource', 'buffer'];
 
@@ -111,6 +131,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       config: { type: Object },
       /** The chart type's icon, for each series' header */
       chartIcon: { type: String },
+      /** How many more series the chart type needs */
+      short: { type: Number },
       _expanded: { type: Number, state: true }
     };
   }
@@ -136,6 +158,11 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: var(--ha-space-2);
+      }
+      .short {
+        margin-left: auto;
+        margin-right: var(--ha-space-2);
+        color: var(--warning-color);
       }
       .band-row {
         display: grid;
@@ -176,6 +203,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this.config = {};
     /** @type {string} */
     this.chartIcon = '';
+    this.short = 0;
     this._expanded = 0;
     /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
     this._sankeyRoles = new Map();
@@ -217,7 +245,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   _add() {
-    const sources = [...this._sources, { entity: '' }];
+    const sources = [...this._sources, { entity: '', ...seriesPreset(this.config?.chart_type) }];
     this._expanded = sources.length - 1;
     this._commit(sources);
   }
@@ -247,10 +275,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const dropped = kind === 'datasource' ? [...KIND_FIELDS, ...TARGET_FIELDS] : KIND_FIELDS;
     const display = Object.fromEntries(Object.entries(current).filter(([k]) => !dropped.includes(k)));
     const pick = current.target && kind !== 'datasource' ? {} : { entity: current.entity ?? '' };
+    // a range area's band from statistics is each period's min and max: no grouping
+    if (kind === 'statistics' && this.config?.chart_type === 'rangeArea') delete display.group_by;
     const next = kind === 'datasource'
       ? { datasource: '', ...display }
       : kind === 'statistics'
-        ? { ...pick, statistics: { type: 'mean', period: 'hour' }, ...display }
+        ? { ...pick, statistics: { type: 'mean', period: this.config?.chart_type === 'calendar' ? 'day' : 'hour' }, ...display }
         : { ...pick, ...display };
     const sources = this._sources.map((s, i) => (i === index ? next : s));
     this._commit(sources);
@@ -292,11 +322,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     return warnings;
   }
 
-  _select(label, value, options, onChange, extra = {}) {
+  _select(label, value, options, onChange, extra = {}, helper = '') {
     return html`
       <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
+        .helper=${helper}
         .value=${value ?? ''}
         .selector=${{ select: { mode: 'dropdown', options, ...extra } }}
         @value-changed=${(e) => onChange(e.detail.value)}>
@@ -732,14 +763,14 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
 
         ${timeline ? this._renderTimelineFields(series, index) : html`
-        ${on('group_by') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
+        ${on('group_by') && !(chartType === 'rangeArea' && kind === 'statistics') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
             ${this._select('Group points by', groupBy.func ?? '', funcs,
-              (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: 'last', ...groupBy, func: v } : undefined }))}
+              (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: TYPE_FUNCS[v] ? 'null' : 'last', ...groupBy, func: v } : undefined }))}
             ${groupBy.func ? html`
               ${this._text('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h')}
               ${this._select('Empty buckets', groupBy.fill ?? 'last', FILL_MODES,
-                (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }))}
+                (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }), {}, 'A bucket with no readings: repeat the value before it, leave a gap, or count it as 0')}
             ` : nothing}
           </div>
         </lcards-form-section>` : nothing}
@@ -803,6 +834,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     return html`
       <div class="header">
         <h3>Series</h3>
+        ${this.short > 0 ? html`<span class="short">${this.short === 1 ? 'Add 1 more series' : `Add ${this.short} more series`}</span>` : nothing}
         <ha-button @click=${this._add}>
           <ha-icon icon="mdi:plus" slot="start"></ha-icon>
           Add series
