@@ -298,7 +298,8 @@ export function buildCartesian(ctx) {
     const kind = drawType(chartType, s.type);
     // a colour by value (above:N, below:N, ...) on a line or area
     const pieces = kind === 'line' || kind === 'area' ? valuePieces(ctx, s.color) : null;
-    if (pieces) valueColors.set(i, pieces);
+    // values in no band take the other values' colour, else the series' own (they were left undrawn)
+    if (pieces) valueColors.set(i, { ...pieces, fallback: pieces.fallback ?? seriesColor(ctx, colors, i) });
     const c = pieces?.fallback ?? seriesColor(ctx, colors, i);
     const stroke = strokeColors?.[i % strokeColors.length] ?? c;
     const fillBase = fillColors?.[i % fillColors.length] ?? c;

@@ -75,7 +75,8 @@ test('colour by value: above/between/below keys become visualMap pieces for that
     assert.equal(o.visualMap.length, 1);
     const [map] = o.visualMap;
     assert.equal(map.seriesIndex, 0);
-    assert.deepEqual(map.pieces, [{ gte: 20, lte: 21, color: '#ff9900' }, { gt: 21, color: '#ff0000' }, { lt: 5, color: '#0000ff' }]);
+    // open bands get a far end (ECharts' line gradient needs bounded pieces)
+    assert.deepEqual(map.pieces, [{ gte: 20, lte: 21, color: '#ff9900' }, { lte: 1e15, gt: 21, color: '#ff0000' }, { gte: -1e15, lt: 5, color: '#0000ff' }]);
     assert.equal(map.outOfRange.color, '#00ff00');
     assert.equal(o.series[0].lineStyle.color, undefined, 'the visualMap paints the line');
     assert.equal(o.series[0].color, '#00ff00');
@@ -130,4 +131,10 @@ test('stacked series line up: times a few ms apart snap onto the first series in
     const o = build({ chart_type: 'column' }, {}, [{ name: 'A', stack: 's' }, { name: 'B', stack: 's' }, { name: 'C' }], [a, b, b]);
     assert.deepEqual(o.series[1].data.map(d => d[0]), [0, 600_000, 1_200_000]);
     assert.deepEqual(o.series[2].data.map(d => d[0]), [7, 600_007, 1_200_007], 'not stacked: untouched');
+});
+
+// values in no band were left undrawn when the map had no default
+test('colour by value without a default: the other values take the series colour', () => {
+    const o = build({}, { colors: { series: ['#123456'] } }, [{ name: 'A', color: { 'below:10': '#0000ff' } }], [pts(5, 15)]);
+    assert.equal(o.visualMap[0].outOfRange.color, '#123456');
 });

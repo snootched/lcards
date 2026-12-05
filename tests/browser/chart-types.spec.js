@@ -310,3 +310,15 @@ test.describe('on a touch screen', () => {
         await expectNoErrors(page);
     });
 });
+
+// 2026-12-05: one open-ended colour band (below:10 alone) left ECharts' line gradient with no
+// colour stops: "Cannot read properties of undefined (reading 'coord')" and no chart
+for (const color of [{ 'below:10': 'var(--lcards-blue)' }, { 'above:15': '#cc6666', default: '#9999ff' }]) {
+    test(`a line coloured by one open band draws: ${Object.keys(color).join(', ')}`, async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature', marks: ['min', 'max'], color: c }] }), color);
+        await chartReady(card);
+        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        await expectNoErrors(page);
+    });
+}

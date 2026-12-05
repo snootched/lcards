@@ -418,7 +418,11 @@ export function valuePieces(ctx, map) {
     else if (word === 'at_most' && Number.isFinite(n)) wide.push({ lte: n, color });
   }
   if (!ranges.length && !wide.length) return null;
-  return { pieces: [...ranges, ...wide], fallback: map.default !== undefined ? ctx.color(map.default, map.default) : undefined };
+  // an open-ended band gets a far end: with only open bands (below:10 alone) ECharts' line
+  // gradient has no colour stops and fails ("Cannot read properties of undefined (reading 'coord')")
+  const FAR = 1e15;
+  const bounded = wide.map((p) => ('lt' in p || 'lte' in p ? { gte: -FAR, ...p } : { lte: FAR, ...p }));
+  return { pieces: [...ranges, ...bounded], fallback: map.default !== undefined ? ctx.color(map.default, map.default) : undefined };
 }
 
 /**
