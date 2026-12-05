@@ -239,6 +239,53 @@ test('a new chart picks its type first, then adds series that type needs', async
     expect(r.first).toBe('Chart Type');
     expect(r.type).toBe('sankey');
     expect(r.next).toBe(true);
-    expect(r.warning).toContain('A flow needs a From box and a To box');
-    expect(r.fields).toEqual(expect.arrayContaining(['From (box)', 'To (box)']));
+    expect(r.fields).toEqual(expect.arrayContaining(['Box name', 'This series', 'Part of']));
+});
+
+// The tester's case (2026-12-05): two power sensors on a sankey. Left alone they stand
+// side by side under a total; "Part of" offers the other boxes (never the series
+// itself or one inside it) and takes a new name; the Flows list shows the result.
+test('sankey: boxes are picked, not typed, and the flows show while building', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet 1' },
+        { entity: 'sensor.demo_humidity', name: 'Overhead' }
+    ] }, 'data');
+    const flows = () => page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        await studio.updateComplete;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
+        return [...section.querySelectorAll('.flow-line span:first-child')].map((e) => e.textContent.trim());
+    });
+    expect(await flows()).toEqual(['Total → Outlet 1', 'Total → Overhead']);
+    const options = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 0;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[0];
+        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
+        const opts = picker.selector.select.options.map((o) => o.value);
+        // type a new box for the first, pick it for the second
+        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+        await studio.updateComplete;
+        return { opts, custom: picker.selector.select.custom_value };
+    });
+    expect(options.opts).toEqual(['', 'Overhead']);
+    expect(options.custom).toBe(true);
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 1;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[1];
+        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
+        // the new box is offered, and Outlet 1 (Overhead isn't inside it)
+        if (!picker.selector.select.options.some((o) => o.value === 'Living room')) throw new Error('new box not offered');
+        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+    });
+    expect(await flows()).toEqual(['Living room → Outlet 1', 'Living room → Overhead']);
+    const saved = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.part_of));
+    expect(saved).toEqual(['Living room', 'Living room']);
 });

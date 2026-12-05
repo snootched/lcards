@@ -16,14 +16,14 @@ const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { ty
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
-    'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color',
+    'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color', 'style.sankey.boxes',
     // shown only with fill.type image (REVEAL picks gradient)
     'style.fill.image']);
 
 /** The series editor's label for each per-source option */
 const SOURCE_LABELS = {
     name: 'Name', unit: 'Unit', float_precision: 'Decimals', type: 'Series type', curve: 'Line', stroke_width: 'Line width',
-    stroke_dash: 'Dash length', opacity: 'Fill opacity', stack: 'Stack', marks: 'Marks', from: 'From (box)', to: 'To (box)',
+    stroke_dash: 'Dash length', opacity: 'Fill opacity', stack: 'Stack', marks: 'Marks', part_of: 'Part of', feeds: 'This series',
     path: 'Rings (path)', group_by: 'Group points by', min_duration: 'Shortest state', states: 'States to draw (default: all)'
 };
 
@@ -93,7 +93,9 @@ for (const type of VALID_CHART_TYPES) {
 
         // the series editor: two sources, so per-source raw options show on the second only where they apply
         for (const [key, label] of Object.entries(SOURCE_LABELS)) {
-            expect.soft(data.labels.includes(label), `series field ${key}`).toBe(SOURCE_OPTION_CHART_TYPES[key].includes(type));
+            // a sankey series' name is its box's name, in its Flow settings
+            const shownAs = key === 'name' && type === 'sankey' ? 'Box name' : label;
+            expect.soft(data.labels.includes(shownAs), `series field ${key}`).toBe(SOURCE_OPTION_CHART_TYPES[key].includes(type));
         }
     });
 }

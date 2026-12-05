@@ -302,38 +302,56 @@ sources:
 
 ## Sankey
 
-**A `sankey` chart draws energy or power flowing between boxes: solar and grid into the house, the house out to its rooms.** Each series is one flow, from its `from` box to its `to` box, as wide as its value.
+**A `sankey` chart shows where power or energy goes: grid and solar into the house, the house out to its rooms and devices.** Each series is a box as big as its value, and you say where it sits: `part_of` puts it inside another box, `feeds` makes it a supply flowing into one.
 
-- The boxes are named by the flows: write the same name in a `to` and a later `from` to chain them.
-- With [long-term statistics](./series#long-term-statistics), a flow is the total over the window (energy for the day, say); otherwise its latest value.
-- A flow that would lead back into itself, or with nothing flowing, is left out.
+- A `part_of` name that no series has makes a box of its own (a room, a circuit), as big as what is inside it. Series left at the top stand side by side under a total box.
+- A box with its own series (a house meter) shows what its parts don't account for as an untracked box.
+- With [long-term statistics](./series#long-term-statistics), a box is the total over the window (energy for the day, say); otherwise its latest value.
 
 ```yaml live
 type: custom:lcards-chart
 chart_type: sankey
 sources:
-  - entity: sensor.solar_power
-    name: Solar
-    from: Solar
-    to: House
+  # supplies, on the left
   - entity: sensor.grid_power
     name: Grid
-    from: Grid
-    to: House
-  - entity: sensor.kitchen_power
-    name: Kitchen
-    from: House
-    to: Kitchen
+    feeds: House
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: House
+  # the house's parts: the kitchen is a box without a series of its own
+  - entity: sensor.fridge_power
+    name: Fridge
+    part_of: Kitchen
+  - entity: sensor.kettle_power
+    name: Kettle
+    part_of: Kitchen
   - entity: sensor.office_power
     name: Office
-    from: House
-    to: Office
+    part_of: House
+style:
+  sankey:
+    boxes:
+      - name: Kitchen
+        part_of: House
 ```
+
+::: details More about sankey charts
+- **Building one in the chart studio:** pick Sankey, add a series per meter, and in each series' Flow settings choose what it is part of (or what it feeds) from the boxes already there, or type a new name. The Flows list under the series shows what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
+- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
+- **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way.
+- **Left out:** a box that would end up inside itself, and a series with nothing flowing.
+:::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `from` | string | - | On a series: the box the flow comes from |
-| `to` | string | - | On a series: the box the flow goes to |
+| `part_of` | string | - | On a series: the box it is part of (a flow from that box to this one) |
+| `feeds` | string | - | On a series: the box it supplies (a flow from this one into that box) |
+| `style.sankey.boxes` | list | - | Boxes without a series: each a `name` with its own `part_of` or `feeds` |
+| `style.sankey.levels` | list | - | `area`, `floor`: put series that are part of nothing under their place in Home Assistant |
+| `style.sankey.total_name` | string | `Total` | The box that holds several boxes at the top |
+| `style.sankey.untracked` | boolean | `true` | Show what a box's parts don't account for |
+| `style.sankey.untracked_name` | string | `Untracked` | The name of the untracked boxes |
 | `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
 
 ## Needle gauge
