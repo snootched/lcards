@@ -137,6 +137,7 @@ export class ChartHost {
     if (replace) this._dragToZoom = false;
     this._withRemote(() => {
       this.chart.setOption(option, replace ? { notMerge: true } : { replaceMerge: ['series'] });
+      this._dragByDistance();
       if (zoom && this._hasZoom) {
         this.chart.dispatchAction({ type: 'dataZoom', dataZoomId: ZOOM_ID, startValue: zoom.min, endValue: zoom.max });
       }
@@ -275,6 +276,34 @@ export class ChartHost {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * @private A drag turns the 3D scene by how far the pointer moved. echarts-gl
+   * makes each move a speed and applies the last one once a frame, so with
+   * several moves a frame (a fast mouse, a high refresh rate) most of the drag
+   * was lost and the pointer had to cross the screen to turn the scene a little.
+   * Across the chart's width is half a turn, its height a quarter (up and down).
+   * Panning and zooming stay echarts-gl's.
+   */
+  _dragByDistance() {
+    const control = this._camera();
+    if (!control || control.__lcardsDrag) return;
+    control.__lcardsDrag = true;
+    const own = control._mouseMoveHandler;
+    // swapped before any mousedown (which subscribes to whatever is here); mouseup unsubscribes the same
+    control._mouseMoveHandler = (/** @type {any} */ e) => {
+      if (control._mode !== 'rotate' || control._isAnimating?.()) return own(e);
+      if (e.target?.__isGLToZRProxy) return;
+      const width = control.zr.getWidth() || 1;
+      const height = control.zr.getHeight() || 1;
+      control.setBeta(control.getBeta() - ((e.offsetX - control._mouseX) / width) * 180);
+      control.setAlpha(control.getAlpha() + ((e.offsetY - control._mouseY) / height) * 90);
+      control._rotateVelocity?.set?.(0, 0);
+      control._mouseX = e.offsetX;
+      control._mouseY = e.offsetY;
+      e.event?.preventDefault?.();
+    };
   }
 
   /**
