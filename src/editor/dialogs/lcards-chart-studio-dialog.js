@@ -35,7 +35,7 @@ import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-message.js';
 import '../components/datasources/lcards-datasource-editor-tab.js';
-import '../components/lcards-chart-series-list-editor.js';
+import { seriesPreset } from '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
 import { optionApplies, optionDefault, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
@@ -604,7 +604,8 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         mount.replaceChildren();
         this._previewCard = null;
-        const previewConfig = this._getPreviewConfig();
+        // too few series for this chart type: say how many more instead of drawing an empty chart
+        const previewConfig = this._seriesShort() > 0 ? null : this._getPreviewConfig();
         this._previewEmpty = !previewConfig;
         this._previewError = null;
         if (!previewConfig) return;
@@ -902,6 +903,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <lcards-chart-series-list-editor
                     .hass=${this.hass}
                     .config=${this._workingConfig}
+                    .short=${this._seriesShort()}
                     .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
                     @config-changed=${this._handleSeriesConfigChanged}>
                 </lcards-chart-series-list-editor>
@@ -923,6 +925,46 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._renderDataSourceHelp()}
             </div>
         `;
+    }
+
+    /** How many series this chart type needs. @private @returns {number} */
+    _minSeries() {
+        return this._chartTypes().find((t) => t.value === (this._workingConfig?.chart_type || 'line'))?.minSeries ?? 1;
+    }
+
+    /** How many more series this chart type needs (0 when it has enough). @private @returns {number} */
+    _seriesShort() {
+        if (!this._workingConfig) return 0;
+        const count = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources.length : 0;
+        return Math.max(0, this._minSeries() - count);
+    }
+
+    /**
+     * Pick a chart type and set up what it needs: the series' grouping for range,
+     * candle and box charts (and none left from another type's), and a time span
+     * long enough for the 3D charts, the 24-hour clock and the calendar.
+     * @param {string} type
+     * @private
+     */
+    _pickChartType(type) {
+        const OWN = { minmax: 'rangeArea', box: 'boxPlot', ohlc: 'candlestick' };
+        const preset = seriesPreset(type).group_by;
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const next = sources.map((s) => {
+            if (!s || typeof s !== 'object' || s.statistics || s.datasource !== undefined) return s;
+            const func = s.group_by?.func;
+            // another chart type's grouping does nothing here
+            if (func && OWN[func] && OWN[func] !== type) {
+                const { group_by, ...rest } = s;
+                return OWN[preset?.func] === type ? { ...rest, group_by: preset } : rest;
+            }
+            if (!func && preset && OWN[preset.func] === type) return { ...s, group_by: preset };
+            return s;
+        });
+        if (next.some((s, i) => s !== sources[i])) this._updateConfig('sources', next);
+        const span = { bar3D: '7d', surface: '7d', polarBar: '7d', calendar: '90d' }[type];
+        if (span && !this._workingConfig.graph_span) this._updateConfig('graph_span', span);
+        this._setConfigValue('chart_type', type);
     }
 
     /**
@@ -1020,7 +1062,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
                 desc: 'Days shaded by value', docs: 'chartCalendar',
-                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. Use one series with one value per day: daily statistics, or grouping by 1 day. A Time span of 90d shows about three months.'
+                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. A new series uses daily long-term statistics, which go back months. If the calendar stays empty, the entity keeps no statistics: switch its Source to Entity history, which covers only the last days the recorder keeps. A Time span of 90d shows about three months.'
             },
             {
                 value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
@@ -1157,7 +1199,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                                     text-align: center;
                                     position: relative;
                                 "
-                                @click=${() => this._setConfigValue('chart_type', type.value)}
+                                @click=${() => this._pickChartType(type.value)}
                                 title="${type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc}">
 
                                 <ha-icon icon="${type.icon}" style="font-size: 28px; margin-bottom: 6px;"></ha-icon>
@@ -2589,8 +2631,10 @@ yAxis:
                                 ${this._previewEmpty ? html`
                                     <div class="preview-state">
                                         <ha-icon icon="mdi:chart-line-variant"></ha-icon>
-                                        <div class="preview-state-title">Add a series</div>
-                                        <div>Add at least one series to see the chart preview.</div>
+                                        <div class="preview-state-title">${this._seriesShort() > 1 ? `Add ${this._seriesShort()} more series` : 'Add a series'}</div>
+                                        <div>${this._seriesShort() > 0
+                                            ? `This chart type needs ${this._minSeries()} or more${this._workingConfig.chart_type === 'scatter3D' ? ': one each for x, y and z' : ''}.`
+                                            : 'Add at least one series to see the chart preview.'}</div>
                                     </div>
                                 ` : ''}
 

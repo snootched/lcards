@@ -372,3 +372,43 @@ test('colour by value: bands set in the series editor make a colour map (needle 
     });
     expect(color).toEqual({ 'below:20': 'var(--lcars-red)', 'above:80': 'var(--lcars-blue)', default: 'var(--lcars-orange)' });
 });
+
+// Walkthrough batch B: a chart type sets up its series (grouping, statistics, a time span)
+test('picking a type and adding series sets up what the type needs', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_power' }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const tile = (name) => [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.textContent.includes(name));
+        const out = {};
+        tile('Candlestick').click();
+        await studio.updateComplete;
+        out.candle = studio._workingConfig.sources[0].group_by;
+        tile('Line').click();
+        await studio.updateComplete;
+        out.line = studio._workingConfig.sources[0].group_by;
+        tile('3D Skyline').click();
+        await studio.updateComplete;
+        out.span = studio._workingConfig.graph_span;
+        tile('Calendar').click();
+        await studio.updateComplete;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        [...list.shadowRoot.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add series')).click();
+        await studio.updateComplete;
+        out.calendarSeries = studio._workingConfig.sources[1];
+        tile('3D Scatter').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        out.short = list.shadowRoot.querySelector('.short')?.textContent.trim();
+        // the preview redraws after a short pause
+        await new Promise((r) => setTimeout(r, 1000));
+        await studio.updateComplete;
+        out.preview = studio.shadowRoot.querySelector('.preview-state-title')?.textContent.trim();
+        return out;
+    });
+    expect(r.candle).toEqual({ func: 'ohlc', duration: '1h', fill: 'null' });
+    expect(r.line).toBeUndefined();
+    expect(r.span).toBe('7d');
+    expect(r.calendarSeries).toEqual({ entity: '', statistics: { type: 'mean', period: 'day' } });
+    expect(r.short).toBe('Add 1 more series');
+    expect(r.preview).toBe('Add a series');
+});

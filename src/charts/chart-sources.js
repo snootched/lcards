@@ -103,7 +103,10 @@ export function arrayChartProblem(series, chartType) {
     if (series.kind !== 'history') return 'A timeline draws an entity\'s states over time: use Entity history as the source, not statistics or a data source';
     return series.group_by ? 'A timeline draws each state as it was: set Group points by to (No grouping) (leave out group_by)' : null;
   }
-  if (chartType === 'rangeArea' && series.kind === 'statistics') return null; // min/max fetched
+  // from statistics the band is each period's min and max, fetched as they are: no grouping
+  if (chartType === 'rangeArea' && series.kind === 'statistics') {
+    return series.group_by ? 'With long-term statistics the band is each period\'s minimum and maximum: set Group points by to (No grouping) (leave out group_by)' : null;
+  }
   const need = { rangeArea: 'minmax', boxPlot: 'box', candlestick: 'ohlc' }[chartType];
   const what = { rangeArea: 'Min/max band (range area)', boxPlot: 'Box plot values', candlestick: 'Open/high/low/close (candlestick)' }[chartType];
   if (!need) return 'This chart type needs values this card can\'t build yet';
