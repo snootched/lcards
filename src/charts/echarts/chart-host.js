@@ -19,6 +19,8 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 
 const ZOOM_ID = 'lcards-zoom';
 const TOUCH_EVENTS = ['touchstart', 'touchmove', 'touchend'];
+/** How much wider a 3D scatter dot answers a pointer that missed every dot. */
+const POINT_HIT_SCALE = 4;
 
 /**
  * ECharts locale (time names) in Home Assistant's language; ECharts fills the rest from English.
@@ -152,6 +154,7 @@ export class ChartHost {
     this._withRemote(() => {
       this.chart.setOption(option, replace ? { notMerge: true } : { replaceMerge: ['series'] });
       this._dragByDistance();
+      this._widenPointHits();
       if (zoom && this._hasZoom) {
         this.chart.dispatchAction({ type: 'dataZoom', dataZoomId: ZOOM_ID, startValue: zoom.min, endValue: zoom.max });
       }
@@ -319,6 +322,43 @@ export class ChartHost {
       control._mouseY = e.offsetY;
       e.event?.preventDefault?.();
     };
+  }
+
+  /**
+   * @private A 3D scatter's dot answers a pointer only inside its own square
+   * (6 px by default), too small for a finger. A pointer that misses every dot
+   * tries again with each dot's square POINT_HIT_SCALE times as wide.
+   */
+  _widenPointHits() {
+    let views = [];
+    try {
+      views = (/** @type {any} */ (this.chart)._chartsViews ?? []).filter((/** @type {any} */ v) => v?.type === 'scatter3D');
+    } catch {
+      return;
+    }
+    for (const view of views) {
+      for (const builder of view._pointsBuilderList ?? []) {
+        const mesh = builder?._mesh;
+        const geometry = mesh?.geometry;
+        if (!geometry?.pick || geometry.__lcardsWide) continue;
+        geometry.__lcardsWide = true;
+        const own = geometry.pick;
+        geometry.pick = (/** @type {any[]} */ ...args) => {
+          const out = args[5];
+          const before = out.length;
+          own(...args);
+          if (out.length !== before) return;
+          // the pick divides each dot's size by sizeScale: a smaller scale is a wider square
+          const scale = mesh.sizeScale;
+          mesh.sizeScale = scale / POINT_HIT_SCALE;
+          try {
+            own(...args);
+          } finally {
+            mesh.sizeScale = scale;
+          }
+        };
+      }
+    }
   }
 
   /**
