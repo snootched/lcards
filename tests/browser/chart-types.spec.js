@@ -31,18 +31,37 @@ const CASES = [
     ['rangeArea', grouped('minmax'), 'line'],
     ['candlestick', grouped('ohlc'), 'candlestick'],
     ['boxPlot', grouped('box'), 'boxplot'],
-    ['calendar', [{ entity: 'sensor.demo_power', name: 'Power', statistics: { type: 'mean', period: 'day' } }], 'heatmap']
+    ['calendar', [{ entity: 'sensor.demo_power', name: 'Power', statistics: { type: 'mean', period: 'day' } }], 'heatmap'],
+    ['sankey', [
+        { entity: 'sensor.demo_power', name: 'Solar', from: 'Solar', to: 'House' },
+        { entity: 'sensor.demo_temperature', name: 'Grid', from: 'Grid', to: 'House' },
+        { entity: 'sensor.demo_humidity', name: 'Kitchen', from: 'House', to: 'Kitchen' }
+    ], 'sankey'],
+    ['gauge', [{ entity: 'sensor.demo_humidity', name: 'Humidity', color: { 'above:70': '#cc6666', default: '#9999ff' } }], 'gauge'],
+    ['barRace', three, 'bar'],
+    ['polarBar', three.slice(0, 1), 'bar'],
+    ['sunburst', [
+        { entity: 'sensor.demo_power', name: 'Kitchen', path: ['Ground', 'Kitchen'] },
+        { entity: 'sensor.demo_humidity', name: 'Office', path: ['Upstairs', 'Office'] }
+    ], 'sunburst'],
+    ['themeRiver', three.map(s => ({ ...s, group_by: { duration: '30min' } })), 'themeRiver'],
+    ['bar3D', three.slice(0, 1), 'bar3D']
 ];
+
+/** Chart types that need days of history. */
+const LONG = new Set(['calendar', 'polarBar', 'bar3D']);
 
 for (const [type, sources, drawn] of CASES) {
     test(`${type}: draws`, async ({ page }) => {
         const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
-        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', graph_span: c.chart_type === 'calendar' ? '90d' : '12h', ...c }), { chart_type: type, sources });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', ...c }), { chart_type: type, sources, graph_span: type === 'calendar' ? '90d' : (LONG.has(type) ? '7d' : '12h') });
         await chartReady(card);
         const option = await chartOption(card);
         expect(option.series[0].type).toBe(drawn);
-        // something is on the canvas: more than the background
-        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        // something is on the canvas: more than the background (3D bars draw in WebGL, outside it)
+        if (type !== 'bar3D') await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        // a WebGL canvas (a 2D context can't be had from it)
+        else await expect.poll(() => card.evaluate(el => [...el.shadowRoot.querySelectorAll('.chart-container canvas')].filter(c => c.getContext('2d') === null).length)).toBeGreaterThan(0);
         await expectNoErrors(page);
     });
 }

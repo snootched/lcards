@@ -56,8 +56,11 @@ export function loadPackageJson({ root = ROOT } = {}) {
 export function packageInfo(name, { root = ROOT } = {}) {
   const dir = join(root, 'node_modules', name);
   const pkg = readJson(join(dir, 'package.json'));
-  const license = typeof pkg.license === 'string' ? pkg.license
-    : pkg.license?.type ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map(l => l.type ?? l).join(' OR ') : 'UNKNOWN');
+  const declared = typeof pkg.license === 'string' ? pkg.license
+    : pkg.license?.type ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map(l => l.type ?? l).join(' OR ') : null);
+  // a package whose package.json names no licence (claygl): third-party.json's
+  // packageLicenses says which, read from its LICENSE file by hand
+  const license = declared ?? loadMetadata({ root }).packageLicenses?.[name] ?? 'UNKNOWN';
   const repo = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url;
   const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name ?? '';
   return { name, version: pkg.version, license, homepage: pkg.homepage || repoUrl(repo) || '', author, dir };

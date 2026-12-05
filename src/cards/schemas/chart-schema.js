@@ -63,7 +63,14 @@ export function getChartSchema(options = {}) {
         'rangeArea',
         'candlestick',
         'boxPlot',
-        'calendar'
+        'calendar',
+        'sankey',
+        'polarBar',
+        'gauge',
+        'barRace',
+        'sunburst',
+        'themeRiver',
+        'bar3D'
     ];
 
     const SPAN_UNITS = ['minute', 'hour', 'day', 'week', 'month', 'year'];
@@ -96,6 +103,13 @@ export function getChartSchema(options = {}) {
             description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value'
         },
         echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
+        from: { type: 'string', description: 'sankey: the box this flow comes from (boxes are named by the flows)' },
+        to: { type: 'string', description: 'sankey: the box this flow goes to' },
+        path: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'sunburst: the rings this series sits in, from the middle out (instead of its floor and area in Home Assistant)'
+        },
         group_by: {
             type: 'object',
             description: 'Bucket points into fixed time intervals. minmax, box and ohlc produce the data rangeArea, boxPlot and candlestick charts need.',
@@ -1713,7 +1727,7 @@ opacityTo: {
                         type: 'number',
                         minimum: -360,
                         maximum: 360,
-                        description: 'radialBar: arc start angle in degrees (default -90)'
+                        description: 'radialBar and gauge: arc start angle, degrees clockwise from the top (default -90; -135 on a gauge)'
                     },
                     gauge_total: {
                         type: 'boolean',
@@ -1724,7 +1738,7 @@ opacityTo: {
                         type: 'number',
                         minimum: -360,
                         maximum: 360,
-                        description: 'radialBar: arc end angle in degrees (default 90)'
+                        description: 'radialBar and gauge: arc end angle, degrees clockwise from the top (default 90; 135 on a gauge)'
                     },
                     group_rows: {
                         type: 'boolean',
@@ -1735,6 +1749,36 @@ opacityTo: {
                         type: 'boolean',
                         default: true,
                         description: 'rangeBar: show labels on the bars'
+                    },
+                    gauge_min: { type: 'number', description: 'gauge: the lowest value on the dial (default 0)' },
+                    gauge_max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' },
+                    sunburst: {
+                        type: 'object',
+                        description: 'sunburst: how the rings are made',
+                        properties: {
+                            levels: {
+                                type: 'array',
+                                items: { type: 'string', enum: ['floor', 'area', 'device'] },
+                                description: 'The rings from the middle out, from each entity\'s place in Home Assistant (default [area])'
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    bar_race: {
+                        type: 'object',
+                        description: 'barRace: the ranking',
+                        properties: {
+                            max_items: { type: 'integer', minimum: 1, description: 'Show at most this many bars, the highest (default all)' }
+                        },
+                        additionalProperties: false
+                    },
+                    bar3d: {
+                        type: 'object',
+                        description: 'bar3D: the 3D skyline',
+                        properties: {
+                            rotate: { type: 'boolean', default: false, description: 'Turn slowly by itself (not with reduced motion)' }
+                        },
+                        additionalProperties: false
                     },
                     gauge_hollow: {
                         type: 'number',

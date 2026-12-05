@@ -420,3 +420,36 @@ export function valuePieces(ctx, map) {
   if (!ranges.length && !wide.length) return null;
   return { pieces: [...ranges, ...wide], fallback: map.default !== undefined ? ctx.color(map.default, map.default) : undefined };
 }
+
+/**
+ * One number per series for charts that show amounts, not history (sankey,
+ * sunburst, gauge, barRace): the latest value, or with long-term statistics
+ * the total over the window (energy per day adds up to the window's energy).
+ * @param {BuildContext} ctx
+ * @returns {number[]}
+ */
+export function seriesAmounts(ctx) {
+  const latest = latestValues(ctx.points, ctx.series.length);
+  return ctx.series.map((s, i) => {
+    if (s.kind !== 'statistics') return latest[i];
+    const values = (ctx.points[i] ?? []).map((p) => p.v).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    return values.reduce((sum, v) => sum + v, 0);
+  });
+}
+
+/**
+ * Aggregate numbers (a series' group_by.func words that make sense for one number).
+ * @param {number[]} values
+ * @param {string|undefined} func
+ */
+export function aggregate(values, func) {
+  if (!values.length) return null;
+  switch (func) {
+    case 'sum': return values.reduce((a, b) => a + b, 0);
+    case 'min': return Math.min(...values);
+    case 'max': return Math.max(...values);
+    case 'last': return values[values.length - 1];
+    case 'first': return values[0];
+    default: return values.reduce((a, b) => a + b, 0) / values.length;
+  }
+}

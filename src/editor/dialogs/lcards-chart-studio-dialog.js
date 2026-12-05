@@ -978,6 +978,41 @@ export class LCARdSChartStudioDialog extends LitElement {
                 value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
                 desc: 'Days shaded by value', docs: 'chartCalendar',
                 infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. Use one series with one value per day: daily statistics, or grouping by 1 day. A graph_span of 90d shows about three months.'
+            },
+            {
+                value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
+                desc: 'Flows from box to box', docs: 'chartSankey',
+                infoText: 'Energy or power flowing between boxes. Give each series a From and a To box (in YAML: from, to); its value sets how wide the flow is. With statistics, a flow is the total over the window.'
+            },
+            {
+                value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
+                desc: 'A dial with a needle', docs: 'chartGaugeDial',
+                infoText: 'A dial with ticks and a needle per series, from gauge_min to gauge_max. A series colour by value (above:, between:) bands the dial.'
+            },
+            {
+                value: 'barRace', label: 'Bar Race', icon: 'mdi:podium', minSeries: 2,
+                desc: 'Live ranking', docs: 'chartBarRace',
+                infoText: 'One bar per series, highest first, re-sorting as the values change. Works well with a source that targets a label.'
+            },
+            {
+                value: 'polarBar', label: '24-hour Clock', icon: 'mdi:clock-time-four-outline', minSeries: 1,
+                desc: 'Values by hour of day', docs: 'chartPolarBar',
+                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: the daily pattern over the window (a graph_span of 7d or more). Several series stack.'
+            },
+            {
+                value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
+                desc: 'Rings by floor and area', docs: 'chartSunburst',
+                infoText: 'Rings from the middle out by each entity\'s floor and area in Home Assistant (style.sunburst.levels), each slice as big as its value.'
+            },
+            {
+                value: 'themeRiver', label: 'Theme River', icon: 'mdi:waves', minSeries: 2,
+                desc: 'Bands flowing over time', docs: 'chartThemeRiver',
+                infoText: 'Every series as a band flowing along time, stacked around the middle: how a whole is made up over the day. Group the series over the same buckets.'
+            },
+            {
+                value: 'bar3D', label: '3D Skyline', icon: 'mdi:chart-box', minSeries: 1,
+                desc: 'Hour by day in 3D', docs: 'chartBar3D',
+                infoText: 'A 3D block of bars: hour of the day across, day back into the scene, each as tall as that hour\'s value. One series over a graph_span of 7d or more. Drag to turn it.'
             }
         ];
 

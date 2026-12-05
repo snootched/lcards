@@ -466,6 +466,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
             ${series.target ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
+            ${(this.config?.chart_type ?? 'line') === 'sankey' ? html`
+              ${this._text('From (box)', series.from, (v) => this._patch(index, { from: v || undefined }), 'Solar')}
+              ${this._text('To (box)', series.to, (v) => this._patch(index, { to: v || undefined }), 'House')}
+            ` : nothing}
             ${this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
             ${this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
             ${this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}

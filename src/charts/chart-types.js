@@ -24,7 +24,14 @@ export const VALID_CHART_TYPES = Object.freeze([
   'scatter',
   'candlestick',
   'boxPlot',
-  'calendar'      // a day grid coloured by value
+  'calendar',     // a day grid coloured by value
+  'sankey',       // flows from box to box
+  'polarBar',     // a 24-hour clock of bars
+  'gauge',        // a needle dial
+  'barRace',      // a live ranking
+  'sunburst',     // rings by floor, area, device
+  'themeRiver',   // bands flowing over time
+  'bar3D'         // 3D bars, hour of day by day
 ]);
 
 /**
@@ -38,7 +45,10 @@ export const LEGEND_ON_BY_DEFAULT = new Set(['pie', 'donut', 'polarArea', 'radia
 export const LATEST_VALUE_CHART_TYPES = new Set(['pie', 'donut', 'radialBar', 'polarArea']);
 
 /** Chart types drawn against time (their x axis is the window). */
-export const TIME_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot']);
+export const TIME_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot', 'themeRiver']);
+
+/** Chart types with an x axis of their own (zoom, the toolbox, thresholds and state bands). */
+export const X_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot']);
 
 /** Chart types the cartesian builder draws (an x axis, one or more y axes). */
 export const CARTESIAN_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
