@@ -163,6 +163,28 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         grid-template-columns: 1fr 1fr;
         gap: var(--ha-space-2);
       }
+      .series-slot.dragging {
+        opacity: 0.5;
+      }
+      .series-slot.drag-over {
+        outline: var(--ha-border-width-md) dashed var(--primary-color);
+        outline-offset: 2px;
+        border-radius: var(--ha-border-radius-lg);
+      }
+      .drag-handle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        cursor: grab;
+        color: var(--secondary-text-color);
+        align-self: center;
+        margin-right: var(--ha-space-1);
+      }
+      .drag-handle:active {
+        cursor: grabbing;
+      }
       .short {
         margin-left: auto;
         margin-right: var(--ha-space-2);
@@ -214,6 +236,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this._expanded = 0;
     /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
     this._sankeyRoles = new Map();
+    /** @type {number|null} the series being dragged, and the place it is over */
+    this._dragFrom = null;
+    /** @type {number|null} */
+    this._dragOver = null;
     /** @type {Map<number, string[]>} sunburst rings being edited (empty rings aren't in the config yet) */
     this._ringDrafts = new Map();
     /** @type {Map<number, Array<any>>} colour-by-value rows being edited (unfinished rows aren't in the config yet) */
@@ -264,11 +290,24 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   _move(index, delta) {
+    this._moveTo(index, index + delta);
+  }
+
+  /**
+   * Move a series to another place (a drag, or the up and down buttons).
+   * @param {number} from
+   * @param {number} to
+   */
+  _moveTo(from, to) {
     const sources = [...this._sources];
-    const target = index + delta;
-    if (target < 0 || target >= sources.length) return;
-    [sources[index], sources[target]] = [sources[target], sources[index]];
-    this._expanded = target;
+    if (from === to || to < 0 || to >= sources.length || from < 0 || from >= sources.length) return;
+    const [moved] = sources.splice(from, 1);
+    sources.splice(to, 0, moved);
+    // rows being edited belong to places that just moved
+    this._bandDrafts.clear();
+    this._ringDrafts.clear();
+    this._sankeyRoles.clear();
+    this._expanded = to;
     this._commit(sources);
   }
 
@@ -813,6 +852,16 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         icon=${kind === 'datasource' ? 'mdi:database' : (kind === 'statistics' ? 'mdi:chart-box-outline' : (this.chartIcon || 'mdi:chart-line'))}
         ?expanded=${this._expanded === index}
         outlined>
+        ${total > 1 ? html`<span slot="header-icons" class="drag-handle" title="Drag to reorder"
+          draggable="true"
+          @click=${(/** @type {Event} */ e) => e.stopPropagation()}
+          @dragstart=${(/** @type {DragEvent} */ e) => {
+            e.stopPropagation();
+            this._dragFrom = index;
+            if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(index)); }
+            this.requestUpdate();
+          }}
+          @dragend=${() => { this._dragFrom = null; this._dragOver = null; this.requestUpdate(); }}><ha-icon icon="mdi:drag"></ha-icon></span>` : nothing}
         <ha-icon-button slot="header-icons" .label=${'Move up'} ?disabled=${index === 0}
           @click=${(e) => { e.stopPropagation(); this._move(index, -1); }}>
           <ha-icon icon="mdi:arrow-up"></ha-icon>
@@ -906,7 +955,24 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         </ha-button>
       </div>
       ${sources.length
-        ? sources.map((series, index) => this._renderSeries(series, index, sources.length))
+        ? sources.map((series, index) => html`
+          <div class="series-slot ${this._dragOver === index && this._dragFrom !== index ? 'drag-over' : ''} ${this._dragFrom === index ? 'dragging' : ''}"
+            @dragover=${(/** @type {DragEvent} */ e) => {
+              if (this._dragFrom === null) return;
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              if (this._dragOver !== index) { this._dragOver = index; this.requestUpdate(); }
+            }}
+            @drop=${(/** @type {DragEvent} */ e) => {
+              if (this._dragFrom === null) return;
+              e.preventDefault();
+              const from = this._dragFrom;
+              this._dragFrom = null;
+              this._dragOver = null;
+              this._moveTo(from, index);
+            }}>
+            ${this._renderSeries(series, index, sources.length)}
+          </div>`)
         : html`<div class="empty">No series yet. Add one to plot an entity or a data source.</div>`}
     `;
   }
