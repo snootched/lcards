@@ -182,7 +182,7 @@ export function getChartSchema(options = {}) {
                     states: {
                         type: 'array',
                         items: { type: 'string' },
-                        description: 'rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity\'s states. Default: every state.',
+                        description: 'rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, between:N:M. Default: every state.',
                         examples: [['heat', 'cool'], ['active']]
                     },
                     min_duration: {
@@ -365,8 +365,8 @@ export function getChartSchema(options = {}) {
                             type: 'array',
                             items: { type: 'string' },
                             default: ['active'],
-                            description: 'The states to shade: exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity\'s states. Default: active, so an off thermostat leaves no band.',
-                            examples: [['heat', 'cool'], ['active', 'unavailable']]
+                            description: 'The states to shade: exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, at_least:N, at_most:N, between:N:M (a light\'s brightness above 50). Default: active, so an off thermostat leaves no band.',
+                            examples: [['heat', 'cool'], ['active', 'unavailable'], ['above:50']]
                         },
                         min_duration: {
                             type: 'string',

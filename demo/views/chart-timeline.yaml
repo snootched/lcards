@@ -3,7 +3,8 @@
 # LIGHTS, DOORS, the MODE selector and VALUE change them: the open bar on the
 # right grows, a change starts a new one. Top: the theme's state colours, as
 # Home Assistant's history draws them. Middle: colours by state, active only.
-# Bottom: VALUE as a line with the lights and doors shaded behind it.
+# Bottom: VALUE as a line with the lights and doors shaded behind it, then the
+# desk temperature with the times VALUE was above 50 shaded (a range band).
 # All three share sync_group: hover one and the others show the same moment.
 title: Timelines
 path: chart-timeline
@@ -85,5 +86,19 @@ sections:
           - entity: input_boolean.lcards_test_doors
             color: var(--lcards-blue)
             opacity: 0.3
+            label: true
+        grid_options: { columns: 24, rows: 4 }
+      # State band on a range of a number: the times VALUE was above 50, behind the
+      # desk temperature (2026-12-05). Move VALUE past 50 and a band starts.
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 2h
+        sync_group: timelines
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, float_precision: 1 }
+        state_bands:
+          - entity: input_number.lcards_test_value
+            states: [above:50]
+            color: var(--lcards-yellow)
             label: true
         grid_options: { columns: 24, rows: 4 }

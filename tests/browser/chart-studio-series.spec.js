@@ -72,7 +72,7 @@ test('chart types and tabs link to the chart docs', async ({ page }) => {
         for (const type of ['line', 'radar', 'pie', 'boxPlot']) {
             studio._workingConfig = { ...studio._workingConfig, chart_type: type };
             await studio.updateComplete;
-            links[type] = [...studio.shadowRoot.querySelectorAll('.info-guide-links a')].map(a => a.getAttribute('href'))
+            links[type] = [...studio.shadowRoot.querySelectorAll('lcards-form-section[header="Chart Type"] .info-guide-links a')].map(a => a.getAttribute('href'))
                 .find(h => h.includes('/cards/chart/'));
         }
         const tabs = {};
@@ -213,14 +213,17 @@ test('the series editor edits a sunburst path and raw options per series', async
     expect(found.source.echarts_options).toEqual({ label: { show: true } });
 });
 
-// A new chart starts with its type: the type comes first on the Data tab and every tile
-// can be picked before there are series (they used to be locked until enough were added)
+// A new chart starts with its type: after the help (sources and docs links, the user
+// 2026-12-05) the type comes first on the Data tab and every tile can be picked before
+// there are series (they used to be locked until enough were added)
 test('a new chart picks its type first, then adds series that type needs', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', sources: [] }, 'data');
     const r = await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
         const tab = studio.shadowRoot.querySelector('.data-tab');
-        const first = [...tab.children].find((e) => e.tagName === 'LCARDS-FORM-SECTION' || e.tagName === 'LCARDS-CHART-SERIES-LIST-EDITOR');
+        const sections = [...tab.children].filter((e) => e.tagName === 'LCARDS-FORM-SECTION' || e.tagName === 'LCARDS-CHART-SERIES-LIST-EDITOR');
+        const help = sections[0]?.getAttribute('header');
+        const first = sections[1];
         const tile = [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.textContent.includes('Sankey'));
         tile.click();
         await studio.updateComplete;
@@ -230,6 +233,7 @@ test('a new chart picks its type first, then adds series that type needs', async
         await studio.updateComplete;
         await list.updateComplete;
         return {
+            help,
             first: first?.getAttribute('header') ?? first?.tagName,
             type: studio._workingConfig.chart_type,
             next: info.includes('Next, add a series below.'),
@@ -237,6 +241,7 @@ test('a new chart picks its type first, then adds series that type needs', async
             fields: [...list.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label)
         };
     });
+    expect(r.help).toMatch(/^Help/);
     expect(r.first).toBe('Chart Type');
     expect(r.type).toBe('sankey');
     expect(r.next).toBe(true);
@@ -494,4 +499,31 @@ test('sankey board: drag series into a box and onto its Fed by', async ({ page }
         { entity: 'sensor.demo_humidity', name: 'Solar', feeds: 'House' }
     ]);
     expect(cfg.style.sankey.boxes).toEqual([{ name: 'House' }, { name: 'Living room', part_of: 'House' }]);
+});
+
+// The user (2026-12-05): a state band on a number (a light's brightness) had nothing to
+// compare. "Shade when: its value is in a range" writes a range key into states.
+test('state band: shade a range of a number', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }],
+        state_bands: [{ entity: 'sensor.demo_power' }] }, 'data');
+    const band = () => page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.state_bands[0]);
+    const pick = (label, value) => page.evaluate(async ([label, value]) => {
+        const studio = /** @type {any} */ (window).__studio;
+        await studio.updateComplete;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="State bands"]');
+        const sel = [...section.querySelectorAll('ha-selector')].find((s) => s.label === label);
+        if (!sel) return false;
+        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+        await studio.updateComplete;
+        return true;
+    }, [label, value]);
+    expect(await pick('Shade when', 'range')).toBe(true);
+    expect(await pick('Value', 50)).toBe(true);
+    expect((await band()).states).toEqual(['above:50']);
+    expect(await pick('When', 'between')).toBe(true);
+    expect(await pick('To', 80)).toBe(true);
+    expect((await band()).states).toEqual(['between:50:80']);
+    // back to states clears the range
+    expect(await pick('Shade when', 'states')).toBe(true);
+    expect((await band()).states).toBeUndefined();
 });

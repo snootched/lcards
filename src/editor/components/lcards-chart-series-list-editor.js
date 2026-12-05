@@ -190,6 +190,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         margin-right: var(--ha-space-2);
         color: var(--warning-color);
       }
+      .list-item {
+        border: var(--ha-border-width-sm) solid var(--divider-color);
+        border-radius: var(--ha-border-radius-md);
+        padding: var(--ha-space-2);
+        background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+      }
       .band-row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -565,9 +571,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   _renderColour(series, index, bands) {
     const map = series.color && typeof series.color === 'object' ? series.color : null;
     const byValue = bands && (!!map || this._bandDrafts.has(index));
-    const picker = (label, value, onChange) => html`
+    const picker = (label, value, onChange, preview = true) => html`
       <label class="field-label">${label}</label>
-      <lcards-color-picker .hass=${this.hass} .value=${value ?? ''} .showPreview=${true}
+      <lcards-color-picker .hass=${this.hass} .value=${value ?? ''} .showPreview=${preview}
         @value-changed=${(e) => onChange(e.detail.value || undefined)}>
       </lcards-color-picker>`;
     if (!bands) {
@@ -609,7 +615,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         ${byValue ? html`
           <p class="hint">${this.config?.chart_type === 'gauge' ? 'Each band colours its part of the dial.' : 'The line takes the colour of the band its value is in.'}</p>
           ${rows.map((r, i) => html`
-            <div class="band-row">
+            <div class="band-row list-item">
               ${this._select('When', r.op, [
                 { value: 'below', label: 'Below' },
                 { value: 'above', label: 'Above' },
@@ -621,10 +627,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               <ha-icon-button .label=${'Remove band'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
                 <ha-icon icon="mdi:delete"></ha-icon>
               </ha-icon-button>
-              <div class="band-colour">${picker('Band colour', r.color, (v) => commit(rows.map((x, j) => (j === i ? { ...x, color: v ?? '' } : x))))}</div>
+              <div class="band-colour">${picker('Band colour', r.color, (v) => commit(rows.map((x, j) => (j === i ? { ...x, color: v ?? '' } : x))), false)}</div>
             </div>
           `)}
-          <ha-button appearance="plain" @click=${() => commit([...rows, { op: 'above', a: '', color: '' }])}>
+          <ha-button appearance="outlined" @click=${() => commit([...rows, { op: 'above', a: '', color: '' }])}>
             <ha-icon icon="mdi:plus" slot="start"></ha-icon>
             Add band
           </ha-button>
@@ -687,7 +693,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       <lcards-form-section header="Rings" icon="mdi:chart-donut-variant" nested outlined ?expanded=${true}
         description="The rings this series sits in, from the middle out (Ground, then Kitchen). None: its floor and area in Home Assistant">
         ${rows.map((ring, i) => html`
-          <div class="band-row">
+          <div class="band-row list-item">
             <div class="ring-field">
               <ha-selector .required=${false} .hass=${this.hass}
                 .label=${i === 0 ? 'Middle ring' : `Ring ${i + 1}`}
@@ -702,7 +708,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             </ha-icon-button>
           </div>
         `)}
-        <ha-button appearance="plain" @click=${() => commit([...rows, ''])}>
+        <ha-button appearance="outlined" @click=${() => commit([...rows, ''])}>
           <ha-icon icon="mdi:plus" slot="start"></ha-icon>
           Add ring
         </ha-button>

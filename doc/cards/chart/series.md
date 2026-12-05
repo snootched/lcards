@@ -496,6 +496,7 @@ sources:
 
 - Each band is an entity's history, drawn state by state on the chart's time axis. Bands work on time charts: `line`, `area`, `column`, `scatter`, `rangeArea`, `rangeBar`, `candlestick` and `boxPlot`.
 - Only active states are shaded unless `states` says otherwise, so an `off` thermostat leaves the chart clear. `states` takes exact states and the words `active`, `inactive` and `unavailable`, as on a [timeline](./types#timelines).
+- For a number (a light's brightness, a power reading), `states` takes a range instead: `above:50`, `below:20`, `between:20:80`, `at_least:50` or `at_most:20` shades the times the value was in it. In Chart Studio, set Shade when to "Its value is in a range".
 - Bands take the theme's state colours, as Home Assistant's history does: HA-LCARS shades heating orange and cooling blue. `color` sets one colour or a colour per state, with the same keys as the other cards' state colours.
 - `label: true` writes the state at the top of each band.
 
@@ -516,6 +517,22 @@ state_bands:
     label: true
 ```
 
+```yaml live
+# when it was warmer than 15 °C outside, behind the room's temperature
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    name: Hall
+state_bands:
+  - entity: sensor.demo_outdoor_temperature
+    states:
+      - above:15
+    min_duration: 30min
+    label: true
+```
+
 ::: details More about state bands
 - **Several bands** overlap where their states do; give each its own `color` and a lower `opacity` to tell them apart.
 - **An attribute** can be shaded instead of the state: `attribute: hvac_action` shades `heating` and `cooling`, what the thermostat is really doing rather than its mode.
@@ -528,7 +545,7 @@ state_bands:
 | `state_bands` | list | - | The bands, each with the keys below |
 | `entity` | string | required | The entity whose states are shaded |
 | `attribute` | string | - | Shade this attribute's values instead of the state |
-| `states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable` |
+| `states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable`, or a range of a number (`above:50`, `below:20`, `between:20:80`, `at_least:N`, `at_most:N`) |
 | `min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
 | `color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
 | `opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
