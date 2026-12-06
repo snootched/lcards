@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.1-dev.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "type": "object",
  "title": "LCARdS Layout View",
  "description": "Dashboard view type whose whole view is a CSS grid. Uses the lovelace-layout-card grid-layout schema: a `layout` block plus `cards` placed by `view_layout.grid-area`.",

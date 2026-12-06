@@ -1,6 +1,6 @@
 # LCARdS for Claude
 
-The LCARdS skill as a Claude plugin, built for LCARdS 2026.12.1-dev.1. Claude uses it to write, fix and explain
+The LCARdS skill as a Claude plugin, built for LCARdS 2026.12.1. Claude uses it to write, fix and explain
 [LCARdS](https://lcards.unimatrix01.ca/) configuration for Home Assistant: LCARS-style cards, views and dashboards. It carries
 every card option and built-in name for this version, the user docs, the dashboard gallery, the HA-LCARS
 theme and UIX styling references, and the config checker.
