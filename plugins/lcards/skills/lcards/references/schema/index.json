@@ -1,7 +1,7 @@
 {
- "$comment": "LCARdS 2026.12.1: index of the published JSON Schemas. Generated; do not hand-edit.",
- "lcards_version": "2026.12.1",
- "generated_at": "2026-12-05T23:53:23.892Z",
+ "$comment": "LCARdS 2026.12.1-dev.1: index of the published JSON Schemas. Generated; do not hand-edit.",
+ "lcards_version": "2026.12.1-dev.1",
+ "generated_at": "2026-12-06T03:01:12.812Z",
  "usage": "Load the file for the card, view or strategy you are writing YAML for, plus the shared files it lists under \"uses\" (it references them as {\"$ref\": \"../shared/<name>.json\"}). Only use properties a schema declares; do not invent keys. lcards-schema.json at the site root holds everything in one file. registries.json lists the built-in names (presets, components, animation and background presets, filters, sound assets, MSD backgrounds, theme tokens) a value must match.",
  "cards": {
   "lcards-button": {
@@ -9,7 +9,7 @@
    "type": "custom:lcards-button",
    "title": "LCARdS Button Card Configuration",
    "description": "Complete configuration schema for lcards-button custom card",
-   "bytes": 98732,
+   "bytes": 98738,
    "uses": [
     "action",
     "animation",
@@ -25,7 +25,7 @@
    "type": "custom:lcards-slider",
    "title": "LCARdS Slider Card Configuration",
    "description": "Complete configuration schema for lcards-slider custom card",
-   "bytes": 127644,
+   "bytes": 127650,
    "uses": [
     "action",
     "animation",
@@ -40,7 +40,7 @@
    "type": "custom:lcards-elbow",
    "title": "LCARdS Elbow Card Configuration",
    "description": "Complete configuration schema for lcards-elbow custom card with LCARS corner treatments. Supports dynamic theme integration via HA-LCARS input_number helpers (input_number.lcars_horizontal, input_number.lcars_vertical).",
-   "bytes": 105657,
+   "bytes": 105663,
    "uses": [
     "action",
     "animation",
@@ -56,7 +56,7 @@
    "type": "custom:lcards-chart",
    "title": "LCARdS Chart Card Configuration",
    "description": "Complete configuration schema for lcards-chart custom card (v1.18.0+ nested structure)",
-   "bytes": 110267,
+   "bytes": 110273,
    "uses": [
     "rules"
    ],
@@ -65,7 +65,7 @@
   "lcards-data-grid": {
    "file": "cards/lcards-data-grid.json",
    "type": "custom:lcards-data-grid",
-   "bytes": 82502,
+   "bytes": 82508,
    "uses": [
     "action",
     "animation",
@@ -79,7 +79,7 @@
    "type": "custom:lcards-alert-overlay",
    "title": "LCARdS Alert Overlay",
    "description": "Full-screen alert overlay card that reacts to the lcards_alert_mode input_select",
-   "bytes": 18668,
+   "bytes": 18674,
    "uses": [],
    "docs": "docs/cards/alert-overlay/index.md"
   },
@@ -88,7 +88,7 @@
    "type": "custom:lcards-select-menu",
    "title": "LCARdS Select Menu Card Configuration",
    "description": "Renders an input_select entity as a grid of LCARS-styled option buttons. Each button calls input_select.select_option when tapped. The selected option is styled as \"active\", all others as \"inactive\".",
-   "bytes": 50046,
+   "bytes": 50052,
    "uses": [
     "action",
     "rules",
@@ -99,7 +99,7 @@
   "lcards-layout-card": {
    "file": "cards/lcards-layout-card.json",
    "type": "custom:lcards-layout-card",
-   "bytes": 4999,
+   "bytes": 5005,
    "uses": [],
    "docs": "docs/cards/layout-card/index.md"
   },
@@ -108,7 +108,7 @@
    "type": "custom:lcards-msd-card",
    "title": "MSD Card",
    "description": "Master Systems Display card with overlays and routing",
-   "bytes": 101439,
+   "bytes": 101445,
    "uses": [
     "animation",
     "background-animation",
@@ -120,7 +120,7 @@
   "lcards-astrometrics-card": {
    "file": "cards/lcards-astrometrics-card.json",
    "type": "custom:lcards-astrometrics-card",
-   "bytes": 126438,
+   "bytes": 126444,
    "uses": [
     "astrometrics-action",
     "astrometrics-objects",
@@ -136,7 +136,7 @@
    "type": "custom:lcards-layout-view",
    "title": "LCARdS Layout View",
    "description": "Dashboard view type whose whole view is a CSS grid. Uses the lovelace-layout-card grid-layout schema: a `layout` block plus `cards` placed by `view_layout.grid-area`.",
-   "bytes": 4443,
+   "bytes": 4449,
    "uses": [],
    "docs": "docs/cards/layout-view/index.md"
   }
@@ -147,7 +147,7 @@
    "type": "custom:lcars-shell",
    "title": "LCARS Shell Dashboard Strategy",
    "description": "Dashboard strategy that generates a full LCARS shell (header, sidebars, content panel) on a custom:lcards-layout-view. Set it as the dashboard's `strategy:` block.",
-   "bytes": 1666,
+   "bytes": 1672,
    "uses": [],
    "docs": "docs/getting-started/dashboard-strategies.md"
   },
@@ -156,7 +156,7 @@
    "type": "custom:lcars-shell-picard",
    "title": "LCARS Shell Dashboard Strategy (Picard)",
    "description": "Dashboard strategy that generates a Picard-style LCARS screen (a code-block column, a display sweep round the room light panel, the room's readings and gauges, utility pills and page tabs) on a custom:lcards-layout-view. Set it as the dashboard's `strategy:` block.",
-   "bytes": 1784,
+   "bytes": 1790,
    "uses": [],
    "docs": "docs/getting-started/dashboard-strategies.md"
   },
@@ -165,7 +165,7 @@
    "type": "custom:lcars-readings",
    "title": "LCARS section strategy: lcars-readings",
    "description": "Section strategy for a sections view (a section's `strategy:` block): a readings list of the target's sensors (a number column or a table, classic or Picard). Home Assistant generates it again when areas, devices or entities change.",
-   "bytes": 5537,
+   "bytes": 5543,
    "uses": [],
    "docs": "docs/getting-started/section-strategies.md"
   },
@@ -174,7 +174,7 @@
    "type": "custom:lcars-gauges",
    "title": "LCARS section strategy: lcars-gauges",
    "description": "Section strategy for a sections view (a section's `strategy:` block): gauges for the target's percentages, temperatures and number helpers (classic pill bars or Picard column gauges). Home Assistant generates it again when areas, devices or entities change.",
-   "bytes": 5115,
+   "bytes": 5121,
    "uses": [],
    "docs": "docs/getting-started/section-strategies.md"
   },
@@ -183,7 +183,7 @@
    "type": "custom:lcars-controls",
    "title": "LCARS section strategy: lcars-controls",
    "description": "Section strategy for a sections view (a section's `strategy:` block): toggles for the target's lights, switches, fans and toggle helpers (classic pills or Picard filled buttons). Home Assistant generates it again when areas, devices or entities change.",
-   "bytes": 5114,
+   "bytes": 5120,
    "uses": [],
    "docs": "docs/getting-started/section-strategies.md"
   }
@@ -192,42 +192,42 @@
   "rules": {
    "file": "shared/rules.json",
    "description": "Dynamic styling rules evaluated by RulesEngine singleton. Rules can target overlays across all cards using IDs, tags, types, or patterns.",
-   "bytes": 262662,
+   "bytes": 262668,
    "uses": []
   },
   "animation": {
    "file": "shared/animation.json",
    "description": "Visual animation triggered by user interactions or entity state changes",
-   "bytes": 215710,
+   "bytes": 215716,
    "uses": []
   },
   "background-animation": {
    "file": "shared/background-animation.json",
    "description": "Animated background layers drawn behind the card content: a list of effects (preset plus config), or { inset, effects }.",
-   "bytes": 252992,
+   "bytes": 252998,
    "uses": []
   },
   "state-color": {
    "file": "shared/state-color.json",
-   "bytes": 19642,
+   "bytes": 19648,
    "uses": []
   },
   "filter": {
    "file": "shared/filter.json",
    "description": "Filter configuration (CSS or SVG filter primitives)",
-   "bytes": 13829,
+   "bytes": 13835,
    "uses": []
   },
   "action": {
    "file": "shared/action.json",
    "description": "Action to perform on interaction (tap, hold, or double-tap). Supports toggle, service calls, navigation, more-info dialog, or no action.",
-   "bytes": 7457,
+   "bytes": 7463,
    "uses": []
   },
   "astrometrics-objects": {
    "file": "shared/astrometrics-objects.json",
    "description": "What the scene draws. type picks one of: grid, volume, sphere, image, glow, nebula, model, ring, path, beam, belt, asteroid, comet, galaxy, trail, cube, lightning, crystalline, satellites, system.",
-   "bytes": 243717,
+   "bytes": 243723,
    "uses": [
     "astrometrics-action"
    ]
@@ -235,7 +235,7 @@
   "astrometrics-action": {
    "file": "shared/astrometrics-action.json",
    "description": "Action on a tap or hold: any card action (more-info, toggle, perform-action, navigate, url, ...), or fly-to. fly-to flies the camera to this point or object, or to the named view in view.",
-   "bytes": 7190,
+   "bytes": 7196,
    "uses": []
   }
  },
