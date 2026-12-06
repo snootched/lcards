@@ -462,7 +462,8 @@ async function mouseDrag(page, from, to) {
 
 // Batch E (the user, 2026-12-05): series reorder by dragging their handle
 test('series: drag a series by its handle to another place', async ({ page }) => {
-    await page.setViewportSize({ width: 1200, height: 3600 });
+    // the chart type tiles have pictures (2026-12-05): the list sits lower
+    await page.setViewportSize({ width: 1200, height: 5200 });
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [
         { entity: 'sensor.demo_power', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }, { entity: 'sensor.demo_temperature', name: 'C' }
     ] }, 'data');
@@ -612,4 +613,74 @@ test('sankey board: a target\'s entities show; a supply on Top level feeds every
     expect(await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.style.sankey.levels)).toEqual(['area']);
     // now each entity sits under its area box
     await expect(board.locator('.board-box-head .board-chip').filter({ hasText: 'Engineering' })).toHaveCount(1);
+});
+
+// The user (2026-12-05): renaming the total on the Appearance tab left the supplies
+// feeding a new box still called Total; the rename now carries feeds and part_of along
+test('sankey: renaming the total keeps what feeds it on Top level', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Kitchen' }, { entity: 'sensor.demo_humidity', name: 'Office' },
+        { entity: 'sensor.demo_energy', name: 'Solar', feeds: 'Total' }
+    ], style: { sankey: { boxes: [{ name: 'Floor', part_of: 'Total' }] } } }, 'data');
+    const cfg = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('style.sankey.total_name', 'Home');
+        studio._updateConfig('style.sankey.total_name', 'House');
+        await studio.updateComplete;
+        return studio._workingConfig;
+    });
+    expect(cfg.sources[2].feeds).toBe('House');
+    expect(cfg.style.sankey.boxes[0].part_of).toBe('House');
+    expect(cfg.style.sankey.total_name).toBe('House');
+});
+
+// The user (2026-12-05): (None) in the Background / Foreground colour pickers saved '',
+// which failed the colour pattern; an empty colour now removes the key
+test('a colour picker set to (None) removes the colour instead of saving an empty one', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }],
+        style: { colors: { background: 'var(--lcars-black)', foreground: 'var(--lcars-white)' } } }, 'data');
+    const colors = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._setNestedValue('style.colors.background', '');
+        studio._setNestedValue('style.colors.foreground', null);
+        await studio.updateComplete;
+        return studio._workingConfig.style.colors;
+    });
+    expect(colors).toEqual({});
+});
+
+// Walkthrough 3 (2026-12-05): a box's first part filled its parts area, so a second
+// meter dropped there went inside the first; meters in a box are chips now, and the
+// flow list repeated the tree once per supply; the Feeds list started empty
+test('sankey board: a second part dropped into a box joins the box; flows list once; Feeds offers the total', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Console' }, { entity: 'sensor.demo_humidity', name: 'Lighting' },
+        { entity: 'sensor.demo_energy', name: 'Grid', feeds: 'Total' }, { entity: 'sensor.demo_battery', name: 'Solar', feeds: 'Total' },
+        { entity: 'sensor.demo_temperature', name: 'Climate' }
+    ], style: { sankey: { boxes: [{ name: 'Bridge' }] } } }, 'data');
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chip = (name) => board.locator('.board-chip').filter({ hasText: name }).first();
+    const box = (name) => board.locator('.board-box').filter({ has: page.locator('.board-box-head .board-chip', { hasText: name }) }).last();
+    await mouseDrag(page, chip('Console'), box('Bridge').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Lighting'), box('Bridge').locator(':scope > .board-parts'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources.slice(0, 2).map((s) => s.part_of)).toEqual(['Bridge', 'Bridge']);
+    // each flow once, though two supplies reach the same total
+    const lines = (await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents()).map((l) => l.trim());
+    expect(lines.filter((l) => l === 'Bridge → Console')).toHaveLength(1);
+    // Feeds on a series: the total first, then the boxes
+    const options = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 2;
+        list.requestUpdate();
+        await list.updateComplete;
+        const feeds = [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === 'Feeds');
+        return feeds?.selector.select.options.map((o) => o.value);
+    });
+    expect(options?.[0]).toBe('Total');
+    expect(options).toContain('Bridge');
+    expect(options).not.toContain('Solar');
 });

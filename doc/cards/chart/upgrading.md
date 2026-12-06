@@ -61,9 +61,9 @@ sources:
 
 ## Charts before 2026.12.1
 
-**Since 2026.12.1 charts are drawn with Apache ECharts instead of ApexCharts, and a few style keys changed with it.** Your charts keep working: the card converts the old keys when it loads, and the editor writes the new ones when you save.
+**Open each chart card in the editor and save it once: since 2026.12.1 charts are drawn with Apache ECharts instead of ApexCharts, and a few style keys changed with it.** Your charts keep working meanwhile: the card converts the old keys when it loads, and the editor writes the new ones when you save (it lists what it changed).
 
-- Open each chart card in the editor and save it once to keep the conversion; the editor lists what it changed.
+- Older LCARdS releases were withdrawn: they bundled an ApexCharts version whose licence does not allow it in LCARdS.
 - Raw ApexCharts options in `style.chart_options` mean nothing to ECharts. The card converts the few the docs described and drops the rest; write their ECharts equivalent under [`style.echarts_options`](./styling#raw-echarts-options) if you need them.
 
 ```yaml live
@@ -89,7 +89,6 @@ style:
 - **What looks different:** fonts, label placement and animation are close to before but not identical. Polar area charts no longer draw rings and spokes behind the slices. Pattern fills draw diagonal stripes.
 - **Zoom:** a mouse drag or a pinch zooms a time chart, Ctrl and the wheel zoom too, and a plain wheel scrolls the dashboard. The toolbar saves a picture but no longer exports CSV.
 - **Linked charts** (`sync_group`) now share the hovered moment and the zoom with every chart in the group, timelines and charts over other windows included.
-- **Older releases** were withdrawn: they bundled an ApexCharts version whose licence does not allow it in LCARdS.
 :::
 
 | Before 2026.12.1 | Since 2026.12.1 |

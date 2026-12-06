@@ -145,6 +145,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
   static get styles() {
     return [editorStyles, css`
+      .band-other {
+        margin-top: var(--ha-space-4);
+      }
       :host {
         display: block;
       }
@@ -622,12 +625,14 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           <p class="hint">${this.config?.chart_type === 'gauge' ? 'Each band colours its part of the dial.' : 'The line takes the colour of the band its value is in.'}</p>
           ${rows.map((r, i) => html`
             <div class="band-row list-item">
-              ${this._select('When', r.op, [
-                { value: 'below', label: 'Below' },
-                { value: 'above', label: 'Above' },
-                { value: 'between', label: 'Between' }
-              // the field's clear button: a band always has a When
-              ], (v) => { if (v) commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))); })}
+              <ha-selector .required=${true} .hass=${this.hass} .label=${'When'} .value=${r.op}
+                .selector=${{ select: { mode: 'dropdown', options: [
+                  { value: 'below', label: 'Below' },
+                  { value: 'above', label: 'Above' },
+                  { value: 'between', label: 'Between' }
+                ] } }}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { const v = e.detail.value; if (v) commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))); }}>
+              </ha-selector>
               ${this._number(r.op === 'between' ? 'From' : 'Value', r.a === '' ? undefined : r.a, (v) => commit(rows.map((x, j) => (j === i ? { ...x, a: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' })}
               ${r.op === 'between' ? this._number('To', r.b === '' ? undefined : r.b, (v) => commit(rows.map((x, j) => (j === i ? { ...x, b: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' }) : html`<span></span>`}
               <ha-icon-button .label=${'Remove band'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
@@ -640,12 +645,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             <ha-icon icon="mdi:plus" slot="start"></ha-icon>
             Add band
           </ha-button>
-          ${picker('Other values', map?.default, (v) => {
+          <div class="band-other">${picker('Other values', map?.default, (v) => {
             this._bandOther.set(index, v);
             const next = { ...(map ?? {}) };
             if (v) next.default = v; else delete next.default;
             this._patch(index, { color: Object.keys(next).length ? next : undefined });
-          })}
+          })}</div>
         ` : picker('Colour', typeof series.color === 'string' ? series.color : '', (v) => this._patch(index, { color: v }))}
       </div>
     `;
@@ -768,6 +773,24 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   /**
+   * The Home Assistant area names of the series' entities and of their targets' areas
+   * (the boxes Group by area makes).
+   * @returns {string[]}
+   */
+  _areaNames() {
+    const hass = /** @type {any} */ (this.hass);
+    const areas = hass?.areas ?? {};
+    const out = new Set();
+    for (const s of this._sources) {
+      const entry = s.entity ? hass?.entities?.[s.entity] : null;
+      const areaId = entry?.area_id ?? (entry?.device_id ? hass?.devices?.[entry.device_id]?.area_id : null);
+      if (areaId && areas[areaId]?.name) out.add(areas[areaId].name);
+      for (const id of [].concat(s.target?.area_id ?? [])) if (areas[id]?.name) out.add(areas[id].name);
+    }
+    return [...out];
+  }
+
+  /**
    * Sankey: the series' box and where it sits. "Part of" lists the other boxes
    * except this one and those inside it (a loop); a new name makes a new box.
    * @param {Record<string, any>} series
@@ -790,11 +813,18 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     };
     // supplies (series that feed a box) aren't boxes to be part of
     const supplies = new Set(this._sources.filter((x) => x.feeds).map((x) => this._displayName(x)));
-    const choices = names.filter((n) => n !== own && (role === 'part_of' ? !inside(n) && !supplies.has(n) : !above(n)));
+    const sankey = this.config?.style?.sankey ?? {};
+    const totalName = String(sankey.total_name ?? '').trim() || 'Total';
+    // with Group by area, the areas are boxes too (the meters' own, and a target's)
+    const areaNames = Array.isArray(sankey.levels) && sankey.levels.includes('area') ? this._areaNames() : [];
+    const boxNames = [...new Set([...names, ...areaNames])];
+    const choices = boxNames.filter((n) => n !== own && n !== totalName && (role === 'part_of' ? !inside(n) && !supplies.has(n) : !above(n) && !supplies.has(n)));
     const current = String(series[role] ?? '').trim();
     const options = [
       // not '': Home Assistant's typed-value picker ignores choosing an empty value
       ...(role === 'part_of' ? [{ value: TOP_LEVEL, label: TOP_LEVEL }] : []),
+      // a supply can feed everything at the top (walkthrough 3: the list was empty until then)
+      ...(role === 'feeds' ? [{ value: totalName, label: `${totalName} (everything at the top)` }] : []),
       ...choices.map((n) => ({ value: n, label: n }))
     ];
     if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });

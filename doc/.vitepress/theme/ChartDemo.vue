@@ -37,7 +37,7 @@
 // host) on generated sample data, so demos match what the card draws.
 import PlaygroundAssist from './PlaygroundAssist.vue'
 import { ref, shallowRef, computed, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue'
-import { SAMPLE_ENTITIES, samplePoints, sampleStates, sampleStatistics, describeEntity, tokenLookup, LCARS_DEMO_VARS, STATE_DEMO_VARS } from './chart-demo-data.js'
+import { SAMPLE_ENTITIES, samplePoints, sampleStates, sampleStatistics, describeEntity, tokenLookup, LCARS_DEMO_VARS, STATE_DEMO_VARS, SAMPLE_HOUSE } from './chart-demo-data.js'
 
 const props = defineProps({
   /** URI-encoded YAML (set by the ```yaml live fence) */
@@ -265,6 +265,8 @@ async function render() {
       size: [width, props.height],
       bands,
       bandPoints,
+      // the sample registries: a sankey's levels find each meter's area
+      hass: mods.sampleHass,
       element: chartEl.value
     })
     const chartType = canonical.chart_type || 'line'
@@ -339,7 +341,12 @@ onMounted(async () => {
     schema: chartSchema.getChartSchema(),
     // the sample states and registries the other demos use: a target source (a label,
     // an area) expands to its entities, narrowed by its filter, as on a dashboard
-    sampleHass: { states: demoStates.DEMO_STATES, ...cardEnv.SAMPLE_REGISTRIES },
+    sampleHass: {
+      states: { ...demoStates.DEMO_STATES, ...SAMPLE_HOUSE.states },
+      devices: cardEnv.SAMPLE_REGISTRIES.devices,
+      entities: { ...cardEnv.SAMPLE_REGISTRIES.entities, ...SAMPLE_HOUSE.entities },
+      areas: { ...cardEnv.SAMPLE_REGISTRIES.areas, ...SAMPLE_HOUSE.areas }
+    },
     expandTarget: (/** @type {any} */ hass, /** @type {any} */ item) => targets.orderTargetIds(
       targets.filterTargetIds(hass, targets.resolveTarget(hass, item.target), item.filter, item.target), hass.states, item)
   }

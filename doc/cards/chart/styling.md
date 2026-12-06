@@ -54,7 +54,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.colors.series` | list | your theme's chart colours | Series colours, used in order |
-| `style.colors.stroke` | list | the series colours (black on polar area, the axis colour on box plots) | Line and outline colours |
+| `style.colors.stroke` | list | the series colours (on pie, donut and polar area: the background colour, so slices stand apart; the axis colour on box plots) | Line and outline colours; pie, donut and polar area outline every slice in the first |
 | `style.colors.fill` | list | the series colours | Area and column fill colours |
 | `style.colors.background` | colour | `transparent` | Chart background |
 | `style.colors.foreground` | colour | `var(--lcars-text-light)` (`var(--lcars-text-dark)` in light mode) | Default text and label colour |
@@ -90,8 +90,8 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.stroke.width` | number | `2` | Line width, px (0 to 10) |
-| `style.stroke.curve` | string | `smooth` | `smooth`, `straight`, `stepline` or `monotoneCubic` |
+| `style.stroke.width` | number | `2` (`1` on range areas) | Line width, px (0 to 10) |
+| `style.stroke.curve` | string | `smooth` (`straight` on range areas) | `smooth`, `straight`, `stepline` or `monotoneCubic` |
 | `style.stroke.dash_array` | number | `0` | Dash length, px; `0` is solid (0 to 20) |
 
 ## style.fill
@@ -133,7 +133,7 @@ style:
 | `style.fill.gradient.type` | string | `vertical` | `vertical` (top to bottom), `horizontal`, `diagonal1` or `diagonal2` |
 | `style.fill.gradient.shade_intensity` | number | `0.5` | How much lighter or darker the end is, 0 to 1 |
 | `style.fill.gradient.opacity_from` | number | `style.fill.opacity` | Opacity where the gradient starts, 0 to 1 |
-| `style.fill.gradient.opacity_to` | number | `0.1` | Opacity where the gradient ends, 0 to 1 |
+| `style.fill.gradient.opacity_to` | number | `0.1` with `opacity_from` set, else the fill opacity × 0.15 | Opacity where the gradient ends, 0 to 1 |
 | `style.bar.border_radius` | number | `0` | Corner radius of columns and bars, px (0 to 50) |
 
 ## style.markers
@@ -162,7 +162,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.markers.size` | number | `0` (`6` on scatter) | Point size, px (0 to 20); `0` hides them |
-| `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `triangle`, `star`, `cross`, `plus` or `line` |
+| `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `rhombus`, `triangle`, `star`, `cross`, `plus` or `line` |
 | `style.markers.stroke.width` | number | `2` (`0` on scatter) | Point outline width, px (0 to 10) |
 
 ## style.grid

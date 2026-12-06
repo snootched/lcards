@@ -130,3 +130,26 @@ export async function waitForSceneSettled(page, selector) {
     }
     await page.waitForTimeout(1500);
 }
+
+/**
+ * An HA-LCARS theme's CSS variables as plain values, from the committed snapshot
+ * (scripts/data/ha-lcars/snapshot.json: the palette, the dark mode defaults, the theme).
+ * @param {string} name
+ * @returns {Record<string, string>} variable name (no --) -> value
+ */
+export function themeVars(name) {
+    const snap = JSON.parse(readFileSync(join(ROOT, 'scripts/data/ha-lcars/snapshot.json'), 'utf8'));
+    const theme = snap.themes.find((t) => t.name === name);
+    if (!theme) throw new Error(`no HA-LCARS theme ${name} in the snapshot`);
+    const defs = {
+        ...Object.fromEntries(snap.palette.map((c) => [c.name, c.value])),
+        ...(snap.mode_defaults?.dark ?? {}),
+        ...theme.vars,
+    };
+    const resolve = (value, depth = 0) => String(value).replace(/var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)/g, (m, ref, fallback) => {
+        if (depth > 10) return m;
+        if (ref in defs) return resolve(defs[ref], depth + 1);
+        return fallback ? resolve(fallback, depth + 1) : m;
+    });
+    return Object.fromEntries(Object.entries(defs).map(([k, v]) => [k, resolve(v)]));
+}

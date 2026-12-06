@@ -31,6 +31,7 @@
     "validate:config": "node --no-maglev scripts/lcards-validate.mjs",
     "astro:pictures": "node scripts/astro-pictures.mjs",
     "picker:pictures": "node scripts/picker-pictures.mjs",
+    "chart:pictures": "node scripts/chart-type-pictures.mjs",
     "pictures:theme": "node scripts/capture-picture-theme.mjs",
     "gallery:shots": "node --no-maglev scripts/dashboard-shots.mjs doc/gallery/dashboards/*.yaml --video",
     "shots:voice-skin": "node scripts/voice-skin-shots.mjs",

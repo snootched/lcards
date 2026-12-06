@@ -154,7 +154,7 @@ data_sources:
 - `target` is Home Assistant's target object: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id`, each one id or a list. A label counts on the entity, its device or its area.
 - Each series is named by its entity's name and takes the next colour of `style.colors.series`. The source's other keys (`statistics`, `attribute`, `type`, `curve`, `stroke_width`, `unit` ...) apply to every series; `name` is not used.
 - `sort` orders the series (and so their colours and legend entries): `name` (default), `state` (current value, low to high) or `none`. `max_items` keeps the first ones.
-- `filter` keeps only the entities of a kind: an area brings in its lights and switches too, so `device_class: power` keeps its power meters. It takes Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`.
+- `filter` keeps only the entities of a kind: an area brings in its lights and switches too, so `device_class: power` keeps its power meters. It takes Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`. To cover the whole house, list your floors (`floor_id`) or areas: a target always names something.
 - The chart loads again when a label, area or device change in Home Assistant adds or removes an entity, not on every state change.
 
 ```yaml live
@@ -164,6 +164,20 @@ sources:
   - target:
       label_id: lcards_test_engine
     stroke_width: 2
+```
+
+```yaml live
+# every battery in two rooms, lowest first, as a bar race
+type: custom:lcards-chart
+chart_type: barRace
+sources:
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: battery
+    sort: state
 ```
 
 ```yaml live
@@ -225,7 +239,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `name` | string | the entity's friendly name | Name in the legend and tooltip. A data source series is named after the data source (and its buffer) |
-| `type` | string | `chart_type` | `line`, `area`, `column` or `scatter`: draw this series differently from the chart |
+| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart |
 | `yaxis_id` | string | the first axis | The `id` of the [Y axis](#y-axes) this series uses |
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
 | [Line styles](#line-styles) | | | `color`, `curve`, `stroke_width`, `stroke_dash` and `opacity` |
@@ -510,6 +524,7 @@ sources:
 
 - Each band is an entity's history, drawn state by state on the chart's time axis. Bands work on time charts: `line`, `area`, `column`, `scatter`, `rangeArea`, `rangeBar`, `candlestick` and `boxPlot`.
 - Only active states are shaded unless `states` says otherwise, so an `off` thermostat leaves the chart clear. `states` takes exact states and the words `active`, `inactive` and `unavailable`, as on a [timeline](./types#timelines).
+- A thermostat's state is its mode (`heat`), not whether it ran: `attribute: hvac_action` with `states: [heating]` shades the times the heating actually ran.
 - For a number (a light's brightness, a power reading), `states` takes a range instead: `above:50`, `below:20`, `between:20:80`, `at_least:50` or `at_most:20` shades the times the value was in it. In Chart Studio, set Shade when to "Its value is in a range".
 - Bands take the theme's state colours, as Home Assistant's history does: HA-LCARS shades heating orange and cooling blue. `color` sets one colour or a colour per state, with the same keys as the other cards' state colours.
 - `label: true` writes the state at the top of each band.
@@ -549,7 +564,7 @@ state_bands:
 
 ::: details More about state bands
 - **Several bands** overlap where their states do; give each its own `color` and a lower `opacity` to tell them apart.
-- **An attribute** can be shaded instead of the state: `attribute: hvac_action` shades `heating` and `cooling`, what the thermostat is really doing rather than its mode. A light's brightness can't be: Home Assistant doesn't keep it in its history (see [Entity history](#entity-history)).
+- **An attribute** can be shaded instead of the state, as `hvac_action` above. A light's brightness can't be: Home Assistant doesn't keep it in its history (see [Entity history](#entity-history)).
 - **The last band** runs to now and grows while the state holds.
 - **Colours follow the alert mode**, like the rest of the chart.
 :::
@@ -557,13 +572,13 @@ state_bands:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `state_bands` | list | - | The bands, each with the keys below |
-| `entity` | string | required | The entity whose states are shaded |
-| `attribute` | string | - | Shade this attribute's values instead of the state |
-| `states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable`, or a range of a number (`above:50`, `below:20`, `between:20:80`, `at_least:N`, `at_most:N`) |
-| `min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
-| `color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
-| `opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
-| `label` | boolean | `false` | Write the state at the top of each band |
+| `state_bands[].entity` | string | required | The entity whose states are shaded |
+| `state_bands[].attribute` | string | - | Shade this attribute's values instead of the state |
+| `state_bands[].states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable`, or a range of a number (`above:50`, `below:20`, `between:20:80`, `at_least:N`, `at_most:N`) |
+| `state_bands[].min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
+| `state_bands[].color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
+| `state_bands[].opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
+| `state_bands[].label` | boolean | `false` | Write the state at the top of each band |
 
 ## Linked charts
 
