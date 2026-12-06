@@ -68,6 +68,9 @@ export function timelineColor(series, state, stateObj, ctx) {
     const key = stateKeyFor({ actualState: state, classifiedState: stateClass(stateObj, state), colorConfig: configured });
     if (key !== null) return ctx.resolve(configured[key]);
   }
+  // a range of a number (above:50) has no state colour of its own: the active one (the
+  // dark default was hard to see behind a line, walkthrough 3)
+  if (rangeLabel(state) !== null) return ctx.resolve('var(--state-active-color, var(--lcars-orange, #ff9900))');
   return ctx.colorer(state, stateObj);
 }
 

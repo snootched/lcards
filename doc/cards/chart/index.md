@@ -1,5 +1,5 @@
 ---
-description: "Chart card: plot Home Assistant sensors over time as lines, areas, columns, gauges, range bands and more, from entity history, long-term statistics or LCARdS data sources."
+description: "Chart card: plot Home Assistant sensors as lines, areas, columns, gauges, range bands, timelines, a calendar, a sankey of your power, 3D charts and more, from entity history, long-term statistics or LCARdS data sources."
 moved_anchors:
   where-the-data-comes-from: /cards/chart/series#where-the-data-comes-from
   gallery: /cards/chart/types
@@ -113,6 +113,15 @@ sources:
 | `boxPlot` | Spread of values per time bucket | See [Range charts](./types#range-charts) |
 | `candlestick` | Open, high, low and close per time bucket | See [Range charts](./types#range-charts) |
 | `rangeBar` | A timeline: a row per entity, a bar for each stretch of one state | Entity history, see [Timelines](./types#timelines) |
+| `calendar` | A month grid, a cell per day shaded by value | Daily [statistics](./series#long-term-statistics) over the window, see [Calendar](./types#calendar) |
+| `sankey` | Where power or energy goes: boxes joined by flows | The latest value of each series, or the window's total with statistics, see [Sankey](./types#sankey) |
+| `gauge` | A needle on a dial, banded by value | The latest value of one series, see [Needle gauge](./types#needle-gauge) |
+| `barRace` | Bars sorted by value, re-sorting as values change | The latest value of each series, see [Bar race](./types#bar-race) |
+| `polarBar` | A 24-hour clock, one bar per hour | Over the window, by hour of day, see [24-hour clock](./types#_24-hour-clock) |
+| `sunburst` | Rings of places and their parts | The latest value of each series, see [Sunburst](./types#sunburst) |
+| `themeRiver` | Stacked flowing bands over time | Over the window, see [Theme river](./types#theme-river) |
+| `bar3D`, `surface` | A day-by-hour grid as 3D bars or a surface | Over the window (a week or more), see [3D skyline](./types#_3d-skyline) |
+| `scatter3D` | Three series as points in 3D | The window, see [3D scatter](./types#_3d-scatter) |
 
 ## Card options
 

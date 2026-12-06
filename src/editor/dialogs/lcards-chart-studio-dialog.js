@@ -89,9 +89,19 @@ import { renderInfoGuide } from '../components/shared/info-guide.js';
 import { migrateChartConfig, isTargetSource } from '../../charts/chart-config-migration.js';
 import { normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../../utils/ha-targets.js';
+import { bundleUrl } from '../../utils/bundle-url.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
+
+/**
+ * A chart type's picture in the type tiles (scripts/chart-type-pictures.mjs renders them
+ * into src/assets/images/chart-types/, served at /lcards/images/chart-types/).
+ * @param {string} type
+ */
+export function chartTypePicture(type) {
+    return bundleUrl(`/lcards/images/chart-types/${type}.webp`);
+}
 
 export class LCARdSChartStudioDialog extends LitElement {
     static get properties() {
@@ -294,6 +304,17 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: block;
             }
 
+            /* a chart type tile's picture (the icon when it can't load) */
+            .chart-type-picture {
+                display: block;
+                width: 100%;
+                aspect-ratio: 16 / 9;
+                object-fit: cover;
+                border-radius: var(--ha-border-radius-sm);
+                margin-bottom: var(--ha-space-2);
+                background: #000;
+            }
+
             /* Override studio layout for 40/60 split (more preview space for charts) */
             .studio-layout {
                 grid-template-columns: 40% 60%;
@@ -400,6 +421,17 @@ export class LCARdSChartStudioDialog extends LitElement {
                 align-items: center;
                 padding: var(--ha-space-1);
                 border-radius: var(--ha-border-radius-sm);
+            }
+            .board-parts > .board-chip {
+                justify-self: start;
+            }
+            .board-slot {
+                padding: var(--ha-space-2);
+                border: var(--ha-border-width-sm) dashed var(--divider-color);
+                border-radius: var(--ha-border-radius-sm);
+            }
+            .sankey-board:not(.dragging) .board-slot {
+                display: none;
             }
             .sankey-board:not(.dragging) .board-empty-row {
                 display: none;
@@ -655,6 +687,11 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _updateConfig(path, value) {
+        // renaming the sankey's total carries what feeds it (feeds: Total) and what is part
+        // of it along, so supplies stay on Top level's Fed by (the user, 2026-12-05)
+        if (path === 'style.sankey.total_name') this._renameSankeyBox(
+            String(this._workingConfig.style?.sankey?.total_name ?? '').trim() || 'Total',
+            String(value ?? '').trim() || 'Total');
         const parts = path.split('.');
         const lastKey = parts.pop();
 
@@ -685,6 +722,31 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         // Trigger debounced preview card rebuild
         this._schedulePreviewUpdate();
+    }
+
+    /**
+     * Point every feeds and part_of that names one sankey box at another name (sources and
+     * style.sankey.boxes).
+     * @param {string} from
+     * @param {string} to
+     * @private
+     */
+    _renameSankeyBox(from, to) {
+        if (!from || from === to) return;
+        const swap = (/** @type {any} */ item) => {
+            if (!item || typeof item !== 'object') return item;
+            const next = { ...item };
+            if (typeof next.feeds === 'string' && next.feeds.trim() === from) next.feeds = to;
+            if (typeof next.part_of === 'string' && next.part_of.trim() === from) next.part_of = to;
+            return next;
+        };
+        const sources = this._workingConfig.sources;
+        const boxes = this._workingConfig.style?.sankey?.boxes;
+        this._workingConfig = {
+            ...this._workingConfig,
+            ...(Array.isArray(sources) && { sources: sources.map(swap) }),
+            ...(Array.isArray(boxes) && { style: { ...this._workingConfig.style, sankey: { ...this._workingConfig.style.sankey, boxes: boxes.map(swap) } } })
+        };
     }
 
     /**
@@ -1295,7 +1357,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 <div style="
                     display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
                     gap: 10px;">
                     ${chartTypes.map(type => {
                         const isCompatible = seriesCount >= type.minSeries;
@@ -1305,7 +1367,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             <div
                                 class="chart-type-card ${isSelected ? 'selected' : ''}"
                                 style="
-                                    padding: 12px;
+                                    padding: 8px 8px 10px;
                                     border: 2px solid ${isSelected ? 'var(--primary-color)' : 'var(--divider-color)'};
                                     border-radius: 8px;
                                     cursor: pointer;
@@ -1318,7 +1380,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                                 @click=${() => this._pickChartType(type.value)}
                                 title="${type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc}">
 
-                                <ha-icon icon="${type.icon}" style="font-size: 28px; margin-bottom: 6px;"></ha-icon>
+                                <img class="chart-type-picture" src=${chartTypePicture(type.value)} alt="" loading="lazy" decoding="async"
+                                    @error=${(/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.target).replaceWith(Object.assign(document.createElement('ha-icon'), { icon: type.icon })); }}>
                                 <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">
                                     ${type.label}
                                 </div>
@@ -1707,7 +1770,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <div class="board-box-head">${chip(b)}</div>
                     ${fedStrip(name, fedOf(b), 'Fed by', 'drop a supply here')}
                     <div class="board-parts ${parts.length ? '' : 'board-empty-row'}">
-                        ${parts.length ? parts.map((p) => (partsOf(p).length || fedOf(p).length || depth < 4 ? box(p, depth + 1) : chip(p))) : html`<span class="board-empty">drop its parts here</span>`}
+                        ${parts.length ? parts.map((p) => (
+                            // a meter with nothing in it is a chip, so the rest of this box stays its drop place
+                            // (walkthrough 3: a second meter dropped beside the first went inside it)
+                            partsOf(p).length || fedOf(p).length || (!seriesOf(boxes[p].name) && depth < 4) ? box(p, depth + 1) : chip(p)
+                        )) : html`<span class="board-empty">drop its parts here</span>`}
+                        ${parts.length ? html`<span class="board-empty board-slot">drop another part here</span>` : ''}
                     </div>
                 </div>
             `;
@@ -1824,23 +1892,31 @@ export class LCARdSChartStudioDialog extends LitElement {
         const into = new Set(flows.map((f) => f.to));
         const roots = boxes.map((_, i) => i).filter((i) => !into.has(i) && flows.some((f) => f.from === i));
         const lines = [];
-        const walk = (b, depth, seen) => {
+        // each box's flows once, where it is first reached (two supplies into one total
+        // listed the whole tree twice, walkthrough 3)
+        const listed = new Set();
+        const walk = (b, depth) => {
+            if (listed.has(b)) return;
+            listed.add(b);
             for (const f of flows.filter((g) => g.from === b)) {
                 lines.push({ depth, text: `${boxes[f.from].name} → ${boxes[f.to].name}`, value: valueOf(f), muted: f.kind === 'untracked' || f.kind === 'total' });
-                if (!seen.has(f.to)) walk(f.to, depth + 1, new Set([...seen, f.to]));
+                walk(f.to, depth + 1);
             }
         };
-        for (const r of roots) walk(r, 0, new Set([r]));
+        for (const r of roots) walk(r, 0);
         return html`
             <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
                 description="How the boxes connect: build it here by dragging, after adding a series per meter below">
                 ${renderInfoGuide({
                     header: 'How a sankey is built',
                     icon: 'mdi:source-branch',
+                    // open while there is nothing to connect yet (walkthrough 3)
+                    open: series.length < 2,
                     body: html`
                         ${SANKEY_DIAGRAM}
                         <p>Each series is a box as big as its value. Supplies (grid, solar) <strong>feed</strong> a box from the left; a box holds its <strong>parts</strong> (rooms, circuits, devices). What the parts don't account for shows as Untracked.</p>
-                        <p>Add a series for each meter below (or one for every power meter of your areas: Every entity of a label, area or device, with Only these device classes: power), then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply, and onto Top level's Fed by feeds everything. New box adds a room or a floor without a series.</p>
+                        <p><strong>Every power meter of your rooms at once:</strong> add one series, set Entities to "Every entity of a label, area or device", pick your areas and Only these device classes: power, then Group by area. Or add a series per meter.</p>
+                        <p>Then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply, and onto Top level's Fed by feeds everything. New box adds a room or a floor without a series.</p>
                         <div class="info-guide-links"><a href=${docsUrl(DOCS.chartSankey)} target="_blank" rel="noopener noreferrer">Sankey docs →</a></div>
                     `
                 })}
@@ -2008,8 +2084,11 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _renderDataSourceHelp() {
         return html`
-            <lcards-form-section variant="guide" header="Help: chart sources and docs" icon="mdi:help-circle" ?expanded=${false} outlined>
+            <lcards-form-section variant="guide" header="Help: where to start, sources and docs" icon="mdi:help-circle" ?expanded=${false} outlined>
                 <div class="info-guide-body">
+                    <h4>Where to start</h4>
+                    <p>Pick a chart type below, then add a series for each sensor under Series (or one series for every entity of a label or area). The preview on the right draws as you go; Appearance, Elements and Theme style it.</p>
+
                     <h4>Entity history</h4>
                     <p>Plots an entity's recorded history for the chart's time span, then follows live changes.</p>
 
@@ -2113,7 +2192,9 @@ export class LCARdSChartStudioDialog extends LitElement {
             target = target[part];
         }
 
-        target[lastPart] = value;
+        // an empty value removes the key (a colour picker's (None) is ''): '' is no colour
+        if (value === undefined || value === null || value === '') delete target[lastPart];
+        else target[lastPart] = value;
 
         // Debug logging for color changes
         if (path.includes('colors')) {
@@ -2322,6 +2403,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="The arc and the range of the needle gauge"
                     icon="mdi:gauge"
                     ?expanded=${true}>
+                    <lcards-message type="info">Colour bands (red below 20, orange up to 80) are set on the series: Data tab, the series, Display, Colour: By value (bands).</lcards-message>
                     ${this._field('style.gauge.min', { label: 'Lowest value', helper: 'Default 0' })}
                     ${this._field('style.gauge.max', { label: 'Highest value', helper: 'Default 100' })}
                     ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}

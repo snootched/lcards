@@ -289,3 +289,36 @@ export const STATE_DEMO_VARS = {
   '--graph-color-5': '#cc88ff',
   '--graph-color-6': '#dd4444'
 };
+
+/**
+ * A small sample house for the chart docs' target examples (a sankey from areas): power
+ * meters in two rooms beside a light and a temperature (what a filter on power leaves
+ * out). Merged into the chart demo's sample Home Assistant (ChartDemo.vue).
+ */
+const meter = (name) => ({ state: '0', attributes: { friendly_name: name, unit_of_measurement: 'W', device_class: 'power' } });
+export const SAMPLE_HOUSE = {
+  states: {
+    'sensor.kitchen_fridge_power': meter('Fridge'),
+    'sensor.kitchen_kettle_power': meter('Kettle'),
+    'sensor.office_desk_power': meter('Desk'),
+    'light.kitchen_ceiling': { state: 'on', attributes: { friendly_name: 'Kitchen ceiling' } },
+    'sensor.office_temperature': { state: '21', attributes: { friendly_name: 'Office temperature', unit_of_measurement: '°C', device_class: 'temperature' } },
+    'sensor.office_phone_battery': { state: '64', attributes: { friendly_name: 'Phone battery', unit_of_measurement: '%', device_class: 'battery' } },
+    'sensor.kitchen_remote_battery': { state: '31', attributes: { friendly_name: 'Remote battery', unit_of_measurement: '%', device_class: 'battery' } },
+    'sensor.grid_power': meter('Grid'),
+    'sensor.solar_power': meter('Solar')
+  },
+  entities: {
+    'sensor.kitchen_fridge_power': { entity_id: 'sensor.kitchen_fridge_power', area_id: 'kitchen', labels: [] },
+    'sensor.kitchen_kettle_power': { entity_id: 'sensor.kitchen_kettle_power', area_id: 'kitchen', labels: [] },
+    'light.kitchen_ceiling': { entity_id: 'light.kitchen_ceiling', area_id: 'kitchen', labels: [] },
+    'sensor.office_desk_power': { entity_id: 'sensor.office_desk_power', area_id: 'office', labels: [] },
+    'sensor.office_temperature': { entity_id: 'sensor.office_temperature', area_id: 'office', labels: [] },
+    'sensor.office_phone_battery': { entity_id: 'sensor.office_phone_battery', area_id: 'office', labels: [] },
+    'sensor.kitchen_remote_battery': { entity_id: 'sensor.kitchen_remote_battery', area_id: 'kitchen', labels: [] }
+  },
+  areas: {
+    kitchen: { area_id: 'kitchen', name: 'Kitchen', floor_id: null, labels: [] },
+    office: { area_id: 'office', name: 'Office', floor_id: null, labels: [] }
+  }
+};

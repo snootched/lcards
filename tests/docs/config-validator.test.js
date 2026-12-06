@@ -609,3 +609,11 @@ test('a target\'s filter: chart sources and data grid rows accept it; unknown fi
     const wrong = check({ ...chart, sources: [{ target: { area_id: 'kitchen' }, filter: { unit: 'W' } }] });
     assert.ok(wrong.some(i => /filter/.test(i.path) && i.severity === 'error'), messages(wrong).join('\n'));
 });
+
+// the Chart Studio's type pictures are drawn from these samples (2026-12-05)
+test('every chart type sample (the studio tile pictures) is a valid chart config', async () => {
+    const { CHART_TYPE_SAMPLES, chartTypeSampleConfig } = await import('../../src/charts/chart-type-samples.js');
+    for (const type of Object.keys(CHART_TYPE_SAMPLES)) {
+        assert.deepEqual(messages(check(chartTypeSampleConfig(type))).filter(m => m.startsWith('error')), [], type);
+    }
+});

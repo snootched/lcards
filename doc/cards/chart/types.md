@@ -1,5 +1,5 @@
 ---
-description: "Chart card types with examples: time charts (line, area, column, bar, scatter, heatmap), current-value charts (gauges, pie, donut, polar area, radar, treemap), timelines (states over time), range charts (range area, box plot, candlestick), the calendar and mixed charts."
+description: "Chart card types with examples: time charts (line, area, column, bar, scatter, heatmap), current-value charts (gauges, pie, donut, polar area, radar, treemap), timelines, range charts (range area, box plot, candlestick), the calendar, sankey, needle gauge, bar race, 24-hour clock, sunburst, theme river, 3D charts and mixed charts."
 ---
 
 # Chart Types
@@ -298,7 +298,7 @@ sources:
   - entity: sensor.house_energy
     name: Energy
     statistics:
-      type: sum
+      type: change
       period: day
 ```
 
@@ -344,11 +344,36 @@ style:
         part_of: House
 ```
 
+**From your areas, without listing every meter:** one source covers the rooms, its [`filter`](./series#entities-from-home-assistant) keeps the power meters (a room's lights and thermometers stay out), and `style.sankey.levels` puts each under its room. Grid and solar feed the total, so every room.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+sources:
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: Total
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: Total
+  # every power meter in the kitchen and the office
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: power
+style:
+  sankey:
+    levels:
+      - area
+```
+
 ::: details More about sankey charts
-- **Building one in the chart studio:** pick Sankey and add a series per meter. The Flows section comes before the series, with a picture of how the boxes connect: there, drag each box into the box it is part of, onto a box's Fed by to make it a supply, or back to Top level; a supply on Top level's Fed by feeds everything; New box adds a room or a floor. The meters a label or area series brings in show one by one, and dragging one moves them all (they share one source); Group by area puts each under its room. Each series' Flow settings do the same from a list (type a new name and press Enter). The Flows section also lists what the chart draws, and warns about loops, look-alike names and parts that add up to more than their box.
-- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. With one source whose `target` covers your areas and whose [`filter`](./series#entities-from-home-assistant) is `device_class: power`, every power meter lands under its room. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
-- **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way.
+- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
+- **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way. Renaming the total in the chart studio carries its supplies along.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
+- **In the chart studio:** the Flows section is a board to drag boxes on: into a box makes a part, onto Fed by a supply, onto Top level's Fed by a supply for everything. The meters an area series brings in show one by one; dragging one moves them all.
 :::
 
 | Key | Type | Default | Description |
@@ -646,4 +671,4 @@ yaxis:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `type` | string | `chart_type` | On a series: `line`, `area`, `column` or `scatter` |
+| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same) or `scatter` |

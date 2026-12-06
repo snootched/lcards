@@ -12,9 +12,9 @@
  * 480 x 270 box at 1.6x, with a pinned date and seed, and screenshotted. The alert
  * overlay is drawn on the Alert Studio's mock screen (lcards-alert-preview), as the
  * docs show it. Astrometrics renders a Studio starter (the same config as
- * scripts/astro-pictures.mjs) in the picture theme (scripts/data/picture-theme.json); the MSD, the layout card and the chart use existing
- * pictures (dashboard gallery screens, the chart page's picture), cropped or padded
- * to 16:9. The select menu is rendered in an HA-LCARS theme (its variables from the
+ * scripts/astro-pictures.mjs) in the picture theme (scripts/data/picture-theme.json); the MSD and the layout card use existing
+ * pictures (dashboard gallery screens), cropped or padded to 16:9. The chart is drawn from
+ * a config on the harness's sample history, and also written as the chart docs' picture. The select menu is rendered in an HA-LCARS theme (its variables from the
  * committed snapshot). Output: src/assets/images/picker/<name>.webp (768 x
  * 432; the build copies it to custom_components/lcards/images/, served at
  * /lcards/images/picker/; written there too so no rebuild is needed). The cards show
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { PICKER_PICTURES } from '../src/utils/picker-picture-names.js';
-import { pictureConfig, starterById, loadPictureTheme, applyThemeVars, waitForSceneSettled } from './lib/picture-render.mjs';
+import { pictureConfig, starterById, loadPictureTheme, applyThemeVars, waitForSceneSettled, themeVars } from './lib/picture-render.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'src/assets/images/picker');
@@ -56,8 +56,30 @@ const SOURCES = {
     msd: { image: 'doc/public/gallery/picard-display.webp', crop: { x: 0, y: 0, w: 1600, h: 660 }, fit: 'contain' },
     // a gallery screen built from layouts: the Bridge
     'layout-card': { image: 'doc/public/gallery/bridge.webp' },
-    // the chart page's own picture: a temperature area, a smoothed line and a comfort threshold
-    chart: { image: 'doc/public/img/cards/chart.webp', fit: 'contain' },
+    // drawn here with Apache ECharts (2026.12.1; the old picture was ApexCharts): a day of
+    // the inside temperature as an area, the outside one as a smooth line, a comfort line.
+    // Also written as the chart docs' picture (docs: 980 x 430 at 1.6x)
+    chart: {
+        config: {
+            type: 'custom:lcards-chart',
+            chart_type: 'line',
+            graph_span: '24h',
+            sources: [
+                { entity: 'sensor.demo_temperature', name: 'Inside', type: 'area', stroke_width: 3 },
+                { entity: 'sensor.demo_outdoor_temperature', name: 'Outside', curve: 'smooth', stroke_width: 3 }
+            ],
+            style: {
+                fill: { type: 'gradient', gradient: { opacity_from: 0.35, opacity_to: 0 } },
+                thresholds: [{ value: 20, label: 'Comfort', color: 'var(--lcars-yellow)', dash: true }],
+                legend: { show: true, position: 'bottom' },
+                display: { toolbar: false }
+            }
+        },
+        theme: 'LCARS TNG',
+        liveClock: true,
+        settle: 2500,
+        docs: { path: 'doc/public/img/cards/chart.webp', width: 980, height: 430 },
+    },
     // red alert on the Alert Studio's mock screen
     'alert-overlay': {
         alert: { config: { type: 'custom:lcards-alert-overlay' }, condition: 'red_alert' },
@@ -78,28 +100,6 @@ const SOURCES = {
     },
 };
 
-/**
- * An HA-LCARS theme's CSS variables as plain values, from the committed snapshot
- * (scripts/data/ha-lcars/snapshot.json: the palette, the dark mode defaults, the theme).
- * @param {string} name
- * @returns {Record<string, string>} variable name (no --) -> value
- */
-function themeVars(name) {
-    const snap = JSON.parse(readFileSync(join(ROOT, 'scripts/data/ha-lcars/snapshot.json'), 'utf8'));
-    const theme = snap.themes.find((t) => t.name === name);
-    if (!theme) throw new Error(`no HA-LCARS theme ${name} in the snapshot`);
-    const defs = {
-        ...Object.fromEntries(snap.palette.map((c) => [c.name, c.value])),
-        ...(snap.mode_defaults?.dark ?? {}),
-        ...theme.vars,
-    };
-    const resolve = (value, depth = 0) => String(value).replace(/var\(--([a-z0-9-]+)(?:,\s*([^)]+))?\)/g, (m, ref, fallback) => {
-        if (depth > 10) return m;
-        if (ref in defs) return resolve(defs[ref], depth + 1);
-        return fallback ? resolve(fallback, depth + 1) : m;
-    });
-    return Object.fromEntries(Object.entries(defs).map(([k, v]) => [k, resolve(v)]));
-}
 
 
 async function waitForServer(url) {
@@ -111,7 +111,7 @@ async function waitForServer(url) {
 }
 
 /** Mount one card (or the alert preview) in a sized box below the empty harness mount. */
-async function render(page, source) {
+async function render(page, source, w = WIDTH, h = HEIGHT) {
     return page.evaluate(async ({ source, w, h }) => {
         const box = document.createElement('div');
         box.id = 'picture';
@@ -136,7 +136,7 @@ async function render(page, source) {
         holder.replaceWith(box);
         box.appendChild(card);
         card.style.height = '100%';
-    }, { source, w: WIDTH, h: HEIGHT });
+    }, { source, w, h });
 }
 
 async function main() {
@@ -228,6 +228,29 @@ async function main() {
             writeFileSync(join(SERVED, `${name}.webp`), Buffer.from(webp, 'base64'));
             const errors = (await page.evaluate(() => window.__errors)).filter((e) => !/favicon|SoundManager/.test(e));
             console.log(`${name}: ${Math.round(Buffer.from(webp, 'base64').length / 1024)} KB${errors.length ? `  errors: ${errors.join(' | ')}` : ''}`);
+            // the same card at the docs page's size (the chart page's picture)
+            if (source.docs) {
+                const { path, width, height } = source.docs;
+                await page.setViewportSize({ width: width + 40, height: height + 80 });
+                await page.goto(`${base}/harness.html?${query}`);
+                await page.waitForFunction(() => window.__ready === true, null, { timeout: 20_000 });
+                await render(page, source, width, height);
+                await page.waitForTimeout(source.settle ?? 2500);
+                const big = await page.locator('#picture').screenshot();
+                const docsWebp = await page.evaluate(async ({ b64, w, h }) => {
+                    const img = new Image();
+                    img.src = `data:image/png;base64,${b64}`;
+                    await img.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    return canvas.toDataURL('image/webp', 0.85).split(',')[1];
+                }, { b64: big.toString('base64'), w: Math.round(width * SCALE), h: Math.round(height * SCALE) });
+                writeFileSync(join(ROOT, path), Buffer.from(docsWebp, 'base64'));
+                console.log(`${name}: docs picture ${path}, ${Math.round(Buffer.from(docsWebp, 'base64').length / 1024)} KB`);
+                await page.setViewportSize({ width: WIDTH + 40, height: HEIGHT + 80 });
+            }
         }
         await browser.close();
     } finally {
