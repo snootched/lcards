@@ -324,16 +324,29 @@ export function thresholdLines(ctx) {
 export function bandAreas(ctx, runs) {
   const { fontFamily, fontSize } = textBasics(ctx);
   const labelText = ctx.color('var(--lcars-text-dark, #000000)', '#000000');
-  return runs.map((run) => [
-    {
-      xAxis: run.start,
-      itemStyle: { color: run.color, opacity: run.opacity ?? STATE_BAND_OPACITY },
-      label: run.label
-        ? { show: true, formatter: run.label.replace(/[{}]/g, ''), position: 'insideTopLeft', color: labelText, backgroundColor: run.color, padding: [1, 4], borderRadius: 2, fontFamily, fontSize: Math.max(8, fontSize - 2) }
-        : { show: false }
-    },
-    { xAxis: run.end }
-  ]);
+  const labelSize = Math.max(8, fontSize - 2);
+  // each band's width on screen: a label shows only on a band it fits (a label width would
+  // stretch its background across the band)
+  // (the 2026-12-06 upgrade test: short heating runs wrote "heati he heat" over each other)
+  const from = Number(ctx.axis?.min ?? ctx.span?.start);
+  const to = Number(ctx.axis?.max ?? ctx.span?.end);
+  const plotWidth = Math.max(40, Number(ctx.size?.[0] ?? 0) - 70);
+  const pxPerMs = Number.isFinite(from) && Number.isFinite(to) && to > from ? plotWidth / (to - from) : null;
+  return runs.map((run) => {
+    const text = run.label ? run.label.replace(/[{}]/g, '') : '';
+    const width = pxPerMs === null ? Infinity : (Math.min(run.end, to) - Math.max(run.start, from)) * pxPerMs;
+    const fits = text && width >= text.length * labelSize * 0.55 + 10;
+    return [
+      {
+        xAxis: run.start,
+        itemStyle: { color: run.color, opacity: run.opacity ?? STATE_BAND_OPACITY },
+        label: fits
+          ? { show: true, formatter: text, position: 'insideTopLeft', color: labelText, backgroundColor: run.color, padding: [1, 4], borderRadius: 2, fontFamily, fontSize: labelSize }
+          : { show: false }
+      },
+      { xAxis: run.end }
+    ];
+  });
 }
 
 /**
