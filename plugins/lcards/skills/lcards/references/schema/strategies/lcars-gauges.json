@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.1-dev.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "type": "object",
  "title": "LCARS section strategy: lcars-gauges",
  "description": "Section strategy for a sections view (a section's `strategy:` block): gauges for the target's percentages, temperatures and number helpers (classic pill bars or Picard column gauges). Home Assistant generates it again when areas, devices or entities change.",
