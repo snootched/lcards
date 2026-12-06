@@ -9,6 +9,7 @@
  *
  * @module charts/echarts/loader
  */
+import { loadChunk } from '../../utils/update-notice.js';
 
 /** @type {Promise<any>|null} */
 let basePromise = null;
@@ -36,14 +37,15 @@ const TYPE_MODULES = /** @type {Record<string, () => Promise<unknown>>} */ ({
 });
 
 /**
- * Retry on the next call when a chunk fails to load (offline, new build).
+ * Retry on the next call when a chunk fails to load (offline, new build); a chunk
+ * that is gone (LCARdS updated under the page) also asks for a refresh.
  * @template T
  * @param {Promise<T>} promise
  * @param {() => void} reset
  * @returns {Promise<T>}
  */
 function uncachedOnFailure(promise, reset) {
-  return promise.catch((/** @type {any} */ error) => {
+  return loadChunk(() => promise).catch((/** @type {any} */ error) => {
     reset();
     throw error;
   });

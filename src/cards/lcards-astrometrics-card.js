@@ -110,7 +110,7 @@ let runtimePromise = null;
  * cached, so a later render can try again.
  */
 function loadRuntime() {
-    runtimePromise ??= import('../core/astrometrics/index.js').catch((error) => {
+    runtimePromise ??= loadChunk(() => import('../core/astrometrics/index.js')).catch((error) => {
         runtimePromise = null;
         throw error;
     });

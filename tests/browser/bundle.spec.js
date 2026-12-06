@@ -261,3 +261,16 @@ test('a backend running a newer LCARdS asks for a refresh', async ({ page }) => 
     });
     expect(toasts).toEqual(['LCARdS was updated to 2099.1.0. Refresh to load it.']);
 });
+
+test('the chart and WebGL loaders ask for a refresh when their chunk is gone', async ({ page }) => {
+    await page.addInitScript(() => {
+        /** @type {any} */ (window).__toasts = [];
+        window.addEventListener('hass-notification', (e) => /** @type {any} */ (window).__toasts.push(/** @type {any} */ (e).detail.id));
+    });
+    await page.route(/\/lcards\/chunks\/(echarts-base|three-runtime)-[^/]+\.js$/, route => route.fulfill({ status: 404, body: '' }));
+    await mountCase(page, 'chart-line', { height: '300' });
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__toasts)).toEqual(['lcards-updated']);
+    // the WebGL runtime (backgrounds, Borg, astrometrics share it) rethrows the clear error
+    const error = await page.evaluate(() => /** @type {any} */ (window).lcards.debug.webgl.stats().then(() => null, (e) => e.message));
+    expect(error).toBe('LCARdS was updated. Refresh the page to load the new version.');
+});

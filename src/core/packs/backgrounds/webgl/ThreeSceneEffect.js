@@ -30,6 +30,7 @@
  */
 import { BaseEffect } from '../effects/BaseEffect.js';
 import { lcardsLog } from '../../../../utils/lcards-logging.js';
+import { loadChunk } from '../../../../utils/update-notice.js';
 import { parseColorToRgba } from '../../textures/effects/noise-helpers.js';
 import { resolveColor } from '../../../themes/resolve-color.js';
 import { NebulaEffect } from '../effects/NebulaEffect.js';
@@ -40,7 +41,7 @@ let runtimePromise = null;
 
 /** Load three.js + the shared context once; a failed load is not cached. */
 export function loadThreeRuntime() {
-  runtimePromise ??= import('./three-runtime.js').catch((error) => {
+  runtimePromise ??= loadChunk(() => import('./three-runtime.js')).catch((error) => {
     runtimePromise = null;
     throw error;
   });
@@ -132,7 +133,7 @@ export class ThreeSceneEffect extends BaseEffect {
     try {
       const [runtime, mod] = await Promise.all([
         loadThreeRuntime(),
-        /** @type {typeof ThreeSceneEffect} */ (this.constructor).loadScene()
+        loadChunk(/** @type {typeof ThreeSceneEffect} */ (this.constructor).loadScene)
       ]);
       if (this._destroyed) return;
       const renderer = runtime.acquire(this._user);
