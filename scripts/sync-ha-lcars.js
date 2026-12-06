@@ -181,10 +181,19 @@ export function parseHelpers(readme) {
   const start = readme.indexOf('Create the helper entities');
   if (start < 0) return out;
   const block = readme.slice(start, readme.indexOf('\n#', start + 30));
+  // since 2026-12 the README says once that every helper is optional ("**All six are optional**")
+  const allOptional = /\ball \w+ are optional\b/i.test(block.replace(/\*\*/g, ''));
   let cur = null;
   for (const line of block.split('\n')) {
     const h = line.match(/^- (Optional: )?(.+?) \(entity id should be `([a-z_]+\.[a-z0-9_]+)`\)/);
-    if (h) { cur = { entity_id: h[3], name: h[2], optional: !!h[1], notes: [] }; out.push(cur); continue; }
+    if (h) {
+      // "**LCARS Sound** \u2014 helper type **Toggle**" (2026-12): the name, and the type as a note
+      const typed = h[2].match(/^\*\*(.+?)\*\*\s*(?:\u2014|-)\s*helper type\s+(.+)$/);
+      const name = typed ? typed[1] : h[2].replace(/\*\*/g, '');
+      cur = { entity_id: h[3], name, optional: !!h[1] || allOptional, notes: typed ? [`Helper type: ${typed[2].replace(/\*\*/g, '')}`] : [] };
+      out.push(cur);
+      continue;
+    }
     const n = line.match(/^ {2,}- (.+)$/);
     if (n && cur) cur.notes.push(plain(n[1].trim()));
   }
