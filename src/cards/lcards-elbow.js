@@ -66,6 +66,7 @@ import { html, css } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { isInteractive } from '../utils/button-interactive.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { isCssLengthString, measureCssLength } from '../utils/css-length-utils.js';
@@ -3347,7 +3348,7 @@ export class LCARdSElbow extends LCARdSButton {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-elbow-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-elbow-editor.js'));
         return document.createElement('lcards-elbow-editor');
     }
 

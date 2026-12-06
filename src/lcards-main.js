@@ -70,6 +70,7 @@ import './panels/lcards-config-panel-shell.js';
 import { docsUrl, DOCS } from './utils/docs-url.js';
 import { createConnectionOverlayConsoleApi } from './core/services/connection-overlay-console.js';
 import { loadThreeRuntime } from './core/packs/backgrounds/webgl/ThreeSceneEffect.js';
+import { isChunkLoadError, showUpdateNotice } from './utils/update-notice.js';
 
 
 // Ensure global namespace
@@ -85,6 +86,12 @@ injectPalette();
 
 // Version is available immediately at module load (before async init)
 window.lcards.version = LCARdS.LCARdS_VERSION;
+
+// A lazy chunk nothing caught failed to load: LCARdS was most likely updated while
+// this page stayed open (its old chunk files are gone). Ask for a refresh.
+window.addEventListener('unhandledrejection', (event) => {
+    if (isChunkLoadError(event.reason)) showUpdateNotice();
+});
 
 /**
  * window.lcards.info()

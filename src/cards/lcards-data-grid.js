@@ -24,6 +24,7 @@ import { html, css } from 'lit';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { pointerOf } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../utils/reduced-motion.js';
 import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
 import { dataGridSchema } from './schemas/data-grid-schema.js';
@@ -903,7 +904,7 @@ export class LCARdSDataGrid extends LCARdSCard {
   static async getConfigElement() {
     // Editors load on demand (HA awaits getConfigElement), keeping them out of
     // the bundle every dashboard loads.
-    await import('../editor/cards/lcards-data-grid-editor.js');
+    await loadChunk(() => import('../editor/cards/lcards-data-grid-editor.js'));
     return document.createElement('lcards-data-grid-editor');
   }
 

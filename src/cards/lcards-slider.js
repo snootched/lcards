@@ -88,6 +88,7 @@ import { html, css } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { UnifiedTemplateEvaluator } from '../core/templates/UnifiedTemplateEvaluator.js';
 import { escapeHtml } from '../utils/StringUtils.js';
@@ -6185,7 +6186,7 @@ export class LCARdSSlider extends LCARdSButton {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-slider-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-slider-editor.js'));
         return document.createElement('lcards-slider-editor');
     }
 }

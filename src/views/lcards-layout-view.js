@@ -47,6 +47,7 @@
 
 import { LitElement, html, css, nothing, render as renderTemplate } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { showConfirmDeleteDialog } from './layout-edit-dialogs.js';
 import {
     parseLayoutConfig,
@@ -360,7 +361,7 @@ export class LCARdSLayoutView extends LitElement {
             // The overlay (and the editor components it uses) loads on first edit;
             // the element upgrades when its definition arrives, keeping properties
             // set before then.
-            import('./lcards-grid-edit-overlay.js').catch(error =>
+            loadChunk(() => import('./lcards-grid-edit-overlay.js')).catch(error =>
                 lcardsLog.error('[LCARdSLayoutView] Failed to load the grid edit overlay:', error));
             const el = document.createElement('lcards-grid-edit-overlay');
             el.addEventListener('grid-state-changed',     (e) => this._onGridStateChanged(e));

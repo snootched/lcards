@@ -8,6 +8,7 @@
  * @element lcards-config-panel
  */
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 
 const FORWARDED = ['hass', 'narrow', 'panel', 'route'];
 
@@ -34,7 +35,7 @@ export class LCARdSConfigPanelShell extends HTMLElement {
     connectedCallback() {
         this.style.display = 'block';
         this.style.height = '100%';
-        this._loading ??= import('./lcards-config-panel.js')
+        this._loading ??= loadChunk(() => import('./lcards-config-panel.js'))
             .then(() => {
                 const impl = document.createElement('lcards-config-panel-impl');
                 for (const key of FORWARDED) {
@@ -46,7 +47,7 @@ export class LCARdSConfigPanelShell extends HTMLElement {
             .catch((error) => {
                 this._loading = null; // allow a retry on the next connect
                 lcardsLog.error('[LCARdSConfigPanelShell] Failed to load the config panel:', error);
-                this.textContent = 'LCARdS: the config panel failed to load. Try a hard refresh.';
+                this.textContent = `LCARdS: the config panel failed to load. ${error?.message?.startsWith('LCARdS was updated') ? error.message : 'Try a hard refresh.'}`;
             });
     }
 }

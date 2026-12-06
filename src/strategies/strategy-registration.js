@@ -10,8 +10,9 @@
 
 import { docsUrl, DOCS } from '../utils/docs-url.js';
 import { LCARS_SECTION_CATALOG } from './strategy-catalog.js';
+import { loadChunk } from '../utils/update-notice.js';
 
-const sections = () => import('./lcards-section-strategies.js');
+const sections = () => loadChunk(() => import('./lcards-section-strategies.js'));
 
 /** The Picard shell (custom:lcars-shell-picard): the same settings form as the v1 shell. */
 export class LCARdSShellPicardDashboardStrategy extends HTMLElement {
@@ -27,7 +28,7 @@ export class LCARdSShellPicardDashboardStrategy extends HTMLElement {
 
     /** @param {any} config @param {any} hass */
     static async generate(config, hass) {
-        const { LCARdSShellPicardDashboardStrategy: Strategy } = await import('./lcards-shell-picard-strategy.js');
+        const { LCARdSShellPicardDashboardStrategy: Strategy } = await loadChunk(() => import('./lcards-shell-picard-strategy.js'));
         return Strategy.generate(config, hass);
     }
 }

@@ -15,6 +15,7 @@
 
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { BaseService } from '../BaseService.js';
+import { isNewerVersion, showUpdateNotice } from '../../utils/update-notice.js';
 
 export class IntegrationService extends BaseService {
 
@@ -234,6 +235,10 @@ export class IntegrationService extends BaseService {
         this.storageKeyCount = result?.storage_key_count ?? null;
         this.options = result?.options ?? null;
         this.capabilities = new Set(Array.isArray(result?.capabilities) ? result.capabilities : []);
+        // The integration runs another version than this page: LCARdS was updated
+        // while the tab stayed open (Home Assistant restarted, the page only
+        // reconnected). Its lazy chunks are gone, so ask for a refresh.
+        if (this.available && isNewerVersion(this.version)) showUpdateNotice(this.version);
     }
 
     /**

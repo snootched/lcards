@@ -12,6 +12,7 @@ import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { configToYaml } from '../utils/yaml-utils.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
+import { loadChunk } from '../../utils/update-notice.js';
 import { displayFor, ALERT_CONDITION_KEYS } from '../../cards/alert-overlay-config.js';
 import '../components/shared/lcards-message.js';
 
@@ -147,7 +148,7 @@ export class LCARdSAlertOverlayEditor extends LCARdSBaseEditor {
 
     /** Open the Alert Studio on a copy of the config; Save replaces it (deleted keys must go). */
     async _openAlertStudio() {
-        await import('../dialogs/lcards-alert-overlay-studio-dialog.js');
+        await loadChunk(() => import('../dialogs/lcards-alert-overlay-studio-dialog.js'));
         const dialog = /** @type {any} */ (document.createElement('lcards-alert-overlay-studio-dialog'));
         dialog.hass = this.hass;
         dialog.config = JSON.parse(JSON.stringify(this.config || {}));

@@ -282,7 +282,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
         pruneEnded: true,
         replies: (msg) => {
             switch (msg.type) {
-                case 'lcards/info': return { version: 'demo', available: true };
+                // the page's own version: another one would show the "LCARdS was updated" toast
+                case 'lcards/info': return { version: globalThis.window?.lcards?.version ?? 'demo', available: true };
                 // the LCARdS media source (custom_components/lcards/media_source.py): a bundled
                 // file is served from the bundle's folder (wherever lcards.js was loaded from)
                 case 'media_source/resolve_media': {
