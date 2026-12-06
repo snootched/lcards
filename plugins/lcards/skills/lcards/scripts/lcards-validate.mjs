@@ -35701,10 +35701,15 @@ function migrateChartSources(config) {
       return;
     }
     if (ds || !ENTITY_ID.test(ref2)) {
+      if (typeof item === "string") notes.push(`sources[${index}] ${ref2} written as { datasource: ${ref2} }`);
+      if (isObject2 && ("key" in item || /^(transformation|aggregation)(\.|$)/.test(String(item.buffer ?? "")))) {
+        notes.push(`sources[${index}] buffer written as ${buffer ? `buffer: ${buffer}` : "the main buffer"}`);
+      }
       sources.push(compact({ datasource: ref2, buffer, ...display }));
       return;
     }
     const attribute = usedSingleSource ? rootAttribute : void 0;
+    if (typeof item === "string" && !usedSingleSource) notes.push(`sources[${index}] ${ref2} written as { entity: ${ref2} }`);
     sources.push(compact({ entity: ref2, attribute, ...display }));
   });
   if (out.data_sources) {
