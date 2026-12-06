@@ -499,7 +499,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           .helper=${this._getPresetHelp(preset)}
           @value-changed=${(e) => this._updateEffect(index, 'preset', e.detail.value)}
         ></ha-selector>
-        ${/** @type {any} */ (BACKGROUND_PRESETS)[preset]?.renderer === 'webgl' ? html`
+        ${this._hasCanvasVersion(preset) ? html`
           <ha-selector
             .hass=${this.hass}
             .selector=${{ select: { mode: 'dropdown', options: [
@@ -704,6 +704,17 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
             .label=${'Star colours'}
             .description=${'Each star takes one of these. Empty: moonlight, which follows the alert palette.'}
             @colors-changed=${(e) => this._updateEffectConfig(index, 'colors', e.detail.colors)}
+          ></lcards-color-list>
+        </lcards-form-section>
+      ` : ''}
+      ${preset === 'helix' ? html`
+        <lcards-form-section header="Accent colours" icon="mdi:palette-swatch" ?expanded=${false}>
+          <lcards-color-list
+            .hass=${this.hass}
+            .colors=${config.accent_colors || []}
+            .label=${'Accent colours'}
+            .description=${'Bars, stripes and nodes take one of these; base letters use them in the order A, C, G, T. Empty: orange, light orange, blue and moonlight.'}
+            @colors-changed=${(e) => this._updateEffectConfig(index, 'accent_colors', e.detail.colors)}
           ></lcards-color-list>
         </lcards-form-section>
       ` : ''}
@@ -1534,6 +1545,16 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
     }));
   }
 
+  /**
+   * A WebGL preset with a Canvas2D version (a `fallback` preset, or its own
+   * createEffects beside createWebGLEffects): only then is the renderer a choice.
+   * @param {string} preset
+   */
+  _hasCanvasVersion(preset) {
+    const info = /** @type {any} */ (BACKGROUND_PRESETS)[preset];
+    return info?.renderer === 'webgl' && !!(info.fallback || info.createWebGLEffects);
+  }
+
   _getPresetHelp(preset) {
     const presetInfo = BACKGROUND_PRESETS[preset];
     return presetInfo?.description || '';
@@ -1555,7 +1576,9 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
       'shimmer':      'mdi:shimmer',
       'scanlines':    'mdi:television-classic',
       'image':        'mdi:image',
-      'solid':        'mdi:square-rounded'
+      'solid':        'mdi:square-rounded',
+      'matrix-scan':  'mdi:blur',
+      'helix':        'mdi:dna'
     };
     return icons[preset] || 'mdi:blur';
   }

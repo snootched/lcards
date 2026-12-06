@@ -502,6 +502,64 @@ export const holoSphereParamsSchema = {
   additionalProperties: 'warn'
 };
 
+export const matrixScanParamsSchema = {
+  type: 'object',
+  description: 'Params for the "matrix-scan" preset: translucent blocks clustered about the centre of a bracketed grid, glowing where they overlap; the spread follows a value (WebGL).',
+  properties: {
+    speed: _speedSchema,
+    value: { type: 'number', minimum: 0, maximum: 1, default: 0.4, description: 'How far the cluster spreads, 0 to 1. Bind it to an entity with map_range. Animatable.', 'x-ui-hints': { selector: { number: { min: 0, max: 1, step: 0.01, mode: 'slider' } } } },
+    busy: { type: 'boolean', default: false, description: 'Breathing spread and a ring running out from the centre; bind it to a state such as processing.' },
+    glow: { type: 'number', minimum: 0, default: 0.15, description: 'Strength of the soft glow around the cluster; 0 turns it off. Animatable.', 'x-ui-hints': { selector: { number: { min: 0, max: 1, step: 0.01, mode: 'slider' } } } },
+    cross: { type: 'number', minimum: 0, default: 0.18, description: 'Strength of the cross bars through the centre; 0 turns them off. Animatable.', 'x-ui-hints': { selector: { number: { min: 0, max: 1, step: 0.01, mode: 'slider' } } } },
+    grid_lines: { type: 'integer', minimum: 1, maximum: 24, default: 6, description: 'Major grid divisions each way.', 'x-ui-hints': { selector: { number: { min: 1, max: 16, step: 1, mode: 'slider' } } } },
+    minor_lines: { type: 'integer', minimum: 1, maximum: 10, default: 4, description: 'Minor divisions between the major lines; 1 draws none.', 'x-ui-hints': { selector: { number: { min: 1, max: 10, step: 1, mode: 'slider' } } } },
+    labels: { type: 'boolean', default: true, description: 'Numbers up the right edge and codes along the bottom.' },
+    cell_size: { type: 'number', minimum: 0, description: 'Block cell size in px. Unset: from the card size.', 'x-ui-hints': { selector: { number: { min: 0, max: 40, step: 1, mode: 'slider' } } } },
+    seed: { type: 'integer', description: 'Random seed: the same seed always gives the same block layout and codes. Random by default when unset.' },
+    color: { ...simpleColorSchema, default: 'var(--lcards-blue-light)', description: 'Block colour. The default follows the alert palette. Animatable.' },
+    grid_color: { ...simpleColorSchema, default: 'var(--lcards-gray-dark)', description: 'Grid line colour.' },
+    bracket_color: { ...simpleColorSchema, default: 'var(--lcards-gray-medium-light)', description: 'Bracket colour.' },
+    ring_color: { ...simpleColorSchema, default: 'var(--lcards-moonlight)', description: 'Colour of the ring while busy.' },
+    label_color: { ...simpleColorSchema, default: 'var(--lcards-gray-medium)', description: 'Colour of the scale numbers and codes.' },
+    opacity: _opacitySchema
+  },
+  additionalProperties: 'warn'
+};
+
+export const helixParamsSchema = {
+  type: 'object',
+  description: 'Params for the "helix" preset: a DNA display in one of five flat LCARS styles (WebGL).',
+  properties: {
+    speed: _speedSchema,
+    style: { type: 'string', enum: ['ribbon', 'chain', 'lens', 'nodes', 'pairs'], default: 'ribbon', description: 'Which DNA display to draw. ribbon: flat strands with barred lenses and numbers. chain: striped ovals with base-pair letters or numbers. lens: one big lens showing the value between brackets. nodes: ball and stick. pairs: base-pair block columns turning between two rails.' },
+    value: { type: 'number', minimum: 0, maximum: 1, default: 0.5, description: "The style's measure, 0 to 1: bar lengths (ribbon), the highlighted oval (chain), the big number (lens), node size and the match ring (nodes), the highlighted pair (pairs). Bind it to an entity with map_range. Animatable.", 'x-ui-hints': { selector: { number: { min: 0, max: 1, step: 0.01, mode: 'slider' } } } },
+    busy: { type: 'boolean', default: false, description: 'Scroll or turn faster; bind it to a state such as processing.' },
+    number: { type: 'number', description: 'The big number in the lens style. Unset: the value times 100. Animatable.' },
+    orientation: { type: 'string', enum: ['auto', 'horizontal', 'vertical'], default: 'auto', description: 'auto runs it vertically in a card clearly taller than wide.' },
+    scroll_speed: { type: 'number', default: 0.25, description: 'Lenses per second (turns per second in pairs); negative runs the other way. Animatable.', 'x-ui-hints': { selector: { number: { min: -2, max: 2, step: 0.05, mode: 'slider' } } } },
+    amplitude: { type: 'number', minimum: 0.05, maximum: 0.5, default: 0.36, description: 'Strand swing as a share of the card thickness. Animatable.', 'x-ui-hints': { selector: { number: { min: 0.05, max: 0.5, step: 0.01, mode: 'slider' } } } },
+    wavelength: { type: 'number', minimum: 0.3, default: 1.6, description: 'Lens length, in card thicknesses.', 'x-ui-hints': { selector: { number: { min: 0.5, max: 4, step: 0.1, mode: 'slider' } } } },
+    thickness: { type: 'number', minimum: 0.2, default: 1, description: 'Stroke width multiplier.', 'x-ui-hints': { selector: { number: { min: 0.2, max: 3, step: 0.1, mode: 'slider' } } } },
+    mirror: { type: 'boolean', default: false, description: 'A second, mirrored helix below the first, as a comparison (ribbon and nodes).' },
+    scales: { type: 'boolean', default: true, description: 'Scales down both sides (ribbon).' },
+    labels: { type: 'string', enum: ['auto', 'letters', 'numbers', 'none'], default: 'auto', description: 'What sits across the ovals in the chain style (auto: letters); none also hides the lens numbers in the ribbon style.' },
+    alt_share: { type: 'number', minimum: 0, maximum: 1, default: 0.3, description: 'Share of ovals in the alternate colour (chain).', 'x-ui-hints': { selector: { number: { min: 0, max: 1, step: 0.05, mode: 'slider' } } } },
+    seed: { type: 'integer', description: 'Random seed: the same seed always gives the same bars, numbers and letters. Random by default when unset.' },
+    color: { ...simpleColorSchema, default: 'var(--lcards-blue-light)', description: 'Strands and outlines. The default follows the alert palette. Animatable.' },
+    accent_colors: {
+      type: 'array', items: simpleColorSchema, default: ['var(--lcards-orange-medium)', 'var(--lcards-orange-light)', 'var(--lcards-blue)', 'var(--lcards-moonlight)'],
+      description: 'Bars, stripes and nodes take one of these; base letters use them in the order A, C, G, T.',
+      'x-ui-hints': { widget: 'json', label: 'Accent colors' }
+    },
+    text_color: { ...simpleColorSchema, default: 'var(--lcards-moonlight)', description: 'Numbers and highlights.' },
+    alt_color: { ...simpleColorSchema, default: 'var(--lcards-orange-medium-dark)', description: 'Alternate ovals and scale blocks.' },
+    frame_color: { ...simpleColorSchema, default: 'var(--lcards-gray-medium-light)', description: 'Scales, rails and rungs.' },
+    mirror_color: { ...simpleColorSchema, default: 'var(--lcards-moonlight)', description: 'Strands of the mirrored helix.' },
+    opacity: _opacitySchema
+  },
+  additionalProperties: 'warn'
+};
+
 /**
  * Name → schema map, keyed by the exact string passed as `preset:` in a
  * background_animation effect entry.
@@ -523,7 +581,9 @@ export const BACKGROUND_ANIMATION_PARAMS_SCHEMAS = {
   image: imageParamsSchema,
   solid: solidParamsSchema,
   'warp-starfield': warpStarfieldParamsSchema,
-  'holo-sphere': holoSphereParamsSchema
+  'holo-sphere': holoSphereParamsSchema,
+  'matrix-scan': matrixScanParamsSchema,
+  helix: helixParamsSchema
 };
 
 /**

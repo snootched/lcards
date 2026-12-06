@@ -1,0 +1,268 @@
+# Spike 2026-12-06: matrix-scan and helix backgrounds on WebGL (from the Kiosk Satellite voice skin)
+title: "Spike: matrix scan and helix"
+path: spike-backgrounds
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: pills-basic
+        text:
+          name:
+            content: VALUE
+            show: true
+        grid_options:
+          columns: 9
+          rows: 1
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: filled
+        text:
+          name:
+            content: BUSY
+            show: true
+        tap_action:
+          action: toggle
+        grid_options:
+          columns: 3
+          rows: 1
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: matrix-scan
+              transition: 1200
+              config:
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: MATRIX SCAN
+            show: true
+            color: var(--lcards-blue)
+        grid_options:
+          columns: 8
+          rows: 7
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: ribbon
+                mirror: true
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX RIBBON
+            show: false
+        grid_options:
+          columns: 12
+          rows: 4
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: chain
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX CHAIN
+            show: false
+        grid_options:
+          columns: 12
+          rows: 3
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: lens
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX LENS
+            show: false
+        grid_options:
+          columns: 12
+          rows: 4
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: nodes
+                mirror: true
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX NODES
+            show: false
+        grid_options:
+          columns: 6
+          rows: 4
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: pairs
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX PAIRS
+            show: false
+        grid_options:
+          columns: 6
+          rows: 4
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: chain
+                labels: numbers
+                alt_share: 0.5
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX CHAIN NUMBERS
+            show: false
+        grid_options:
+          columns: 8
+          rows: 3
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: frame
+          segment:
+            color: theme:colors.card.topColor
+          frame:
+            bar_width: 4
+            bar_height: 4
+            outer_curve: 10
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              transition: 1200
+              config:
+                style: ribbon
+                scales: false
+                value:
+                  map_range:
+                    input: [0, 100]
+                    output: [0, 1]
+                busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+        text:
+          label:
+            content: HELIX RIBBON TALL
+            show: false
+        grid_options:
+          columns: 4
+          rows: 6

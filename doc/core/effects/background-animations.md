@@ -128,6 +128,8 @@ background_animation:
 | [`solid`](./background-animations/preset-reference#solid) | A flat colour |
 | [`warp-starfield`](./background-animations/preset-reference#warp-starfield) | Stars flying at you in 3D, streaking at speed (WebGL; `starfield` without it) |
 | [`holo-sphere`](./background-animations/preset-reference#holo-sphere) | A rotating wireframe planet with a scan band (WebGL; the same look on Canvas2D) |
+| [`matrix-scan`](./background-animations/preset-reference#matrix-scan) | Glowing blocks clustered in a bracketed grid, spreading with a value (WebGL only) |
+| [`helix`](./background-animations/preset-reference#helix) | A DNA display in five LCARS styles: ribbon, chain, lens, nodes, pairs (WebGL only) |
 
 ## WebGL presets
 
@@ -137,6 +139,7 @@ background_animation:
 - `grid`, `grid-diagonal` and `grid-hexagonal` draw the same pixels as their Canvas2D versions in the flat view. On WebGL they also do a perspective floor with a camera ([grid views](./background-animations/preset-reference#grid-views-and-camera)), cylinders, domes and spheres seen from outside or inside ([grid surfaces](./background-animations/preset-reference#grid-surfaces)), and funnels that can morph and ripple ([grid wells](./background-animations/preset-reference#grid-wells)).
 - `contour-field`, `plasma` and `fluid` draw the same field on the GPU, with the same keys. On WebGL their noise keys become [animatable](./background-animations/binding-and-animation#animatable-keys).
 - `nebula` uses WebGL only with `volumetric: true` (opt-in, because it changes the look); without WebGL it draws the plain clouds.
+- `matrix-scan` and `helix` are WebGL only: they have no Canvas2D version, so without WebGL the background stays empty and `renderer` does not apply.
 
 <CardGallery set="background-webgl" />
 

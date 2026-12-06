@@ -29,7 +29,7 @@ export const AREAS = {
     alert:      { specs: /^alert-/ },
     animation:  { specs: /^(animation-|march-keyframes|on-show|reduced-motion|stagger-flash)/ },
     astro:      { specs: /^astro/, cards: 'astro' },
-    background: { specs: /^(background-|borg-|screen-effects|texture-offscreen)/ },
+    background: { specs: /^(background-|borg-|screen-effects|texture-offscreen)/, cards: 'background-' },
     chart:      { specs: /^(chart-|processor-lab|card-sizing)/, cards: 'chart|invalid config' },
     connection: { specs: /^connection-/ },
     'data-grid': { specs: /^data-grid/, cards: 'data[- ]grid' },

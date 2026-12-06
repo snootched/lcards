@@ -135,7 +135,7 @@ background_animation:
 
 - **Glides:** the [animatable keys](#animatable-keys) move to the new value over `transition`.
 - **Snaps:** other keys of `level`, `fluid`, `plasma`, `flow`, `shimmer`, `scanlines`, `image` and `contour-field` change at once (the field is worked out again, the image reloads).
-- **Fixed:** other keys of `grid`, `grid-diagonal`, `grid-hexagonal`, `starfield`, `nebula`, `cascade`, `solid`, `warp-starfield` and `holo-sphere` (a star `count`, a grid `pattern`) are set when the effect is created. A binding on one is logged once in the browser console and does nothing.
+- **Fixed:** other keys of `grid`, `grid-diagonal`, `grid-hexagonal`, `starfield`, `nebula`, `cascade`, `solid`, `warp-starfield`, `holo-sphere`, `matrix-scan` and `helix` (a star `count`, a grid `pattern`, a helix `style`) are set when the effect is created. A binding on one is logged once in the browser console and does nothing.
 
 ```yaml live controls
 type: custom:lcards-button
@@ -257,3 +257,5 @@ animations:
 | `solid` | `opacity`, `color` and the transform keys (no `speed`) |
 | `warp-starfield` | `streak`, `camera_tilt`, `camera_yaw`, `camera_roll`, `fov`, `color` |
 | `holo-sphere` | `rotate_speed`, `tilt`, `size`, `position_x`, `position_y`, `back_opacity`, `line_width`, `color`, `scan_color` |
+| `matrix-scan` | `value`, `busy`, `glow`, `cross`, `color` |
+| `helix` | `value`, `busy`, `scroll_speed`, `amplitude`, `number`, `color` |

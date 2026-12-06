@@ -22,7 +22,7 @@ import { ShimmerTextureEffect }  from '../../textures/effects/ShimmerTextureEffe
 import { ScanlineTextureEffect } from '../../textures/effects/ScanlineTextureEffect.js';
 import { ImageEffect }            from '../effects/ImageEffect.js';
 import { SolidEffect }            from '../effects/SolidEffect.js';
-import { WarpStarfieldEffect, GridGLEffect, ContourFieldGLEffect, PlasmaGLEffect, FluidGLEffect, HoloSphereGLEffect, NebulaGLEffect } from '../webgl/ThreeSceneEffect.js';
+import { WarpStarfieldEffect, MatrixScanGLEffect, HelixGLEffect, GridGLEffect, ContourFieldGLEffect, PlasmaGLEffect, FluidGLEffect, HoloSphereGLEffect, NebulaGLEffect } from '../webgl/ThreeSceneEffect.js';
 import { HoloSphereEffect } from '../effects/HoloSphereEffect.js';
 import { lcardsLog } from '../../../../utils/lcards-logging.js';
 
@@ -956,6 +956,123 @@ export const BACKGROUND_PRESETS = {
           fov: config.fov ?? 70
         },
         colors: { stars: Array.isArray(colors) ? colors : [colors] },
+        opacity: config.opacity ?? 1
+      })];
+    }
+  },
+
+  // From the Kiosk Satellite voice skin's matrix scan, redrawn on WebGL
+  'matrix-scan': {
+    name: 'Matrix Scan',
+    description: 'Glowing blocks clustered in a bracketed grid; the spread follows a value (WebGL)',
+    renderer: 'webgl',
+    guide: {
+      summary: 'A scan readout: translucent blocks cluster about the centre of a bracketed grid and glow where they overlap. `value` (0 to 1) spreads the cluster; `busy` makes it breathe with a ring running out from the centre. Needs WebGL.',
+      params: [
+        { key: 'value', default: 0.4, description: 'How far the cluster spreads, 0 to 1 (bind it to an entity with map_range).' },
+        { key: 'busy', default: false, description: 'Breathing spread and a ring from the centre (bind it to a state, e.g. processing).' },
+        { key: 'color', default: 'var(--lcards-blue-light)', description: 'Block colour.' },
+        { key: 'grid_color', default: 'var(--lcards-gray-dark)', description: 'Grid line colour.' },
+        { key: 'bracket_color', default: 'var(--lcards-gray-medium-light)', description: 'Bracket colour.' },
+        { key: 'ring_color', default: 'var(--lcards-moonlight)', description: 'Busy ring colour.' },
+        { key: 'label_color', default: 'var(--lcards-gray-medium)', description: 'Axis number and code colour.' },
+        { key: 'glow', default: 0.15, description: 'Strength of the soft glow around the cluster (0 = none).' },
+        { key: 'cross', default: 0.18, description: 'Strength of the cross bars through the centre (0 = none).' },
+        { key: 'grid_lines', default: 6, description: 'Major grid divisions each way.' },
+        { key: 'minor_lines', default: 4, description: 'Minor divisions between major lines (1 = none).' },
+        { key: 'labels', default: true, description: 'Numbers up the right edge and codes along the bottom.' },
+        { key: 'cell_size', description: 'Block cell size in px (default: from the card size).' },
+        { key: 'seed', description: 'Random seed: the same seed always gives the same block layout and codes.' },
+        { key: 'opacity', default: 1, description: 'Overall effect opacity.' }
+      ],
+      example: 'background_animation:\n  - preset: matrix-scan\n    config:\n      value: 0.6'
+    },
+    /** @param {object} config */
+    createEffects(config) {
+      return [new MatrixScanGLEffect({
+        params: {
+          value: config.value ?? 0.4,
+          busy: config.busy === true || Number(config.busy) > 0 ? 1 : 0,
+          glow: config.glow ?? 0.15,
+          cross: config.cross ?? 0.18,
+          grid_lines: config.grid_lines ?? 6,
+          minor_lines: config.minor_lines ?? 4,
+          labels: config.labels !== false,
+          cell_size: config.cell_size ?? 0,
+          seed: config.seed ?? 7
+        },
+        colors: {
+          blocks: [config.color ?? 'var(--lcards-blue-light, #9ac8ff)'],
+          grid: [config.grid_color ?? 'var(--lcards-gray-dark, #3d3d55)'],
+          brackets: [config.bracket_color ?? 'var(--lcards-gray-medium-light, #9ea5ba)'],
+          ring: [config.ring_color ?? 'var(--lcards-moonlight, #dfe1e8)'],
+          labels: [config.label_color ?? 'var(--lcards-gray-medium, #6d748c)']
+        },
+        opacity: config.opacity ?? 1
+      })];
+    }
+  },
+
+  // DNA helix displays in flat LCARS styles, on WebGL
+  'helix': {
+    name: 'Helix',
+    description: 'DNA helix displays in five flat LCARS styles: ribbon, chain, lens, nodes, pairs (WebGL)',
+    renderer: 'webgl',
+    guide: {
+      summary: 'A DNA display as LCARS screens draw it: flat strands, lenses filled with bars, stripes, numbers or base-pair letters. `style` picks the look; `value` (0 to 1) drives its measure (bar lengths, the highlighted oval or pair, the big number in `lens`); `busy` scrolls or turns it faster. Runs vertically in a tall card. Needs WebGL.',
+      params: [
+        { key: 'style', default: 'ribbon', description: "'ribbon' (strands with barred lenses and numbers), 'chain' (striped ovals with base pairs), 'lens' (one big lens with the value between brackets), 'nodes' (ball and stick), 'pairs' (base-pair blocks turning)." },
+        { key: 'value', default: 0.5, description: 'The measure, 0 to 1 (bind it to an entity with map_range).' },
+        { key: 'busy', default: false, description: 'Scroll or turn faster (bind it to a state, e.g. processing).' },
+        { key: 'number', description: "The big number in 'lens' (default: value x 100)." },
+        { key: 'scroll_speed', default: 0.25, description: 'Lenses (or turns, in pairs) per second; negative runs the other way.' },
+        { key: 'amplitude', default: 0.36, description: 'Strand swing as a share of the card thickness.' },
+        { key: 'wavelength', default: 1.6, description: 'Lens length, in card thicknesses.' },
+        { key: 'thickness', default: 1, description: 'Stroke width multiplier.' },
+        { key: 'orientation', default: 'auto', description: "'horizontal', 'vertical' or 'auto' (vertical in a card clearly taller than wide)." },
+        { key: 'mirror', default: false, description: "A second, mirrored helix (ribbon and nodes): a comparison." },
+        { key: 'scales', default: true, description: "Scales down both sides (ribbon)." },
+        { key: 'labels', default: 'auto', description: "'letters', 'numbers' or 'none' across the ovals (chain); 'none' hides the lens numbers (ribbon)." },
+        { key: 'alt_share', default: 0.3, description: "Share of ovals in the alternate colour (chain)." },
+        { key: 'color', default: 'var(--lcards-blue-light)', description: 'Strands and outlines.' },
+        { key: 'accent_colors', default: ['var(--lcards-orange-medium)', 'var(--lcards-orange-light)', 'var(--lcards-blue)', 'var(--lcards-moonlight)'], description: 'Bars, stripes, nodes and base letters (A, C, G, T in this order).' },
+        { key: 'text_color', default: 'var(--lcards-moonlight)', description: 'Numbers and highlights.' },
+        { key: 'alt_color', default: 'var(--lcards-orange-medium-dark)', description: 'Alternate ovals and scale blocks.' },
+        { key: 'frame_color', default: 'var(--lcards-gray-medium-light)', description: 'Scales, rails and rungs.' },
+        { key: 'mirror_color', default: 'var(--lcards-moonlight)', description: 'The mirrored helix.' },
+        { key: 'seed', description: 'Random seed: the same seed always gives the same bars, numbers and letters.' },
+        { key: 'opacity', default: 1, description: 'Overall effect opacity.' }
+      ],
+      example: "background_animation:\n  - preset: helix\n    config:\n      style: chain\n      value: 0.6"
+    },
+    /** @param {object} config */
+    createEffects(config) {
+      const list = (v, d) => (Array.isArray(v) ? (v.length ? v : d) : v ? [v] : d);
+      return [new HelixGLEffect({
+        params: {
+          style: config.style ?? 'ribbon',
+          value: config.value ?? 0.5,
+          busy: config.busy === true || Number(config.busy) > 0 ? 1 : 0,
+          number: config.number ?? null,
+          scroll_speed: config.scroll_speed ?? 0.25,
+          amplitude: config.amplitude ?? 0.36,
+          wavelength: config.wavelength ?? 1.6,
+          thickness: config.thickness ?? 1,
+          mirror: config.mirror === true,
+          scales: config.scales !== false,
+          labels: config.labels ?? 'auto',
+          orientation: config.orientation ?? 'auto',
+          alt_share: config.alt_share ?? 0.3,
+          seed: config.seed ?? 1
+        },
+        colors: {
+          strands: [config.color ?? 'var(--lcards-blue-light, #9ac8ff)'],
+          accents: list(config.accent_colors, ['var(--lcards-orange-medium, #ff9c50)', 'var(--lcards-orange-light, #ffc890)', 'var(--lcards-blue, #4a90e2)', 'var(--lcards-moonlight, #dfe1e8)']),
+          text: [config.text_color ?? 'var(--lcards-moonlight, #dfe1e8)'],
+          alt: [config.alt_color ?? 'var(--lcards-orange-medium-dark, #e0703a)'],
+          frame: [config.frame_color ?? 'var(--lcards-gray-medium-light, #9ea5ba)'],
+          mirror: [config.mirror_color ?? 'var(--lcards-moonlight, #dfe1e8)']
+        },
         opacity: config.opacity ?? 1
       })];
     }

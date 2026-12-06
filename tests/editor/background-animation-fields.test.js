@@ -10,7 +10,8 @@ import { BACKGROUND_ANIMATION_PARAMS_SCHEMAS } from '../../src/cards/schemas/bac
 import { SCHEMA_SECTIONS, GRID_PRESETS, GRID_VIEW_KEYS, schemaFields, schemaField, withViewDefault } from '../../src/editor/components/background-animation-fields.js';
 
 /** Keys edited elsewhere in the form: speed (Timing section, every preset); warp's colours (colour list) */
-const ELSEWHERE = { 'warp-starfield': ['speed', 'colors', 'color'], 'holo-sphere': ['speed'] };
+// speed has its own row on every effect; colour lists have their own colour list editor
+const ELSEWHERE = { 'warp-starfield': ['speed', 'colors', 'color'], 'holo-sphere': ['speed'], 'matrix-scan': ['speed'], helix: ['speed', 'accent_colors'] };
 
 for (const [preset, sections] of Object.entries(SCHEMA_SECTIONS)) {
   test(`${preset}: the editor offers every schema key`, () => {
