@@ -201,3 +201,28 @@
           - { entity: sensor.office_sensor_temperature, name: Temperature, unit: °C, group_by: { duration: 30min } }
           - { entity: sensor.office_sensor_humidity, name: Humidity, unit: "%", group_by: { duration: 30min } }
           - { entity: sensor.desk_sensor_illuminance, name: Light, unit: lx, group_by: { duration: 30min } }
+
+# The sankey board in the chart studio: every power meter of the two test rooms from one
+# source (filter: power, grouped by area), solar and grid on Top level's Fed by.
+- name: sankey-studio
+  card:
+    type: custom:lcards-chart
+    chart_type: sankey
+    sources:
+      - { entity: sensor.lcards_test_grid_power, name: Grid, feeds: Total }
+      - { entity: sensor.lcards_test_solar_power, name: Solar, feeds: Total }
+      - target: { area_id: [lcards_test_bridge, lcards_test_cargo] }
+        filter: { device_class: power }
+    style: { sankey: { levels: [area] } }
+  editor: true
+  open: _openChartStudio
+  steps:
+    - wait: 2500
+    - eval: |
+        (async () => {
+          const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+          const ha = document.querySelector('home-assistant');
+          deep(ha.shadowRoot).find((e) => e.classList?.contains('sankey-board'))?.scrollIntoView({ block: 'start' });
+        })()
+    - wait: 1500
+  selector: 'lcards-chart-studio-dialog wa-dialog [part~="dialog"]'
