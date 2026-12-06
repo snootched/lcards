@@ -131,6 +131,28 @@ style:
   legend:
     show: true
 ` },
+  { key: 'sankey', label: 'Sankey: power by room', yaml: `type: custom:lcards-chart
+chart_type: sankey
+sources:
+  # supplies: they feed everything at the top
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: Total
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: Total
+  # every power meter of two rooms, each under its room
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: power
+style:
+  sankey:
+    levels:
+      - area
+` },
   { key: 'legacy', label: 'Older format (converted)', yaml: `type: custom:lcards-chart
 sources: [series_1]
 series_names: [Living room]
