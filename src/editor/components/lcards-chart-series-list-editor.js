@@ -989,8 +989,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const sources = this._sources;
     return html`
       <div class="header">
-        <h3>Series</h3>
-        ${this.short > 0 ? html`<span class="short">${this.short === 1 ? 'Add 1 more series' : `Add ${this.short} more series`}</span>` : nothing}
+        <!-- the studio's Series section is the heading -->
+        <span class="short">${this.short > 0 ? (this.short === 1 ? 'Add 1 more series' : `Add ${this.short} more series`) : ''}</span>
         <ha-button @click=${this._add}>
           <ha-icon icon="mdi:plus" slot="start"></ha-icon>
           Add series

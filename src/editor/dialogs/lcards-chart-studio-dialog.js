@@ -1082,23 +1082,27 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <!-- A sankey is built on its board: before the series, so it is seen first -->
                 ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
 
-                <!-- Series List Editor Component -->
-                <lcards-chart-series-list-editor
-                    .hass=${this.hass}
-                    .config=${this._workingConfig}
-                    .short=${this._seriesShort()}
-                    .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
-                    @config-changed=${this._handleSeriesConfigChanged}>
-                </lcards-chart-series-list-editor>
+                <!-- the series, in a section like the others on this tab (the user, 2026-12-05) -->
+                <lcards-form-section header="Series" icon="mdi:chart-timeline-variant"
+                    description="What the chart plots: one entry per sensor, or one for every entity of a label or area"
+                    ?expanded=${true}>
+                    <lcards-chart-series-list-editor
+                        .hass=${this.hass}
+                        .config=${this._workingConfig}
+                        .short=${this._seriesShort()}
+                        .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
+                        @config-changed=${this._handleSeriesConfigChanged}>
+                    </lcards-chart-series-list-editor>
 
-                ${this._renderMixedUnits()}
+                    ${this._renderMixedUnits()}
 
-                <div class="data-actions">
-                    <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
-                        <ha-icon icon="mdi:database-cog" slot="start"></ha-icon>
-                        Manage data sources
-                    </ha-button>
-                </div>
+                    <div class="data-actions">
+                        <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
+                            <ha-icon icon="mdi:database-cog" slot="start"></ha-icon>
+                            Manage data sources
+                        </ha-button>
+                    </div>
+                </lcards-form-section>
 
                 ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
 
