@@ -306,3 +306,18 @@ test('visibleRuns: numbers outside the range are one run, so min_duration keeps 
     const runs = visibleRuns(pts, { states: ['above:15'], min_duration: '15min' });
     assert.deepEqual(runs.map((r) => [r.state, r.start / min, r.end / min]), [['above:15', 0, 30], ['above:15', 70, 90]]);
 });
+
+// the 2026-12-06 upgrade test: short heating runs wrote their labels over each other; a
+// label shows only on a band it fits
+test('state band labels: only on bands wide enough', async () => {
+    const { bandAreas } = await import('../../src/charts/echarts/style.js');
+    const ctx = { style: {}, color: (v, f) => f ?? v, size: [570, 200], axis: { min: 0, max: 10_000 }, span: { start: 0, end: 10_000 } };
+    // 500 px of plot: 10 s = 500 px, so 50 px per second
+    const [wide, narrow] = bandAreas(ctx, [
+        { start: 0, end: 4_000, color: '#f90', label: 'heating' },
+        { start: 5_000, end: 5_400, color: '#f90', label: 'heating' }
+    ]);
+    assert.equal(wide[0].label.show, true);
+    assert.equal(wide[0].label.width, undefined, 'no width: it would stretch the label background');
+    assert.equal(narrow[0].label.show, false, 'a 20 px band has no room for its label');
+});
