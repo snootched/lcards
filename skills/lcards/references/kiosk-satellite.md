@@ -1,6 +1,6 @@
 # Wall tablets in Kiosk Satellite
 
-Last checked: 2026-11-29, Kiosk Satellite 2026.11.37. Kiosk Satellite releases almost daily, so check https://github.com/jxlarrea/kiosk-satellite (`CHANGELOG.md`, issues) for anything newer before telling a user a behaviour is fixed or still there.
+Last checked: 2026-12-05, Kiosk Satellite 2026.12.2 (the LCARdS 2026.12.1 tablet run: every scenario back within about two seconds). Kiosk Satellite releases almost daily, so check https://github.com/jxlarrea/kiosk-satellite (`CHANGELOG.md`, issues) for anything newer before telling a user a behaviour is fixed or still there.
 
 Use this file when a user shows LCARdS dashboards on a wall tablet in Kiosk Satellite and something looks wrong: animations that stop, effects that start and draw nothing, cards that stop updating, or slow screens.
 
