@@ -148,8 +148,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       .band-other {
         margin-top: var(--ha-space-4);
       }
+      /* editorStyles gives a card background: the list sits inside the studio's Series section */
       :host {
         display: block;
+        background: none;
       }
       .header {
         display: flex;
