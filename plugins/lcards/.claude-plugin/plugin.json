@@ -1,7 +1,7 @@
 {
   "name": "lcards",
   "displayName": "LCARdS",
-  "version": "2026.12.1",
+  "version": "2026.12.1-dev.1",
   "description": "Writes, fixes and explains LCARdS configuration for Home Assistant: every card option, built-in name and docs page for this LCARdS version, the HA-LCARS theme and UIX references, and the config checker (run automatically on LCARdS YAML Claude writes).",
   "author": {
     "name": "Jason Weyermars"

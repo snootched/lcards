@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-lcards-starter (LCARdS 2026.12.1): third-party notices
+lcards-starter (LCARdS 2026.12.1-dev.1): third-party notices
 
 LCARdS itself is released under the MIT License (LICENSE in the repository,
 https://github.com/snootched/lcards/blob/main/LICENSE).
