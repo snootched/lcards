@@ -681,8 +681,14 @@ test('chart studio (Apache ECharts): a gauge chart\'s appearance tab has its gau
     await studio.getByRole('tab', { name: 'Appearance' }).click();
     const gauges = studio.locator('lcards-form-section[header="Gauges"]');
     await expect(gauges).toBeVisible();
-    // start angle, end angle, hollow, total, percent: each a real ha-selector
-    await expect(gauges.locator('ha-selector')).toHaveCount(5);
+    // ring shape, hollow, total, percent: each a real ha-selector; the angles only for a
+    // Custom ring shape (2026-12-05)
+    await expect(gauges.locator('ha-selector')).toHaveCount(4);
+    await page.evaluate(() => {
+        const studio = document.querySelector('lcards-chart-studio-dialog') ?? document.querySelector('home-assistant').shadowRoot.querySelector('lcards-chart-studio-dialog');
+        studio._updateConfig('style.gauge.start_angle', -120);
+    });
+    await expect(gauges.locator('ha-selector')).toHaveCount(6);
     await page.evaluate(() => document.querySelector('lcards-chart-studio-dialog')?.remove()
         ?? document.querySelector('home-assistant').shadowRoot.querySelector('lcards-chart-studio-dialog')?.remove());
     await removeEditor(page);

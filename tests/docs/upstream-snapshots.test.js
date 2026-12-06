@@ -85,6 +85,20 @@ test('HA-LCARS themes, variable names and helpers', () => {
         { entity_id: 'input_boolean.lcars_sound', name: 'LCARS Sound', optional: false, notes: ['Toggles button and tap sounds'] },
         { entity_id: 'sensor.lcars_header', name: 'LCARS Header', optional: true, notes: ['Add text to the clock area'] },
     ]);
+    // the 2026-12 README: bold names with their helper type, and one "all are optional" line
+    assert.deepEqual(parseHelpers([
+        '#### V. Create the helper entities',
+        'Toggles and numbers. **All six are optional** \u2014 the theme falls back to the defaults.',
+        '- **LCARS Sound** \u2014 helper type **Toggle** (entity id should be `input_boolean.lcars_sound`)',
+        '  - Toggles button and tap sounds',
+        '- **LCARS Header** \u2014 helper type **Template**, then choose to template a **Sensor** (entity id should be `sensor.lcars_header`)',
+        '  - Adds text to the clock area',
+        '',
+        '### Install the theme',
+    ].join('\n')), [
+        { entity_id: 'input_boolean.lcars_sound', name: 'LCARS Sound', optional: true, notes: ['Helper type: Toggle', 'Toggles button and tap sounds'] },
+        { entity_id: 'sensor.lcars_header', name: 'LCARS Header', optional: true, notes: ['Helper type: Template, then choose to template a Sensor', 'Adds text to the clock area'] },
+    ]);
 });
 
 test('HA-LCARS README guide: install to known issues, layout HTML and images gone, YAML kept', () => {

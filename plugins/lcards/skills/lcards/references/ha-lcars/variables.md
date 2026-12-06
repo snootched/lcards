@@ -1,6 +1,6 @@
 # HA-LCARS variables
 
-From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `eca3e15` (2026-12-04), MIT (c) Jesse Wisener. Every `--lcars-*` CSS variable the theme sets. Use them in LCARdS colours as `var(--lcars-...)`; names outside this list only exist in a user's own theme.
+From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `99fcf0b` (2026-12-05), MIT (c) Jesse Wisener. Every `--lcars-*` CSS variable the theme sets. Use them in LCARdS colours as `var(--lcars-...)`; names outside this list only exist in a user's own theme.
 
 ## Role variables
 
