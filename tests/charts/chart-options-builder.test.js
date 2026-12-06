@@ -52,6 +52,17 @@ test('chartStyleDefaults maps components.chart tokens to style', () => {
     });
 });
 
+// the 2026-12-06 upgrade test: theme.mode light kept the theme's light axis colour, so
+// the axis labels stayed light on a light card
+test('chartStyleDefaults: with theme.mode light the theme axis colour is left to light mode', () => {
+    const tokens = { 'components.chart.axisColor': '#cccccc' };
+    assert.deepEqual(chartStyleDefaults(p => tokens[p]).colors.axis, { x: '#cccccc', y: '#cccccc' });
+    assert.equal(chartStyleDefaults(p => tokens[p], { theme: { mode: 'light' } }).colors, undefined);
+    const light = buildChartOptions({ config: { chart_type: 'line' }, style: { theme: { mode: 'light' } }, series, points });
+    const label = light.yAxis[0]?.axisLabel?.color ?? light.yAxis.axisLabel?.color;
+    assert.match(String(label), /text-dark|#000000/);
+});
+
 test('time charts default to a time x-axis without xaxis_type; category and numeric on request', () => {
     const opts = buildChartOptions({ config: { chart_type: 'column' }, style: {}, series, points });
     assert.equal(opts.xAxis.type, 'time');

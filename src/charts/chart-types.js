@@ -73,9 +73,11 @@ export const SYNC_WINDOW_STEP_MS = 60_000;
  * get LCARS colours and typography. User style is merged on top of this.
  *
  * @param {(path: string) => any} getToken - Token lookup (null/undefined when missing)
+ * @param {Record<string, any>} [userStyle] - the card's own style: with theme.mode light the
+ *   theme's (light) axis colour is left out, so the axes take light mode's dark text
  * @returns {Record<string, any>} Partial style
  */
-export function chartStyleDefaults(getToken) {
+export function chartStyleDefaults(getToken, userStyle = {}) {
   /** @type {Record<string, any>} */
   const defaults = {};
   const seriesColors = getToken('components.chart.colors');
@@ -86,7 +88,9 @@ export function chartStyleDefaults(getToken) {
   const fontSize = getToken('components.chart.fontSize');
   if (seriesColors != null) defaults.colors = { series: seriesColors };
   if (gridColor != null) defaults.colors = { ...defaults.colors, grid: gridColor };
-  if (axisColor != null) defaults.colors = { ...defaults.colors, axis: { x: axisColor, y: axisColor } };
+  // a light chart writes its axes in light mode's dark text (2026-12-06 upgrade test: the
+  // theme's light axis colour won over it, so theme.mode light left the axes unreadable)
+  if (axisColor != null && userStyle?.theme?.mode !== 'light') defaults.colors = { ...defaults.colors, axis: { x: axisColor, y: axisColor } };
   if (strokeWidth != null) defaults.stroke = { width: strokeWidth };
   if (fontFamily != null) defaults.typography = { font_family: fontFamily };
   if (fontSize != null) defaults.typography = { ...defaults.typography, font_size: fontSize };

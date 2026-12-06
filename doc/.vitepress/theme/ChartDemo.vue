@@ -280,7 +280,7 @@ async function render() {
   try {
     const options = buildChartOptions({
       config: canonical,
-      style: deepMerge(chartStyleDefaults(getToken), canonical.style || {}),
+      style: deepMerge(chartStyleDefaults(getToken, canonical.style || {}), canonical.style || {}),
       series: display,
       points,
       span,

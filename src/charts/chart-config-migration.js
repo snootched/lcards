@@ -385,12 +385,18 @@ function migrateChartSources(config) {
 
     // Named DataSource (card-local or global)
     if (ds || !ENTITY_ID.test(ref)) {
+      // the editor's upgrade notice names every change (2026-12-06 upgrade test: these had none)
+      if (typeof item === 'string') notes.push(`sources[${index}] ${ref} written as { datasource: ${ref} }`);
+      if (isObject && ('key' in item || /^(transformation|aggregation)(\.|$)/.test(String(item.buffer ?? '')))) {
+        notes.push(`sources[${index}] buffer written as ${buffer ? `buffer: ${buffer}` : 'the main buffer'}`);
+      }
       sources.push(compact({ datasource: ref, buffer, ...display }));
       return;
     }
 
     // Bare entity id
     const attribute = usedSingleSource ? rootAttribute : undefined;
+    if (typeof item === 'string' && !usedSingleSource) notes.push(`sources[${index}] ${ref} written as { entity: ${ref} }`);
     sources.push(compact({ entity: ref, attribute, ...display }));
   });
 

@@ -720,8 +720,8 @@ export class LCARdSChart extends LCARdSCard {
     const tm = this._singletons?.themeManager;
     // Theme defaults < card style (with rule patches): user config always wins
     const tokensRead = [];
-    const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }) : {};
     const userStyle = this._getMergedStyleWithRules(this.config.style || {});
+    const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }, userStyle) : {};
     const style = deepMerge(defaults, userStyle);
     this._trackChartDefaults(defaults, userStyle, tokensRead);
 
