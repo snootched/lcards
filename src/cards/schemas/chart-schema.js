@@ -7,13 +7,13 @@
  * Complete schema for LCARdS Chart Card with nested configuration:
  * - 13+ nested property groups (colors, stroke, fill, markers, grid, legend, etc.)
  * - Comprehensive x-ui-hints for GUI editor
- * - Full ApexCharts feature support
+ * - Drawn with Apache ECharts (style.echarts_options for raw options)
  * - Simple template-based formatters
  *
  * @see doc/user/configuration/cards/chart.md
  */
 
-import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema } from './common-schemas.js';
+import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
 
 /**
  * Get complete chart card schema with nested structure
@@ -62,7 +62,17 @@ export function getChartSchema(options = {}) {
         'rangeBar',
         'rangeArea',
         'candlestick',
-        'boxPlot'
+        'boxPlot',
+        'calendar',
+        'sankey',
+        'polarBar',
+        'gauge',
+        'barRace',
+        'sunburst',
+        'themeRiver',
+        'bar3D',
+        'surface',
+        'scatter3D'
     ];
 
     const SPAN_UNITS = ['minute', 'hour', 'day', 'week', 'month', 'year'];
@@ -85,9 +95,23 @@ export function getChartSchema(options = {}) {
         },
         stroke_width: { type: 'number', minimum: 0, maximum: 20, description: 'Line width for this series' },
         stroke_dash: { type: 'number', minimum: 0, maximum: 20, description: 'Dash length for this series (0 = solid)' },
-        color: { ...simpleColorSchema, description: 'Series colour (overrides style.colors.series)' },
-        opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area/bar series' },
+        color: { ...stateColorSchema, description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest' },
+        opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Fill opacity for area and bar series; how see-through the 3D charts are' },
         yaxis_id: { type: 'string', description: 'Id of the yaxis[] entry this series uses' },
+        stack: { type: 'string', description: 'Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up' },
+        marks: {
+            type: 'array',
+            items: { type: 'string', enum: ['min', 'max', 'average', 'last'] },
+            description: 'Mark this series\' lowest and highest points, its average (a dashed line) and its latest value'
+        },
+        echarts_options: { type: 'object', description: 'Apache ECharts series options for this series alone, merged over what the card sets' },
+        part_of: { type: 'string', description: 'sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own' },
+        feeds: { type: 'string', description: 'sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box\'s name (Total) feeds everything at the top' },
+        path: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'sunburst: the rings this series sits in, from the middle out (instead of its floor and area in Home Assistant)'
+        },
         group_by: {
             type: 'object',
             description: 'Bucket points into fixed time intervals. minmax, box and ohlc produce the data rangeArea, boxPlot and candlestick charts need.',
@@ -153,12 +177,12 @@ export function getChartSchema(options = {}) {
                     ...seriesDisplayProperties,
                     color: {
                         ...stateColorSchema,
-                        description: 'Series colour (overrides style.colors.series). On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
+                        description: 'Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest. On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme\'s state colours, as Home Assistant\'s history does.'
                     },
                     states: {
                         type: 'array',
                         items: { type: 'string' },
-                        description: 'rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity\'s states. Default: every state.',
+                        description: 'rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, between:N:M. Default: every state.',
                         examples: [['heat', 'cool'], ['active']]
                     },
                     min_duration: {
@@ -217,6 +241,7 @@ export function getChartSchema(options = {}) {
             title: 'Series from Home Assistant',
             properties: {
                 target: { ...haTargetSchema, description: "Home Assistant's target: one series per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities). Each series is named by its entity and takes the next palette colour." },
+                filter: haTargetFilterSchema,
                 attribute: entityBranch.attribute,
                 statistics: entityBranch.statistics,
                 sort: {
@@ -341,8 +366,8 @@ export function getChartSchema(options = {}) {
                             type: 'array',
                             items: { type: 'string' },
                             default: ['active'],
-                            description: 'The states to shade: exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity\'s states. Default: active, so an off thermostat leaves no band.',
-                            examples: [['heat', 'cool'], ['active', 'unavailable']]
+                            description: 'The states to shade: exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity\'s states, or for a number a range: above:N, below:N, at_least:N, at_most:N, between:N:M (a light\'s brightness above 50). Default: active, so an off thermostat leaves no band.',
+                            examples: [['heat', 'cool'], ['active', 'unavailable'], ['above:50']]
                         },
                         min_duration: {
                             type: 'string',
@@ -409,7 +434,8 @@ export function getChartSchema(options = {}) {
                         opposite: { type: 'boolean', default: false, description: 'Draw the axis on the right' },
                         min: { type: 'number', description: 'Fixed minimum (omit for automatic)' },
                         max: { type: 'number', description: 'Fixed maximum (omit for automatic)' },
-                        decimals: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places for axis labels' }
+                        decimals: { type: 'number', minimum: 0, maximum: 6, description: 'Decimal places for axis labels' },
+                        logarithmic: { type: 'boolean', default: false, description: 'A logarithmic scale (powers of ten), for values spanning several orders of magnitude; values must be above 0' }
                     },
                     required: ['id'],
                     additionalProperties: false
@@ -461,7 +487,7 @@ export function getChartSchema(options = {}) {
                 type: 'string',
                 enum: VALID_CHART_TYPES,
                 default: 'line',
-                description: 'ApexCharts chart type',
+                description: 'Chart type',
                 'x-ui-hints': {
                     label: 'Chart Type',
                     helper: 'Select the type of chart to display',
@@ -621,7 +647,17 @@ export function getChartSchema(options = {}) {
                                 }
                             },
 
-                            data_labels: colorArraySchema
+                            data_labels: colorArraySchema,
+
+                            candlestick: {
+                                type: 'object',
+                                description: 'candlestick: candle colours (default the theme success and error colours with one series, each series\' own colour with several)',
+                                properties: {
+                                    up: { ...simpleColorSchema, description: 'Colour of rising candles' },
+                                    down: { ...simpleColorSchema, description: 'Colour of falling candles' }
+                                },
+                                additionalProperties: false
+                            }
                         }
                     },
 
@@ -644,7 +680,7 @@ export function getChartSchema(options = {}) {
                                 minimum: 0,
                                 maximum: 10,
                                 default: 2,
-                                description: 'Stroke width in pixels',
+                                description: 'Line width in pixels. Default 2; 1 on range area, 0 (no outline) on timelines',
                                 'x-ui-hints': {
                                     label: 'Width',
                                     selector: {
@@ -661,7 +697,7 @@ export function getChartSchema(options = {}) {
                                 type: 'string',
                                 enum: ['smooth', 'straight', 'stepline', 'monotoneCubic'],
                                 default: 'smooth',
-                                description: 'Line curve type',
+                                description: 'Line curve type. Default smooth; straight on range area',
                                 'x-ui-hints': {
                                     label: 'Curve',
                                     selector: {
@@ -703,7 +739,7 @@ export function getChartSchema(options = {}) {
 
                     fill: {
                         type: 'object',
-                        description: 'Fill configuration for area and bar charts',
+                        description: 'How areas, bars, slices and radar shapes are filled',
                         'x-ui-hints': {
                             label: 'Fill',
                             helper: 'Configure fill type, opacity, and gradients',
@@ -715,7 +751,7 @@ export function getChartSchema(options = {}) {
                                 type: 'string',
                                 enum: ['solid', 'gradient', 'pattern', 'image'],
                                 default: 'solid',
-                                description: 'Fill type',
+                                description: 'Fill type: solid, gradient, pattern (diagonal stripes; not on radar or range area charts) or image',
                                 'x-ui-hints': {
                                     label: 'Type',
                                     selector: {
@@ -735,7 +771,7 @@ export function getChartSchema(options = {}) {
                                 minimum: 0,
                                 maximum: 1,
                                 default: 0.7,
-                                description: 'Fill opacity (0-1)',
+                                description: 'How see-through fills are, 0 to 1. Default 0.7; 0.35 on range area and radar, 0.8 polar area, 0.85 theme river, 0.9 24-hour clock, 0.45 sankey links, 1 on timelines, bar races and 3D charts',
                                 'x-ui-hints': {
                                     label: 'Opacity',
                                     selector: {
@@ -747,6 +783,11 @@ export function getChartSchema(options = {}) {
                                         }
                                     }
                                 }
+                            },
+                            image: {
+                                type: 'string',
+                                description: 'With type image: the picture that fills areas and bars (a URL), repeated',
+                                'x-ui-hints': { label: 'Image URL', helper: 'A picture that fills areas and bars, repeated', selector: { text: {} } }
                             },
                             gradient: {
                                 type: 'object',
@@ -794,7 +835,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    shadeIntensity: {
+shadeIntensity: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.shade_intensity',
+                                        description: 'Renamed to shade_intensity (converted automatically)'
+                                    },
+                                    shade_intensity: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -812,7 +859,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    opacityFrom: {
+opacityFrom: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.opacity_from',
+                                        description: 'Renamed to opacity_from (converted automatically)'
+                                    },
+                                    opacity_from: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -830,7 +883,13 @@ export function getChartSchema(options = {}) {
                                             }
                                         }
                                     },
-                                    opacityTo: {
+opacityTo: {
+                                        type: 'number',
+                                        deprecated: true,
+                                        'x-replacement': 'style.fill.gradient.opacity_to',
+                                        description: 'Renamed to opacity_to (converted automatically)'
+                                    },
+                                    opacity_to: {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 1,
@@ -872,7 +931,7 @@ export function getChartSchema(options = {}) {
                                 minimum: 0,
                                 maximum: 20,
                                 default: 0,
-                                description: 'Marker size in pixels (0 hides the markers). Default: 0, or 6 for scatter charts',
+                                description: 'Marker size in pixels (0 hides the markers on line and area charts; a radar draws small dots). Default: 0, or 6 for scatter and 3D scatter charts',
                                 'x-ui-hints': {
                                     label: 'Size',
                                     selector: {
@@ -963,14 +1022,14 @@ export function getChartSchema(options = {}) {
                                 type: 'number',
                                 deprecated: true,
                                 'x-replacement': 'an rgba/alpha() colour in style.colors.grid',
-                                description: 'Not an ApexCharts option; it never had an effect'
+                                description: 'Never had an effect; use an rgba or alpha() colour in style.colors.grid'
                             },
                             stroke_dash_array: {
                                 type: 'number',
                                 minimum: 0,
                                 maximum: 20,
                                 default: 4,
-                                description: 'Grid line dash pattern',
+                                description: 'Grid line dash length (0 draws solid lines). Default 4; 0 on a radar',
                                 'x-ui-hints': {
                                     label: 'Dash Pattern',
                                     selector: {
@@ -1004,7 +1063,7 @@ export function getChartSchema(options = {}) {
                         properties: {
                             show: {
                                 type: 'boolean',
-                                description: 'Show/hide legend. Default: on for pie, donut, polarArea and radialBar (it names the slices and gauges), off for other chart types',
+                                description: 'Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on line, area, bar, column, scatter, the range, candle and box charts, radialBar, gauge, polarBar and a stacked bar3D; off otherwise',
                                 'x-ui-hints': {
                                     label: 'Show Legend',
                                     selector: {
@@ -1033,11 +1092,17 @@ export function getChartSchema(options = {}) {
                             },
                             horizontalAlign: {
                                 type: 'string',
+                                deprecated: true,
+                                'x-replacement': 'style.legend.align',
+                                description: 'Renamed to align (converted automatically)'
+                            },
+                            align: {
+                                type: 'string',
                                 enum: ['left', 'center', 'right'],
                                 default: 'center',
-                                description: 'Legend horizontal alignment',
+                                description: 'Where a legend at the top or bottom sits: left, center or right',
                                 'x-ui-hints': {
-                                    label: 'Horizontal Alignment',
+                                    label: 'Alignment',
                                     selector: {
                                         select: {
                                             options: [
@@ -1053,7 +1118,7 @@ export function getChartSchema(options = {}) {
                                 type: 'number',
                                 minimum: 8,
                                 maximum: 24,
-                                description: 'Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2; 12 for scatter and polarArea',
+                                description: 'Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2',
                                 'x-ui-hints': {
                                     label: 'Font Size',
                                     selector: {
@@ -1085,7 +1150,7 @@ export function getChartSchema(options = {}) {
                             show: {
                                 type: 'boolean',
                                 default: false,
-                                description: 'Show/hide data labels',
+                                description: 'Write each value on the chart (a slice\'s percentage on pies). Default: off; on for treemap, sankey and sunburst',
                                 'x-ui-hints': {
                                     label: 'Show Data Labels',
                                     selector: {
@@ -1095,10 +1160,16 @@ export function getChartSchema(options = {}) {
                             },
                             offsetY: {
                                 type: 'number',
+                                deprecated: true,
+                                'x-replacement': 'style.data_labels.offset_y',
+                                description: 'Renamed to offset_y (converted automatically)'
+                            },
+                            offset_y: {
+                                type: 'number',
                                 minimum: -50,
                                 maximum: 50,
                                 default: 0,
-                                description: 'Vertical offset for data labels',
+                                description: 'Move the labels down in px (up with a negative value)',
                                 'x-ui-hints': {
                                     label: 'Vertical Offset',
                                     selector: {
@@ -1116,7 +1187,7 @@ export function getChartSchema(options = {}) {
                                 minimum: 8,
                                 maximum: 24,
                                 default: 12,
-                                description: 'Data label font size',
+                                description: 'Data label font size in px. Default: the base font size (2 smaller on heatmaps and timelines)',
                                 'x-ui-hints': {
                                     label: 'Font Size',
                                     selector: {
@@ -1152,7 +1223,7 @@ export function getChartSchema(options = {}) {
                                     show: {
                                         type: 'boolean',
                                         default: true,
-                                        description: 'Show/hide x-axis labels',
+                                        description: 'Show the X axis labels (the spoke names on a radar). Default: on (off on a bar race)',
                                         'x-ui-hints': {
                                             label: 'Show Labels',
                                             selector: {
@@ -1245,6 +1316,16 @@ export function getChartSchema(options = {}) {
                                             selector: {
                                                 boolean: {}
                                             }
+                                        }
+                                    },
+                                    width: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 300,
+                                        description: 'Room for the y-axis labels in px; longer labels are cut. In a sync_group every chart gets this width (default 60) so their plots line up',
+                                        'x-ui-hints': {
+                                            label: 'Label width',
+                                            selector: { number: { mode: 'box', min: 0, max: 300, unit_of_measurement: 'px' } }
                                         }
                                     }
                                 }
@@ -1372,6 +1453,12 @@ export function getChartSchema(options = {}) {
                                     }
                                 }
                             },
+                            zoom_slider: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'A slider under a time chart showing the whole window, to zoom and pan by dragging its handles',
+                                'x-ui-hints': { label: 'Zoom slider', selector: { boolean: {} } }
+                            },
                             tooltip: {
                                 type: 'object',
                                 description: 'Tooltip configuration',
@@ -1391,7 +1478,7 @@ export function getChartSchema(options = {}) {
                                         type: 'string',
                                         enum: ['light', 'dark'],
                                         default: 'dark',
-                                        description: 'Tooltip theme',
+                                        description: 'Tooltip look. Default: follows style.theme.mode (dark unless light)',
                                         'x-ui-hints': {
                                             label: 'Theme',
                                             selector: {
@@ -1433,7 +1520,8 @@ export function getChartSchema(options = {}) {
                                         select: {
                                             options: availableAnimationPresets.map(preset => ({
                                                 value: preset,
-                                                label: preset.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+                                                // LCARS in capitals: "LCARS standard", "None"
+                                                label: preset === 'none' ? 'None' : preset.replace(/^lcars_/, 'LCARS ').replace(/_/g, ' ')
                                             }))
                                         }
                                     }
@@ -1630,64 +1718,228 @@ export function getChartSchema(options = {}) {
                         },
                         examples: [[{ value: 25, label: 'High', color: 'var(--lcars-red)' }]]
                     },
-                    color: {
-                        ...simpleColorSchema,
-                        description: 'boxPlot: colour of the boxes (upper and lower quartile). Default: the theme accent colour'
-                    },
-                    value_format: {
-                        type: 'string',
-                        enum: ['percent'],
-                        description: 'radialBar: show values as percentages'
-                    },
-                    gauge_start_angle: {
-                        type: 'number',
-                        minimum: -360,
-                        maximum: 360,
-                        description: 'radialBar: arc start angle in degrees (default -90)'
-                    },
-                    gauge_total: {
-                        type: 'boolean',
-                        default: false,
-                        description: 'radialBar: show the sum of all gauges in the centre'
-                    },
-                    gauge_end_angle: {
-                        type: 'number',
-                        minimum: -360,
-                        maximum: 360,
-                        description: 'radialBar: arc end angle in degrees (default 90)'
-                    },
-                    group_rows: {
-                        type: 'boolean',
-                        default: true,
-                        description: 'rangeBar: put bars with the same label on one row'
-                    },
-                    show_labels: {
-                        type: 'boolean',
-                        default: true,
-                        description: 'rangeBar: show labels on the bars'
-                    },
-
-                    // ================================================================
-                    // GROUP 13: CHART_OPTIONS - Raw ApexCharts pass-through
-                    // ================================================================
-
-                    chart_options: {
+                    // Released flat chart-type keys, moved into one block per chart type in 2026.12.1
+                    // (the card and the editor move them: chart-config-migration.js STYLE_MOVES)
+                    color: { ...simpleColorSchema, deprecated: true, 'x-replacement': 'style.box_plot.color', description: 'Moved to style.box_plot.color' },
+                    value_format: { type: 'string', enum: ['percent'], deprecated: true, 'x-replacement': 'style.gauge.percent', description: 'Moved to style.gauge.percent' },
+                    gauge_start_angle: { type: 'number', deprecated: true, 'x-replacement': 'style.gauge.start_angle', description: 'Moved to style.gauge.start_angle' },
+                    gauge_end_angle: { type: 'number', deprecated: true, 'x-replacement': 'style.gauge.end_angle', description: 'Moved to style.gauge.end_angle' },
+                    gauge_total: { type: 'boolean', deprecated: true, 'x-replacement': 'style.gauge.total', description: 'Moved to style.gauge.total' },
+                    group_rows: { type: 'boolean', deprecated: true, 'x-replacement': 'style.timeline.group_rows', description: 'Moved to style.timeline.group_rows' },
+                    show_labels: { type: 'boolean', deprecated: true, 'x-replacement': 'style.timeline.show_labels', description: 'Moved to style.timeline.show_labels' },
+                    gauge: {
                         type: 'object',
-                        description: 'Raw ApexCharts options (highest precedence - overrides all other settings)',
-                        'x-ui-hints': {
-                            label: 'Chart Options',
-                            helper: 'Raw ApexCharts options object - overrides all other settings',
-                            collapsible: true,
-                            defaultCollapsed: true,
-                            examples: [{
-                                plotOptions: {
-                                    bar: {
-                                        borderRadius: 4,
-                                        horizontal: false
+                        description: 'radialBar and gauge: the arc, the range and what the middle shows',
+                        properties: {
+                            start_angle: {
+                                type: 'number',
+                                minimum: -360,
+                                maximum: 360,
+                                description: 'Arc start angle, degrees clockwise from the top (default -90; -135 on a gauge)'
+                            },
+                            end_angle: {
+                                type: 'number',
+                                minimum: -360,
+                                maximum: 360,
+                                description: 'Arc end angle, degrees clockwise from the top (default 90; 135 on a gauge)'
+                            },
+                            hollow: {
+                                type: 'number',
+                                minimum: 0,
+                                maximum: 95,
+                                description: 'radialBar: the empty middle of the gauges, in percent of the radius (default 65)',
+                                'x-ui-hints': { label: 'Hollow', selector: { number: { mode: 'slider', min: 0, max: 95, step: 5, unit_of_measurement: '%' } } }
+                            },
+                            total: { type: 'boolean', default: false, description: 'radialBar: show the sum of all gauges in the centre (with two or more series)' },
+                            percent: { type: 'boolean', default: false, description: 'radialBar: show each value as a percent of its range' },
+                            min: { type: 'number', description: 'gauge: the lowest value on the dial (default 0)' },
+                            max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' }
+                        },
+                        additionalProperties: false
+                    },
+                    timeline: {
+                        type: 'object',
+                        description: 'rangeBar: how the timeline is laid out',
+                        properties: {
+                            group_rows: { type: 'boolean', default: true, description: 'Series with the same name share one row' },
+                            show_labels: { type: 'boolean', default: true, description: 'Write each bar\'s state on it' }
+                        },
+                        additionalProperties: false
+                    },
+                    box_plot: {
+                        type: 'object',
+                        description: 'boxPlot: the boxes',
+                        properties: {
+                            color: { ...simpleColorSchema, description: 'Colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)' }
+                        },
+                        additionalProperties: false
+                    },
+                    radar: {
+                        type: 'object',
+                        description: 'radar: the scale every spoke shares',
+                        properties: {
+                            min: { type: 'number', description: 'The value at the middle (default 0)' },
+                            max: { type: 'number', description: 'The value at the rim (default: just above the highest value, rounded)' }
+                        },
+                        additionalProperties: false
+                    },
+                    sankey: {
+                        type: 'object',
+                        description: 'sankey: the boxes around the series',
+                        properties: {
+                            boxes: {
+                                type: 'array',
+                                description: 'Boxes without a series of their own, to place them (a room part of a floor). A box is as big as what flows through it',
+                                items: {
+                                    type: 'object',
+                                    properties: {
+                                        name: { type: 'string', description: 'The box\'s name, as series use it in part_of' },
+                                        part_of: { type: 'string', description: 'The box this one is part of' },
+                                        feeds: { type: 'string', description: 'The box this one supplies' }
+                                    },
+                                    required: ['name'],
+                                    additionalProperties: false
+                                }
+                            },
+                            levels: {
+                                type: 'array',
+                                items: { type: 'string', enum: ['floor', 'area'] },
+                                description: 'Put series that are part of nothing under their area and floor in Home Assistant',
+                                'x-ui-hints': {
+                                    selector: {
+                                        select: {
+                                            multiple: true,
+                                            mode: 'list',
+                                            options: [
+                                                { value: 'area', label: 'Area' },
+                                                { value: 'floor', label: 'Floor' }
+                                            ]
+                                        }
                                     }
                                 }
-                            }]
+                            },
+                            untracked: { type: 'boolean', default: true, description: 'Show what a box\'s parts don\'t account for as an untracked box (a box with its own series, or supplies feeding it)' },
+                            untracked_name: { type: 'string', default: 'Untracked', description: 'The name of the untracked boxes' },
+                            total_name: { type: 'string', default: 'Total', description: 'The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)' }
+                        },
+                        additionalProperties: false
+                    },
+                    sunburst: {
+                        type: 'object',
+                        description: 'sunburst: how the rings are made',
+                        properties: {
+                            levels: {
+                                type: 'array',
+                                items: { type: 'string', enum: ['floor', 'area', 'device'] },
+                                description: 'The rings from the middle out, from each entity\'s place in Home Assistant (default [area])',
+                                'x-ui-hints': {
+                                    selector: {
+                                        select: {
+                                            multiple: true,
+                                            reorder: true,
+                                            mode: 'list',
+                                            options: [
+                                                { value: 'floor', label: 'Floor' },
+                                                { value: 'area', label: 'Area' },
+                                                { value: 'device', label: 'Device' }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    bar_race: {
+                        type: 'object',
+                        description: 'barRace: the ranking',
+                        properties: {
+                            max_items: { type: 'integer', minimum: 1, description: 'Show at most this many bars, the highest (default all)' }
+                        },
+                        additionalProperties: false
+                    },
+                    grid3d: {
+                        type: 'object',
+                        description: 'bar3D, surface and scatter3D: the 3D charts',
+                        properties: {
+                            rotate: { type: 'boolean', default: false, description: 'Turn slowly by itself (not with reduced motion)' },
+                            rows: {
+                                type: 'string',
+                                enum: ['day', 'weekday'],
+                                default: 'day',
+                                description: 'bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)',
+                                'x-ui-hints': {
+                                    selector: {
+                                        select: {
+                                            mode: 'dropdown',
+                                            options: [
+                                                { value: 'day', label: 'Each day of the window' },
+                                                { value: 'weekday', label: 'Days of the week (punch card)' }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    surface: {
+                        type: 'object',
+                        description: 'surface: the 3D sheet',
+                        properties: {
+                            wireframe: { type: 'boolean', default: true, description: 'Draw the grid lines on the sheet' }
+                        },
+                        additionalProperties: false
+                    },
+                    bar: {
+                        type: 'object',
+                        description: 'Bars and columns',
+                        properties: {
+                            border_radius: {
+                                type: 'number',
+                                minimum: 0,
+                                maximum: 50,
+                                description: 'Corner radius of bars and columns in px (default 0)',
+                                'x-ui-hints': {
+                                    label: 'Corner radius',
+                                    selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } }
+                                }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    renderer: {
+                        type: 'string',
+                        enum: ['canvas', 'svg'],
+                        default: 'canvas',
+                        description: 'How the chart is drawn: canvas (default, fast with long histories) or svg (vector drawing, sharp when the page is zoomed)',
+                        'x-ui-hints': {
+                            label: 'Renderer',
+                            helper: 'Canvas suits most dashboards; SVG stays sharp when zoomed',
+                            selector: { select: { mode: 'dropdown', options: [{ value: 'canvas', label: 'Canvas' }, { value: 'svg', label: 'SVG' }] } }
                         }
+                    },
+
+                    // ================================================================
+                    // GROUP 13: raw Apache ECharts options
+                    // ================================================================
+
+                    echarts_options: {
+                        type: 'object',
+                        description: 'Apache ECharts options merged over everything the card sets (highest precedence); see the ECharts option reference',
+                        'x-ui-hints': {
+                            label: 'ECharts options',
+                            helper: 'Raw Apache ECharts options, merged last',
+                            collapsible: true,
+                            defaultCollapsed: true,
+                            examples: [{ yAxis: { min: 0, max: 100 } }]
+                        }
+                    },
+                    chart_options: {
+                        type: 'object',
+                        deprecated: true,
+                        'x-replacement': 'style.echarts_options',
+                        description: 'ApexCharts options from before 2026.12.1: converted where possible, otherwise removed (the chart now uses Apache ECharts)'
                     }
                 }
             }

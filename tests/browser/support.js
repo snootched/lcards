@@ -36,3 +36,40 @@ export async function cardErrors(page) {
 export async function expectNoErrors(page) {
     expect(await cardErrors(page)).toEqual([]);
 }
+
+/**
+ * A chart card's current ECharts option (lcards-chart draws through its ChartHost).
+ * @param {import('@playwright/test').Locator} card
+ */
+export async function chartOption(card) {
+    // a config re-process (the startup theme-override load) can rebuild the chart
+    // just after it first drew: wait for a live one
+    const read = () => card.evaluate(el => {
+        const host = /** @type {any} */ (el)._chart;
+        return host && !host.disposed && el._chartReady ? host.chart.getOption() ?? null : null;
+    });
+    await expect.poll(read, { timeout: 15_000 }).not.toBeNull();
+    return read();
+}
+
+/**
+ * A chart card's plot area in viewport pixels.
+ * @param {import('@playwright/test').Locator} card
+ * @returns {Promise<{left: number, top: number, width: number, height: number}>}
+ */
+export function chartPlot(card) {
+    return card.evaluate(el => {
+        const host = /** @type {any} */ (el)._chart;
+        const rect = host.plotRect();
+        const box = host.el.getBoundingClientRect();
+        return { left: box.left + rect.x, top: box.top + rect.y, width: rect.width, height: rect.height };
+    });
+}
+
+/**
+ * Wait until a chart card has drawn.
+ * @param {import('@playwright/test').Locator} card
+ */
+export async function chartReady(card) {
+    await expect.poll(() => card.evaluate(el => !!(/** @type {any} */ (el)._chartReady)), { timeout: 15_000 }).toBe(true);
+}

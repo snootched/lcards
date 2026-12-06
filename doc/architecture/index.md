@@ -20,7 +20,7 @@ Read [Systems Overview](systems-arch.md) first: it shows how the pieces fit at r
 | [Card Foundation](cards/lcards-card-foundation.md) | `LCARdSNativeCard` and `LCARdSCard`: lifecycle hooks, config processing, HASS flow, entity access, templates, actions, rules integration, cleanup |
 | [Layout View and Layout Card](layout-view.md) | `lcards-layout-view`, `lcards-layout-card` and the Layout Studio: the shared grid engine, the editor overlay, persistence, visibility-driven row sizing |
 | [Shell Strategy](shell-strategy.md) | The `custom:lcars-shell` dashboard strategy: registration, options, what `generate()` builds |
-| [Charts](charts.md) | The chart card: `sources[]`, the series fetcher, the ApexCharts adapter |
+| [Charts](charts.md) | The chart card: `sources[]`, the series fetcher, the ECharts option builders and chart host |
 | [Astrometrics](astrometrics.md) | The astrometrics card: three.js scene, camera, ephemeris and clock, models |
 | [MSD Pipeline](msd/) | The MSD card: config processing, anchors, overlays, rendering, controls |
 | [Routing Engine (RouterCore)](msd/routing.md) | MSD line routing: trunks, lanes, corners |

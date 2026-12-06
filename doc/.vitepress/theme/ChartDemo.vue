@@ -33,11 +33,11 @@
 
 <script setup>
 // Live chart demo for the docs. Uses the card's own modules (migration,
-// series normalising, time window, group_by, options builder, ApexCharts
-// adapter) on generated sample data, so demos match what the card draws.
+// series normalising, time window, group_by, options builder, ECharts chart
+// host) on generated sample data, so demos match what the card draws.
 import PlaygroundAssist from './PlaygroundAssist.vue'
 import { ref, shallowRef, computed, watch, onMounted, onUnmounted, getCurrentInstance } from 'vue'
-import { SAMPLE_ENTITIES, samplePoints, sampleStates, sampleStatistics, describeEntity, tokenLookup, LCARS_DEMO_VARS, STATE_DEMO_VARS } from './chart-demo-data.js'
+import { SAMPLE_ENTITIES, samplePoints, sampleStates, sampleStatistics, describeEntity, tokenLookup, LCARS_DEMO_VARS, STATE_DEMO_VARS, SAMPLE_HOUSE } from './chart-demo-data.js'
 
 const props = defineProps({
   /** URI-encoded YAML (set by the ```yaml live fence) */
@@ -131,6 +131,28 @@ style:
   legend:
     show: true
 ` },
+  { key: 'sankey', label: 'Sankey: power by room', yaml: `type: custom:lcards-chart
+chart_type: sankey
+sources:
+  # supplies: they feed everything at the top
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: Total
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: Total
+  # every power meter of two rooms, each under its room
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: power
+style:
+  sankey:
+    levels:
+      - area
+` },
   { key: 'legacy', label: 'Older format (converted)', yaml: `type: custom:lcards-chart
 sources: [series_1]
 series_names: [Living room]
@@ -156,6 +178,8 @@ let mods = null
 /** Card schema for the playground helpers (set once modules load) */
 const schemaRef = shallowRef(null)
 let chart = null
+let chartKey = ''
+let resizeObserver = null
 let renderTimer = null
 let renderCount = 0
 
@@ -191,10 +215,10 @@ function seriesPoints(series, config, span, now) {
   return windowPoints(series, raw, span, now)
 }
 
-function render() {
+async function render() {
   if (!mods || !chartEl.value) return
   const { yaml, migrateChartConfig, normalizeChartSources, normalizeStateBands, arrayChartProblem, computeSpan,
-    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ApexCharts, getToken } = mods
+    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ChartHost, getToken } = mods
   const out = []
   fatal.value = ''
 
@@ -221,7 +245,7 @@ function render() {
     out.push({ level: 'info', text: `Older format: the editor would convert it (${migration.notes.join('; ')}).` })
   }
   const canonical = migration.config
-  const series = normalizeChartSources(canonical)
+  const series = normalizeChartSources(canonical, (item) => mods.expandTarget(mods.sampleHass, item))
   if (!series.length) {
     fatal.value = 'Add at least one series under sources.'
     messages.value = out
@@ -242,35 +266,46 @@ function render() {
   const span = computeSpan(canonical, now)
   const display = series.map(s => {
     const info = describeEntity(s.entity ?? canonical.data_sources?.[s.datasource]?.entity ?? s.datasource)
-    return { ...s, name: s.name ?? info.name, unit: s.unit ?? (s.attribute ? undefined : info.unit) }
+    // a series from a target is named by its entity, with the entity's unit
+    const own = s.fromTarget ? mods.sampleHass.states[s.entity]?.attributes : undefined
+    return { ...s, name: s.name ?? own?.friendly_name ?? info.name, unit: s.unit ?? (s.attribute ? undefined : own?.unit_of_measurement ?? info.unit) }
   })
   const points = series.map(s => seriesPoints(s, canonical, span, now))
   const bands = normalizeStateBands(canonical)
   const bandPoints = bands.map(b => seriesPoints(b, canonical, span, now))
   const width = chartEl.value.clientWidth || 600
 
+  messages.value = out
+  const thisRender = ++renderCount
   try {
     const options = buildChartOptions({
       config: canonical,
-      style: deepMerge(chartStyleDefaults(getToken), canonical.style || {}),
+      style: deepMerge(chartStyleDefaults(getToken, canonical.style || {}), canonical.style || {}),
       series: display,
       points,
       span,
       size: [width, props.height],
       bands,
-      bandPoints
+      bandPoints,
+      // the sample registries: a sankey's levels find each meter's area
+      hass: mods.sampleHass,
+      element: chartEl.value
     })
-    options.chart = { ...options.chart, width: '100%', height: props.height }
-    chart?.destroy()
-    chart = new ApexCharts(chartEl.value, options)
-    const thisRender = ++renderCount
-    chart.render().catch(error => {
-      if (thisRender === renderCount) fatal.value = `Chart error: ${error.message}`
-    })
+    const chartType = canonical.chart_type || 'line'
+    const renderer = canonical.style?.renderer === 'svg' ? 'svg' : 'canvas'
+    // A new chart type or renderer may need other ECharts modules: a new chart
+    if (!chart || chart.disposed || chartKey !== `${chartType}|${renderer}`) {
+      chart?.dispose()
+      chart = null
+      const host = await ChartHost.create(chartEl.value, { chartType, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
+      if (!host) return
+      chart = host
+      chartKey = `${chartType}|${renderer}`
+    }
+    chart.setOption(options, { replace: true })
   } catch (error) {
-    fatal.value = `Chart error: ${error.message}`
+    if (thisRender === renderCount) fatal.value = `Chart error: ${error.message}`
   }
-  messages.value = out
 }
 
 watch(yamlText, () => {
@@ -281,9 +316,9 @@ watch(yamlText, () => {
 
 onMounted(async () => {
   globalThis.__LCARDS_VERSION__ ??= 'docs'
-  const [apex, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema] =
+  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema, targets, cardEnv, demoStates] =
     await Promise.all([
-      import('apexcharts'),
+      import('../../../src/charts/echarts/chart-host.js'),
       import('js-yaml'),
       import('../../../src/charts/chart-config-migration.js'),
       import('../../../src/charts/chart-sources.js'),
@@ -294,7 +329,10 @@ onMounted(async () => {
       import('../../../src/core/themes/paletteInjector.js'),
       import('../../../src/core/packs/themes/tokens/lcardsDefaultTokens.js'),
       import('../../../src/core/validation-service/index.js'),
-      import('../../../src/cards/schemas/chart-schema.js')
+      import('../../../src/cards/schemas/chart-schema.js'),
+      import('../../../src/utils/ha-targets.js'),
+      import('../../../tests/helpers/card-env.js'),
+      import('../../../tests/helpers/demo-states.js')
     ])
 
   // The default LCARS palette the card gets on a dashboard (once per page).
@@ -308,7 +346,7 @@ onMounted(async () => {
   }
 
   mods = {
-    ApexCharts: apex.default,
+    ChartHost: host.ChartHost,
     yaml: yamlMod.default ?? yamlMod,
     migrateChartConfig: migration.migrateChartConfig,
     normalizeChartSources: sources.normalizeChartSources,
@@ -322,16 +360,29 @@ onMounted(async () => {
     deepMerge: merge.deepMerge,
     getToken: tokenLookup(tokens.lcardsDefaultTokens),
     validator: new validation.CoreValidationService({ cacheResults: false }),
-    schema: chartSchema.getChartSchema()
+    schema: chartSchema.getChartSchema(),
+    // the sample states and registries the other demos use: a target source (a label,
+    // an area) expands to its entities, narrowed by its filter, as on a dashboard
+    sampleHass: {
+      states: { ...demoStates.DEMO_STATES, ...SAMPLE_HOUSE.states },
+      devices: cardEnv.SAMPLE_REGISTRIES.devices,
+      entities: { ...cardEnv.SAMPLE_REGISTRIES.entities, ...SAMPLE_HOUSE.entities },
+      areas: { ...cardEnv.SAMPLE_REGISTRIES.areas, ...SAMPLE_HOUSE.areas }
+    },
+    expandTarget: (/** @type {any} */ hass, /** @type {any} */ item) => targets.orderTargetIds(
+      targets.filterTargetIds(hass, targets.resolveTarget(hass, item.target), item.filter, item.target), hass.states, item)
   }
   schemaRef.value = mods.schema
   ready.value = true
   render()
+  resizeObserver = new ResizeObserver(() => chart?.resize())
+  if (chartEl.value) resizeObserver.observe(chartEl.value)
 })
 
 onUnmounted(() => {
   clearTimeout(renderTimer)
-  chart?.destroy()
+  resizeObserver?.disconnect()
+  chart?.dispose()
   chart = null
 })
 </script>

@@ -7,7 +7,7 @@ compatibility: Agent Skills format (agentskills.io). The config checker in scrip
 
 # LCARdS
 
-<!-- Built for LCARdS 2026.12.0 -->
+<!-- Built for LCARdS 2026.12.1 -->
 
 LCARdS is a Home Assistant integration of LCARS-style cards, a grid view type and a shell dashboard strategy, all configured in YAML. This skill holds the real schemas, the built-in names, the docs and a checker for the LCARdS version in `references/schema/index.json` (`lcards_version`). Use them instead of memory: LCARdS has hundreds of options and guessed keys are silently ignored or rejected.
 

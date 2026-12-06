@@ -1,0 +1,118 @@
+/**
+ * The Chart Studio shows each chart type the options that do something for it,
+ * and no others (2026-12-05 audit). For every chart type the studio is opened with
+ * its switches on (legend, data labels, gradient fill, monochrome, grid), every
+ * tab visited with every section open, and the options its fields edit are
+ * compared with the table the code was audited into (src/charts/chart-type-options.js).
+ * The series editor's fields are checked the same way.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase } from './support.js';
+import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
+import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, LATEST_VALUE_TYPES } from '../../src/charts/chart-type-options.js';
+
+/** Switches that reveal the fields under them */
+const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true };
+
+/** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
+const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
+    'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color', 'style.sankey.boxes',
+    // shown only with fill.type image (REVEAL picks gradient)
+    'style.fill.image']);
+
+/** The series editor's label for each per-source option */
+const SOURCE_LABELS = {
+    name: 'Name', unit: 'Unit', float_precision: 'Decimals', type: 'Series type', curve: 'Line', stroke_width: 'Line width',
+    stroke_dash: 'Dash length', opacity: 'Fill opacity', stack: 'Stack', marks: 'Marks', part_of: 'Part of', feeds: 'This series',
+    path: 'Middle ring', group_by: 'Group points by', min_duration: 'Shortest state', states: 'States to draw (default: all)'
+};
+
+/** Open the studio on a config and record, per tab, the options its fields edit and its labels. */
+async function record(config) {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    await customElements.get('lcards-chart').getConfigElement();
+    await customElements.whenDefined('lcards-chart-studio-dialog');
+    const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+    studio.hass = /** @type {any} */ (window).__hass;
+    studio.config = config;
+    let paths = new Set();
+    // every form field asks for its schema; colour pickers and lists are the studio's own
+    for (const m of ['_getSchemaForPath', '_renderSingleColorPicker', '_renderColorList']) {
+        const own = studio[m].bind(studio);
+        studio[m] = (p, ...rest) => {
+            const out = own(p, ...rest);
+            if (out !== '') paths.add(p);
+            return out;
+        };
+    }
+    document.body.appendChild(studio);
+    await studio.updateComplete;
+    const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+    const shown = new Set();
+    const tabs = {};
+    for (const tab of ['data', 'appearance', 'elements', 'theme', 'effects', 'advanced']) {
+        paths = new Set();
+        studio._activeTab = tab;
+        studio.requestUpdate();
+        await studio.updateComplete;
+        await sleep(100);
+        for (const s of deep(studio.shadowRoot).filter((e) => e.tagName === 'LCARDS-FORM-SECTION')) s.expanded = true;
+        studio.requestUpdate();
+        await studio.updateComplete;
+        await sleep(100);
+        const all = deep(studio.shadowRoot);
+        paths.forEach((p) => shown.add(p));
+        tabs[tab] = {
+            labels: all.filter((e) => e.tagName === 'HA-SELECTOR').map((e) => e.label),
+            sections: all.filter((e) => e.tagName === 'LCARDS-FORM-SECTION').map((e) => e.header),
+            pickers: all.filter((e) => e.tagName === 'LCARDS-COLOR-PICKER').length,
+            text: studio.shadowRoot.textContent
+        };
+    }
+    studio.remove();
+    return { shown: [...shown].sort(), tabs };
+}
+
+for (const type of VALID_CHART_TYPES) {
+    test(`${type}: the studio shows the options that apply and no others`, async ({ page }) => {
+        await mountCase(page, 'chart-line', { height: '300' });
+        const sources = [{ entity: 'sensor.demo_temperature', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }];
+        const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, style: REVEAL });
+        // on line, area, column, bar and scatter charts, line and marker options show when a series
+        // draws lines (or points); here every series draws as the chart type
+        const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
+        const lineish = (path) => !mixed
+            || (['style.stroke.curve', 'style.stroke.dash_array'].includes(path) ? ['line', 'area'].includes(type)
+                : /^style\.(markers|colors\.marker)\./.test(path) ? ['line', 'area', 'scatter'].includes(type) : true);
+        // a radial bar's angles show for a Custom shape only (the default here is the half ring)
+        const shaped = (path) => !(type === 'radialBar' && ['style.gauge.start_angle', 'style.gauge.end_angle'].includes(path));
+        const expected = Object.entries(OPTION_CHART_TYPES)
+            .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path) && lineish(path) && shaped(path))
+            .map(([path]) => path).sort();
+        expect.soft(r.shown.filter((p) => !expected.includes(p)), 'shown but does nothing on this type').toEqual([]);
+        expect.soft(expected.filter((p) => !r.shown.includes(p)), 'applies but the studio has no field').toEqual([]);
+
+        // controls of their own
+        const data = r.tabs.data;
+        expect.soft(data.text.includes('Add Y axis'), 'Y axes').toBe(OPTION_CHART_TYPES.yaxis.includes(type));
+        expect.soft(data.sections.includes('State bands'), 'state bands').toBe(OPTION_CHART_TYPES.state_bands.includes(type));
+        expect.soft(r.tabs.elements.sections.includes('Reference lines'), 'reference lines').toBe(OPTION_CHART_TYPES['style.thresholds'].includes(type));
+        // a chart of latest values has a time window only for long-term statistics (none here)
+        const timed = !LATEST_VALUE_TYPES.has(type);
+        for (const label of ['Time span', 'Align window', 'End window', 'Offset']) expect.soft(data.labels.includes(label), label).toBe(timed);
+        expect.soft(data.labels.includes('Sync group'), 'Sync group').toBe(OPTION_CHART_TYPES.sync_group.includes(type));
+
+        // the series editor: two sources, so per-source raw options show on the second only where they apply
+        for (const [key, label] of Object.entries(SOURCE_LABELS)) {
+            // a sankey series' name is its box's name, in its Flow settings
+            const shownAs = key === 'name' && type === 'sankey' ? 'Box name' : label;
+            // on line, area, column, bar and scatter charts a series shows the fields of what it
+            // draws (these series draw as the chart type): line fields on lines and areas, fill on areas and bars
+            const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
+            const drawn = !mixed
+                || (['curve', 'stroke_width', 'stroke_dash'].includes(key) ? ['line', 'area'].includes(type)
+                    : key === 'opacity' ? ['area', 'bar', 'column'].includes(type) : true);
+            expect.soft(data.labels.includes(shownAs), `series field ${key}`).toBe(SOURCE_OPTION_CHART_TYPES[key].includes(type) && drawn);
+        }
+    });
+}

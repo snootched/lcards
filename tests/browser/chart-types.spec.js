@@ -1,0 +1,324 @@
+/**
+ * Every chart type renders in the built bundle (2026.12.1, Apache ECharts):
+ * its chunk loads, the chart draws with no errors, and what it draws is that
+ * type. Mounted on the chart-line fixture and reconfigured per type.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, chartOption, chartReady, expectNoErrors } from './support.js';
+
+const three = [
+    { entity: 'sensor.demo_temperature', name: 'Toronto' },
+    { entity: 'sensor.demo_humidity', name: 'Humidity' },
+    { entity: 'sensor.demo_outdoor_temperature', name: 'Outside' }
+];
+const grouped = (func) => [{ entity: 'sensor.demo_temperature', name: 'Temperature', group_by: { func, duration: '1h' } }];
+
+/** [chart_type, sources, the ECharts series type its first series draws] */
+const CASES = [
+    ['line', three, 'line'],
+    ['area', three.slice(0, 2), 'line'],
+    ['column', grouped('avg'), 'bar'],
+    ['bar', grouped('avg'), 'bar'],
+    ['scatter', three.slice(0, 1), 'scatter'],
+    ['pie', three, 'pie'],
+    ['donut', three, 'pie'],
+    ['polarArea', three, 'pie'],
+    ['radialBar', three, 'gauge'],
+    ['radar', three, 'radar'],
+    ['heatmap', three, 'custom'],
+    ['treemap', three, 'treemap'],
+    ['rangeBar', [{ entity: 'climate.demo_hall', name: 'Hall' }], 'custom'],
+    ['rangeArea', grouped('minmax'), 'line'],
+    ['candlestick', grouped('ohlc'), 'candlestick'],
+    ['boxPlot', grouped('box'), 'boxplot'],
+    ['calendar', [{ entity: 'sensor.demo_power', name: 'Power', statistics: { type: 'mean', period: 'day' } }], 'heatmap'],
+    ['sankey', [
+        { entity: 'sensor.demo_power', name: 'Solar', feeds: 'House' },
+        { entity: 'sensor.demo_temperature', name: 'Grid', feeds: 'House' },
+        { entity: 'sensor.demo_humidity', name: 'Kitchen', part_of: 'House' }
+    ], 'sankey'],
+    ['gauge', [{ entity: 'sensor.demo_humidity', name: 'Humidity', color: { 'above:70': '#cc6666', default: '#9999ff' } }], 'gauge'],
+    ['barRace', three, 'bar'],
+    ['polarBar', three.slice(0, 1), 'bar'],
+    ['sunburst', [
+        { entity: 'sensor.demo_power', name: 'Kitchen', path: ['Ground', 'Kitchen'] },
+        { entity: 'sensor.demo_humidity', name: 'Office', path: ['Upstairs', 'Office'] }
+    ], 'sunburst'],
+    ['themeRiver', three.map(s => ({ ...s, group_by: { duration: '30min' } })), 'themeRiver'],
+    ['bar3D', three.slice(0, 1), 'bar3D'],
+    ['surface', three.slice(0, 1), 'surface'],
+    ['scatter3D', three, 'scatter3D']
+];
+
+/** Chart types echarts-gl draws in WebGL. */
+const GL = new Set(['bar3D', 'surface', 'scatter3D']);
+
+/** Chart types that need days of history. */
+const LONG = new Set(['calendar', 'polarBar', 'bar3D', 'surface']);
+
+for (const [type, sources, drawn] of CASES) {
+    test(`${type}: draws`, async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', ...c }), { chart_type: type, sources, graph_span: type === 'calendar' ? '90d' : (LONG.has(type) ? '7d' : '12h') });
+        await chartReady(card);
+        const option = await chartOption(card);
+        expect(option.series[0].type).toBe(drawn);
+        // something is on the canvas: more than the background (3D bars draw in WebGL, outside it)
+        if (!GL.has(type)) await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        // a WebGL canvas (a 2D context can't be had from it)
+        else await expect.poll(() => card.evaluate(el => [...el.shadowRoot.querySelectorAll('.chart-container canvas')].filter(c => c.getContext('2d') === null).length)).toBeGreaterThan(0);
+        await expectNoErrors(page);
+    });
+}
+
+test('a three-spoke radar fills most of a wide card', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 600 });
+    const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'radar', sources }), three);
+    await chartReady(card);
+    const radius = async () => (await chartOption(card)).radar[0].radius;
+    await expect.poll(radius).toBeGreaterThan(120); // ECharts' default 75% of half the height: about 117
+});
+
+test('switching chart type on a live card loads the new family and draws it', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await chartReady(card);
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'radialBar', sources }), three);
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('gauge');
+    await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'treemap', sources }), three);
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('treemap');
+    await expectNoErrors(page);
+});
+
+test('configs in quick succession leave one live chart (a stale load never disposes the new chart)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(async (sources) => {
+        for (const type of ['line', 'column', 'line', 'area', 'line']) {
+            window.__reconfigure({ type: 'custom:lcards-chart', chart_type: type, sources });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+    }, three);
+    await chartReady(card);
+    expect((await chartOption(card)).series[0].type).toBe('line');
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBeGreaterThan(0);
+    await expectNoErrors(page);
+});
+
+test('style.renderer: svg draws the chart as SVG (the SVG renderer chunk loads on demand)', async ({ page }) => {
+    const chunk = page.waitForResponse(r => /\/lcards\/chunks\/echarts-svg-[^/]*\.js$/.test(r.url()));
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_temperature' }], style: { renderer: 'svg' } }));
+    expect((await chunk).status()).toBe(200);
+    await chartReady(card);
+    await expect.poll(() => card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container svg path').length)).toBeGreaterThan(3);
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBe(0);
+    await expectNoErrors(page);
+});
+
+test.describe('touch', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('a touch drag across a time chart does not zoom it (it scrolls the dashboard)', async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '360', height: '260' });
+        await chartReady(card);
+        const plot = await card.evaluate(el => {
+            const host = /** @type {any} */ (el)._chart;
+            const rect = host.plotRect();
+            const box = host.el.getBoundingClientRect();
+            return { left: box.left + rect.x, top: box.top + rect.y, width: rect.width, height: rect.height };
+        });
+        const y = plot.top + plot.height / 2;
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        await touch('touchStart', plot.left + plot.width * 0.2);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', plot.left + plot.width * (0.2 + i * 0.06));
+        await touch('touchEnd', 0);
+        await page.waitForTimeout(400);
+        expect(await card.evaluate(el => /** @type {any} */ (el)._chart.isZoomed())).toBe(false);
+        await expectNoErrors(page);
+    });
+
+    test('a vertical swipe over a chart scrolls the page', async ({ page }) => {
+        await page.setViewportSize({ width: 400, height: 500 });
+        const card = await mountCase(page, 'chart-line', { width: '360', height: '300' });
+        await chartReady(card);
+        // the harness page doesn't scroll on its own: give it something to scroll
+        await page.evaluate(() => {
+            for (const el of [document.documentElement, document.body]) Object.assign(el.style, { overflow: 'auto', height: 'auto' });
+            const spacer = document.createElement('div');
+            spacer.style.height = '3000px';
+            document.body.appendChild(spacer);
+        });
+        const box = await card.boundingBox();
+        const x = box.x + box.width / 2;
+        const cdp = await page.context().newCDPSession(page);
+        const swipe = async (y0) => {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(x), y: y0 }] });
+            for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(x), y: y0 - i * 20 }] });
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await page.waitForTimeout(300);
+        };
+        // a swipe below the chart scrolls (the control), and so does one over it
+        await swipe(470);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await swipe(Math.round(box.y + box.height * 0.9));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    });
+});
+
+test('treemap: two sources with the same name each show their own value', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'treemap', sources: [
+        { entity: 'sensor.demo_temperature', name: 'Room' },
+        { entity: 'sensor.demo_humidity', name: 'Room' }
+    ] }));
+    await chartReady(card);
+    const labels = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true)
+        .map((/** @type {any} */ e) => e.getTextContent?.()?.style?.text).filter(Boolean));
+    const values = labels.filter(t => t.startsWith('Room')).map(t => t.split('\n')[1]);
+    expect(values).toHaveLength(2);
+    expect(values[0]).not.toBe(values[1]);
+});
+
+test('colours by value and the zoom slider draw (2026.12.1)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-chart',
+        graph_span: '12h',
+        sources: [{ entity: 'sensor.demo_temperature', name: 'Temp', marks: ['min', 'max'], color: { 'above:21': '#ff3333', 'between:20:21': '#ff9900', default: '#5599ff' } }],
+        style: { display: { zoom_slider: true } }
+    }));
+    await chartReady(card);
+    const option = await chartOption(card);
+    expect(option.visualMap[0].pieces.length).toBe(2);
+    expect(option.dataZoom.map((/** @type {any} */ z) => z.type)).toEqual(['inside', 'slider']);
+    // the line is drawn in more than one colour
+    const strokes = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true)
+        .filter((/** @type {any} */ e) => e.type === 'ec-polyline').map((/** @type {any} */ e) => typeof e.style.stroke === 'object' ? 'gradient' : e.style.stroke));
+    expect(strokes).toContain('gradient');
+    await expectNoErrors(page);
+});
+
+test('a 3D chart keeps the camera the user turned it to, and a plain wheel scrolls past it', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'bar3D', graph_span: '7d', sources: [{ entity: 'sensor.demo_temperature', name: 'T' }] }));
+    await chartReady(card);
+    const camera = () => card.evaluate((el) => {
+        const control = /** @type {any} */ (el)._chart._camera();
+        return { alpha: Math.round(control.getAlpha()), beta: Math.round(control.getBeta()), distance: Math.round(control.getDistance()) };
+    });
+    await expect.poll(camera).toEqual({ alpha: 28, beta: 35, distance: 260 });
+    const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    // many small moves a frame (a fast mouse): the scene still turns by the whole drag,
+    // half a turn across the chart's width and a quarter across its height
+    const width = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getWidth());
+    const height = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getHeight());
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 200, cy + 120, { steps: 100 });
+    await page.mouse.up();
+    await page.waitForTimeout(1000);
+    const turned = await camera();
+    expect(turned.beta).toBeCloseTo(35 - (200 / width) * 180, -0.5);
+    expect(turned.alpha).toBeCloseTo(28 + (120 / height) * 90, -0.5);
+    // new data redraws the chart: the scene stays where it was turned
+    await card.evaluate((el) => /** @type {any} */ (el)._draw());
+    await page.waitForTimeout(1200);
+    expect(await camera()).toEqual(turned);
+    // a plain wheel is the page's; ctrl+wheel zooms the scene
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(800);
+    expect((await camera()).distance).toBe(turned.distance);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up('Control');
+    await expect.poll(async () => (await camera()).distance).toBeLessThan(turned.distance);
+    await expectNoErrors(page);
+});
+
+// echarts-gl picks from offsetX/offsetY (touch events have none), and a tap's click
+// found no 2D element and hid the tip: a tap on a 3D chart showed nothing
+test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+    for (const type of ['bar3D', 'surface']) {
+        test(`a tap on a ${type} shows the value under it`, async ({ page }) => {
+            await page.setViewportSize({ width: 1000, height: 700 });
+            const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+            await page.evaluate((t) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: t, graph_span: '7d', sources: [{ entity: 'sensor.demo_temperature', name: 'T' }] }), type);
+            await chartReady(card);
+            await page.waitForTimeout(1000);
+            const box = /** @type {{x: number, y: number, width: number, height: number}} */ (await card.boundingBox());
+            const shown = () => card.evaluate((el) => {
+                const t = [...el.shadowRoot.querySelectorAll('.chart-container div')].find((d) => d.style.position === 'absolute' && d.textContent.trim());
+                return t ? { visible: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden' && getComputedStyle(t).opacity !== '0', text: t.textContent } : null;
+            });
+            // the sample values follow the time of day, so the shape moves: tap near the middle
+            // until a tap lands on it (a surface has holes where an hour has no value)
+            let tip = null;
+            for (const [fx, fy] of [[0.45, 0.5], [0.5, 0.55], [0.55, 0.5], [0.4, 0.55], [0.5, 0.45], [0.6, 0.55]]) {
+                await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * fy);
+                await page.waitForTimeout(400);
+                tip = await shown();
+                if (tip?.visible) break;
+            }
+            expect(tip?.visible).toBe(true);
+            expect(tip?.text).toMatch(/°C/);
+            await expectNoErrors(page);
+        });
+    }
+
+    // a dot answers only inside its own square (6 px): a finger beside it still finds it
+    test('a tap beside a 3D scatter dot shows its values', async ({ page }) => {
+        await page.setViewportSize({ width: 1000, height: 700 });
+        const card = await mountCase(page, 'chart-line', { width: '800', height: '500' });
+        // a few dots (half-hour buckets)
+        await page.evaluate((sources) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'scatter3D', graph_span: '3h', sources }), three.map((t) => ({ ...t, group_by: { duration: '30min' } })));
+        await chartReady(card);
+        await page.waitForTimeout(1500);
+        // a dot's place on the screen, from echarts-gl's own projection of it
+        const dot = await card.evaluate((el) => {
+            const chart = /** @type {any} */ (el)._chart.chart;
+            const mesh = chart._chartsViews.find((v) => v?.type === 'scatter3D')._pointsBuilderList[0]._mesh;
+            const ndc = mesh._positionNDC;
+            const rect = el.shadowRoot.querySelector('.chart-container').getBoundingClientRect();
+            const dots = [];
+            for (let i = 0; i < ndc.length / 2; i++) dots.push({ x: ((ndc[i * 2] + 1) / 2) * chart.getWidth(), y: ((1 - ndc[i * 2 + 1]) / 2) * chart.getHeight() });
+            // 9 px beside a dot and over 6 px from every other: outside every dot's own
+            // 6 px square (3 px each way), inside the wider one
+            for (const d of dots) {
+                for (const [dx, dy] of [[9, 0], [-9, 0], [0, 9], [0, -9], [9, 9], [-9, 9], [9, -9], [-9, -9]]) {
+                    const tap = { x: d.x + dx, y: d.y + dy };
+                    if (dots.every((o) => o === d || Math.max(Math.abs(o.x - tap.x), Math.abs(o.y - tap.y)) > 6)) return { x: rect.left + tap.x, y: rect.top + tap.y };
+                }
+            }
+            return null;
+        });
+        expect(dot).toBeTruthy();
+        await page.touchscreen.tap(dot.x, dot.y);
+        await page.waitForTimeout(400);
+        const tip = await card.evaluate((el) => {
+            const t = [...el.shadowRoot.querySelectorAll('.chart-container div')].find((d) => d.style.position === 'absolute' && d.textContent.trim());
+            return t ? { visible: getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden' && getComputedStyle(t).opacity !== '0', text: t.textContent } : null;
+        });
+        expect(tip?.visible).toBe(true);
+        expect(tip?.text).toContain('Humidity');
+        await expectNoErrors(page);
+    });
+});
+
+// 2026-12-05: one open-ended colour band (below:10 alone) left ECharts' line gradient with no
+// colour stops: "Cannot read properties of undefined (reading 'coord')" and no chart
+for (const color of [{ 'below:10': 'var(--lcards-blue)' }, { 'above:15': '#cc6666', default: '#9999ff' }]) {
+    test(`a line coloured by one open band draws: ${Object.keys(color).join(', ')}`, async ({ page }) => {
+        const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+        await page.evaluate((c) => window.__reconfigure({ type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature', marks: ['min', 'max'], color: c }] }), color);
+        await chartReady(card);
+        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        await expectNoErrors(page);
+    });
+}

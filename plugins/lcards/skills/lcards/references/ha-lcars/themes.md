@@ -1,6 +1,6 @@
 # HA-LCARS themes
 
-From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `0c4ce18` (2026-09-21), MIT (c) Jesse Wisener. The themes HA-LCARS installs and the colour each puts behind the main role variables.
+From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `99fcf0b` (2026-12-05), MIT (c) Jesse Wisener. The themes HA-LCARS installs and the colour each puts behind the main role variables.
 
 ## Selecting a theme
 
@@ -41,9 +41,9 @@ Resolved through the palette where the value is a palette variable (dark mode).
 
 HA-LCARS reads these helpers (the user creates them). They are ordinary entities: an LCARdS button or slider can control them.
 
-- `input_boolean.lcars_sound` (LCARS Sound): Toggles button and tap sounds
-- `input_boolean.lcars_texture` (LCARS Texture): Toggles a grain pattern and backlight effect
-- `input_number.lcars_vertical` (LCARS Vertical): Sets the width of vertical borders; Min value: 26; Max value: 60
-- `input_number.lcars_horizontal` (LCARS Horizontal): Sets the width of horizontal borders; Min value: 6; Max value: 60
-- `input_number.lcars_menu_font` (LCARS Menu Font, optional): Sets the font size (in px) of the sidebar menu
-- `sensor.lcars_header` (LCARS Header, optional): Add text to the clock area of the header; Example Template: `{{ "LCARS " + states('sensor.time') }}`
+- `input_boolean.lcars_sound` (LCARS Sound, optional): Helper type: Toggle; Toggles button and tap sounds; If not created: sounds stay off
+- `input_boolean.lcars_texture` (LCARS Texture, optional): Helper type: Toggle; Toggles a grain pattern and backlight effect; If not created: the texture stays off
+- `input_number.lcars_vertical` (LCARS Vertical, optional): Helper type: Number; Sets the width of vertical borders; Min value: 26, Max value: 60; If not created: 35px
+- `input_number.lcars_horizontal` (LCARS Horizontal, optional): Helper type: Number; Sets the width of horizontal borders; Min value: 6, Max value: 60; If not created: 10px
+- `input_number.lcars_menu_font` (LCARS Menu Font, optional): Helper type: Number; Sets the font size (in px) of the sidebar menu.; The theme sets no limits here, but the helper form requires a range; min 10 and max 40 covers the useful sizes; Do not leave this at 0 or your menu font will be illegible. Start with 20-24.; If not created: 24px
+- `sensor.lcars_header` (LCARS Header, optional): Helper type: Template, then choose to template a Sensor; Adds text to the clock area of the header; Fill in the name and the template state; leave the remaining fields (unit of measurement, device class, state class) blank; Example template state: `{{ "LCARS " + states('sensor.time') }}`; If not created: the header shows `sensor.time`, or the text `LCARS` if that is unavailable

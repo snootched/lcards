@@ -56,8 +56,11 @@ export function loadPackageJson({ root = ROOT } = {}) {
 export function packageInfo(name, { root = ROOT } = {}) {
   const dir = join(root, 'node_modules', name);
   const pkg = readJson(join(dir, 'package.json'));
-  const license = typeof pkg.license === 'string' ? pkg.license
-    : pkg.license?.type ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map(l => l.type ?? l).join(' OR ') : 'UNKNOWN');
+  const declared = typeof pkg.license === 'string' ? pkg.license
+    : pkg.license?.type ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map(l => l.type ?? l).join(' OR ') : null);
+  // a package whose package.json names no licence (claygl): third-party.json's
+  // packageLicenses says which, read from its LICENSE file by hand
+  const license = declared ?? loadMetadata({ root }).packageLicenses?.[name] ?? 'UNKNOWN';
   const repo = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url;
   const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name ?? '';
   return { name, version: pkg.version, license, homepage: pkg.homepage || repoUrl(repo) || '', author, dir };
@@ -223,9 +226,30 @@ export function licenseFile(name, { root = ROOT } = {}) {
 }
 
 /**
- * One package's notice: a header line, its license text, and the row's license link
- * when the row overrides the license (ApexCharts). A package that ships no license
- * file but declares MIT gets the standard MIT text with its package.json author.
+ * The NOTICE file of an installed package (Apache-2.0 packages ship one that has
+ * to travel with the code), and the extra license files a package keeps in
+ * licenses/ for code it embeds (ECharts: d3). Each as [relative path, text].
+ * @returns {Array<[string, string]>}
+ */
+export function extraNoticeFiles(name, { root = ROOT } = {}) {
+  const dir = join(root, 'node_modules', name);
+  const out = [];
+  const notice = readdirSync(dir).find(f => /^notice(\.(md|txt))?$/i.test(f) && statSync(join(dir, f)).isFile());
+  if (notice) out.push([notice, readFileSync(join(dir, notice), 'utf8').trim()]);
+  const sub = join(dir, 'licenses');
+  if (existsSync(sub) && statSync(sub).isDirectory()) {
+    for (const f of readdirSync(sub).sort()) {
+      if (statSync(join(sub, f)).isFile()) out.push([`licenses/${f}`, readFileSync(join(sub, f), 'utf8').trim()]);
+    }
+  }
+  return out;
+}
+
+/**
+ * One package's notice: a header line, its license text, its NOTICE and embedded
+ * licenses, and the row's license link when the row overrides the license. A
+ * package that ships no license file but declares MIT gets the standard MIT text
+ * with its package.json author.
  */
 export function packageNotice(name, { root = ROOT, rows = runtimeLibraries({ root }) } = {}) {
   const info = packageInfo(name, { root });
@@ -242,7 +266,8 @@ export function packageNotice(name, { root = ROOT, rows = runtimeLibraries({ roo
   } else {
     throw new Error(`${name}: no license file and license "${info.license}" has no standard text; add it by hand`);
   }
-  return `${lines.join('\n')}\n\n${text}`;
+  const extras = extraNoticeFiles(name, { root }).map(([file, body]) => `--- ${name}/${file} ---\n\n${body}`);
+  return [`${lines.join('\n')}\n\n${text}`, ...extras].join('\n\n');
 }
 
 /**

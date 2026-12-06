@@ -75,11 +75,12 @@ LCARS data grids with cascade animations.
 === Chart
 
 #### **`lcards-chart`**
-LCARdS integrated charting via ApexCharts.
+LCARdS charts, drawn with Apache ECharts.
 
 ![Chart card: a 24-hour temperature history as an orange area with a gradient fill, a blue smoothed line from a data source, and a dashed comfort threshold](/img/cards/chart.webp)
 
-- 15+ chart types: line, area, bar, pie, scatter, heatmap, radar, and more
+- 24 chart types: line, area, bar, pie, gauges, timeline, heatmap, sankey, calendar, 3D skyline and more
+- Linked charts: hover and zoom one chart and the others follow (`sync_group`)
 - Entities, long-term statistics or data sources, with smoothing, min/max and rolling statistics
 - Threshold lines, gradient fills and theme colours that follow alert modes
 

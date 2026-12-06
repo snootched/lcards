@@ -14,7 +14,7 @@
  * 7. Legend & Labels - Legend position, data labels
  * 8. Theme - Mode, palette, monochrome settings
  * 9. Animation - Preset selector, animation configuration
- * 10. Advanced - Formatters, typography, display options, raw chart_options
+ * 10. Advanced - Formatters, typography, display options, raw echarts_options
  *
  * @element lcards-chart-studio-dialog
  * @fires config-changed - When configuration is saved (detail: { config })
@@ -24,7 +24,7 @@
  * @property {Object} config - Initial card configuration
  */
 
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, svg } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { haFormatState, haFormatEntityName } from '../../utils/ha-entity-display.js';
@@ -35,20 +35,73 @@ import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-message.js';
 import '../components/datasources/lcards-datasource-editor-tab.js';
-import '../components/lcards-chart-series-list-editor.js';
+import { seriesPreset } from '../components/lcards-chart-series-list-editor.js';
 import '../../cards/lcards-chart.js';  // Import card directly for manual instantiation
 import { getChartSchema } from '../../cards/schemas/chart-schema.js';
+import { optionApplies, optionDefault, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
+import { sankeyFlows } from '../../charts/echarts/families/sankey.js';
+import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
+
+/** Charts whose series can each be a line, area, column, bar or scatter. */
+const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
+/** Options for lines (shown when a series draws a line or an area). */
+const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array']);
+/** Options for points (shown when a series draws a line, an area or dots). */
+const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke']);
+
+/** The sankey guide's picture: supplies feed the house, which holds rooms that hold devices. */
+const SANKEY_DIAGRAM = svg`
+    <svg viewBox="0 0 360 120" width="100%" role="img" aria-label="Grid and Solar feed House; House holds Kitchen and Living room; Living room holds Lamp and TV" style="max-width: 420px; display: block; margin: 0 auto var(--ha-space-2);">
+        <g fill="none" stroke="var(--secondary-text-color)" stroke-opacity="0.5" stroke-width="10">
+            <path d="M 52 26 C 90 26, 90 52, 128 52"/>
+            <path d="M 52 86 C 90 86, 90 64, 128 64"/>
+            <path d="M 152 50 C 190 50, 190 28, 228 28"/>
+            <path d="M 152 66 C 190 66, 190 86, 228 86"/>
+            <path d="M 252 80 C 280 80, 280 70, 308 70"/>
+            <path d="M 252 94 C 280 94, 280 104, 308 104"/>
+        </g>
+        <g fill="var(--primary-color)">
+            <rect x="36" y="14" width="16" height="24" rx="3"/><rect x="36" y="74" width="16" height="24" rx="3"/>
+            <rect x="128" y="40" width="24" height="36" rx="3"/>
+            <rect x="228" y="18" width="24" height="20" rx="3"/><rect x="228" y="72" width="24" height="30" rx="3"/>
+            <rect x="308" y="62" width="16" height="16" rx="3"/><rect x="308" y="96" width="16" height="16" rx="3"/>
+        </g>
+        <g fill="var(--primary-text-color)" font-size="11" font-family="var(--ha-font-family-body)">
+            <text x="0" y="30">Grid</text><text x="0" y="90">Solar</text>
+            <text x="112" y="34">House</text>
+            <text x="258" y="32">Kitchen</text><text x="236" y="64">Living room</text>
+            <text x="328" y="74">Lamp</text><text x="328" y="108">TV</text>
+        </g>
+        <g fill="var(--secondary-text-color)" font-size="9" font-family="var(--ha-font-family-body)">
+            <text x="62" y="12">feed</text><text x="166" y="20">parts</text>
+        </g>
+    </svg>`;
+
+/** Chart types with X and Y axes. */
+const CARTESIAN_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
+
+/** Chart types drawn in 3D (echarts-gl). */
+const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
 import '../components/shared/lcards-color-picker.js';
 import '../components/shared/lcards-color-list.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import { migrateChartConfig, isTargetSource } from '../../charts/chart-config-migration.js';
-import { normalizeChartSources } from '../../charts/chart-sources.js';
-import { resolveTarget, orderTargetIds } from '../../utils/ha-targets.js';
+import { normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
+import { resolveTarget, orderTargetIds, filterTargetIds } from '../../utils/ha-targets.js';
+import { bundleUrl } from '../../utils/bundle-url.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
-import { ApexChartsAdapter } from '../../charts/ApexChartsAdapter.js';
+
+/**
+ * A chart type's picture in the type tiles (scripts/chart-type-pictures.mjs renders them
+ * into src/assets/images/chart-types/, served at /lcards/images/chart-types/).
+ * @param {string} type
+ */
+export function chartTypePicture(type) {
+    return bundleUrl(`/lcards/images/chart-types/${type}.webp`);
+}
 
 export class LCARdSChartStudioDialog extends LitElement {
     static get properties() {
@@ -80,6 +133,10 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         // Preview state
         this._previewEmpty = false;
+        /** @type {Map<number, string>} a state band's Shade when (states or range), kept while its values are filled in */
+        this._bandModes = new Map();
+        /** @type {Map<number, {op: string, a: any, b: any}>} */
+        this._bandDrafts = new Map();
         this._previewError = null;
 
         this._showDataSourceEditor = false;
@@ -198,13 +255,17 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _getConfigValue(path) {
-        if (path === 'style.legend.show') return this._legendShown();
         const parts = path.split('.');
-        let value = this._workingConfig;
+        let value = /** @type {any} */ (this._workingConfig);
 
         for (const part of parts) {
-            if (value === undefined || value === null) return undefined;
+            if (value === undefined || value === null) { value = undefined; break; }
             value = value[part];
+        }
+        // unset: what this chart type draws without it (the schema has one default for all)
+        if (value === undefined) {
+            if (path === 'style.markers.size' && this._hasScatter()) return 6;
+            return optionDefault(path, this._workingConfig);
         }
 
         return value;
@@ -243,6 +304,17 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: block;
             }
 
+            /* a chart type tile's picture (the icon when it can't load) */
+            .chart-type-picture {
+                display: block;
+                width: 100%;
+                aspect-ratio: 16 / 9;
+                object-fit: cover;
+                border-radius: var(--ha-border-radius-sm);
+                margin-bottom: var(--ha-space-2);
+                background: #000;
+            }
+
             /* Override studio layout for 40/60 split (more preview space for charts) */
             .studio-layout {
                 grid-template-columns: 40% 60%;
@@ -254,6 +326,14 @@ export class LCARdSChartStudioDialog extends LitElement {
             .config-panel {
                 display: flex;
                 flex-direction: column;
+            }
+
+            /* The preview's buttons sit in a strip above the chart, not over it */
+            .preview-panel .canvas-toolbar {
+                position: static;
+                align-self: flex-end;
+                margin: var(--ha-space-2);
+                box-shadow: none;
             }
 
             /* Chart preview container - dark background for charts */
@@ -307,6 +387,116 @@ export class LCARdSChartStudioDialog extends LitElement {
                 grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
                 gap: var(--ha-space-2);
             }
+            .field-label {
+                display: block;
+                font-size: var(--ha-font-size-m);
+                margin: var(--ha-space-1) 0;
+                color: var(--secondary-text-color);
+            }
+            .sankey-board {
+                display: grid;
+                gap: var(--ha-space-2);
+                margin-bottom: var(--ha-space-3);
+            }
+            .board-top, .board-box {
+                border: var(--ha-border-width-sm) dashed var(--divider-color);
+                border-radius: var(--ha-border-radius-md);
+                padding: var(--ha-space-2);
+                display: grid;
+                gap: var(--ha-space-2);
+            }
+            .board-box {
+                border-style: solid;
+                background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+            }
+            .board-parts {
+                display: grid;
+                gap: var(--ha-space-2);
+                padding-left: var(--ha-space-3);
+            }
+            .board-fed {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--ha-space-1);
+                align-items: center;
+                padding: var(--ha-space-1);
+                border-radius: var(--ha-border-radius-sm);
+            }
+            .board-parts > .board-chip {
+                justify-self: start;
+            }
+            .board-slot {
+                padding: var(--ha-space-2);
+                border: var(--ha-border-width-sm) dashed var(--divider-color);
+                border-radius: var(--ha-border-radius-sm);
+            }
+            .sankey-board:not(.dragging) .board-slot {
+                display: none;
+            }
+            .sankey-board:not(.dragging) .board-empty-row {
+                display: none;
+            }
+            .board-label, .board-empty {
+                color: var(--secondary-text-color);
+                font-size: var(--ha-font-size-s);
+                margin-right: var(--ha-space-1);
+            }
+            .board-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ha-space-1);
+                padding: var(--ha-space-1) var(--ha-space-2);
+                border-radius: var(--ha-border-radius-pill);
+                background: var(--primary-color);
+                color: var(--text-primary-color);
+                cursor: grab;
+                font-size: var(--ha-font-size-m);
+                width: fit-content;
+            }
+            .board-chip.named {
+                background: var(--secondary-background-color);
+                color: var(--primary-text-color);
+                border: var(--ha-border-width-sm) solid var(--divider-color);
+            }
+            .board-chip ha-icon {
+                --mdc-icon-size: 16px;
+            }
+            .board-value {
+                opacity: 0.8;
+                margin-left: var(--ha-space-1);
+            }
+            .drop-here {
+                outline: var(--ha-border-width-md) solid var(--primary-color);
+                outline-offset: 1px;
+            }
+            .list-item {
+                border: var(--ha-border-width-sm) solid var(--divider-color);
+                border-radius: var(--ha-border-radius-md);
+                padding: var(--ha-space-2);
+                background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+            }
+            .band-range {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: var(--ha-space-2);
+            }
+            .flow-list {
+                display: grid;
+                gap: var(--ha-space-1);
+                font-size: var(--ha-font-size-m);
+            }
+            .flow-line {
+                display: flex;
+                justify-content: space-between;
+                gap: var(--ha-space-4);
+            }
+            .flow-line.muted {
+                color: var(--secondary-text-color);
+            }
+            .flow-value {
+                color: var(--secondary-text-color);
+                white-space: nowrap;
+            }
             .axis-row {
                 display: grid;
                 grid-template-columns: 1.4fr 1fr 1fr 1fr;
@@ -314,7 +504,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                 align-items: center;
                 margin-bottom: var(--ha-space-2);
             }
-            .axis-toggles {
+            .axis-toggles,
+            .axis-colour {
                 grid-column: 1 / -1;
                 display: flex;
                 align-items: center;
@@ -496,6 +687,11 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _updateConfig(path, value) {
+        // renaming the sankey's total carries what feeds it (feeds: Total) and what is part
+        // of it along, so supplies stay on Top level's Fed by (the user, 2026-12-05)
+        if (path === 'style.sankey.total_name') this._renameSankeyBox(
+            String(this._workingConfig.style?.sankey?.total_name ?? '').trim() || 'Total',
+            String(value ?? '').trim() || 'Total');
         const parts = path.split('.');
         const lastKey = parts.pop();
 
@@ -529,6 +725,31 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Point every feeds and part_of that names one sankey box at another name (sources and
+     * style.sankey.boxes).
+     * @param {string} from
+     * @param {string} to
+     * @private
+     */
+    _renameSankeyBox(from, to) {
+        if (!from || from === to) return;
+        const swap = (/** @type {any} */ item) => {
+            if (!item || typeof item !== 'object') return item;
+            const next = { ...item };
+            if (typeof next.feeds === 'string' && next.feeds.trim() === from) next.feeds = to;
+            if (typeof next.part_of === 'string' && next.part_of.trim() === from) next.part_of = to;
+            return next;
+        };
+        const sources = this._workingConfig.sources;
+        const boxes = this._workingConfig.style?.sankey?.boxes;
+        this._workingConfig = {
+            ...this._workingConfig,
+            ...(Array.isArray(sources) && { sources: sources.map(swap) }),
+            ...(Array.isArray(boxes) && { style: { ...this._workingConfig.style, sankey: { ...this._workingConfig.style.sankey, boxes: boxes.map(swap) } } })
+        };
+    }
+
+    /**
      * Schedule preview update with debounce
      * @private
      */
@@ -554,7 +775,8 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         mount.replaceChildren();
         this._previewCard = null;
-        const previewConfig = this._getPreviewConfig();
+        // too few series for this chart type: say how many more instead of drawing an empty chart
+        const previewConfig = this._seriesShort() > 0 ? null : this._getPreviewConfig();
         this._previewEmpty = !previewConfig;
         this._previewError = null;
         if (!previewConfig) return;
@@ -594,9 +816,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 previewConfig.chart_type = 'line';
             }
 
-            // Ensure height for preview
-            if (!previewConfig.height) {
-                previewConfig.height = 300;
+            // No height of its own: the card fills the preview (a set height shows as it will on the dashboard)
+
+            // Every edit redraws the preview: without a preset of its own it draws at once (no entrance
+            // animation replaying each time); the Effects tab shows the animation
+            if (this._activeTab !== 'effects' && !previewConfig.style?.animation?.preset) {
+                previewConfig.style = { ...(previewConfig.style ?? {}), animation: { ...(previewConfig.style?.animation ?? {}), preset: 'none' } };
             }
 
             // VALIDATION: Check if config has required data sources
@@ -754,8 +979,7 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     _legendShown() {
-        return this._workingConfig?.style?.legend?.show
-            ?? ApexChartsAdapter.LEGEND_ON_BY_DEFAULT.has(this._workingConfig?.chart_type ?? 'line');
+        return this._getConfigValue('style.legend.show') === true;
     }
 
     /**
@@ -849,30 +1073,225 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderDataTab() {
         return html`
             <div class="data-tab">
-                <!-- Series List Editor Component -->
-                <lcards-chart-series-list-editor
-                    .hass=${this.hass}
-                    .config=${this._workingConfig}
-                    @config-changed=${this._handleSeriesConfigChanged}>
-                </lcards-chart-series-list-editor>
+                <!-- Help and the docs first, as in the other studios -->
+                ${this._renderDataSourceHelp()}
 
-                <div class="data-actions">
-                    <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
-                        <ha-icon icon="mdi:database-cog" slot="start"></ha-icon>
-                        Manage data sources
-                    </ha-button>
-                </div>
-
-                <!-- Chart Type Selector -->
+                <!-- The chart type first: it decides which series fields there are -->
                 ${this._renderChartTypeSelector()}
 
-                ${this._renderTimeAndAxes()}
+                <!-- A sankey is built on its board: before the series, so it is seen first -->
+                ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
 
-                ${this._renderStateBands()}
+                <!-- the series, in a section like the others on this tab (the user, 2026-12-05) -->
+                <lcards-form-section header="Series" icon="mdi:chart-timeline-variant"
+                    description="What the chart plots: one entry per sensor, or one for every entity of a label or area"
+                    ?expanded=${true}>
+                    <lcards-chart-series-list-editor
+                        .hass=${this.hass}
+                        .config=${this._workingConfig}
+                        .short=${this._seriesShort()}
+                        .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
+                        @config-changed=${this._handleSeriesConfigChanged}>
+                    </lcards-chart-series-list-editor>
 
-                ${this._renderDataSourceHelp()}
+                    ${this._renderMixedUnits()}
+
+                    <div class="data-actions">
+                        <ha-button appearance="outlined" @click=${() => { this._showDataSourceEditor = true; }}>
+                            <ha-icon icon="mdi:database-cog" slot="start"></ha-icon>
+                            Manage data sources
+                        </ha-button>
+                    </div>
+                </lcards-form-section>
+
+                ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
+
+                ${this._applies('state_bands') ? this._renderStateBands() : ''}
             </div>
         `;
+    }
+
+    /** How many series this chart type needs. @private @returns {number} */
+    _minSeries() {
+        return this._chartTypes().find((t) => t.value === (this._workingConfig?.chart_type || 'line'))?.minSeries ?? 1;
+    }
+
+    /** How many more series this chart type needs (0 when it has enough). @private @returns {number} */
+    _seriesShort() {
+        if (!this._workingConfig) return 0;
+        const count = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources.length : 0;
+        return Math.max(0, this._minSeries() - count);
+    }
+
+    /**
+     * Pick a chart type and set up what it needs: the series' grouping for range,
+     * candle and box charts (and none left from another type's), and a time span
+     * long enough for the 3D charts, the 24-hour clock and the calendar.
+     * @param {string} type
+     * @private
+     */
+    _pickChartType(type) {
+        const OWN = { minmax: 'rangeArea', box: 'boxPlot', ohlc: 'candlestick' };
+        const preset = seriesPreset(type).group_by;
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const next = sources.map((s) => {
+            if (!s || typeof s !== 'object' || s.statistics || s.datasource !== undefined) return s;
+            const func = s.group_by?.func;
+            // another chart type's grouping does nothing here
+            if (func && OWN[func] && OWN[func] !== type) {
+                const { group_by, ...rest } = s;
+                return OWN[preset?.func] === type ? { ...rest, group_by: preset } : rest;
+            }
+            // the grouping this type starts with (candles, boxes, bands; buckets for columns, bars, heatmaps, rivers)
+            if (!func && preset) return { ...s, group_by: preset };
+            return s;
+        });
+        if (next.some((s, i) => s !== sources[i])) this._updateConfig('sources', next);
+        const span = { bar3D: '7d', surface: '7d', polarBar: '7d', calendar: '90d' }[type];
+        if (span && !this._workingConfig.graph_span) this._updateConfig('graph_span', span);
+        this._setConfigValue('chart_type', type);
+    }
+
+    /**
+     * The chart type tiles: label, icon, how many series a type needs, its info text.
+     * @returns {Array<Record<string, any>>}
+     * @private
+     */
+    _chartTypes() {
+        const latest = 'Plots the latest value of each series, not its history: add one series per item (each entity becomes one';
+        return [
+            {
+                value: 'line', label: 'Line', icon: 'mdi:chart-line', minSeries: 1,
+                desc: 'Trends over time', docs: 'chartTypes',
+                infoText: 'Plots each series\' history as a line. Works with any entity history, long-term statistics or data source. Best for temperature, power, or any value that changes over time.'
+            },
+            {
+                value: 'area', label: 'Area', icon: 'mdi:chart-areaspline', minSeries: 1,
+                desc: 'Filled lines over time', docs: 'chartTypes',
+                infoText: 'Like Line, but fills the area below the curve. Good for showing volume or magnitude over time.'
+            },
+            {
+                value: 'bar', label: 'Bar', icon: 'mdi:chart-bar', minSeries: 1,
+                desc: 'Horizontal bars over time', docs: 'chartTypes',
+                infoText: 'Horizontal bars, one per data point. Use Grouping on the series (for example Average per hour) to get one bar per time bucket.'
+            },
+            {
+                value: 'column', label: 'Column', icon: 'mdi:chart-bar-stacked', minSeries: 1,
+                desc: 'Upright bars over time', docs: 'chartGrouping',
+                infoText: 'Vertical bars over time. Works best with Grouping on the series (for example Average per hour, or Delta per day for energy meters).'
+            },
+            {
+                value: 'scatter', label: 'Scatter', icon: 'mdi:chart-scatter-plot', minSeries: 1,
+                desc: 'Readings as dots', docs: 'chartTypes',
+                infoText: 'Plots individual readings as dots without connecting lines. Useful for spotting patterns and outliers. Tip: increase Marker Size in the Elements tab if the dots are too small.'
+            },
+            {
+                value: 'heatmap', label: 'Heatmap', icon: 'mdi:grid', minSeries: 1,
+                desc: 'A row of shaded cells per series', docs: 'chartGallery',
+                infoText: 'Cells shaded by value: each series is one row, time runs across. Each row is shaded on its own scale, lowest to highest, written at its right end, so compare a row with itself, not with the others. New series are grouped by the hour for you (change it under Grouping).'
+            },
+            {
+                value: 'pie', label: 'Pie', icon: 'mdi:chart-pie', minSeries: 2,
+                desc: 'Shares of a whole', docs: 'chartGallery',
+                infoText: `${latest} slice, named by the series Name). Use two or more, for example power per room.`
+            },
+            {
+                value: 'donut', label: 'Donut', icon: 'mdi:chart-donut', minSeries: 2,
+                desc: 'Shares, with a hole', docs: 'chartGallery',
+                infoText: `${latest} slice). Like Pie with an open centre; use two or more series.`
+            },
+            {
+                value: 'radar', label: 'Radar', icon: 'mdi:radar', minSeries: 3,
+                desc: 'Values on spokes', docs: 'chartGallery',
+                infoText: `${latest} axis of the polygon, labelled by the series Name). Use three or more series that share a unit, for example the temperature of each room.`
+            },
+            {
+                value: 'radialBar', label: 'Radial Bar', icon: 'mdi:chart-arc', minSeries: 1,
+                desc: 'A ring per series', docs: 'chartTypeOptions',
+                infoText: `${latest} gauge arc). Values from 0 to 100 work best (battery %, humidity, CPU %).`
+            },
+            {
+                value: 'polarArea', label: 'Polar Area', icon: 'mdi:chart-donut-variant', minSeries: 1,
+                desc: 'Equal wedges sized by value', docs: 'chartGallery',
+                infoText: `${latest} equal-angle segment, sized by its value).`
+            },
+            {
+                value: 'treemap', label: 'Treemap', icon: 'mdi:view-grid', minSeries: 1,
+                desc: 'Boxes sized by value', docs: 'chartGallery',
+                infoText: `${latest} rectangle, its area sized by the value). Good for breakdowns like power or cost by room.`
+            },
+            {
+                value: 'rangeBar', label: 'Timeline', icon: 'mdi:chart-timeline', minSeries: 1,
+                desc: 'States over time (range bars)', docs: 'chartTimeline',
+                needs: 'entity history',
+                infoText: 'Each series is a row of bars, one bar for each stretch of time the entity held a state (on, heat, playing), coloured by state as Home Assistant\'s history does. Use entity series with their history (not statistics or data sources); in each series\' Timeline section, States to draw picks some states only.'
+            },
+            {
+                value: 'rangeArea', label: 'Range Area', icon: 'mdi:chart-bell-curve', minSeries: 1,
+                desc: 'A low to high band', docs: 'chartRangeCharts',
+                infoText: 'A shaded band from the low to the high value of each time bucket. New series are grouped into a Min/max band by the hour for you; with long-term statistics the band runs from each period\'s min to max.'
+            },
+            {
+                value: 'candlestick', label: 'Candlestick', icon: 'mdi:finance', minSeries: 1,
+                desc: 'Open, high, low, close', docs: 'chartRangeCharts',
+                infoText: 'Open, high, low and close of each time bucket. New series are grouped by the hour for you (change the bucket under Grouping).'
+            },
+            {
+                value: 'boxPlot', label: 'Box Plot', icon: 'mdi:chart-box-outline', minSeries: 1,
+                desc: 'The spread of values', docs: 'chartRangeCharts',
+                infoText: 'Distribution per time bucket (min, quartiles, median, max). Each series is grouped into Box plot values per bucket (1h to start; 1d gives one box a day).'
+            },
+            {
+                value: 'calendar', label: 'Calendar', icon: 'mdi:calendar-month', minSeries: 1,
+                desc: 'Days shaded by value', docs: 'chartCalendar',
+                infoText: 'A grid of days, weeks across like a wall calendar, each shaded by its value. A new series uses daily long-term statistics, which go back months. If the calendar stays empty, the entity keeps no statistics: switch its Source to Entity history, which covers only the last days the recorder keeps. A Time span of 90d shows about three months.'
+            },
+            {
+                value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
+                desc: 'Where power goes', docs: 'chartSankey',
+                infoText: 'Where power or energy goes. Each series is a box as big as its value: in its Flow settings, put it inside another box (an outlet part of the living room; a new name makes a new box) or have it feed one (grid and solar feeding the house). Boxes left at the top stand side by side under a total. With statistics, a box is the total over the window.'
+            },
+            {
+                value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
+                desc: 'A dial with a needle', docs: 'chartGaugeDial',
+                infoText: 'A dial with ticks and a needle per series, from the Lowest to the Highest value in Appearance > Dial. The first series\' Colour by value bands the dial (red below 20, say).'
+            },
+            {
+                value: 'barRace', label: 'Bar Race', icon: 'mdi:podium', minSeries: 2,
+                desc: 'Live ranking', docs: 'chartBarRace',
+                infoText: 'One bar per series, highest first, re-sorting as the values change. Works well with a source that targets a label.'
+            },
+            {
+                value: 'polarBar', label: '24-hour Clock', icon: 'mdi:clock-time-four-outline', minSeries: 1,
+                desc: 'Values by hour of day', docs: 'chartPolarBar',
+                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: each bar is the average of that hour\'s readings over the window (a Time span of 7d or more). The scale fits your values, so small differences show; the rings are labelled. Several series stack.'
+            },
+            {
+                value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
+                desc: 'Rings by area and floor', docs: 'chartSunburst',
+                infoText: 'Rings from the middle out by each entity\'s area in Home Assistant (add floor or device in the Rings section of Appearance), or a series\' own path; each slice as big as its value.'
+            },
+            {
+                value: 'themeRiver', label: 'Theme River', icon: 'mdi:waves', minSeries: 2,
+                desc: 'Bands flowing over time', docs: 'chartThemeRiver',
+                infoText: 'Every series as a band flowing along time, stacked around the middle: how a whole is made up over the day. New series are grouped by 30 minutes for you (change it under Grouping; keep the same bucket on every series).'
+            },
+            {
+                value: 'bar3D', label: '3D Skyline', icon: 'mdi:chart-box', minSeries: 1,
+                desc: 'Hour by day in 3D', docs: 'chartBar3D',
+                infoText: 'A 3D block of bars: hour of the day across, each day (or day of the week) back into the scene, each as tall as that hour\'s value. Over a Time span of 7d or more; several series stack. Rows and turning are in Appearance > 3D. Drag to turn it.'
+            },
+            {
+                value: 'surface', label: '3D Surface', icon: 'mdi:image-filter-hdr', minSeries: 1,
+                desc: 'Hour by day as a sheet', docs: 'chartSurface',
+                infoText: 'The 3D skyline as one smooth sheet: hour of the day across, each day (or day of the week) back into the scene. One series over a Time span of 7d or more. Drag to turn it; grid lines and rows are in Appearance > 3D.'
+            },
+            {
+                value: 'scatter3D', label: '3D Scatter', icon: 'mdi:scatter-plot', minSeries: 3,
+                desc: 'Three values against each other', docs: 'chartScatter3D',
+                infoText: 'The first three series as the x, y and z axes, a dot for every moment, so values that move together show as a shape. A fourth series colours the dots; else they fade from oldest to newest.'
+            }
+        ];
     }
 
     /**
@@ -888,93 +1307,7 @@ export class LCARdSChartStudioDialog extends LitElement {
         // needs   = extra setup this type needs (shown as a warning)
         // infoText = shown in the info panel when this type is selected
         // docs     = DOCS key for the "Learn more" link
-        const latest = 'Plots the latest value of each series, not its history: add one series per item (each entity becomes one';
-        const chartTypes = [
-            {
-                value: 'line', label: 'Line', icon: 'mdi:chart-line', minSeries: 1,
-                desc: 'Trends over time', docs: 'chartTypes',
-                infoText: 'Plots each series\' history as a line. Works with any entity history, long-term statistics or data source. Best for temperature, power, or any value that changes over time.'
-            },
-            {
-                value: 'area', label: 'Area', icon: 'mdi:chart-areaspline', minSeries: 1,
-                desc: 'Volume visualization', docs: 'chartTypes',
-                infoText: 'Like Line, but fills the area below the curve. Good for showing volume or magnitude over time.'
-            },
-            {
-                value: 'bar', label: 'Bar', icon: 'mdi:chart-bar', minSeries: 1,
-                desc: 'Horizontal comparisons', docs: 'chartTypes',
-                infoText: 'Horizontal bars, one per data point. Use Grouping on the series (for example Average per hour) to get one bar per time bucket.'
-            },
-            {
-                value: 'column', label: 'Column', icon: 'mdi:chart-bar-stacked', minSeries: 1,
-                desc: 'Vertical comparisons', docs: 'chartGrouping',
-                infoText: 'Vertical bars over time. Works best with Grouping on the series (for example Average per hour, or Delta per day for energy meters).'
-            },
-            {
-                value: 'scatter', label: 'Scatter', icon: 'mdi:chart-scatter-plot', minSeries: 1,
-                desc: 'Correlations', docs: 'chartTypes',
-                infoText: 'Plots individual readings as dots without connecting lines. Useful for spotting patterns and outliers. Tip: increase Marker Size in Appearance if the dots are too small.'
-            },
-            {
-                value: 'heatmap', label: 'Heatmap', icon: 'mdi:grid', minSeries: 1,
-                desc: 'Matrix / density', docs: 'chartGallery',
-                infoText: 'Grid of colour-intensity cells: each series is one row and time runs across the columns. Add Grouping (for example Average per 2h) so each cell is one bucket.'
-            },
-            {
-                value: 'pie', label: 'Pie', icon: 'mdi:chart-pie', minSeries: 2,
-                desc: 'Proportions (2+ series)', docs: 'chartGallery',
-                infoText: `${latest} slice, named by the series Name). Use two or more, for example power per room.`
-            },
-            {
-                value: 'donut', label: 'Donut', icon: 'mdi:chart-donut', minSeries: 2,
-                desc: 'Proportions (2+ series)', docs: 'chartGallery',
-                infoText: `${latest} slice). Like Pie with an open centre; use two or more series.`
-            },
-            {
-                value: 'radar', label: 'Radar', icon: 'mdi:radar', minSeries: 1,
-                desc: 'Spider chart', docs: 'chartGallery',
-                infoText: `${latest} axis of the polygon, labelled by the series Name). Use three or more series that share a unit, for example the temperature of each room.`
-            },
-            {
-                value: 'radialBar', label: 'Radial Bar', icon: 'mdi:chart-arc', minSeries: 1,
-                desc: 'Circular gauges', docs: 'chartTypeOptions',
-                infoText: `${latest} gauge arc). Values from 0 to 100 work best (battery %, humidity, CPU %).`
-            },
-            {
-                value: 'polarArea', label: 'Polar', icon: 'mdi:chart-donut-variant', minSeries: 1,
-                desc: 'Directional data', docs: 'chartGallery',
-                infoText: `${latest} equal-angle segment, sized by its value).`
-            },
-            {
-                value: 'treemap', label: 'Treemap', icon: 'mdi:view-grid', minSeries: 1,
-                desc: 'Hierarchical data', docs: 'chartGallery',
-                infoText: `${latest} rectangle, its area sized by the value). Good for breakdowns like power or cost by room.`
-            },
-            {
-                value: 'rangeBar', label: 'Timeline', icon: 'mdi:chart-timeline', minSeries: 1,
-                desc: 'States over time', docs: 'chartTimeline',
-                needs: 'entity history',
-                infoText: 'Each series is a row of bars, one bar for each stretch of time the entity held a state (on, heat, playing), coloured by state as Home Assistant\'s history does. Use entity series with their history (not statistics or data sources); set States to draw only some states.'
-            },
-            {
-                value: 'rangeArea', label: 'Range Area', icon: 'mdi:chart-bell-curve', minSeries: 1,
-                desc: 'Confidence bands', docs: 'chartRangeCharts',
-                needs: 'grouping or statistics',
-                infoText: 'Shaded band between a low and a high value over time. Set each series to Grouping: Min/max band, or use long-term statistics (the band runs from each period\'s min to max).'
-            },
-            {
-                value: 'candlestick', label: 'Candlestick', icon: 'mdi:chart-candlestick', minSeries: 1,
-                desc: 'OHLC financial data', docs: 'chartRangeCharts',
-                needs: 'grouping',
-                infoText: 'Open/high/low/close bars per time bucket. Set each series to Grouping: Open/high/low/close with a bucket length (e.g. 1h).'
-            },
-            {
-                value: 'boxPlot', label: 'Box Plot', icon: 'mdi:chart-box-outline', minSeries: 1,
-                desc: 'Statistical distribution', docs: 'chartRangeCharts',
-                needs: 'grouping',
-                infoText: 'Distribution per time bucket (min, quartiles, median, max). Set each series to Grouping: Box plot values with a bucket length (e.g. 1d).'
-            }
-        ];
+        const chartTypes = this._chartTypes();
 
         return html`
             <lcards-form-section
@@ -1013,6 +1346,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                                 <div style="font-size: 13px; line-height: 1.5; color: var(--secondary-text-color);">
                                     ${selected.infoText}
                                 </div>
+                                ${seriesCount < selected.minSeries ? html`
+                                    <div style="font-size: 13px; line-height: 1.5; margin-top: var(--ha-space-1);">
+                                        ${seriesCount === 0 ? `Next, add ${selected.minSeries > 1 ? `${selected.minSeries} series` : 'a series'} below.` : `Add ${selected.minSeries - seriesCount} more series below: this type needs ${selected.minSeries}.`}
+                                    </div>
+                                ` : ''}
                                 <div class="info-guide-links" style="margin-top: var(--ha-space-2); font-size: 13px;">
                                     <a href=${docsUrl(DOCS[selected.docs])} target="_blank" rel="noopener noreferrer">${selected.label} chart docs →</a>
                                 </div>
@@ -1023,7 +1361,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 <div style="
                     display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
                     gap: 10px;">
                     ${chartTypes.map(type => {
                         const isCompatible = seriesCount >= type.minSeries;
@@ -1031,27 +1369,23 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                         return html`
                             <div
-                                class="chart-type-card ${isSelected ? 'selected' : ''} ${!isCompatible ? 'disabled' : ''}"
+                                class="chart-type-card ${isSelected ? 'selected' : ''}"
                                 style="
-                                    padding: 12px;
+                                    padding: 8px 8px 10px;
                                     border: 2px solid ${isSelected ? 'var(--primary-color)' : 'var(--divider-color)'};
                                     border-radius: 8px;
-                                    cursor: ${isCompatible ? 'pointer' : 'not-allowed'};
+                                    cursor: pointer;
                                     transition: all 0.2s;
                                     background: ${isSelected ? 'var(--primary-color)' : 'var(--card-background-color)'};
                                     color: ${isSelected ? 'white' : 'var(--primary-text-color)'};
                                     text-align: center;
-                                    opacity: ${isCompatible ? '1' : '0.4'};
                                     position: relative;
                                 "
-                                @click=${() => {
-                                    if (isCompatible) {
-                                        this._setConfigValue('chart_type', type.value);
-                                    }
-                                }}
-                                title="${!isCompatible ? `Requires ${type.minSeries}+ series` : type.desc}">
+                                @click=${() => this._pickChartType(type.value)}
+                                title="${type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc}">
 
-                                <ha-icon icon="${type.icon}" style="font-size: 28px; margin-bottom: 6px;"></ha-icon>
+                                <img class="chart-type-picture" src=${chartTypePicture(type.value)} alt="" loading="lazy" decoding="async"
+                                    @error=${(/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.target).replaceWith(Object.assign(document.createElement('ha-icon'), { icon: type.icon })); }}>
                                 <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">
                                     ${type.label}
                                 </div>
@@ -1075,13 +1409,36 @@ export class LCARdSChartStudioDialog extends LitElement {
                     })}
                 </div>
 
-                ${seriesCount < 2 ? html`
-                    <lcards-message type="info" style="margin-top: 12px;">
-                        <strong>Tip:</strong> Pie and Donut charts require 2+ series. Add more series in the Data Sources tab to unlock them.
-                    </lcards-message>
-                ` : ''}
             </lcards-form-section>
         `;
+    }
+
+    /**
+     * A target source's entities, as the card expands them (filtered, ordered).
+     * @param {Record<string, any>} item
+     * @returns {string[]}
+     * @private
+     */
+    _targetIds(item) {
+        return orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item);
+    }
+
+    /**
+     * The sankey's series as the card draws them: a target source becomes one series per
+     * entity, each named by it. sourceIndex is the source each came from (dragging one
+     * that came from a target moves the whole source).
+     * @returns {Array<Record<string, any>>}
+     * @private
+     */
+    _sankeySeries() {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const states = this.hass?.states ?? {};
+        const nameOf = (/** @type {any} */ s) => String(s.name ?? states[s.entity]?.attributes?.friendly_name ?? s.entity ?? s.datasource ?? '').trim();
+        return sources.flatMap((s, sourceIndex) => {
+            if (!isTargetSource(s)) return [{ ...s, name: nameOf(s), sourceIndex }];
+            const { target: _t, filter: _f, sort: _s, max_items: _m, name: _n, color: _c, ...rest } = s;
+            return this._targetIds(s).map((entity) => ({ ...rest, entity, name: nameOf({ entity }), sourceIndex, fromTarget: true }));
+        });
     }
 
     /**
@@ -1090,8 +1447,18 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _getSeriesCount() {
-        return normalizeChartSources(this._workingConfig,
-            (item) => orderTargetIds(resolveTarget(this.hass, item.target), this.hass?.states, item)).length;
+        return normalizeChartSources(this._workingConfig, (item) => this._targetIds(item)).length;
+    }
+
+    /**
+     * Whether the chart has a time window to set: every chart over time, and a
+     * chart of latest values only when a series totals long-term statistics.
+     * @returns {boolean}
+     * @private
+     */
+    _showsTimeWindow() {
+        if (!LATEST_VALUE_TYPES.has(this._workingConfig.chart_type)) return true;
+        return (this._workingConfig.sources ?? []).some((s) => s?.statistics);
     }
 
     /**
@@ -1103,7 +1470,7 @@ export class LCARdSChartStudioDialog extends LitElement {
         const config = this._workingConfig;
         const axes = Array.isArray(config.yaxis) ? config.yaxis : [];
         const spanUnits = [
-            { value: '', label: '(Rolling, ends now)' },
+            { value: '', label: '(Not aligned: ends now)' },
             ...['minute', 'hour', 'day', 'week', 'month', 'year'].map(u => ({ value: u, label: `Start of ${u}` }))
         ];
         const setAxes = (next) => this._updateConfig('yaxis', next.length ? next : undefined);
@@ -1114,68 +1481,83 @@ export class LCARdSChartStudioDialog extends LitElement {
         }));
 
         return html`
-            <lcards-form-section header="Time and axes" icon="mdi:clock-outline" ?expanded=${true}>
+            <lcards-form-section header=${LATEST_VALUE_TYPES.has(config.chart_type) ? 'Time window' : 'Time and axes'} icon="mdi:clock-outline" ?expanded=${true}
+                description=${LATEST_VALUE_TYPES.has(config.chart_type) ? 'Long-term statistics series add up over this window; the others show their current value' : ''}>
                 <div class="time-grid">
-                    <ha-selector
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Time span'}
-                        .helper=${'e.g. 6h, 2d, 1w (default 24h)'}
+                        .helper=${'e.g. 6h, 2d, 1w, 2mo (default 24h)'}
                         .value=${config.graph_span ?? ''}
                         .selector=${{ text: { placeholder: '24h' } }}
                         @value-changed=${(e) => this._updateConfig('graph_span', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Align window'}
+                        .helper=${'Start at the start of this unit, then run on for the Time span (Start of day with 24h shows today, into the evening)'}
                         .value=${config.span?.start ?? ''}
                         .selector=${{ select: { mode: 'dropdown', options: spanUnits } }}
                         @value-changed=${(e) => this._updateConfig('span.start', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    <ha-selector .required=${false}
+                        .hass=${this.hass}
+                        .label=${'End window'}
+                        .helper=${'End at the end of this unit instead (the window then starts that much earlier)'}
+                        .value=${config.span?.end ?? ''}
+                        .selector=${{ select: { mode: 'dropdown', options: spanUnits.map(u => (u.value ? { ...u, label: `End of ${u.value}` } : u)) } }}
+                        @value-changed=${(e) => this._updateConfig('span.end', e.detail.value)}>
+                    </ha-selector>
+                    <ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Offset'}
                         .helper=${'e.g. -1d to show the same window yesterday'}
                         .value=${config.span?.offset ?? ''}
-                        .selector=${{ text: { placeholder: '-1d' } }}
+                        .selector=${{ text: {} }}
                         @value-changed=${(e) => this._updateConfig('span.offset', e.detail.value)}>
                     </ha-selector>
-                    <ha-selector
+                    ${this._applies('sync_group') ? html`<ha-selector .required=${false}
                         .hass=${this.hass}
                         .label=${'Sync group'}
-                        .helper=${'Charts with the same name share a hover cursor and zoom'}
+                        .helper=${'Charts with the same name (e.g. climate) share a hover cursor and zoom'}
                         .value=${config.sync_group ?? ''}
-                        .selector=${{ text: { placeholder: 'climate' } }}
+                        .selector=${{ text: {} }}
                         @value-changed=${(e) => this._updateConfig('sync_group', e.detail.value || undefined)}>
-                    </ha-selector>
+                    </ha-selector>` : ''}
                 </div>
 
+                ${this._applies('yaxis') ? html`
                 <h4>Y axes</h4>
                 ${axes.length === 0 ? html`
                     <p class="hint">One automatic axis. Add axes to give series different scales.</p>
                 ` : axes.map((axis, index) => html`
-                    <div class="axis-row">
-                        <ha-selector .hass=${this.hass} .label=${'Id'} .value=${axis.id ?? ''}
+                    <div class="axis-row list-item">
+                        <ha-selector .hass=${this.hass} .label=${'Id'} .required=${false} .value=${axis.id ?? ''}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patchAxis(index, { id: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Min'} .value=${axis.min}
+                        <ha-selector .hass=${this.hass} .label=${'Min'} .required=${false} .value=${axis.min}
                             .selector=${{ number: { mode: 'box', step: 'any' } }}
                             @value-changed=${(e) => patchAxis(index, { min: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Max'} .value=${axis.max}
+                        <ha-selector .hass=${this.hass} .label=${'Max'} .required=${false} .value=${axis.max}
                             .selector=${{ number: { mode: 'box', step: 'any' } }}
                             @value-changed=${(e) => patchAxis(index, { max: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Decimals'} .value=${axis.decimals}
+                        <ha-selector .hass=${this.hass} .label=${'Decimals'} .required=${false} .value=${axis.decimals}
                             .selector=${{ number: { mode: 'box', min: 0, max: 6, step: 1 } }}
                             @value-changed=${(e) => patchAxis(index, { decimals: e.detail.value })}>
                         </ha-selector>
                         <div class="axis-toggles">
-                            <ha-selector .hass=${this.hass} .label=${'Right side'} .value=${axis.opposite ?? false}
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Right side'} .value=${axis.opposite ?? false}
                                 .selector=${{ boolean: {} }}
                                 @value-changed=${(e) => patchAxis(index, { opposite: e.detail.value || undefined })}>
                             </ha-selector>
-                            <ha-selector .hass=${this.hass} .label=${'Shown'} .value=${axis.show ?? true}
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Logarithmic'} .value=${axis.logarithmic ?? false}
+                                .selector=${{ boolean: {} }}
+                                @value-changed=${(e) => patchAxis(index, { logarithmic: e.detail.value || undefined })}>
+                            </ha-selector>
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shown'} .value=${axis.show ?? true}
                                 .selector=${{ boolean: {} }}
                                 @value-changed=${(e) => patchAxis(index, { show: e.detail.value === false ? false : undefined })}>
                             </ha-selector>
@@ -1191,7 +1573,445 @@ export class LCARdSChartStudioDialog extends LitElement {
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add Y axis
                 </ha-button>
+                ` : ''}
             </lcards-form-section>
+        `;
+    }
+
+    /** The radial bar's shape from its angles: half, three_quarters, full or custom. @private */
+    _ringShape() {
+        const g = this._workingConfig.style?.gauge ?? {};
+        const start = g.start_angle ?? -90;
+        const end = g.end_angle ?? 90;
+        return ({ '-90,90': 'half', '-135,135': 'three_quarters', '0,360': 'full' })[`${start},${end}`] ?? 'custom';
+    }
+
+    /**
+     * Radial bar: the ring's shape as a choice (half, three quarters, full), which
+     * sets the start and end angles; Custom for anything else.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderRingShape() {
+        const SHAPES = [
+            { value: 'half', label: 'Half ring', start: -90, end: 90 },
+            { value: 'three_quarters', label: 'Three quarters', start: -135, end: 135 },
+            { value: 'full', label: 'Full ring', start: 0, end: 360 }
+        ];
+        const shape = this._ringShape();
+        return html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shape'}
+                .value=${shape}
+                .selector=${{ select: { mode: 'dropdown', options: [...SHAPES.map((x) => ({ value: x.value, label: x.label })), { value: 'custom', label: 'Custom (the angles below)' }] } }}
+                @value-changed=${(e) => {
+                    const pick = SHAPES.find((x) => x.value === e.detail.value);
+                    // Custom: start from the current arc, one degree off a preset so the angle fields show
+                    if (e.detail.value === 'custom' && this._ringShape() !== 'custom') {
+                        const g = this._workingConfig.style?.gauge ?? {};
+                        this._updateConfig('style.gauge.end_angle', (g.end_angle ?? 90) - 1);
+                        return;
+                    }
+                    if (!pick) return;
+                    this._updateConfig('style.gauge.start_angle', pick.start === -90 ? undefined : pick.start);
+                    this._updateConfig('style.gauge.end_angle', pick.end === 90 ? undefined : pick.end);
+                }}>
+            </ha-selector>
+        `;
+    }
+
+    /**
+     * Charts that size series against each other (slices, spokes, bars, boxes):
+     * a warning when the series are in different units.
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderMixedUnits() {
+        const compared = ['pie', 'donut', 'polarArea', 'radar', 'treemap', 'barRace', 'sunburst', 'sankey'];
+        if (!compared.includes(this._workingConfig.chart_type)) return '';
+        const states = this.hass?.states ?? {};
+        const units = [...new Set((this._workingConfig.sources ?? [])
+            .map((s) => s?.unit ?? states[s?.entity]?.attributes?.unit_of_measurement)
+            .filter(Boolean))];
+        if (units.length < 2) return '';
+        return html`<lcards-message type="warning">These series are in different units (${units.join(', ')}): the chart sizes them by their numbers only. Set the same Unit on each, or chart like with like.</lcards-message>`;
+    }
+
+    /**
+     * Sankey settings: the total and untracked boxes, grouping by area and
+     * floor, and named boxes (a room part of a floor).
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeySettings() {
+        return html`
+            <lcards-form-section
+                header="Sankey"
+                description="The total and untracked boxes, and grouping by area and floor"
+                icon="mdi:source-branch"
+                ?expanded=${true}>
+                ${this._field('style.sankey.levels', { label: 'Group by', helper: 'Put series that are part of nothing under their area (and floor) in Home Assistant' })}
+                ${this._field('style.sankey.total_name', { label: 'Total box name', helper: 'The box that holds several boxes at the top (default Total)' })}
+                ${this._field('style.sankey.untracked', { label: 'Show untracked', helper: 'What a box\'s parts don\'t account for, as a box of its own' })}
+                ${this._getConfigValue('style.sankey.untracked') !== false ? this._field('style.sankey.untracked_name', { label: 'Untracked box name', helper: 'Default Untracked' }) : ''}
+
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Sankey: the boxes as a board to drag on, in the shape the chart draws them
+     * (sankeyFlows' parentOf and feedsInto, so area boxes from Group by and the meters a
+     * target brings in show too). Each box holds its parts (drop a series or box on it:
+     * part of) and has a Fed by strip (drop a supply there: feeds). Top level is the
+     * total: its Fed by feeds everything (feeds: the total's name); dropping on it clears
+     * both. The dropdowns in each series do the same.
+     * @param {Array<Record<string, any>>} series - _sankeySeries()
+     * @param {Array<number|null>} now - current values
+     * @param {ReturnType<typeof sankeyFlows>} layout - the chart's boxes for these series
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeyBoard(series, now, layout) {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const saved = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
+        const totalName = String(this._workingConfig.style?.sankey?.total_name ?? '').trim() || 'Total';
+        const states = this.hass?.states ?? {};
+        const { boxes, parentOf, feedsInto } = layout;
+        /** @type {Map<string, number>} box name -> its index (untracked boxes share a name: left out) */
+        const index = new Map();
+        boxes.forEach((b, i) => { if (b.kind !== 'untracked') index.set(b.name, i); });
+        const total = boxes.findIndex((b) => b.kind === 'total');
+        const supplies = new Set([...feedsInto.values()].flat());
+        const partsOf = (/** @type {number} */ b) => boxes.map((_, c) => c).filter((c) => parentOf.get(c) === b && boxes[c].kind !== 'untracked' && !supplies.has(c));
+        const fedOf = (/** @type {number} */ b) => feedsInto.get(b) ?? [];
+        const tops = boxes.map((_, b) => b).filter((b) => boxes[b].kind !== 'total' && boxes[b].kind !== 'untracked' && !supplies.has(b)
+            && (!parentOf.has(b) || parentOf.get(b) === total));
+        // a supply that feeds a box with no name of its own yet (Total before there are two boxes)
+        const topFed = total >= 0 ? fedOf(total) : (index.has(totalName) ? fedOf(/** @type {number} */ (index.get(totalName))) : []);
+        const unit = series.map((s) => s.unit ?? states[s.entity]?.attributes?.unit_of_measurement).find(Boolean) ?? '';
+        /** Is `name` this box or inside it? (a box can't go into one of its own parts) */
+        const inside = (/** @type {string} */ name, /** @type {string} */ box) => {
+            const target = index.get(box);
+            for (let b = index.get(name), n = 0; b !== undefined && n <= boxes.length; b = parentOf.get(b), n++) if (b === target) return true;
+            return false;
+        };
+        /** The series behind a box, if one is */
+        const seriesOf = (/** @type {string} */ name) => {
+            const b = index.get(name);
+            const i = b === undefined ? undefined : boxes[b].index;
+            return i === undefined ? null : series[i];
+        };
+
+        /** Put `name` in `target` with a role (part_of / feeds), or at the top (target null) */
+        const place = (/** @type {string} */ name, /** @type {string|null} */ target, /** @type {string|null} */ role) => {
+            if (name === target || name === totalName) return;
+            if (target && role === 'part_of' && inside(target, name)) return;
+            const own = seriesOf(name);
+            if (own) {
+                // a series from a target: the whole source moves (its part_of and feeds are every entity's)
+                const next = sources.map((s, i) => (i === own.sourceIndex
+                    ? Object.fromEntries(Object.entries({ ...s, part_of: role === 'part_of' ? target : undefined, feeds: role === 'feeds' ? target : undefined }).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+                    : s));
+                this._updateConfig('sources', next);
+            } else {
+                const rest = saved.filter((b) => String(b?.name ?? '').trim() !== name);
+                const entry = { name, ...(target && role === 'part_of' && { part_of: target }), ...(target && role === 'feeds' && { feeds: target }) };
+                const keep = saved.some((b) => String(b?.name ?? '').trim() === name) || Object.keys(entry).length > 1;
+                const next = keep ? [...rest, entry] : rest;
+                this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
+            }
+        };
+        const drop = (/** @type {string|null} */ target, /** @type {string|null} */ role) => ({
+            dragover: (/** @type {DragEvent} */ e) => {
+                if (!this._boardDrag || this._boardDrag === target) return;
+                e.preventDefault();
+                e.stopPropagation();
+                /** @type {HTMLElement} */ (e.currentTarget).classList.add('drop-here');
+            },
+            dragleave: (/** @type {DragEvent} */ e) => /** @type {HTMLElement} */ (e.currentTarget).classList.remove('drop-here'),
+            drop: (/** @type {DragEvent} */ e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                /** @type {HTMLElement} */ (e.currentTarget).classList.remove('drop-here');
+                const name = this._boardDrag;
+                this._boardDrag = null;
+                if (name) place(name, target, role);
+            }
+        });
+        const chip = (/** @type {number} */ b) => {
+            const name = boxes[b].name;
+            const own = seriesOf(name);
+            const v = own ? now[/** @type {number} */ (boxes[b].index)] : boxes[b].value;
+            const group = own?.fromTarget ? series.filter((s) => s.sourceIndex === own.sourceIndex).length : 0;
+            const title = group > 1
+                ? `One of ${group} entities from the same source: dragging moves all of them`
+                : 'Drag into a box, onto Fed by, or to Top level';
+            return html`<span class="board-chip ${own ? '' : 'named'}" draggable="true" title=${title}
+                @dragstart=${(/** @type {DragEvent} */ e) => {
+                    e.stopPropagation();
+                    this._boardDrag = name;
+                    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); }
+                    // show the empty drop places while dragging (a class, not a render: the drag must keep its element)
+                    this.shadowRoot?.querySelector('.sankey-board')?.classList.add('dragging');
+                }}
+                @dragend=${() => { this._boardDrag = null; this.shadowRoot?.querySelector('.sankey-board')?.classList.remove('dragging'); }}>
+                <ha-icon icon=${own ? (group > 1 ? 'mdi:flash-outline' : 'mdi:flash') : 'mdi:package-variant'}></ha-icon>${name}${v !== null && v !== undefined && v > 0.001 ? html`<span class="board-value">${Math.round(v * 10) / 10} ${unit}</span>` : ''}
+            </span>`;
+        };
+        const fedStrip = (/** @type {string} */ name, /** @type {number[]} */ fed, /** @type {string} */ label, /** @type {string} */ empty, always = false) => {
+            const f = drop(name, 'feeds');
+            return html`
+                <div class="board-fed ${fed.length || always ? '' : 'board-empty-row'}" @dragover=${f.dragover} @dragleave=${f.dragleave} @drop=${f.drop}>
+                    <span class="board-label">${label}</span>${fed.length ? fed.map(chip) : html`<span class="board-empty">${empty}</span>`}
+                </div>`;
+        };
+        const box = (/** @type {number} */ b, /** @type {number} */ depth) => {
+            const name = boxes[b].name;
+            const parts = partsOf(b);
+            const d = drop(name, 'part_of');
+            return html`
+                <div class="board-box" @dragover=${d.dragover} @dragleave=${d.dragleave} @drop=${d.drop}>
+                    <div class="board-box-head">${chip(b)}</div>
+                    ${fedStrip(name, fedOf(b), 'Fed by', 'drop a supply here')}
+                    <div class="board-parts ${parts.length ? '' : 'board-empty-row'}">
+                        ${parts.length ? parts.map((p) => (
+                            // a meter with nothing in it is a chip, so the rest of this box stays its drop place
+                            // (walkthrough 3: a second meter dropped beside the first went inside it)
+                            partsOf(p).length || fedOf(p).length || (!seriesOf(boxes[p].name) && depth < 4) ? box(p, depth + 1) : chip(p)
+                        )) : html`<span class="board-empty">drop its parts here</span>`}
+                        ${parts.length ? html`<span class="board-empty board-slot">drop another part here</span>` : ''}
+                    </div>
+                </div>
+            `;
+        };
+        const top = drop(null, null);
+        const fromTargets = sources.some(isTargetSource);
+        const levels = this._workingConfig.style?.sankey?.levels;
+        return html`
+            <div class="sankey-board">
+                <p class="hint">Drag a box into another to make it a part of it, onto Fed by to make it a supply, or to Top level. A supply on Top level's Fed by feeds everything.</p>
+                ${fromTargets && !(Array.isArray(levels) && levels.length) ? html`
+                    <lcards-message type="info">The entities of a label or area stand at the top. Group them by area to put each under its room.</lcards-message>
+                    <ha-button appearance="outlined" @click=${() => this._updateConfig('style.sankey.levels', ['area'])}>
+                        <ha-icon icon="mdi:home-group" slot="start"></ha-icon>
+                        Group by area
+                    </ha-button>
+                ` : ''}
+                <div class="board-top" @dragover=${top.dragover} @dragleave=${top.dragleave} @drop=${top.drop}>
+                    <span class="board-label">Top level</span>
+                    ${fedStrip(totalName, topFed, 'Fed by (everything)', 'drop a supply here to feed everything', true)}
+                    ${tops.map((t) => box(t, 0))}
+                </div>
+                <ha-button appearance="outlined" @click=${async () => {
+                    const name = await showPromptDialog({ title: 'New box', message: 'A box without a series of its own, such as a room or a floor. Drag series into it.', label: 'Box name' });
+                    if (!name || index.has(name)) return;
+                    this._updateConfig('style.sankey.boxes', [...saved, { name }]);
+                }}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    New box
+                </ha-button>
+            </div>
+        `;
+    }
+
+    /**
+     * Sankey boxes without a series (a room typed into a Part of): each with its
+     * own Part of, so a room can sit on a floor. Kept in style.sankey.boxes.
+     * @param {Array<Record<string, any>>} series - with their names resolved
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSankeyBoxes(series) {
+        const TOP = '(Top level)';
+        const sankey = this._workingConfig.style?.sankey ?? {};
+        const saved = Array.isArray(sankey.boxes) ? sankey.boxes : [];
+        const seriesNames = new Set(series.map((s) => s.name).filter(Boolean));
+        const named = [...new Set([
+            ...series.flatMap((s) => [s.part_of, s.feeds]),
+            ...saved.flatMap((b) => [b.name, b.part_of])
+        ].filter(Boolean).map((n) => String(n).trim()))];
+        // the total is the top level itself: nothing to put it in
+        const totalName = String(sankey.total_name ?? '').trim() || 'Total';
+        const boxes = named.filter((n) => !seriesNames.has(n) && n !== totalName);
+        if (!boxes.length) return '';
+        const partOf = (name) => saved.find((b) => String(b.name).trim() === name)?.part_of;
+        const parents = new Map(saved.filter((b) => b.part_of).map((b) => [String(b.name).trim(), String(b.part_of).trim()]));
+        series.forEach((s) => { if (s.part_of) parents.set(s.name, String(s.part_of).trim()); });
+        /** Is `name` this box or inside it? (it can't be part of one inside itself) */
+        const inside = (name, box) => {
+            for (let n = name, i = 0; n && i < named.length + seriesNames.size + 1; n = parents.get(n) ?? '', i++) if (n === box) return true;
+            return false;
+        };
+        const setPartOf = (name, value) => {
+            const v = value && value !== TOP ? String(value).trim() : undefined;
+            const rest = saved.filter((b) => String(b.name).trim() !== name);
+            const next = v ? [...rest, { name, part_of: v }] : rest;
+            this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
+        };
+        return html`
+            <h4>Boxes without a series</h4>
+            ${boxes.map((name) => html`
+                <ha-selector .required=${false} .hass=${this.hass}
+                    .label=${`${name}: part of`}
+                    .helper=${'Put this box inside another (a room on a floor), or leave it at the top'}
+                    .value=${partOf(name) ?? TOP}
+                    .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [
+                        { value: TOP, label: '(Top level)' },
+                        ...[...seriesNames, ...named].filter((n, i, all) => all.indexOf(n) === i && n !== name && !inside(n, name)).map((n) => ({ value: n, label: n }))
+                    ] } }}
+                    @value-changed=${(e) => setPartOf(name, e.detail.value)}>
+                </ha-selector>
+            `)}
+        `;
+    }
+
+    /**
+     * Sankey: the flows the series make now, as a tree (values from the
+     * entities' current states), and what is wrong with the setup.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeyFlows() {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const states = this.hass?.states ?? {};
+        // as the card draws them: a label or area source is one series per entity
+        const series = this._sankeySeries();
+        // the current state where there is one; 1 keeps a source with no value yet in the picture
+        const now = series.map((s) => {
+            const v = Number(states[s.entity]?.state);
+            return s.statistics || s.datasource || !Number.isFinite(v) ? null : v;
+        });
+        const layout = sankeyFlows({ series, amounts: now.map((v) => (v === null ? 1 : Math.max(v, 0) || 0.0001)), style: this._workingConfig.style ?? {}, hass: this.hass });
+        const { boxes, flows, warnings } = layout;
+        const unitOf = (i) => series[i]?.unit ?? states[series[i]?.entity]?.attributes?.unit_of_measurement ?? '';
+        const valueOf = (f) => {
+            // a box without a series takes the unit of what flows out of it (or into it)
+            const i = f.index ?? flows.find((g) => (g.from === f.to || g.to === f.to) && g.index !== undefined)?.index;
+            if (f.index !== undefined && now[f.index] === null) return '';
+            // the series' shared unit where a box has none of its own
+            const unit = (i !== undefined ? unitOf(i) : '') || series.map((_, k) => unitOf(k)).find(Boolean) || '';
+            return `${Math.round(f.value * 10) / 10} ${unit}`.trim();
+        };
+        // a tree from the left: supplies, then boxes without a parent
+        const into = new Set(flows.map((f) => f.to));
+        const roots = boxes.map((_, i) => i).filter((i) => !into.has(i) && flows.some((f) => f.from === i));
+        const lines = [];
+        // each box's flows once, where it is first reached (two supplies into one total
+        // listed the whole tree twice, walkthrough 3)
+        const listed = new Set();
+        const walk = (b, depth) => {
+            if (listed.has(b)) return;
+            listed.add(b);
+            for (const f of flows.filter((g) => g.from === b)) {
+                lines.push({ depth, text: `${boxes[f.from].name} → ${boxes[f.to].name}`, value: valueOf(f), muted: f.kind === 'untracked' || f.kind === 'total' });
+                walk(f.to, depth + 1);
+            }
+        };
+        for (const r of roots) walk(r, 0);
+        return html`
+            <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
+                description="How the boxes connect: build it here by dragging, after adding a series per meter below">
+                ${renderInfoGuide({
+                    header: 'How a sankey is built',
+                    icon: 'mdi:source-branch',
+                    // open while there is nothing to connect yet (walkthrough 3)
+                    open: series.length < 2,
+                    body: html`
+                        ${SANKEY_DIAGRAM}
+                        <p>Each series is a box as big as its value. Supplies (grid, solar) <strong>feed</strong> a box from the left; a box holds its <strong>parts</strong> (rooms, circuits, devices). What the parts don't account for shows as Untracked.</p>
+                        <p><strong>Every power meter of your rooms at once:</strong> add one series, set Entities to "Every entity of a label, area or device", pick your areas and Only these device classes: power, then Group by area. Or add a series per meter.</p>
+                        <p>Then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply, and onto Top level's Fed by feeds everything. New box adds a room or a floor without a series.</p>
+                        <div class="info-guide-links"><a href=${docsUrl(DOCS.chartSankey)} target="_blank" rel="noopener noreferrer">Sankey docs →</a></div>
+                    `
+                })}
+                ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
+                ${this._renderSankeyBoard(series, now, layout)}
+                ${this._renderSankeyBoxes(series)}
+                ${lines.length ? html`
+                    <div class="flow-list">
+                        ${lines.map((l) => html`<div class="flow-line ${l.muted ? 'muted' : ''}" style="padding-left: calc(${l.depth} * var(--ha-space-4))">
+                            <span>${l.text}</span><span class="flow-value">${l.value}</span>
+                        </div>`)}
+                    </div>
+                ` : html`<p class="hint">${sources.length
+                    ? 'One box so far. Add more series below: they stand side by side under a total until you drag them into a box here.'
+                    : 'Add a series for each meter: a device, a circuit or the whole house.'}</p>`}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * A state band's "Shade when": some states (heat, active), or a range of its
+     * value (a light's brightness above 50), written as range keys in states.
+     * @param {Record<string, any>} band
+     * @param {number} index
+     * @param {(change: Record<string, any>) => void} patch
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderBandWhen(band, index, patch) {
+        const states = Array.isArray(band.states) ? band.states : [];
+        const range = states.find((k) => /^(above|below|at_least|at_most|between|between_exclusive):/.test(String(k)));
+        const mode = this._bandModes.get(index) ?? (range ? 'range' : 'states');
+        const [word = 'above', savedA = '', savedB = ''] = range ? String(range).split(':') : [];
+        // a half-written range (Between with no To yet) is not saved: keep it as a draft
+        const draft = this._bandDrafts.get(index);
+        const op = draft?.op ?? (word.startsWith('between') ? 'between' : (word === 'at_least' ? 'above' : word === 'at_most' ? 'below' : word));
+        const a = draft ? draft.a : savedA;
+        const b = draft ? draft.b : savedB;
+        const live = band.entity ? this.hass?.states?.[band.entity] : undefined;
+        const now = band.attribute ? live?.attributes?.[band.attribute] : live?.state;
+        const numeric = now !== undefined && now !== null && now !== '' && Number.isFinite(Number(now));
+        const writeRange = (o, x, y) => {
+            const key = o === 'between' ? (x !== '' && y !== '' ? `between:${x}:${y}` : null) : (x !== '' ? `${o}:${x}` : null);
+            this._bandDrafts.set(index, { op: o, a: x, b: y });
+            patch({ states: key ? [key] : undefined });
+            this.requestUpdate();
+        };
+        return html`
+            <ha-selector .required=${false} .hass=${this.hass} .label=${'Shade when'}
+                .value=${mode}
+                .helper=${numeric && mode === 'states' ? `Its value is a number (now ${now}): shade a range of it instead` : ''}
+                .selector=${{ select: { mode: 'dropdown', options: [
+                    { value: 'states', label: 'It is in one of these states' },
+                    { value: 'range', label: 'Its value is in a range' }
+                ] } }}
+                @value-changed=${(e) => {
+                    const v = e.detail.value;
+                    if (!v || v === mode) return;
+                    this._bandModes.set(index, v);
+                    this._bandDrafts.delete(index);
+                    patch({ states: undefined });
+                    this.requestUpdate();
+                }}>
+            </ha-selector>
+            ${mode === 'states' ? html`
+                <ha-selector .required=${false} .hass=${this.hass} .label=${'States'} .value=${states.length ? states : ['active']}
+                    .helper=${'Exact states (heat, playing) or active, inactive, unavailable. Default: active'}
+                    .selector=${{ select: { multiple: true, custom_value: true, options: ['active', 'inactive', 'unavailable'] } }}
+                    @value-changed=${(e) => {
+                        const v = e.detail.value;
+                        patch({ states: Array.isArray(v) && v.length && !(v.length === 1 && v[0] === 'active') ? v : undefined });
+                    }}>
+                </ha-selector>
+            ` : html`
+                <div class="band-range">
+                    <ha-selector .required=${false} .hass=${this.hass} .label=${'When'} .value=${op}
+                        .selector=${{ select: { mode: 'dropdown', options: [
+                            { value: 'above', label: 'Above' }, { value: 'below', label: 'Below' }, { value: 'between', label: 'Between' }
+                        ] } }}
+                        @value-changed=${(e) => { if (e.detail.value) writeRange(e.detail.value, a, b); }}>
+                    </ha-selector>
+                    <ha-selector .required=${false} .hass=${this.hass} .label=${op === 'between' ? 'From' : 'Value'} .value=${a === '' ? undefined : Number(a)}
+                        .selector=${{ number: { mode: 'box', step: 'any' } }}
+                        @value-changed=${(e) => writeRange(op, e.detail.value ?? '', b)}>
+                    </ha-selector>
+                    ${op === 'between' ? html`<ha-selector .required=${false} .hass=${this.hass} .label=${'To'} .value=${b === '' ? undefined : Number(b)}
+                        .selector=${{ number: { mode: 'box', step: 'any' } }}
+                        @value-changed=${(e) => writeRange(op, a, e.detail.value ?? '')}>
+                    </ha-selector>` : ''}
+                </div>
+            `}
         `;
     }
 
@@ -1211,28 +2031,23 @@ export class LCARdSChartStudioDialog extends LitElement {
         }));
         return html`
             <lcards-form-section header="State bands" icon="mdi:texture-box"
-                description="Shade the times an entity was in a state (a thermostat heating) behind the series. Time charts only."
+                description="Shade the times an entity was in a state (a thermostat heating) behind the series"
                 ?expanded=${bands.length > 0}>
                 ${bands.map((band, index) => html`
                     <lcards-form-section header=${band.entity || `Band ${index + 1}`} icon="mdi:texture-box" nested outlined ?expanded=${true}>
-                        <ha-selector .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Entity'} .value=${band.entity ?? ''}
                             .selector=${{ entity: {} }}
                             @value-changed=${(e) => patch(index, { entity: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Attribute'} .value=${band.attribute ?? ''}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Attribute'} .value=${band.attribute ?? ''}
                             .helper=${'Shade an attribute instead of the state, e.g. hvac_action'}
-                            .selector=${{ attribute: { entity_id: band.entity } }}
+                            .selector=${{ attribute: { entity_id: band.entity, hide_attributes: UNRECORDED_ATTRIBUTES[String(band.entity ?? '').split('.')[0]] ?? [] } }}
                             @value-changed=${(e) => patch(index, { attribute: e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'States'} .value=${band.states ?? ['active']}
-                            .helper=${'Exact states (heat, playing) or active, inactive, unavailable. Default: active'}
-                            .selector=${{ select: { multiple: true, custom_value: true, options: ['active', 'inactive', 'unavailable'] } }}
-                            @value-changed=${(e) => {
-                                const v = e.detail.value;
-                                patch(index, { states: Array.isArray(v) && v.length && !(v.length === 1 && v[0] === 'active') ? v : undefined });
-                            }}>
-                        </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
+                        ${unrecordedAttributeProblem(band.entity, band.attribute)
+                            ? html`<lcards-message type="warning">${unrecordedAttributeProblem(band.entity, band.attribute)}.</lcards-message>` : ''}
+                        ${this._renderBandWhen(band, index, (change) => patch(index, change))}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Minimum duration'} .value=${band.min_duration ?? ''}
                             .helper=${'Shorter states join the run before them, e.g. 30s, 5min'}
                             .selector=${{ text: {} }}
                             @value-changed=${(e) => patch(index, { min_duration: e.detail.value })}>
@@ -1244,21 +2059,21 @@ export class LCARdSChartStudioDialog extends LitElement {
                             @value-changed=${(e) => patch(index, { color: e.detail.value })}>
                         </lcards-color-picker>
                         ${band.color && typeof band.color === 'object' ? html`<div class="hint">A colour per state is set in YAML; picking one here replaces it.</div>` : ''}
-                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .value=${band.opacity ?? 0.2}
+                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .required=${false} .value=${band.opacity ?? 0.2}
                             .selector=${{ number: { mode: 'slider', min: 0, max: 1, step: 0.05 } }}
                             @value-changed=${(e) => patch(index, { opacity: e.detail.value === 0.2 ? undefined : e.detail.value })}>
                         </ha-selector>
-                        <ha-selector .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
+                        <ha-selector .required=${false} .hass=${this.hass} .label=${'Write the state on each band'} .value=${band.label ?? false}
                             .selector=${{ boolean: {} }}
                             @value-changed=${(e) => patch(index, { label: e.detail.value || undefined })}>
                         </ha-selector>
-                        <ha-button variant="danger" appearance="plain" @click=${() => setBands(bands.filter((_, i) => i !== index))}>
+                        <ha-button variant="danger" appearance="plain" @click=${() => { this._bandModes.clear(); this._bandDrafts.clear(); setBands(bands.filter((_, i) => i !== index)); }}>
                             <ha-icon icon="mdi:delete" slot="start"></ha-icon>
                             Remove band
                         </ha-button>
                     </lcards-form-section>
                 `)}
-                <ha-button appearance="outlined" @click=${() => setBands([...bands, { entity: '' }])}>
+                <ha-button appearance="outlined" @click=${() => setBands([...bands, {}])}>
                     <ha-icon icon="mdi:plus" slot="start"></ha-icon>
                     Add state band
                 </ha-button>
@@ -1273,8 +2088,11 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _renderDataSourceHelp() {
         return html`
-            <lcards-form-section variant="guide" header="Chart sources: help" icon="mdi:help-circle" ?expanded=${false} outlined>
+            <lcards-form-section variant="guide" header="Help: where to start, sources and docs" icon="mdi:help-circle" ?expanded=${false} outlined>
                 <div class="info-guide-body">
+                    <h4>Where to start</h4>
+                    <p>Pick a chart type below, then add a series for each sensor under Series (or one series for every entity of a label or area). The preview on the right draws as you go; Appearance, Elements and Theme style it.</p>
+
                     <h4>Entity history</h4>
                     <p>Plots an entity's recorded history for the chart's time span, then follows live changes.</p>
 
@@ -1378,7 +2196,9 @@ export class LCARdSChartStudioDialog extends LitElement {
             target = target[part];
         }
 
-        target[lastPart] = value;
+        // an empty value removes the key (a colour picker's (None) is ''): '' is no colour
+        if (value === undefined || value === null || value === '') delete target[lastPart];
+        else target[lastPart] = value;
 
         // Debug logging for color changes
         if (path.includes('colors')) {
@@ -1416,13 +2236,59 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Whether an option does anything on the chart type being edited.
+     * @private
+     * @param {string} path
+     */
+    _applies(path) {
+        if (!optionApplies(path, this._workingConfig.chart_type)) return false;
+        // line, area, column, bar and scatter charts: line and marker options only when a series draws them
+        const type = this._workingConfig.chart_type ?? 'line';
+        if (!MIXED_TYPES.has(type)) return true;
+        if (LINE_OPTIONS.has(path)) return this._drawsAny(['line', 'area']);
+        if (MARKER_OPTIONS.has(path)) return this._drawsAny(['line', 'area', 'scatter']);
+        return true;
+    }
+
+    /**
+     * Whether any series draws as one of these kinds (its own type, else the chart's).
+     * @private
+     * @param {string[]} kinds
+     */
+    _drawsAny(kinds) {
+        const type = this._workingConfig.chart_type ?? 'line';
+        const sources = Array.isArray(this._workingConfig.sources) && this._workingConfig.sources.length ? this._workingConfig.sources : [{}];
+        return sources.some((s) => kinds.includes(s?.type ?? type));
+    }
+
+    /**
+     * Whether any of these options apply (a section with none is left out).
+     * @private
+     * @param {string[]} paths
+     */
+    _anyApplies(paths) {
+        return paths.some((p) => this._applies(p));
+    }
+
+    /**
+     * A form field, left out when its option does nothing on this chart type.
+     * @private
+     * @param {string} path
+     * @param {Object} [options]
+     */
+    _field(path, options) {
+        return this._applies(path) ? FormField.renderField(this, path, options) : '';
+    }
+
+    /**
      * Render single color picker using lcards-color-picker
      * @private
      * @param {string} path - Config path
      * @param {string} label - Field label
-     * @returns {TemplateResult}
+     * @returns {TemplateResult|string} '' when the option does nothing on this chart type
      */
     _renderSingleColorPicker(path, label, helper = '') {
+        if (!this._applies(path)) return '';
         const value = this._getNestedValue(path) || '';
 
         return html`
@@ -1446,9 +2312,10 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @param {string} path - Config path
      * @param {string} label - Field label
      * @param {string} description - Optional description
-     * @returns {TemplateResult}
+     * @returns {TemplateResult|string} '' when the option does nothing on this chart type
      */
     _renderColorList(path, label, description = '') {
+        if (!this._applies(path)) return '';
         const colors = this._getNestedValue(path) || [];
 
         return html`
@@ -1471,19 +2338,23 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _renderGradientConfig() {
         const gradientType = this._getNestedValue('style.fill.gradient.type') || 'vertical';
-        const shadeIntensity = this._getNestedValue('style.fill.gradient.shadeIntensity') ?? 0.5;
+        const shadeIntensity = this._getNestedValue('style.fill.gradient.shade_intensity') ?? 0.5;
 
         return html`
             <div class="gradient-config" style="padding-left: 16px; border-left: 2px solid var(--divider-color); margin-top: 16px;">
                 <h4 style="margin: 0 0 12px 0;">Gradient Settings</h4>
 
-                ${FormField.renderField(this, 'style.fill.gradient.type', {
+                ${this._field('style.fill.gradient.type', {
                     label: 'Gradient Direction'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.gradient.shadeIntensity', {
+                ${this._field('style.fill.gradient.shade_intensity', {
                     label: 'Shade Intensity'
                 })}
+
+                ${this._field('style.fill.gradient.shade', { label: 'Shade' })}
+                ${this._field('style.fill.gradient.opacity_from', { label: 'Start opacity' })}
+                ${this._field('style.fill.gradient.opacity_to', { label: 'End opacity' })}
             </div>
         `;
     }
@@ -1498,7 +2369,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         return html`
             <lcards-message type="info">
-                Colours are CSS variables (<code>var(--lcars-blue)</code>) or hex codes; a list cycles through the series.
+                Colours are any LCARdS colour: a CSS variable (<code>var(--lcars-blue)</code>), a theme: token, alpha() or mix(), or hex and rgba; a list cycles through the series.
             </lcards-message>
 
             ${this._workingConfig.chart_type === 'rangeBar' ? html`
@@ -1507,8 +2378,106 @@ export class LCARdSChartStudioDialog extends LitElement {
                     description="How the timeline's bars are laid out"
                     icon="mdi:chart-timeline"
                     ?expanded=${true}>
-                    ${FormField.renderField(this, 'style.group_rows', { label: 'One row per label', helper: 'Bars with the same label share a row' })}
-                    ${FormField.renderField(this, 'style.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
+                    ${this._field('style.timeline.group_rows', { label: 'One row per name', helper: 'Series with the same name share a row' })}
+                    ${this._field('style.timeline.show_labels', { label: 'Labels on the bars', helper: 'Write each bar\'s state on it' })}
+                    ${this._field('style.data_labels.font_size', { label: 'Label size' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'radialBar' ? html`
+                <lcards-form-section
+                    header="Gauges"
+                    description="The arc, the rings and the value in the middle"
+                    icon="mdi:gauge"
+                    ?expanded=${true}>
+                    ${this._renderRingShape()}
+                    ${this._ringShape() === 'custom' ? html`
+                        ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (0 is the top)' })}
+                        ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top' })}
+                    ` : ''}
+                    ${this._field('style.gauge.hollow', { label: 'Hollow', helper: 'The empty middle, in percent of the radius (default 65)' })}
+                    ${this._field('style.gauge.total', { label: 'Show the total', helper: 'The sum of all gauges in the centre (with two or more series)' })}
+                    ${this._field('style.gauge.percent', { label: 'Values as percent', helper: 'Write each gauge\'s value as a percent of its range' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'gauge' ? html`
+                <lcards-form-section
+                    header="Dial"
+                    description="The arc and the range of the needle gauge"
+                    icon="mdi:gauge"
+                    ?expanded=${true}>
+                    <lcards-message type="info">Colour bands (red below 20, orange up to 80) are set on the series: Data tab, the series, Display, Colour: By value (bands).</lcards-message>
+                    ${this._field('style.gauge.min', { label: 'Lowest value', helper: 'Default 0' })}
+                    ${this._field('style.gauge.max', { label: 'Highest value', helper: 'Default 100' })}
+                    ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
+                    ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'barRace' ? html`
+                <lcards-form-section
+                    header="Bar race"
+                    description="How many bars the ranking shows"
+                    icon="mdi:podium"
+                    ?expanded=${true}>
+                    ${this._field('style.bar_race.max_items', { label: 'Most bars', helper: 'Show only the highest ones (default all)' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'sunburst' ? html`
+                <lcards-form-section
+                    header="Rings"
+                    description="The rings from the middle out"
+                    icon="mdi:chart-donut-variant"
+                    ?expanded=${true}>
+                    ${this._field('style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeySettings() : ''}
+
+            ${this._workingConfig.chart_type === 'radar' ? html`
+                <lcards-form-section
+                    header="Scale"
+                    description="The values at the middle and at the rim, shared by every spoke"
+                    icon="mdi:radar"
+                    ?expanded=${true}>
+                    ${this._field('style.radar.min', { label: 'Middle', helper: 'Default 0' })}
+                    ${this._field('style.radar.max', { label: 'Rim', helper: 'Default: just above the highest value' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'boxPlot' ? html`
+                <lcards-form-section
+                    header="Boxes"
+                    description="The colour of the boxes"
+                    icon="mdi:chart-box-outline"
+                    ?expanded=${true}>
+                    ${this._renderSingleColorPicker('style.box_plot.color', 'Box colour', 'Default: LCARS blue')}
+                </lcards-form-section>
+            ` : ''}
+
+            ${CHART_3D_TYPES.has(this._workingConfig.chart_type) ? html`
+                <lcards-form-section
+                    header="3D"
+                    description=${this._workingConfig.chart_type === 'scatter3D' ? 'The scene' : (this._workingConfig.chart_type === 'surface' ? 'The scene, its rows and the sheet' : 'The scene and its rows')}
+                    icon="mdi:cube-outline"
+                    ?expanded=${true}>
+                    ${this._workingConfig.chart_type !== 'scatter3D' ? this._field('style.grid3d.rows', { label: 'Rows', helper: 'Days of the week combine every week in the window: a punch card' }) : ''}
+                    ${this._field('style.grid3d.rotate', { label: 'Turn slowly by itself', helper: 'Not with reduced motion. Drag to turn it, ctrl and the wheel or a pinch to zoom' })}
+                    ${this._workingConfig.chart_type === 'surface' ? this._field('style.surface.wireframe', { label: 'Grid lines on the surface' }) : ''}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'candlestick' ? html`
+                <lcards-form-section
+                    header="Candles"
+                    description="Rising and falling candle colours"
+                    icon="mdi:chart-gantt"
+                    ?expanded=${true}>
+                    ${this._renderSingleColorPicker('style.colors.candlestick.up', 'Rising', 'Default: the theme\'s success colour')}
+                    ${this._renderSingleColorPicker('style.colors.candlestick.down', 'Falling', 'Default: the theme\'s error colour')}
                 </lcards-form-section>
             ` : ''}
 
@@ -1523,49 +2492,56 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-form-section>
 
             <!-- Stroke Configuration -->
+            ${this._anyApplies(['style.stroke.width', 'style.stroke.curve', 'style.stroke.dash_array', 'style.colors.stroke']) ? html`
             <lcards-form-section
                 header="Stroke Configuration"
                 description="Line and border styling"
                 icon="mdi:brush"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.stroke.width', {
+                ${this._field('style.stroke.width', {
                     label: 'Stroke Width',
                     helper: 'Line thickness in pixels (affects all series)'
                 })}
 
-                ${FormField.renderField(this, 'style.stroke.curve', {
+                ${this._field('style.stroke.curve', {
                     label: 'Curve Type',
                     helper: 'Choose straight lines or smooth curves between data points'
                 })}
 
-                ${FormField.renderField(this, 'style.stroke.dash_array', {
-                    label: 'Dash Pattern',
+                ${this._field('style.stroke.dash_array', {
+                    label: 'Dash length',
                     helper: 'Dashed line pattern length (0 = solid line)'
                 })}
 
                 ${this._renderColorList('style.colors.stroke', 'Stroke Colors', 'Outline/line colors - cycles through array')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Fill Configuration -->
+            ${this._anyApplies(['style.fill.type', 'style.fill.opacity', 'style.colors.fill', 'style.bar.border_radius']) ? html`
             <lcards-form-section
                 header="Fill Configuration"
                 description="Area and background fill styling"
                 icon="mdi:format-color-fill"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.fill.type', {
+                ${this._field('style.fill.type', {
                     label: 'Fill Type'
                 })}
 
-                ${FormField.renderField(this, 'style.fill.opacity', {
-                    label: 'Fill Opacity'
+                ${this._field('style.fill.opacity', {
+                    label: 'Fill Opacity',
+                    helper: `0 see-through to 1 solid (default here: ${optionDefault('style.fill.opacity', this._workingConfig)})`
                 })}
 
                 ${this._renderColorList('style.colors.fill', 'Fill Colors', 'Area fill colors - cycles through array')}
 
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
+                ${fillType === 'image' ? this._field('style.fill.image') : ''}
+                ${this._field('style.bar.border_radius')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Background & Foreground (Single Colors) -->
             <lcards-form-section
@@ -1582,6 +2558,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-form-section>
 
             <!-- Marker Colors (Collapsed by default) -->
+            ${this._anyApplies(['style.colors.marker.fill', 'style.colors.marker.stroke']) ? html`
             <lcards-form-section
                 header="Marker Colors"
                 description="Data point marker styling (arrays)"
@@ -1591,23 +2568,27 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._renderColorList('style.colors.marker.fill', 'Marker Fill', 'Fill colors for markers')}
                 ${this._renderColorList('style.colors.marker.stroke', 'Marker Stroke', 'Stroke colors for markers')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Axis Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.axis.x', 'style.colors.axis.y', 'style.colors.axis.border', 'style.colors.axis.ticks']) ? html`
             <lcards-form-section
                 header="Axis Colors"
-                description="X and Y axis styling (single values)"
+                description=${CARTESIAN_TYPES.has(this._workingConfig.chart_type ?? 'line') ? 'The X and Y axes' : 'The axes and their labels'}
                 icon="mdi:axis-arrow"
                 ?expanded=${false}>
 
                 <div style="display: grid; gap: 12px;">
                     ${this._renderSingleColorPicker('style.colors.axis.x', 'X-Axis', 'X-axis color')}
                     ${this._renderSingleColorPicker('style.colors.axis.y', 'Y-Axis', 'Y-axis color')}
-                    ${this._renderSingleColorPicker('style.colors.axis.border', 'Axis Border', 'Border around chart')}
+                    ${this._renderSingleColorPicker('style.colors.axis.border', 'Axis Lines', 'The axis lines (shown with Show X-Axis Border or Show Y-Axis Border)')}
                     ${this._renderSingleColorPicker('style.colors.axis.ticks', 'Axis Ticks', 'Tick mark color')}
                 </div>
             </lcards-form-section>
+            ` : ''}
 
             <!-- Legend Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.legend.default', 'style.colors.legend.items']) ? html`
             <lcards-form-section
                 header="Legend Colors"
                 description="Legend text styling"
@@ -1619,8 +2600,10 @@ export class LCARdSChartStudioDialog extends LitElement {
                 </div>
                 ${this._renderColorList('style.colors.legend.items', 'Legend Items', 'Per-item legend colors (optional)')}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Data Label Colors (Collapsed) -->
+            ${this._anyApplies(['style.colors.data_labels']) ? html`
             <lcards-form-section
                 header="Data Label Colors"
                 description="On-chart data label styling (array)"
@@ -1629,6 +2612,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
                 ${this._renderColorList('style.colors.data_labels', 'Data Label Colors', 'Colors for data point labels')}
             </lcards-form-section>
+            ` : ''}
         `;
     }
 
@@ -1642,145 +2626,166 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         return html`
             <lcards-message type="info">
-                <strong>Chart elements</strong><br>
-                Configure markers (data points), grid lines, axes, and legends.
-                Most settings are optional - use defaults for clean charts.
+                What is drawn around the data: only what this chart type has is shown. The defaults suit most charts.
             </lcards-message>
 
             <!-- Markers Configuration -->
+            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width']) ? html`
             <lcards-form-section
                 header="Markers Configuration"
                 description="Data point marker styling"
                 icon="mdi:circle"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.markers.size', {
+                ${this._field('style.markers.size', {
                     label: 'Marker Size',
-                    helper: this._hasScatter()
-                        ? 'Size of data point circles. Scatter series need markers: 0 or blank uses 6'
-                        : 'Size of data point circles (0 to hide markers)',
-                    value: this._workingConfig.style?.markers?.size ?? (this._hasScatter() ? 6 : undefined)
+                    helper: this._hasScatter() || this._workingConfig.chart_type === 'scatter3D'
+                        ? 'Size of the dots (0 or blank uses 6)'
+                        : this._workingConfig.chart_type === 'radar' ? 'Size of the points (0 draws small dots)' : 'Size of the points (0 hides them)'
                 })}
 
-                ${FormField.renderField(this, 'style.markers.shape', {
+                ${this._field('style.markers.shape', {
                     label: 'Marker Shape'
                 })}
 
-                ${FormField.renderField(this, 'style.markers.stroke.width', {
+                ${this._field('style.markers.stroke.width', {
                     label: 'Marker Stroke Width',
                     helper: 'Border width around markers'
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Grid Configuration -->
+            ${this._anyApplies(['style.grid.show', 'style.grid.stroke_dash_array', 'style.grid.row_colors', 'style.grid.column_colors']) ? html`
             <lcards-form-section
                 header="Grid Configuration"
                 description="Background grid styling"
                 icon="mdi:grid"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.grid.show', {
+                ${this._field('style.grid.show', {
                     label: 'Show Grid'
                 })}
 
                 ${showGrid ? html`
+                    ${this._field('style.grid.stroke_dash_array', { label: 'Dash length', helper: '0 draws solid lines' })}
                     ${this._renderColorList('style.grid.row_colors', 'Grid Row Colors', 'Alternating row background colors')}
                     ${this._renderColorList('style.grid.column_colors', 'Grid Column Colors', 'Alternating column background colors')}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- X-Axis Configuration -->
+            ${this._anyApplies(['style.xaxis.labels.show', 'style.xaxis.labels.rotate', 'style.xaxis.border.show', 'style.xaxis.ticks.show']) ? html`
             <lcards-form-section
-                header="X-Axis Configuration"
-                description="Horizontal axis styling and labels"
+                header=${({ bar: 'Category axis (left)', radar: 'Spoke names', barRace: 'Value labels' })[this._workingConfig.chart_type] ?? 'X-Axis Configuration'}
+                description=${({ bar: 'The times or categories down the side', radar: 'The names at the end of each spoke', barRace: 'The values along the bottom' })[this._workingConfig.chart_type] ?? 'The axis along the bottom: times or categories'}
                 icon="mdi:axis-x-arrow"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.xaxis.labels.show', {
+                ${this._field('style.xaxis.labels.show', {
                     label: 'Show X-Axis Labels',
-                    helper: 'Display labels below the chart (typically timestamps or categories)'
+                    helper: 'The times or categories along the X axis (the spoke names on a radar)'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.labels.rotate', {
+                ${this._field('style.xaxis.labels.rotate', {
                     label: 'Label Rotation (degrees)',
                     helper: 'Rotate labels to prevent overlap (-90 for vertical)'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.border.show', {
+                ${this._field('style.xaxis.border.show', {
                     label: 'Show X-Axis Border'
                 })}
 
-                ${FormField.renderField(this, 'style.xaxis.ticks.show', {
+                ${this._field('style.xaxis.ticks.show', {
                     label: 'Show X-Axis Ticks'
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Y-Axis Configuration -->
+            ${this._anyApplies(['style.yaxis.labels.show', 'style.yaxis.labels.width', 'style.yaxis.border.show', 'style.yaxis.ticks.show', 'style.yaxis.decimals']) ? html`
             <lcards-form-section
-                header="Y-Axis Configuration"
-                description="Vertical axis styling and labels"
+                header=${['rangeBar', 'heatmap', ...CARTESIAN_TYPES].includes(this._workingConfig.chart_type ?? 'line') ? (this._workingConfig.chart_type === 'bar' ? 'Value axis (bottom)' : 'Y-Axis Configuration') : 'Values'}
+                description=${['rangeBar', 'heatmap', ...CARTESIAN_TYPES].includes(this._workingConfig.chart_type ?? 'line') ? 'The axis the values are measured on' : 'How the values are written'}
                 icon="mdi:axis-y-arrow"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.yaxis.labels.show', {
+                ${this._field('style.yaxis.labels.show', {
                     label: 'Show Y-Axis Labels',
-                    helper: 'Display value labels on the left side of the chart'
+                    helper: 'The values along the Y axis'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.border.show', {
+                ${this._field('style.yaxis.labels.width', { label: 'Label width', helper: 'Room for the labels in px; longer ones are cut. Charts in one Sync group get the same width (default 60), so their plots line up' })}
+
+                ${this._field('style.yaxis.border.show', {
                     label: 'Show Y-Axis Border'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.ticks.show', {
+                ${this._field('style.yaxis.ticks.show', {
                     label: 'Show Y-Axis Ticks'
                 })}
 
-                ${FormField.renderField(this, 'style.yaxis.decimals', {
+                ${this._field('style.yaxis.decimals', {
                     label: 'Value Decimal Places',
                     helper: 'Round displayed values to N decimal places (applies to axis labels, tooltips, and data labels). Leave empty for full precision.'
                 })}
             </lcards-form-section>
+            ` : ''}
+
+            ${this._anyApplies(['style.zero_line', 'style.thresholds']) ? this._renderReferenceLines() : ''}
 
             <!-- Legend Configuration -->
+            ${this._anyApplies(['style.legend.show']) ? html`
             <lcards-form-section
                 header="Legend Configuration"
                 description="Chart legend positioning and styling"
                 icon="mdi:label-multiple"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.legend.show', {
-                    label: 'Show Legend'
-                })}
+                ${this._field('style.legend.show', this._workingConfig.chart_type === 'calendar'
+                    ? { label: 'Show the colour scale', helper: 'The scale under the days, from the lowest value to the highest' }
+                    : {
+                        label: 'Show Legend',
+                        helper: `The series' names and colours (${optionDefault('style.legend.show', this._workingConfig) ? 'on' : 'off'} by default here)`
+                    })}
 
                 ${this._legendShown() ? html`
-                    ${FormField.renderField(this, 'style.legend.position', {
+                    ${this._field('style.legend.position', {
                         label: 'Legend Position'
                     })}
 
-                    ${FormField.renderField(this, 'style.legend.horizontalAlign', {
+                    ${['left', 'right'].includes(this._workingConfig.style?.legend?.position) ? '' : this._field('style.legend.align', {
                         label: 'Horizontal Alignment'
                     })}
+
+                    ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Data Labels Configuration -->
+            ${this._anyApplies(['style.data_labels.show']) ? html`
             <lcards-form-section
                 header="Data Labels"
                 description="Labels displayed on data points"
                 icon="mdi:label-variant"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.data_labels.show', {
+                ${this._field('style.data_labels.show', {
                     label: 'Show Data Labels',
-                    helper: 'Display values directly on data points (can be cluttered with many points)'
+                    helper: 'Write each value on the chart (a slice\'s percentage on pies); can be cluttered with many points'
                 })}
 
-                ${this._getNestedValue('style.data_labels.show') ? html`
-                    ${FormField.renderField(this, 'style.data_labels.offsetY', {
+                ${this._getConfigValue('style.data_labels.show') === true ? html`
+                    ${this._field('style.data_labels.offset_y', {
                         label: 'Vertical Offset'
                     })}
+
+                    ${this._field('style.data_labels.font_size', { label: 'Font size' })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Tooltip Configuration -->
             <lcards-form-section
@@ -1789,15 +2794,103 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:tooltip-text"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.display.tooltip.show', {
+                ${this._field('style.display.tooltip.show', {
                     label: 'Show Tooltip'
                 })}
 
                 ${this._getNestedValue('style.display.tooltip.show') !== false ? html`
-                    ${FormField.renderField(this, 'style.display.tooltip.theme', {
-                        label: 'Tooltip Theme'
+                    ${this._field('style.display.tooltip.theme', {
+                        label: 'Tooltip Theme',
+                        helper: 'Default: follows the Theme Mode (dark)'
                     })}
                 ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * A new threshold's value: the first series' current value, rounded (0 would
+     * stretch the axis to zero on most charts).
+     * @private
+     * @returns {number}
+     */
+    _firstValue() {
+        const entity = (this._workingConfig.sources ?? [])[0]?.entity;
+        const v = Number(this.hass?.states?.[entity]?.state);
+        return Number.isFinite(v) ? Math.round(v) : 0;
+    }
+
+    /**
+     * Reference lines: the zero line and thresholds (style.thresholds[]).
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderReferenceLines() {
+        const lines = Array.isArray(this._workingConfig.style?.thresholds) ? this._workingConfig.style.thresholds : [];
+        const setLines = (next) => this._updateConfig('style.thresholds', next.length ? next : undefined);
+        const patchLine = (index, patch) => setLines(lines.map((line, i) => {
+            if (i !== index) return line;
+            const merged = { ...line, ...patch };
+            return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== '' && v !== null));
+        }));
+
+        return html`
+            <lcards-form-section
+                header="Reference lines"
+                description="Horizontal lines at fixed values: a zero line and thresholds"
+                icon="mdi:format-horizontal-align-center"
+                ?expanded=${lines.length > 0 || !!this._workingConfig.style?.zero_line}>
+
+                ${this._field('style.zero_line', { label: 'Line at zero' })}
+                ${this._workingConfig.style?.zero_line ? this._renderSingleColorPicker('style.zero_line_color', 'Zero line colour', 'Default: grey') : ''}
+
+                <h4>Thresholds</h4>
+                ${lines.length === 0 ? html`
+                    <p class="hint">A line at a value, such as a high or low limit, with an optional label.</p>
+                ` : lines.map((line, index) => html`
+                    <div class="axis-row list-item">
+                        <ha-selector .hass=${this.hass} .label=${'Value'} .required=${false} .value=${line.value}
+                            .selector=${{ number: { mode: 'box', step: 'any' } }}
+                            @value-changed=${(e) => patchLine(index, { value: e.detail.value ?? 0 })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Label'} .required=${false} .value=${line.label ?? ''}
+                            .selector=${{ text: {} }}
+                            @value-changed=${(e) => patchLine(index, { label: e.detail.value })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Width'} .required=${false} .value=${line.width}
+                            .selector=${{ number: { mode: 'box', min: 0, max: 10, step: 1 } }}
+                            @value-changed=${(e) => patchLine(index, { width: e.detail.value })}>
+                        </ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Opacity'} .required=${false} .value=${line.opacity}
+                            .selector=${{ number: { mode: 'box', min: 0, max: 1, step: 0.1 } }}
+                            @value-changed=${(e) => patchLine(index, { opacity: e.detail.value })}>
+                        </ha-selector>
+                        <div class="axis-toggles">
+                            <ha-selector .required=${false} .hass=${this.hass} .label=${'Dashed'} .value=${line.dash ?? false}
+                                .selector=${{ boolean: {} }}
+                                @value-changed=${(e) => patchLine(index, { dash: e.detail.value || undefined })}>
+                            </ha-selector>
+                            <ha-icon-button .label=${'Remove line'}
+                                @click=${() => setLines(lines.filter((_, i) => i !== index))}>
+                                <ha-icon icon="mdi:delete"></ha-icon>
+                            </ha-icon-button>
+                        </div>
+                        <div class="axis-colour">
+                            <label class="field-label">Line colour</label>
+                            <lcards-color-picker
+                                .hass=${this.hass}
+                                .value=${line.color ?? ''}
+                                .showPreview=${false}
+                                @value-changed=${(e) => patchLine(index, { color: e.detail.value })}>
+                            </lcards-color-picker>
+                        </div>
+                    </div>
+                `)}
+                <ha-button appearance="outlined"
+                    @click=${() => setLines([...lines, { value: this._firstValue() }])}>
+                    <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+                    Add threshold
+                </ha-button>
             </lcards-form-section>
         `;
     }
@@ -1819,50 +2912,51 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Theme Mode -->
             <lcards-form-section
                 header="Theme Mode"
-                description="Light or dark theme for chart"
+                description="Text and tooltip colours for a dark or a light background"
                 icon="mdi:theme-light-dark"
                 ?expanded=${true}>
 
                 <lcards-message type="info">
-                    <strong>Theme vs colours</strong><br>
-                    Theme mode sets the overall look. Use Appearance tab for detailed color control.
+                    Light makes the default text dark and the tooltip light, for a chart on a light background. It doesn't change the background or series colours: set those in Appearance.
                 </lcards-message>
 
-                ${FormField.renderField(this, 'style.theme.mode', {
+                ${this._field('style.theme.mode', {
                     label: 'Theme Mode',
-                    helper: 'Choose light or dark base theme'
+                    helper: 'Dark (default): light text; light: dark text'
                 })}
             </lcards-form-section>
 
 
 
             <!-- Monochrome Mode -->
+            ${this._anyApplies(['style.theme.monochrome.enabled']) ? html`
             <lcards-form-section
                 header="Monochrome Mode"
                 description="Single color with shade variations"
                 icon="mdi:invert-colors"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.theme.monochrome.enabled', {
+                ${this._field('style.theme.monochrome.enabled', {
                     label: 'Enable Monochrome'
                 })}
 
                 ${monochromeEnabled ? html`
                     <lcards-color-picker
                         .hass=${this.hass}
-                        .value=${this._getNestedValue('style.theme.monochrome.color') || '#FF9900'}
+                        .value=${this._getNestedValue('style.theme.monochrome.color') || ''}
                         @value-changed=${(e) => this._setNestedValue('style.theme.monochrome.color', e.detail.value)}>
                     </lcards-color-picker>
 
-                    ${FormField.renderField(this, 'style.theme.monochrome.shade_to', {
+                    ${this._field('style.theme.monochrome.shade_to', {
                         label: 'Shade Direction'
                     })}
 
-                    ${FormField.renderField(this, 'style.theme.monochrome.shade_intensity', {
+                    ${this._field('style.theme.monochrome.shade_intensity', {
                         label: 'Shade Intensity'
                     })}
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
         `;
     }
 
@@ -1874,7 +2968,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:animation"
                 ?expanded=${true}>
 
-                ${FormField.renderField(this, 'style.animation.preset', {
+                ${this._field('style.animation.preset', {
                     label: 'Animation Preset'
                 })}
 
@@ -1885,7 +2979,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                             <li><strong>lcars_standard</strong>: balanced speed and smoothness.</li>
                             <li><strong>lcars_dramatic</strong>: slower, more cinematic.</li>
                             <li><strong>lcars_minimal</strong>: fast, subtle transitions.</li>
-                            <li><strong>lcars_realtime</strong>: no animation, for live data.</li>
+                            <li><strong>lcars_realtime</strong>: no entrance animation and quick updates, for live data.</li>
+                            <li><strong>lcars_alert</strong>: quick and attention-grabbing, for alert displays.</li>
                             <li><strong>none</strong>: no animations at all.</li>
                         </ul>
                     `,
@@ -1897,26 +2992,28 @@ export class LCARdSChartStudioDialog extends LitElement {
     _renderAdvancedTab() {
         return html`
             <!-- Formatters -->
+            ${this._anyApplies(['style.formatters.xaxis_label', 'style.formatters.yaxis_label', 'style.formatters.tooltip']) ? html`
             <lcards-form-section
                 header="Formatters"
                 description="Custom label and tooltip formatting"
                 icon="mdi:code-braces"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.formatters.xaxis_label', {
+                ${this._field('style.formatters.xaxis_label', {
                     label: 'X-Axis Label Format',
-                    helper: "Template: 'MMM DD' or '{value}°C'"
+                    helper: 'A date format such as HH:mm or MMM DD; {value} puts the raw value into text (on a numeric X axis)'
                 })}
 
-                ${FormField.renderField(this, 'style.formatters.yaxis_label', {
+                ${this._field('style.formatters.yaxis_label', {
                     label: 'Y-Axis Label Format'
                 })}
 
-                ${FormField.renderField(this, 'style.formatters.tooltip', {
+                ${this._field('style.formatters.tooltip', {
                     label: 'Tooltip Format',
                     helper: "Template: '{x|MMM DD}: {y}°C'"
                 })}
             </lcards-form-section>
+            ` : ''}
 
             <!-- Typography -->
             <lcards-form-section
@@ -1925,11 +3022,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:format-text"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.typography.font_family', {
-                    label: 'Font Family'
+                ${this._field('style.typography.font_family', {
+                    label: 'Font Family',
+                    helper: 'Default: the theme\'s LCARS font'
                 })}
 
-                ${FormField.renderField(this, 'style.typography.font_size', {
+                ${this._field('style.typography.font_size', {
                     label: 'Font Size'
                 })}
             </lcards-form-section>
@@ -1937,43 +3035,42 @@ export class LCARdSChartStudioDialog extends LitElement {
             <!-- Display Options -->
             <lcards-form-section
                 header="Display Options"
-                description="Toolbar and other UI elements"
+                description=${this._applies('style.display.toolbar') ? 'The toolbar, the zoom slider and how the chart is drawn' : 'How the chart is drawn'}
                 icon="mdi:eye"
                 ?expanded=${false}>
 
-                ${FormField.renderField(this, 'style.display.toolbar', {
+                ${this._field('style.display.toolbar', {
                     label: 'Show Toolbar',
-                    helper: 'Download, zoom, pan controls'
+                    helper: 'Zoom, back, reset zoom and save as image (only save as image on a horizontal bar chart)'
                 })}
+
+                ${this._field('style.display.zoom_slider')}
+
+                ${this._field('style.renderer')}
             </lcards-form-section>
 
-            <!-- Raw chart_options Override -->
+            <!-- Raw ECharts options -->
             <lcards-form-section
-                header="Raw ApexCharts Options"
-                description="Advanced: Direct ApexCharts configuration override"
+                header="Raw ECharts options"
+                description="Apache ECharts options merged over everything above"
                 icon="mdi:code-json"
                 ?expanded=${false}>
 
                 <lcards-message type="warning">
-                    <strong>Advanced Users Only:</strong> Direct ApexCharts options override.
-                    These settings have highest precedence and may conflict with visual settings above.
+                    These options are passed to Apache ECharts as they are and win over every setting above.
                 </lcards-message>
 
                 <ha-yaml-editor
                     .hass=${this.hass}
-                    .value=${this._getNestedValue('style.chart_options') || {}}
-                    .label=${"chart_options (YAML)"}
-                    @value-changed=${(e) => this._setNestedValue('style.chart_options', e.detail.value)}>
+                    .value=${this._getNestedValue('style.echarts_options') || {}}
+                    .label=${"echarts_options (YAML)"}
+                    @value-changed=${(e) => this._setNestedValue('style.echarts_options', e.detail.value)}>
                 </ha-yaml-editor>
 
                 <lcards-message type="info">
                     <strong>Example:</strong>
-                    <pre style="background: var(--secondary-background-color); padding: 8px; border-radius: 4px; overflow-x: auto;">
-xaxis:
-  type: datetime
-  labels:
-    format: 'HH:mm'
-yaxis:
+                    <pre style="background: var(--secondary-background-color); padding: var(--ha-space-2); border-radius: var(--ha-border-radius-sm); overflow-x: auto;">
+yAxis:
   min: 0
   max: 100
                     </pre>
@@ -2024,8 +3121,10 @@ yaxis:
                                 ${this._previewEmpty ? html`
                                     <div class="preview-state">
                                         <ha-icon icon="mdi:chart-line-variant"></ha-icon>
-                                        <div class="preview-state-title">Add a series</div>
-                                        <div>Add at least one series to see the chart preview.</div>
+                                        <div class="preview-state-title">${this._seriesShort() > 1 ? `Add ${this._seriesShort()} more series` : 'Add a series'}</div>
+                                        <div>${this._seriesShort() > 0
+                                            ? `This chart type needs ${this._minSeries()} or more${this._workingConfig.chart_type === 'scatter3D' ? ': one each for x, y and z' : ''}.`
+                                            : 'Add at least one series to see the chart preview.'}</div>
                                     </div>
                                 ` : ''}
 

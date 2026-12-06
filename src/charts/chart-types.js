@@ -1,0 +1,99 @@
+/**
+ * The chart card's chart types, what each one draws, and the small defaults the
+ * card needs before its chart code loads. Engine-neutral: the card, the studio,
+ * the schema and the option builders read these.
+ *
+ * @module charts/chart-types
+ */
+
+/** Every `chart_type` the card accepts (LCARdS vocabulary). */
+export const VALID_CHART_TYPES = Object.freeze([
+  'line',
+  'area',
+  'bar',          // horizontal bars
+  'column',       // vertical bars
+  'pie',
+  'donut',
+  'radar',
+  'heatmap',
+  'radialBar',    // gauges
+  'rangeBar',     // timelines
+  'polarArea',
+  'treemap',
+  'rangeArea',
+  'scatter',
+  'candlestick',
+  'boxPlot',
+  'calendar',     // a day grid coloured by value
+  'sankey',       // flows from box to box
+  'polarBar',     // a 24-hour clock of bars
+  'gauge',        // a needle dial
+  'barRace',      // a live ranking
+  'sunburst',     // rings by floor, area, device
+  'themeRiver',   // bands flowing over time
+  'bar3D',        // 3D bars, hour of day by day
+  'surface',      // the same grid as a 3D sheet
+  'scatter3D'     // three sources as x, y and z
+]);
+
+/** Chart types that show each series' latest value instead of a history. */
+export const LATEST_VALUE_CHART_TYPES = new Set(['pie', 'donut', 'radialBar', 'polarArea']);
+
+/** Chart types drawn against time (their x axis is the window). */
+export const TIME_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot', 'themeRiver']);
+
+/** Chart types with an x axis of their own (zoom, the toolbox, thresholds and state bands). */
+export const X_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot']);
+
+/** Chart types the cartesian builder draws (an x axis, one or more y axes). */
+export const CARTESIAN_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
+
+/** A valid chart type, or 'line'. */
+export function chartTypeOf(config) {
+  const type = config?.chart_type || 'line';
+  return VALID_CHART_TYPES.includes(type) ? type : 'line';
+}
+
+/**
+ * Behaviour defaults the chart card registers with CoreConfigManager, which
+ * merges them under the user config. No xaxis_type: a merged default would
+ * look like the user's choice, and the builders pick the axis per chart type
+ * when it is unset (category for horizontal bars, datetime for time charts).
+ */
+export const CHART_CARD_DEFAULTS = Object.freeze({
+  chart_type: 'line',
+  height: 300
+});
+
+/** A rolling window in a sync_group ends on the next whole minute, the same on every member. */
+export const SYNC_WINDOW_STEP_MS = 60_000;
+
+/**
+ * Style baseline from the theme's components.chart tokens, so minimal configs
+ * get LCARS colours and typography. User style is merged on top of this.
+ *
+ * @param {(path: string) => any} getToken - Token lookup (null/undefined when missing)
+ * @param {Record<string, any>} [userStyle] - the card's own style: with theme.mode light the
+ *   theme's (light) axis colour is left out, so the axes take light mode's dark text
+ * @returns {Record<string, any>} Partial style
+ */
+export function chartStyleDefaults(getToken, userStyle = {}) {
+  /** @type {Record<string, any>} */
+  const defaults = {};
+  const seriesColors = getToken('components.chart.colors');
+  const gridColor = getToken('components.chart.gridColor');
+  const axisColor = getToken('components.chart.axisColor');
+  const strokeWidth = getToken('components.chart.strokeWidth');
+  const fontFamily = getToken('components.chart.fontFamily');
+  const fontSize = getToken('components.chart.fontSize');
+  if (seriesColors != null) defaults.colors = { series: seriesColors };
+  if (gridColor != null) defaults.colors = { ...defaults.colors, grid: gridColor };
+  // a light chart writes its axes in light mode's dark text (2026-12-06 upgrade test: the
+  // theme's light axis colour won over it, so theme.mode light left the axes unreadable)
+  if (axisColor != null && userStyle?.theme?.mode !== 'light') defaults.colors = { ...defaults.colors, axis: { x: axisColor, y: axisColor } };
+  if (strokeWidth != null) defaults.stroke = { width: strokeWidth };
+  if (fontFamily != null) defaults.typography = { font_family: fontFamily };
+  if (fontSize != null) defaults.typography = { ...defaults.typography, font_size: fontSize };
+  return defaults;
+}
+

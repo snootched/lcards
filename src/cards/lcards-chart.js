@@ -1,7 +1,8 @@
 /**
  * LCARdS Chart Card
  *
- * Data visualization using the ApexCharts library (v7, loaded lazily on first render).
+ * Data visualization with Apache ECharts (loaded lazily on first render, in
+ * chunks per chart family: src/charts/echarts/loader.js).
  *
  * Series (`sources[]`) load through ChartSeriesFetcher:
  * - `{ entity }`: Home Assistant history for the time window, plus live updates
@@ -36,21 +37,16 @@
 import { html, css, svg } from 'lit';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
-import {
-  buildChartOptions,
-  buildApexSeries,
-  timeAxisData,
-  chartStyleDefaults,
-  CHART_CARD_DEFAULTS
-} from '../charts/chart-options-builder.js';
+import { chartTypeOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
+import { ChartHost } from '../charts/echarts/chart-host.js';
+import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem } from '../charts/chart-sources.js';
-import { isTargetSource } from '../charts/chart-config-migration.js';
-import { resolveTarget, orderTargetIds } from '../utils/ha-targets.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
+import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
+import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { createTimelineColorer } from '../utils/ha-state-color.js';
-import { joinSyncGroup, publishSyncTime, apexShowsCursor, timeAtX, xAtTime } from '../charts/chart-sync-group.js';
-import { SYNC_WINDOW_STEP_MS } from '../charts/chart-options-builder.js';
+import { joinSyncGroup, publishSyncTime, publishSyncZoom } from '../charts/chart-sync-group.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
 import { deepMerge } from '../utils/deepMerge.js';
@@ -59,46 +55,8 @@ import { getChartSchema } from './schemas/chart-schema.js';
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
 
-/** @type {Promise<any>|null} */
-let apexChartsPromise = null;
-
-/**
- * ApexCharts' updateOptions()/updateSeries() return promises, so a try/catch
- * around them misses a failure, which surfaced as "Uncaught (in promise)" with
- * no hint of the caller. Log it with where it came from instead.
- * @param {any} promise
- * @param {string} where - which update (series, window, bands, resize, options, alert)
- */
-function settleUpdate(promise, where) {
-  promise?.catch?.((/** @type {any} */ error) => lcardsLog.warn(`[LCARdSChart] Chart update failed (${where}):`, error));
-}
-
-/**
- * Drop undefined keys from an updateOptions() patch. ApexCharts merges an
- * undefined value over its own: `plotOptions: undefined` (a line chart has no
- * plotOptions of ours) wiped its plotOptions, and every later update threw
- * "reading 'radar'" (a resize, e.g. entering edit mode, set it off).
- * @param {Record<string, any>} patch
- * @returns {Record<string, any>}
- */
-export function definedOptions(patch) {
-  return Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
-}
-
-/**
- * Load ApexCharts on first use. It is built into its own chunk, so pages
- * without a chart never download it. A failed load is not cached.
- * @returns {Promise<any>} The ApexCharts constructor
- */
-function loadApexCharts() {
-  apexChartsPromise ??= import('apexcharts')
-    .then(module => module.default)
-    .catch(error => {
-      apexChartsPromise = null;
-      throw error;
-    });
-  return apexChartsPromise;
-}
+/** @type {typeof import('../charts/chart-options-builder.js')|null} the option builders, loaded on first draw */
+let chartBuilder = null;
 
 export class LCARdSChart extends LCARdSCard {
   static CARD_TYPE = 'chart';
@@ -107,7 +65,8 @@ export class LCARdSChart extends LCARdSCard {
     return {
       ...super.properties,
       _chartReady: { type: Boolean, state: true },
-      _dataArrived: { type: Boolean, state: true }
+      _dataArrived: { type: Boolean, state: true },
+      _zoomed: { type: Boolean, state: true }
     };
   }
 
@@ -189,20 +148,25 @@ export class LCARdSChart extends LCARdSCard {
           font-size: 12px;
         }
 
-        /* Content of a style.formatters.tooltip template (ApexCharts tooltip.custom) */
-        .lcards-chart-tooltip {
-          padding: var(--ha-space-1) var(--ha-space-2);
-        }
-
-        /* sync_group: another member's hover time, where ApexCharts draws no crosshair */
-        .sync-cursor {
+        /* Zoomed with the toolbar off: the way back to the whole window */
+        .reset-zoom {
           position: absolute;
-          top: 0;
-          left: 0;
-          width: 0;
-          border-left: var(--ha-border-width-sm) dashed var(--secondary-text-color);
-          pointer-events: none;
+          top: var(--ha-space-1, 4px);
+          right: var(--ha-space-1, 4px);
           z-index: 2;
+          padding: var(--ha-space-1, 4px) var(--ha-space-3, 12px);
+          border: none;
+          border-radius: var(--ha-border-radius-pill, 9999px);
+          background: var(--lcars-orange, var(--primary-color, #ff9900));
+          color: var(--lcars-text-dark, #000000);
+          font-family: inherit;
+          font-size: var(--ha-font-size-s, 12px);
+          text-transform: uppercase;
+          cursor: pointer;
+        }
+        .reset-zoom:focus-visible {
+          outline: var(--ha-border-width-md) solid var(--primary-text-color);
+          outline-offset: 2px;
         }
 
         /* rangeBar timeline tooltip: the row, the state, its times and duration */
@@ -227,7 +191,9 @@ export class LCARdSChart extends LCARdSCard {
 
   constructor() {
     super();
+    /** @type {ChartHost|null} */
     this._chart = null;
+    this._zoomed = false;
     /** @type {ResizeObserver|null} */
     this._resizeObserverChart = null;
     this._chartReady = false;
@@ -305,6 +271,10 @@ export class LCARdSChart extends LCARdSCard {
     this._series = normalizeChartSources(this.config, (item) => this._targetEntities(item));
     this._targetKey = this._chartTargetKey();
     this._bands = normalizeStateBands(this.config);
+    for (const item of [...this._series, ...this._bands]) {
+      const problem = item.kind === 'history' && unrecordedAttributeProblem(item.entity, item.attribute);
+      if (problem) lcardsLog.warn(`[LCARdSChart] ${item.entity}: ${problem}`);
+    }
     this._seriesPoints = [];
     this._bandPoints = [];
     this._seriesLoaded = new Set();
@@ -400,21 +370,23 @@ export class LCARdSChart extends LCARdSCard {
 
   /** @private */
   _redrawSeries() {
+    this._draw();
+  }
+
+  /**
+   * Draw the current data, window and style. Merge mode keeps the chart's
+   * state (a zoom stays); `replace` for a changed structure (rule patches).
+   * @private
+   * @param {{replace?: boolean}} [opts]
+   */
+  _draw({ replace = false } = {}) {
     if (!this._chart || !this._chartReady) return;
     try {
-      if (this._isZoomed()) {
-        // A zoomed chart keeps its zoom: updateSeries() would put back the last
-        // axis range it was given (the window), so the data goes in together
-        // with the zoomed range, which ApexCharts then keeps as that range. The
-        // last argument keeps the window as the range a reset returns to.
-        const { min, max } = /** @type {any} */ (this._chart).w.config.xaxis;
-        settleUpdate(this._chart.updateOptions(definedOptions({ xaxis: { min, max }, series: this._buildApexSeries() }), false, false, false, false), 'series (zoomed)');
-      } else {
-        settleUpdate(this._chart.updateOptions(definedOptions({ xaxis: this._windowAxis() }), false, false, false), 'window');
-        settleUpdate(this._chart.updateSeries(this._buildApexSeries(), false), 'series');
-      }
+      const container = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart-container'));
+      this._chartOptions = this._buildChartOptions(container?.offsetWidth || 400, container?.offsetHeight || 200);
+      this._chart.setOption(this._chartOptions, { replace });
     } catch (error) {
-      lcardsLog.error('[LCARdSChart] Error updating chart data:', error);
+      lcardsLog.error('[LCARdSChart] Error updating chart:', error);
     }
   }
 
@@ -433,12 +405,7 @@ export class LCARdSChart extends LCARdSCard {
     this._bandRedrawQueued = true;
     queueMicrotask(() => {
       this._bandRedrawQueued = false;
-      if (!this._chart || !this._chartReady) return;
-      try {
-        settleUpdate(this._chart.updateOptions(definedOptions({ annotations: this._buildChartOptions().annotations }), false, false, false), 'bands');
-      } catch (error) {
-        lcardsLog.error('[LCARdSChart] Error updating state bands:', error);
-      }
+      this._draw();
     });
   }
 
@@ -505,9 +472,7 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onRulePatchesChanged() {
-    if (this._chart && this._chartReady) {
-      this._updateChartOptions();
-    }
+    this._draw({ replace: true });
   }
 
   /**
@@ -518,11 +483,7 @@ export class LCARdSChart extends LCARdSCard {
    * @param {string} _mode - Incoming alert mode (unused; colours are re-read from CSS)
    */
   _onAlertModeChanged(_mode) {
-    if (this._chart && this._chartReady) {
-      this._updateChartOptions();
-      // Timeline bars carry their state colours in the series data
-      if (this.config.chart_type === 'rangeBar') settleUpdate(this._chart.updateSeries(this._buildApexSeries(), false), 'alert series');
-    }
+    this._draw();
   }
 
   /**
@@ -532,7 +493,7 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _targetEntities(item) {
-    return orderTargetIds(resolveTarget(this.hass, item.target), this.hass?.states, item);
+    return orderTargetIds(filterTargetIds(this.hass, resolveTarget(this.hass, item.target), item.filter, item.target), this.hass?.states, item);
   }
 
   /**
@@ -593,22 +554,6 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * Series in ApexCharts format (see buildApexSeries).
-   * @private
-   * @returns {Array<any>}
-   */
-  _buildApexSeries() {
-    // Same wall-clock values as the full build (Home Assistant's time zone).
-    const { points } = timeAxisData({ config: this.config, span: this._fetcher?.span, points: this._seriesPoints, hass: this.hass });
-    return buildApexSeries({
-      series: this._displaySeries(),
-      points,
-      chartType: this.config.chart_type || 'line',
-      timeline: this._timelineContext()
-    });
-  }
-
-  /**
    * rangeBar timeline: each source's entity, Home Assistant's state colours
    * read from this card (a view or section theme applies), configured colours
    * made concrete, and Home Assistant's translated state text.
@@ -627,18 +572,8 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * Fix the datetime x-axis to the chart's time window (on Home Assistant's
-   * wall clock, like the full build).
-   * @private
-   * @returns {Object} xaxis options (empty for non-time charts)
-   */
-  _windowAxis() {
-    return timeAxisData({ config: this.config, span: this._fetcher?.span, points: [], hass: this.hass }).axis;
-  }
-
-  /**
-   * Initialize ApexCharts instance
-   * Called from updated() when container has valid dimensions
+   * Create the chart (ECharts loads on first use). Called from updated() once
+   * the container has a size.
    * @private
    */
   async _initializeChart() {
@@ -648,32 +583,31 @@ export class LCARdSChart extends LCARdSCard {
       this._chartInitialized = false;
       return;
     }
-
+    const chartType = chartTypeOf(this.config);
     try {
-      this._chartOptions = this._buildChartOptions(container.offsetWidth || 400, container.offsetHeight || 200);
-
-      const ApexCharts = await loadApexCharts();
-      // The card may have been disconnected or reconfigured while the chunk loaded.
-      if (generation !== this._chartGeneration || !container.isConnected) {
-        return;
-      }
-      const chart = new ApexCharts(container, this._chartOptions);
+      // the option builders load with the chart code, not in the main bundle
+      chartBuilder ??= await import('../charts/chart-options-builder.js');
+      if (generation !== this._chartGeneration || !container.isConnected) return;
+      const options = this._buildChartOptions(container.offsetWidth || 400, container.offsetHeight || 200);
+      const chart = await ChartHost.create(container, {
+        chartType,
+        renderer: this.config.style?.renderer === 'svg' ? 'svg' : 'canvas',
+        hass: this.hass,
+        fontFamily: options.textStyle?.fontFamily,
+        onZoomChange: (zoomed) => { this._zoomed = zoomed; },
+        // disconnected or reconfigured while the chunk loaded: no chart
+        isCurrent: () => generation === this._chartGeneration && container.isConnected
+      });
+      if (!chart) return;
       this._chart = chart;
-      await chart.render();
-      // A config change or disconnect during the render destroyed this chart and
-      // may have started a new one: marking it ready would let updates reach the
-      // new chart mid-render (ApexCharts throws "reading 'radar'").
-      if (generation !== this._chartGeneration || this._chart !== chart) {
-        return;
-      }
+      this._chartOptions = options;
+      chart.setOption(options, { replace: true });
       this._observeChartSize(container);
-      this._joinSyncGroup(container);
-
+      this._joinSyncGroup();
       this._chartReady = true;
       this._error = null;
       lcardsLog.debug(`[LCARdSChart] Chart initialized for ${this.config?.id || this._cardGuid}`);
     } catch (error) {
-      // a chart destroyed mid-render can reject: that is not this config's error
       if (generation !== this._chartGeneration) return;
       lcardsLog.error(`[LCARdSChart] Error initializing chart:`, error);
       this._error = `Chart initialization failed: ${error.message}`;
@@ -682,40 +616,31 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * sync_group: join the group (ApexCharts' own group is set in the options),
-   * publish the time under the pointer, and draw other members' times.
+   * sync_group: share the hover time and the zoom window with the other members.
    * @private
-   * @param {HTMLElement} container
    */
-  _joinSyncGroup(container) {
+  _joinSyncGroup() {
     this._leaveSyncGroup();
-    const group = this.config?.sync_group;
-    if (!group || !this._chart) return;
+    const group = this.config?.sync_group ? String(this.config.sync_group) : '';
+    const chart = this._chart;
+    if (!group || !chart) return;
     /** @type {import('../charts/chart-sync-group.js').SyncMember} */
     const member = {
-      showTime: (time, source) => this._showSyncCursor(time, source, member),
-      window: () => this._xWindow(),
-      apexSynced: () => (this.config?.chart_type || 'line') !== 'rangeBar'
+      showTime: (time) => chart.showTime(time),
+      applyZoom: (window) => chart.applyZoom(window)
     };
     let frame = 0;
-    /** @param {PointerEvent} event */
-    const onMove = (event) => {
+    /** @type {number|null} */
+    let pending = null;
+    chart.onHoverTime((time) => {
+      pending = time;
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        const plot = this._plotRect();
-        const window = this._xWindow();
-        const time = plot && window ? timeAtX(event.clientX - plot.left, plot.width, window) : null;
-        publishSyncTime(group, member, time);
+        publishSyncTime(group, member, pending);
       });
-    };
-    const onLeave = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      publishSyncTime(group, member, null);
-    };
-    container.addEventListener('pointermove', onMove);
-    container.addEventListener('pointerleave', onLeave);
+    });
+    chart.onZoom((window) => publishSyncZoom(group, member, window));
     const leave = joinSyncGroup(group, member);
     // A rolling window ends on the next whole minute (windowAxis): move the
     // axis on the minute, as every member does, so their windows stay equal.
@@ -723,20 +648,14 @@ export class LCARdSChart extends LCARdSCard {
     let minuteTimer;
     const onMinute = () => {
       minuteTimer = setTimeout(onMinute, SYNC_WINDOW_STEP_MS - (Date.now() % SYNC_WINDOW_STEP_MS) + 20);
-      if (!this._chart || !this._chartReady || this._isZoomed()) return;
+      if (!this._chart || !this._chartReady) return;
       this._fetcher?.refreshSpan();
-      try {
-        settleUpdate(this._chart.updateOptions(definedOptions({ xaxis: this._windowAxis() }), false, false, false), 'sync_group window');
-      } catch (error) {
-        lcardsLog.warn('[LCARdSChart] sync_group: axis update failed', error);
-      }
+      this._draw();
     };
     minuteTimer = setTimeout(onMinute, SYNC_WINDOW_STEP_MS - (Date.now() % SYNC_WINDOW_STEP_MS) + 20);
     this._syncCleanup = () => {
       clearTimeout(minuteTimer);
       cancelAnimationFrame(frame);
-      container.removeEventListener('pointermove', onMove);
-      container.removeEventListener('pointerleave', onLeave);
       publishSyncTime(group, member, null);
       leave();
     };
@@ -746,90 +665,34 @@ export class LCARdSChart extends LCARdSCard {
   _leaveSyncGroup() {
     this._syncCleanup?.();
     this._syncCleanup = null;
-    this._showSyncCursor(null);
   }
 
   /**
-   * Whether the user has zoomed the chart (toolbar, drag): live updates then
-   * leave the x range alone until the zoom is reset.
+   * Whether the user has zoomed the chart (drag, pinch, toolbar).
    * @private
    * @returns {boolean}
    */
   _isZoomed() {
-    return !!(/** @type {any} */ (this._chart)?.w?.interact?.zoomed);
+    return !!this._chart?.isZoomed();
+  }
+
+  /** @private */
+  _resetZoom() {
+    this._chart?.resetZoom();
   }
 
   /**
-   * The x window the chart shows now (wall-clock values on a time axis).
-   * @private
-   * @returns {{min: number, max: number}|null}
-   */
-  _xWindow() {
-    // ApexCharts' own plotted range (what its sync compares and the plot width
-    // spans); a horizontal timeline keeps its time range in minY / maxY.
-    const g = /** @type {any} */ (this._chart)?.w?.globals;
-    const [min, max] = g ? (g.isBarHorizontal ? [g.minY, g.maxY] : [g.minX, g.maxX]) : [];
-    if (Number.isFinite(min) && Number.isFinite(max) && max > min && Math.abs(max) < 1e300) return { min, max };
-    const axis = this._windowAxis();
-    return axis.min !== undefined && axis.max !== undefined ? { min: axis.min, max: axis.max } : null;
-  }
-
-  /**
-   * The plot area (inside the axes) in viewport pixels, from ApexCharts' layout.
-   * @private
-   * @returns {{left: number, top: number, width: number, height: number}|null}
-   */
-  _plotRect() {
-    const g = /** @type {any} */ (this._chart)?.w?.globals;
-    const svg = this.renderRoot.querySelector('.apexcharts-svg');
-    if (!g || !svg) return null;
-    const box = svg.getBoundingClientRect();
-    return { left: box.left + g.translateX, top: box.top + g.translateY, width: g.gridWidth, height: g.gridHeight };
-  }
-
-  /**
-   * Draw another member's hover time as a dashed line over the plot, unless
-   * ApexCharts already shows its crosshair here (null hides it).
-   * @private
-   * @param {number|null} time
-   * @param {import('../charts/chart-sync-group.js').SyncMember} [source]
-   * @param {import('../charts/chart-sync-group.js').SyncMember} [self]
-   */
-  _showSyncCursor(time, source, self) {
-    const cursor = /** @type {HTMLElement|null} */ (this.renderRoot?.querySelector('.sync-cursor'));
-    if (!cursor) return;
-    const plot = time === null || !source || !self || apexShowsCursor(self, source) ? null : this._plotRect();
-    const window = plot ? this._xWindow() : null;
-    const x = plot && window && time !== null ? xAtTime(time, plot.width, window) : null;
-    const host = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.lcards-card-container'));
-    if (x === null || !plot || !host) {
-      cursor.hidden = true;
-      return;
-    }
-    const origin = host.getBoundingClientRect();
-    cursor.style.transform = `translate(${plot.left - origin.left + x}px, ${plot.top - origin.top}px)`;
-    cursor.style.height = `${plot.height}px`;
-    cursor.hidden = false;
-  }
-
-  /**
-   * Follow the container's size. ApexCharts gets a fixed pixel size (and some
-   * types get sizes fitted to it, see ApexChartsAdapter._fitRadar), so a card that
-   * changes size (sidebar, edit mode, rotation) redraws at the new size.
+   * Follow the container's size (sidebar, edit mode, rotation). ECharts fills
+   * its container; sizes fitted to the card (radar, half gauges) are built again.
    * @private
    * @param {HTMLElement} container
    */
   _observeChartSize(container) {
     this._resizeObserverChart?.disconnect();
-    // ApexCharts sets min-height on its own container to the chart height, so the
-    // container can't shrink and measuring it feeds back; the card container's
-    // size comes from the card (grid cell, config height) instead.
     const box = container.parentElement ?? container;
     let last = [box.offsetWidth, box.offsetHeight];
-    let timer = null;
-    // The timer can outlive this chart: a config change destroys it and starts a new
-    // one, and updateOptions() on a chart that is still rendering throws inside
-    // ApexCharts. Only the chart this observer was made for, once it is ready.
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let timer;
     const chart = this._chart;
     this._resizeObserverChart = new ResizeObserver(() => {
       clearTimeout(timer);
@@ -839,35 +702,31 @@ export class LCARdSChart extends LCARdSCard {
         // 2 px hysteresis absorbs sub-pixel jitter (see LCARdSCard._setupAutoSizing)
         if (!size[0] || !size[1] || (Math.abs(size[0] - last[0]) < 2 && Math.abs(size[1] - last[1]) < 2)) return;
         last = size;
-        const options = this._buildChartOptions(size[0], size[1]);
-        this._chartOptions = options;
-        settleUpdate(this._chart.updateOptions(definedOptions({
-          chart: { width: size[0], height: size[1] },
-          plotOptions: options.plotOptions,
-          grid: options.grid
-        }), false, false, false), 'resize');
+        this._chart.resize();
+        this._draw();
       }, 100);
     });
     this._resizeObserverChart.observe(box);
   }
 
   /**
-   * Build ApexCharts options from config
+   * Build the ECharts option from config, theme and data.
    * @private
    * @param {number} width - Container width in pixels
    * @param {number} height - Container height in pixels
-   * @returns {Object} ApexCharts options
+   * @returns {Record<string, any>}
    */
   _buildChartOptions(width = 400, height = 200) {
     const tm = this._singletons?.themeManager;
     // Theme defaults < card style (with rule patches): user config always wins
     const tokensRead = [];
-    const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }) : {};
     const userStyle = this._getMergedStyleWithRules(this.config.style || {});
+    const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }, userStyle) : {};
     const style = deepMerge(defaults, userStyle);
     this._trackChartDefaults(defaults, userStyle, tokensRead);
 
-    return buildChartOptions({
+    if (!chartBuilder) throw new Error('chart code not loaded');
+    return chartBuilder.buildChartOptions({
       config: this.config,
       style,
       series: this._displaySeries(),
@@ -879,9 +738,9 @@ export class LCARdSChart extends LCARdSCard {
       // a theme on the chart's view or section sets the CSS variables its colours read
       element: this,
       timeline: this._timelineContext(),
-      chartId: `lcards-chart-${this._cardGuid}`,
       bands: this._bands,
-      bandPoints: this._bandPoints
+      bandPoints: this._bandPoints,
+      reducedMotion: prefersReducedMotion()
     });
   }
 
@@ -912,7 +771,10 @@ export class LCARdSChart extends LCARdSCard {
    */
   setConfig(config) {
     this._destroyChart();
-    super.setConfig(config);
+    // ApexCharts-era style keys are converted in memory (legacy series are
+    // normalised where they are read, chart-sources.js); the editor writes the
+    // conversion back when the user saves.
+    super.setConfig(migrateChartStyle(config).config);
 
     if (this._firstUpdateDone && this.isConnected) {
       this._startLoading();
@@ -920,7 +782,7 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * Take the ApexCharts instance down so the next load builds it again with the
+   * Take the chart down so the next load builds it again with the
    * current series (a config change, or a target source whose entities changed).
    * @private
    */
@@ -928,48 +790,13 @@ export class LCARdSChart extends LCARdSCard {
     this._leaveSyncGroup();
     this._resizeObserverChart?.disconnect();
     this._resizeObserverChart = null;
-    if (this._chart) {
-      try {
-        this._chart.destroy();
-      } catch (e) {
-        lcardsLog.warn('[LCARdSChart] Error destroying chart:', e);
-      }
-      this._chart = null;
-    }
+    this._chart?.dispose();
+    this._chart = null;
+    this._zoomed = false;
     this._chartReady = false;
     this._chartInitialized = false;
     this._chartGeneration++;
     this._stateColorer = null;
-  }
-
-  /**
-   * Update chart options (rule patches, alert mode) without a full reinit
-   * @private
-   */
-  _updateChartOptions() {
-    // a chart still rendering takes its options from _buildChartOptions() already
-    if (!this._chart || !this._chartReady) return;
-
-    try {
-      const newOptions = this._buildChartOptions();
-      settleUpdate(this._chart.updateOptions(definedOptions({
-        colors: newOptions.colors,
-        stroke: newOptions.stroke,
-        fill: newOptions.fill,
-        grid: newOptions.grid,
-        legend: newOptions.legend,
-        markers: newOptions.markers,
-        dataLabels: newOptions.dataLabels,
-        tooltip: newOptions.tooltip,
-        // a zoomed chart keeps its zoomed range
-        xaxis: this._isZoomed() ? { ...newOptions.xaxis, min: this._chart.w.config.xaxis.min, max: this._chart.w.config.xaxis.max } : newOptions.xaxis,
-        yaxis: newOptions.yaxis,
-        // thresholds and state bands (their colours follow the alert mode)
-        annotations: newOptions.annotations
-      }), false, false, false, !this._isZoomed()), 'options');
-    } catch (error) {
-      lcardsLog.error(`[LCARdSChart] Error updating chart options:`, error);
-    }
   }
 
   /**
@@ -985,7 +812,7 @@ export class LCARdSChart extends LCARdSCard {
       return this._renderPreview();
     }
 
-    // Keep .chart-container mounted while the chart exists: ApexCharts owns its
+    // Keep .chart-container mounted while the chart exists: ECharts owns its
     // children. Loading and error states are overlays.
     const problems = this._series
       .map(s => arrayChartProblem(s, this.config.chart_type || 'line'))
@@ -993,7 +820,9 @@ export class LCARdSChart extends LCARdSCard {
     return html`
       <div class="lcards-card-container">
         <div class="chart-container"></div>
-        <div class="sync-cursor" hidden></div>
+        ${this._zoomed && !this.config.style?.display?.toolbar
+          ? html`<button class="reset-zoom" type="button" @click=${this._resetZoom}>Reset zoom</button>`
+          : ''}
         ${this._error || problems.length
           ? html`<div class="chart-overlay chart-error">${this._error ?? problems[0]}</div>`
           : !this._dataArrived
@@ -1057,14 +886,9 @@ export class LCARdSChart extends LCARdSCard {
     this._resizeObserverChart?.disconnect();
     this._resizeObserverChart = null;
 
-    if (this._chart) {
-      try {
-        this._chart.destroy();
-      } catch (error) {
-        lcardsLog.warn('[LCARdSChart] Error destroying chart:', error);
-      }
-      this._chart = null;
-    }
+    this._chart?.dispose();
+    this._chart = null;
+    this._zoomed = false;
 
     this._chartReady = false;
     this._chartInitialized = false;

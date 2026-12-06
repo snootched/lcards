@@ -1,12 +1,11 @@
 /**
  * Chart time labels in Home Assistant's time zone and clock format.
  *
- * ApexCharts 7 reads datetime values in UTC or in the browser's zone, and only
- * picks calendar ticks (whole hours, midnights, month starts) itself while
- * `xaxis.labels.formatter` is unset (Core.js skips its TimeScale otherwise). So
- * instead of a label formatter, time-axis values are moved to the zone's wall
- * clock written as UTC (`toWallClock`) and the axis is set to `datetimeUTC`:
- * ApexCharts then places and names ticks exactly as it would in that zone.
+ * ECharts reads time values in UTC (`useUTC`) or in the browser's zone, and
+ * picks calendar ticks (whole hours, midnights, month starts) in that zone. So
+ * time-axis values are moved to Home Assistant's wall clock written as UTC
+ * (`toWallClock`) and the chart is set to `useUTC`: ECharts then places and
+ * names ticks exactly as it would in that zone.
  * Formatters that see those values (tooltip, `style.formatters`) read them in
  * UTC, which is the zone's wall clock.
  *
@@ -49,31 +48,13 @@ export function toWallClock(time, timeZone) {
 /**
  * The zone chart times show in when hass is known: the profile's zone
  * (server or local), the browser's when it can't be resolved. Null without hass,
- * so ApexCharts keeps its own defaults (docs demos).
+ * so the chart keeps the browser's zone (docs demos).
  * @param {any} hass
  * @returns {string|null}
  */
 export function chartTimeZone(hass) {
   if (!hass) return null;
   return resolveTimeZone(hass) ?? browserTimeZone() ?? null;
-}
-
-/**
- * ApexCharts `xaxis.labels.datetimeFormatter` per tick unit: its own defaults
- * on a 24 hour clock, `h:mm TT` times on a 12 hour clock. ApexCharts still
- * adds the day or year when the ticks span them.
- * @param {boolean} amPm
- * @returns {Record<string, string>}
- */
-export function datetimeFormats(amPm) {
-  return {
-    year: 'yyyy',
-    month: 'MMM',
-    day: 'dd MMM',
-    hour: amPm ? 'h:mm TT' : 'HH:mm',
-    minute: amPm ? 'h:mm TT' : 'HH:mm',
-    second: amPm ? 'h:mm:ss TT' : 'HH:mm:ss'
-  };
 }
 
 /**

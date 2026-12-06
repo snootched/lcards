@@ -103,11 +103,16 @@ export default defineConfig(({ mode }) => ({
         rollupOptions: {
             output: {
                 // lcards.js is injected into every HA page, so heavy, rarely needed
-                // libraries are split into lazily loaded chunks (ApexCharts loads only
+                // libraries are split into lazily loaded chunks (ECharts loads only
                 // when a chart renders). Chunks use native ESM import() resolved
                 // relative to lcards.js, so there is no global chunk registry that
                 // could collide with other bundled cards on the same page.
-                chunkFileNames: 'chunks/[name]-[hash].js',
+                // Chunks holding Apache ECharts code are named echarts-* (the loader
+                // splits them per chart family: src/charts/echarts/loader.js).
+                chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => /[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id))
+                    && !chunk.isEntry && !/lcards-main/.test(chunk.name)
+                    ? 'chunks/echarts-[name]-[hash].js'
+                    : 'chunks/[name]-[hash].js'),
             },
         },
         // integration mode → custom_components/lcards/  (bind-mounted into HA devcontainer)
@@ -126,5 +131,8 @@ export default defineConfig(({ mode }) => ({
     define: {
         __LCARDS_VERSION__: JSON.stringify(pkg.version),
         __LCARDS_BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+        // Apache ECharts and zrender read it for their dev-only checks; library mode
+        // does not replace it (in the browser `process` does not exist).
+        'process.env.NODE_ENV': JSON.stringify('production'),
     },
 }));

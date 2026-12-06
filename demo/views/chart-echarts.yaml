@@ -1,0 +1,205 @@
+# Charts drawn with Apache ECharts (2026.12.1): the chart types the chart-types view
+# doesn't have, and what the move to ECharts added (stacking, colours by value,
+# marks, the zoom slider, the calendar, linked charts across types, the 3D charts). Same four
+# helpers as chart-types, so a slider moves every chart.
+title: Apache ECharts
+path: chart-echarts
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: SHIELDS } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_humidity
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: HUMIDITY } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        chart_type: pie
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: radialBar
+        sources:
+          - { entity: input_number.lcards_test_shields, name: Shields }
+        style: { gauge: { start_angle: -135, end_angle: 135, hollow: 55, percent: true } }
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: bar
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { func: avg, duration: 15min } }
+        graph_span: 1h
+        style: { bar: { border_radius: 4 } }
+        grid_options: { columns: 8, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: scatter
+        graph_span: 24h
+        sync_group: echarts-demo
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        style: { markers: { size: 2 } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: rangeArea
+        graph_span: 24h
+        sync_group: echarts-demo
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk low to high, unit: °C, group_by: { func: minmax, duration: 1h } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: candlestick
+        graph_span: 24h
+        sync_group: echarts-demo
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, group_by: { func: ohlc, duration: 1h } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: boxPlot
+        graph_span: 24h
+        sync_group: echarts-demo
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, group_by: { func: box, duration: 2h } }
+        style: { box_plot: { color: var(--lcars-blue) } }
+        grid_options: { columns: 12, rows: 5 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, stack: ship, group_by: { func: avg, duration: 10min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, stack: ship, group_by: { func: avg, duration: 10min } }
+        style: { legend: { show: true, position: top }, bar: { border_radius: 3 } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 24h
+        sources:
+          - entity: sensor.desk_sensor_temperature
+            name: Desk
+            unit: °C
+            float_precision: 1
+            marks: [min, max, last]
+            color: { above:21: var(--lcars-red), between:20:21: var(--lcars-orange), default: var(--lcars-blue) }
+            group_by: { func: avg, duration: 20min }
+        style: { stroke: { width: 3 }, display: { zoom_slider: true } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: calendar
+        graph_span: 60d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, statistics: { type: mean, period: day } }
+        grid_options: { columns: 24, rows: 4 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources:
+          - { entity: input_number.lcards_test_power, name: Reactor, feeds: Ship }
+          - { entity: input_number.lcards_test_value, name: Auxiliary, feeds: Ship }
+          - { entity: input_number.lcards_test_shields, name: Shields, part_of: Ship }
+          - { entity: input_number.lcards_test_humidity, name: Life support, part_of: Ship }
+        style: { sankey: { untracked_name: Reserve } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: gauge
+        sources:
+          - entity: input_number.lcards_test_shields
+            name: Shields
+            unit: "%"
+            color: { below:30: var(--lcars-red), between:30:60: var(--lcars-orange), default: var(--lcars-blue) }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: barRace
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
+        style: { bar: { border_radius: 6 } }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: sunburst
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, path: [Engineering] }
+          - { entity: input_number.lcards_test_shields, name: Shields, path: [Tactical] }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, path: [Operations] }
+          - { entity: input_number.lcards_test_value, name: Value, path: [Operations] }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: polarBar
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: bar3D
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        style: { grid3d: { rotate: true } }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: bar3D
+        graph_span: 14d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C, opacity: 0.6 }
+        style: { grid3d: { rows: weekday } }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: surface
+        graph_span: 7d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, unit: °C }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: scatter3D
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { duration: 1min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, group_by: { duration: 1min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { duration: 1min } }
+        grid_options: { columns: 12, rows: 6 }
+      - type: custom:lcards-chart
+        chart_type: themeRiver
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { duration: 5min } }
+          - { entity: input_number.lcards_test_shields, name: Shields, group_by: { duration: 5min } }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, group_by: { duration: 5min } }
+        grid_options: { columns: 24, rows: 4 }
+

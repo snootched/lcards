@@ -1,10 +1,10 @@
 /**
- * sync_group (E1.3): the shared time cursor bus and plot maths
- * (charts/chart-sync-group.js), and the ApexCharts group options.
+ * sync_group (E1.3): the bus that shares hover time and zoom between members
+ * (charts/chart-sync-group.js), and the aligned layout and window.
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinSyncGroup, publishSyncTime, apexShowsCursor, timeAtX, xAtTime, resetSyncGroups } from '../../src/charts/chart-sync-group.js';
+import { joinSyncGroup, publishSyncTime, publishSyncZoom, resetSyncGroups } from '../../src/charts/chart-sync-group.js';
 
 globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
@@ -12,9 +12,10 @@ const { buildChartOptions, windowAxis, SYNC_GROUP_LABEL_WIDTH, SYNC_WINDOW_STEP_
 
 beforeEach(() => resetSyncGroups());
 
-const member = (window = { min: 0, max: 100 }, synced = true) => {
+const member = () => {
     const seen = [];
-    return { seen, showTime: (t, source) => seen.push([t, source]), window: () => window, apexSynced: () => synced };
+    const zooms = [];
+    return { seen, zooms, showTime: (t, source) => seen.push([t, source]), applyZoom: (w, source) => zooms.push([w, source]) };
 };
 
 test('publishSyncTime: every other member of the group hears it, the source and other groups do not', () => {
@@ -31,37 +32,24 @@ test('publishSyncTime: every other member of the group hears it, the source and 
     assert.deepEqual(b.seen.at(-1), [null, a]);
 });
 
-test('apexShowsCursor: only between non-timeline charts with the same window', () => {
-    assert.equal(apexShowsCursor(member(), member()), true);
-    assert.equal(apexShowsCursor(member({ min: 0, max: 100 }), member({ min: 1, max: 100 })), false, 'ApexCharts needs the very same range');
-    assert.equal(apexShowsCursor(member({ min: 0, max: 100 }), member({ min: 0, max: 5000 })), false, 'another window');
-    assert.equal(apexShowsCursor(member(undefined, false), member()), false, 'a timeline never syncs');
+test('publishSyncZoom: the zoom window (or a reset) reaches the other members', () => {
+    const a = member(); const b = member();
+    joinSyncGroup('g', a); joinSyncGroup('g', b);
+    publishSyncZoom('g', a, { min: 1, max: 2 });
+    publishSyncZoom('g', a, null);
+    assert.deepEqual(a.zooms, []);
+    assert.deepEqual(b.zooms, [[{ min: 1, max: 2 }, a], [null, a]]);
 });
 
-test('timeAtX / xAtTime: across the plot, null outside it', () => {
-    const w = { min: 1000, max: 2000 };
-    assert.equal(timeAtX(50, 200, w), 1250);
-    assert.equal(timeAtX(-1, 200, w), null);
-    assert.equal(timeAtX(201, 200, w), null);
-    assert.equal(xAtTime(1250, 200, w), 50);
-    assert.equal(xAtTime(999, 200, w), null);
-    assert.equal(xAtTime(1500, 200, { min: 5, max: 5 }), null);
-});
-
-test('buildChartOptions sync_group: ApexCharts group and id, y labels at least 60 px; timelines keep out of the group', () => {
+test('buildChartOptions sync_group: y labels in a fixed column so the plots line up; a width of the user\'s own wins', () => {
     const base = { style: {}, series: [{ name: 'A' }], points: [[{ t: 0, v: 1 }]], span: { start: 0, end: 10 } };
-    const line = buildChartOptions({ ...base, config: { chart_type: 'line', sync_group: 'hall' }, chartId: 'lcards-chart-x' });
-    assert.equal(line.chart.group, 'hall');
-    assert.equal(line.chart.id, 'lcards-chart-x');
-    const axes = Array.isArray(line.yaxis) ? line.yaxis : [line.yaxis];
-    assert.ok(axes.every((a) => a.labels.minWidth === SYNC_GROUP_LABEL_WIDTH));
-    const timeline = buildChartOptions({ ...base, config: { chart_type: 'rangeBar', sync_group: 'hall' }, points: [[{ t: 0, v: 'on' }, { t: 10, v: 'on' }]], chartId: 'lcards-chart-y' });
-    assert.equal(timeline.chart.group, undefined);
+    const line = buildChartOptions({ ...base, config: { chart_type: 'line', sync_group: 'hall' } });
+    assert.equal(line.grid.left, SYNC_GROUP_LABEL_WIDTH + 8);
     const plain = buildChartOptions({ ...base, config: { chart_type: 'line' } });
-    assert.equal(plain.chart.group, undefined);
-    // a width of the user's own wins
-    const own = buildChartOptions({ ...base, config: { chart_type: 'line', sync_group: 'hall' }, style: { chart_options: { yaxis: { labels: { minWidth: 90 } } } } });
-    assert.equal((Array.isArray(own.yaxis) ? own.yaxis[0] : own.yaxis).labels.minWidth, 90);
+    assert.equal(plain.grid.outerBoundsMode, 'same', 'without a group the labels size the grid');
+    const own = buildChartOptions({ ...base, config: { chart_type: 'line', sync_group: 'hall' }, style: { yaxis: { labels: { width: 90 } } } });
+    assert.equal(own.grid.left, 98);
+    assert.equal(own.yAxis[0].axisLabel.width, 90);
 });
 
 test('windowAxis sync_group: a rolling window ends on the next whole minute, so members match', () => {

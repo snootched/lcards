@@ -1,86 +1,125 @@
 /**
- * Builds the complete ApexCharts options (including series) for a chart.
+ * Builds the complete ECharts option (series included) for a chart card config.
  *
- * Shared by the chart card and the documentation's live demos, so both draw
- * charts through exactly the same code. Everything theme- or HA-specific is
- * passed in (token lookup, theme-token resolution, hass).
+ * Shared by the chart card, the chart studio preview and the documentation's
+ * live demos, so all of them draw through exactly the same code. Everything
+ * theme- or Home Assistant-specific is passed in (token lookup, theme-token
+ * resolution, hass, the element colours are read from). Pure apart from the
+ * colour resolution it is handed: no ECharts import.
+ *
+ * Loaded with the ECharts chunks (the card imports it on first draw), so the
+ * main bundle carries none of the builders.
+ *
+ * Each chart family has its own builder (./echarts/families); this module picks
+ * one and adds what every chart shares: the time window, zoom, the toolbox,
+ * thresholds, state bands and `style.echarts_options`.
  *
  * @module charts/chart-options-builder
  */
 
-import { lcardsLog } from '../utils/lcards-logging.js';
-import { ApexChartsAdapter } from './ApexChartsAdapter.js';
-import { deepMerge } from '../utils/deepMerge.js';
+import { resolveColor } from '../core/themes/resolve-color.js';
+import { chartTimeZone, toWallClock, pointsToWallClock } from './chart-time-labels.js';
+import { buildBandRuns, defaultTimelineContext } from './chart-timeline.js';
 import {
-  chartTimeZone,
-  toWallClock,
-  pointsToWallClock,
-  datetimeFormats,
-  tooltipTimeFormatter,
-  useAmPm
-} from './chart-time-labels.js';
-import { buildTimelineSeries, buildBandAnnotations, defaultTimelineContext, formatRunDuration } from './chart-timeline.js';
+  chartTypeOf,
+  CARTESIAN_CHART_TYPES,
+  LATEST_VALUE_CHART_TYPES,
+  TIME_AXIS_CHART_TYPES,
+  X_AXIS_CHART_TYPES,
+  SYNC_WINDOW_STEP_MS
+} from './chart-types.js';
+import { buildCartesian } from './echarts/families/cartesian.js';
+import { buildTimeline } from './echarts/families/timeline.js';
+import { buildPie } from './echarts/families/pie.js';
+import { buildGauge } from './echarts/families/gauge.js';
+import { buildRadar } from './echarts/families/radar.js';
+import { buildHeatmap } from './echarts/families/heatmap.js';
+import { buildTreemap } from './echarts/families/treemap.js';
+import { buildCalendar } from './echarts/families/calendar.js';
+import { buildSankey } from './echarts/families/sankey.js';
+import { buildDial } from './echarts/families/dial.js';
+import { buildBarRace } from './echarts/families/bar-race.js';
+import { buildPolarBar } from './echarts/families/polar-bar.js';
+import { buildSunburst } from './echarts/families/sunburst.js';
+import { buildThemeRiver } from './echarts/families/theme-river.js';
+import { buildBar3D } from './echarts/families/bar3d.js';
+import { buildSurface } from './echarts/families/surface.js';
+import { buildScatter3D } from './echarts/families/scatter3d.js';
+import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
+import { ColorUtils } from '../core/themes/ColorUtils.js';
+
+export { LATEST_VALUE_CHART_TYPES, TIME_AXIS_CHART_TYPES, SYNC_WINDOW_STEP_MS };
+export { CHART_CARD_DEFAULTS, chartStyleDefaults } from './chart-types.js';
+export { SYNC_GROUP_LABEL_WIDTH } from './echarts/families/cartesian.js';
+
+/** What a colour that names an undefined CSS variable draws as. */
+const UNRESOLVED_COLOR = '#999999';
+
+/** Chart families and their builders (the chart types each draws). */
+const FAMILIES = [
+  { types: CARTESIAN_CHART_TYPES, build: buildCartesian },
+  { types: new Set(['rangeBar']), build: buildTimeline },
+  { types: new Set(['heatmap']), build: buildHeatmap },
+  { types: new Set(['pie', 'donut', 'polarArea']), build: buildPie },
+  { types: new Set(['radialBar']), build: buildGauge },
+  { types: new Set(['radar']), build: buildRadar },
+  { types: new Set(['treemap']), build: buildTreemap },
+  { types: new Set(['calendar']), build: buildCalendar },
+  { types: new Set(['sankey']), build: buildSankey },
+  { types: new Set(['gauge']), build: buildDial },
+  { types: new Set(['barRace']), build: buildBarRace },
+  { types: new Set(['polarBar']), build: buildPolarBar },
+  { types: new Set(['sunburst']), build: buildSunburst },
+  { types: new Set(['themeRiver']), build: buildThemeRiver },
+  { types: new Set(['bar3D']), build: buildBar3D },
+  { types: new Set(['surface']), build: buildSurface },
+  { types: new Set(['scatter3D']), build: buildScatter3D }
+];
 
 /**
- * Behaviour defaults the chart card registers with CoreConfigManager, which
- * merges them under the user config. No xaxis_type: a merged default would
- * look like the user's choice, and buildChartOptions picks the axis per chart
- * type when it is unset (category for horizontal bars, datetime for time charts).
+ * Stretch the first value axis so every threshold and the zero line are on it
+ * (an axis otherwise stops at the data, and a line beyond it is not drawn).
+ * ECharts' dataMin/dataMax join the data's range before the axis picks round
+ * ends; an axis min or max the user set still wins.
+ * @param {Record<string, any>} option
+ * @param {Array<{yAxis?: number, label?: {show?: boolean}}>} lines
  */
-export const CHART_CARD_DEFAULTS = Object.freeze({
-  chart_type: 'line',
-  height: 300
-});
-
-/** Chart types that show one (latest) value per series instead of a time series. */
-export const LATEST_VALUE_CHART_TYPES = new Set(['pie', 'donut', 'radialBar', 'polarArea']);
-
-/** Chart types drawn against a time x-axis (the window is applied as min/max). */
-export const TIME_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'heatmap', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot']);
-
-/**
- * Style baseline from the theme's components.chart tokens, so minimal configs
- * get LCARS colours and typography. User style is merged on top of this.
- *
- * @param {(path: string) => any} getToken - Token lookup (null/undefined when missing)
- * @returns {Object} Partial style
- */
-export function chartStyleDefaults(getToken) {
-  const defaults = {};
-  const seriesColors = getToken('components.chart.colors');
-  const gridColor = getToken('components.chart.gridColor');
-  const axisColor = getToken('components.chart.axisColor');
-  const strokeWidth = getToken('components.chart.strokeWidth');
-  const fontFamily = getToken('components.chart.fontFamily');
-  const fontSize = getToken('components.chart.fontSize');
-
-  if (seriesColors != null) defaults.colors = { series: seriesColors };
-  if (gridColor != null) defaults.colors = { ...defaults.colors, grid: gridColor };
-  if (axisColor != null) defaults.colors = { ...defaults.colors, axis: { x: axisColor, y: axisColor } };
-  if (strokeWidth != null) defaults.stroke = { width: strokeWidth };
-  if (fontFamily != null) defaults.typography = { font_family: fontFamily };
-  if (fontSize != null) defaults.typography = { ...defaults.typography, font_size: fontSize };
-  return defaults;
+function stretchToLines(option, lines) {
+  const axis = Array.isArray(option.yAxis) ? option.yAxis[0] : option.yAxis;
+  if (!axis || axis.type === 'category' || axis.type === 'time') return;
+  const values = /** @type {number[]} */ (lines.map((l) => l.yAxis)).filter((v) => typeof v === 'number' && Number.isFinite(v) && (axis.type !== 'log' || v > 0));
+  // null, not left out: a merge update would keep the last chart's stretch
+  axis.dataMin = values.length ? Math.min(...values) : null;
+  axis.dataMax = values.length ? Math.max(...values) : null;
+  // a label sits above its line: room at the top so the highest one isn't cut off
+  const labelled = lines.some((l) => /** @type {any} */ (l).label?.show !== false);
+  axis.boundaryGap = labelled ? [0, '8%'] : [0, 0];
 }
 
 /**
- * Fix the datetime x-axis to the chart's time window.
- * @param {Object} config - Chart config
+ * Whether this build can draw a chart type yet.
+ * @param {string} chartType
+ */
+export function isChartTypeSupported(chartType) {
+  return FAMILIES.some((f) => f.types.has(chartType));
+}
+
+
+/**
+ * The x window for a time chart: the fetch span, so the axis spans the whole
+ * graph_span even before data fills it. A sync_group's rolling window ends on
+ * the next whole minute so every member shows the same window.
+ *
+ * @param {Record<string, any>} config
  * @param {{start: number, end: number}|null|undefined} span
  * @returns {{min?: number, max?: number}}
  */
 export function windowAxis(config, span) {
   const xaxisType = config.xaxis_type || 'datetime';
-  // Horizontal bars put time on the vertical (category) axis; min/max would
-  // clamp the value axis instead and hide every bar.
-  const chartType = config.chart_type || 'line';
+  const chartType = chartTypeOf(config);
   if (!span || xaxisType !== 'datetime' || !TIME_AXIS_CHART_TYPES.has(chartType) || chartType === 'bar') {
     return {};
   }
-  // sync_group: ApexCharts syncs only charts whose window is exactly the same,
-  // and each card computes "now" at its own moment. A rolling window ends at
-  // the next whole minute instead, so members with the same graph_span match
-  // (the card moves the axis on the minute).
   if (config.sync_group && !config.span?.start && !config.span?.end) {
     const end = Math.ceil(span.end / SYNC_WINDOW_STEP_MS) * SYNC_WINDOW_STEP_MS;
     return { min: end - (span.end - span.start), max: end };
@@ -88,63 +127,16 @@ export function windowAxis(config, span) {
   return { min: span.start, max: span.end };
 }
 
-/** sync_group: rolling windows end on this step (the next whole minute). */
-export const SYNC_WINDOW_STEP_MS = 60_000;
-
 /**
- * Series in ApexCharts format.
+ * The time axis and points on Home Assistant's wall clock: values shifted by the
+ * zone offset and drawn as UTC (`useUTC`), so ticks fall on Home Assistant's
+ * midnight whatever the browser's zone.
  *
- * Time charts get `{ name, data: [{x, y}] }` per series (range charts take
- * array values). One-value charts (pie, donut, radialBar, polarArea) get the
- * latest value of each series; treemap and radar get one entry per series.
- *
- * @param {Object} args
- * @param {Array<Object>} args.series - Normalised series (with `name` resolved)
- * @param {Array<Array<{t: number, v: any}>|undefined>} args.points - Points per series
- * @param {string} args.chartType
- * @param {import('./chart-timeline.js').TimelineContext} [args.timeline] - rangeBar: entity states, colours, state text
- * @returns {Array<any>}
- */
-export function buildApexSeries({ series, points, chartType, timeline }) {
-  if (chartType === 'rangeBar') return buildTimelineSeries({ series, points, ctx: timeline ?? defaultTimelineContext() });
-
-  const names = series.map(s => s.name);
-  const latest = series.map((_, index) => {
-    const list = points[index] ?? [];
-    for (let i = list.length - 1; i >= 0; i--) {
-      if (typeof list[i].v === 'number' && Number.isFinite(list[i].v)) return list[i].v;
-    }
-    return 0;
-  });
-
-  if (LATEST_VALUE_CHART_TYPES.has(chartType)) return latest;
-  if (chartType === 'treemap') return [{ data: names.map((name, i) => ({ x: name, y: latest[i] })) }];
-  if (chartType === 'radar') return [{ name: 'Current', data: latest }];
-
-  return series.map((s, index) => {
-    const entry = { name: names[index], data: (points[index] ?? []).map(p => ({ x: p.t, y: p.v })) };
-    if (s.type) entry.type = s.type === 'column' ? 'bar' : s.type;
-    return entry;
-  });
-}
-
-/**
- * Time-axis values in Home Assistant's zone (chart-time-labels.js): on a
- * datetime axis the points and the window move to the zone's wall clock, which
- * ApexCharts reads as UTC (`datetimeUTC`), so its own ticks land on the zone's
- * hours and midnights. Without hass (docs demos) nothing moves. The card's live
- * updates use this too, so they match the full options build.
- *
- * @param {Object} args
- * @param {Object} args.config - Chart card config
- * @param {{start: number, end: number}|null} [args.span] - Time window
- * @param {Array<Array<{t: number, v: any}>|undefined>} args.points - Points per series
- * @param {Object} [args.hass]
- * @returns {{axis: {min?: number, max?: number}, points: Array<Array<{t: number, v: any}>|undefined>,
- *   wallClock: boolean, timeZone: string|null}}
+ * @param {{config: Record<string, any>, span?: {start: number, end: number}|null, points: Array<any>, hass: any}} args
+ * @returns {{axis: {min?: number, max?: number}, points: Array<any>, wallClock: boolean, timeZone: string|null}}
  */
 export function timeAxisData({ config, span = null, points, hass }) {
-  const chartType = config.chart_type || 'line';
+  const chartType = chartTypeOf(config);
   const xaxisType = config.xaxis_type ?? (chartType === 'bar' ? 'category' : (TIME_AXIS_CHART_TYPES.has(chartType) ? 'datetime' : undefined));
   const axis = windowAxis(config, span);
   const timeZone = chartTimeZone(hass);
@@ -162,216 +154,278 @@ export function timeAxisData({ config, span = null, points, hass }) {
 }
 
 /**
- * Complete ApexCharts options, including `series`.
- *
- * @param {Object} args
- * @param {Object} args.config - Chart card config
- * @param {Object} args.style - Style to use (theme defaults, rule patches etc. already merged)
- * @param {Array<Object>} args.series - Normalised series with `name`/`unit` resolved
- * @param {Array<Array<{t: number, v: any}>|undefined>} args.points - Points per series
- * @param {{start: number, end: number}|null} [args.span] - Time window
- * @param {[number, number]} [args.size] - Container size
- * @param {Object} [args.hass] - For locale-aware formatting
- * @param {(style: Object) => Object} [args.resolveStyle] - Theme token resolution
- * @param {Element|null} [args.element] - The chart card: CSS variables in colours resolve against it
- * @param {import('./chart-timeline.js').TimelineContext} [args.timeline] - rangeBar and state bands: entity states, colours, state text
- * @param {string} [args.chartId] - Unique ApexCharts id (sync_group needs one per chart)
- * @param {Array<Object>} [args.bands] - From normalizeStateBands()
- * @param {Array<Array<{t: number, v: any}>|undefined>} [args.bandPoints] - Text points per band
- * @returns {Object} ApexCharts options
+ * Zoom (drag or pinch on the x axis) and the toolbox. The toolbox always holds
+ * the zoom feature (drag-to-zoom needs it); with style.display.toolbar off it is
+ * invisible and the card shows its own reset control.
+ * @param {import('./echarts/style.js').BuildContext} ctx
  */
-export function buildChartOptions({ config, style, series, points, span = null, size = [400, 200], hass, resolveStyle, element = null, timeline, chartId, bands = [], bandPoints = [] }) {
-  const chartType = config.chart_type || 'line';
-  let enhancedStyle = { chart_type: chartType, ...style };
-
-  // The x-axis type and time window go through chart_options (highest
-  // precedence) so type defaults can't undo them; user chart_options still win.
-  // Time charts default to a datetime axis even when xaxis_type isn't set.
-  // Horizontal bars get one time label per bar on a category axis (ApexCharts'
-  // datetime axis doesn't work sideways).
-  const xaxisType = config.xaxis_type ?? (chartType === 'bar' ? 'category' : (TIME_AXIS_CHART_TYPES.has(chartType) ? 'datetime' : undefined));
-  const time = timeAxisData({ config, span, points, hass });
-  const { axis, wallClock, timeZone } = time;
-  points = time.points;
-
-  if (xaxisType || axis.min !== undefined) {
-    const timeLabels = wallClock ? {
-      xaxis: { labels: { datetimeUTC: true, datetimeFormatter: datetimeFormats(useAmPm(hass)) } },
-      tooltip: { x: { formatter: tooltipTimeFormatter(hass, span) } }
-    } : {};
-    enhancedStyle = {
-      ...enhancedStyle,
-      chart_options: deepMerge(
-        deepMerge(timeLabels, { xaxis: { ...(xaxisType && { type: xaxisType }), ...axis } }),
-        enhancedStyle.chart_options || {}
-      )
-    };
-  }
-
-  // Mixed charts: scatter series need visible markers (line charts default to 0).
-  if (series.some(s => s.type === 'scatter') && !enhancedStyle.markers?.size) {
-    enhancedStyle = { ...enhancedStyle, markers: { ...enhancedStyle.markers, size: 6 } };
-  }
-
-  if (resolveStyle) enhancedStyle = resolveStyle(enhancedStyle);
-
-  const options = ApexChartsAdapter.generateOptions(enhancedStyle, size, {
-    hass,
-    element,
-    series,
-    yaxis: config.yaxis,
-    span,
-    // Zone raw x values are read in by date formatters: wall-clock values are
-    // already the zone's time written as UTC.
-    timeZone: wallClock ? 'UTC' : (timeZone ?? undefined)
-  });
-
-  // One-value-per-series charts are labelled with the series names
-  const names = series.map(s => s.name);
-  if (LATEST_VALUE_CHART_TYPES.has(chartType)) {
-    options.labels = names;
-  } else if (chartType === 'radar') {
-    options.xaxis = { ...options.xaxis, type: 'category', categories: names };
-  }
-
-  if (chartType === 'rangeBar') applyTimelineLabels(options, { style: enhancedStyle, hass, span, wallClock });
-
-  if (config.sync_group) applySyncGroup(options, { group: String(config.sync_group), chartId, chartType });
-
-  // State bands behind the series, on the same wall clock as the points
-  if (bands.length) {
-    const bandAnnotations = buildBandAnnotations({
-      bands,
-      points: timeAxisData({ config, span, points: bandPoints, hass }).points,
-      ctx: timeline ?? defaultTimelineContext(),
-      font: { fontFamily: options.chart?.fontFamily, fontSize: options.dataLabels?.style?.fontSize }
-    });
-    options.annotations = { ...options.annotations, xaxis: [...(options.annotations?.xaxis ?? []), ...bandAnnotations] };
-  }
-
-  return { ...options, series: buildApexSeries({ series, points, chartType, timeline }) };
-}
-
-/** @param {any} text */
-const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
-
-/**
- * rangeBar: the state's text on each bar (hidden where it doesn't fit), and a
- * tooltip with the row, the state, its start and end and how long it lasted.
- * A tooltip formatter or data label settings of the user's own win.
- * @param {any} options - ApexCharts options (mutated)
- * @param {{style: any, hass: any, span: any, wallClock: boolean}} args
- */
-function applyTimelineLabels(options, { style, hass, span, wallClock }) {
-  /** @param {any} opts */
-  const pointOf = (opts) => opts?.w?.config?.series?.[opts.seriesIndex]?.data?.[opts.dataPointIndex];
-  options.dataLabels = {
-    ...options.dataLabels,
-    formatter: (/** @type {any} */ _value, /** @type {any} */ opts) => pointOf(opts)?.label ?? ''
-  };
-  options.plotOptions = {
-    ...options.plotOptions,
-    bar: { ...options.plotOptions?.bar, dataLabels: { hideOverflowingLabels: true, ...options.plotOptions?.bar?.dataLabels } }
-  };
-  if (style.formatters?.tooltip) return;
-  // Wall-clock values read as UTC; without a zone (docs demos) the browser's own
-  const time = wallClock ? tooltipTimeFormatter(hass, span) : (/** @type {number} */ v) => new Date(v).toLocaleString(hass?.locale?.language || undefined);
-  options.tooltip = {
-    ...options.tooltip,
-    custom: (/** @type {any} */ opts) => {
-      const point = pointOf(opts);
-      if (!point) return '';
-      const [start, end] = point.y;
-      const row = opts.w.config.series[opts.seriesIndex]?.name ?? point.x;
-      return `<div class="apexcharts-tooltip-text lcards-chart-tooltip lcards-timeline-tooltip">`
-        + `<div class="lcards-timeline-row">${escapeHtml(row)}</div>`
-        + `<div class="lcards-timeline-state"><span class="lcards-timeline-swatch" style="display:inline-block;flex:none;width:0.75em;height:0.75em;margin-inline-end:0.5em;border-radius:50%;background:${escapeHtml(point.fillColor)}"></span>${escapeHtml(point.label)}</div>`
-        + `<div class="lcards-timeline-time">${escapeHtml(time(start))} – ${escapeHtml(time(end))}</div>`
-        + `<div class="lcards-timeline-duration">${escapeHtml(formatRunDuration(end - start))}</div>`
-        + `</div>`;
-    }
-  };
-}
-
-/** Y-axis label width sync_group members get, so their plot areas line up. */
-export const SYNC_GROUP_LABEL_WIDTH = 60;
-
-/**
- * sync_group: ApexCharts' own group (tooltips, crosshair and zoom between
- * charts with the same window; a timeline never syncs, so it stays out) and a
- * minimum y-axis label width, so the plots of stacked cards line up. A label
- * width or chart id of the user's own (style.chart_options) wins.
- * @param {any} options - ApexCharts options (mutated)
- * @param {{group: string, chartId?: string, chartType: string}} args
- */
-function applySyncGroup(options, { group, chartId, chartType }) {
-  if (chartType !== 'rangeBar') {
-    const events = options.chart?.events ?? {};
-    let resetting = false;
-    options.chart = {
-      ...options.chart,
-      group,
-      id: options.chart?.id ?? chartId ?? `lcards-chart-${group}-${Math.random().toString(36).slice(2, 10)}`,
-      events: {
-        ...events,
-        // ApexCharts copies a zoom to the group but marks only the chart you
-        // zoomed as zoomed: the others get no reset, and its reset skips them.
-        // Zoom each sibling through its own zoomX() so all of them are zoomed.
-        zoomed: (/** @type {any} */ chart, /** @type {any} */ range) => {
-          events.zoomed?.(chart, range);
-          if (resetting) { resetting = false; return; }
-          // After ApexCharts' own group update, which re-renders the siblings
-          // unzoomed (a sibling zoomed before it would lose its reset control)
-          const xaxis = range?.xaxis ? { min: range.xaxis.min, max: range.xaxis.max } : undefined;
-          setTimeout(() => zoomSiblings(chart, xaxis), 0);
-        },
-        beforeResetZoom: (/** @type {any} */ chart, /** @type {any} */ w) => {
-          resetting = true; // the zoomed event that follows is the reset, not a zoom
-          return events.beforeResetZoom?.(chart, w);
+function zoomAndToolbox(ctx) {
+  const showToolbar = ctx.style.display?.toolbar ?? false;
+  const { axisColor, gridColor, fontFamily, fontSize } = textBasics(ctx);
+  const accent = ctx.color('var(--lcars-orange, #FF9900)');
+  // style.display.zoom_slider: the whole window under the chart, with handles to zoom and pan
+  const slider = ctx.style.display?.zoom_slider === true ? [{
+    id: 'lcards-zoom-slider',
+    type: 'slider',
+    xAxisIndex: 0,
+    filterMode: 'none',
+    height: 18,
+    bottom: 6,
+    borderColor: 'transparent',
+    backgroundColor: ColorUtils.alpha(gridColor, 0.15),
+    fillerColor: ColorUtils.alpha(accent, 0.25),
+    dataBackground: { lineStyle: { color: axisColor, opacity: 0.6 }, areaStyle: { color: axisColor, opacity: 0.15 } },
+    selectedDataBackground: { lineStyle: { color: accent }, areaStyle: { color: accent, opacity: 0.3 } },
+    handleStyle: { color: accent, borderColor: accent },
+    moveHandleStyle: { color: accent, opacity: 0.6 },
+    textStyle: { color: axisColor, fontFamily, fontSize: Math.max(9, fontSize - 2) },
+    showDetail: false
+  }] : [];
+  return {
+    dataZoom: [...slider, {
+      id: 'lcards-zoom',
+      type: 'inside',
+      xAxisIndex: 0,
+      filterMode: 'none',
+      zoomOnMouseWheel: 'ctrl',
+      moveOnMouseMove: false,
+      moveOnMouseWheel: false,
+      preventDefaultMouseMove: false
+    }].reverse(),
+    toolbox: showToolbar
+      ? {
+          show: true,
+          right: 8,
+          top: 0,
+          itemSize: 14,
+          iconStyle: { borderColor: axisColor },
+          feature: {
+            dataZoom: { yAxisIndex: false, filterMode: 'none', title: { zoom: 'Zoom', back: 'Back' } },
+            // not ECharts' `restore`: that puts back the first option, data and all
+            myResetZoom: {
+              show: true,
+              title: 'Reset zoom',
+              icon: 'path://M4,12a8,8,0,1,0,2.34-5.66M4,4V9H9',
+              onclick: (/** @type {any} */ _model, /** @type {any} */ api) => api.dispatchAction({ type: 'dataZoom', dataZoomId: 'lcards-zoom', start: 0, end: 100 })
+            },
+            saveAsImage: { title: 'Save as image', backgroundColor: 'transparent', name: 'lcards-chart' }
+          }
         }
-      }
-    };
-  }
-  /** @param {any} axis */
-  const widen = (axis) => ({ ...axis, labels: { ...axis?.labels, minWidth: axis?.labels?.minWidth ?? SYNC_GROUP_LABEL_WIDTH } });
-  options.yaxis = Array.isArray(options.yaxis) ? options.yaxis.map(widen) : widen(options.yaxis);
+      : {
+          show: true,
+          top: Number.MAX_SAFE_INTEGER,
+          left: Number.MAX_SAFE_INTEGER,
+          iconStyle: { opacity: 0 },
+          feature: { dataZoom: { yAxisIndex: false, filterMode: 'none', showTitle: false } }
+        }
+  };
 }
-
-/** True while zoomSiblings() zooms the group, so the siblings' own zoomed events don't echo. */
-let zoomingSiblings = false;
 
 /**
- * Mark every chart in the source's ApexCharts group zoomed to the same x
- * range, as a zoom by hand does, so each shows its reset control and the
- * group reset (which skips charts not marked zoomed) resets all of them.
- * ApexCharts' own group update has normally applied the range already (and
- * then an update with the same range draws nothing); a sibling that missed it
- * gets the range here, keeping its own window as the range its reset returns
- * to. Neither fires a zoomed event, so nothing echoes.
- * @param {any} chart - The ApexCharts instance that was zoomed
- * @param {{min?: number, max?: number}|undefined} xaxis
+ * @typedef {Object} BuildArgs
+ * @property {Record<string, any>} config
+ * @property {Record<string, any>} style
+ * @property {Array<Record<string, any>>} series - display series (name, unit resolved)
+ * @property {Array<Array<{t: number, v: any}>|undefined>} points
+ * @property {{start: number, end: number}|null} [span]
+ * @property {[number, number]} [size]
+ * @property {any} [hass]
+ * @property {(style: Record<string, any>) => Record<string, any>} [resolveStyle] - theme token resolution
+ * @property {Element|null} [element] - where CSS variables are read (a view or section theme)
+ * @property {any} [timeline] - TimelineContext (chart-timeline.js)
+ * @property {Array<any>} [bands] - state bands (normalizeStateBands)
+ * @property {Array<Array<{t: number, v: any}>|undefined>} [bandPoints]
+ * @property {boolean} [reducedMotion]
  */
-function zoomSiblings(chart, xaxis) {
-  if (zoomingSiblings || !Number.isFinite(xaxis?.min) || !Number.isFinite(xaxis?.max)) return;
-  zoomingSiblings = true;
-  try {
-    for (const sibling of chart?.getGroupedCharts?.() ?? []) {
-      const w = sibling?.w;
-      if (!w?.interact || w.globals?.isDestroyed) continue;
-      w.interact.zoomed = true;
-      if (w.config?.xaxis?.min !== xaxis?.min || w.config?.xaxis?.max !== xaxis?.max) {
-        sibling.updateOptions({ xaxis: { min: xaxis?.min, max: xaxis?.max } }, false, false, false, false)
-          ?.catch?.((/** @type {any} */ error) => lcardsLog.warn('[ChartOptions] sync_group zoom update failed:', error));
-      }
-      // The reset control a mount draws for a zoomed chart without a toolbar
-      // (ApexCharts' mount(): createToolbar({ resetOnly: true }))
-      const toolbar = sibling.toolbar;
-      if (!w.config?.chart?.toolbar?.show && toolbar?.resetControlDue?.() && !toolbar._drawnForZoom) {
-        toolbar.createToolbar({ resetOnly: true });
-      }
-    }
-  } finally {
-    zoomingSiblings = false;
+
+/**
+ * Build the ECharts option for a chart.
+ * @param {BuildArgs} args
+ * @returns {Record<string, any>}
+ */
+export function buildChartOptions({
+  config, style, series, points, span = null, size = [400, 200], hass, resolveStyle,
+  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false
+}) {
+  const chartType = chartTypeOf(config);
+  const family = FAMILIES.find((f) => f.types.has(chartType));
+  if (!family) throw new Error(`Chart type '${chartType}' is not available in this build`);
+
+  let resolvedStyle = resolveStyle ? resolveStyle(style ?? {}) : (style ?? {});
+  const fontFamily = resolvedStyle.typography?.font_family;
+  if (typeof fontFamily === 'string' && fontFamily.includes('var(')) {
+    resolvedStyle = { ...resolvedStyle, typography: { ...resolvedStyle.typography, font_family: expandCssVars(fontFamily, element) } };
   }
+  const time = timeAxisData({ config, span, points, hass });
+  /** @type {import('./echarts/style.js').BuildContext} */
+  const ctx = {
+    chartType,
+    config,
+    style: resolvedStyle,
+    series,
+    points: time.points,
+    span,
+    axis: time.axis,
+    wallClock: time.wallClock,
+    timeZone: time.timeZone ?? undefined,
+    hass,
+    color: (value, fallback) => {
+      const source = value ?? fallback;
+      if (source === null || source === undefined) return source;
+      if (typeof source !== 'string') return source;
+      const resolved = resolveColor(source, { concrete: true, element, fallback: null })
+        ?? (fallback !== undefined && fallback !== value ? resolveColor(fallback, { concrete: true, element, fallback: fallback }) : source);
+      // canvas can't draw a variable nobody defined: use the default instead of nothing
+      if (typeof resolved === 'string' && resolved.includes('var(')) {
+        const usable = typeof fallback === 'string' && fallback !== source ? resolveColor(fallback, { concrete: true, element, fallback: null }) : null;
+        return usable && !usable.includes('var(') ? usable : UNRESOLVED_COLOR;
+      }
+      return resolved;
+    },
+    size,
+    reducedMotion,
+    timeline,
+    bands,
+    bandPoints
+  };
+
+  const option = family.build(ctx);
+
+  if (X_AXIS_CHART_TYPES.has(chartType)) {
+    // Thresholds, the zero line and state bands ride on one series of their own.
+    const lines = chartType === 'rangeBar' || chartType === 'heatmap' ? [] : thresholdLines(ctx);
+    const runs = bands.length
+      ? buildBandRuns({
+          bands,
+          points: timeAxisData({ config, span, points: bandPoints, hass }).points,
+          ctx: timeline ?? defaultTimelineContext()
+        })
+      : [];
+    const vertical = chartType === 'bar';
+    if (lines.length || runs.length) {
+      option.series.push(marksSeries(ctx, { lines: vertical ? [] : lines, areas: vertical ? [] : bandAreas(ctx, runs) }));
+    }
+    if (!vertical) stretchToLines(option, lines);
+    if (chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') {
+      Object.assign(option, zoomAndToolbox(ctx));
+      // room under the plot for the slider
+      if (resolvedStyle.display?.zoom_slider === true && option.grid && !Array.isArray(option.grid)) {
+        option.grid.bottom = Number(option.grid.bottom ?? 8) + 30;
+      }
+    } else if (resolvedStyle.display?.toolbar) {
+      option.toolbox = { show: true, right: 8, top: 0, feature: { saveAsImage: { title: 'Save as image', backgroundColor: 'transparent' } } };
+    }
+  }
+
+  // raw ECharts options: each source's own on its series, then the chart's
+  series.forEach((s, i) => {
+    if (!isObject(s.echarts_options)) return;
+    const own = resolveRawColors(s.echarts_options, ctx.color);
+    for (const entry of option.series ?? []) {
+      if (entry.id === `s${i}` || String(entry.id).startsWith(`s${i}-`)) mergeEchartsOptions(entry, own);
+    }
+  });
+  const raw = resolvedStyle.echarts_options;
+  if (isObject(raw)) {
+    const { series: rawSeries, ...rest } = resolveRawColors(raw, ctx.color);
+    mergeEchartsOptions(option, rest);
+    // `series`: an object applies to every data series, a list to the data series in order
+    if (rawSeries !== undefined) {
+      const data = (option.series ?? []).filter((/** @type {any} */ e) => /^s\d+$/.test(String(e.id)));
+      mergeEchartsOptions(data, rawSeries);
+    }
+  }
+  return option;
 }
 
+/** @param {any} value */
+const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Merge raw ECharts options into the card's option, the way ECharts itself
+ * reads them: objects merge key by key; a list merges item by item (extra items
+ * are added); an object where the card has a list (`yAxis`, `xAxis`, ...)
+ * applies to every item, so `yAxis: { min: 0 }` sets every y axis. Mutates
+ * and returns `target`.
+ * @param {any} target
+ * @param {any} source
+ * @returns {any}
+ */
+export function mergeEchartsOptions(target, source) {
+  if (Array.isArray(target)) {
+    if (Array.isArray(source)) {
+      source.forEach((item, i) => {
+        if (isObject(item) && isObject(target[i])) mergeEchartsOptions(target[i], item);
+        else if (item !== undefined) target[i] = item;
+      });
+    } else if (isObject(source)) {
+      for (const item of target) if (isObject(item)) mergeEchartsOptions(item, source);
+    }
+    return target;
+  }
+  if (!isObject(target) || !isObject(source)) return source;
+  for (const [key, value] of Object.entries(source)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+    const current = target[key];
+    if ((isObject(value) || Array.isArray(value)) && (isObject(current) || Array.isArray(current))) {
+      target[key] = mergeEchartsOptions(current, value);
+    } else {
+      target[key] = value;
+    }
+  }
+  return target;
+}
+
+/**
+ * A CSS value with its var() references expanded (canvas text can't read CSS
+ * variables: a font family of `var(--lcars-font, 'Antonio')` would draw in the
+ * default font). Reads custom properties from `element`, else uses fallbacks.
+ * @param {string} value
+ * @param {Element|null} element
+ * @param {number} [depth]
+ * @returns {string}
+ */
+export function expandCssVars(value, element, depth = 0) {
+  if (typeof value !== 'string' || !value.includes('var(') || depth > 8) return value;
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    const start = value.indexOf('var(', i);
+    if (start < 0) { out += value.slice(i); break; }
+    out += value.slice(i, start);
+    let level = 0;
+    let end = start + 4;
+    for (; end < value.length; end++) {
+      if (value[end] === '(') level++;
+      else if (value[end] === ')') { if (level === 0) break; level--; }
+    }
+    const inner = value.slice(start + 4, end);
+    const comma = inner.indexOf(',');
+    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+    const fallback = comma < 0 ? '' : inner.slice(comma + 1).trim();
+    let own = '';
+    try {
+      own = element && typeof getComputedStyle === 'function' ? getComputedStyle(element).getPropertyValue(name).trim() : '';
+    } catch {
+      own = '';
+    }
+    out += expandCssVars(own || fallback, element, depth + 1);
+    i = end + 1;
+  }
+  return out.replace(/^\s*,\s*/, '').replace(/,\s*,/g, ',');
+}
+
+/**
+ * Colours in style.echarts_options (CSS variables, theme tokens) made concrete.
+ * @param {any} value
+ * @param {(value: any, fallback?: any) => any} color
+ * @returns {any}
+ */
+function resolveRawColors(value, color) {
+  if (Array.isArray(value)) return value.map((v) => resolveRawColors(v, color));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveRawColors(v, color)]));
+  }
+  if (typeof value === 'string' && (value.includes('var(') || value.startsWith('theme:'))) return color(value, value);
+  return value;
+}

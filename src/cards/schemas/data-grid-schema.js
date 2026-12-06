@@ -14,7 +14,7 @@ import {
     gridOptionsSchema, triggersUpdateSchema, cardIdSchema, tagsSchema,
     cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema,
     cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema,
-    cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, stateClassificationSchema, haTargetSchema
+    cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, stateClassificationSchema, haTargetSchema, haTargetFilterSchema
 } from './common-schemas.js';
 
 const lengthSchema = (description, examples) => ({
@@ -164,6 +164,7 @@ export const dataGridSchema = {
                         title: 'Rows from Home Assistant',
                         properties: {
                             target: { ...haTargetSchema, description: "Home Assistant's target: the row repeats once per entity it includes (a label on the entity, its device or its area; areas, devices, floors, entities)" },
+                            filter: haTargetFilterSchema,
                             values: { type: 'array', items: cellSchema, description: "Each copy's cells: {entity} alone is the entity's state; {entity.state}, {entity.name} and {entity.attributes.NAME} in a template read the copy's entity" },
                             sort: {
                                 type: 'string',

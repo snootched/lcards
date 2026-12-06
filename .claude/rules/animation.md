@@ -2,7 +2,6 @@
 paths:
   - "src/cards/*.js"
   - "src/msd/**"
-  - "src/charts/ApexChartsAdapter.js"
   - "src/core/animation/**"
   - "src/core/packs/animations/**"
   - "src/utils/lcards-anim-helpers.js"

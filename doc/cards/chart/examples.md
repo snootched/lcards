@@ -1,5 +1,5 @@
 ---
-description: "Complete chart card examples to copy: a weather panel with two Y axes, a fortnight of daily energy from statistics, a power monitor with average and peak, and a smoothed temperature from an LCARdS data source."
+description: "Complete chart card examples to copy: a weather panel with two Y axes, a fortnight and a month of daily energy from statistics, heating shaded behind a temperature, a power monitor with average and peak, and a smoothed temperature from an LCARdS data source."
 ---
 
 # Examples
@@ -90,10 +90,55 @@ style:
     - value: 5
       label: Target
       color: var(--lcars-green)
-  chart_options:
-    plotOptions:
-      bar:
-        borderRadius: 4
+  bar:
+    border_radius: 4
+```
+
+## Energy this month
+
+**Each day's energy so far this month, from long-term statistics.** The window starts on the 1st and runs a month, so the days still to come stay empty.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: column
+graph_span: 1mo
+span:
+  start: month
+sources:
+  - entity: sensor.energy_consumption
+    name: Energy per day
+    unit: kWh
+    float_precision: 1
+    statistics:
+      # change: what the meter counted each day (sum would be its running total)
+      type: change
+      period: day
+style:
+  colors:
+    series:
+      - var(--lcars-orange)
+  bar:
+    border_radius: 4
+```
+
+## Heating behind the temperature
+
+**A room's temperature with the times the thermostat was heating shaded behind it, labelled.** Short spells join the one before them, so the bands stay readable.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    name: Hall
+    stroke_width: 3
+state_bands:
+  # the mode (heat) as set; attribute: hvac_action with states [heating] shades when it ran
+  - entity: climate.demo_hall
+    states:
+      - heat
+    min_duration: 10min
+    label: true
 ```
 
 ## Power monitor

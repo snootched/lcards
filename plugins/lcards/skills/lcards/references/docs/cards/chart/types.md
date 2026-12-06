@@ -7,6 +7,7 @@ Every chart type with an example, the options some of them have, and how to mix 
 **Line, area, column, bar, scatter and heatmap charts plot each series over the time window.** Use them for history: how a value moved over hours, days or weeks.
 
 - Columns and heatmaps read best with [grouping](./series#grouping), one column or cell per bucket.
+- A heatmap shades each row on its own scale, from faint (that row's lowest value) to full colour (its highest), so rows in different units still show their ups and downs. Each row's lowest to highest value is written at its right end: compare a row with itself, not with the others.
 - A horizontal `bar` chart draws one bar per point, labelled with its time on the vertical axis, and puts the values along the bottom; group it so there are only a few bars.
 
 ```yaml live
@@ -67,7 +68,7 @@ sources:
 
 **Gauges (`radialBar`), `pie`, `donut`, `polarArea`, `radar` and `treemap` show the latest value of each series, not its history.** Use them for "right now": battery levels, where the power is going, rooms compared.
 
-- Each series becomes one gauge, slice, spoke or rectangle, named after the series. Pie, donut, polar area and gauge charts show their legend unless `style.legend.show` is `false`, because it names the slices.
+- Each series becomes one gauge, slice, spoke or rectangle, named after the series. Pie, donut and polar area charts show their legend unless `style.legend.show` is `false`, because it names the slices; gauges show it when there is more than one.
 - Several series read better than one: a pie of one value is a full circle.
 
 ```yaml live
@@ -131,23 +132,25 @@ sources:
 ```
 
 ::: details More about current-value charts
-- **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it. To place it yourself, set `plotOptions.radar.size` (radius in px) and `offsetY` in [`style.chart_options`](./styling#raw-apexcharts-options).
-- **Polar area:** the ring values are hidden, because they sit on the vertical spoke. `style.yaxis.labels.show: true` brings them back.
-- **Treemap:** each rectangle carries its series name.
+- **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it.
+- **Polar area:** every series gets the same angle and its value sets how far out the slice reaches.
+- **Treemap:** each rectangle carries its series name and value. It is coloured by value (below 25 blue, below 50 green, below 75 orange, then red) unless the series has its own `color`.
 - **Resizing:** these layouts follow the card when it changes size; raw options still override them.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `radialBar`, `pie`, `donut`, `polarArea`, `radar` or `treemap` for a current-value chart |
-| `style.legend.show` | boolean | on for `pie`, `donut`, `polarArea` and `radialBar` | Show the legend: see [style.legend](./labels#style-legend) |
+| `style.legend.show` | boolean | on for `pie`, `donut` and `polarArea`; on for `radialBar` with more than one series | Show the legend: see [style.legend](./labels#style-legend) |
+| `style.radar.min` | number | `0` | `radar`: the value at the middle, shared by every spoke |
+| `style.radar.max` | number | just above the highest value | `radar`: the value at the rim |
 
 ## Gauges
 
 **A `radialBar` chart draws one gauge per series, and a few `style` keys shape the arc and the numbers.** Values from 0 to 100 fill the arc, so it suits percentages such as batteries and humidity.
 
-- The legend shows each gauge's value, because several gauges only show their values on hover.
-- A half-circle gauge (start and end angles within -90 to 90, the default) fills the card's height instead of reserving room for the missing lower half.
+- One gauge shows its name and value in the middle. Several gauges are rings inside one another, and the legend shows each one's value.
+- The arc is fitted to the card: a half-circle gauge (start and end angles within -90 to 90, the default) fills the card's height instead of reserving room for the missing lower half.
 
 ```yaml live
 type: custom:lcards-chart
@@ -158,17 +161,19 @@ sources:
   - entity: sensor.tablet_battery
     name: Tablet
 style:
-  gauge_start_angle: -135
-  gauge_end_angle: 135
-  value_format: percent
+  gauge:
+    start_angle: -135
+    end_angle: 135
+    percent: true
 ```
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.gauge_start_angle` | number | `-90` | Where the arc starts, degrees (-360 to 360; `0` is the top) |
-| `style.gauge_end_angle` | number | `90` | Where the arc ends, degrees |
-| `style.gauge_total` | boolean | `false` | Show the sum of all gauges in the centre |
-| `style.value_format` | string | - | `percent` adds a % sign to the values and rounds them |
+| `style.gauge.start_angle` | number | `-90` | Where the arc starts, degrees (-360 to 360; `0` is the top) |
+| `style.gauge.end_angle` | number | `90` | Where the arc ends, degrees (`0` to `360` draws a full ring) |
+| `style.gauge.hollow` | number | `65` | The empty middle, percent of the radius (0 to 95); lower makes thicker rings |
+| `style.gauge.total` | boolean | `false` | With several gauges: show their sum in the centre |
+| `style.gauge.percent` | boolean | `false` | Show each value as a percent: adds a % sign and rounds them |
 
 ## Timelines
 
@@ -195,11 +200,11 @@ sources:
 ```
 
 ::: details More about timelines
-- **The bar's label** is the state as Home Assistant writes it (translated); labels too long for their bar are hidden. `style.show_labels: false` hides them all.
+- **The bar's label** is the state as Home Assistant writes it (translated); labels too long for their bar are hidden. `style.timeline.show_labels: false` hides them all.
 - **The tooltip** shows the row, the state, when it started and ended, and how long it lasted.
 - **The last bar** runs to now and grows as time passes.
 - **Active and inactive** follow Home Assistant's split, which differs from domain to domain: a lock is active when unlocked, a cover when not closed, a climate entity in every mode but `off`. `unavailable` covers `unknown` too.
-- **Bars with the same label** share a row (`style.group_rows`); give two series the same `name` to put them on one row.
+- **Series with the same name** share a row (`style.timeline.group_rows`): give two series the same `name` to put them on one row.
 :::
 
 | Key | Type | Default | Description |
@@ -207,8 +212,8 @@ sources:
 | `color` | colour / map | the theme's state colours | On each series: one colour for every bar, or a colour per state (`heat: var(--lcars-orange)`, `active`, `inactive`, `unavailable`, `default`) |
 | `states` | list | every state | On each series: the states to draw, exact states and the words `active`, `inactive` and `unavailable` |
 | `min_duration` | string | - | On each series: a state shorter than this joins the one before it (`30s`, `10min`) |
-| `style.group_rows` | boolean | `true` | Put bars with the same label on one row |
-| `style.show_labels` | boolean | `true` | Show the state on the bars |
+| `style.timeline.group_rows` | boolean | `true` | Series with the same name share one row |
+| `style.timeline.show_labels` | boolean | `true` | Show the state on the bars |
 
 ## Range charts
 
@@ -263,14 +268,369 @@ sources:
 | `candlestick` | `ohlc` |
 
 ::: details More about range charts
-- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `plotOptions.candlestick.colors.upward` and `downward` in [`style.chart_options`](./styling#raw-apexcharts-options) to choose.
+- **Candlestick colours:** one series draws green candles for up and red for down. Two or more series draw each series' candles in its own colour (full for up, darker for down), so they match the legend and stay apart. Set `style.colors.candlestick.up` and `down` to choose.
 - **Range areas** draw straight edges and a light fill (opacity `0.35`) unless `style.stroke.curve` or `style.fill.opacity` say otherwise.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `group_by.func` | string | `avg` | On each series: `minmax`, `box` or `ohlc` for these charts. See [Grouping](./series#grouping) |
-| `style.color` | colour | the theme's accent colour | `boxPlot`: colour of the boxes |
+| `style.box_plot.color` | colour | `var(--lcars-blue)` | `boxPlot`: colour of the boxes |
+| `style.colors.candlestick.up` | colour | the theme's success colour | `candlestick`: colour of rising candles |
+| `style.colors.candlestick.down` | colour | the theme's error colour | `candlestick`: colour of falling candles |
+
+## Calendar
+
+**A `calendar` chart lays out days like a wall calendar, weeks running across, and shades each day by its value.** Use it for daily totals or averages over weeks or months: energy used, rain, how warm each day was.
+
+- Use one series with one value per day: [long-term statistics](./series#long-term-statistics) with `period: day`, or a series [grouped](./series#grouping) by `1d`. A day with several values shows their average.
+- The window sets which days show: `graph_span: 90d` is about three months. Weeks start on the day your Home Assistant profile sets.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: calendar
+graph_span: 90d
+sources:
+  - entity: sensor.house_energy
+    name: Energy
+    statistics:
+      type: change
+      period: day
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `calendar` for a calendar of days |
+| `color` | colour | the first series colour | On the series: the colour the busiest days are shaded in |
+
+## Sankey
+
+**A `sankey` chart shows where power or energy goes: grid and solar into the house, the house out to its rooms and devices.** Each series is a box as big as its value, and you say where it sits: `part_of` puts it inside another box, `feeds` makes it a supply flowing into one.
+
+- A `part_of` name that no series has makes a box of its own (a room, a circuit), as big as what is inside it. Series left at the top stand side by side under a total box.
+- A supply with `feeds: Total` (the total box's name) feeds everything at the top, so solar and grid can supply all your rooms without a House box.
+- A box with its own series (a house meter) shows what its parts don't account for as an untracked box.
+- With [long-term statistics](./series#long-term-statistics), a box is the total over the window (energy for the day, say); otherwise its latest value.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+sources:
+  # supplies, on the left
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: House
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: House
+  # the house's parts: the kitchen is a box without a series of its own
+  - entity: sensor.fridge_power
+    name: Fridge
+    part_of: Kitchen
+  - entity: sensor.kettle_power
+    name: Kettle
+    part_of: Kitchen
+  - entity: sensor.office_power
+    name: Office
+    part_of: House
+style:
+  sankey:
+    boxes:
+      - name: Kitchen
+        part_of: House
+```
+
+**From your areas, without listing every meter:** one source covers the rooms, its [`filter`](./series#entities-from-home-assistant) keeps the power meters (a room's lights and thermometers stay out), and `style.sankey.levels` puts each under its room. Grid and solar feed the total, so every room.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+sources:
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: Total
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: Total
+  # every power meter in the kitchen and the office
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: power
+style:
+  sankey:
+    levels:
+      - area
+```
+
+::: details More about sankey charts
+- **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
+- **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way. Renaming the total in the chart studio carries its supplies along.
+- **Left out:** a box that would end up inside itself, and a series with nothing flowing.
+- **In the chart studio:** the Flows section is a board to drag boxes on: into a box makes a part, onto Fed by a supply, onto Top level's Fed by a supply for everything. The meters an area series brings in show one by one; dragging one moves them all.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `part_of` | string | - | On a series: the box it is part of (a flow from that box to this one) |
+| `feeds` | string | - | On a series: the box it supplies (a flow from this one into that box) |
+| `style.sankey.boxes` | list | - | Boxes without a series: each a `name` with its own `part_of` or `feeds` |
+| `style.sankey.levels` | list | - | `area`, `floor`: put series that are part of nothing under their place in Home Assistant |
+| `style.sankey.total_name` | string | `Total` | The box that holds the boxes at the top; `feeds` with this name feeds everything |
+| `style.sankey.untracked` | boolean | `true` | Show what a box's parts don't account for |
+| `style.sankey.untracked_name` | string | `Untracked` | The name of the untracked boxes |
+| `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
+
+## Needle gauge
+
+**A `gauge` chart is a dial with ticks and a needle, the value large in the middle: the classic gauge for a level, a speed or a load.** One needle per series.
+
+- A series colour by value (`above:N`, `between:N:M`, `default`, see [Colours by value](./series#colours-by-value)) bands the dial, and the needle takes the colour of the band it points at.
+- For rings instead of a needle, see [Gauges](#gauges) (`radialBar`).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: gauge
+sources:
+  - entity: sensor.living_room_humidity
+    name: Humidity
+    unit: "%"
+    color:
+      above:70: var(--lcars-red)
+      between:40:70: var(--lcars-orange)
+      default: var(--lcars-blue)
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.gauge.min` | number | `0` | The lowest value on the dial |
+| `style.gauge.max` | number | `100` | The highest value on the dial |
+| `style.gauge.start_angle` | number | `-135` | Where the dial starts, degrees clockwise from the top |
+| `style.gauge.end_angle` | number | `135` | Where the dial ends |
+
+## Bar race
+
+**A `barRace` chart ranks its series: one bar each, highest first, sliding into a new order as the values change.** Good for "who is using the most right now", especially with a [source that targets a label](./series#entities-from-home-assistant).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: barRace
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+  - entity: sensor.office_power
+    name: Office
+  - entity: sensor.garage_power
+    name: Garage
+  - entity: sensor.laundry_power
+    name: Laundry
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.bar_race.max_items` | number | every series | Show only the highest few |
+| `style.bar.border_radius` | number | `0` | Rounded bar ends, px |
+
+## 24-hour clock
+
+**A `polarBar` chart is a 24-hour clock: a bar for each hour of the day around a dial, midnight at the top, as long as that hour's value over the window.** It shows the daily rhythm: when power is used, when the house is warm.
+
+- Use a window of several days (`graph_span: 7d`) so each hour is an average of many days. A series' `group_by.func` of `sum`, `max`, `min` or `last` changes how the hours are combined.
+- Hours are in your Home Assistant time zone; several series stack.
+- The scale fits the values, so small differences show (a temperature sits far from 0); the rings are labelled with their values.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: polarBar
+graph_span: 7d
+sources:
+  - entity: sensor.house_power
+    name: Power
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `polarBar` for a 24-hour clock |
+| `group_by.func` | string | `avg` | On a series: how an hour's values combine (`avg`, `sum`, `max`, `min`, `last`) |
+
+## Sunburst
+
+**A `sunburst` chart puts your series in rings by where they are in Home Assistant: floors in the middle, areas around them, each slice as big as its value.** Use it for where the power is going, room by room.
+
+- The rings come from each entity's floor, area and device in Home Assistant; `style.sunburst.levels` picks which. An entity without an area goes under Other.
+- A series' own `path` (a list of ring names) wins: use it for data sources or anything without an area.
+- Each ring in the middle has its own colour, and the rings around it are lighter shades of it; a series' own `color` colours its slice.
+- Click a ring to zoom into it; click the middle to go back.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sunburst
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    path: [Ground floor]
+  - entity: sensor.laundry_power
+    name: Laundry
+    path: [Ground floor]
+  - entity: sensor.office_power
+    name: Office
+    path: [Upstairs]
+  - entity: sensor.garage_power
+    name: Garage
+    path: [Outside]
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.sunburst.levels` | list | `[area]` | The rings from the middle out: any of `floor`, `area`, `device` |
+| `path` | list | - | On a series: its rings, from the middle out (instead of Home Assistant's) |
+
+## Theme river
+
+**A `themeRiver` chart lets every series flow along the time axis as a band, the bands stacked around a middle line.** It shows how a whole is made up over the day: which rooms used the power, and when.
+
+- [Group](./series#grouping) the series over the same buckets so their bands line up.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: themeRiver
+graph_span: 12h
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    group_by:
+      duration: 30min
+  - entity: sensor.office_power
+    name: Office
+    group_by:
+      duration: 30min
+  - entity: sensor.garage_power
+    name: Garage
+    group_by:
+      duration: 30min
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `themeRiver` for a theme river |
+| `style.fill.opacity` | number | `0.85` | How solid the bands are |
+
+## 3D skyline
+
+**A `bar3D` chart is a 3D block of bars: the hours of the day across, the days back into the scene, each bar as tall as that hour's value.** Days of warm afternoons or busy evenings rise up as ridges. Drag it to turn it.
+
+- Use a window of several days (`graph_span: 7d` or more). One series is shaded from blue (low) through its colour to red (high).
+- `style.grid3d.rows: weekday` gives a row for each day of the week instead, every week of the window combined into it: a punch card of the weekly rhythm.
+- Several series stack on top of each other, each in its own colour, so the top of each bar is their total.
+- It draws with WebGL, so it needs a device that has it (any current browser or tablet).
+
+```yaml live
+type: custom:lcards-chart
+chart_type: bar3D
+graph_span: 7d
+sources:
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+    unit: °C
+style:
+  grid3d:
+    rotate: true
+```
+
+This one is a punch card of two weeks of power use, the bars see-through:
+
+```yaml live
+type: custom:lcards-chart
+chart_type: bar3D
+graph_span: 14d
+sources:
+  - entity: sensor.demo_power
+    name: Power
+    unit: W
+    opacity: 0.6
+style:
+  grid3d:
+    rows: weekday
+```
+
+::: details More about the 3D charts
+- **Stacking:** a stack lines its series up hour by hour; an hour a series has no value for counts as 0.
+- **Days of the week** start on the first day of the week set in your Home Assistant profile.
+- **Reduced motion:** `style.grid3d.rotate` does nothing when your device asks for reduced motion.
+- **The camera, light and look** are Apache ECharts options: set them under [`style.echarts_options`](./styling#raw-echarts-options) (`grid3D.viewControl`, `grid3D.light`), or on a series under its `echarts_options` (`shading: realistic`).
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `bar3D` for a 3D skyline |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself (not when your device asks for reduced motion) |
+| `style.grid3d.rows` | string | `day` | `day`: a row for each day of the window; `weekday`: a row for each day of the week |
+| `style.fill.opacity` | number | `1` | How see-through the bars are, 0 to 1 |
+| `opacity` | number | `style.fill.opacity` | On a series: how see-through its bars are |
+| `group_by.func` | string | `avg` | On a series: how an hour's values combine |
+
+## 3D surface
+
+**A `surface` chart draws the 3D skyline's grid as one smooth sheet: hours across, days back, the height that hour's value.** The daily rhythm shows as hills and valleys, shaded from blue (low) to red (high).
+
+- Use one series over several days (`graph_span: 7d` or more); `style.grid3d.rows: weekday` folds the window into a week, as on the [3D skyline](#_3d-skyline).
+- An hour with no value leaves a hole in the sheet, such as the hours still to come today.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: surface
+graph_span: 7d
+sources:
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+    unit: °C
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `surface` for a 3D surface |
+| `style.surface.wireframe` | boolean | `true` | Draw the grid lines on the sheet |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
+| `style.grid3d.rows` | string | `day` | `day` or `weekday`, as on the 3D skyline |
+| `style.fill.opacity` | number | `1` | How see-through the sheet is, 0 to 1 |
+
+## 3D scatter
+
+**A `scatter3D` chart puts three series against each other, the first on the x axis, the second on y and the third on z, with a dot for every moment over the window.** Values that move together show as a shape: here, a day of outside temperature against humidity against power.
+
+- At each moment it takes every series' latest value, so [group](./series#grouping) the series over the same buckets for one dot per bucket.
+- A fourth series colours the dots by its value, from blue (low) to red (high). Without one, the dots fade from the oldest to the newest.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: scatter3D
+graph_span: 24h
+sources:
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+    unit: °C
+    group_by:
+      duration: 30min
+  - entity: sensor.demo_humidity
+    name: Humidity
+    unit: "%"
+    group_by:
+      duration: 30min
+  - entity: sensor.demo_power
+    name: Power
+    unit: W
+    group_by:
+      duration: 30min
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_type` | string | `line` | `scatter3D` for a 3D scatter |
+| `style.markers.size` | number | `6` | The size of the dots |
+| `style.markers.shape` | string | `circle` | The shape of the dots |
+| `style.grid3d.rotate` | boolean | `false` | Turn slowly by itself |
 
 ## Mixing chart types
 
@@ -307,4 +667,4 @@ yaxis:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `type` | string | `chart_type` | On a series: `line`, `area`, `column` or `scatter` |
+| `type` | string | `chart_type` | On a series: `line`, `area`, `column` (or `bar`, the same) or `scatter` |

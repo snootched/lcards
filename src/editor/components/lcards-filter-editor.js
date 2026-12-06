@@ -1159,7 +1159,7 @@ export class LCARdSFilterEditor extends LitElement {
             'sepia': 'mdi:image-filter-vintage',
             'invert': 'mdi:invert-colors',
             'opacity': 'mdi:opacity',
-            'drop-shadow': 'mdi:shadow',
+            'drop-shadow': 'mdi:box-shadow',
             // SVG Filter Primitives
             'feGaussianBlur': 'mdi:blur-radial',
             'feColorMatrix': 'mdi:matrix',

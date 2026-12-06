@@ -30,11 +30,16 @@ for (const [name, params] of CASES) {
     test(`visual: ${name}`, async ({ page }) => {
         // Charts also need a fixed clock for their time axis. Only for charts: a
         // frozen clock elsewhere also freezes JS fade-ins at opacity 0.
-        if (name.startsWith('chart-')) await page.clock.setFixedTime(FIXED_NOW);
+        // A fixed clock also stops chart animations, so charts draw without them
+        // (reduced motion), as a user who asks for that sees them.
+        if (name.startsWith('chart-')) {
+            await page.clock.setFixedTime(FIXED_NOW);
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+        }
         // now= pins sample entity values (they follow the time of day); seed= pins
         // generated values (decorative grids), reseeded just before the card mounts.
         await mountCase(page, name, { freeze: '1', now: String(FIXED_NOW.getTime()), seed: '1', ...params });
-        if (name.startsWith('chart-')) await expect(page.locator('lcards-chart .apexcharts-canvas')).toBeVisible();
+        if (name.startsWith('chart-')) await expect(page.locator('lcards-chart .chart-container canvas').first()).toBeVisible();
         await expectNoErrors(page);
         await expect(page.locator('#mount')).toHaveScreenshot(`${name}.png`);
     });

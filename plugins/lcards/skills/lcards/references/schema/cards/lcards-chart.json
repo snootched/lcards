@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.0: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "title": "LCARdS Chart Card Configuration",
  "description": "Complete configuration schema for lcards-chart custom card (v1.18.0+ nested structure)",
  "type": "object",
@@ -255,17 +255,53 @@
           "$ref": "#/$defs/lcards_chart_sources_item_color_2"
          }
         ],
-        "description": "Series colour (overrides style.colors.series). On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme's state colours, as Home Assistant's history does."
+        "description": "Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest. On a rangeBar timeline it colours the bars: one colour, or a colour per state (an exact state such as heat, then active, inactive, unavailable, then default). States it leaves out take the theme's state colours, as Home Assistant's history does."
        },
        "opacity": {
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
         "description": "Id of the yaxis[] entry this series uses"
+       },
+       "stack": {
+        "type": "string",
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
+       },
+       "marks": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "min",
+          "max",
+          "average",
+          "last"
+         ]
+        },
+        "description": "Mark this series' lowest and highest points, its average (a dashed line) and its latest value"
+       },
+       "echarts_options": {
+        "type": "object",
+        "description": "Apache ECharts series options for this series alone, merged over what the card sets"
+       },
+       "part_of": {
+        "type": "string",
+        "description": "sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own"
+       },
+       "feeds": {
+        "type": "string",
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
+       },
+       "path": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "sunburst: the rings this series sits in, from the middle out (instead of its floor and area in Home Assistant)"
        },
        "group_by": {
         "$ref": "#/$defs/lcards_chart_sources_item_group_by"
@@ -368,6 +404,69 @@
         },
         "additionalProperties": false
        },
+       "filter": {
+        "type": "object",
+        "description": "Keep only the target's entities that match every key given (one value or a list each): so an area brings in only its power sensors. Entities the target names directly always stay.",
+        "properties": {
+         "domain": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Entity domains such as sensor or light: one or a list"
+         },
+         "device_class": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Device classes such as power, energy or temperature: one or a list"
+         },
+         "unit_of_measurement": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Units of measurement such as W or kWh: one or a list"
+         },
+         "integration": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          ],
+          "description": "Integrations that provide the entity, such as hue or zha: one or a list"
+         }
+        },
+        "additionalProperties": false
+       },
        "attribute": {
         "type": "string",
         "description": "Plot this attribute instead of the state"
@@ -448,11 +547,47 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
         "description": "Id of the yaxis[] entry this series uses"
+       },
+       "stack": {
+        "type": "string",
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
+       },
+       "marks": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "min",
+          "max",
+          "average",
+          "last"
+         ]
+        },
+        "description": "Mark this series' lowest and highest points, its average (a dashed line) and its latest value"
+       },
+       "echarts_options": {
+        "type": "object",
+        "description": "Apache ECharts series options for this series alone, merged over what the card sets"
+       },
+       "part_of": {
+        "type": "string",
+        "description": "sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own"
+       },
+       "feeds": {
+        "type": "string",
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
+       },
+       "path": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "sunburst: the rings this series sits in, from the middle out (instead of its floor and area in Home Assistant)"
        },
        "group_by": {
         "$ref": "#/$defs/lcards_chart_sources_item_group_by"
@@ -534,22 +669,61 @@
         "description": "Dash length for this series (0 = solid)"
        },
        "color": {
-        "type": "string",
-        "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
-        "description": "Series colour (overrides style.colors.series)",
-        "examples": [
-         "#FF9900"
-        ]
+        "oneOf": [
+         {
+          "$ref": "#/$defs/lcards_chart_sources_item_color"
+         },
+         {
+          "$ref": "#/$defs/lcards_chart_sources_item_color_2"
+         }
+        ],
+        "description": "Series colour (overrides style.colors.series). On a line or area, a colour by value: above:N, below:N, between:N:M (and at_least:N, at_most:N), with default for the rest"
        },
        "opacity": {
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Fill opacity for area/bar series"
+        "description": "Fill opacity for area and bar series; how see-through the 3D charts are"
        },
        "yaxis_id": {
         "type": "string",
         "description": "Id of the yaxis[] entry this series uses"
+       },
+       "stack": {
+        "type": "string",
+        "description": "Stack name: series with the same stack are drawn on top of each other (line, area, column, bar, scatter). Stack grouped series so their points line up"
+       },
+       "marks": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "min",
+          "max",
+          "average",
+          "last"
+         ]
+        },
+        "description": "Mark this series' lowest and highest points, its average (a dashed line) and its latest value"
+       },
+       "echarts_options": {
+        "type": "object",
+        "description": "Apache ECharts series options for this series alone, merged over what the card sets"
+       },
+       "part_of": {
+        "type": "string",
+        "description": "sankey: the box this series is part of (a room, a circuit, another series by its name): a flow from that box to this one. A name no series has makes a box of its own"
+       },
+       "feeds": {
+        "type": "string",
+        "description": "sankey: the box this series supplies (grid or solar feeding the house): a flow from this one into that box, drawn on the left. The total box's name (Total) feeds everything at the top"
+       },
+       "path": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "sunburst: the rings this series sits in, from the middle out (instead of its floor and area in Home Assistant)"
        },
        "group_by": {
         "$ref": "#/$defs/lcards_chart_sources_item_group_by"
@@ -594,7 +768,7 @@
       "default": [
        "active"
       ],
-      "description": "The states to shade: exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity's states. Default: active, so an off thermostat leaves no band.",
+      "description": "The states to shade: exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity's states, or for a number a range: above:N, below:N, at_least:N, at_most:N, between:N:M (a light's brightness above 50). Default: active, so an off thermostat leaves no band.",
       "examples": [
        [
         "heat",
@@ -733,6 +907,11 @@
       "minimum": 0,
       "maximum": 6,
       "description": "Decimal places for axis labels"
+     },
+     "logarithmic": {
+      "type": "boolean",
+      "default": false,
+      "description": "A logarithmic scale (powers of ten), for values spanning several orders of magnitude; values must be above 0"
      }
     },
     "required": [
@@ -1422,10 +1601,20 @@
     "rangeBar",
     "rangeArea",
     "candlestick",
-    "boxPlot"
+    "boxPlot",
+    "calendar",
+    "sankey",
+    "polarBar",
+    "gauge",
+    "barRace",
+    "sunburst",
+    "themeRiver",
+    "bar3D",
+    "surface",
+    "scatter3D"
    ],
    "default": "line",
-   "description": "ApexCharts chart type"
+   "description": "Chart type"
   },
   "height": {
    "oneOf": [
@@ -1633,6 +1822,29 @@
       },
       "data_labels": {
        "$ref": "#/$defs/lcards_chart_style_colors_series"
+      },
+      "candlestick": {
+       "type": "object",
+       "description": "candlestick: candle colours (default the theme success and error colours with one series, each series' own colour with several)",
+       "properties": {
+        "up": {
+         "type": "string",
+         "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+         "description": "Colour of rising candles",
+         "examples": [
+          "#FF9900"
+         ]
+        },
+        "down": {
+         "type": "string",
+         "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+         "description": "Colour of falling candles",
+         "examples": [
+          "#FF9900"
+         ]
+        }
+       },
+       "additionalProperties": false
       }
      }
     },
@@ -1645,7 +1857,7 @@
        "minimum": 0,
        "maximum": 10,
        "default": 2,
-       "description": "Stroke width in pixels"
+       "description": "Line width in pixels. Default 2; 1 on range area, 0 (no outline) on timelines"
       },
       "curve": {
        "type": "string",
@@ -1656,7 +1868,7 @@
         "monotoneCubic"
        ],
        "default": "smooth",
-       "description": "Line curve type"
+       "description": "Line curve type. Default smooth; straight on range area"
       },
       "dash_array": {
        "type": "number",
@@ -1669,7 +1881,7 @@
     },
     "fill": {
      "type": "object",
-     "description": "Fill configuration for area and bar charts",
+     "description": "How areas, bars, slices and radar shapes are filled",
      "properties": {
       "type": {
        "type": "string",
@@ -1680,14 +1892,18 @@
         "image"
        ],
        "default": "solid",
-       "description": "Fill type"
+       "description": "Fill type: solid, gradient, pattern (diagonal stripes; not on radar or range area charts) or image"
       },
       "opacity": {
        "type": "number",
        "minimum": 0,
        "maximum": 1,
        "default": 0.7,
-       "description": "Fill opacity (0-1)"
+       "description": "How see-through fills are, 0 to 1. Default 0.7; 0.35 on range area and radar, 0.8 polar area, 0.85 theme river, 0.9 24-hour clock, 0.45 sankey links, 1 on timelines, bar races and 3D charts"
+      },
+      "image": {
+       "type": "string",
+       "description": "With type image: the picture that fills areas and bars (a URL), repeated"
       },
       "gradient": {
        "type": "object",
@@ -1711,19 +1927,19 @@
          ],
          "description": "Gradient direction"
         },
-        "shadeIntensity": {
+        "shade_intensity": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
          "description": "Intensity of shading"
         },
-        "opacityFrom": {
+        "opacity_from": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
          "description": "Starting opacity"
         },
-        "opacityTo": {
+        "opacity_to": {
          "type": "number",
          "minimum": 0,
          "maximum": 1,
@@ -1742,7 +1958,7 @@
        "minimum": 0,
        "maximum": 20,
        "default": 0,
-       "description": "Marker size in pixels (0 hides the markers). Default: 0, or 6 for scatter charts"
+       "description": "Marker size in pixels (0 hides the markers on line and area charts; a radar draws small dots). Default: 0, or 6 for scatter and 3D scatter charts"
       },
       "shape": {
        "type": "string",
@@ -1790,7 +2006,7 @@
        "minimum": 0,
        "maximum": 20,
        "default": 4,
-       "description": "Grid line dash pattern"
+       "description": "Grid line dash length (0 draws solid lines). Default 4; 0 on a radar"
       },
       "row_colors": {
        "$ref": "#/$defs/lcards_chart_style_colors_series"
@@ -1806,7 +2022,7 @@
      "properties": {
       "show": {
        "type": "boolean",
-       "description": "Show/hide legend. Default: on for pie, donut, polarArea and radialBar (it names the slices and gauges), off for other chart types"
+       "description": "Show/hide legend. Default: on for pie, donut, polarArea and themeRiver, and when there is more than one series on line, area, bar, column, scatter, the range, candle and box charts, radialBar, gauge, polarBar and a stacked bar3D; off otherwise"
       },
       "position": {
        "type": "string",
@@ -1819,7 +2035,7 @@
        "default": "bottom",
        "description": "Legend position"
       },
-      "horizontalAlign": {
+      "align": {
        "type": "string",
        "enum": [
         "left",
@@ -1827,13 +2043,13 @@
         "right"
        ],
        "default": "center",
-       "description": "Legend horizontal alignment"
+       "description": "Where a legend at the top or bottom sits: left, center or right"
       },
       "font_size": {
        "type": "number",
        "minimum": 8,
        "maximum": 24,
-       "description": "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2; 12 for scatter and polarArea"
+       "description": "Legend font size in pixels. Default: the base font size (style.typography.font_size) plus 2"
       }
      }
     },
@@ -1844,21 +2060,21 @@
       "show": {
        "type": "boolean",
        "default": false,
-       "description": "Show/hide data labels"
+       "description": "Write each value on the chart (a slice's percentage on pies). Default: off; on for treemap, sankey and sunburst"
       },
-      "offsetY": {
+      "offset_y": {
        "type": "number",
        "minimum": -50,
        "maximum": 50,
        "default": 0,
-       "description": "Vertical offset for data labels"
+       "description": "Move the labels down in px (up with a negative value)"
       },
       "font_size": {
        "type": "number",
        "minimum": 8,
        "maximum": 24,
        "default": 12,
-       "description": "Data label font size"
+       "description": "Data label font size in px. Default: the base font size (2 smaller on heatmaps and timelines)"
       }
      }
     },
@@ -1873,7 +2089,7 @@
         "show": {
          "type": "boolean",
          "default": true,
-         "description": "Show/hide x-axis labels"
+         "description": "Show the X axis labels (the spoke names on a radar). Default: on (off on a bar race)"
         },
         "rotate": {
          "type": "number",
@@ -1920,6 +2136,12 @@
          "type": "boolean",
          "default": true,
          "description": "Show/hide y-axis labels"
+        },
+        "width": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 300,
+         "description": "Room for the y-axis labels in px; longer labels are cut. In a sync_group every chart gets this width (default 60) so their plots line up"
         }
        }
       },
@@ -1979,6 +2201,11 @@
        "default": false,
        "description": "Show/hide toolbar"
       },
+      "zoom_slider": {
+       "type": "boolean",
+       "default": false,
+       "description": "A slider under a time chart showing the whole window, to zoom and pan by dragging its handles"
+      },
       "tooltip": {
        "type": "object",
        "description": "Tooltip configuration",
@@ -1995,7 +2222,7 @@
           "dark"
          ],
          "default": "dark",
-         "description": "Tooltip theme"
+         "description": "Tooltip look. Default: follows style.theme.mode (dark unless light)"
         }
        }
       }
@@ -2148,51 +2375,243 @@
       ]
      ]
     },
-    "color": {
-     "type": "string",
-     "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
-     "description": "boxPlot: colour of the boxes (upper and lower quartile). Default: the theme accent colour",
-     "examples": [
-      "#FF9900"
-     ]
+    "gauge": {
+     "type": "object",
+     "description": "radialBar and gauge: the arc, the range and what the middle shows",
+     "properties": {
+      "start_angle": {
+       "type": "number",
+       "minimum": -360,
+       "maximum": 360,
+       "description": "Arc start angle, degrees clockwise from the top (default -90; -135 on a gauge)"
+      },
+      "end_angle": {
+       "type": "number",
+       "minimum": -360,
+       "maximum": 360,
+       "description": "Arc end angle, degrees clockwise from the top (default 90; 135 on a gauge)"
+      },
+      "hollow": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 95,
+       "description": "radialBar: the empty middle of the gauges, in percent of the radius (default 65)"
+      },
+      "total": {
+       "type": "boolean",
+       "default": false,
+       "description": "radialBar: show the sum of all gauges in the centre (with two or more series)"
+      },
+      "percent": {
+       "type": "boolean",
+       "default": false,
+       "description": "radialBar: show each value as a percent of its range"
+      },
+      "min": {
+       "type": "number",
+       "description": "gauge: the lowest value on the dial (default 0)"
+      },
+      "max": {
+       "type": "number",
+       "description": "gauge: the highest value on the dial (default 100)"
+      }
+     },
+     "additionalProperties": false
     },
-    "value_format": {
+    "timeline": {
+     "type": "object",
+     "description": "rangeBar: how the timeline is laid out",
+     "properties": {
+      "group_rows": {
+       "type": "boolean",
+       "default": true,
+       "description": "Series with the same name share one row"
+      },
+      "show_labels": {
+       "type": "boolean",
+       "default": true,
+       "description": "Write each bar's state on it"
+      }
+     },
+     "additionalProperties": false
+    },
+    "box_plot": {
+     "type": "object",
+     "description": "boxPlot: the boxes",
+     "properties": {
+      "color": {
+       "type": "string",
+       "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+       "description": "Colour of the boxes (upper and lower quartile). Default: var(--lcars-blue)",
+       "examples": [
+        "#FF9900"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    "radar": {
+     "type": "object",
+     "description": "radar: the scale every spoke shares",
+     "properties": {
+      "min": {
+       "type": "number",
+       "description": "The value at the middle (default 0)"
+      },
+      "max": {
+       "type": "number",
+       "description": "The value at the rim (default: just above the highest value, rounded)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "sankey": {
+     "type": "object",
+     "description": "sankey: the boxes around the series",
+     "properties": {
+      "boxes": {
+       "type": "array",
+       "description": "Boxes without a series of their own, to place them (a room part of a floor). A box is as big as what flows through it",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "description": "The box's name, as series use it in part_of"
+         },
+         "part_of": {
+          "type": "string",
+          "description": "The box this one is part of"
+         },
+         "feeds": {
+          "type": "string",
+          "description": "The box this one supplies"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "levels": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "floor",
+         "area"
+        ]
+       },
+       "description": "Put series that are part of nothing under their area and floor in Home Assistant"
+      },
+      "untracked": {
+       "type": "boolean",
+       "default": true,
+       "description": "Show what a box's parts don't account for as an untracked box (a box with its own series, or supplies feeding it)"
+      },
+      "untracked_name": {
+       "type": "string",
+       "default": "Untracked",
+       "description": "The name of the untracked boxes"
+      },
+      "total_name": {
+       "type": "string",
+       "default": "Total",
+       "description": "The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "sunburst": {
+     "type": "object",
+     "description": "sunburst: how the rings are made",
+     "properties": {
+      "levels": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "floor",
+         "area",
+         "device"
+        ]
+       },
+       "description": "The rings from the middle out, from each entity's place in Home Assistant (default [area])"
+      }
+     },
+     "additionalProperties": false
+    },
+    "bar_race": {
+     "type": "object",
+     "description": "barRace: the ranking",
+     "properties": {
+      "max_items": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Show at most this many bars, the highest (default all)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "grid3d": {
+     "type": "object",
+     "description": "bar3D, surface and scatter3D: the 3D charts",
+     "properties": {
+      "rotate": {
+       "type": "boolean",
+       "default": false,
+       "description": "Turn slowly by itself (not with reduced motion)"
+      },
+      "rows": {
+       "type": "string",
+       "enum": [
+        "day",
+        "weekday"
+       ],
+       "default": "day",
+       "description": "bar3D and surface: a row for each day of the window, or for each day of the week with every week combined (a punch card)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "surface": {
+     "type": "object",
+     "description": "surface: the 3D sheet",
+     "properties": {
+      "wireframe": {
+       "type": "boolean",
+       "default": true,
+       "description": "Draw the grid lines on the sheet"
+      }
+     },
+     "additionalProperties": false
+    },
+    "bar": {
+     "type": "object",
+     "description": "Bars and columns",
+     "properties": {
+      "border_radius": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 50,
+       "description": "Corner radius of bars and columns in px (default 0)"
+      }
+     },
+     "additionalProperties": false
+    },
+    "renderer": {
      "type": "string",
      "enum": [
-      "percent"
+      "canvas",
+      "svg"
      ],
-     "description": "radialBar: show values as percentages"
+     "default": "canvas",
+     "description": "How the chart is drawn: canvas (default, fast with long histories) or svg (vector drawing, sharp when the page is zoomed)"
     },
-    "gauge_start_angle": {
-     "type": "number",
-     "minimum": -360,
-     "maximum": 360,
-     "description": "radialBar: arc start angle in degrees (default -90)"
-    },
-    "gauge_total": {
-     "type": "boolean",
-     "default": false,
-     "description": "radialBar: show the sum of all gauges in the centre"
-    },
-    "gauge_end_angle": {
-     "type": "number",
-     "minimum": -360,
-     "maximum": 360,
-     "description": "radialBar: arc end angle in degrees (default 90)"
-    },
-    "group_rows": {
-     "type": "boolean",
-     "default": true,
-     "description": "rangeBar: put bars with the same label on one row"
-    },
-    "show_labels": {
-     "type": "boolean",
-     "default": true,
-     "description": "rangeBar: show labels on the bars"
-    },
-    "chart_options": {
+    "echarts_options": {
      "type": "object",
-     "description": "Raw ApexCharts options (highest precedence - overrides all other settings)"
+     "description": "Apache ECharts options merged over everything the card sets (highest precedence); see the ECharts option reference"
     }
    }
   },
@@ -2404,7 +2823,7 @@
    "items": {
     "type": "string"
    },
-   "description": "rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing) and the words active, inactive and unavailable (unknown too), as Home Assistant splits an entity's states. Default: every state.",
+   "description": "rangeBar: the states to draw, leaving gaps for the rest. Exact states (heat, playing), the words active, inactive and unavailable (unknown too) as Home Assistant splits an entity's states, or for a number a range: above:N, below:N, between:N:M. Default: every state.",
    "examples": [
     [
      "heat",

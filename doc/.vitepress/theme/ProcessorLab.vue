@@ -78,6 +78,7 @@ const chartEl = ref(null)
 
 let mods = null
 let chart = null
+let resizeObserver = null
 let observer = null
 let timer = null
 
@@ -95,13 +96,16 @@ async function render() {
   run.value = result
   chartYaml.value = mods.labChartYaml(config, result)
   const options = mods.chartOptions(result.series)
-  if (chart) {
-    // Series and axes can change shape between edits: rebuild rather than update.
-    chart.destroy()
-    chart = null
+  if (!chart || chart.disposed) {
+    chart = await mods.ChartHost.create(chartEl.value)
+    resizeObserver?.disconnect()
+    resizeObserver = new ResizeObserver(() => chart?.resize())
+    resizeObserver.observe(chartEl.value)
   }
-  chart = new mods.ApexCharts(chartEl.value, options)
-  await chart.render()
+  // Series and axes can change shape between edits: replace, not merge.
+  chart.setOption(options, { replace: true })
+  // for tests/docs-site: how many series the chart draws (the canvas has no DOM per series)
+  chartEl.value.dataset.series = String(options.series.length)
 }
 
 async function copyChart() {
@@ -122,8 +126,8 @@ watch(yamlText, () => {
 })
 
 async function start() {
-  const [apex, yamlMod, core, validation, common, chartMod] = await Promise.all([
-    import('apexcharts'),
+  const [host, yamlMod, core, validation, common, chartMod] = await Promise.all([
+    import('../../../src/charts/echarts/chart-host.js'),
     import('js-yaml'),
     import('./processor-lab-core.js'),
     import('../../../src/core/validation-service/index.js'),
@@ -131,7 +135,7 @@ async function start() {
     import('../../../src/core/data-sources/processor-preview-chart.js'),
   ])
   mods = {
-    ApexCharts: apex.default,
+    ChartHost: host.ChartHost,
     yaml: yamlMod.default ?? yamlMod,
     runLab: core.runLab,
     labChartYaml: core.labChartYaml,
@@ -158,7 +162,8 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(timer)
   observer?.disconnect()
-  chart?.destroy()
+  resizeObserver?.disconnect()
+  chart?.dispose()
   chart = null
 })
 </script>
@@ -240,6 +245,9 @@ onUnmounted(() => {
   width: 100%;
   margin: 4px 0 0;
   font-size: 13px;
+}
+.processor-lab-chart {
+  height: 260px;
 }
 .processor-lab-chart-yaml {
   margin: 10px 0 0;

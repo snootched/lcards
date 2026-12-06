@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.0: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "title": "LCARdS Select Menu Card Configuration",
  "description": "Renders an input_select entity as a grid of LCARS-styled option buttons. Each button calls input_select.select_option when tapped. The selected option is styled as \"active\", all others as \"inactive\".",
  "type": "object",

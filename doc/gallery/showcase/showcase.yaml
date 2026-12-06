@@ -338,8 +338,8 @@ views:
           fill:
             type: gradient
             gradient:
-              opacityFrom: 0.35
-              opacityTo: 0.02
+              opacity_from: 0.35
+              opacity_to: 0.02
           legend:
             show: true
         visibility:

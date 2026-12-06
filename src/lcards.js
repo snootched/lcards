@@ -2,7 +2,7 @@
  * LCARdS loader stub (the Vite entry, served as /lcards/lcards.js).
  *
  * HA loads this file as /lcards/lcards.js?v=<version>&log=<level>. Lazily loaded
- * chunks (card editors, the config panel, ApexCharts) import shared code from the
+ * chunks (card editors, the config panel, ECharts) import shared code from the
  * main chunk by its plain URL. If that shared code lived in this entry, those
  * imports would request lcards.js without the query string: a second module URL,
  * so the browser would run a second copy of the whole bundle (a second core).

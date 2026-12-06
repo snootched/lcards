@@ -1,6 +1,7 @@
 /**
  * Chart config migration: rewrites legacy lcards-chart configs into the
- * canonical `sources[]` series format. Pure and idempotent (canonical input is
+ * canonical `sources[]` series format, and ApexCharts-era style keys into the
+ * ECharts card's keys (migrateChartStyle). Pure and idempotent (canonical input is
  * returned unchanged with `changed: false`). No imports, so node:test suites
  * can load it directly.
  *
@@ -100,15 +101,204 @@ function isCanonical(config) {
 }
 
 /**
- * Migrate a chart config to the canonical sources[] format.
+ * Migrate a chart config: legacy series to the canonical sources[] format,
+ * then ApexCharts-era style keys (migrateChartStyle).
  *
  * @param {Object} config - Card config (not mutated)
  * @returns {{ config: Object, changed: boolean, notes: string[] }}
  */
 export function migrateChartConfig(config) {
-  if (!config || typeof config !== 'object' || isCanonical(config)) {
+  if (!config || typeof config !== 'object') {
     return { config, changed: false, notes: [] };
   }
+  const sources = isCanonical(config) ? { config, changed: false, notes: [] } : migrateChartSources(config);
+  const style = migrateChartStyle(sources.config);
+  if (!style.changed) return sources;
+  return { config: style.config, changed: true, notes: [...sources.notes, ...style.notes] };
+}
+
+/**
+ * ApexCharts-era style keys renamed in the ECharts card (old path, new key).
+ * @type {Array<[string[], string]>}
+ */
+const STYLE_RENAMES = [
+  [['legend', 'horizontalAlign'], 'align'],
+  [['data_labels', 'offsetY'], 'offset_y'],
+  [['fill', 'gradient', 'shadeIntensity'], 'shade_intensity'],
+  [['fill', 'gradient', 'opacityFrom'], 'opacity_from'],
+  [['fill', 'gradient', 'opacityTo'], 'opacity_to']
+];
+
+/**
+ * Chart-type keys moved into one block per chart type in 2026.12.1 (old path,
+ * new path, and how the value changes on the way, if it does).
+ * @type {Array<[string[], string[], ((v: any) => any)?]>}
+ */
+const STYLE_MOVES = [
+  [['gauge_start_angle'], ['gauge', 'start_angle']],
+  [['gauge_end_angle'], ['gauge', 'end_angle']],
+  [['gauge_total'], ['gauge', 'total']],
+  [['value_format'], ['gauge', 'percent'], (v) => (v === 'percent' ? true : undefined)],
+  [['group_rows'], ['timeline', 'group_rows']],
+  [['show_labels'], ['timeline', 'show_labels']],
+  [['color'], ['box_plot', 'color']]
+];
+
+/** @param {any} value */
+const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Whether a style needs the ApexCharts-to-ECharts step.
+ * @param {any} style
+ */
+function styleNeedsMigration(style) {
+  if (!isPlainObject(style)) return false;
+  if ('chart_options' in style) return true;
+  if (STYLE_MOVES.some(([[key]]) => key in style)) return true;
+  return STYLE_RENAMES.some(([path]) => {
+    const parent = path.slice(0, -1).reduce((node, key) => (isPlainObject(node) ? node[key] : undefined), style);
+    return isPlainObject(parent) && path[path.length - 1] in parent;
+  });
+}
+
+/**
+ * Every leaf path in an object, for the notes on dropped options.
+ * @param {any} value
+ * @param {string} prefix
+ * @returns {string[]}
+ */
+function leafPaths(value, prefix) {
+  if (!isPlainObject(value)) return [prefix];
+  const entries = Object.entries(value);
+  if (!entries.length) return [];
+  return entries.flatMap(([key, child]) => leafPaths(child, `${prefix}.${key}`));
+}
+
+/**
+ * Delete a path and prune the objects it leaves empty.
+ * @param {any} root
+ * @param {string[]} path
+ */
+function deletePath(root, path) {
+  const parents = [];
+  let node = root;
+  for (const key of path.slice(0, -1)) {
+    if (!isPlainObject(node?.[key])) return;
+    parents.push([node, key]);
+    node = node[key];
+  }
+  delete node[path[path.length - 1]];
+  for (let i = parents.length - 1; i >= 0; i--) {
+    const [parent, key] = parents[i];
+    if (isPlainObject(parent[key]) && !Object.keys(parent[key]).length) delete parent[key];
+  }
+}
+
+/**
+ * The chart card moved from ApexCharts to Apache ECharts (2026.12.1): rename the
+ * ApexCharts-spelled style keys, turn the documented `style.chart_options` uses
+ * into card keys and drop the rest of `style.chart_options` (raw ApexCharts
+ * options mean nothing to ECharts; `style.echarts_options` replaces it).
+ * Pure and idempotent.
+ *
+ * @param {Object} config - Card config (not mutated)
+ * @returns {{ config: Object, changed: boolean, notes: string[] }}
+ */
+export function migrateChartStyle(config) {
+  if (!config || typeof config !== 'object' || !styleNeedsMigration(/** @type {any} */ (config).style)) {
+    return { config, changed: false, notes: [] };
+  }
+  const out = clone(config);
+  const style = out.style;
+  const notes = [];
+  /** Set style.<path> unless the config already has it. */
+  const setIfUnset = (/** @type {string[]} */ path, /** @type {any} */ value) => {
+    let node = style;
+    for (const key of path.slice(0, -1)) {
+      if (!isPlainObject(node[key])) node[key] = {};
+      node = node[key];
+    }
+    const last = path[path.length - 1];
+    if (node[last] === undefined) node[last] = value;
+  };
+
+  for (const [path, newKey] of STYLE_RENAMES) {
+    const parent = path.slice(0, -1).reduce((node, key) => (isPlainObject(node) ? node[key] : undefined), style);
+    const oldKey = path[path.length - 1];
+    if (!isPlainObject(parent) || !(oldKey in parent)) continue;
+    if (parent[newKey] === undefined) parent[newKey] = parent[oldKey];
+    delete parent[oldKey];
+    notes.push(`style.${path.join('.')} renamed to style.${[...path.slice(0, -1), newKey].join('.')}`);
+  }
+
+  for (const [[oldKey], to, change] of STYLE_MOVES) {
+    if (!(oldKey in style)) continue;
+    const value = change ? change(style[oldKey]) : style[oldKey];
+    delete style[oldKey];
+    if (value !== undefined) setIfUnset(to, value);
+    notes.push(`style.${oldKey} moved to style.${to.join('.')}`);
+  }
+
+  const raw = style.chart_options;
+  delete style.chart_options;
+  if (isPlainObject(raw)) {
+    const options = clone(raw);
+    /** Take a value out of the raw options (it is then not reported as dropped). */
+    const take = (/** @type {string[]} */ path) => {
+      const value = path.reduce((node, key) => (isPlainObject(node) ? node[key] : undefined), options);
+      if (value !== undefined) deletePath(options, path);
+      return value;
+    };
+    const kept = [];
+    const borderRadius = take(['plotOptions', 'bar', 'borderRadius']);
+    if (typeof borderRadius === 'number') { setIfUnset(['bar', 'border_radius'], borderRadius); kept.push('style.bar.border_radius'); }
+    const yaxisOptions = Array.isArray(options.yaxis) ? options.yaxis[0] : options.yaxis;
+    const minWidth = yaxisOptions?.labels?.minWidth;
+    if (typeof minWidth === 'number') {
+      if (Array.isArray(options.yaxis)) {
+        deletePath(options.yaxis[0], ['labels', 'minWidth']);
+        if (options.yaxis.every((/** @type {any} */ axis) => isPlainObject(axis) && !Object.keys(axis).length)) delete options.yaxis;
+      } else {
+        take(['yaxis', 'labels', 'minWidth']);
+      }
+      setIfUnset(['yaxis', 'labels', 'width'], minWidth);
+      kept.push('style.yaxis.labels.width');
+    }
+    const upward = take(['plotOptions', 'candlestick', 'colors', 'upward']);
+    const downward = take(['plotOptions', 'candlestick', 'colors', 'downward']);
+    if (typeof upward === 'string') { setIfUnset(['colors', 'candlestick', 'up'], upward); kept.push('style.colors.candlestick.up'); }
+    if (typeof downward === 'string') { setIfUnset(['colors', 'candlestick', 'down'], downward); kept.push('style.colors.candlestick.down'); }
+    const image = take(['fill', 'image', 'src']);
+    const imageSrc = Array.isArray(image) ? image[0] : image;
+    if (typeof imageSrc === 'string') { setIfUnset(['fill', 'image'], imageSrc); kept.push('style.fill.image'); }
+    const startAngle = take(['plotOptions', 'radialBar', 'startAngle']);
+    const endAngle = take(['plotOptions', 'radialBar', 'endAngle']);
+    if (typeof startAngle === 'number') { setIfUnset(['gauge', 'start_angle'], startAngle); kept.push('style.gauge.start_angle'); }
+    if (typeof endAngle === 'number') { setIfUnset(['gauge', 'end_angle'], endAngle); kept.push('style.gauge.end_angle'); }
+    const stacked = take(['chart', 'stacked']);
+    if (stacked === true && Array.isArray(out.sources)) {
+      out.sources = out.sources.map((/** @type {any} */ source) => (isPlainObject(source) && source.stack === undefined ? { ...source, stack: 'total' } : source));
+      kept.push('stack: total on every source');
+    }
+    const hollow = take(['plotOptions', 'radialBar', 'hollow', 'size']);
+    const hollowPercent = typeof hollow === 'string' ? parseFloat(hollow) : hollow;
+    if (typeof hollowPercent === 'number' && Number.isFinite(hollowPercent)) { setIfUnset(['gauge', 'hollow'], hollowPercent); kept.push('style.gauge.hollow'); }
+    if (kept.length) notes.push(`style.chart_options converted to ${kept.join(', ')}`);
+    const dropped = leafPaths(options, 'style.chart_options');
+    if (dropped.length) {
+      notes.push(`ApexCharts options removed (the chart now uses Apache ECharts; use style.echarts_options): ${dropped.join(', ')}`);
+    }
+  }
+  if (!Object.keys(style).length) delete out.style;
+  return { config: out, changed: true, notes };
+}
+
+/**
+ * The sources[] step (legacy series spellings to canonical sources[]).
+ * @param {Object} config - Card config (not mutated)
+ * @returns {{ config: Object, changed: boolean, notes: string[] }}
+ */
+function migrateChartSources(config) {
 
   const out = clone(config);
   const notes = [];
@@ -195,12 +385,18 @@ export function migrateChartConfig(config) {
 
     // Named DataSource (card-local or global)
     if (ds || !ENTITY_ID.test(ref)) {
+      // the editor's upgrade notice names every change (2026-12-06 upgrade test: these had none)
+      if (typeof item === 'string') notes.push(`sources[${index}] ${ref} written as { datasource: ${ref} }`);
+      if (isObject && ('key' in item || /^(transformation|aggregation)(\.|$)/.test(String(item.buffer ?? '')))) {
+        notes.push(`sources[${index}] buffer written as ${buffer ? `buffer: ${buffer}` : 'the main buffer'}`);
+      }
       sources.push(compact({ datasource: ref, buffer, ...display }));
       return;
     }
 
     // Bare entity id
     const attribute = usedSingleSource ? rootAttribute : undefined;
+    if (typeof item === 'string' && !usedSingleSource) notes.push(`sources[${index}] ${ref} written as { entity: ${ref} }`);
     sources.push(compact({ entity: ref, attribute, ...display }));
   });
 

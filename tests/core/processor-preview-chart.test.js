@@ -13,15 +13,20 @@ const series = [
 
 test('raw is dashed and muted; second-axis series share one right-hand axis', () => {
     const o = processorPreviewChartOptions(series, { rawColor: '#888', colors: ['#a', '#b'] });
-    assert.deepEqual(o.colors, ['#888', '#a', '#b']);
-    assert.deepEqual(o.stroke.dashArray, [3, 0, 0]);
-    assert.deepEqual(o.yaxis.map(y => [y.seriesName, y.opposite, y.show]), [['raw', false, true], ['kw', true, true], ['raw', false, false]]);
+    assert.deepEqual(o.color, ['#888', '#a', '#b']);
+    assert.deepEqual(o.series.map(s => s.lineStyle.type), [[3, 3], 'solid', 'solid']);
+    assert.equal(o.yAxis.length, 2);
+    assert.equal(o.yAxis[1].position, 'right');
+    assert.deepEqual(o.series.map(s => s.yAxisIndex), [0, 1, 0]);
     assert.deepEqual(o.series.map(s => s.data), [[[1, 1000]], [[1, 1]], [[1, 900]]]);
+    // one axis when nothing is on the second scale
+    assert.equal(processorPreviewChartOptions([series[0], series[2]]).yAxis.length, 1);
 });
 
 test('the selected processor is drawn heavier, the rest lighter', () => {
-    assert.deepEqual(processorPreviewChartOptions(series).stroke.width, [1.5, 2.5, 2.5]);
-    assert.deepEqual(processorPreviewChartOptions(series, { selected: 'stats' }).stroke.width, [1.5, 1.5, 3.5]);
+    const widths = (o) => o.series.map(s => s.lineStyle.width);
+    assert.deepEqual(widths(processorPreviewChartOptions(series)), [1.5, 2.5, 2.5]);
+    assert.deepEqual(widths(processorPreviewChartOptions(series, { selected: 'stats' })), [1.5, 1.5, 3.5]);
 });
 
 test('series names map back to their processor; axis labels stay compact', () => {

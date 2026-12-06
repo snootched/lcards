@@ -6,7 +6,7 @@
  * - entity statistics: { entity, statistics: { type, period } }
  * - data source:       { datasource, buffer? }
  * plus optional group_by and display fields (name, unit, float_precision,
- * type, curve, stroke_width, stroke_dash, color, opacity, yaxis_id).
+ * type, curve, stroke_width, stroke_dash, color, opacity, yaxis_id, stack, marks).
  *
  * Emits `config-changed` with `{ config: { ...config, sources } }`.
  * Never writes data_sources (named data sources are edited in the Data
@@ -16,20 +16,27 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
-import { arrayChartProblem, normalizeChartSources } from '../../charts/chart-sources.js';
+import { renderTargetFilter } from './shared/target-filter.js';
+import { editorStyles } from '../base/editor-styles.js';
+import { arrayChartProblem, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
+import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-color-picker.js';
 import './editors/lcards-color-section-v2.js';
 import { FIXED_DOMAIN_STATES } from '../../utils/ha-state-color.js';
 
+/** The sankey picker's "(Top level)" choice (part of nothing). */
+const TOP_LEVEL = '(Top level)';
 const SOURCE_KINDS = [
   { value: 'history', label: 'Entity history' },
   { value: 'statistics', label: 'Entity long-term statistics' },
   { value: 'datasource', label: 'Data source' }
 ];
 const STAT_TYPES = ['mean', 'min', 'max', 'sum', 'state', 'change'];
+/** @type {Record<string, string>} */
+const STAT_LABELS = { mean: 'Average (mean)', min: 'Lowest (min)', max: 'Highest (max)', sum: 'Total meter reading (sum)', state: 'Meter state (state)', change: 'Change in the period (change)' };
 const STAT_PERIODS = [
   { value: '5minute', label: '5 minutes' },
   { value: 'hour', label: 'Hour' },
@@ -58,12 +65,20 @@ const FILL_MODES = [
   { value: 'zero', label: 'Zero' }
 ];
 const SERIES_TYPES = [
-  { value: '', label: '(Chart type)' },
+  { value: '', label: '(Same as chart type)' },
   { value: 'line', label: 'Line' },
   { value: 'area', label: 'Area' },
   { value: 'column', label: 'Column' },
   { value: 'scatter', label: 'Scatter' }
 ];
+/** Marks a series can show (`marks`). */
+const MARKS = [
+  { value: 'min', label: 'Lowest' },
+  { value: 'max', label: 'Highest' },
+  { value: 'average', label: 'Average' },
+  { value: 'last', label: 'Latest' }
+];
+
 const CURVES = [
   { value: '', label: '(Chart default)' },
   { value: 'smooth', label: 'Smooth' },
@@ -72,11 +87,38 @@ const CURVES = [
   { value: 'monotoneCubic', label: 'Monotone' }
 ];
 
+/** Grouping functions that make a chart type's own values: offered on that type only. */
+const TYPE_FUNCS = { minmax: 'rangeArea', box: 'boxPlot', ohlc: 'candlestick' };
+/** Charts whose series can each be drawn as another kind (a series' `type`). */
+const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
+
+/**
+ * What a new series starts with on a chart type: the grouping range, candle and
+ * box charts need, buckets for heatmaps and theme rivers, daily statistics for a
+ * calendar (entity history covers only the recorder's last days).
+ * @param {string|undefined} chartType
+ * @returns {Record<string, any>}
+ */
+export function seriesPreset(chartType) {
+  const group = (func, duration = '1h', fill = 'null') => ({ group_by: { func, duration, fill } });
+  switch (chartType) {
+    case 'candlestick': return group('ohlc');
+    case 'boxPlot': return group('box');
+    case 'rangeArea': return group('minmax');
+    case 'heatmap':
+    case 'column':
+    case 'bar': return group('avg', '1h', 'last');
+    case 'themeRiver': return group('avg', '30min', 'last');
+    case 'calendar': return { statistics: { type: 'mean', period: 'day' } };
+    default: return {};
+  }
+}
+
 /** Fields that belong to one source kind; dropped when switching kinds. */
 const KIND_FIELDS = ['entity', 'attribute', 'statistics', 'datasource', 'buffer'];
 
 /** Keys of a source that picks its entities with a Home Assistant target. */
-const TARGET_FIELDS = ['target', 'sort', 'max_items'];
+const TARGET_FIELDS = ['target', 'filter', 'sort', 'max_items'];
 
 /**
  * @param {Object} series
@@ -93,14 +135,23 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     return {
       hass: { type: Object },
       config: { type: Object },
+      /** The chart type's icon, for each series' header */
+      chartIcon: { type: String },
+      /** How many more series the chart type needs */
+      short: { type: Number },
       _expanded: { type: Number, state: true }
     };
   }
 
   static get styles() {
-    return css`
+    return [editorStyles, css`
+      .band-other {
+        margin-top: var(--ha-space-4);
+      }
+      /* editorStyles gives a card background: the list sits inside the studio's Series section */
       :host {
         display: block;
+        background: none;
       }
       .header {
         display: flex;
@@ -119,6 +170,58 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         grid-template-columns: 1fr 1fr;
         gap: var(--ha-space-2);
       }
+      .series-slot.dragging {
+        opacity: 0.5;
+      }
+      .series-slot.drag-over {
+        outline: var(--ha-border-width-md) dashed var(--primary-color);
+        outline-offset: 2px;
+        border-radius: var(--ha-border-radius-lg);
+      }
+      .drag-handle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        cursor: grab;
+        color: var(--secondary-text-color);
+        align-self: center;
+        margin-right: var(--ha-space-1);
+      }
+      .drag-handle:active {
+        cursor: grabbing;
+      }
+      .short {
+        margin-left: auto;
+        margin-right: var(--ha-space-2);
+        color: var(--warning-color);
+      }
+      .list-item {
+        border: var(--ha-border-width-sm) solid var(--divider-color);
+        border-radius: var(--ha-border-radius-md);
+        padding: var(--ha-space-2);
+        background: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+      }
+      .band-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: var(--ha-space-2);
+        align-items: center;
+        margin: var(--ha-space-2) 0;
+      }
+      .ring-field {
+        grid-column: 1 / -2;
+      }
+      .band-colour {
+        grid-column: 1 / -1;
+      }
+      .field-label {
+        display: block;
+        font-size: var(--ha-font-size-m);
+        margin: var(--ha-space-1) 0;
+        color: var(--secondary-text-color);
+      }
       .full {
         grid-column: 1 / -1;
       }
@@ -131,7 +234,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         display: block;
         margin-bottom: var(--ha-space-2);
       }
-    `;
+    `];
   }
 
   constructor() {
@@ -140,7 +243,22 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this.hass = null;
     /** @type {any} */
     this.config = {};
+    /** @type {string} */
+    this.chartIcon = '';
+    this.short = 0;
     this._expanded = 0;
+    /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
+    this._sankeyRoles = new Map();
+    /** @type {number|null} the series being dragged, and the place it is over */
+    this._dragFrom = null;
+    /** @type {number|null} */
+    this._dragOver = null;
+    /** @type {Map<number, string[]>} sunburst rings being edited (empty rings aren't in the config yet) */
+    this._ringDrafts = new Map();
+    /** @type {Map<number, Array<any>>} colour-by-value rows being edited (unfinished rows aren't in the config yet) */
+    this._bandDrafts = new Map();
+    /** @type {Map<number, string>} the Other values colour, kept while the bands are being filled in */
+    this._bandOther = new Map();
   }
 
   /** Current series list (canonical; legacy configs are migrated for editing). */
@@ -163,12 +281,19 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    * @param {Object} patch - undefined values remove keys
    */
   _patch(index, patch) {
-    const sources = this._sources.map((s, i) => (i === index ? prune({ ...s, ...patch }) : s));
+    const sources = this._sources.map((s, i) => {
+      if (i !== index) return s;
+      const next = prune({ ...s, ...patch });
+      // an entity series keeps its (empty) entity until one is picked: without it the
+      // series reads as the old format and its name turns into a data source
+      if (next.datasource === undefined && !next.target && next.entity === undefined) next.entity = '';
+      return next;
+    });
     this._commit(sources);
   }
 
   _add() {
-    const sources = [...this._sources, { entity: '' }];
+    const sources = [...this._sources, { entity: '', ...seriesPreset(this.config?.chart_type) }];
     this._expanded = sources.length - 1;
     this._commit(sources);
   }
@@ -178,11 +303,24 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   _move(index, delta) {
+    this._moveTo(index, index + delta);
+  }
+
+  /**
+   * Move a series to another place (a drag, or the up and down buttons).
+   * @param {number} from
+   * @param {number} to
+   */
+  _moveTo(from, to) {
     const sources = [...this._sources];
-    const target = index + delta;
-    if (target < 0 || target >= sources.length) return;
-    [sources[index], sources[target]] = [sources[target], sources[index]];
-    this._expanded = target;
+    if (from === to || to < 0 || to >= sources.length || from < 0 || from >= sources.length) return;
+    const [moved] = sources.splice(from, 1);
+    sources.splice(to, 0, moved);
+    // rows being edited belong to places that just moved
+    this._bandDrafts.clear();
+    this._ringDrafts.clear();
+    this._sankeyRoles.clear();
+    this._expanded = to;
     this._commit(sources);
   }
 
@@ -198,10 +336,12 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const dropped = kind === 'datasource' ? [...KIND_FIELDS, ...TARGET_FIELDS] : KIND_FIELDS;
     const display = Object.fromEntries(Object.entries(current).filter(([k]) => !dropped.includes(k)));
     const pick = current.target && kind !== 'datasource' ? {} : { entity: current.entity ?? '' };
+    // a range area's band from statistics is each period's min and max: no grouping
+    if (kind === 'statistics' && this.config?.chart_type === 'rangeArea') delete display.group_by;
     const next = kind === 'datasource'
       ? { datasource: '', ...display }
       : kind === 'statistics'
-        ? { ...pick, statistics: { type: 'mean', period: 'hour' }, ...display }
+        ? { ...pick, statistics: { type: 'mean', period: this.config?.chart_type === 'calendar' ? 'day' : 'hour' }, ...display }
         : { ...pick, ...display };
     const sources = this._sources.map((s, i) => (i === index ? next : s));
     this._commit(sources);
@@ -229,7 +369,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    */
   _warnings(series) {
     const warnings = [];
-    if (series.entity && kindOf(series) === 'history') {
+    const unrecorded = kindOf(series) === 'history' && unrecordedAttributeProblem(series.entity, series.attribute);
+    if (unrecorded) warnings.push(`${unrecorded}.`);
+    // a timeline draws states as they are: text is what it plots
+    if (series.entity && kindOf(series) === 'history' && this.config?.chart_type !== 'rangeBar') {
       const state = this.hass?.states?.[series.entity];
       const raw = series.attribute ? state?.attributes?.[series.attribute] : state?.state;
       if (state && raw !== undefined && toNumericValue(raw) === null && !['unavailable', 'unknown'].includes(String(raw))) {
@@ -238,15 +381,16 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     }
     const [normalized] = normalizeChartSources({ chart_type: this.config?.chart_type, sources: [series] });
     const problem = normalized && arrayChartProblem(normalized, this.config?.chart_type || 'line');
-    if (problem) warnings.push(`This chart type plots ranges: ${problem}.`);
+    if (problem) warnings.push(`${problem}.`);
     return warnings;
   }
 
-  _select(label, value, options, onChange, extra = {}) {
+  _select(label, value, options, onChange, extra = {}, helper = '') {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
+        .helper=${helper}
         .value=${value ?? ''}
         .selector=${{ select: { mode: 'dropdown', options, ...extra } }}
         @value-changed=${(e) => onChange(e.detail.value)}>
@@ -254,9 +398,23 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
+  /** A text field with help under it. */
+  _textHelp(label, value, onChange, placeholder, helper) {
+    return html`
+      <ha-selector .required=${false}
+        .hass=${this.hass}
+        .label=${label}
+        .helper=${helper}
+        .value=${value ?? ''}
+        .selector=${{ text: placeholder ? { placeholder } : {} }}
+        @value-changed=${(e) => onChange(e.detail.value || undefined)}>
+      </ha-selector>
+    `;
+  }
+
   _text(label, value, onChange, placeholder = '') {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
         .value=${value ?? ''}
@@ -266,9 +424,15 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
-  _number(label, value, onChange, { min = 0, max = 20, step = 1 } = {}) {
+  /**
+   * @param {string} label
+   * @param {any} value
+   * @param {(v: number|undefined) => void} onChange
+   * @param {{min?: number, max?: number, step?: number|string}} [limits] - step 'any' for any number
+   */
+  _number(label, value, onChange, { min = 0, max = 20, step = /** @type {number|string} */ (1) } = {}) {
     return html`
-      <ha-selector
+      <ha-selector .required=${false}
         .hass=${this.hass}
         .label=${label}
         .value=${value}
@@ -299,10 +463,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           { value: 'target', label: 'Every entity of a label, area or device' }
         ], (v) => this._patch(index, v === 'target'
           ? { target: series.target ?? { label_id: [] }, entity: undefined, attribute: undefined, name: undefined, color: typeof series.color === 'object' ? series.color : undefined }
-          : { target: undefined, sort: undefined, max_items: undefined, entity: '' }))}
+          : { target: undefined, filter: undefined, sort: undefined, max_items: undefined, entity: '' }))}
       </div>
       ${fromTarget ? html`
-        <ha-selector
+        <ha-selector .required=${false}
           class="full"
           .hass=${this.hass}
           .label=${'Label, area or device'}
@@ -311,12 +475,14 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           .selector=${{ target: {} }}
           @value-changed=${(e) => this._patch(index, { target: e.detail.value && Object.keys(e.detail.value).length ? e.detail.value : { label_id: [] } })}>
         </ha-selector>
+        ${renderTargetFilter({ hass: this.hass, target: series.target, filter: series.filter, what: 'series',
+          onChange: (filter) => this._patch(index, { filter }) })}
         ${this._select('Order', series.sort ?? 'name', [
           { value: 'name', label: 'By name' },
           { value: 'state', label: 'By current value' },
           { value: 'none', label: 'As Home Assistant lists them' }
         ], (v) => this._patch(index, { sort: v === 'name' ? undefined : v }))}
-        ${this._number('Most series', series.max_items, (v) => this._patch(index, { max_items: v && v > 0 ? v : undefined }), { min: 1, max: 50 })}
+        ${this._number('Most entities', series.max_items, (v) => this._patch(index, { max_items: v && v > 0 ? v : undefined }), { min: 1, max: 50 })}
       ` : html`
       <ha-selector
         class=${kind === 'statistics' ? '' : 'full'}
@@ -328,17 +494,17 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         @value-changed=${(e) => this._patch(index, { entity: e.detail.value, attribute: undefined })}>
       </ha-selector>`}
       ${kind === 'statistics' ? html`
-        ${this._select('Statistic', series.statistics?.type ?? 'mean', STAT_TYPES.map(t => ({ value: t, label: t })),
+        ${this._select('Statistic', series.statistics?.type ?? 'mean', STAT_TYPES.map(t => ({ value: t, label: STAT_LABELS[t] ?? t })),
           (v) => this._patch(index, { statistics: { ...series.statistics, type: v } }))}
         ${this._select('Period', series.statistics?.period ?? 'hour', STAT_PERIODS,
           (v) => this._patch(index, { statistics: { ...series.statistics, period: v } }))}
       ` : html`
-        <ha-selector
+        <ha-selector .required=${false}
           class="full"
           .hass=${this.hass}
           .label=${'Attribute (optional)'}
           .value=${series.attribute ?? ''}
-          .selector=${fromTarget ? { text: {} } : { attribute: { entity_id: series.entity } }}
+          .selector=${fromTarget ? { text: {} } : { attribute: { entity_id: series.entity, hide_attributes: UNRECORDED_ATTRIBUTES[String(series.entity ?? '').split('.')[0]] ?? [] } }}
           @value-changed=${(e) => this._patch(index, { attribute: e.detail.value || undefined })}>
         </ha-selector>
       `}
@@ -380,7 +546,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         <div class="grid">
           ${series.target ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
           ${this._text('Shortest state', series.min_duration, (v) => this._patch(index, { min_duration: v }), 'e.g. 30s')}
-          <ha-selector
+          <ha-selector .required=${false}
             class="full"
             .hass=${this.hass}
             .label=${'States to draw (default: all)'}
@@ -395,7 +561,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
               basePath="color"
               header="Bar colours"
               description="States left out take the theme's state colours, as Home Assistant's history does"
-              .suggestedStates=${['default', 'active', 'inactive', 'unavailable', ...known]}
+              .suggestedStates=${known.length ? ['default', ...known, 'unavailable'] : ['default', 'active', 'inactive', 'unavailable']}
+              ?statesOnly=${true}
               ?allowCustomStates=${true}
               ?expanded=${false}>
             </lcards-color-section-v2>
@@ -405,21 +572,340 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     `;
   }
 
+  /**
+   * A series' colour: one colour, or (where the chart can) a colour by value as
+   * bands (below 20 red, between 20 and 80 orange, the rest blue).
+   * @param {Record<string, any>} series
+   * @param {number} index
+   * @param {boolean} bands - whether this series can colour by value
+   */
+  _renderColour(series, index, bands) {
+    const map = series.color && typeof series.color === 'object' ? series.color : null;
+    const byValue = bands && (!!map || this._bandDrafts.has(index));
+    const picker = (label, value, onChange, preview = true) => html`
+      <label class="field-label">${label}</label>
+      <lcards-color-picker .hass=${this.hass} .value=${value ?? ''} .showPreview=${preview}
+        @value-changed=${(e) => onChange(e.detail.value || undefined)}>
+      </lcards-color-picker>`;
+    if (!bands) {
+      if (map) return html`<div class="full"><lcards-message type="info">This series has colours by value, which this chart type doesn't use: picking a colour here replaces them.</lcards-message>${picker('Colour', '', (v) => this._patch(index, { color: v }))}</div>`;
+      return html`<div class="full">${picker('Colour', series.color, (v) => this._patch(index, { color: v }))}</div>`;
+    }
+    const rows = this._bandRows(index, map);
+    const commit = (next) => {
+      this._bandDrafts.set(index, next);
+      // an unfinished row changes the draft only, not the config: redraw for it
+      this.requestUpdate();
+      const out = {};
+      for (const r of next) {
+        const a = Number(r.a);
+        const b = Number(r.b);
+        if (!r.color || !Number.isFinite(a) || r.a === '' || r.a === undefined) continue;
+        if (r.op === 'between') { if (Number.isFinite(b) && r.b !== '' && r.b !== undefined) out[`between:${a}:${b}`] = r.color; }
+        else out[`${r.op}:${a}`] = r.color;
+      }
+      const other = map?.default ?? this._bandOther.get(index);
+      if (other) out.default = other;
+      this._patch(index, { color: Object.keys(out).length ? out : undefined });
+    };
+    return html`
+      <div class="full">
+        ${this._select('Colour', byValue ? 'value' : 'one', [
+          { value: 'one', label: 'One colour' },
+          { value: 'value', label: 'By value (bands)' }
+        ], (v) => {
+          if (!v) return;
+          if (v === 'value' && !byValue) {
+            this._bandDrafts.set(index, [{ op: 'below', a: '', color: '' }]);
+            this._patch(index, { color: undefined });
+          } else if (v === 'one' && byValue) {
+            this._bandDrafts.delete(index);
+            this._patch(index, { color: undefined });
+          }
+        })}
+        ${byValue ? html`
+          <p class="hint">${this.config?.chart_type === 'gauge' ? 'Each band colours its part of the dial.' : 'The line takes the colour of the band its value is in.'}</p>
+          ${rows.map((r, i) => html`
+            <div class="band-row list-item">
+              <ha-selector .required=${true} .hass=${this.hass} .label=${'When'} .value=${r.op}
+                .selector=${{ select: { mode: 'dropdown', options: [
+                  { value: 'below', label: 'Below' },
+                  { value: 'above', label: 'Above' },
+                  { value: 'between', label: 'Between' }
+                ] } }}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { const v = e.detail.value; if (v) commit(rows.map((x, j) => (j === i ? { ...x, op: v } : x))); }}>
+              </ha-selector>
+              ${this._number(r.op === 'between' ? 'From' : 'Value', r.a === '' ? undefined : r.a, (v) => commit(rows.map((x, j) => (j === i ? { ...x, a: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' })}
+              ${r.op === 'between' ? this._number('To', r.b === '' ? undefined : r.b, (v) => commit(rows.map((x, j) => (j === i ? { ...x, b: v ?? '' } : x))), { min: -1e9, max: 1e9, step: 'any' }) : html`<span></span>`}
+              <ha-icon-button .label=${'Remove band'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
+                <ha-icon icon="mdi:delete"></ha-icon>
+              </ha-icon-button>
+              <div class="band-colour">${picker('Band colour', r.color, (v) => commit(rows.map((x, j) => (j === i ? { ...x, color: v ?? '' } : x))), false)}</div>
+            </div>
+          `)}
+          <ha-button appearance="outlined" @click=${() => commit([...rows, { op: 'above', a: '', color: '' }])}>
+            <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+            Add band
+          </ha-button>
+          <div class="band-other">${picker('Other values', map?.default, (v) => {
+            this._bandOther.set(index, v);
+            const next = { ...(map ?? {}) };
+            if (v) next.default = v; else delete next.default;
+            this._patch(index, { color: Object.keys(next).length ? next : undefined });
+          })}</div>
+        ` : picker('Colour', typeof series.color === 'string' ? series.color : '', (v) => this._patch(index, { color: v }))}
+      </div>
+    `;
+  }
+
+  /**
+   * The band rows of a series' colour by value: the draft being edited, else
+   * read from its colour map.
+   * @param {number} index
+   * @param {Record<string, string>|null} map
+   * @returns {Array<{op: string, a: any, b?: any, color: string}>}
+   */
+  _bandRows(index, map) {
+    const fromMap = Object.entries(map ?? {}).filter(([k]) => k !== 'default').map(([key, color]) => {
+      const [word, a, b] = key.split(':');
+      const op = word === 'at_least' ? 'above' : word === 'at_most' ? 'below' : word.startsWith('between') ? 'between' : word;
+      return { op, a: Number(a), b: b !== undefined ? Number(b) : '', color: String(color) };
+    });
+    const draft = this._bandDrafts.get(index);
+    // a draft that still says the same as the config (plus unfinished rows) is kept; else the config wins
+    if (draft) {
+      const done = draft.filter((r) => r.color && r.a !== '' && (r.op !== 'between' || r.b !== ''));
+      if (JSON.stringify(done.map((r) => [r.op, Number(r.a), r.op === 'between' ? Number(r.b) : '', r.color]))
+        === JSON.stringify(fromMap.map((r) => [r.op, r.a, r.op === 'between' ? r.b : '', r.color]))) return draft;
+    }
+    return fromMap.length ? fromMap : [{ op: 'below', a: '', color: '' }];
+  }
+
+  /**
+   * Sunburst: the rings a series sits in, from the middle out, one field per
+   * ring. Each suggests the names other series use at that ring (a typo would
+   * make a new slice); empty rings stay while being filled in.
+   * @param {Record<string, any>} series
+   * @param {number} index
+   */
+  _renderRings(series, index) {
+    const saved = Array.isArray(series.path) ? series.path.map(String) : [];
+    const draft = this._ringDrafts.get(index);
+    const rows = draft && draft.filter(Boolean).join('|') === saved.join('|') ? draft : (saved.length ? saved : ['']);
+    const commit = (next) => {
+      this._ringDrafts.set(index, next);
+      const path = next.map((p) => String(p ?? '').trim()).filter(Boolean);
+      this._patch(index, { path: path.length ? path : undefined });
+      this.requestUpdate();
+    };
+    const usedAt = (ring) => [...new Set(this._sources
+      .filter((_, i) => i !== index)
+      .map((s) => (Array.isArray(s.path) ? s.path[ring] : undefined))
+      .filter(Boolean).map(String))];
+    return html`
+      <lcards-form-section header="Rings" icon="mdi:chart-donut-variant" nested outlined ?expanded=${true}
+        description="The rings this series sits in, from the middle out (Ground, then Kitchen). None: its floor and area in Home Assistant">
+        ${rows.map((ring, i) => html`
+          <div class="band-row list-item">
+            <div class="ring-field">
+              <ha-selector .required=${false} .hass=${this.hass}
+                .label=${i === 0 ? 'Middle ring' : `Ring ${i + 1}`}
+                .helper=${'Pick a name another series uses, or type one and press Enter'}
+                .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [...new Set([...usedAt(i), ...(ring ? [ring] : [])])].map((n) => ({ value: n, label: n })) } }}
+                .value=${ring ?? ''}
+                @value-changed=${(e) => commit(rows.map((r, j) => (j === i ? String(e.detail.value ?? '').trim() : r)))}>
+              </ha-selector>
+            </div>
+            <ha-icon-button .label=${'Remove ring'} @click=${() => commit(rows.filter((_, j) => j !== i))}>
+              <ha-icon icon="mdi:delete"></ha-icon>
+            </ha-icon-button>
+          </div>
+        `)}
+        <ha-button appearance="outlined" @click=${() => commit([...rows, ''])}>
+          <ha-icon icon="mdi:plus" slot="start"></ha-icon>
+          Add ring
+        </ha-button>
+      </lcards-form-section>
+    `;
+  }
+
+  /**
+   * The source kinds offered on a chart type.
+   * @param {string} chartType
+   */
+  _kinds(chartType) {
+    // a chart of latest values reads the entity's current value, not its history
+    return LATEST_VALUE_TYPES.has(chartType)
+      ? SOURCE_KINDS.map(k => (k.value === 'history' ? { ...k, label: 'Entity (current value)' } : k))
+      : SOURCE_KINDS;
+  }
+
+  /**
+   * A series' name as the chart shows it (its box on a sankey): its own name,
+   * else its entity's friendly name.
+   * @param {Record<string, any>} series
+   */
+  _displayName(series) {
+    if (series.name) return String(series.name).trim();
+    const state = series.entity ? this.hass?.states?.[series.entity] : undefined;
+    return String(state?.attributes?.friendly_name ?? series.entity ?? series.datasource ?? '').trim();
+  }
+
+  /**
+   * Every sankey box by name and the box it is part of: the series, the named
+   * boxes (style.sankey.boxes) and any name a part_of or feeds uses.
+   * @returns {{names: string[], parentOf: Map<string, string>}}
+   */
+  _sankeyBoxes() {
+    /** @type {Map<string, string>} */
+    const parentOf = new Map();
+    const names = [];
+    const add = (/** @type {string} */ n) => { if (n && !names.includes(n)) names.push(n); };
+    for (const s of this._sources) {
+      const name = this._displayName(s);
+      add(name);
+      if (s.part_of) { add(String(s.part_of).trim()); parentOf.set(name, String(s.part_of).trim()); }
+      if (s.feeds) add(String(s.feeds).trim());
+    }
+    for (const b of this.config?.style?.sankey?.boxes ?? []) {
+      add(String(b?.name ?? '').trim());
+      if (b?.part_of) { add(String(b.part_of).trim()); parentOf.set(String(b.name).trim(), String(b.part_of).trim()); }
+    }
+    return { names, parentOf };
+  }
+
+  /**
+   * The Home Assistant area names of the series' entities and of their targets' areas
+   * (the boxes Group by area makes).
+   * @returns {string[]}
+   */
+  _areaNames() {
+    const hass = /** @type {any} */ (this.hass);
+    const areas = hass?.areas ?? {};
+    const out = new Set();
+    for (const s of this._sources) {
+      const entry = s.entity ? hass?.entities?.[s.entity] : null;
+      const areaId = entry?.area_id ?? (entry?.device_id ? hass?.devices?.[entry.device_id]?.area_id : null);
+      if (areaId && areas[areaId]?.name) out.add(areas[areaId].name);
+      for (const id of [].concat(s.target?.area_id ?? [])) if (areas[id]?.name) out.add(areas[id].name);
+    }
+    return [...out];
+  }
+
+  /**
+   * Sankey: the series' box and where it sits. "Part of" lists the other boxes
+   * except this one and those inside it (a loop); a new name makes a new box.
+   * @param {Record<string, any>} series
+   * @param {number} index
+   */
+  _renderFlowFields(series, index) {
+    const own = this._displayName(series);
+    // the role picked before a box is: kept here until the box is set
+    const role = series.feeds ? 'feeds' : series.part_of ? 'part_of' : (this._sankeyRoles.get(index) ?? 'part_of');
+    const { names, parentOf } = this._sankeyBoxes();
+    /** Is `name` this box or inside it? */
+    const inside = (/** @type {string} */ name) => {
+      for (let n = name, i = 0; n && i < names.length + 1; n = parentOf.get(n) ?? '', i++) if (n === own) return true;
+      return false;
+    };
+    /** Is `name` above this box? (it can't be fed by a box it holds) */
+    const above = (/** @type {string} */ name) => {
+      for (let n = parentOf.get(own), i = 0; n && i < names.length; n = parentOf.get(n), i++) if (n === name) return true;
+      return false;
+    };
+    // supplies (series that feed a box) aren't boxes to be part of
+    const supplies = new Set(this._sources.filter((x) => x.feeds).map((x) => this._displayName(x)));
+    const sankey = this.config?.style?.sankey ?? {};
+    const totalName = String(sankey.total_name ?? '').trim() || 'Total';
+    // with Group by area, the areas are boxes too (the meters' own, and a target's)
+    const areaNames = Array.isArray(sankey.levels) && sankey.levels.includes('area') ? this._areaNames() : [];
+    const boxNames = [...new Set([...names, ...areaNames])];
+    const choices = boxNames.filter((n) => n !== own && n !== totalName && (role === 'part_of' ? !inside(n) && !supplies.has(n) : !above(n) && !supplies.has(n)));
+    const current = String(series[role] ?? '').trim();
+    const options = [
+      // not '': Home Assistant's typed-value picker ignores choosing an empty value
+      ...(role === 'part_of' ? [{ value: TOP_LEVEL, label: TOP_LEVEL }] : []),
+      // a supply can feed everything at the top (walkthrough 3: the list was empty until then)
+      ...(role === 'feeds' ? [{ value: totalName, label: `${totalName} (everything at the top)` }] : []),
+      ...choices.map((n) => ({ value: n, label: n }))
+    ];
+    if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
+    return html`
+      <lcards-form-section header="Flow" icon="mdi:source-branch" nested outlined ?expanded=${true}
+        description="Each series is a box as big as its value. Put it in another box, or have it feed one.">
+        <div class="grid">
+          ${this._text('Box name', series.name, (v) => this._patch(index, { name: v }), own || 'From entity')}
+          ${this._select('This series', role, [
+            { value: 'part_of', label: 'Is part of a box (uses power)' },
+            { value: 'feeds', label: 'Feeds a box (supplies power)' }
+          ], (v) => {
+            // the field's clear button: keep the role (a series is always one or the other)
+            if (!v || v === role) return;
+            this._sankeyRoles.set(index, v);
+            const box = series[role];
+            if (box) this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
+            else this.requestUpdate();
+          })}
+          <div class="full">
+            <ha-selector .required=${false}
+              .hass=${this.hass}
+              .label=${role === 'part_of' ? 'Part of' : 'Feeds'}
+              .helper=${role === 'part_of'
+                ? 'Pick a box, or type a new name (a room, a circuit) and press Enter: series in the same box are drawn side by side inside it'
+                : 'Pick the box it supplies, or type a new name (the house) and press Enter: it is drawn on the left, flowing in'}
+              .selector=${{ select: { mode: 'dropdown', custom_value: true, options } }}
+              .value=${current || (role === 'part_of' ? TOP_LEVEL : '')}
+              @value-changed=${(/** @type {CustomEvent} */ e) => {
+                const v = String(e.detail.value ?? '').trim();
+                this._patch(index, { [role]: v && v !== TOP_LEVEL ? v : undefined });
+              }}>
+            </ha-selector>
+          </div>
+        </div>
+      </lcards-form-section>
+    `;
+  }
+
   _renderSeries(series, index, total) {
     const kind = kindOf(series);
-    const timeline = (this.config?.chart_type ?? 'line') === 'rangeBar';
-    const title = series.name || series.entity || series.datasource || (series.target ? 'Entities from Home Assistant' : `Series ${index + 1}`);
+    const chartType = this.config?.chart_type ?? 'line';
+    const timeline = chartType === 'rangeBar';
+    const latest = LATEST_VALUE_TYPES.has(chartType);
+    const shown = series.target ? 'Entities from Home Assistant' : this._displayName(series);
+    const title = shown || `Series ${index + 1}`;
+    // the entity id beside a friendly name, then where the values come from
+    const kindLabel = this._kinds(chartType).find(k => k.value === kind)?.label ?? '';
+    const secondary = [series.entity && series.entity !== title ? series.entity : '', kindLabel].filter(Boolean).join(' · ');
+    // what this series draws: on line, area, column, bar and scatter charts a series can be another kind
+    const draws = MIXED_TYPES.has(chartType) ? (series.type ?? chartType) : chartType;
+    const lines = !MIXED_TYPES.has(chartType) || draws === 'line' || draws === 'area';
+    const fills = !MIXED_TYPES.has(chartType) || ['area', 'column', 'bar'].includes(draws);
+    // colour by value: a line or area (the line takes the band's colour), or a needle gauge's dial (first series)
+    const bands = (MIXED_TYPES.has(chartType) && (draws === 'line' || draws === 'area')) || (chartType === 'gauge' && index === 0);
+    const funcs = GROUP_FUNCS.filter(f => !TYPE_FUNCS[f.value] || TYPE_FUNCS[f.value] === chartType || f.value === series.group_by?.func);
     const yaxisIds = (this.config?.yaxis ?? []).map(a => a.id).filter(Boolean);
     const groupBy = series.group_by ?? {};
+    /** Whether a per-source option does anything on this chart type */
+    const on = (/** @type {string} */ key) => sourceOptionApplies(key, this.config?.chart_type, index);
 
     return html`
       <lcards-form-section
         class="series"
         header=${title}
-        secondary=${SOURCE_KINDS.find(k => k.value === kind)?.label ?? ''}
-        icon=${kind === 'datasource' ? 'mdi:database' : (kind === 'statistics' ? 'mdi:chart-box-outline' : 'mdi:chart-line')}
+        secondary=${secondary}
+        icon=${kind === 'datasource' ? 'mdi:database' : (kind === 'statistics' ? 'mdi:chart-box-outline' : (this.chartIcon || 'mdi:chart-line'))}
         ?expanded=${this._expanded === index}
         outlined>
+        ${total > 1 ? html`<span slot="header-icons" class="drag-handle" title="Drag to reorder"
+          draggable="true"
+          @click=${(/** @type {Event} */ e) => e.stopPropagation()}
+          @dragstart=${(/** @type {DragEvent} */ e) => {
+            e.stopPropagation();
+            this._dragFrom = index;
+            if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(index)); }
+            this.requestUpdate();
+          }}
+          @dragend=${() => { this._dragFrom = null; this._dragOver = null; this.requestUpdate(); }}><ha-icon icon="mdi:drag"></ha-icon></span>` : nothing}
         <ha-icon-button slot="header-icons" .label=${'Move up'} ?disabled=${index === 0}
           @click=${(e) => { e.stopPropagation(); this._move(index, -1); }}>
           <ha-icon icon="mdi:arrow-up"></ha-icon>
@@ -437,46 +923,65 @@ export class LCARdSChartSeriesListEditor extends LitElement {
 
         <div class="grid">
           <div class="full">
-            ${this._select('Source', kind, SOURCE_KINDS, (v) => this._setKind(index, v))}
+            ${this._select('Source', kind, timeline ? this._kinds(chartType).filter(k => k.value === 'history' || k.value === kind) : this._kinds(chartType), (v) => this._setKind(index, v))}
           </div>
           ${this._renderSource(series, index)}
+          ${series.target || on('part_of') || timeline ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }), shown || 'From entity')}
         </div>
 
+        ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
+        ${on('path') && !series.target ? this._renderRings(series, index) : nothing}
+
         ${timeline ? this._renderTimelineFields(series, index) : html`
-        <lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
+        ${on('group_by') && !(['rangeArea', 'calendar'].includes(chartType) && kind === 'statistics') ? html`<lcards-form-section header="Grouping" icon="mdi:group" nested outlined>
           <div class="grid">
-            ${this._select('Group points by', groupBy.func ?? '', GROUP_FUNCS,
-              (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: 'last', ...groupBy, func: v } : undefined }))}
+            ${this._select('Group points by', groupBy.func ?? '', funcs,
+              (v) => this._patch(index, { group_by: v ? { duration: '1h', fill: TYPE_FUNCS[v] ? 'null' : 'last', ...groupBy, func: v } : undefined }))}
             ${groupBy.func ? html`
-              ${this._text('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h')}
+              ${this._textHelp('Bucket length', groupBy.duration, (v) => this._patch(index, { group_by: { ...groupBy, duration: v ?? '1h' } }), '1h', 'e.g. 15min, 1h, 1d')}
               ${this._select('Empty buckets', groupBy.fill ?? 'last', FILL_MODES,
-                (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }))}
+                (v) => this._patch(index, { group_by: { ...groupBy, fill: v } }), {}, 'A bucket with no readings: repeat the value before it, leave a gap, or count it as 0')}
             ` : nothing}
           </div>
-        </lcards-form-section>
+        </lcards-form-section>` : nothing}
 
         <lcards-form-section header="Display" icon="mdi:palette" nested outlined>
           <div class="grid">
-            ${series.target ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }))}
-            ${this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
-            ${this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
-            ${this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
-            ${this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
-            ${this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
-            ${this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
-            ${this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
-            ${yaxisIds.length ? this._select('Y axis', series.yaxis_id ?? '',
+            ${!on('unit') ? nothing : this._text('Unit', series.unit, (v) => this._patch(index, { unit: v }), 'From entity')}
+            ${!on('type') ? nothing : this._select('Series type', series.type ?? '', SERIES_TYPES, (v) => this._patch(index, { type: v || undefined }))}
+            ${!on('curve') || !lines ? nothing : this._select('Line', series.curve ?? '', CURVES, (v) => this._patch(index, { curve: v || undefined }))}
+            ${!on('stroke_width') || !lines ? nothing : this._number('Line width', series.stroke_width, (v) => this._patch(index, { stroke_width: v }))}
+            ${!on('stroke_dash') || !lines ? nothing : this._number('Dash length', series.stroke_dash, (v) => this._patch(index, { stroke_dash: v }))}
+            ${!on('float_precision') ? nothing : this._number('Decimals', series.float_precision, (v) => this._patch(index, { float_precision: v }), { max: 6 })}
+            ${!on('opacity') || !fills ? nothing : this._number('Fill opacity', series.opacity, (v) => this._patch(index, { opacity: v }), { max: 1, step: 0.1 })}
+            ${!on('stack') ? nothing : this._text('Stack', series.stack, (v) => this._patch(index, { stack: v || undefined }), 'Not stacked')}
+            ${!on('marks') ? nothing : html`<ha-selector .required=${false}
+              .hass=${this.hass}
+              .label=${'Marks'}
+              .helper=${'Label the lowest, highest and latest values, and draw the average (the first of tied points)'}
+              .selector=${{ select: { multiple: true, mode: 'dropdown', options: MARKS } }}
+              .value=${Array.isArray(series.marks) ? series.marks : []}
+              @value-changed=${(/** @type {CustomEvent} */ e) => this._patch(index, { marks: e.detail.value?.length ? e.detail.value : undefined })}>
+            </ha-selector>`}
+            ${yaxisIds.length && on('yaxis_id') ? this._select('Y axis', series.yaxis_id ?? '',
               [{ value: '', label: '(First axis)' }, ...yaxisIds.map(id => ({ value: id, label: id }))],
               (v) => this._patch(index, { yaxis_id: v || undefined })) : nothing}
-            ${series.target ? nothing : html`<div class="full">
-              <lcards-color-picker
-                .hass=${this.hass}
-                .value=${series.color ?? ''}
-                .showPreview=${true}
-                @value-changed=${(e) => this._patch(index, { color: e.detail.value || undefined })}>
-              </lcards-color-picker>
-            </div>`}
+            ${series.target || !on('color') ? nothing : this._renderColour(series, index, bands)}
           </div>
+        </lcards-form-section>`}
+
+        ${!on('echarts_options') ? nothing : html`<lcards-form-section header="Raw ECharts options" icon="mdi:code-braces" nested outlined
+          description="Apache ECharts series options for this series alone, merged over what the card sets"
+          ?expanded=${!!series.echarts_options}>
+          <ha-yaml-editor
+            .hass=${this.hass}
+            .defaultValue=${series.echarts_options ?? {}}
+            @value-changed=${(/** @type {CustomEvent} */ e) => {
+              if (e.detail.isValid === false) return;
+              const value = e.detail.value;
+              this._patch(index, { echarts_options: value && typeof value === 'object' && Object.keys(value).length ? value : undefined });
+            }}>
+          </ha-yaml-editor>
         </lcards-form-section>`}
       </lcards-form-section>
     `;
@@ -486,14 +991,32 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const sources = this._sources;
     return html`
       <div class="header">
-        <h3>Series</h3>
+        <!-- the studio's Series section is the heading -->
+        <span class="short">${this.short > 0 ? (this.short === 1 ? 'Add 1 more series' : `Add ${this.short} more series`) : ''}</span>
         <ha-button @click=${this._add}>
           <ha-icon icon="mdi:plus" slot="start"></ha-icon>
           Add series
         </ha-button>
       </div>
       ${sources.length
-        ? sources.map((series, index) => this._renderSeries(series, index, sources.length))
+        ? sources.map((series, index) => html`
+          <div class="series-slot ${this._dragOver === index && this._dragFrom !== index ? 'drag-over' : ''} ${this._dragFrom === index ? 'dragging' : ''}"
+            @dragover=${(/** @type {DragEvent} */ e) => {
+              if (this._dragFrom === null) return;
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              if (this._dragOver !== index) { this._dragOver = index; this.requestUpdate(); }
+            }}
+            @drop=${(/** @type {DragEvent} */ e) => {
+              if (this._dragFrom === null) return;
+              e.preventDefault();
+              const from = this._dragFrom;
+              this._dragFrom = null;
+              this._dragOver = null;
+              this._moveTo(from, index);
+            }}>
+            ${this._renderSeries(series, index, sources.length)}
+          </div>`)
         : html`<div class="empty">No series yet. Add one to plot an entity or a data source.</div>`}
     `;
   }

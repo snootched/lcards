@@ -28,8 +28,8 @@ style:
   fill:
     type: gradient
     gradient:
-      opacityFrom: 0.5
-      opacityTo: 0.05
+      opacity_from: 0.5
+      opacity_to: 0.05
   legend:
     show: true
 ```
@@ -37,10 +37,10 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.colors.series` | list | your theme's chart colours | Series colours, used in order |
-| `style.colors.stroke` | list | the series colours (black on polar area, the axis colour on box plots) | Line and outline colours |
+| `style.colors.stroke` | list | the series colours (on pie, donut and polar area: the background colour, so slices stand apart; the axis colour on box plots) | Line and outline colours; pie, donut and polar area outline every slice in the first |
 | `style.colors.fill` | list | the series colours | Area and column fill colours |
 | `style.colors.background` | colour | `transparent` | Chart background |
-| `style.colors.foreground` | colour | `var(--lcars-text-light)` | Default text and label colour |
+| `style.colors.foreground` | colour | `var(--lcars-text-light)` (`var(--lcars-text-dark)` in light mode) | Default text and label colour |
 | `style.colors.grid` | colour | your theme's grid colour | Grid line colour |
 | `style.colors.marker.fill` | list | the series colours | Point fill colours |
 | `style.colors.marker.stroke` | list | the foreground colour | Point outline colours |
@@ -51,6 +51,8 @@ style:
 | `style.colors.legend.default` | colour | the foreground colour | Legend text colour |
 | `style.colors.legend.items` | list | - | Legend text colour for each series, in order |
 | `style.colors.data_labels` | list | the foreground colour | Value label colours |
+| `style.colors.candlestick.up` | colour | the theme's success colour | Rising candles: see [Range charts](./types#range-charts) |
+| `style.colors.candlestick.down` | colour | the theme's error colour | Falling candles |
 
 ## style.stroke
 
@@ -71,15 +73,16 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.stroke.width` | number | `2` | Line width, px (0 to 10) |
-| `style.stroke.curve` | string | `smooth` | `smooth`, `straight`, `stepline` or `monotoneCubic` |
+| `style.stroke.width` | number | `2` (`1` on range areas) | Line width, px (0 to 10) |
+| `style.stroke.curve` | string | `smooth` (`straight` on range areas) | `smooth`, `straight`, `stepline` or `monotoneCubic` |
 | `style.stroke.dash_array` | number | `0` | Dash length, px; `0` is solid (0 to 20) |
 
 ## style.fill
 
 **`style.fill` sets how areas and columns are filled: solid, a gradient, or a pattern.** A gradient that fades out towards the bottom is the classic look for an area chart.
 
-- A gradient's `opacityFrom` and `opacityTo` fade the fill from the line down to the axis.
+- A gradient's `opacity_from` and `opacity_to` fade the fill from the line down to the axis.
+- Columns and bars can have rounded corners with `style.bar.border_radius`.
 
 ```yaml live
 type: custom:lcards-chart
@@ -94,25 +97,27 @@ style:
     gradient:
       shade: dark
       type: vertical
-      opacityFrom: 0.7
-      opacityTo: 0.05
+      opacity_from: 0.7
+      opacity_to: 0.05
 ```
 
 ::: details More about fills
-- **Pattern and image:** `pattern` draws ApexCharts' default stripes. `image` needs the image in [`style.chart_options`](#raw-apexcharts-options) (`fill.image.src`).
+- **Pattern and image:** `pattern` draws diagonal stripes over the fill. `image` fills with the picture in `style.fill.image` (a URL), repeated.
 - **Per series:** a series' own `opacity` wins over `style.fill.opacity` for that series.
-- **Chart types with their own fill:** range areas use opacity `0.35` and polar area charts `0.8` unless `style.fill.opacity` is set.
+- **Chart types with their own fill:** range areas and radars use opacity `0.35`, polar areas `0.8`, theme rivers `0.85`, 24-hour clocks `0.9`, sankey flows `0.45`, and timelines, bar races and 3D charts `1`, unless `style.fill.opacity` is set.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.fill.type` | string | `solid` | `solid`, `gradient`, `pattern` or `image` |
 | `style.fill.opacity` | number | `0.7` | Fill opacity, 0 to 1 |
-| `style.fill.gradient.shade` | string | - | `light` or `dark` |
-| `style.fill.gradient.type` | string | - | `horizontal`, `vertical`, `diagonal1` or `diagonal2` |
-| `style.fill.gradient.shadeIntensity` | number | - | How strong the shading is, 0 to 1 |
-| `style.fill.gradient.opacityFrom` | number | - | Opacity where the gradient starts, 0 to 1 |
-| `style.fill.gradient.opacityTo` | number | - | Opacity where the gradient ends, 0 to 1 |
+| `style.fill.image` | string | - | With `type: image`: the picture's URL |
+| `style.fill.gradient.shade` | string | - | `light` or `dark`: the gradient ends lighter or darker than it starts |
+| `style.fill.gradient.type` | string | `vertical` | `vertical` (top to bottom), `horizontal`, `diagonal1` or `diagonal2` |
+| `style.fill.gradient.shade_intensity` | number | `0.5` | How much lighter or darker the end is, 0 to 1 |
+| `style.fill.gradient.opacity_from` | number | `style.fill.opacity` | Opacity where the gradient starts, 0 to 1 |
+| `style.fill.gradient.opacity_to` | number | `0.1` with `opacity_from` set, else the fill opacity × 0.15 | Opacity where the gradient ends, 0 to 1 |
+| `style.bar.border_radius` | number | `0` | Corner radius of columns and bars, px (0 to 50) |
 
 ## style.markers
 
@@ -140,7 +145,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.markers.size` | number | `0` (`6` on scatter) | Point size, px (0 to 20); `0` hides them |
-| `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `triangle`, `star`, `cross`, `plus` or `line` |
+| `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `rhombus`, `triangle`, `star`, `cross`, `plus` or `line` |
 | `style.markers.stroke.width` | number | `2` (`0` on scatter) | Point outline width, px (0 to 10) |
 
 ## style.grid
@@ -194,7 +199,9 @@ style:
 
 ## style.theme
 
-**`style.theme` passes ApexCharts' own theme options: light or dark mode, and a monochrome palette made from shades of one colour.** Explicit colours take priority.
+**`style.theme` sets light or dark mode, and a monochrome palette made from shades of one colour.** Explicit colours take priority.
+
+- Light mode is for a chart on a light card: its text and tooltip default to dark on light.
 
 - Monochrome suits a donut or pie of several parts that belong together.
 
@@ -220,7 +227,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.theme.mode` | string | `dark` | `dark` or `light` |
+| `style.theme.mode` | string | `dark` | `dark` or `light`: light makes the text and the tooltip dark on light |
 | `style.theme.monochrome.enabled` | boolean | `false` | Colour the series in shades of one colour |
 | `style.theme.monochrome.color` | colour | the first series colour | The base colour |
 | `style.theme.monochrome.shade_to` | string | `dark` | `dark` or `light` |
@@ -229,6 +236,8 @@ style:
 ## Animation
 
 **`style.animation.preset` picks how the chart animates in when it first draws, and how it moves when new values arrive.** Without a preset charts animate like `lcars_standard`.
+
+- When your device asks for reduced motion, charts draw without animation.
 
 The chart below uses `lcars_dramatic`; reload the page to see it again.
 
@@ -259,11 +268,31 @@ style:
 |-----|------|---------|-------------|
 | `style.animation.preset` | string | - | One of the presets above |
 
-## Raw ApexCharts options
+## style.renderer
 
-**`style.chart_options` passes options straight to ApexCharts, for anything LCARdS doesn't cover.** It overrides everything else on these pages: see the [ApexCharts options reference](https://apexcharts.com/docs/options/).
+**`style.renderer` picks how the chart is drawn: on a canvas, or as SVG.** Canvas is the default and suits almost every dashboard, including long histories and wall tablets.
 
-- Only plain values work here; ApexCharts options that expect JavaScript functions can't be written in YAML.
+- SVG keeps lines sharp when the page is zoomed in, and the toolbar's save button then saves the drawing as it is.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+style:
+  renderer: svg
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.renderer` | string | `canvas` | `canvas` or `svg` |
+
+## Raw ECharts options
+
+**`style.echarts_options` passes options straight to Apache ECharts, for anything LCARdS doesn't cover.** It overrides everything else on these pages: see the [ECharts option reference](https://echarts.apache.org/en/option.html).
+
+- Only plain values work here; ECharts options that expect JavaScript functions can't be written in YAML.
 
 ```yaml live
 type: custom:lcards-chart
@@ -275,19 +304,22 @@ sources:
       func: avg
       duration: 2h
 style:
-  chart_options:
-    plotOptions:
-      bar:
-        borderRadius: 6
-        columnWidth: 60%
+  bar:
+    border_radius: 6
+  echarts_options:
+    yAxis:
+      min: 0
 ```
 
+- An option that ECharts keeps in a list (`yAxis`, `xAxis`) applies to every item when you give one object, so `yAxis: { min: 0 }` sets every Y axis. A list sets them one by one.
+- For one series, put the options on that source: `echarts_options` under the entry in [`sources`](./series#series-options).
+
 ::: details More about raw options
-- **Chart type:** `chart.type` here can't switch the chart to a type LCARdS doesn't support; use `chart_type`.
-- **Series data** always comes from `sources`; a `series` list here is replaced.
-- **Colours** here can be `var(--lcars-*)` names and `theme:` tokens too: they are resolved before ApexCharts sees them.
+- **Series data** always comes from `sources`. `series` here sets options on every series (an object) or on each in order (a list); the data stays.
+- **Colours** here can be `var(--lcars-*)` names and `theme:` tokens too: they are made concrete before the chart draws.
+- **Before 2026.12.1** this was `style.chart_options`, with ApexCharts options (stacking among them, now [`stack`](./series#stacking)); see [Charts before 2026.12.1](./upgrading#charts-before-2026-12-1) for what converts.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `style.chart_options` | object | - | ApexCharts options, deep-merged over everything LCARdS sets |
+| `style.echarts_options` | object | - | Apache ECharts options, deep-merged over everything LCARdS sets |

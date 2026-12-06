@@ -61,7 +61,7 @@ Requires **Home Assistant 2026.11 or newer**, and nothing else. Pair it with an 
 | `lcards-slider` | Bars and gauges to show or set a value |
 | `lcards-select-menu` | A grid of buttons for an `input_select` or `select` entity |
 | `lcards-data-grid` | Tables of live values, or decorative data cascades |
-| `lcards-chart` | Charts of history, statistics and data sources (ApexCharts) |
+| `lcards-chart` | Charts of history, statistics and data sources (Apache ECharts) |
 | `lcards-alert-overlay` | The full-screen overlay shown during an alert mode |
 | `lcards-msd-card` | Master Systems Display: a ship blueprint with cards joined by routed lines |
 | `lcards-astrometrics-card` | Star maps, planets and starships in 3D, driven by your entities |

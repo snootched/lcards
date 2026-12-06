@@ -101,9 +101,10 @@ jobs:
 
       # ── Release notes ─────────────────────────────────────────────────────
       # The notes are the docs page doc/releases/<version>.md (the source of truth),
-      # exported as GitHub markdown; GitHub appends its own commit list below.
+      # exported as GitHub markdown. No generated notes: GitHub picks the previous tag
+      # itself and its compare range was wrong (2026.11.0 compared from 2026.07.29.0).
       # A stable release needs that page with status: released (exit 3 if it is
-      # still in testing). A pre-release without a page gets GitHub's notes only.
+      # still in testing). A pre-release without a page gets an empty body.
       # Runs before tagging, so a failed check leaves no tag behind.
       - name: Release notes from the docs page
         id: notes
@@ -206,7 +207,7 @@ jobs:
             echo "❌ Missing main chunk: custom_components/lcards/chunks/lcards-main-*.js"
             ERRORS=$((ERRORS + 1))
           fi
-          # Lazily loaded chunks (e.g. ApexCharts) must ship next to lcards.js
+          # Lazily loaded chunks (e.g. the ECharts chart code) must ship next to lcards.js
           if ! ls custom_components/lcards/chunks/*.js >/dev/null 2>&1; then
             echo "❌ Missing lazy chunks: custom_components/lcards/chunks/"
             ERRORS=$((ERRORS + 1))
@@ -280,9 +281,9 @@ jobs:
             lcards-skill.zip
             lcards-plugin.zip
           prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
-          # The docs page's notes (empty when a pre-release has none), then GitHub's commit list.
+          # The docs page's notes (empty when a pre-release has none); no GitHub commit list.
           body_path: ${{ steps.notes.outputs.body }}
-          generate_release_notes: true
+          generate_release_notes: false
 
   # ── Docs archive ──────────────────────────────────────────────────────────────
   # A stable release's docs are built from its tag into /v/<version>/ and frozen

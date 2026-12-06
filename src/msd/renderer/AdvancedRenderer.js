@@ -985,7 +985,7 @@ export class AdvancedRenderer {
    *
    * Phase 3 COMPLETE: All overlay types now use instance-based architecture
    * - TextOverlay, ButtonOverlay, LineOverlay: Full migration
-   * - ApexChartsOverlay, StatusGridOverlay: Wrapper pattern
+   * - the old chart overlay, StatusGridOverlay: Wrapper pattern
    *
    * @private
    * @param {Object} overlay - Overlay configuration

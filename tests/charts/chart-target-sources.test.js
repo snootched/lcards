@@ -52,3 +52,20 @@ test('statistics and state colour maps carry to every series; no expander, no se
     assert.deepEqual(normalizeChartSources(cfg), []);
     assert.deepEqual(normalizeChartSources(cfg, () => []), []);
 });
+
+// the user (2026-12-05): a band on light.tv's brightness drew nothing. Home Assistant
+// never records a light's brightness (core light/entity.py, unrecorded attributes)
+test('unrecordedAttributeProblem: a light\'s brightness has no history; other attributes do', async () => {
+    const { unrecordedAttributeProblem } = await import('../../src/charts/chart-sources.js');
+    assert.match(unrecordedAttributeProblem('light.tv', 'brightness'), /doesn't keep a light's brightness/);
+    assert.match(unrecordedAttributeProblem('media_player.tv', 'media_position'), /media player's media position/);
+    assert.equal(unrecordedAttributeProblem('climate.hall', 'current_temperature'), null);
+    assert.equal(unrecordedAttributeProblem('light.tv', undefined), null);
+    assert.equal(unrecordedAttributeProblem(undefined, 'brightness'), null);
+});
+
+test('a target source\'s filter narrows what it expands to and is not copied onto the series', () => {
+    const series = normalizeChartSources({ sources: [{ target: { area_id: 'kitchen' }, filter: { device_class: 'power' }, type: 'area' }] },
+        () => ['sensor.a', 'sensor.b']);
+    assert.deepEqual(series.map(s => [s.entity, s.type, 'filter' in s]), [['sensor.a', 'area', false], ['sensor.b', 'area', false]]);
+});

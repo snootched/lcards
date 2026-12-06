@@ -86,7 +86,7 @@ function emptyValue(func, fill, lastValue) {
 }
 
 /**
- * Bucket points into fixed intervals aligned to the window start.
+ * Bucket points into fixed intervals: on the clock for an hour or less (and whole hours under a day), else from the window start.
  *
  * Buckets run from `window.start` up to (not past) `window.end` and never into
  * the future (`now`). Each output point is stamped with its bucket start.
@@ -117,7 +117,12 @@ export function groupBy(points, groupBy, window, now = Date.now()) {
   }
   previousLast = lastValue;
 
-  for (let bucketStart = window.start; bucketStart < limit; bucketStart += size) {
+  // buckets of an hour or less (or whole hours under a day) start on the clock: hourly at :00,
+  // 15 minutes at :00, :15, ... (from the window's start they fell on odd minutes)
+  const HOUR = 3_600_000;
+  const onClock = (size <= HOUR && HOUR % size === 0) || (size % HOUR === 0 && size < 24 * HOUR);
+  const first = onClock ? Math.floor(window.start / size) * size : window.start;
+  for (let bucketStart = first; bucketStart < limit; bucketStart += size) {
     const bucketEnd = bucketStart + size;
     const values = [];
     while (index < points.length && points[index].t < bucketEnd) {

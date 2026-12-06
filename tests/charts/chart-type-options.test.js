@@ -1,0 +1,91 @@
+/**
+ * The chart-type table the chart studio reads (src/charts/chart-type-options.js):
+ * every chart option in the schema has a row, every row names a real option and
+ * real chart types. A new option without a row would show on every chart type.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getChartSchema } from '../../src/cards/schemas/chart-schema.js';
+import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
+import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, optionApplies, sourceOptionApplies } from '../../src/charts/chart-type-options.js';
+
+const schema = getChartSchema();
+
+/** Options whose whole value is one control (a list of objects, raw options) */
+const WHOLE = new Set(['style.thresholds', 'style.echarts_options', 'style.colors.series', 'style.colors.stroke', 'style.colors.fill',
+    'style.colors.marker.fill', 'style.colors.marker.stroke', 'style.colors.legend.items', 'style.colors.data_labels',
+    'style.grid.row_colors', 'style.grid.column_colors', 'style.sunburst.levels', 'style.sankey.boxes', 'style.sankey.levels']);
+
+/** Every non-deprecated style option, as the table names them */
+function styleOptions() {
+    const out = [];
+    const walk = (node, path) => {
+        if (!node || node.deprecated) return;
+        if (WHOLE.has(path) || !node.properties) return out.push(path);
+        for (const [key, child] of Object.entries(node.properties)) walk(child, `${path}.${key}`);
+    };
+    walk(schema.properties.style, 'style');
+    return out;
+}
+
+test('every style option in the schema has a row in the chart-type table', () => {
+    const missing = styleOptions().filter((p) => !(p in OPTION_CHART_TYPES));
+    assert.deepEqual(missing, [], 'add these to OPTION_CHART_TYPES in src/charts/chart-type-options.js');
+});
+
+test('every row names an option in the schema and real chart types', () => {
+    const style = new Set(styleOptions());
+    const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands']);
+    for (const [path, types] of Object.entries(OPTION_CHART_TYPES)) {
+        assert.ok(style.has(path) || card.has(path), `${path} is not a chart option`);
+        for (const t of types) assert.ok(VALID_CHART_TYPES.includes(t), `${path}: ${t} is not a chart type`);
+    }
+    for (const key of ['span.start', 'span.end', 'span.offset']) assert.ok(schema.properties.span.properties[key.slice(5)], key);
+});
+
+test('every per-source option has a row, except where the data comes from', () => {
+    const sourceKeys = new Set(schema.properties.sources.items.anyOf.flatMap((b) => Object.keys(b.properties ?? {})));
+    // the source itself (entity, statistics, data source, target), the same on every chart type
+    const where = new Set(['entity', 'attribute', 'statistics', 'datasource', 'buffer', 'target', 'filter', 'sort', 'max_items', 'id', 'key', 'source', 'yaxis']);
+    const missing = [...sourceKeys].filter((k) => !where.has(k) && !(k in SOURCE_OPTION_CHART_TYPES));
+    assert.deepEqual(missing, [], 'add these to SOURCE_OPTION_CHART_TYPES');
+    for (const [key, types] of Object.entries(SOURCE_OPTION_CHART_TYPES)) {
+        assert.ok(sourceKeys.has(key), `${key} is not a source option`);
+        for (const t of types) assert.ok(VALID_CHART_TYPES.includes(t), `${key}: ${t} is not a chart type`);
+    }
+});
+
+test('options follow what the chart types draw', () => {
+    assert.equal(optionApplies('style.stroke.curve', 'pie'), false);
+    assert.equal(optionApplies('style.stroke.curve', 'line'), true);
+    assert.equal(optionApplies('style.thresholds', 'bar'), false);
+    assert.equal(optionApplies('style.bar.border_radius', 'barRace'), true);
+    assert.equal(optionApplies('state_bands', 'heatmap'), false);
+    assert.equal(optionApplies('style.grid3d.rows', 'scatter3D'), false);
+    // an option the table doesn't know shows rather than hides
+    assert.equal(optionApplies('style.something_new', 'pie'), true);
+    assert.equal(sourceOptionApplies('stack', 'pie'), false);
+    assert.equal(sourceOptionApplies('path', 'sunburst'), true);
+    // a one-series chart takes raw options from its first source only
+    assert.equal(sourceOptionApplies('echarts_options', 'pie', 0), true);
+    assert.equal(sourceOptionApplies('echarts_options', 'pie', 1), false);
+    assert.equal(sourceOptionApplies('echarts_options', 'line', 1), true);
+});
+
+test('the studio shows what an unset option is on each chart type', async () => {
+    const { optionDefault } = await import('../../src/charts/chart-type-options.js');
+    const two = [{ entity: 'a' }, { entity: 'b' }];
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'pie' }), true);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'radialBar', sources: [{ entity: 'a' }] }), false);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'gauge', sources: two }), true);
+    // several series name themselves in a legend; one doesn't
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: two }), true);
+    assert.equal(optionDefault('style.legend.show', { chart_type: 'line', sources: [{ entity: 'a' }] }), false);
+    assert.equal(optionDefault('style.data_labels.show', { chart_type: 'treemap' }), true);
+    assert.equal(optionDefault('style.fill.opacity', { chart_type: 'rangeArea' }), 0.35);
+    assert.equal(optionDefault('style.fill.opacity', { chart_type: 'area' }), 0.7);
+    assert.equal(optionDefault('style.stroke.width', { chart_type: 'rangeBar' }), 0);
+    assert.equal(optionDefault('style.xaxis.labels.show', { chart_type: 'barRace' }), false);
+    assert.equal(optionDefault('style.display.tooltip.theme', { style: { theme: { mode: 'light' } } }), 'light');
+    assert.equal(optionDefault('style.colors.series', { chart_type: 'line' }), undefined);
+});

@@ -91,8 +91,50 @@ export function stateMatches(state, filter, stateObj) {
   return filter.includes(stateClass(stateObj, state));
 }
 
+/** A `states` entry that is a range of numbers: above:N, below:N, at_least:N, at_most:N, between:N:M. */
+const RANGE_KEY = /^(above|below|at_least|at_most|between|between_exclusive):-?[\d.]+(:-?[\d.]+)?$/;
+
 /**
- * The runs to draw: merged by min_duration, then filtered by states.
+ * Whether a number is in a range key's range.
+ * @param {string} key
+ * @param {number} value
+ * @returns {boolean}
+ */
+export function inRange(key, value) {
+  const [word, a, b] = key.split(':');
+  const n = Number(a);
+  const m = Number(b);
+  switch (word) {
+    case 'above': return value > n;
+    case 'below': return value < n;
+    case 'at_least': return value >= n;
+    case 'at_most': return value <= n;
+    case 'between': return value >= Math.min(n, m) && value <= Math.max(n, m);
+    case 'between_exclusive': return value > Math.min(n, m) && value < Math.max(n, m);
+    default: return false;
+  }
+}
+
+/**
+ * A range key as words for a label: "above 50", "between 20 and 80".
+ * @param {string} key
+ * @returns {string|null} null for anything that isn't a range key
+ */
+export function rangeLabel(key) {
+  if (!RANGE_KEY.test(String(key))) return null;
+  const [word, a, b] = String(key).split(':');
+  if (word.startsWith('between')) return `between ${a} and ${b}`;
+  return `${word.replace('_', ' ')} ${a}`;
+}
+
+/** The run key of a number outside every range (never shaded) */
+const OUTSIDE = '\u0000outside';
+
+/**
+ * The runs to draw: merged by min_duration, then filtered by states. A `states`
+ * entry can be a range (above:50, between:20:80): a number in it counts as that
+ * range, so a band shades the stretches a value (brightness, a temperature)
+ * spent there.
  * @param {Array<{t: number, v: any}>} points
  * @param {{ states?: string[], min_duration?: string }} options
  * @param {import('../utils/ha-state-color.js').StateObj|null|undefined} stateObj
@@ -100,5 +142,15 @@ export function stateMatches(state, filter, stateObj) {
  */
 export function visibleRuns(points, { states, min_duration } = {}, stateObj = null) {
   const minMs = parseDuration(min_duration) ?? 0;
-  return mergeShortRuns(stateRuns(points), minMs).filter((r) => stateMatches(r.state, states, stateObj));
+  const ranges = Array.isArray(states) ? states.filter((k) => RANGE_KEY.test(String(k))) : [];
+  const keyed = ranges.length
+    ? (points ?? []).map((p) => {
+      const n = typeof p?.v === 'number' ? p.v : Number(p?.v);
+      if (p?.v === null || p?.v === '' || !Number.isFinite(n)) return p;
+      // numbers outside every range are one run, not a run per value (min_duration would
+      // otherwise fold each short one into the band before it)
+      return { ...p, v: ranges.find((r) => inRange(r, n)) ?? OUTSIDE };
+    })
+    : points;
+  return mergeShortRuns(stateRuns(keyed), minMs).filter((r) => stateMatches(r.state, states, stateObj));
 }

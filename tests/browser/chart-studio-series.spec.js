@@ -72,7 +72,7 @@ test('chart types and tabs link to the chart docs', async ({ page }) => {
         for (const type of ['line', 'radar', 'pie', 'boxPlot']) {
             studio._workingConfig = { ...studio._workingConfig, chart_type: type };
             await studio.updateComplete;
-            links[type] = [...studio.shadowRoot.querySelectorAll('.info-guide-links a')].map(a => a.getAttribute('href'))
+            links[type] = [...studio.shadowRoot.querySelectorAll('lcards-form-section[header="Chart Type"] .info-guide-links a')].map(a => a.getAttribute('href'))
                 .find(h => h.includes('/cards/chart/'));
         }
         const tabs = {};
@@ -91,5 +91,596 @@ test('chart types and tabs link to the chart docs', async ({ page }) => {
     expect(result.rangeAreaOffered).toBe(true);
     expect(result.rangeBarOffered).toBe(false);
     expect(result.links.pie).toBeTruthy();
-    expect(result.tabs).toEqual({ data: '/cards/chart/series', appearance: '/cards/chart/styling', advanced: '/cards/chart/styling#raw-apexcharts-options' });
+    expect(result.tabs).toEqual({ data: '/cards/chart/series', appearance: '/cards/chart/styling', advanced: '/cards/chart/styling#raw-echarts-options' });
+});
+
+test('Chart Studio appearance tab: gauge and candle sections for their chart types, new ECharts-era fields', async ({ page }) => {
+    await mountCase(page, 'chart-line', { height: '300' });
+    const sections = await page.evaluate(async () => {
+        await customElements.get('lcards-chart').getConfigElement(); // loads the editor chunk
+        await customElements.whenDefined('lcards-chart-studio-dialog');
+        const open = async (config) => {
+            const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+            studio.config = config;
+            document.body.appendChild(studio);
+            await studio.updateComplete;
+            studio._activeTab = 'appearance';
+            await studio.updateComplete;
+            const headers = [...studio.shadowRoot.querySelectorAll('lcards-form-section')].map(s => s.getAttribute('header'));
+            const html = studio.shadowRoot.innerHTML;
+            studio.remove();
+            return { headers, html };
+        };
+        const gauge = await open({ type: 'custom:lcards-chart', chart_type: 'radialBar', sources: [{ entity: 'sensor.demo_temperature' }] });
+        const candle = await open({ type: 'custom:lcards-chart', chart_type: 'candlestick', sources: [{ entity: 'sensor.demo_temperature', group_by: { func: 'ohlc', duration: '1h' } }] });
+        const line = await open({ type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] });
+        return { gauge: gauge.headers, candle: candle.headers, line: line.headers };
+    });
+    expect(sections.gauge).toContain('Gauges');
+    expect(sections.candle).toContain('Candles');
+    expect(sections.line).not.toContain('Gauges');
+    expect(sections.line).not.toContain('Candles');
+});
+
+/** Open the Chart Studio on a config, on one tab. */
+async function openStudio(page, config, tab) {
+    await mountCase(page, 'chart-line', { height: '300' });
+    await page.evaluate(async ({ config, tab }) => {
+        await customElements.get('lcards-chart').getConfigElement();
+        await customElements.whenDefined('lcards-chart-studio-dialog');
+        const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+        studio.config = config;
+        document.body.appendChild(studio);
+        await studio.updateComplete;
+        studio._activeTab = tab;
+        await studio.updateComplete;
+        /** @type {any} */ (window).__studio = studio;
+    }, { config, tab });
+}
+
+/** Section headers on the open tab. */
+const sectionHeaders = (page) => page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section'))].map((s) => s.header));
+
+// The 3D options, the type sections and the reference lines have studio fields (2026.12.1)
+test('the studio shows the 3D options for the 3D chart types', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'surface', sources: [{ entity: 'sensor.demo_temperature' }] }, 'appearance');
+    expect(await sectionHeaders(page)).toContain('3D');
+    const fields = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
+    expect(fields).toEqual(['Rows', 'Turn slowly by itself', 'Grid lines on the surface']);
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('chart_type', 'scatter3D');
+        await studio.updateComplete;
+    });
+    const scatter = await page.evaluate(() => [...(/** @type {any} */ (window).__studio.shadowRoot.querySelectorAll('lcards-form-section[header="3D"] ha-selector'))].map((s) => s.label));
+    expect(scatter).toEqual(['Turn slowly by itself']);
+});
+
+test('each chart type shows its own section', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'gauge', sources: [{ entity: 'sensor.demo_temperature' }] }, 'appearance');
+    const seen = {};
+    for (const [type, header] of [['gauge', 'Dial'], ['barRace', 'Bar race'], ['sunburst', 'Rings'], ['boxPlot', 'Boxes'], ['line', null]]) {
+        await page.evaluate(async (t) => {
+            const studio = /** @type {any} */ (window).__studio;
+            studio._updateConfig('chart_type', t);
+            await studio.updateComplete;
+        }, type);
+        const headers = await sectionHeaders(page);
+        seen[type] = ['Dial', 'Bar race', 'Rings', 'Boxes', '3D'].filter((h) => headers.includes(h));
+        expect(seen[type]).toEqual(header ? [header] : []);
+    }
+});
+
+test('reference lines: add a threshold and a zero line', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'elements');
+    expect(await sectionHeaders(page)).toContain('Reference lines');
+    const style = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="Reference lines"]');
+        [...section.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add threshold')).click();
+        await studio.updateComplete;
+        const value = section.querySelector('.axis-row ha-selector');
+        value.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 25 } }));
+        studio._updateConfig('style.zero_line', true);
+        await studio.updateComplete;
+        return studio._workingConfig.style;
+    });
+    expect(style.thresholds).toEqual([{ value: 25 }]);
+    expect(style.zero_line).toBe(true);
+    // a pie has no y axis: no reference lines
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('chart_type', 'pie');
+        await studio.updateComplete;
+    });
+    expect(await sectionHeaders(page)).not.toContain('Reference lines');
+});
+
+test('the series editor edits a sunburst path and raw options per series', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sunburst', sources: [{ entity: 'sensor.demo_temperature', path: ['Ground', 'Kitchen'] }] }, 'data');
+    const found = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const rings = [...list.shadowRoot.querySelectorAll('ha-selector')].filter((s) => s.label === 'Middle ring' || /^Ring \d/.test(s.label));
+        const path = { value: rings.map((r) => r.value) };
+        const raw = list.shadowRoot.querySelector('lcards-form-section[header="Raw ECharts options"] ha-yaml-editor');
+        raw.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { label: { show: true } }, isValid: true } }));
+        await studio.updateComplete;
+        return { path: path?.value, source: studio._workingConfig.sources[0] };
+    });
+    expect(found.path).toEqual(['Ground', 'Kitchen']);
+    expect(found.source.echarts_options).toEqual({ label: { show: true } });
+});
+
+// A new chart starts with its type: after the help (sources and docs links, the user
+// 2026-12-05) the type comes first on the Data tab and every tile can be picked before
+// there are series (they used to be locked until enough were added)
+test('a new chart picks its type first, then adds series that type needs', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', sources: [] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const tab = studio.shadowRoot.querySelector('.data-tab');
+        const sections = [...tab.children].filter((e) => e.tagName === 'LCARDS-FORM-SECTION' || e.tagName === 'LCARDS-CHART-SERIES-LIST-EDITOR');
+        const help = sections[0]?.getAttribute('header');
+        const first = sections[1];
+        const tile = [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.textContent.includes('Sankey'));
+        tile.click();
+        await studio.updateComplete;
+        const info = studio.shadowRoot.querySelector('lcards-form-section[header="Chart Type"]').textContent;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list.shadowRoot.querySelector('.header ha-button').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        return {
+            help,
+            first: first?.getAttribute('header') ?? first?.tagName,
+            type: studio._workingConfig.chart_type,
+            next: info.includes('Next, add a series below.'),
+            warning: [...list.shadowRoot.querySelectorAll('lcards-message')].map((m) => m.textContent).join(' '),
+            fields: [...list.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label)
+        };
+    });
+    expect(r.help).toMatch(/^Help/);
+    expect(r.first).toBe('Chart Type');
+    expect(r.type).toBe('sankey');
+    expect(r.next).toBe(true);
+    expect(r.fields).toEqual(expect.arrayContaining(['Box name', 'This series', 'Part of']));
+});
+
+// The tester's case (2026-12-05): two power sensors on a sankey. Left alone they stand
+// side by side under a total; "Part of" offers the other boxes (never the series
+// itself or one inside it) and takes a new name; the Flows list shows the result.
+test('sankey: boxes are picked, not typed, and the flows show while building', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet 1' },
+        { entity: 'sensor.demo_humidity', name: 'Overhead' }
+    ] }, 'data');
+    const flows = () => page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        await studio.updateComplete;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
+        return [...section.querySelectorAll('.flow-line span:first-child')].map((e) => e.textContent.trim());
+    });
+    expect(await flows()).toEqual(['Total → Outlet 1', 'Total → Overhead']);
+    const options = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 0;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[0];
+        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
+        const opts = picker.selector.select.options.map((o) => o.value);
+        // type a new box for the first, pick it for the second
+        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+        await studio.updateComplete;
+        return { opts, custom: picker.selector.select.custom_value };
+    });
+    expect(options.opts).toEqual(['(Top level)', 'Overhead']);
+    expect(options.custom).toBe(true);
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 1;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[1];
+        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
+        // the new box is offered, and Outlet 1 (Overhead isn't inside it)
+        if (!picker.selector.select.options.some((o) => o.value === 'Living room')) throw new Error('new box not offered');
+        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+    });
+    expect(await flows()).toEqual(['Living room → Outlet 1', 'Living room → Overhead']);
+    const saved = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.part_of));
+    expect(saved).toEqual(['Living room', 'Living room']);
+});
+
+// Found in the 2026-12-05 walkthrough: "Feeds a box" fell back to "Is part of a box"
+// until a box was picked, and a Box name typed before the entity turned the series
+// into a data source (a series with neither reads as the old format)
+test('sankey: the role sticks before a box is picked; a box name before the entity keeps an entity series', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list.shadowRoot.querySelector('.header ha-button').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        const field = (label) => [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === label);
+        field('Box name').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Grid' } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        field('This series').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'feeds' } }));
+        await list.updateComplete;
+        return { source: studio._workingConfig.sources[0], role: field('This series').value, picker: field('Feeds')?.label, kind: field('Source').value };
+    });
+    expect(r.source).toEqual({ entity: '', name: 'Grid' });
+    expect(r.kind).toBe('history');
+    expect(r.role).toBe('feeds');
+    expect(r.picker).toBe('Feeds');
+});
+
+// The walkthrough's blocker: a typed box (Living room) could only be put in another box
+// from the Appearance tab; it now has its own Part of in the Flows section
+test('sankey: a box without a series gets its own Part of in Flows', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet 1', part_of: 'Living room' },
+        { entity: 'sensor.demo_humidity', name: 'Overhead', part_of: 'Living room' }
+    ] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const flows = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
+        const box = [...flows.querySelectorAll('ha-selector')].find((s) => s.label === 'Living room: part of');
+        const options = box.selector.select.options.map((o) => o.value);
+        box.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'House' } }));
+        await studio.updateComplete;
+        const lines = [...studio.shadowRoot.querySelectorAll('lcards-form-section[header="Flows"] .flow-line span:first-child')].map((e) => e.textContent.trim());
+        return { options, boxes: studio._workingConfig.style?.sankey?.boxes, lines };
+    });
+    // not the boxes inside it
+    expect(r.options).toEqual(['(Top level)']);
+    expect(r.boxes).toEqual([{ name: 'Living room', part_of: 'House' }]);
+    expect(r.lines).toEqual(['House → Living room', 'Living room → Outlet 1', 'Living room → Overhead']);
+});
+
+// The walkthrough's gauge blocker: "red below 20 and blue above 80" had no form control
+test('colour by value: bands set in the series editor make a colour map (needle gauge)', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'gauge', sources: [{ entity: 'sensor.demo_humidity' }] }, 'data');
+    const color = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const sel = (label, nth = 0) => [...list.shadowRoot.querySelectorAll('ha-selector')].filter((s) => s.label === label)[nth];
+        const fire = async (el, value) => {
+            el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+            await studio.updateComplete;
+            await list.updateComplete;
+        };
+        const pick = async (label, nth, value) => {
+            const p = [...list.shadowRoot.querySelectorAll('label.field-label')].filter((l) => l.textContent === label)[nth].nextElementSibling;
+            p.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+            await studio.updateComplete;
+            await list.updateComplete;
+        };
+        await fire(sel('Colour'), 'value');
+        // first band: below 20, red
+        await fire(sel('Value'), 20);
+        await pick('Band colour', 0, 'var(--lcars-red)');
+        // second band: above 80, blue
+        [...list.shadowRoot.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add band')).click();
+        await list.updateComplete;
+        await fire(sel('When', 1), 'above');
+        await fire(sel('Value', 1), 80);
+        await pick('Band colour', 1, 'var(--lcars-blue)');
+        await pick('Other values', 0, 'var(--lcars-orange)');
+        return studio._workingConfig.sources[0].color;
+    });
+    expect(color).toEqual({ 'below:20': 'var(--lcars-red)', 'above:80': 'var(--lcars-blue)', default: 'var(--lcars-orange)' });
+});
+
+// Walkthrough batch B: a chart type sets up its series (grouping, statistics, a time span)
+test('picking a type and adding series sets up what the type needs', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_power' }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const tile = (name) => [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.textContent.includes(name));
+        const out = {};
+        tile('Candlestick').click();
+        await studio.updateComplete;
+        out.candle = studio._workingConfig.sources[0].group_by;
+        tile('Line').click();
+        await studio.updateComplete;
+        out.line = studio._workingConfig.sources[0].group_by;
+        tile('3D Skyline').click();
+        await studio.updateComplete;
+        out.span = studio._workingConfig.graph_span;
+        tile('Calendar').click();
+        await studio.updateComplete;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        [...list.shadowRoot.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add series')).click();
+        await studio.updateComplete;
+        out.calendarSeries = studio._workingConfig.sources[1];
+        tile('3D Scatter').click();
+        await studio.updateComplete;
+        await list.updateComplete;
+        out.short = list.shadowRoot.querySelector('.short')?.textContent.trim();
+        // the preview redraws after a short pause
+        await new Promise((r) => setTimeout(r, 1000));
+        await studio.updateComplete;
+        out.preview = studio.shadowRoot.querySelector('.preview-state-title')?.textContent.trim();
+        return out;
+    });
+    expect(r.candle).toEqual({ func: 'ohlc', duration: '1h', fill: 'null' });
+    expect(r.line).toBeUndefined();
+    expect(r.span).toBe('7d');
+    expect(r.calendarSeries).toEqual({ entity: '', statistics: { type: 'mean', period: 'day' } });
+    expect(r.short).toBe('Add 1 more series');
+    expect(r.preview).toBe('Add a series');
+});
+
+// Walkthrough 2 blocker: "Add" in the sunburst's path did nothing (the empty new row was dropped)
+test('sunburst rings: Add ring keeps the empty ring, suggests names other series use', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sunburst', sources: [
+        { entity: 'sensor.demo_power', path: ['Engineering'] },
+        { entity: 'sensor.demo_humidity' }
+    ] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 1;
+        list.requestUpdate();
+        await list.updateComplete;
+        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[1];
+        const middle = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Middle ring');
+        const suggested = middle.selector.select.options.map((o) => o.value);
+        middle.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Engineering' } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        [...card.querySelectorAll('ha-button')].find((b) => b.textContent.includes('Add ring')).click();
+        await list.updateComplete;
+        const rings = [...card.querySelectorAll('ha-selector')].filter((s) => s.label === 'Middle ring' || /^Ring \d/.test(s.label)).length;
+        return { suggested, rings, path: studio._workingConfig.sources[1].path };
+    });
+    expect(r.suggested).toEqual(['Engineering']);
+    expect(r.rings).toBe(2);
+    expect(r.path).toEqual(['Engineering']);
+});
+
+/** Drag with the mouse from one element to another (the drop places show once a drag starts). */
+async function mouseDrag(page, from, to) {
+    const a = /** @type {{x: number, y: number, width: number, height: number}} */ (await from.boundingBox());
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+    await page.waitForTimeout(150);
+    const b = /** @type {{x: number, y: number, width: number, height: number}} */ (await to.boundingBox());
+    await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height - 4, 16), { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+}
+
+// Batch E (the user, 2026-12-05): series reorder by dragging their handle
+test('series: drag a series by its handle to another place', async ({ page }) => {
+    // the chart type tiles have pictures (2026-12-05): the list sits lower
+    await page.setViewportSize({ width: 1200, height: 5200 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [
+        { entity: 'sensor.demo_power', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }, { entity: 'sensor.demo_temperature', name: 'C' }
+    ] }, 'data');
+    await page.evaluate(async () => {
+        const list = /** @type {any} */ (window).__studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = -1;
+        list.requestUpdate();
+        await list.updateComplete;
+    });
+    const list = page.locator('lcards-chart-series-list-editor');
+    await mouseDrag(page, list.locator('.drag-handle').nth(2), list.locator('.series-slot').nth(0));
+    const names = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.name));
+    expect(names).toEqual(['C', 'A', 'B']);
+});
+
+// Batch E: the sankey board, boxes dragged into boxes (part of) and onto Fed by (feeds)
+test('sankey board: drag series into a box and onto its Fed by', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Outlet' }, { entity: 'sensor.demo_humidity', name: 'Solar' }
+    ], style: { sankey: { boxes: [{ name: 'Living room' }, { name: 'House' }] } } }, 'data');
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chip = (name) => board.locator('.board-chip').filter({ hasText: name }).first();
+    const box = (name) => board.locator('.board-box').filter({ has: page.locator('.board-box-head .board-chip', { hasText: name }) }).last();
+    await mouseDrag(page, chip('Outlet'), box('Living room').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Living room'), box('House').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Solar'), box('House').locator(':scope > .board-fed'));
+    // a box can't go into one of its own parts
+    await mouseDrag(page, chip('House'), box('Living room').locator(':scope > .board-parts'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources).toEqual([
+        { entity: 'sensor.demo_power', name: 'Outlet', part_of: 'Living room' },
+        { entity: 'sensor.demo_humidity', name: 'Solar', feeds: 'House' }
+    ]);
+    expect(cfg.style.sankey.boxes).toEqual([{ name: 'House' }, { name: 'Living room', part_of: 'House' }]);
+});
+
+// The user (2026-12-05): a state band on a number (a light's brightness) had nothing to
+// compare. "Shade when: its value is in a range" writes a range key into states.
+test('state band: shade a range of a number', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }],
+        state_bands: [{ entity: 'sensor.demo_power' }] }, 'data');
+    const band = () => page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.state_bands[0]);
+    const pick = (label, value) => page.evaluate(async ([label, value]) => {
+        const studio = /** @type {any} */ (window).__studio;
+        await studio.updateComplete;
+        const section = studio.shadowRoot.querySelector('lcards-form-section[header="State bands"]');
+        const sel = [...section.querySelectorAll('ha-selector')].find((s) => s.label === label);
+        if (!sel) return false;
+        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+        await studio.updateComplete;
+        return true;
+    }, [label, value]);
+    expect(await pick('Shade when', 'range')).toBe(true);
+    expect(await pick('Value', 50)).toBe(true);
+    expect((await band()).states).toEqual(['above:50']);
+    expect(await pick('When', 'between')).toBe(true);
+    expect(await pick('To', 80)).toBe(true);
+    expect((await band()).states).toEqual(['between:50:80']);
+    // back to states clears the range
+    expect(await pick('Shade when', 'states')).toBe(true);
+    expect((await band()).states).toBeUndefined();
+});
+
+// The user (2026-12-05): Add state band wrote entity: '' (a schema error in the log
+// until an entity was picked), and a band on a light's brightness drew nothing:
+// Home Assistant never records it. The picker hides it; YAML that names it is warned.
+test('state band: Add starts clean; a light\'s brightness is hidden and explained', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = () => studio.shadowRoot.querySelector('lcards-form-section[header="State bands"]');
+        [...section().querySelectorAll('ha-button')].find((b) => /Add state band/.test(b.textContent)).click();
+        await studio.updateComplete;
+        const added = structuredClone(studio._workingConfig.state_bands);
+        studio._workingConfig = { ...studio._workingConfig, state_bands: [{ entity: 'light.tv', attribute: 'brightness' }] };
+        await studio.updateComplete;
+        const attr = [...section().querySelectorAll('ha-selector')].find((s) => s.label === 'Attribute');
+        return {
+            added,
+            hidden: attr?.selector?.attribute?.hide_attributes ?? [],
+            warning: [...section().querySelectorAll('lcards-message')].map((m) => m.textContent).join(' ')
+        };
+    });
+    expect(r.added).toEqual([{}]);
+    expect(r.hidden).toContain('brightness');
+    expect(r.warning).toMatch(/doesn't keep a light's brightness/);
+});
+
+// the target filter (2026-12-05): a series from a target shows the filter fields with
+// the values its entities have; picking one writes filter, clearing it removes filter
+test('a target series: the filter fields write filter and the count follows', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } }] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        // the harness's hass, with the sample registries (areas, entities)
+        studio.hass = /** @type {any} */ (window).__hass;
+        await studio.updateComplete;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        await list.updateComplete;
+        const fields = () => [...list.shadowRoot.querySelectorAll('ha-selector')];
+        const labels = fields().map((s) => s.label).filter((l) => /^Only these/.test(l));
+        const domain = fields().find((s) => s.label === 'Only these domains');
+        const offered = domain.selector.select.options;
+        domain.dispatchEvent(new CustomEvent('value-changed', { detail: { value: ['input_number'] } }));
+        await studio.updateComplete;
+        await list.updateComplete;
+        const written = structuredClone(studio._workingConfig.sources[0].filter);
+        const hint = [...list.shadowRoot.querySelectorAll('.helper-text')].map((e) => e.textContent).join(' ');
+        fields().find((s) => s.label === 'Only these domains').dispatchEvent(new CustomEvent('value-changed', { detail: { value: [] } }));
+        await studio.updateComplete;
+        return { labels, offered, written, hint, cleared: 'filter' in studio._workingConfig.sources[0] };
+    });
+    expect(r.labels).toEqual(['Only these domains', 'Only these device classes', 'Only these units', 'Only these integrations']);
+    expect(r.offered).toContain('input_number');
+    expect(r.written).toEqual({ domain: 'input_number' });
+    expect(r.hint).toMatch(/\d+ of \d+ entities kept as series/);
+    expect(r.cleared).toBe(false);
+});
+
+// The user (2026-12-05): an area source didn't show on the Flows board, and there was no
+// way to say solar feeds everything. The board shows a target's entities (as the chart
+// draws them); Top level's Fed by writes feeds: Total; Group by area sets the levels.
+test('sankey board: a target\'s entities show; a supply on Top level feeds everything', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } },
+        { entity: 'sensor.demo_power', name: 'Solar' }
+    ] }, 'data');
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio.hass = /** @type {any} */ (window).__hass;
+        await studio.updateComplete;
+    });
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chips = await board.locator('.board-chip').allTextContents();
+    expect(chips.map((c) => c.trim().split(/\s{2,}|\d/)[0].trim())).toEqual(expect.arrayContaining(['Lcards Test Power', 'Lcards Test Shields', 'Lcards Test Temperature', 'Solar']));
+    await mouseDrag(page, board.locator('.board-chip').filter({ hasText: 'Solar' }).first(), board.locator('.board-top > .board-fed'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources[1]).toEqual({ entity: 'sensor.demo_power', name: 'Solar', feeds: 'Total' });
+    // the flows: solar into the total, the total out to each entity
+    const lines = await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents();
+    expect(lines.map((l) => l.trim())).toEqual(expect.arrayContaining(['Solar → Total', 'Total → Lcards Test Power']));
+    await board.locator('ha-button').filter({ hasText: 'Group by area' }).click();
+    expect(await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.style.sankey.levels)).toEqual(['area']);
+    // now each entity sits under its area box
+    await expect(board.locator('.board-box-head .board-chip').filter({ hasText: 'Engineering' })).toHaveCount(1);
+});
+
+// The user (2026-12-05): renaming the total on the Appearance tab left the supplies
+// feeding a new box still called Total; the rename now carries feeds and part_of along
+test('sankey: renaming the total keeps what feeds it on Top level', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Kitchen' }, { entity: 'sensor.demo_humidity', name: 'Office' },
+        { entity: 'sensor.demo_energy', name: 'Solar', feeds: 'Total' }
+    ], style: { sankey: { boxes: [{ name: 'Floor', part_of: 'Total' }] } } }, 'data');
+    const cfg = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('style.sankey.total_name', 'Home');
+        studio._updateConfig('style.sankey.total_name', 'House');
+        await studio.updateComplete;
+        return studio._workingConfig;
+    });
+    expect(cfg.sources[2].feeds).toBe('House');
+    expect(cfg.style.sankey.boxes[0].part_of).toBe('House');
+    expect(cfg.style.sankey.total_name).toBe('House');
+});
+
+// The user (2026-12-05): (None) in the Background / Foreground colour pickers saved '',
+// which failed the colour pattern; an empty colour now removes the key
+test('a colour picker set to (None) removes the colour instead of saving an empty one', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }],
+        style: { colors: { background: 'var(--lcars-black)', foreground: 'var(--lcars-white)' } } }, 'data');
+    const colors = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._setNestedValue('style.colors.background', '');
+        studio._setNestedValue('style.colors.foreground', null);
+        await studio.updateComplete;
+        return studio._workingConfig.style.colors;
+    });
+    expect(colors).toEqual({});
+});
+
+// Walkthrough 3 (2026-12-05): a box's first part filled its parts area, so a second
+// meter dropped there went inside the first; meters in a box are chips now, and the
+// flow list repeated the tree once per supply; the Feeds list started empty
+test('sankey board: a second part dropped into a box joins the box; flows list once; Feeds offers the total', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 3600 });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { entity: 'sensor.demo_power', name: 'Console' }, { entity: 'sensor.demo_humidity', name: 'Lighting' },
+        { entity: 'sensor.demo_energy', name: 'Grid', feeds: 'Total' }, { entity: 'sensor.demo_battery', name: 'Solar', feeds: 'Total' },
+        { entity: 'sensor.demo_temperature', name: 'Climate' }
+    ], style: { sankey: { boxes: [{ name: 'Bridge' }] } } }, 'data');
+    const board = page.locator('.sankey-board');
+    await board.scrollIntoViewIfNeeded();
+    const chip = (name) => board.locator('.board-chip').filter({ hasText: name }).first();
+    const box = (name) => board.locator('.board-box').filter({ has: page.locator('.board-box-head .board-chip', { hasText: name }) }).last();
+    await mouseDrag(page, chip('Console'), box('Bridge').locator(':scope > .board-parts'));
+    await mouseDrag(page, chip('Lighting'), box('Bridge').locator(':scope > .board-parts'));
+    const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
+    expect(cfg.sources.slice(0, 2).map((s) => s.part_of)).toEqual(['Bridge', 'Bridge']);
+    // each flow once, though two supplies reach the same total
+    const lines = (await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents()).map((l) => l.trim());
+    expect(lines.filter((l) => l === 'Bridge → Console')).toHaveLength(1);
+    // Feeds on a series: the total first, then the boxes
+    const options = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+        list._expanded = 2;
+        list.requestUpdate();
+        await list.updateComplete;
+        const feeds = [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === 'Feeds');
+        return feeds?.selector.select.options.map((o) => o.value);
+    });
+    expect(options?.[0]).toBe('Total');
+    expect(options).toContain('Bridge');
+    expect(options).not.toContain('Solar');
 });

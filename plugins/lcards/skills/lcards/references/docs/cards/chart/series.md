@@ -27,6 +27,7 @@ What each series plots and where its data comes from, how much time the chart sh
 
 - Charts plot numbers. The states `on`/`off`, `open`/`closed`, `true`/`false` and `active`/`inactive` plot as 1 and 0; `curve: stepline` draws them as steps.
 - Other text states (`heat`, `home`, `docked` ...) don't plot. Pick a numeric attribute instead, or use a [data source](#data-sources) with `enum_mapping` to turn each state into a number. Chart Studio warns you when a series won't plot.
+- Home Assistant doesn't keep some attributes in its history: a light's brightness, colour, colour temperature and effect, and a media player's position. A chart of one has nothing to draw, so make a template sensor of it (Settings > Devices & services > Helpers) and chart that; it records from the moment it is made.
 
 ```yaml live
 # an attribute instead of the state
@@ -153,6 +154,7 @@ data_sources:
 - `target` is Home Assistant's target object: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id`, each one id or a list. A label counts on the entity, its device or its area.
 - Each series is named by its entity's name and takes the next colour of `style.colors.series`. The source's other keys (`statistics`, `attribute`, `type`, `curve`, `stroke_width`, `unit` ...) apply to every series; `name` is not used.
 - `sort` orders the series (and so their colours and legend entries): `name` (default), `state` (current value, low to high) or `none`. `max_items` keeps the first ones.
+- `filter` keeps only the entities of a kind: an area brings in its lights and switches too, so `device_class: power` keeps its power meters. It takes Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`. To cover the whole house, list your floors (`floor_id`) or areas: a target always names something.
 - The chart loads again when a label, area or device change in Home Assistant adds or removes an entity, not on every state change.
 
 ```yaml live
@@ -164,16 +166,49 @@ sources:
     stroke_width: 2
 ```
 
+```yaml live
+# every battery in two rooms, lowest first, as a bar race
+type: custom:lcards-chart
+chart_type: barRace
+sources:
+  - target:
+      area_id:
+        - kitchen
+        - office
+    filter:
+      device_class: battery
+    sort: state
+```
+
+```yaml live
+type: custom:lcards-chart
+sources:
+  # two rooms, but only the readings in percent: the bridge's temperature is left out
+  - target:
+      area_id:
+        - lcards_test_engineering
+        - lcards_test_bridge
+    filter:
+      unit_of_measurement: "%"
+```
+
 ::: details More about entities from Home Assistant
 - **Which entities:** hidden entities and configuration or diagnostic entities are left out unless named in `entity_id`, as in Home Assistant's own sections.
 - **Timelines:** on a `rangeBar` timeline, a `color` map (a colour per state) applies to every series. A single `color` is not used.
 - **Many entities:** every series is one more history fetch; use `max_items` on a label with many entities.
+- **Filter keys:** each takes one value or a list (`device_class: [power, energy]`); an entity is kept when it matches one value of every key given. Entities named in `entity_id` always stay.
+- **A sankey by room:** a target over your areas with `filter: { device_class: power }` and `style.sankey.levels: [area]` places every power meter under its room, without labelling each one. See [Sankey](./types#sankey).
 - **In Chart Studio:** a series' Entities choice switches between one entity and every entity of a label, area or device.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `sources[].target` | object | - | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list). One series per entity |
+| `sources[].filter` | object | - | Keep only the entities that match every key given |
+| `sources[].filter.domain` | string / list | - | Entity domains, such as `sensor` |
+| `sources[].filter.device_class` | string / list | - | Device classes, such as `power` or `energy` |
+| `sources[].filter.unit_of_measurement` | string / list | - | Units, such as `W` or `kWh` |
+| `sources[].filter.integration` | string / list | - | Integrations that provide the entity, such as `zha` |
 | `sources[].sort` | string | `name` | `name`, `state` or `none` |
 | `sources[].max_items` | number | - | At most this many series |
 
@@ -204,11 +239,15 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `name` | string | the entity's friendly name | Name in the legend and tooltip. A data source series is named after the data source (and its buffer) |
-| `type` | string | `chart_type` | `line`, `area`, `column` or `scatter`: draw this series differently from the chart |
+| `type` | string | `chart_type` | `line`, `area`, `column` (or `bar`, the same) or `scatter`: draw this series differently from the chart |
 | `yaxis_id` | string | the first axis | The `id` of the [Y axis](#y-axes) this series uses |
 | `group_by` | object | - | Combine points into time buckets: see [Grouping](#grouping) |
 | [Line styles](#line-styles) | | | `color`, `curve`, `stroke_width`, `stroke_dash` and `opacity` |
 | [Units and decimals](#units-and-decimals) | | | `unit` and `float_precision` |
+| [Stacking](#stacking) | | | `stack` |
+| [Colours by value](#colours-by-value) | | | `color` with `above:`, `below:` and `between:` |
+| [Marks](#marks) | | | `marks` |
+| `echarts_options` | object | - | Apache ECharts series options for this series alone: see [Raw ECharts options](./styling#raw-echarts-options) |
 
 ### Line styles
 
@@ -276,6 +315,91 @@ yaxis:
 |-----|------|---------|-------------|
 | `unit` | string | the entity's unit | Unit in tooltips and axis labels. Not taken from the entity when the series plots an attribute |
 | `float_precision` | number | up to 2 places | Decimal places in the tooltip (0 to 6). Without it, `style.yaxis.decimals` applies when set |
+
+### Stacking
+
+**`stack` draws series on top of each other, so the top line is their total: power per circuit, energy per room.** Series with the same `stack` name stack together; give two groups two names, and leave a series out of any stack to draw it on its own.
+
+- Stack series that are [grouped](#grouping) over the same buckets, so their points line up.
+- A stacked chart's axis always starts at zero.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: area
+graph_span: 12h
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    stack: house
+    group_by:
+      duration: 30min
+  - entity: sensor.office_power
+    name: Office
+    stack: house
+    group_by:
+      duration: 30min
+  - entity: sensor.garage_power
+    name: Garage
+    stack: house
+    group_by:
+      duration: 30min
+style:
+  legend:
+    show: true
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `stack` | string | - | Stack name: series with the same name are drawn on top of each other (line, area, column, bar and scatter) |
+
+### Colours by value
+
+**A series `color` can change with the value: red above a limit, orange near it, blue below.** Each stretch of the line takes the colour of the band it is in; an area's fill is banded the same way, by height, and [marks](#marks) take their value's colour.
+
+- The keys are the ones LCARdS uses for state colours: `above:N`, `at_least:N`, `below:N`, `at_most:N`, `between:N:M`, and `default` for everything else.
+- A `between` band wins over a wider `above` or `below` that also covers it.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 12h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    color:
+      above:15: var(--lcars-red)
+      between:8:15: var(--lcars-orange)
+      default: var(--lcars-blue)
+style:
+  stroke:
+    width: 3
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `color.above:N` | colour | - | Values above N (`at_least:N`: N and above) |
+| `color.below:N` | colour | - | Values below N (`at_most:N`: N and below) |
+| `color.between:N:M` | colour | - | Values from N to M |
+| `color.default` | colour | the next series colour | Values no other key covers |
+
+### Marks
+
+**`marks` points out a series' lowest and highest values, its latest value and its average.** Each mark is a small label in the series colour; the average is a dashed line across the chart.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 24h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+    marks:
+      - min
+      - max
+      - average
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `marks` | list | - | Any of `min`, `max`, `average` and `last` (line, area, column, bar and scatter) |
 
 ## Time window
 
@@ -383,7 +507,7 @@ sources:
 | `ohlc` | Open, high, low and close, for [candlesticks](./types#range-charts) |
 
 ::: details More about grouping
-- **Buckets** start at the window's start, one every `duration`, and stop at now; each value is drawn at the start of its bucket.
+- **Buckets** of an hour or less, and of whole hours under a day, start on the clock (hourly at :00, every 15 minutes at :00, :15 and so on); longer ones start at the window's start. They stop at now, and each value is drawn at the start of its bucket.
 - **Empty buckets with `fill: last`:** `delta`, `diff` and `sum` give `0` (nothing changed); the other functions repeat the last reading.
 - **`diff` in the first bucket** compares with the last reading before the window, and is `0` when there is none.
 :::
@@ -400,6 +524,8 @@ sources:
 
 - Each band is an entity's history, drawn state by state on the chart's time axis. Bands work on time charts: `line`, `area`, `column`, `scatter`, `rangeArea`, `rangeBar`, `candlestick` and `boxPlot`.
 - Only active states are shaded unless `states` says otherwise, so an `off` thermostat leaves the chart clear. `states` takes exact states and the words `active`, `inactive` and `unavailable`, as on a [timeline](./types#timelines).
+- A thermostat's state is its mode (`heat`), not whether it ran: `attribute: hvac_action` with `states: [heating]` shades the times the heating actually ran.
+- For a number (a light's brightness, a power reading), `states` takes a range instead: `above:50`, `below:20`, `between:20:80`, `at_least:50` or `at_most:20` shades the times the value was in it. In Chart Studio, set Shade when to "Its value is in a range".
 - Bands take the theme's state colours, as Home Assistant's history does: HA-LCARS shades heating orange and cooling blue. `color` sets one colour or a colour per state, with the same keys as the other cards' state colours.
 - `label: true` writes the state at the top of each band.
 
@@ -420,9 +546,25 @@ state_bands:
     label: true
 ```
 
+```yaml live
+# when it was warmer than 15 °C outside, behind the room's temperature
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    name: Hall
+state_bands:
+  - entity: sensor.demo_outdoor_temperature
+    states:
+      - above:15
+    min_duration: 30min
+    label: true
+```
+
 ::: details More about state bands
 - **Several bands** overlap where their states do; give each its own `color` and a lower `opacity` to tell them apart.
-- **An attribute** can be shaded instead of the state: `attribute: hvac_action` shades `heating` and `cooling`, what the thermostat is really doing rather than its mode.
+- **An attribute** can be shaded instead of the state, as `hvac_action` above. A light's brightness can't be: Home Assistant doesn't keep it in its history (see [Entity history](#entity-history)).
 - **The last band** runs to now and grows while the state holds.
 - **Colours follow the alert mode**, like the rest of the chart.
 :::
@@ -430,21 +572,21 @@ state_bands:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `state_bands` | list | - | The bands, each with the keys below |
-| `entity` | string | required | The entity whose states are shaded |
-| `attribute` | string | - | Shade this attribute's values instead of the state |
-| `states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable` |
-| `min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
-| `color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
-| `opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
-| `label` | boolean | `false` | Write the state at the top of each band |
+| `state_bands[].entity` | string | required | The entity whose states are shaded |
+| `state_bands[].attribute` | string | - | Shade this attribute's values instead of the state |
+| `state_bands[].states` | list | `[active]` | The states to shade: exact states and `active`, `inactive`, `unavailable`, or a range of a number (`above:50`, `below:20`, `between:20:80`, `at_least:N`, `at_most:N`) |
+| `state_bands[].min_duration` | string | - | A state shorter than this joins the one before it (`30s`, `10min`) |
+| `state_bands[].color` | colour / map | the theme's state colours | One colour, or a colour per state (`heat`, `active`, `inactive`, `unavailable`, `default`) |
+| `state_bands[].opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
+| `state_bands[].label` | boolean | `false` | Write the state at the top of each band |
 
 ## Linked charts
 
 **`sync_group` links chart cards: hovering one shows the same moment on all of them, so a temperature and the thermostat's timeline read together.**
 
-- Give every chart the same `sync_group` name. Charts with the same time window show their tooltips together, as one; the others (timelines, or a chart over a shorter window) show a dashed line at that moment.
-- The plots line up when the cards are stacked: the y-axis labels of linked charts are at least 60 px wide.
-- Drag across a chart to zoom in: the other linked charts zoom to the same time, each with a reset button, and resetting any of them resets them all. New data keeps the zoom until you reset it.
+- Give every chart the same `sync_group` name. Hovering one shows the tooltip for that moment on every other chart whose window includes it; a timeline or heatmap shows the moment as a dashed line.
+- The plots line up when the cards are stacked: the y-axis labels of linked charts get a column 60 px wide.
+- Drag across a chart to zoom in: the other linked charts zoom to the same time, and resetting any of them resets them all. New data keeps the zoom until you reset it.
 
 ```yaml live
 # hover this chart, then the next one: their tooltips move together; drag across one to zoom both
@@ -469,8 +611,8 @@ sources:
 
 ::: details More about linked charts
 - **Same window** means the same `graph_span` (and `span`, if set). A linked chart's rolling window ends on the next whole minute, so cards that load a few seconds apart still match.
-- **The dashed line** comes from LCARdS, so it also works between a timeline and a line chart, or a 12 hour chart and a 6 hour one; it shows only where the moment is inside that chart's window.
-- **Wider labels:** set `style.chart_options.yaxis.labels.minWidth` for labels wider than 60 px, on every chart in the group.
+- **Different windows:** a 12 hour chart and a 6 hour one still link; the moment shows only on the charts whose window includes it, and a zoom applies to each chart as far as its window goes.
+- **Wider labels:** set [`style.yaxis.labels.width`](./labels#style-xaxis-and-style-yaxis) on every chart in the group for labels wider than 60 px; longer labels are cut.
 :::
 
 | Key | Type | Default | Description |
@@ -515,4 +657,5 @@ sources:
 | `yaxis[].min` | number | automatic | Fixed lowest value |
 | `yaxis[].max` | number | automatic | Fixed highest value |
 | `yaxis[].decimals` | number | up to 2 places | Decimal places in the labels (0 to 6) |
+| `yaxis[].logarithmic` | boolean | `false` | A logarithmic scale (1, 10, 100, ...), for values that span several orders of magnitude; values must be above 0 |
 | `yaxis_id` | string | the first axis | On a series: the axis it uses |

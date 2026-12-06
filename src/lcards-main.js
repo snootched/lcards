@@ -442,7 +442,7 @@ const LCARdSCardClasses = [
         type: 'lcards-chart',
         name: 'LCARdS Chart',
         preview: true,
-        description: 'Data visualization chart powered by ApexCharts',
+        description: 'Charts of entity history, statistics and data sources',
         documentationURL: docsUrl(DOCS.chart),
         getEntitySuggestion: (_hass, entityId) => {
             const domain = entityId.split('.')[0];

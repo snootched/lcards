@@ -171,6 +171,7 @@ style:
 - In the row's `values`, `{entity}` alone is the entity's state, formatted like an entity cell. In a template, `{entity.state}`, `{entity.name}` (its name) and `{entity.attributes.NAME}` read that row's entity.
 - The copies take the row's place, so header rows above and rows below stay where they are. `style` applies to every copy.
 - `sort` orders the copies: `name` (default), `state` (numbers low to high, then text) or `none`. `max_items` keeps the first ones.
+- `filter` keeps only the entities of a kind, so an area lists its power meters and not its lights: Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`, each one value or a list. Entities named in `entity_id` always stay.
 - The rows follow Home Assistant: a label added or removed adds or removes a row, and a state change moves a row when `sort: state`.
 
 ```yaml live
@@ -203,6 +204,11 @@ style:
 |-----|------|---------|-------------|
 | `rows[].target` | object | - | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list). The row repeats per entity |
 | `rows[].values` | list | required | The cells of each copy; `{entity}` and `{entity.*}` read the copy's entity |
+| `rows[].filter` | object | - | Keep only the entities that match every key given |
+| `rows[].filter.domain` | string / list | - | Entity domains, such as `sensor` |
+| `rows[].filter.device_class` | string / list | - | Device classes, such as `power` or `battery` |
+| `rows[].filter.unit_of_measurement` | string / list | - | Units, such as `W` or `%` |
+| `rows[].filter.integration` | string / list | - | Integrations that provide the entity, such as `zha` |
 | `rows[].sort` | string | `name` | `name`, `state` or `none` |
 | `rows[].max_items` | number | - | At most this many copies |
 | `rows[].style` | object | - | Style for every cell of every copy |

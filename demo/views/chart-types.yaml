@@ -44,13 +44,14 @@ sections:
         chart_type: area
         graph_span: 1h
         sources: &four
-          - { entity: input_number.lcards_test_power, name: Power, curve: stepline }
-          - { entity: input_number.lcards_test_shields, name: Shields, curve: stepline }
-          - { entity: input_number.lcards_test_humidity, name: Humidity, curve: stepline }
-          - { entity: input_number.lcards_test_value, name: Value, curve: stepline }
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
         style:
           legend: { show: true, position: top }
-          fill: { type: gradient, gradient: { opacityFrom: 0.4, opacityTo: 0.05 } }
+          stroke: { curve: stepline }
+          fill: { type: gradient, gradient: { opacity_from: 0.4, opacity_to: 0.05 } }
         grid_options: { columns: 24, rows: 5 }
       - type: custom:lcards-chart
         chart_type: column

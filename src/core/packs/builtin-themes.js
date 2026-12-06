@@ -2,7 +2,7 @@
  * Builtin Themes Pack
  *
  * Contains all builtin LCARS theme definitions with token-based styling.
- * Also includes chart animation presets for ApexCharts integration.
+ * Also includes the chart card's animation presets.
  *
  * @module core/packs/themes/builtin-themes
  */
@@ -31,115 +31,28 @@ export const BUILTIN_THEMES_PACK = {
   defaultTheme: 'lcards-default',
 
   /**
-   * Chart Animation Presets
+   * Chart Animation Presets (style.animation.preset on the chart card)
    *
-   * Pre-configured animation profiles for ApexCharts (`chart.animations`).
-   * Easing names must be ApexCharts 7 `ApexEasing` names; unknown names
-   * silently fall back to easeInOutSine.
+   * duration: first draw (ms); easing: an Apache ECharts easing name;
+   * stagger: delay between series (ms); update_duration: data updates (ms).
    */
   chartAnimationPresets: {
-    /**
-     * LCARS Standard - Smooth and professional
-     * Use: Default for most charts
-     */
-    lcars_standard: {
-      enabled: true,
-      easing: 'easeInOutCubic',
-      speed: 800,
-      animateGradually: {
-        enabled: true,
-        delay: 150
-      },
-      dynamicAnimation: {
-        enabled: true,
-        speed: 350
-      }
-    },
+    /** LCARS Standard: smooth and professional; the default look */
+    lcars_standard: { enabled: true, duration: 800, easing: 'cubicInOut', stagger: 150, update_duration: 350 },
 
-    /**
-     * LCARS Dramatic - Cinematic entrance
-     * Use: Important reveals, status changes, alerts
-     */
-    lcars_dramatic: {
-      enabled: true,
-      easing: 'easeOutCubic',
-      speed: 1200,
-      animateGradually: {
-        enabled: true,
-        delay: 200
-      },
-      dynamicAnimation: {
-        enabled: true,
-        speed: 500
-      }
-    },
+    /** LCARS Dramatic: slow, sweeping entrance for showcase displays */
+    lcars_dramatic: { enabled: true, duration: 1200, easing: 'cubicOut', stagger: 200, update_duration: 500 },
 
-    /**
-     * LCARS Minimal - Quick and responsive
-     * Use: Secondary displays, less critical data
-     */
-    lcars_minimal: {
-      enabled: true,
-      easing: 'easeInCubic',
-      speed: 400,
-      animateGradually: {
-        enabled: false
-      },
-      dynamicAnimation: {
-        enabled: true,
-        speed: 200
-      }
-    },
+    /** LCARS Minimal: quick and subtle */
+    lcars_minimal: { enabled: true, duration: 400, easing: 'cubicIn', stagger: 0, update_duration: 200 },
 
-    /**
-     * LCARS Realtime - Optimized for high-frequency updates
-     * Use: Live sensor feeds, network traffic, system monitors
-     */
-    lcars_realtime: {
-      enabled: false,  // No entrance animation
-      easing: 'linear',
-      speed: 0,
-      animateGradually: {
-        enabled: false
-      },
-      dynamicAnimation: {
-        enabled: true,
-        speed: 100  // Very fast data updates
-      }
-    },
+    /** LCARS Realtime: no entrance, fast data updates for live sensors */
+    lcars_realtime: { enabled: true, duration: 0, easing: 'linear', stagger: 0, update_duration: 100 },
 
-    /**
-     * LCARS Alert - Attention-grabbing
-     * Use: Critical alerts, warnings, emergency displays
-     */
-    lcars_alert: {
-      enabled: true,
-      easing: 'easeOutCubic',
-      speed: 600,
-      animateGradually: {
-        enabled: true,
-        delay: 100
-      },
-      dynamicAnimation: {
-        enabled: true,
-        speed: 250
-      }
-    },
+    /** LCARS Alert: quick and attention-grabbing for alerts and warnings */
+    lcars_alert: { enabled: true, duration: 600, easing: 'cubicOut', stagger: 100, update_duration: 250 },
 
-    /**
-     * None - Disable all animations
-     * Use: Performance-critical situations, accessibility needs
-     */
-    none: {
-      enabled: false,
-      easing: 'linear',
-      speed: 0,
-      animateGradually: {
-        enabled: false
-      },
-      dynamicAnimation: {
-        enabled: false
-      }
-    }
+    /** None: no animation (performance, accessibility) */
+    none: { enabled: false, duration: 0, easing: 'linear', stagger: 0, update_duration: 0 }
   }
 };

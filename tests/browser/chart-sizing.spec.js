@@ -1,51 +1,31 @@
 /**
- * Charts follow their card's size, and chart types ApexCharts sizes poorly get
- * fitted defaults (2026-10-18). The chart used to keep its first pixel size and
- * overflow a card that shrank; a radar used about half a wide card's height.
+ * Charts follow their card's size (2026-10-18), timelines, state bands and
+ * sync_group (E1.1-E1.3), drawn with Apache ECharts (2026.12.1). Assertions read
+ * the chart's ECharts option and canvas through the card's ChartHost.
  */
 import { test, expect } from '@playwright/test';
-import { mountCase } from './support.js';
+import { mountCase, chartOption, chartPlot, chartReady, expectNoErrors } from './support.js';
 
-const svgSize = (page) => page.evaluate(() => {
-    const svg = document.querySelector('#mount > *').shadowRoot.querySelector('svg.apexcharts-svg');
-    const r = svg.getBoundingClientRect();
+/** The chart's canvas size in CSS px. */
+const canvasSize = (page) => page.evaluate(() => {
+    const canvas = document.querySelector('#mount > *').shadowRoot.querySelector('.chart-container canvas');
+    const r = canvas.getBoundingClientRect();
     return [Math.round(r.width), Math.round(r.height)];
 });
 
 test('the chart follows its card when the card is resized', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 700 });
-    await mountCase(page, 'chart-two-series', { width: '900', height: '312' });
-    await expect.poll(() => svgSize(page)).toEqual([900, 312]);
+    const card = await mountCase(page, 'chart-two-series', { width: '900', height: '312' });
+    await chartReady(card);
+    await expect.poll(() => canvasSize(page)).toEqual([900, 312]);
     await page.evaluate(() => Object.assign(document.getElementById('mount').style, { width: '450px', height: '250px' }));
-    await expect.poll(() => svgSize(page)).toEqual([450, 250]);
-    // ApexCharts' own min-height must not feed back into the size (it used to grow ~75px per redraw).
+    await expect.poll(() => canvasSize(page)).toEqual([450, 250]);
+    // the chart's own size must not feed back into the card (ApexCharts used to grow ~75px per redraw)
     await page.waitForTimeout(800);
-    expect(await svgSize(page)).toEqual([450, 250]);
+    expect(await canvasSize(page)).toEqual([450, 250]);
     await page.evaluate(() => Object.assign(document.getElementById('mount').style, { width: '700px', height: '400px' }));
-    await expect.poll(() => svgSize(page)).toEqual([700, 400]);
-});
-
-test('a three-axis radar fills most of a wide card', async ({ page }) => {
-    await page.setViewportSize({ width: 1000, height: 600 });
-    await mountCase(page, 'chart-two-series', { width: '900', height: '312' });
-    await page.evaluate(async () => window.__reconfigure({
-        type: 'custom:lcards-chart',
-        chart_type: 'radar',
-        sources: [
-            { entity: 'sensor.demo_temperature', name: 'Toronto' },
-            { entity: 'sensor.demo_outdoor_temperature', name: 'Bathroom' },
-            { entity: 'sensor.demo_humidity', name: 'Bedroom' }
-        ]
-    }));
-    const web = () => page.evaluate(() => {
-        const root = document.querySelector('#mount > *').shadowRoot;
-        const poly = root.querySelector('.apexcharts-radar-series polygon');
-        return poly ? Math.round(poly.getBoundingClientRect().height) : 0;
-    });
-    await expect.poll(web).toBeGreaterThan(200); // ApexCharts alone: about 150
-    const grid = await page.evaluate(() => [...document.querySelector('#mount > *').shadowRoot.querySelectorAll('.apexcharts-gridline')]
-        .filter(l => l.getBoundingClientRect().width > 0 && getComputedStyle(l).display !== 'none' && l.closest('.apexcharts-grid')?.getAttribute('visibility') !== 'hidden').length);
-    expect(grid).toBe(0);
+    await expect.poll(() => canvasSize(page)).toEqual([700, 400]);
+    await expectNoErrors(page);
 });
 
 test('a state change draws at once (the live history stream, a rolling window that ends now); one subscription per series', async ({ page }) => {
@@ -54,6 +34,9 @@ test('a state change draws at once (the live history stream, a rolling window th
     await expect.poll(last).not.toBeUndefined();
     await page.evaluate(() => window.__setState('input_number.demo_level', '87'));
     await expect.poll(last, { timeout: 2500 }).toBe(87);
+    // and it is drawn: the chart's last point
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].data.at(-1)[1], { timeout: 2500 }).toBe(87);
     await page.evaluate(() => window.__setState('input_number.demo_level', '12'));
     await expect.poll(last, { timeout: 2500 }).toBe(12);
     // one series, one subscription (a start racing another start left a second one, drawing every update twice)
@@ -63,43 +46,60 @@ test('a state change draws at once (the live history stream, a rolling window th
 
 test('rangeBar timeline: state runs as bars in their colours; a state change opens a new bar (E1.2)', async ({ page }) => {
     const card = await mountCase(page, 'chart-timeline', { width: '600', height: '240' });
-    const bars = () => card.evaluate(el => [...el.shadowRoot.querySelectorAll('.apexcharts-rangebar-area')].map(p => p.getAttribute('fill')));
+    await chartReady(card);
+    // the drawn bars: rectangles with their fills and state text
+    const bars = () => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true)
+        .filter((/** @type {any} */ e) => e.type === 'rect' && e.shape.width > 0 && e.style.fill && e.style.fill !== 'transparent')
+        .map((/** @type {any} */ e) => ({ fill: String(e.style.fill).toLowerCase(), text: e.getTextContent?.()?.style?.text })));
     await expect.poll(async () => (await bars()).length).toBeGreaterThan(2);
-    const fills = await bars();
-    // the configured heat colour and the input_select's graph colour are both drawn (rgba from ApexCharts)
-    expect(fills.some(f => /255,\s*119,\s*0/.test(f ?? ''))).toBe(true);
-    expect(fills.every(f => f && f !== 'none')).toBe(true);
+    // the configured heat colour is drawn
+    await expect.poll(async () => (await bars()).some(b => b.fill === '#ff7700')).toBe(true);
     // the mode row: one run (the helper's current value) until it changes
-    const modeRuns = () => card.evaluate(el => /** @type {any} */ (el)._chart?.w?.config?.series?.[1]?.data?.map((d) => d.state));
-    await expect.poll(modeRuns).toEqual(['Auto']);
+    const modeRuns = () => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getOption().series[1].data.length);
+    await expect.poll(modeRuns).toBe(1);
     await page.evaluate(() => window.__setState('input_select.demo_mode', 'Cool'));
-    await expect.poll(modeRuns, { timeout: 4000 }).toEqual(['Auto', 'Cool']);
-    // the last bar reaches now: its end grows with the window
-    const lastEnd = await card.evaluate(el => /** @type {any} */ (el)._chart.w.config.series[1].data.at(-1).y[1]);
-    expect(lastEnd).toBeGreaterThan(0);
+    await expect.poll(modeRuns, { timeout: 4000 }).toBe(2);
+    // the state is written on the bars that are wide enough
+    expect((await bars()).some(b => b.text === 'Auto')).toBe(true);
+    await expectNoErrors(page);
 });
 
+test('timeline: hovering a bar shows its state, times and duration', async ({ page }) => {
+    const card = await mountCase(page, 'chart-timeline', { width: '600', height: '240' });
+    await chartReady(card);
+    const plot = await chartPlot(card);
+    // the first row (Hall), a quarter of the way along
+    await page.mouse.move(plot.left + plot.width * 0.25, plot.top + plot.height * 0.25);
+    await page.mouse.move(plot.left + plot.width * 0.26, plot.top + plot.height * 0.25);
+    const tip = () => card.evaluate(el => el.shadowRoot.querySelector('.lcards-chart-tooltip')?.textContent ?? '');
+    await expect.poll(tip).toMatch(/Hall/);
+    expect(await tip()).toMatch(/\d+ (h|min|s)/);
+});
 
 test('state bands: a thermostat\'s heat and cool runs shaded behind the line; a state change adds a band (E1.1)', async ({ page }) => {
     const card = await mountCase(page, 'chart-bands', { width: '600', height: '300' });
-    const bands = () => card.evaluate(el => [...el.shadowRoot.querySelectorAll('.apexcharts-xaxis-annotations rect')]
-        .filter(r => Number(r.getAttribute('width')) > 0).map(r => r.getAttribute('fill')));
+    await chartReady(card);
+    const marks = async () => (await chartOption(card)).series.find(s => s.id === 'lcards-marks');
+    const bands = async () => (await marks())?.markArea.data ?? [];
     await expect.poll(async () => (await bands()).length).toBeGreaterThan(0);
-    expect((await bands()).every(f => ['#ff7700', '#4455ff'].includes(f ?? ''))).toBe(true);
-    // the line is still the only series
-    expect(await card.evaluate(el => /** @type {any} */ (el)._chart.w.config.series.length)).toBe(1);
-    const annotations = () => card.evaluate(el => /** @type {any} */ (el)._chart.w.config.annotations.xaxis.length);
+    expect((await bands()).every(([from]) => ['#ff7700', '#4455ff'].includes(from.itemStyle.color))).toBe(true);
+    // the line is still the only data series; the bands are not in the legend
+    const option = await chartOption(card);
+    expect(option.series.filter(s => s.id !== 'lcards-marks').length).toBe(1);
+    expect(option.legend[0].data).toEqual(['Hall']);
+    const count = async () => (await bands()).length;
     await page.evaluate(() => window.__setState('climate.demo_hall', 'off'));
     await page.waitForTimeout(1200);
-    const before = await annotations();
+    const before = await count();
     await page.evaluate(() => window.__setState('climate.demo_hall', 'heat'));
     // the new heat run opens a band only once it has length: wait for the next update
     await page.waitForTimeout(1500);
     await page.evaluate(() => window.__setState('climate.demo_hall', 'cool'));
-    await expect.poll(annotations, { timeout: 5000 }).toBeGreaterThan(before);
+    await expect.poll(count, { timeout: 5000 }).toBeGreaterThan(before);
 });
 
-test('sync_group: hovering one chart shows its time on every member, by ApexCharts or by the LCARdS cursor (E1.3)', async ({ page }) => {
+test('sync_group: hovering one chart shows its time on every member, other windows and timelines included (E1.3)', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1200 });
     const first = await mountCase(page, 'chart-sync', { width: '600', height: '220' });
     const base = { type: 'custom:lcards-chart', sync_group: 'hall', height: 220 };
     await page.evaluate(async (b) => {
@@ -109,34 +109,36 @@ test('sync_group: hovering one chart shows its time on every member, by ApexChar
     }, base);
     const charts = page.locator('lcards-chart');
     await expect(charts).toHaveCount(4);
-    for (const chart of await charts.all()) {
-        await expect.poll(() => chart.evaluate(el => /** @type {any} */ (el)._chartReady)).toBe(true);
-    }
-    const state = () => page.evaluate(() => [...document.querySelectorAll('lcards-chart')].map(el => ({
-        tooltip: el.shadowRoot.querySelector('.apexcharts-tooltip')?.classList.contains('apexcharts-active') ?? false,
-        cursor: !el.shadowRoot.querySelector('.sync-cursor').hidden
-    })));
-    // hover three quarters across the first chart's plot
-    const plot = await first.evaluate(el => /** @type {any} */ (el)._plotRect());
-    await page.mouse.move(plot.left + plot.width * 0.9, plot.top + plot.height / 2);
+    for (const chart of await charts.all()) await chartReady(chart);
+    // every member plots from the same x in its card (a fixed label column)
+    const lefts = await Promise.all((await charts.all()).map(c => c.evaluate(el => Math.round(/** @type {any} */ (el)._chart.plotRect().x))));
+    expect(new Set(lefts).size).toBe(1);
+    /** Per chart: its tooltip shows, and the time its x-axis pointer shows (null: hidden). */
+    const state = () => page.evaluate(() => [...document.querySelectorAll('lcards-chart')].map(el => {
+        const tip = el.shadowRoot.querySelector('.lcards-chart-tooltip');
+        const cs = tip ? getComputedStyle(tip) : null;
+        // ECharts hides its tooltip with visibility and opacity
+        const shown = !!cs && cs.display !== 'none' && cs.visibility !== 'hidden' && tip.style.opacity !== '0' && tip.textContent.trim() !== '';
+        const pointer = /** @type {any} */ (el)._chart.chart.getOption().xAxis[0].axisPointer;
+        return { tooltip: shown, pointer: pointer?.status === 'show' ? pointer.value : null };
+    }));
+    // hover three quarters across the first chart's plot (late in the 12 h window: inside the 6 h one too)
+    const plot = await chartPlot(first);
+    await page.mouse.move(plot.left + plot.width * 0.75, plot.top + plot.height / 2);
+    await page.mouse.move(plot.left + plot.width * 0.76, plot.top + plot.height / 2);
     // __mountExtra puts each card right after the first: power (6 h), timeline, humidity
-    await expect.poll(state).toEqual([
-        { tooltip: true, cursor: false },   // the hovered chart: its own tooltip
-        { tooltip: false, cursor: true },   // the last 6 h: the time is inside its window, the LCARdS cursor
-        { tooltip: false, cursor: true },   // a timeline: the LCARdS cursor
-        { tooltip: true, cursor: false }    // same window: ApexCharts syncs it
-    ]);
-    // the 6 h chart's cursor sits at the same time: right of its middle
-    const sixHour = page.locator('lcards-chart').nth(1);
-    const [cursorX, sixPlot] = await sixHour.evaluate(el => [el.shadowRoot.querySelector('.sync-cursor').getBoundingClientRect().left, /** @type {any} */ (el)._plotRect()]);
-    expect(cursorX).toBeGreaterThan(sixPlot.left + sixPlot.width * 0.6);
-    // leaving hides every cursor
-    await page.mouse.move(5, 5);
-    await expect.poll(async () => (await state()).map(s => s.cursor)).toEqual([false, false, false, false]);
+    await expect.poll(async () => (await state()).map(s => s.tooltip)).toEqual([true, true, false, true]);
+    const shown = await state();
+    // the timeline shows the time as its axis line, at the time the 12 h members show
+    expect(shown[2].pointer).not.toBeNull();
+    expect(Math.abs(shown[2].pointer - shown[3].pointer)).toBeLessThan(5 * 60_000);
+    // leaving hides every tooltip (below the last chart)
+    await page.mouse.move(780, 1190);
+    await expect.poll(async () => (await state()).map(s => s.tooltip)).toEqual([false, false, false, false]);
+    await expectNoErrors(page);
 });
 
-for (const toolbar of [true, false]) test(`sync_group zoom (toolbar ${toolbar ? 'on' : 'off'}): zooming one zooms both with a reset on each; live updates keep it; reset on either resets both (E1.3)`, async ({ page }) => {
-    // toolbar off: ApexCharts draws a lone reset control on a zoomed chart (the docs examples)
+for (const toolbar of [true, false]) test(`sync_group zoom (toolbar ${toolbar ? 'on' : 'off'}): zooming one zooms both; live updates keep it; reset on either resets both (E1.3)`, async ({ page }) => {
     const config = { type: 'custom:lcards-chart', chart_type: 'line', graph_span: '1h', sync_group: 'zoom', height: 220, style: { display: { toolbar } } };
     await mountCase(page, 'chart-sync', { width: '600', height: '220' });
     await page.evaluate(async (c) => {
@@ -145,17 +147,16 @@ for (const toolbar of [true, false]) test(`sync_group zoom (toolbar ${toolbar ? 
     }, config);
     const charts = page.locator('lcards-chart');
     await expect(charts).toHaveCount(2);
-    for (const chart of await charts.all()) {
-        await expect.poll(() => chart.evaluate(el => /** @type {any} */ (el)._chartReady)).toBe(true);
-    }
+    for (const chart of await charts.all()) await chartReady(chart);
     const state = () => page.evaluate(() => [...document.querySelectorAll('lcards-chart')].map(el => {
-        const w = /** @type {any} */ (el)._chart.w;
-        return { zoomed: !!w.interact.zoomed, min: w.globals.minX, max: w.globals.maxX, reset: !!el.shadowRoot.querySelector('.apexcharts-reset-icon') };
+        const host = /** @type {any} */ (el)._chart;
+        const win = host.xWindow();
+        return { zoomed: host.isZoomed(), min: win.min, max: win.max, chip: !!el.shadowRoot.querySelector('.reset-zoom') };
     }));
     const before = await state();
     expect(before[0].min).toBe(before[1].min);
     // drag a range across the first chart
-    const plot = await charts.first().evaluate(el => /** @type {any} */ (el)._plotRect());
+    const plot = await chartPlot(charts.first());
     await page.mouse.move(plot.left + plot.width * 0.3, plot.top + plot.height * 0.5);
     await page.mouse.down();
     await page.mouse.move(plot.left + plot.width * 0.6, plot.top + plot.height * 0.5, { steps: 8 });
@@ -165,16 +166,26 @@ for (const toolbar of [true, false]) test(`sync_group zoom (toolbar ${toolbar ? 
     expect(zoomed[1].min).toBe(zoomed[0].min);
     expect(zoomed[1].max).toBe(zoomed[0].max);
     expect(zoomed[0].max - zoomed[0].min).toBeLessThan(before[0].max - before[0].min);
-    expect(zoomed.map(s => s.reset)).toEqual([true, true]);
+    // toolbar off: the card's own reset control; on: the toolbar's
+    expect(zoomed.map(s => s.chip)).toEqual([!toolbar, !toolbar]);
     // a live update on the first chart keeps both zoomed where they were
     await page.evaluate(() => window.__setState('input_number.demo_level', '77'));
     await expect.poll(() => charts.first().evaluate(el => /** @type {any} */ (el)._seriesPoints?.[0]?.at(-1)?.v)).toBe(77);
     await page.waitForTimeout(500);
     expect((await state()).map(s => [s.zoomed, s.min, s.max])).toEqual(zoomed.map(s => [true, s.min, s.max]));
     // reset on the second chart resets both
-    await charts.nth(1).locator('.apexcharts-reset-icon').click();
+    if (toolbar) {
+        // the toolbar's reset button (its click handler, as the canvas icon calls it)
+        await charts.nth(1).evaluate(el => {
+            const chart = /** @type {any} */ (el)._chart.chart;
+            chart.getOption().toolbox[0].feature.myResetZoom.onclick(chart.getModel(), { dispatchAction: (/** @type {any} */ a) => chart.dispatchAction(a) });
+        });
+    } else {
+        await charts.nth(1).locator('.reset-zoom').click();
+    }
     await expect.poll(async () => (await state()).map(s => s.zoomed)).toEqual([false, false]);
     const after = await state();
     expect(after[0].max - after[0].min).toBe(before[0].max - before[0].min);
     expect(after[1].min).toBe(after[0].min);
+    await expectNoErrors(page);
 });

@@ -30,7 +30,7 @@ These rules apply to all card and editor source files. Color resolution has mult
 import { resolveColor } from '../../core/themes/resolve-color.js';
 
 resolveColor(value);                                     // CSS target: Lit, inline styles
-resolveColor(value, { concrete: true, element: this });  // Canvas2D, SVG attributes, anime.js, ApexCharts
+resolveColor(value, { concrete: true, element: this });  // Canvas2D, SVG attributes, anime.js, ECharts
 ```
 
 - **CSS target** keeps CSS variables live (computed functions become `color-mix(var(...))`). Alert modes rewrite palette variables without re-rendering cards, so this is what makes colours follow an alert.

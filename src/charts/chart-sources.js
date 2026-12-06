@@ -1,6 +1,6 @@
 /**
  * Turn a chart config's `sources[]` into series descriptors the fetcher and
- * the ApexCharts adapter use. Legacy configs are migrated first, so there is
+ * the option builders use. Legacy configs are migrated first, so there is
  * a single code path. Pure.
  *
  * @module charts/chart-sources
@@ -59,7 +59,7 @@ export function normalizeChartSources(config, expand = undefined) {
       if (!expand) return [];
       // each series is named by its entity and takes the next palette colour; a state
       // colour map (a rangeBar timeline) applies to every one
-      const { target, sort, max_items, name, color, ...rest } = item;
+      const { target, filter, sort, max_items, name, color, ...rest } = item;
       const shared = color && typeof color === 'object' ? { color } : {};
       return expand(item).map(entity => ({ ...rest, ...shared, entity, fromTarget: true }));
     })
@@ -92,6 +92,32 @@ export function seriesProducesArrays(series) {
 }
 
 /**
+ * Attributes Home Assistant leaves out of its history, by domain: the chartable
+ * ones of each entity component's `_entity_component_unrecorded_attributes`
+ * (core: components/light/entity.py, media_player/entity.py). A chart of one
+ * has nothing to draw.
+ */
+export const UNRECORDED_ATTRIBUTES = {
+  light: ['brightness', 'color_mode', 'color_temp_kelvin', 'effect', 'hs_color', 'rgb_color', 'rgbw_color', 'rgbww_color', 'xy_color',
+    'supported_color_modes', 'effect_list', 'min_color_temp_kelvin', 'max_color_temp_kelvin'],
+  media_player: ['media_position', 'media_position_updated_at', 'entity_picture', 'entity_picture_local', 'source_list', 'sound_mode_list']
+};
+
+/**
+ * Why an entity's attribute can't be charted from history, or null when it can.
+ * @param {string|undefined} entityId
+ * @param {string|undefined} attribute
+ * @returns {string|null}
+ */
+export function unrecordedAttributeProblem(entityId, attribute) {
+  if (!entityId || !attribute) return null;
+  const domain = String(entityId).split('.')[0];
+  if (!UNRECORDED_ATTRIBUTES[domain]?.includes(attribute)) return null;
+  const what = domain === 'light' ? 'a light\'s' : 'a media player\'s';
+  return `Home Assistant doesn't keep ${what} ${attribute.replace(/_/g, ' ')} in its history, so there is nothing to draw. Make a template sensor of it (Settings > Devices & services > Helpers) and chart that instead: it records from the moment it is made`;
+}
+
+/**
  * Explain why a series can't feed an array chart type, or null when it can.
  * @param {ChartSeries} series
  * @param {string} chartType
@@ -100,15 +126,19 @@ export function seriesProducesArrays(series) {
 export function arrayChartProblem(series, chartType) {
   if (!ARRAY_CHART_TYPES.has(chartType)) return null;
   if (chartType === 'rangeBar') {
-    if (series.kind !== 'history') return 'A rangeBar timeline needs entity history sources (an entity\'s states over time), not statistics or data sources';
-    return series.group_by ? 'A rangeBar timeline draws each state run: leave out group_by' : null;
+    if (series.kind !== 'history') return 'A timeline draws an entity\'s states over time: use Entity history as the source, not statistics or a data source';
+    return series.group_by ? 'A timeline draws each state as it was: set Group points by to (No grouping) (leave out group_by)' : null;
   }
-  if (chartType === 'rangeArea' && series.kind === 'statistics') return null; // min/max fetched
+  // from statistics the band is each period's min and max, fetched as they are: no grouping
+  if (chartType === 'rangeArea' && series.kind === 'statistics') {
+    return series.group_by ? 'With long-term statistics the band is each period\'s minimum and maximum: set Group points by to (No grouping) (leave out group_by)' : null;
+  }
   const need = { rangeArea: 'minmax', boxPlot: 'box', candlestick: 'ohlc' }[chartType];
-  if (!need) return `${chartType} needs interval data the chart can't build yet`;
+  const what = { rangeArea: 'Min/max band (range area)', boxPlot: 'Box plot values', candlestick: 'Open/high/low/close (candlestick)' }[chartType];
+  if (!need) return 'This chart type needs values this card can\'t build yet';
   return series.group_by?.func === need
     ? null
-    : `${chartType} needs group_by with func: ${need}`;
+    : `Set Grouping > Group points by to ${what} (group_by func: ${need})`;
 }
 
 /**

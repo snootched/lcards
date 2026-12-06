@@ -6,7 +6,7 @@
  * Home Assistant lists all three under Community sections in Create section.
  */
 import { test, expect } from '@playwright/test';
-import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestRooms, GALLERY_HELPERS } from './ha-client.mjs';
+import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestRooms, ensureTestPower, GALLERY_HELPERS, TEST_POWER } from './ha-client.mjs';
 
 const TOKEN = readToken();
 const DASH = 'lcards-test-sections';
@@ -18,6 +18,9 @@ test('LCARS sections: each renders its entities, in both looks; all three are in
     const client = await HAClient.connect(TOKEN);
     await ensureHelpers(client, GALLERY_HELPERS);
     const areas = await ensureTestRooms(client);
+    // the power meters in the bridge (2026-12-05, the sankey demo) are readings too
+    await ensureTestPower(client);
+    const bridgePower = Object.entries(TEST_POWER).filter(([, m]) => m.area === 'bridge').map(([id]) => id);
     const dashboards = await client.call({ type: 'lovelace/dashboards/list' });
     if (!dashboards.some((d) => d.url_path === DASH)) {
         await client.call({ type: 'lovelace/dashboards/create', url_path: DASH, title: 'LCARdS Test Sections', mode: 'storage', require_admin: false, show_in_sidebar: false });
@@ -68,7 +71,7 @@ test('LCARS sections: each renders its entities, in both looks; all three are in
     await expect.poll(async () => (await read())[1].entities.length, { timeout: 15_000 }).toBe(2);
     const [readings, gauges, controls, picardControls] = await read();
     expect(readings.title).toBe('LCARDS TEST BRIDGE');
-    expect(readings.rows).toEqual(['sensor.lcards_test_bridge_temperature', 'sensor.lcards_test_bridge_humidity']);
+    expect(readings.rows).toEqual(['sensor.lcards_test_bridge_temperature', 'sensor.lcards_test_bridge_humidity', ...bridgePower]);
     expect(gauges).toMatchObject({ title: 'LEVELS', entities: numbers });
     expect(controls.entities).toEqual([...toggles, 'light.lcards_test_lamp']);
     expect(picardControls.entities).toEqual(toggles);

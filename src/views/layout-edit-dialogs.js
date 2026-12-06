@@ -97,8 +97,12 @@ export function showPromptDialog({ title, message = '', label = '', value = '', 
         const input = document.createElement('ha-input');
         input.label = label;
         input.value = value;
-        input.autofocus = true;
+        // the dialog focuses an [autofocus] element as it opens; focus it again once it is
+        // shown, so typed keys never reach Home Assistant's own shortcuts (walkthrough 3:
+        // typing a box name opened Home Assistant's search)
+        input.setAttribute('autofocus', '');
         content.appendChild(input);
+        for (const ms of [150, 400]) setTimeout(() => { if (!settled && dialog.open) /** @type {any} */ (input).focus?.(); }, ms);
         dialog.appendChild(content);
 
         const submit = () => {

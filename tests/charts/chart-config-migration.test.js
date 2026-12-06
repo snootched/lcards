@@ -191,3 +191,35 @@ test('source wins over sources, as the old card did', () => {
     const r = migrateChartConfig({ type: T, source: 'sensor.a', sources: ['sensor.b'] });
     assert.deepEqual(r.config.sources, [{ entity: 'sensor.a' }]);
 });
+
+// 2026-12-05: flat chart-type keys moved into one block per chart type
+test('released flat chart-type keys move into their blocks', () => {
+    const { config, changed, notes } = migrateChartConfig({
+        type: 'custom:lcards-chart', chart_type: 'radialBar', sources: [{ entity: 'sensor.a' }],
+        style: { gauge_start_angle: -135, gauge_end_angle: 135, gauge_total: true, value_format: 'percent', group_rows: false, show_labels: false, color: 'var(--lcars-red)' }
+    });
+    assert.equal(changed, true);
+    assert.deepEqual(config.style, {
+        gauge: { start_angle: -135, end_angle: 135, total: true, percent: true },
+        timeline: { group_rows: false, show_labels: false },
+        box_plot: { color: 'var(--lcars-red)' }
+    });
+    assert.ok(notes.includes('style.value_format moved to style.gauge.percent'));
+    // a block the config already has wins over the old key
+    const kept = migrateChartConfig({ type: 'custom:lcards-chart', sources: [], style: { gauge_total: true, gauge: { total: false } } });
+    assert.equal(kept.config.style.gauge.total, false);
+});
+
+// the 2026-12-06 upgrade test: plain entity ids and the old buffer form converted with no
+// note, so the editor's upgrade notice said nothing about them
+test('migration notes name plain entity ids and the old buffer form', async () => {
+    const { migrateChartConfig } = await import('../../src/charts/chart-config-migration.js');
+    const plain = migrateChartConfig({ type: 'custom:lcards-chart', sources: ['sensor.a', 'sensor.b'] });
+    assert.ok(plain.changed);
+    assert.deepEqual(plain.config.sources, [{ entity: 'sensor.a' }, { entity: 'sensor.b' }]);
+    assert.ok(plain.notes.some((n) => /sensor\.a written as \{ entity: sensor\.a \}/.test(n)), plain.notes.join('; '));
+    const buffers = migrateChartConfig({ type: 'custom:lcards-chart', data_sources: { fridge: { entity: 'sensor.f' } },
+        sources: [{ datasource: 'fridge', buffer: 'transformation', key: 'smooth' }, { datasource: 'fridge', buffer: 'transformation.avg' }] });
+    assert.deepEqual(buffers.config.sources.map((s) => s.buffer), ['smooth', 'avg']);
+    assert.equal(buffers.notes.filter((n) => /buffer written as buffer: /.test(n)).length, 2, buffers.notes.join('; '));
+});
