@@ -15,6 +15,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getSchemaEntries } from '../../scripts/lib/card-schemas.js';
 import { loadHaLcars } from '../../scripts/lib/ha-lcars-reference.js';
+import { materialEntries } from '../../scripts/lib/third-party-material.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
@@ -255,12 +256,41 @@ test('UIX references: the snapshot pages, each attributed (CC BY 4.0), no MkDocs
     const meta = JSON.parse(readFileSync(join(ROOT, 'scripts/data/uix/meta.json'), 'utf8'));
     for (const page of meta.pages) {
         const md = readFileSync(join(skill, 'references/uix', page), 'utf8');
-        assert.match(md, /^<!-- From the UIX documentation, https:\/\/uix\.lf\.technology\/\S* \(commit [0-9a-f]{7}, .*CC BY 4\.0/, page);
+        // CC BY 4.0 section 3(a), visible where the page renders: the creator, the copyright
+        // notice, the licence link, and what was changed (issue #433).
+        const head = md.split('\n\n')[0];
+        assert.match(head, /^> \*\*From the \[UI eXtension \(UIX\) documentation\]\(https:\/\/uix\.lf\.technology\/\S*\)\*\* by Darryn Capes-Davis/, page);
+        for (const must of ['(commit `', 'https://creativecommons.org/licenses/by/4.0/', 'MIT License', 'Thomas Lovén', 'Darryn Capes-Davis', 'Changed for the LCARdS skill', 'LICENSE.txt', 'docs-LICENSE.md']) {
+            assert.ok(head.includes(must), `${page}: credit names ${must}`);
+        }
         assert.ok(!/^\s*(!!!|\?\?\?|=== ")/m.test(md) && !/<img/i.test(md) && !/\u2014/.test(md), page);
         for (const [, href] of md.matchAll(/\]\(((?!https?:|#)[^)\s#]+)/g)) {
             assert.ok(existsSync(join(skill, 'references/uix', page, '..', href)), `${page}: link ${href} resolves in the package`);
         }
     }
+});
+
+test('third-party material: licence files beside the pages, THIRD_PARTY_NOTICES.md with every skill entry and its texts, credits in the plugin README', () => {
+    const verbatim = [
+        ['references/uix/LICENSE.txt', 'scripts/data/uix/LICENSE.txt'],
+        ['references/uix/docs-LICENSE.md', 'scripts/data/uix/docs-LICENSE.md'],
+        ['references/ha-lcars/LICENSE', 'scripts/data/ha-lcars/LICENSE'],
+    ];
+    for (const [shipped, source] of verbatim) {
+        assert.equal(readFileSync(join(skill, shipped), 'utf8'), readFileSync(join(ROOT, source), 'utf8'), `${shipped} is the upstream licence, verbatim`);
+    }
+    const notices = readFileSync(join(skill, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+    for (const m of materialEntries('skill')) {
+        assert.ok(notices.includes(`## ${m.name}`) && notices.includes(m.authors) && notices.includes(m.license_url), `${m.id} credited`);
+        for (const f of m.license_files) assert.ok(notices.includes(readFileSync(join(ROOT, f), 'utf8').trim()), `${m.id}: ${f} text included`);
+    }
+    for (const f of ['THIRD_PARTY_NOTICES.md', 'references/uix/LICENSE.txt', 'references/ha-lcars/LICENSE']) {
+        assert.ok(existsSync(join(plugin, 'skills/lcards', f)), `plugin carries ${f}`);
+    }
+    const readme = readFileSync(join(plugin, 'README.md'), 'utf8');
+    assert.ok(readme.includes('## Credits') && readme.includes('Darryn Capes-Davis') && readme.includes('THIRD_PARTY_NOTICES.md'));
+    const guide = readFileSync(join(skill, 'references/ha-lcars/guide.md'), 'utf8');
+    assert.ok(guide.includes('Jesse Wisener') && guide.includes('/blob/master/LICENSE') && guide.includes('[LICENSE](LICENSE)'));
 });
 
 test('the plugin hook runs the checker on LCARdS YAML only: errors block, warnings inform', () => {

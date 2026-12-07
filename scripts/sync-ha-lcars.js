@@ -8,6 +8,7 @@
  *                                         name, the helper entities
  *   scripts/data/ha-lcars/guide.md        the README from installation to known issues
  *                                         (classes, tips), images and layout tables removed
+ *   scripts/data/ha-lcars/LICENSE         HA-LCARS's MIT licence, verbatim (the skill ships it)
  *
  * Reads a local ha-lcars checkout (default ../ha-lcars, or --repo=<dir>); with --remote, or
  * when there is no checkout, fetches the same files from GitHub (master). Both outputs are
@@ -15,7 +16,7 @@
  * changes (`npm run sync:ha-lcars`). `--check` exits 1 when the committed snapshot differs
  * from the source instead of writing.
  *
- * HA-LCARS: https://github.com/th3jesta/ha-lcars (MIT, Jesse Wisener).
+ * HA-LCARS: https://github.com/th3jesta/ha-lcars (MIT, Jesse Wisener). @third-party ha-lcars: registered in scripts/data/third-party-material.json.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -256,6 +257,7 @@ async function main() {
   const files = {
     'snapshot.json': JSON.stringify(snapshot, null, 1) + '\n',
     'guide.md': guide,
+    LICENSE: await source.read('LICENSE'),
   };
   if (flag('check')) {
     // The commit and date always move; compare content only.

@@ -1,0 +1,265 @@
+{
+ "$comment": "Every piece of material LCARdS ships that does not come from npm: code ported from other projects, copied text, pictures, sounds, SVGs, data. npm packages are in third-party.json, fonts in src/assets/fonts/fonts.json. Hand-written. Fields: name, url, authors (who to credit), copyright (the lines a licence asks to keep), license (SPDX id or a phrase), license_url, license_files (verbatim texts shipped with the material), uses (what LCARdS takes), changes (what LCARdS changed; null when used as is), paths (repo globs of the files that hold it), ships (bundle: the integration; skill: the user skill and Claude plugin; docs: the docs site). THIRD_PARTY_LICENSES, the THIRD_PARTY_NOTICES files of the integration and the skill, and the docs credits page are generated from this (scripts/lib/third-party-material.js). tests/docs/third-party-material.test.js fails on a shipped asset, a data snapshot or a ported source file that no entry covers. See .claude/rules/licensing.md.",
+ "material": [
+  {
+   "id": "ha-frontend",
+   "name": "Home Assistant frontend",
+   "url": "https://github.com/home-assistant/frontend",
+   "authors": "The Home Assistant authors",
+   "copyright": [],
+   "license": "Apache-2.0",
+   "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+   "license_files": [
+    "scripts/data/licenses/Apache-2.0.txt"
+   ],
+   "uses": "Entity state colours and the active/inactive split (src/common/entity/state_active.ts, state_color.ts, color/battery_color.ts, get_states.ts, src/common/const.ts, src/common/string/slugify.ts, src/components/chart/timeline-color.ts), ported to JavaScript; the colour variable blocks of src/resources/theme/color/wa.globals.ts and semantic.globals.ts, transcribed for the theme generator's preview and export.",
+   "changes": "Ported from TypeScript to JavaScript, reduced to what LCARdS needs and adapted to LCARdS's colour resolution; the CSS variable blocks keep only the colour lines.",
+   "paths": [
+    "src/utils/ha-state-color.js",
+    "src/core/themes/themeGeneratorCore.js",
+    "src/editor/components/theme-browser/lcards-theme-generator-view.js",
+    "scripts/generate-lcards-ha-semantic-tokens.js"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "ha-lcars",
+   "name": "HA-LCARS",
+   "url": "https://github.com/th3jesta/ha-lcars",
+   "authors": "Jesse Wisener (th3jesta) and the HA-LCARS contributors",
+   "copyright": [
+    "Copyright (c) 2024 Jesse Wisener"
+   ],
+   "license": "MIT",
+   "license_url": "https://github.com/th3jesta/ha-lcars/blob/master/LICENSE",
+   "license_files": [
+    "scripts/data/ha-lcars/LICENSE"
+   ],
+   "uses": "The LCARS colour codes and themes (the full theme library, vendored for the theme generator's \"Load from ha-lcars library\", and the colours of LCARdS's Picard themes); in the skill, the HA-LCARS README from installation to known issues, its palette, role variables, themes and helper entities.",
+   "changes": "The theme library is vendored as it is; the README is converted to plain markdown (images and layout tables removed); the variables and themes are rendered as tables.",
+   "paths": [
+    "yaml/theme/ha-lcars-all-themes.yaml",
+    "yaml/theme/ha-lcars-lcards-themes.yaml",
+    "scripts/data/ha-lcars/**",
+    "scripts/sync-ha-lcars.js",
+    "scripts/export-vendored-ha-lcars-theme.js",
+    "scripts/export-vendored-ha-lcars-all-themes.js",
+    "src/editor/components/theme-browser/lcards-theme-generator-view.js"
+   ],
+   "ships": [
+    "bundle",
+    "skill"
+   ]
+  },
+  {
+   "id": "uix-docs",
+   "name": "UI eXtension (UIX) documentation",
+   "url": "https://uix.lf.technology/",
+   "authors": "Darryn Capes-Davis (Lint-Free Technology), building on Thomas Lovén's card-mod",
+   "copyright": [
+    "Copyright (c) 2019 Thomas Lovén",
+    "Copyright (c) 2025 Darryn Capes-Davis"
+   ],
+   "license": "CC-BY-4.0 AND MIT",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "license_files": [
+    "scripts/data/uix/docs-LICENSE.md",
+    "scripts/data/licenses/CC-BY-4.0.txt",
+    "scripts/data/uix/LICENSE.txt"
+   ],
+   "uses": "Ten pages of the UIX documentation (quick start, FAQ, using UIX on cards, entities, templates and themes, the application and DOM concepts, debugging cards) as references in the LCARdS skill. The prose is licensed CC BY 4.0, the code blocks and configuration examples MIT.",
+   "changes": "Converted from MkDocs to plain markdown (front matter, images, admonitions, tabs and attribute lists removed); links to pages not included point at the UIX site.",
+   "paths": [
+    "scripts/data/uix/**",
+    "scripts/sync-uix-docs.js"
+   ],
+   "ships": [
+    "skill"
+   ]
+  },
+  {
+   "id": "lcars-dpad",
+   "name": "lcars (joernweissenborn)",
+   "url": "https://github.com/joernweissenborn/lcars",
+   "authors": "Garrett, and Jörn Weißenborn (joernweissenborn)",
+   "copyright": [
+    "Copyright (c) 2014 Garrett- original edition and some remaining portions.",
+    "Copyright (c) 2020 Jörn Weißenborn (joernweissenborn) all other portions."
+   ],
+   "license": "MIT",
+   "license_url": "https://github.com/joernweissenborn/lcars/blob/master/LICENSE",
+   "license_files": [
+    "scripts/data/licenses/MIT-lcars.txt"
+   ],
+   "uses": "The SVG of the D-pad control, from lcars/img/lcars_xy_circle_widget_semi_optimized_id.svg.",
+   "changes": "Adapted for inline use: split into named segments, restyled with theme colours.",
+   "paths": [
+    "src/core/packs/components/dpad/**"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "engage-ncc-1701-a",
+   "name": "engage (warp-drive-engineering)",
+   "url": "https://github.com/warp-drive-engineering/engage",
+   "authors": "Chris Thoburn and the engage contributors",
+   "copyright": [
+    "Copyright (c) 2022 Chris Thoburn & contributors"
+   ],
+   "license": "MIT",
+   "license_url": "https://github.com/warp-drive-engineering/engage/blob/main/LICENSE.md",
+   "license_files": [
+    "scripts/data/licenses/MIT-engage.txt"
+   ],
+   "uses": "The USS Enterprise NCC-1701-A master systems display SVGs (NCC-1701-a.svg and NCC-1701-a-blue.svg) used as built-in MSD backgrounds.",
+   "changes": "Adapted for the MSD card (edited in Inkscape); an attribution comment added.",
+   "paths": [
+    "src/assets/msd/ncc-1701-a.svg",
+    "src/assets/msd/ncc-1701-a-blue.svg"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "anomaly-shuttlecraft",
+   "name": "Shuttlecraft 15 MSD (anomaly)",
+   "url": "https://github.com/adejong5",
+   "authors": "anomaly (adejong5 on GitHub), co-maintainer of HA-LCARS",
+   "copyright": [
+    "Shuttlecraft 15 master systems display by anomaly (adejong5)"
+   ],
+   "license": "CC-BY-SA-4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "license_files": [
+    "scripts/data/licenses/CC-BY-SA-4.0.txt"
+   ],
+   "uses": "The Type-6 shuttlecraft (Shuttlecraft 15) master systems display SVG, a built-in MSD background. Shared by the author on the HA-LCARS Discord.",
+   "changes": "An attribution comment added to the file. Any copy or adaptation of this SVG stays under CC BY-SA 4.0.",
+   "paths": [
+    "src/assets/msd/enterprise-d-shuttlecraft15-anomaly.svg"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "freesvg-kelvin",
+   "name": "New spaceship Enterprise vector drawing (FreeSVG)",
+   "url": "https://freesvg.org/new-spaceship-enterprise-vector-drawing",
+   "authors": "charner1963, via FreeSVG.org",
+   "copyright": [],
+   "license": "Public domain",
+   "license_url": "https://freesvg.org/",
+   "license_files": [],
+   "uses": "The Kelvin-timeline USS Enterprise drawing, a built-in MSD background.",
+   "changes": "Adapted for the MSD card; an attribution comment added.",
+   "paths": [
+    "src/assets/msd/ncc-1701-kelvin.svg"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "trekcore-audio",
+   "name": "Star Trek sound effects (TrekCore.com)",
+   "url": "https://www.trekcore.com/audio/",
+   "authors": "Recordings from Star Trek (CBS Studios), collected by TrekCore.com",
+   "copyright": [
+    "Star Trek and its sound effects are owned by CBS Studios Inc."
+   ],
+   "license": "No licence: show audio used as a non-commercial fan production",
+   "license_url": "https://www.trekcore.com/audio/",
+   "license_files": [],
+   "uses": "The alert, beep, power and interface sounds of the built-in sound schemes.",
+   "changes": "Renamed for the sound schemes.",
+   "paths": [
+    "src/assets/sounds/**"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "nasa-usgs-maps",
+   "name": "NASA and USGS planetary maps",
+   "url": "https://astrogeology.usgs.gov/",
+   "authors": "NASA (Earth Observatory, Scientific Visualization Studio, JPL/Space Science Institute) and USGS Astrogeology",
+   "copyright": [],
+   "license": "Public domain",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+   "license_files": [],
+   "uses": "The equirectangular maps of the Sun, planets and moons for astrometrics globes; each file's source is named in its image pack description (src/core/packs/lcards-images-pack.js) and in scripts/make-planet-maps.mjs.",
+   "changes": "Resized to 2048 x 1024 WebP; some poles filled or unseen areas greyed.",
+   "paths": [
+    "src/assets/images/nasa-*.webp",
+    "src/assets/images/usgs-*.webp"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "pixabay-pexels-photos",
+   "name": "Pixabay and Pexels photos",
+   "url": "https://pixabay.com/",
+   "authors": "astrographix_visuals, geralt, hans, janson_g, kifoku and WikiImages (Pixabay); Pexels",
+   "copyright": [],
+   "license": "Pixabay Content License; Pexels License",
+   "license_url": "https://pixabay.com/service/license-summary/",
+   "license_files": [],
+   "uses": "Space, star field, station and Borg photos in the built-in image library; each file's author and number are in its image pack description.",
+   "changes": null,
+   "paths": [
+    "src/assets/images/astrographix_visuals-*",
+    "src/assets/images/geralt-*",
+    "src/assets/images/hans-*",
+    "src/assets/images/janson_g-*",
+    "src/assets/images/kifoku-*",
+    "src/assets/images/pexels-*",
+    "src/assets/images/wikiimages-*"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "celestrak-jpl-data",
+   "name": "CelesTrak satellite elements and JPL planetary data",
+   "url": "https://celestrak.org",
+   "authors": "CelesTrak (Dr T.S. Kelso); NASA JPL Solar System Dynamics",
+   "copyright": [],
+   "license": "CelesTrak data used under its usage policy; JPL data public domain",
+   "license_url": "https://celestrak.org/webmaster.php",
+   "license_files": [],
+   "uses": "Satellite mean elements (GP data) for the astrometrics card's Earth satellites; JPL's approximate planet elements, Small-Body Database elements and planetary satellite mean elements for the ephemeris.",
+   "changes": "Reduced to the elements LCARdS uses.",
+   "paths": [
+    "src/core/astrometrics/satellite-data.json",
+    "src/core/astrometrics/ephemeris.js"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  }
+ ],
+ "own": {
+  "$comment": "LCARdS's own work (MIT, the repository LICENSE): files under src/assets/ that are not third-party material. A shipped asset must match an entry above or one of these globs.",
+  "paths": [
+   "src/assets/models/*.glb",
+   "src/assets/msd/galaxy-class-lineart.svg",
+   "src/assets/images/astro-studio/**",
+   "src/assets/images/chart-types/**",
+   "src/assets/images/picker/**",
+   "src/assets/images/saturn-rings-profile.webp",
+   "scripts/data/picture-theme.json",
+   "scripts/data/third-party.json",
+   "scripts/data/third-party-material.json"
+  ]
+ }
+}
