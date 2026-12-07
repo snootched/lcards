@@ -15,6 +15,12 @@
  *   `unhandledrejection` listener for imports nothing catches (lcards-main.js).
  *
  * No automatic reload: it could throw away an unsaved edit.
+ *
+ * The Refresh button clears the stale copies first (`refreshPage()`): the stub
+ * `/lcards/lcards.js?v=<version>` is served with a month-long max-age and Home
+ * Assistant's service worker keeps its own copy, so when its files change under
+ * the same version (a reinstall, dev builds) a plain reload runs the old stub,
+ * which imports the old, deleted chunks again and the toast comes back.
  */
 import { lcardsLog } from './lcards-logging.js';
 
@@ -116,7 +122,7 @@ export function showUpdateNotice(serverVersion) {
             action: {
                 text: 'Refresh',
                 primary: true,
-                action: () => globalThis.location.reload(),
+                action: () => { refreshPage(); },
             },
             duration: -1,
             dismissable: true,
@@ -125,6 +131,49 @@ export function showUpdateNotice(serverVersion) {
         composed: true,
     }));
     return true;
+}
+
+/** How long Refresh waits for the caches before it reloads anyway. */
+const CLEAR_TIMEOUT_MS = 3000;
+
+/**
+ * Drop LCARdS's files from the service worker's caches and fetch the stub past
+ * the HTTP cache, so the reload after it gets the current bundle.
+ * @returns {Promise<void>}
+ */
+export async function clearBundleCache() {
+    const g = /** @type {any} */ (globalThis);
+    const boot = g.window?.__LCARDS_BOOT__;
+    const base = new URL(boot?.base ?? '/lcards/', g.location.href).href;
+    const storage = g.caches;
+    if (storage) {
+        for (const name of await storage.keys()) {
+            const cache = await storage.open(name);
+            const stale = (await cache.keys()).filter((/** @type {Request} */ req) => req.url.startsWith(base));
+            await Promise.all(stale.map((/** @type {Request} */ req) => cache.delete(req)));
+        }
+    }
+    if (boot?.src && typeof g.fetch === 'function') {
+        // 'reload' skips the HTTP cache and stores the fresh copy in it
+        await g.fetch(boot.src, { cache: 'reload', credentials: 'same-origin' });
+    }
+}
+
+/**
+ * The Refresh button: clear the stale bundle copies (at most a few seconds),
+ * then reload.
+ * @returns {Promise<void>}
+ */
+export async function refreshPage() {
+    try {
+        await Promise.race([
+            clearBundleCache(),
+            new Promise((resolve) => setTimeout(resolve, CLEAR_TIMEOUT_MS)),
+        ]);
+    } catch (err) {
+        lcardsLog.warn('[UpdateNotice] Could not clear the cached bundle; reloading anyway:', err);
+    }
+    globalThis.location.reload();
 }
 
 /**

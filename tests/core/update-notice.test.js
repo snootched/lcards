@@ -8,6 +8,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     isChunkLoadError, isNewerVersion, compareVersions, showUpdateNotice, loadChunk, _resetUpdateNotice, UPDATE_TOAST_ID,
+    clearBundleCache, refreshPage,
 } from '../../src/utils/update-notice.js';
 import { IntegrationService } from '../../src/core/services/IntegrationService.js';
 
@@ -21,6 +22,43 @@ function fakePage(version = '2026.12.1') {
 }
 
 const shim = { window: globalThis.window, document: globalThis.document };
+const ORIGIN = 'http://ha.local:8123';
+const STUB = `${ORIGIN}/lcards/lcards.js?v=2026.12.2-dev.1&log=info`;
+
+/**
+ * Home Assistant's service worker caches (file-cache holds every /lcards/ file it
+ * served), fetch and location.reload, recording what happens in order.
+ */
+function fakeBrowser({ fetchHangs = false } = {}) {
+    const steps = [];
+    const fileCache = new Map([
+        [STUB, 'old stub'],
+        [`${ORIGIN}/lcards/chunks/lcards-main-OLD.js`, 'old main'],
+        [`${ORIGIN}/local/picture.png`, 'a user file'],
+    ]);
+    const cache = {
+        keys: async () => [...fileCache.keys()].map((url) => ({ url })),
+        delete: async (/** @type {any} */ req) => { steps.push(`delete ${req.url.replace(ORIGIN, '')}`); return fileCache.delete(req.url); },
+    };
+    const saved = { caches: globalThis.caches, fetch: globalThis.fetch, location: globalThis.location };
+    Object.assign(globalThis, {
+        caches: { keys: async () => ['file-cache'], open: async () => cache },
+        fetch: (/** @type {string} */ url, /** @type {any} */ init) => {
+            steps.push(`fetch ${url.replace(ORIGIN, '')} ${init?.cache}`);
+            return fetchHangs ? new Promise(() => {}) : Promise.resolve({ ok: true });
+        },
+    });
+    Object.defineProperty(globalThis, 'location', {
+        configurable: true, writable: true,
+        value: { href: `${ORIGIN}/lovelace/0`, reload: () => steps.push('reload') },
+    });
+    globalThis.window = /** @type {any} */ ({ lcards: { version: '2026.12.2-dev.1' }, __LCARDS_BOOT__: { log: 'info', base: '/lcards/', src: STUB } });
+    const restore = () => {
+        Object.assign(globalThis, { caches: saved.caches, fetch: saved.fetch });
+        Object.defineProperty(globalThis, 'location', { configurable: true, writable: true, value: saved.location });
+    };
+    return { steps, fileCache, restore };
+}
 beforeEach(() => _resetUpdateNotice());
 afterEach(() => {
     globalThis.window = shim.window;
@@ -103,4 +141,56 @@ test('IntegrationService: a reconnect to an updated backend shows the toast; the
     service._applyInfo({ available: true, version: '2026.12.2', capabilities: [] });
     assert.equal(toasts.length, 1);
     assert.match(toasts[0].message, /2026\.12\.2/);
+});
+
+test('Refresh drops the cached LCARdS files and refetches the stub past the HTTP cache before reloading', async () => {
+    // a dev build or reinstall under the same ?v=: a plain reload ran the old stub
+    // from the caches, its deleted chunks failed again and the toast came back
+    const b = fakeBrowser();
+    try {
+        await refreshPage();
+        assert.deepEqual(b.steps, [
+            'delete /lcards/lcards.js?v=2026.12.2-dev.1&log=info',
+            'delete /lcards/chunks/lcards-main-OLD.js',
+            'fetch /lcards/lcards.js?v=2026.12.2-dev.1&log=info reload',
+            'reload',
+        ]);
+        assert.deepEqual([...b.fileCache.values()], ['a user file'], 'other files stay cached');
+    } finally {
+        b.restore();
+    }
+});
+
+test('Refresh still reloads when the caches cannot be cleared or the fetch hangs', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const b = fakeBrowser({ fetchHangs: true });
+    try {
+        const done = refreshPage();
+        await new Promise((r) => setImmediate(r));
+        t.mock.timers.tick(3000);
+        await done;
+        assert.equal(b.steps.at(-1), 'reload');
+    } finally {
+        b.restore();
+    }
+    const c = fakeBrowser();
+    globalThis.caches = /** @type {any} */ ({ keys: async () => { throw new Error('SecurityError'); } });
+    try {
+        await refreshPage();
+        assert.deepEqual(c.steps, ['reload']);
+    } finally {
+        c.restore();
+    }
+});
+
+test('without a service worker or a stub URL there is nothing to clear', async () => {
+    const b = fakeBrowser();
+    globalThis.caches = /** @type {any} */ (undefined);
+    globalThis.window.__LCARDS_BOOT__ = { log: null };
+    try {
+        await clearBundleCache();
+        assert.deepEqual(b.steps, []);
+    } finally {
+        b.restore();
+    }
 });

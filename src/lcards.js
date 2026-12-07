@@ -17,8 +17,12 @@ let log = null;
 // Inlined, not imported: a module shared with the main chunk would land in this
 // entry and be imported back without the query string (see above).
 let base = '/lcards/';
+// This stub's own URL: the update notice refetches it past the caches before a
+// refresh (src/utils/update-notice.js).
+let src = null;
 try {
     const url = new URL(import.meta.url);
+    src = url.href;
     log = url.searchParams.get('log');
     const dir = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1);
     if ((url.protocol === 'http:' || url.protocol === 'https:') && dir.startsWith('/')) {
@@ -27,6 +31,6 @@ try {
 } catch (_e) {
     // Unusual module URL: default log level, assets under /lcards/.
 }
-window.__LCARDS_BOOT__ = { log, base };
+window.__LCARDS_BOOT__ = { log, base, src };
 
 import('./lcards-main.js');
