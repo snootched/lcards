@@ -257,6 +257,31 @@
    "ships": [
     "bundle"
    ]
+  },
+  {
+   "id": "lcards-voice-skin",
+   "name": "LCARdS Voice Skin for Kiosk Satellite",
+   "url": "https://github.com/snootched/lcards-ks-voice-skin",
+   "authors": "Jason Weyermars (snootched), the LCARdS author",
+   "copyright": [
+    "Copyright 2026 Jason Weyermars (snootched)"
+   ],
+   "license": "Apache-2.0",
+   "license_url": "https://github.com/snootched/lcards-ks-voice-skin/blob/main/LICENSE",
+   "license_files": [
+    "doc/.vitepress/theme/voice-skin/LICENSE",
+    "doc/.vitepress/theme/voice-skin/NOTICE"
+   ],
+   "uses": "The plugin's preview drawing kit (preview/kit.js, modules.js, frames.js, presets.js), run by the docs' voice skin preview page to draw every frame, module and preset.",
+   "summary": "The voice skin preview on the Kiosk Satellite docs page",
+   "changes": "A header naming the source commit and this credit is added to each file; the code is unchanged.",
+   "paths": [
+    "doc/.vitepress/theme/voice-skin/**",
+    "scripts/sync-voice-skin.js"
+   ],
+   "ships": [
+    "docs"
+   ]
   }
  ],
  "own": {

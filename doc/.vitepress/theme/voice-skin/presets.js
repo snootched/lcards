@@ -1,5 +1,6 @@
-// Snapshot of lcards-ks-voice-skin/preview/presets.js at f3fb58f.
+// Snapshot of lcards-ks-voice-skin/preview/presets.js at 956e9a9.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
+// @third-party lcards-voice-skin: from lcards-ks-voice-skin by Jason Weyermars (Apache-2.0); LICENSE and NOTICE beside this file.
 // Presets: a named frame with a module per slot, the starting point a user picks on the kiosk.
 // Every slot can still be changed in the plugin's settings; a preset only sets the defaults.
 export const PRESETS = {

@@ -12,6 +12,9 @@
  * `--check` exits 1 when the committed copies differ from the source instead of writing.
  *
  * Reads a local checkout: ../lcards-ks-voice-skin, or --repo=<dir>.
+ *
+ * @third-party lcards-voice-skin: the plugin is Apache-2.0 (its LICENSE and NOTICE are
+ * copied beside the snapshot); registered in scripts/data/third-party-material.json.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -28,7 +31,8 @@ const check = args.includes('--check');
 const repo = resolve(ROOT, args.find((a) => a.startsWith('--repo='))?.slice(7) ?? '../lcards-ks-voice-skin');
 
 /** The body of a snapshot file, without its header. */
-const NOTE = '// Do not edit: change the plugin, then run npm run sync:voice-skin.';
+const NOTE = '// Do not edit: change the plugin, then run npm run sync:voice-skin.\n' +
+    '// @third-party lcards-voice-skin: from lcards-ks-voice-skin by Jason Weyermars (Apache-2.0); LICENSE and NOTICE beside this file.';
 const body = (text) => text.replace(/^\/\/ Snapshot of lcards-ks-voice-skin\/preview\/.*\n/, '').replace(NOTE + '\n', '');
 
 if (!existsSync(join(repo, 'preview', 'kit.js'))) {
@@ -49,6 +53,14 @@ try {
 
 const stale = [];
 mkdirSync(OUT_DIR, { recursive: true });
+// The plugin's licence and notice, verbatim, next to the snapshot (.claude/rules/licensing.md).
+for (const file of ['LICENSE', 'NOTICE']) {
+    const source = readFileSync(join(repo, file), 'utf8');
+    const out = join(OUT_DIR, file);
+    if (existsSync(out) && readFileSync(out, 'utf8') === source) continue;
+    stale.push(file);
+    if (!check) writeFileSync(out, source);
+}
 for (const file of FILES) {
     const source = readFileSync(join(repo, 'preview', file), 'utf8');
     const out = join(OUT_DIR, file);

@@ -60,6 +60,7 @@ test('every shipped asset and data snapshot is registered third-party material o
         ...allFiles(['src/assets/sounds', 'src/assets/images', 'src/assets/models', 'src/assets/msd']),
         ...allFiles(['scripts/data']).filter(f => !f.startsWith('scripts/data/licenses/')),
         'src/core/astrometrics/satellite-data.json',
+        ...allFiles(['doc/.vitepress/theme/voice-skin']),
     ];
     const problems = [];
     for (const f of files) {
