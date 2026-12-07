@@ -136,8 +136,8 @@ export function skillNoticesMarkdown({ root = ROOT } = {}) {
 
 /** Rows for the docs credits page. */
 export function materialRows({ root = ROOT } = {}) {
-  return materialEntries(null, { root }).map(({ id, name, url, authors, license, license_url, uses, ships }) =>
-    ({ id, name, url, authors, license, license_url, uses, ships }));
+  return materialEntries(null, { root }).map(({ id, name, url, authors, license, license_url, summary, ships }) =>
+    ({ id, name, url, authors, license, license_url, summary, ships }));
 }
 
 /** Repo-relative path helper for callers holding absolute paths. */

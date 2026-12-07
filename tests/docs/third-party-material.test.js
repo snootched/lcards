@@ -34,7 +34,7 @@ test('the register is well formed', () => {
     for (const m of material) {
         assert.ok(/^[a-z0-9-]+$/.test(m.id) && !ids.has(m.id), `${m.id}: unique kebab-case id`);
         ids.add(m.id);
-        for (const k of ['name', 'url', 'authors', 'license', 'license_url', 'uses']) {
+        for (const k of ['name', 'url', 'authors', 'license', 'license_url', 'uses', 'summary']) {
             assert.ok(typeof m[k] === 'string' && m[k].trim(), `${m.id}: ${k}`);
         }
         assert.ok(/^https?:\/\//.test(m.url) && /^https?:\/\//.test(m.license_url), `${m.id}: url and license_url are links`);

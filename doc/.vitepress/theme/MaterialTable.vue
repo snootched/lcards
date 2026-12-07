@@ -26,7 +26,7 @@ const where = (ships: string[]) => ships.map(s => SHIPS[s] ?? s).join(', ')
         <td>{{ r.authors }}</td>
         <td><a :href="r.license_url" target="_blank" rel="noopener">{{ r.license }}</a></td>
         <td>{{ where(r.ships) }}</td>
-        <td>{{ r.uses }}</td>
+        <td>{{ r.summary }}</td>
       </tr>
     </tbody>
   </table>

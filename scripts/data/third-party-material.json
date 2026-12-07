@@ -1,5 +1,5 @@
 {
- "$comment": "Every piece of material LCARdS ships that does not come from npm: code ported from other projects, copied text, pictures, sounds, SVGs, data. npm packages are in third-party.json, fonts in src/assets/fonts/fonts.json. Hand-written. Fields: name, url, authors (who to credit), copyright (the lines a licence asks to keep), license (SPDX id or a phrase), license_url, license_files (verbatim texts shipped with the material), uses (what LCARdS takes), changes (what LCARdS changed; null when used as is), paths (repo globs of the files that hold it), ships (bundle: the integration; skill: the user skill and Claude plugin; docs: the docs site). THIRD_PARTY_LICENSES, the THIRD_PARTY_NOTICES files of the integration and the skill, and the docs credits page are generated from this (scripts/lib/third-party-material.js). tests/docs/third-party-material.test.js fails on a shipped asset, a data snapshot or a ported source file that no entry covers. See .claude/rules/licensing.md.",
+ "$comment": "Every piece of material LCARdS ships that does not come from npm: code ported from other projects, copied text, pictures, sounds, SVGs, data. npm packages are in third-party.json, fonts in src/assets/fonts/fonts.json. Hand-written. Fields: name, url, authors (who to credit), copyright (the lines a licence asks to keep), license (SPDX id or a phrase), license_url, license_files (verbatim texts shipped with the material), uses (what LCARdS takes), summary (one line for the docs table), changes (what LCARdS changed; null when used as is), paths (repo globs of the files that hold it), ships (bundle: the integration; skill: the user skill and Claude plugin; docs: the docs site). THIRD_PARTY_LICENSES, the THIRD_PARTY_NOTICES files of the integration and the skill, and the docs credits page are generated from this (scripts/lib/third-party-material.js). tests/docs/third-party-material.test.js fails on a shipped asset, a data snapshot or a ported source file that no entry covers. See .claude/rules/licensing.md.",
  "material": [
   {
    "id": "ha-frontend",
@@ -13,6 +13,7 @@
     "scripts/data/licenses/Apache-2.0.txt"
    ],
    "uses": "Entity state colours and the active/inactive split (src/common/entity/state_active.ts, state_color.ts, color/battery_color.ts, get_states.ts, src/common/const.ts, src/common/string/slugify.ts, src/components/chart/timeline-color.ts), ported to JavaScript; the colour variable blocks of src/resources/theme/color/wa.globals.ts and semantic.globals.ts, transcribed for the theme generator's preview and export.",
+   "summary": "Entity state colours, so states look as they do in Home Assistant; colour variables in the theme generator",
    "changes": "Ported from TypeScript to JavaScript, reduced to what LCARdS needs and adapted to LCARdS's colour resolution; the CSS variable blocks keep only the colour lines.",
    "paths": [
     "src/utils/ha-state-color.js",
@@ -38,6 +39,7 @@
     "scripts/data/ha-lcars/LICENSE"
    ],
    "uses": "The LCARS colour codes and themes (the full theme library, vendored for the theme generator's \"Load from ha-lcars library\", and the colours of LCARdS's Picard themes); in the skill, the HA-LCARS README from installation to known issues, its palette, role variables, themes and helper entities.",
+   "summary": "The LCARS themes and colours; the HA-LCARS guide, variables and themes in the skill",
    "changes": "The theme library is vendored as it is; the README is converted to plain markdown (images and layout tables removed); the variables and themes are rendered as tables.",
    "paths": [
     "yaml/theme/ha-lcars-all-themes.yaml",
@@ -70,6 +72,7 @@
     "scripts/data/uix/LICENSE.txt"
    ],
    "uses": "Ten pages of the UIX documentation (quick start, FAQ, using UIX on cards, entities, templates and themes, the application and DOM concepts, debugging cards) as references in the LCARdS skill. The prose is licensed CC BY 4.0, the code blocks and configuration examples MIT.",
+   "summary": "The UIX styling docs in the skill",
    "changes": "Converted from MkDocs to plain markdown (front matter, images, admonitions, tabs and attribute lists removed); links to pages not included point at the UIX site.",
    "paths": [
     "scripts/data/uix/**",
@@ -94,6 +97,7 @@
     "scripts/data/licenses/MIT-lcars.txt"
    ],
    "uses": "The SVG of the D-pad control, from lcars/img/lcars_xy_circle_widget_semi_optimized_id.svg.",
+   "summary": "The D-pad control",
    "changes": "Adapted for inline use: split into named segments, restyled with theme colours.",
    "paths": [
     "src/core/packs/components/dpad/**"
@@ -116,6 +120,7 @@
     "scripts/data/licenses/MIT-engage.txt"
    ],
    "uses": "The USS Enterprise NCC-1701-A master systems display SVGs (NCC-1701-a.svg and NCC-1701-a-blue.svg) used as built-in MSD backgrounds.",
+   "summary": "The NCC-1701-A MSD backgrounds",
    "changes": "Adapted for the MSD card (edited in Inkscape); an attribution comment added.",
    "paths": [
     "src/assets/msd/ncc-1701-a.svg",
@@ -139,6 +144,7 @@
     "scripts/data/licenses/CC-BY-SA-4.0.txt"
    ],
    "uses": "The Type-6 shuttlecraft (Shuttlecraft 15) master systems display SVG, a built-in MSD background. Shared by the author on the HA-LCARS Discord.",
+   "summary": "The Shuttlecraft 15 MSD background",
    "changes": "An attribution comment added to the file. Any copy or adaptation of this SVG stays under CC BY-SA 4.0.",
    "paths": [
     "src/assets/msd/enterprise-d-shuttlecraft15-anomaly.svg"
@@ -157,6 +163,7 @@
    "license_url": "https://freesvg.org/",
    "license_files": [],
    "uses": "The Kelvin-timeline USS Enterprise drawing, a built-in MSD background.",
+   "summary": "The Kelvin-timeline Enterprise MSD background",
    "changes": "Adapted for the MSD card; an attribution comment added.",
    "paths": [
     "src/assets/msd/ncc-1701-kelvin.svg"
@@ -177,6 +184,7 @@
    "license_url": "https://www.trekcore.com/audio/",
    "license_files": [],
    "uses": "The alert, beep, power and interface sounds of the built-in sound schemes.",
+   "summary": "The sounds of the built-in sound schemes",
    "changes": "Renamed for the sound schemes.",
    "paths": [
     "src/assets/sounds/**"
@@ -195,6 +203,7 @@
    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
    "license_files": [],
    "uses": "The equirectangular maps of the Sun, planets and moons for astrometrics globes; each file's source is named in its image pack description (src/core/packs/lcards-images-pack.js) and in scripts/make-planet-maps.mjs.",
+   "summary": "Maps of the Sun, planets and moons for astrometrics globes",
    "changes": "Resized to 2048 x 1024 WebP; some poles filled or unseen areas greyed.",
    "paths": [
     "src/assets/images/nasa-*.webp",
@@ -214,6 +223,7 @@
    "license_url": "https://pixabay.com/service/license-summary/",
    "license_files": [],
    "uses": "Space, star field, station and Borg photos in the built-in image library; each file's author and number are in its image pack description.",
+   "summary": "Space, star field, station and Borg photos in the image library",
    "changes": null,
    "paths": [
     "src/assets/images/astrographix_visuals-*",
@@ -238,6 +248,7 @@
    "license_url": "https://celestrak.org/webmaster.php",
    "license_files": [],
    "uses": "Satellite mean elements (GP data) for the astrometrics card's Earth satellites; JPL's approximate planet elements, Small-Body Database elements and planetary satellite mean elements for the ephemeris.",
+   "summary": "Satellite orbits and planet positions for the astrometrics card",
    "changes": "Reduced to the elements LCARdS uses.",
    "paths": [
     "src/core/astrometrics/satellite-data.json",
