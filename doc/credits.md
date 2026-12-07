@@ -41,6 +41,14 @@ They make tinkering with Home Assistant dashboards genuinely fun.
 
 [**ha-lcars theme**](https://github.com/th3jesta/ha-lcars): the definitive LCARS theme for Home Assistant
 
+[**UI eXtension (UIX)**](https://github.com/Lint-Free-Technology/uix) by Darryn Capes-Davis ([dcapslock](https://github.com/dcapslock), Lint-Free Technology), the successor to Thomas Lovén's card-mod: the styling engine HA-LCARS runs on. The LCARdS skill includes pages of the [UIX documentation](https://uix.lf.technology/) under its [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (prose) and [MIT](https://github.com/Lint-Free-Technology/uix/blob/master/LICENSE.txt) (examples) licenses.
+
+[**anomaly**](https://github.com/adejong5) (adejong5), co-maintainer of HA-LCARS, for the Shuttlecraft 15 master systems display ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+
+[**engage**](https://github.com/warp-drive-engineering/engage) by Chris Thoburn and contributors, for the NCC-1701-A master systems displays (MIT).
+
+[**TrekCore.com**](https://www.trekcore.com/audio/) for its collection of Star Trek sound effects, which the built-in sound schemes use.
+
 [**HA-LCARS Discord**](https://discord.gg/gGxud6Y6WJ) - Such a great community to share this hobby with!
 
 **All Star Trek & LCARS fans**: your passion drives this project. 🖖
@@ -77,6 +85,8 @@ If you are the rights holder of a font LCARdS includes and want it removed, [ope
 
 ## Other Material
 
-Material that does not come from npm (the ha-lcars colour codes, the lcars D-pad SVG, the engage starship SVGs) is credited with its license text in [`THIRD_PARTY_LICENSES`](https://github.com/snootched/lcards/blob/main/THIRD_PARTY_LICENSES) in the repository, and in `THIRD_PARTY_NOTICES.txt` in the integration.
+Material that does not come from npm: code ported from other projects, documentation in the LCARdS skill, pictures, sounds, SVGs and data. The license texts, what LCARdS changed and the exact files are in [`THIRD_PARTY_LICENSES`](https://github.com/snootched/lcards/blob/main/THIRD_PARTY_LICENSES) in the repository; the integration's `THIRD_PARTY_NOTICES.txt` and the skill's `THIRD_PARTY_NOTICES.md` carry the parts each one ships.
 
-🖖 **Live long and prosper** 🖖
+<MaterialTable />
+
+The Star Trek sound effects are recordings from the shows, owned by CBS Studios; LCARdS uses them as a non-commercial fan production (see the disclaimer at the top of this page).

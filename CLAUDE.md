@@ -38,7 +38,7 @@ Project skills (`.claude/skills/`) trigger from their descriptions; which task g
 
 Each rule loads when you work on a file its `paths:` match. Planning in an area before opening its files: read its rule.
 
-`cards` (lifecycle, entities, actions, sizing) · `core-services` · `templates` · `datasources` · `state-color` · `animation` · `editor` (FormField, events, dialogs) · `msd` · `astrometrics` · `packs` · `panels-views-strategies` · `schemas` (schema pipeline, config checker) · `integration` (Python) · `testing` · `docs-site` (live demos, versioned site, demo boards) · `releases` · `user-skill` · `security`
+`cards` (lifecycle, entities, actions, sizing) · `core-services` · `templates` · `datasources` · `state-color` · `animation` · `editor` (FormField, events, dialogs) · `msd` · `astrometrics` · `packs` · `panels-views-strategies` · `schemas` (schema pipeline, config checker) · `integration` (Python) · `testing` · `docs-site` (live demos, versioned site, demo boards) · `releases` · `user-skill` · `security` · `licensing` (third-party material, credits)
 
 ---
 
@@ -147,6 +147,10 @@ Card hierarchy: `LitElement` → `LCARdSNativeCard` → `LCARdSCard` → card im
 ---
 
 ## Must-follow patterns (summary)
+
+### Third-party material: register it before it ships
+
+Anything LCARdS did not write (ported code, copied docs, pictures, sounds, SVGs, data) gets an entry in `scripts/data/third-party-material.json` with its author, licence and licence text in the same change, and a `@third-party <id>` tag in ported source files; unknown origin means ask first. `.claude/rules/licensing.md`.
 
 ### User-facing text: no em dashes, "Home Assistant" in full
 
