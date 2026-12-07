@@ -248,7 +248,7 @@ sequenceDiagram
 
 **Size budget.** `tests/browser/bundle.spec.js` (Layer A, after a build) checks that the stub is loaded once with its query and the main chunk once, that loading an editor reuses the same core, that rendering cards loads no editor code, and the budgets: `lcards.js` at most 2 KB, the main chunk at most 2,300,000 bytes raw and 500,000 bytes Brotli, three.js and the anime.js three adapter out of the main chunk, and the astrometrics runtime and schema in chunks of their own. Raise a ceiling only for a deliberate addition, with a dated comment as the test does.
 
-**Licence notices.** `scripts/generate-third-party-notices.js` runs after the Vite build in `npm run build`, `build:integration` and `docs:bundle`, and writes `custom_components/lcards/THIRD_PARTY_NOTICES.txt` from the packages found in the build, so the release zip carries the licence texts. The release workflow fails without it. `tests/docs/third-party.test.js` keeps `scripts/data/third-party.json` in step with the imports in `src/`.
+**Licence notices.** `scripts/generate-third-party-notices.js` runs after the Vite build in `npm run build`, `build:integration` and `docs:bundle`, and writes `custom_components/lcards/THIRD_PARTY_NOTICES.txt` from the packages found in the build and the non-npm material that ships in the bundle (`scripts/data/third-party-material.json`), so the release zip carries the licence texts. The release workflow fails without it. `tests/docs/third-party.test.js` keeps `scripts/data/third-party.json` in step with the imports in `src/`.
 
 ---
 

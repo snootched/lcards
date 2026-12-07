@@ -2,6 +2,10 @@
 /**
  * @fileoverview LCARdS HA Semantic Token Generator
  *
+ * @third-party ha-frontend: applies the Home Assistant frontend's tone-index convention,
+ * transcribed from src/resources/theme/color/semantic.globals.ts (Apache License 2.0),
+ * modified to produce LCARdS's Picard theme values. Credit and licence text: THIRD_PARTY_LICENSES.
+ *
  * Derives the `--ha-color-{on,fill,border,surface}-*` and the missing
  * `--ha-color-form-background-{hover,disabled}` values for both HA-LCARS
  * Picard theme profiles.

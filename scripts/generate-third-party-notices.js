@@ -4,8 +4,9 @@
  *
  * The license texts of every npm package built into lcards.js and its chunks (found
  * in the build's sourcemaps, so transitive packages such as @lezer/* and d3-ease are
- * included), read from node_modules/<pkg>/LICENSE, plus the hand entries of the
- * repo's THIRD_PARTY_LICENSES (ha-lcars, lcars, engage). The file is gitignored like
+ * included), read from node_modules/<pkg>/LICENSE, plus the non-npm material that ships
+ * in the bundle (scripts/data/third-party-material.json: ported code, pictures, sounds,
+ * SVGs, data) and the fonts. The file is gitignored like
  * lcards.js and ships in the release zip with the rest of custom_components/lcards/.
  *
  * Runs after the Vite build in npm run build, build:integration and docs:bundle:

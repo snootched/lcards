@@ -2,6 +2,9 @@
 /**
  * @fileoverview Vendored HA-LCARS Theme Exporter
  *
+ * @third-party ha-lcars: copies HA-LCARS theme blocks (MIT, Jesse Wisener). Credit and
+ * licence text: THIRD_PARTY_LICENSES.
+ *
  * `yaml/theme/ha-lcars-lcards-themes.yaml` is a copy-paste-able mirror of the
  * two LCARdS Picard theme profiles, for users who paste it directly at the
  * end of their own HA-LCARS `themes.yaml` rather than depending on the

@@ -1497,10 +1497,16 @@ export class LCARdSPackExplorerTab extends LitElement {
                 <span class="detail-value">${asset.author}</span>
               </div>
             ` : ''}
+            ${asset.source ? html`
+              <div class="detail-item">
+                <span class="detail-label">Source</span>
+                <span class="detail-value">${/^https?:\/\//.test(asset.source) ? html`<a href=${asset.source} target="_blank" rel="noopener noreferrer">${asset.source}</a>` : asset.source}</span>
+              </div>
+            ` : ''}
             ${asset.license ? html`
               <div class="detail-item">
                 <span class="detail-label">License</span>
-                <span class="detail-value">${asset.license}</span>
+                <span class="detail-value">${/^https?:\/\//.test(asset.license_url ?? '') ? html`<a href=${asset.license_url} target="_blank" rel="noopener noreferrer">${asset.license}</a>` : asset.license}</span>
               </div>
             ` : ''}
           </div>

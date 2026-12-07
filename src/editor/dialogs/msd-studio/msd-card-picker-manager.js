@@ -74,6 +74,7 @@ export class MSDCardPickerManager {
 
         try {
             // Traverse shadow DOM to find lovelace elements (adapted from legacy button-card)
+            // @third-party-ok: the usual walk through Home Assistant's shadow roots, from CB-LCARS (to confirm with the maintainer)
             /** @type {any} walks HA's shadow roots, so Element and ShadowRoot alternate */
             let root = document.querySelector('home-assistant');
             if (!root) {

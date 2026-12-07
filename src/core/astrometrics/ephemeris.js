@@ -3,6 +3,8 @@
  * and how each one is turned (its pole and the meridian facing you). Pure
  * maths, no three.js; positions in km.
  *
+ * @third-party celestrak-jpl-data: JPL data (public domain); see THIRD_PARTY_LICENSES.
+ *
  * Sources:
  * - Planets: JPL "Approximate Positions of the Planets" (Standish and
  *   Williams), Table 2a with the Table 2b terms, fit for 3000 BC to 3000 AD.

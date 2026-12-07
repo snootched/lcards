@@ -123,9 +123,13 @@ test('helpers: package names from paths and specifiers', () => {
     assert.equal(packageRoot('node:fs'), null);
 });
 
-test('the hand notices keep ha-lcars, lcars and engage, and drop three.js (generated)', () => {
-    const subjects = handNotices(['three']).map(s => s.match(/'([^']+)'/)?.[1]);
-    assert.deepEqual(subjects, ['ha-lcars', 'lcars', 'warp-drive-engineering/engage']);
+test('the integration notices carry the non-npm material that ships in the bundle, and not the skill-only UIX docs', () => {
+    const notices = handNotices().join('\n');
+    for (const name of ['Home Assistant frontend (', 'HA-LCARS (', 'lcars (joernweissenborn) (', 'engage (warp-drive-engineering) (', 'Shuttlecraft 15 MSD (anomaly) (', 'Star Trek sound effects (TrekCore.com) (']) {
+        assert.ok(notices.includes(name), `${name} missing from the bundle notices`);
+    }
+    assert.ok(notices.includes('Apache License'), 'the Apache-2.0 text ships with the Home Assistant frontend port');
+    assert.ok(!notices.includes('UI eXtension (UIX) documentation'), 'UIX docs ship only in the skill');
 });
 
 const maps = sourcemapFiles(BUILD);
@@ -157,5 +161,6 @@ test('built bundle: the notices text names every bundled package', (t) => {
     for (const name of bundled) assert.match(text, new RegExp(`^${name.replace(/[/.]/g, '\\$&')} \\d`, 'm'), `${name} notice`);
     assert.match(text, /--- echarts\/NOTICE ---/);
     assert.doesNotMatch(text, /apexcharts/i);
-    assert.match(text, /'ha-lcars'/);
+    assert.match(text, /^HA-LCARS \(https:\/\/github\.com\/th3jesta\/ha-lcars\)$/m, 'the non-npm material follows');
+    assert.match(text, /^Home Assistant frontend \(/m);
 });

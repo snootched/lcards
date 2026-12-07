@@ -234,10 +234,12 @@ export class LCARdSAboutTab extends LitElement {
         href: 'https://github.com/snootched/LCARdS' },
       { icon: 'mdi:tag-multiple-outline', title: 'Releases', caption: "What's new in each version",
         href: 'https://github.com/snootched/LCARdS/releases' },
-      { icon: 'mdi:source-branch', title: 'HA-LCARS Theme', caption: 'github.com/th3jesta/ha-lcars',
+      { icon: 'mdi:source-branch', title: 'HA-LCARS Theme', caption: 'By Jesse Wisener and contributors',
         href: 'https://github.com/th3jesta/ha-lcars' },
-      { icon: 'mdi:puzzle-outline', title: 'UI eXtension (UIX)', caption: 'Required by HA-LCARS (replaces card-mod)',
+      { icon: 'mdi:puzzle-outline', title: 'UI eXtension (UIX)', caption: 'By Darryn Capes-Davis; required by HA-LCARS (replaces card-mod)',
         href: 'https://github.com/Lint-Free-Technology/uix' },
+      { icon: 'mdi:hand-heart-outline', title: 'Credits & licenses', caption: 'Libraries, fonts and third-party material',
+        href: docsUrl(DOCS.credits) },
     ];
   }
 

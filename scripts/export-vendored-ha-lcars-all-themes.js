@@ -2,6 +2,9 @@
 /**
  * @fileoverview Vendored HA-LCARS Full Theme Library Exporter
  *
+ * @third-party ha-lcars: copies HA-LCARS's theme library (MIT, Jesse Wisener). Credit and
+ * licence text: THIRD_PARTY_LICENSES.
+ *
  * Unlike `export-vendored-ha-lcars-theme.js` (which extracts just the two
  * LCARdS Picard theme blocks for copy-pasting after an existing HA-LCARS
  * install), this vendors the *entire* already-generated

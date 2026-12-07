@@ -8,6 +8,11 @@
  * for the separate shapes registry. All segment configurations use theme tokens for
  * consistent styling across themes.
  *
+ * @third-party lcars-dpad: the SVG is adapted from lcars/img/lcars_xy_circle_widget_semi_optimized_id.svg
+ * in lcars by Garrett and Jörn Weißenborn (https://github.com/joernweissenborn/lcars), MIT
+ * License. Modified by LCARdS: split into named segments and restyled. Credit and licence
+ * text: THIRD_PARTY_LICENSES.
+ *
  * @module core/packs/components/dpad
  */
 
@@ -17,6 +22,7 @@
  * Migrated from shapes registry to unified component format
  */
 const dpadSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- D-pad adapted from lcars/img/lcars_xy_circle_widget_semi_optimized_id.svg in lcars by Garrett and Jörn Weißenborn (https://github.com/joernweissenborn/lcars). MIT License, Copyright (c) 2014 Garrett, (c) 2020 Jörn Weißenborn. Modified for LCARdS. Full licence text: THIRD_PARTY_LICENSES in https://github.com/snootched/lcards -->
 <svg width="80mm" height="80mm" version="1.1" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
   <metadata>
     <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
