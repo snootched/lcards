@@ -30,6 +30,7 @@
  */
 import { BaseEffect } from '../effects/BaseEffect.js';
 import { lcardsLog } from '../../../../utils/lcards-logging.js';
+import { loadChunk } from '../../../../utils/update-notice.js';
 import { parseColorToRgba } from '../../textures/effects/noise-helpers.js';
 import { resolveColor } from '../../../themes/resolve-color.js';
 import { NebulaEffect } from '../effects/NebulaEffect.js';
@@ -40,7 +41,7 @@ let runtimePromise = null;
 
 /** Load three.js + the shared context once; a failed load is not cached. */
 export function loadThreeRuntime() {
-  runtimePromise ??= import('./three-runtime.js').catch((error) => {
+  runtimePromise ??= loadChunk(() => import('./three-runtime.js')).catch((error) => {
     runtimePromise = null;
     throw error;
   });
@@ -132,7 +133,7 @@ export class ThreeSceneEffect extends BaseEffect {
     try {
       const [runtime, mod] = await Promise.all([
         loadThreeRuntime(),
-        /** @type {typeof ThreeSceneEffect} */ (this.constructor).loadScene()
+        loadChunk(/** @type {typeof ThreeSceneEffect} */ (this.constructor).loadScene)
       ]);
       if (this._destroyed) return;
       const renderer = runtime.acquire(this._user);
@@ -605,5 +606,92 @@ export class GridGLEffect extends ThreeSceneEffect {
   destroy() {
     this.model.destroy();
     super.destroy();
+  }
+}
+
+
+/**
+ * Bound keys a scene effect's updateConfig() did not apply (fixed when the
+ * effect is created): log each once, as BackgroundAnimationRenderer does for
+ * effects without updateConfig().
+ * @param {ThreeSceneEffect & { _warnedFixed?: Set<string> }} effect
+ * @param {Record<string, any>} cfg - snake_case keys plus their camelCase copies
+ * @param {string[]} handled
+ */
+function warnFixedKeys(effect, cfg, handled) {
+  effect._warnedFixed ??= new Set();
+  for (const key of Object.keys(cfg)) {
+    if (handled.includes(key) || key === 'opacity' || key === 'speed' || /[A-Z]/.test(key) || effect._warnedFixed.has(key)) continue;
+    effect._warnedFixed.add(key);
+    lcardsLog.warn(`[BackgroundAnimation] ${effect.constructor.name}: "${key}" cannot follow an entity (it is fixed when the effect is created). Bindable keys: ${handled.join(', ')}`);
+  }
+}
+
+/**
+ * `matrix-scan` (WebGL only; scenes/matrix-scan.js): glowing blocks
+ * clustered in a bracketed grid; `value` spreads them, `busy` breathes.
+ */
+export class MatrixScanGLEffect extends ThreeSceneEffect {
+  static loadScene = () => import('./scenes/matrix-scan.js');
+
+  static animatableProps = {
+    ...BaseEffect.animatableProps,
+    value: sceneProp('value', { min: 0, max: 1 }),
+    busy: sceneProp('busy', { min: 0, max: 1 }),
+    glow: sceneProp('glow', { min: 0 }),
+    cross: sceneProp('cross', { min: 0 }),
+    color: sceneColorProp('blocks')
+  };
+
+  /**
+   * Entity-bound values that are not animatable numbers (a template's `true`).
+   * @param {Record<string, any>} cfg
+   */
+  updateConfig(cfg) {
+    if (cfg.opacity !== undefined) this.opacity = cfg.opacity;
+    if (cfg.speed !== undefined) this.speed = cfg.speed;
+    warnFixedKeys(this, cfg, ['value', 'busy', 'glow', 'cross']);
+    for (const key of ['value', 'busy', 'glow', 'cross']) {
+      if (cfg[key] === undefined) continue;
+      const v = key === 'busy' ? (cfg[key] === true || Number(cfg[key]) > 0 ? 1 : 0) : Number(cfg[key]);
+      if (!Number.isFinite(v)) continue;
+      this.params[key] = v;
+      this._scene?.setParam(key, v);
+    }
+  }
+}
+
+/**
+ * `helix` (WebGL only; scenes/helix.js): DNA displays in five flat
+ * LCARS styles; `value` drives each style's measure, `busy` speeds it up.
+ */
+export class HelixGLEffect extends ThreeSceneEffect {
+  static loadScene = () => import('./scenes/helix.js');
+
+  static animatableProps = {
+    ...BaseEffect.animatableProps,
+    value: sceneProp('value', { min: 0, max: 1 }),
+    busy: sceneProp('busy', { min: 0, max: 1 }),
+    scroll_speed: sceneProp('scroll_speed'),
+    amplitude: sceneProp('amplitude', { min: 0.05, max: 0.5 }),
+    number: sceneProp('number'),
+    color: sceneColorProp('strands')
+  };
+
+  /**
+   * Entity-bound values that are not animatable numbers (a template's `true`).
+   * @param {Record<string, any>} cfg
+   */
+  updateConfig(cfg) {
+    if (cfg.opacity !== undefined) this.opacity = cfg.opacity;
+    if (cfg.speed !== undefined) this.speed = cfg.speed;
+    warnFixedKeys(this, cfg, ['value', 'busy', 'scroll_speed', 'amplitude', 'number']);
+    for (const key of ['value', 'busy', 'scroll_speed', 'amplitude', 'number']) {
+      if (cfg[key] === undefined) continue;
+      const v = key === 'busy' ? (cfg[key] === true || Number(cfg[key]) > 0 ? 1 : 0) : Number(cfg[key]);
+      if (!Number.isFinite(v)) continue;
+      this.params[key] = v;
+      this._scene?.setParam(key, v);
+    }
   }
 }

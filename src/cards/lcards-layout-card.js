@@ -33,6 +33,7 @@
 import { renderPickerPicture, inCardPicker, fitPickerHost } from '../utils/picker-picture.js';
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { visibilityPasses } from '../utils/visibility-conditions.js';
 import { parseLayoutConfig, cellHeightDefinite, gridHeightIsDefinite, resolveVisibilityTracks, isAutoPlaced } from '../views/layout-grid-utils.js';
 import {
@@ -174,7 +175,7 @@ export class LCARdSLayoutCard extends LitElement {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-layout-card-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-layout-card-editor.js'));
         return document.createElement('lcards-layout-card-editor');
     }
 

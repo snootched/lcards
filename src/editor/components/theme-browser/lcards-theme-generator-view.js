@@ -1,6 +1,12 @@
 /**
  * @fileoverview LCARdS Theme Generator
  *
+ * @third-party ha-frontend: the preview's stateActive() port follows the Home Assistant
+ * frontend's src/common/entity/state_active.ts (Apache License 2.0), modified for the
+ * preview. @third-party ha-lcars: bundles the HA-LCARS theme library
+ * (yaml/theme/ha-lcars-all-themes.yaml, MIT, Jesse Wisener) as it is. Credits and licence
+ * texts: THIRD_PARTY_LICENSES.
+ *
  * In-app builder for a custom HA-LCARS-compatible theme profile: pick seed
  * colors (or link to LCARdS's own canon families), review the auto-generated
  * HA semantic tokens and domain/state colors, then copy the resulting theme

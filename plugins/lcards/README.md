@@ -1,6 +1,6 @@
 # LCARdS for Claude
 
-The LCARdS skill as a Claude plugin, built for LCARdS 2026.12.1. Claude uses it to write, fix and explain
+The LCARdS skill as a Claude plugin, built for LCARdS 2026.12.2. Claude uses it to write, fix and explain
 [LCARdS](https://lcards.unimatrix01.ca/) configuration for Home Assistant: LCARS-style cards, views and dashboards. It carries
 every card option and built-in name for this version, the user docs, the dashboard gallery, the HA-LCARS
 theme and UIX styling references, and the config checker.
@@ -8,6 +8,15 @@ theme and UIX styling references, and the config checker.
 - `skills/lcards/`: the skill (SKILL.md, references, scripts)
 - `hooks/`: in Claude Code, runs the checker on any LCARdS YAML file Claude writes
 - `commands/`: `/lcards:check`, `/lcards:dashboard` and `/lcards:issue`
+
+## Credits
+
+The skill includes documentation from other projects, with thanks to their authors:
+
+- **HA-LCARS** by Jesse Wisener (th3jesta) and the HA-LCARS contributors (https://github.com/th3jesta/ha-lcars): MIT (https://github.com/th3jesta/ha-lcars/blob/master/LICENSE).
+- **UI eXtension (UIX) documentation** by Darryn Capes-Davis (Lint-Free Technology), building on Thomas Lovén's card-mod (https://uix.lf.technology/): CC-BY-4.0 AND MIT (https://creativecommons.org/licenses/by/4.0/).
+
+Their licence texts, and what was changed, are in `skills/lcards/THIRD_PARTY_NOTICES.md`.
 
 ## What runs on your computer
 

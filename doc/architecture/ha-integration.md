@@ -230,7 +230,7 @@ sequenceDiagram
 
 | Chunk(s) | Loaded by |
 |---|---|
-| Card editors (`lcards-*-editor-*.js`, shared editor components) | each card's `static async getConfigElement()` (`await import('../editor/cards/...')`) |
+| Card editors (`lcards-*-editor-*.js`, shared editor components) | each card's `static async getConfigElement()` (`await loadChunk(() => import('../editor/cards/...'))`, which asks for a refresh when the chunk is gone) |
 | Studio dialogs (for example `lcards-alert-overlay-studio-dialog-*.js`) | their editors |
 | Config panel (`lcards-config-panel-*.js`) | `lcards-config-panel` is a light shell element in the main chunk (`src/panels/lcards-config-panel-shell.js`) that imports the real panel on first connect |
 | Grid edit overlay (`lcards-grid-edit-overlay-*.js`) | `src/views/lcards-layout-view.js` when dashboard edit mode starts |
@@ -244,11 +244,11 @@ sequenceDiagram
 
 **Pre-compression.** The `lcards-precompress` plugin writes `.br` (quality 11) and `.gz` (level 9) next to `lcards.js` and every `chunks/*.js`. Home Assistant's static handler (aiohttp `FileResponse`) sends the compressed sibling when the browser accepts it. `lcards-clean-chunks` deletes `chunks/` and the old `lcards.js.br/.gz` at build start (`emptyOutDir` is off because the Python files live in the same folder).
 
-**Why a hard refresh.** `/lcards` is served with month-long cache headers. The stub URL changes only with `DOMAIN_VERSION`, but every build deletes the previous chunks, so after a rebuild with the same version a cached stub (or cached main chunk) points at chunk files that no longer exist (404). Hashed chunk names make everything else safe to cache. After `npm run build` during development, reload with Ctrl+Shift+R.
+**Why a hard refresh.** `/lcards` is served with month-long cache headers. The stub URL changes only with `DOMAIN_VERSION`, but every build deletes the previous chunks, so after a rebuild with the same version a cached stub (or cached main chunk) points at chunk files that no longer exist (404). Hashed chunk names make everything else safe to cache. After `npm run build` during development, reload with Ctrl+Shift+R. Users who update LCARdS with a tab left open get a toast with a Refresh button instead of a failing editor ([Integration Service: Update notice](subsystems/integration-service#update-notice)).
 
 **Size budget.** `tests/browser/bundle.spec.js` (Layer A, after a build) checks that the stub is loaded once with its query and the main chunk once, that loading an editor reuses the same core, that rendering cards loads no editor code, and the budgets: `lcards.js` at most 2 KB, the main chunk at most 2,300,000 bytes raw and 500,000 bytes Brotli, three.js and the anime.js three adapter out of the main chunk, and the astrometrics runtime and schema in chunks of their own. Raise a ceiling only for a deliberate addition, with a dated comment as the test does.
 
-**Licence notices.** `scripts/generate-third-party-notices.js` runs after the Vite build in `npm run build`, `build:integration` and `docs:bundle`, and writes `custom_components/lcards/THIRD_PARTY_NOTICES.txt` from the packages found in the build, so the release zip carries the licence texts. The release workflow fails without it. `tests/docs/third-party.test.js` keeps `scripts/data/third-party.json` in step with the imports in `src/`.
+**Licence notices.** `scripts/generate-third-party-notices.js` runs after the Vite build in `npm run build`, `build:integration` and `docs:bundle`, and writes `custom_components/lcards/THIRD_PARTY_NOTICES.txt` from the packages found in the build and the non-npm material that ships in the bundle (`scripts/data/third-party-material.json`), so the release zip carries the licence texts. The release workflow fails without it. `tests/docs/third-party.test.js` keeps `scripts/data/third-party.json` in step with the imports in `src/`.
 
 ---
 

@@ -499,7 +499,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           .helper=${this._getPresetHelp(preset)}
           @value-changed=${(e) => this._updateEffect(index, 'preset', e.detail.value)}
         ></ha-selector>
-        ${/** @type {any} */ (BACKGROUND_PRESETS)[preset]?.renderer === 'webgl' ? html`
+        ${this._hasCanvasVersion(preset) ? html`
           <ha-selector
             .hass=${this.hass}
             .selector=${{ select: { mode: 'dropdown', options: [
@@ -695,7 +695,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    */
   _renderSchemaSections(preset, config, index) {
     return html`
-      ${SCHEMA_SECTIONS[preset].map((section) => this._renderSchemaSection(section.header, section.icon, schemaFields(preset, section.keys), config, index))}
+      ${SCHEMA_SECTIONS[preset].map((section) => this._renderSchemaSection(section.header, section.icon, schemaFields(preset, section.keys), config, index, section.description))}
       ${preset === 'warp-starfield' ? html`
         <lcards-form-section header="Colours" icon="mdi:palette" ?expanded=${true}>
           <lcards-color-list
@@ -704,6 +704,17 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
             .label=${'Star colours'}
             .description=${'Each star takes one of these. Empty: moonlight, which follows the alert palette.'}
             @colors-changed=${(e) => this._updateEffectConfig(index, 'colors', e.detail.colors)}
+          ></lcards-color-list>
+        </lcards-form-section>
+      ` : ''}
+      ${preset === 'helix' ? html`
+        <lcards-form-section header="Accent colours" icon="mdi:palette-swatch" ?expanded=${false}>
+          <lcards-color-list
+            .hass=${this.hass}
+            .colors=${config.accent_colors || []}
+            .label=${'Accent colours'}
+            .description=${'Bars, stripes and nodes take one of these; base letters use them in the order A, C, G, T. Empty: orange, light orange, blue and moonlight.'}
+            @colors-changed=${(e) => this._updateEffectConfig(index, 'accent_colors', e.detail.colors)}
           ></lcards-color-list>
         </lcards-form-section>
       ` : ''}
@@ -718,12 +729,13 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    * @param {import('./background-animation-fields.js').EditorField[]} fields
    * @param {Record<string, any>} config
    * @param {number} index
+   * @param {string} [description] - one line under the header
    */
-  _renderSchemaSection(header, icon, fields, config, index) {
+  _renderSchemaSection(header, icon, fields, config, index, description = '') {
     const plain = fields.filter((f) => f.type !== 'color');
     const colors = fields.filter((f) => f.type === 'color');
     return html`
-      <lcards-form-section header=${header} icon=${icon} ?expanded=${true}>
+      <lcards-form-section header=${header} icon=${icon} description=${description} ?expanded=${true}>
         ${plain.length ? html`<div class="param-grid">${plain.map((f) => this._renderField(f, config, index))}</div>` : ''}
         ${colors.map((f) => this._renderColorSlot(f, config, index))}
       </lcards-form-section>
@@ -1534,6 +1546,16 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
     }));
   }
 
+  /**
+   * A WebGL preset with a Canvas2D version (a `fallback` preset, or its own
+   * createEffects beside createWebGLEffects): only then is the renderer a choice.
+   * @param {string} preset
+   */
+  _hasCanvasVersion(preset) {
+    const info = /** @type {any} */ (BACKGROUND_PRESETS)[preset];
+    return info?.renderer === 'webgl' && !!(info.fallback || info.createWebGLEffects);
+  }
+
   _getPresetHelp(preset) {
     const presetInfo = BACKGROUND_PRESETS[preset];
     return presetInfo?.description || '';
@@ -1555,7 +1577,9 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
       'shimmer':      'mdi:shimmer',
       'scanlines':    'mdi:television-classic',
       'image':        'mdi:image',
-      'solid':        'mdi:square-rounded'
+      'solid':        'mdi:square-rounded',
+      'matrix-scan':  'mdi:blur',
+      'helix':        'mdi:dna'
     };
     return icons[preset] || 'mdi:blur';
   }

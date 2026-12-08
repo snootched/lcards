@@ -1,0 +1,10 @@
+# helix background on WebGL (background-dna-presets.spec.js)
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+height: 200
+background_animation:
+  - preset: helix
+    config:
+      seed: 3
+      value: 0.5

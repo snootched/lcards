@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 /**
+ * @third-party-ok: packages registered material (HA-LCARS, UIX) with its credits and licences
+ * from scripts/data/third-party-material.json; no material of its own.
  * build-user-skill.js - package the user-facing LCARdS skill (skills/lcards/) as
  * lcards-skill.zip: SKILL.md plus generated references for this LCARdS version.
  *
@@ -47,6 +49,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, copyFileSync, cpSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { materialById, materialEntries, skillNoticesMarkdown } from './lib/third-party-material.js';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -156,15 +159,27 @@ write('references/ha-lcars/variables.md', renderVariables(haLcars.snapshot));
 write('references/ha-lcars/themes.md', renderThemes(haLcars.snapshot));
 write('references/ha-lcars/guide.md', renderGuide(haLcars.snapshot, haLcars.guide));
 
-// UIX docs pages, each with the attribution CC BY 4.0 asks for.
+// UIX docs pages, each with a visible credit (CC BY 4.0 section 3(a): the creator, the
+// copyright notice, the licence link, and what was changed), and UIX's licence files
+// next to them, verbatim.
 const uixDir = join(ROOT, 'scripts/data/uix');
 const uix = JSON.parse(readFileSync(join(uixDir, 'meta.json'), 'utf8'));
+const uixMaterial = materialById('uix-docs');
 for (const page of uix.pages) {
-  const { site, commit, date, license } = uix.source;
+  const { site, commit, date } = uix.source;
   const url = `${site}${page.replace(/(index)?\.md$/, '')}`;
-  write(`references/uix/${page}`, `<!-- From the UIX documentation, ${url} (commit ${commit.slice(0, 7)}, ${date}). ${license}. Reformatted for plain markdown. -->\n\n` +
+  const depth = '../'.repeat(page.split('/').length - 1);
+  write(`references/uix/${page}`,
+    `> **From the [UI eXtension (UIX) documentation](${url})** by ${uixMaterial.authors} (commit \`${commit.slice(0, 7)}\`, ${date}).\n` +
+    `> The prose is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the code examples under the [MIT License](${uix.source.repo}/blob/master/LICENSE.txt), ${uixMaterial.copyright.join(', ')}.\n` +
+    `> Changed for the LCARdS skill: ${uixMaterial.changes.replace(/^./, c => c.toLowerCase())} Licence texts: [${depth}LICENSE.txt](${depth}LICENSE.txt), [${depth}docs-LICENSE.md](${depth}docs-LICENSE.md) and THIRD_PARTY_NOTICES.md at the top of the skill.\n\n` +
     readFileSync(join(uixDir, page), 'utf8'));
 }
+for (const name of ['LICENSE.txt', 'docs-LICENSE.md']) write(`references/uix/${name}`, readFileSync(join(uixDir, name), 'utf8'));
+write('references/ha-lcars/LICENSE', readFileSync(join(ROOT, 'scripts/data/ha-lcars/LICENSE'), 'utf8'));
+
+// Every third-party entry the skill ships, with its licence texts.
+write('THIRD_PARTY_NOTICES.md', skillNoticesMarkdown());
 
 // The checker.
 mkdirSync(join(skill, 'scripts'), { recursive: true });
@@ -219,6 +234,14 @@ theme and UIX styling references, and the config checker.
 - \`skills/lcards/\`: the skill (SKILL.md, references, scripts)
 - \`hooks/\`: in Claude Code, runs the checker on any LCARdS YAML file Claude writes
 - \`commands/\`: \`/lcards:check\`, \`/lcards:dashboard\` and \`/lcards:issue\`
+
+## Credits
+
+The skill includes documentation from other projects, with thanks to their authors:
+
+${materialEntries('skill').map(m => `- **${m.name}** by ${m.authors} (${m.url}): ${m.license} (${m.license_url}).`).join('\n')}
+
+Their licence texts, and what was changed, are in \`skills/lcards/THIRD_PARTY_NOTICES.md\`.
 
 ## What runs on your computer
 

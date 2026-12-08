@@ -99,7 +99,8 @@ test('a malformed recorded base falls back to /lcards/', () => {
 
 test('the loader stub records its folder as the base', () => {
     const stub = readFileSync(join(root, 'src/lcards.js'), 'utf8');
-    assert.match(stub, /window\.__LCARDS_BOOT__ = \{ log, base \}/);
+    // src: the stub's own URL, refetched past the caches by the update notice's Refresh
+    assert.match(stub, /window\.__LCARDS_BOOT__ = \{ log, base, src \}/);
     // inlined, not imported: a module shared with the main chunk would land in the entry
     assert.doesNotMatch(stub, /^import .*bundle-url/m);
 });

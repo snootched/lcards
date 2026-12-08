@@ -1,6 +1,12 @@
 /**
  * @fileoverview Shared, dependency-free theme-generation math for LCARdS.
  *
+ * @third-party ha-frontend: the colour variable blocks below (WA_COLOR_ALIAS_VARS and the
+ * semantic colour tokens) are transcribed from the Home Assistant frontend's
+ * src/resources/theme/color/wa.globals.ts and semantic.globals.ts
+ * (https://github.com/home-assistant/frontend), Apache License 2.0. Modified by LCARdS:
+ * only the colour lines are kept. Credit and licence text: THIRD_PARTY_LICENSES.
+ *
  * Pure JS only — no `window`, no `fs`, no other LCARdS module imports — so
  * this file can be imported unmodified from both Node (scripts/generate-
  * lcards-*.js, run outside a browser at release time) and the browser bundle

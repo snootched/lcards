@@ -37,6 +37,7 @@
 import { html, css, svg } from 'lit';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { chartTypeOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
@@ -936,7 +937,7 @@ export class LCARdSChart extends LCARdSCard {
   static async getConfigElement() {
     // Editors load on demand (HA awaits getConfigElement), keeping them out of
     // the bundle every dashboard loads.
-    await import('../editor/cards/lcards-chart-editor.js');
+    await loadChunk(() => import('../editor/cards/lcards-chart-editor.js'));
     return document.createElement('lcards-chart-editor');
   }
 

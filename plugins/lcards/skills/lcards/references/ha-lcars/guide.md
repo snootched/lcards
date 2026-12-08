@@ -1,6 +1,6 @@
 # HA-LCARS guide
 
-From [HA-LCARS](https://github.com/th3jesta/ha-lcars) at commit `99fcf0b` (2026-12-05), MIT (c) Jesse Wisener. The HA-LCARS README from installation to known issues: UIX, fonts, `lcars.js`, the clock, helpers, the `uix: class:` classes for stock cards and layout tips. Classes style stock HA cards (markdown, heading, button, entities); LCARdS cards draw their own LCARS shapes and take colours from their own options.
+From [HA-LCARS](https://github.com/th3jesta/ha-lcars) by Jesse Wisener (th3jesta) and the HA-LCARS contributors, at commit `99fcf0b` (2026-12-05), [MIT License](https://github.com/th3jesta/ha-lcars/blob/master/LICENSE), Copyright (c) 2024 Jesse Wisener. Licence text: [LICENSE](LICENSE) in this folder and THIRD_PARTY_NOTICES.md at the top of the skill. The HA-LCARS README from installation to known issues: UIX, fonts, `lcars.js`, the clock, helpers, the `uix: class:` classes for stock cards and layout tips. Classes style stock HA cards (markdown, heading, button, entities); LCARdS cards draw their own LCARS shapes and take colours from their own options.
 
 
 

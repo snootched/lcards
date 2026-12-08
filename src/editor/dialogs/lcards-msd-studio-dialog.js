@@ -2082,14 +2082,14 @@ export class LCARdSMSDStudioDialog extends LitElement {
                         ${metadata.source ? html`
                             <div>
                                 <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Source</div>
-                                <div style="font-weight: 500;">${metadata.source}</div>
+                                <div style="font-weight: 500;">${/^https?:\/\//.test(metadata.source) ? html`<a href=${metadata.source} target="_blank" rel="noopener noreferrer">${metadata.source}</a>` : metadata.source}</div>
                             </div>
                         ` : ''}
 
                         ${metadata.license ? html`
                             <div>
                                 <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">License</div>
-                                <div style="font-weight: 500;">${metadata.license}</div>
+                                <div style="font-weight: 500;">${/^https?:\/\//.test(metadata.license_url ?? '') ? html`<a href=${metadata.license_url} target="_blank" rel="noopener noreferrer">${metadata.license}</a>` : metadata.license}</div>
                             </div>
                         ` : ''}
                     </div>

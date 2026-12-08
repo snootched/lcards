@@ -28,6 +28,7 @@ import { buildBorgLayout, BORG_FRONT_MS } from './borg-layout.js';
 import { parseColor } from '../../themes/color-syntax.js';
 import { webglAvailable } from '../../packs/backgrounds/webgl/webgl-support.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
+import { loadChunk } from '../../../utils/update-notice.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/reduced-motion.js';
 
 /**
@@ -127,7 +128,7 @@ let sourcesLoad = null;
  * @returns {Promise<typeof import('./borg-worker-sources.js')>}
  */
 export function preloadBorgIntro() {
-    sourcesLoad ??= import('./borg-worker-sources.js').catch((err) => {
+    sourcesLoad ??= loadChunk(() => import('./borg-worker-sources.js')).catch((err) => {
         sourcesLoad = null;
         throw err;
     });

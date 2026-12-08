@@ -232,3 +232,45 @@ test('rules: a rule patch comes off after the card disconnects and reconnects (D
     // It used to stay red: the patched config was taken as the base on reconnect
     await expect.poll(fill).toBe('rgb(51, 51, 102)');
 });
+
+test('an editor chunk that is gone (LCARdS updated under an open page) asks for a refresh', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    // the update deleted the old hashed chunk: the server answers 404
+    await page.route(/\/lcards\/chunks\/lcards-elbow-editor-[^/]+\.js$/, route => route.fulfill({ status: 404, body: '' }));
+    const result = await page.evaluate(async () => {
+        const toasts = [];
+        window.addEventListener('hass-notification', (e) => toasts.push(/** @type {any} */ (e).detail));
+        const error = await /** @type {any} */ (customElements.get('lcards-elbow')).getConfigElement().then(() => null, (e) => e.message);
+        // a second failure shows no second toast
+        await /** @type {any} */ (customElements.get('lcards-elbow')).getConfigElement().catch(() => {});
+        return { error, toasts: toasts.map(t => ({ id: t.id, message: t.message, action: t.action?.text, duration: t.duration })) };
+    });
+    expect(result.error).toBe('LCARdS was updated. Refresh the page to load the new version.');
+    expect(result.toasts).toEqual([{ id: 'lcards-updated', message: 'LCARdS was updated. Refresh to load the new version.', action: 'Refresh', duration: -1 }]);
+});
+
+test('a backend running a newer LCARdS asks for a refresh', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const toasts = await page.evaluate(() => {
+        const seen = [];
+        window.addEventListener('hass-notification', (e) => seen.push(/** @type {any} */ (e).detail.message));
+        const service = /** @type {any} */ (window).lcards.core.integrationService;
+        service._applyInfo({ available: true, version: /** @type {any} */ (window).lcards.version, capabilities: [] });
+        service._applyInfo({ available: true, version: '2099.1.0', capabilities: [] });
+        return seen;
+    });
+    expect(toasts).toEqual(['LCARdS was updated to 2099.1.0. Refresh to load it.']);
+});
+
+test('the chart and WebGL loaders ask for a refresh when their chunk is gone', async ({ page }) => {
+    await page.addInitScript(() => {
+        /** @type {any} */ (window).__toasts = [];
+        window.addEventListener('hass-notification', (e) => /** @type {any} */ (window).__toasts.push(/** @type {any} */ (e).detail.id));
+    });
+    await page.route(/\/lcards\/chunks\/(echarts-base|three-runtime)-[^/]+\.js$/, route => route.fulfill({ status: 404, body: '' }));
+    await mountCase(page, 'chart-line', { height: '300' });
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__toasts)).toEqual(['lcards-updated']);
+    // the WebGL runtime (backgrounds, Borg, astrometrics share it) rethrows the clear error
+    const error = await page.evaluate(() => /** @type {any} */ (window).lcards.debug.webgl.stats().then(() => null, (e) => e.message));
+    expect(error).toBe('LCARdS was updated. Refresh the page to load the new version.');
+});

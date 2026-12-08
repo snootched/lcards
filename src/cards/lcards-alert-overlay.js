@@ -20,6 +20,7 @@
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { getAlertOverlaySchema } from './schemas/lcards-alert-overlay-schema.js';
 import { resolveBandConfig } from './alert-band-layout.js';
 import {
@@ -664,7 +665,7 @@ export class LCARdSAlertOverlay extends LitElement {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-alert-overlay-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-alert-overlay-editor.js'));
         return document.createElement('lcards-alert-overlay-editor');
     }
 

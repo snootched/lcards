@@ -54,6 +54,7 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { isInteractive } from '../utils/button-interactive.js';
 import { bundleUrl } from '../utils/bundle-url.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
@@ -7119,7 +7120,7 @@ export class LCARdSButton extends LCARdSCard {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-button-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-button-editor.js'));
         return document.createElement('lcards-button-editor');
     }
 

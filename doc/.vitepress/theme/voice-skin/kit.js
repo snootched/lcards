@@ -1,5 +1,6 @@
-// Snapshot of lcards-ks-voice-skin/preview/kit.js at f3fb58f.
+// Snapshot of lcards-ks-voice-skin/preview/kit.js at 956e9a9.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
+// @third-party lcards-voice-skin: from lcards-ks-voice-skin by Jason Weyermars (Apache-2.0); LICENSE and NOTICE beside this file.
 // Drawing kit shared by the preview pages. Only what android.graphics.Canvas has
 // (rects, paths with arcs, text, clip, alpha), so modules port to Java 1:1. Sizes in dp.
 // Colours are roles: structure, structure2, dark, emphasis, data, data2, text, alert, plus listen and

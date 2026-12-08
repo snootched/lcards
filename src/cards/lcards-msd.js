@@ -15,6 +15,7 @@ import { html, css } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { mergeOverlayPatches } from '../core/rules/merge-patches.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 import { initMsdPipeline } from '../msd/index.js';
@@ -60,7 +61,7 @@ export class LCARdSMSDCard extends LCARdSCard {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-msd-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-msd-editor.js'));
         return document.createElement('lcards-msd-editor');
     }
 

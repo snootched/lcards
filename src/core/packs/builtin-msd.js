@@ -15,6 +15,10 @@
  *
  * External SVG files shipped with LCARdS for Master Systems Display cards.
  * Files are hosted at /lcards/msd/ and lazy-loaded on demand.
+ *
+ * Third-party SVGs carry their credit in `metadata` (author, source, license,
+ * license_url) and in a comment inside the file; scripts/data/third-party-material.json
+ * holds the full record and tests/docs/third-party-material.test.js keeps the two equal.
  */
 export const BUILTIN_MSD_SVG_PACK = {
   id: 'builtin_msd_backgrounds',
@@ -31,9 +35,10 @@ export const BUILTIN_MSD_SVG_PACK = {
         class: 'Constitution-class (refit)',
         era: 'TOS Films (2280s)',
         description: 'Enterprise-A primary master systems display',
-        author: 'TBD',
-        source: 'TBD',
-        license: 'MIT'
+        author: 'Chris Thoburn & contributors (engage)',
+        source: 'https://github.com/warp-drive-engineering/engage',
+        license: 'MIT',
+        license_url: 'https://github.com/warp-drive-engineering/engage/blob/main/LICENSE.md'
       }
     },
 
@@ -46,9 +51,10 @@ export const BUILTIN_MSD_SVG_PACK = {
         era: 'TOS Films (2280s)',
         variant: 'Blue Alert Overlay',
         description: 'Enterprise-A with blue alert status overlay',
-        author: 'TBD',
+        author: 'Chris Thoburn & contributors (engage)',
         source: 'https://github.com/warp-drive-engineering/engage',
-        license: 'MIT'
+        license: 'MIT',
+        license_url: 'https://github.com/warp-drive-engineering/engage/blob/main/LICENSE.md'
       }
     },
 
@@ -60,8 +66,10 @@ export const BUILTIN_MSD_SVG_PACK = {
         class: 'Type-6 Shuttle',
         era: 'TNG (2360s-2370s)',
         description: 'Type-6 shuttlecraft systems display with anomaly indicators',
-        author: 'anomaly',
+        author: 'anomaly (adejong5)',
+        source: 'https://github.com/adejong5',
         license: 'CC-BY-SA-4.0',
+        license_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
       },
     },
 
@@ -86,9 +94,10 @@ export const BUILTIN_MSD_SVG_PACK = {
         class: 'Constitution-class',
         era: 'Kelvin Timeline Films (2009-2016)',
         description: 'Kelvin-timeline Enterprise master systems display',
-        author: 'charner1963',
+        author: 'charner1963 (FreeSVG)',
         source: 'https://freesvg.org/new-spaceship-enterprise-vector-drawing',
-        license: 'Public Domain'
+        license: 'Public Domain',
+        license_url: 'https://freesvg.org/'
       }
     }
   }

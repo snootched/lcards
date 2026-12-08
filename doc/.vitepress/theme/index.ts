@@ -18,6 +18,7 @@ import ReleaseList from './ReleaseList.vue'
 import ReleaseMeta from './ReleaseMeta.vue'
 import LibraryTable from './LibraryTable.vue'
 import FontTable from './FontTable.vue'
+import MaterialTable from './MaterialTable.vue'
 import VersionSwitcher from './VersionSwitcher.vue'
 import VersionBanner from './VersionBanner.vue'
 import HowItWorks from './HowItWorks.vue'
@@ -149,6 +150,7 @@ export default {
     // About page: the third-party library tables, generated from package.json and node_modules.
     app.component('LibraryTable', LibraryTable)
     app.component('FontTable', FontTable)
+    app.component('MaterialTable', MaterialTable)
     // "How LCARdS works": the layers and examples (What is LCARdS, the home page).
     app.component('HowItWorks', HowItWorks)
     // Astrometrics overview: the scale diagram, and starter picture tiles (the Studio's pictures).

@@ -23,9 +23,10 @@ export const GRID_VIEW_KEYS = [
 ];
 
 /**
- * Sections for presets the editor builds from the schema: header, icon, keys.
+ * Sections for presets the editor builds from the schema: header, icon, keys,
+ * and an optional one-line description under the header.
  * `colors` (a list) is edited with the colour list, outside these.
- * @type {Record<string, Array<{ header: string, icon: string, keys: string[] }>>}
+ * @type {Record<string, Array<{ header: string, icon: string, keys: string[], description?: string }>>}
  */
 export const SCHEMA_SECTIONS = {
   'warp-starfield': [
@@ -36,6 +37,16 @@ export const SCHEMA_SECTIONS = {
     { header: 'Sphere', icon: 'mdi:earth', keys: ['size', 'position_x', 'position_y', 'tilt', 'rotate_speed', 'latitude_lines', 'longitude_lines', 'line_width', 'back_opacity', 'opacity'] },
     { header: 'Scan band', icon: 'mdi:radar', keys: ['scan_period'] },
     { header: 'Colours', icon: 'mdi:palette', keys: ['color', 'scan_color'] }
+  ],
+  'matrix-scan': [
+    { header: 'Scan', icon: 'mdi:blur', keys: ['value', 'busy', 'glow', 'cross', 'cell_size', 'seed', 'opacity'] },
+    { header: 'Grid', icon: 'mdi:grid', keys: ['grid_lines', 'minor_lines', 'labels'] },
+    { header: 'Colours', icon: 'mdi:palette', keys: ['color', 'grid_color', 'bracket_color', 'ring_color', 'label_color'] }
+  ],
+  helix: [
+    { header: 'Helix', icon: 'mdi:dna', keys: ['style', 'orientation', 'value', 'busy', 'number', 'seed', 'opacity'] },
+    { header: 'Shape and motion', icon: 'mdi:sine-wave', keys: ['scroll_speed', 'amplitude', 'wavelength', 'thickness', 'mirror', 'scales', 'labels', 'alt_share'], description: 'Not every setting applies to every style; the helix docs list which ones each style uses.' },
+    { header: 'Colours', icon: 'mdi:palette', keys: ['color', 'text_color', 'alt_color', 'frame_color', 'mirror_color'], description: 'Not every colour applies to every style; the helix docs list which ones each style uses.' }
   ]
 };
 

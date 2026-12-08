@@ -26,7 +26,8 @@ const cell = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
 function header(title, snapshot, what) {
   const { repo, commit, date, license } = snapshot.source;
   return `# ${title}\n\n` +
-    `From [HA-LCARS](${repo}) at commit \`${commit.slice(0, 7)}\` (${date}), ${license}. ${what}\n\n`;
+    `From [HA-LCARS](${repo}) by Jesse Wisener (th3jesta) and the HA-LCARS contributors, at commit \`${commit.slice(0, 7)}\` (${date}), ` +
+    `[MIT License](${repo}/blob/master/LICENSE), ${license.replace(/^MIT \(c\)/, 'Copyright (c) 2024')}. Licence text: [LICENSE](LICENSE) in this folder and THIRD_PARTY_NOTICES.md at the top of the skill. ${what}\n\n`;
 }
 
 /** `var(--lcars-x)` chains resolved through the palette, roles and theme to a literal, when there is one. */

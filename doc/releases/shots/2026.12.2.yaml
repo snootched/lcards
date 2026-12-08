@@ -1,0 +1,46 @@
+# Pictures for doc/releases/2026.12.2.md: node scripts/release-shots.mjs 2026.12.2
+# Only the lcards_test helpers and the desk sensor (the dev HA's other entities carry personal names).
+
+# Matrix scan and helix backgrounds: the matrix scan, the helix in its lens style (the big
+# number) and in its chain style, each in an LCARS frame.
+- name: dna-backgrounds
+  size: [1300, 240]
+  selector: lcards-layout-card
+  padding: 16
+  steps:
+    - wait: 4000
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 240px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: '"scan lens chain"'
+    cards:
+      - type: custom:lcards-elbow
+        view_layout: { grid-area: scan }
+        height: 240
+        elbow: { type: frame, segment: { color: theme:colors.card.topColor }, frame: { bar_width: 4, bar_height: 4, outer_curve: 10 } }
+        background_animation:
+          inset: auto
+          effects:
+            - preset: matrix-scan
+              config: { value: 0.62, busy: 0 }
+      - type: custom:lcards-elbow
+        view_layout: { grid-area: lens }
+        height: 240
+        elbow: { type: frame, segment: { color: theme:colors.card.topColor }, frame: { bar_width: 4, bar_height: 4, outer_curve: 10 } }
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              config: { style: lens, value: 0.47, busy: 0 }
+      - type: custom:lcards-elbow
+        view_layout: { grid-area: chain }
+        height: 240
+        elbow: { type: frame, segment: { color: theme:colors.card.topColor }, frame: { bar_width: 4, bar_height: 4, outer_curve: 10 } }
+        background_animation:
+          inset: auto
+          effects:
+            - preset: helix
+              config: { style: chain, value: 0.7, busy: 0 }

@@ -35,7 +35,8 @@ If you use an AI coding assistant, point it at the [instructions for AI assistan
 3. **The `dev` branch** as its target, never `main`.
 4. **A test**, and proof that it fails without your change and passes with it (paste both results).
 5. **A screenshot or short video** if the change is something you can see.
-6. **The checks passing** before you open it: `npm run build`, `npm test` and `npm run test:browser:changed`. The same checks, with every browser test, run again on the pull request, and their results show at the bottom of it.
+6. **Credit for anything you didn't write.** Code, text, pictures, sounds or SVGs from another project need a licence that allows it, and an entry in `scripts/data/third-party-material.json` with the author, licence and licence text (`.claude/rules/licensing.md` has the details). Ask in the issue first when you're unsure.
+7. **The checks passing** before you open it: `npm run build`, `npm test` and `npm run test:browser:changed`. The same checks, with every browser test, run again on the pull request, and their results show at the bottom of it.
 
 Clean, consistent code matters here, so a reviewer may ask for changes. Sometimes it's quicker for the maintainer to make the change directly; your pull request is then closed with credit to you in the commit and the release notes.
 

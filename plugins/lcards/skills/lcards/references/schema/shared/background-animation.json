@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.2: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "description": "Animated background layers drawn behind the card content: a list of effects (preset plus config), or { inset, effects }.",
  "oneOf": [
   {
@@ -503,6 +503,132 @@
     }
    }
   },
+  "item_config_21": {
+   "type": "object",
+   "description": "Params for the \"matrix-scan\" preset: translucent blocks clustered about the centre of a bracketed grid, glowing where they overlap; the spread follows a value (WebGL).",
+   "properties": {
+    "speed": {
+     "$ref": "#/$defs/item_config_speed"
+    },
+    "value": {
+     "$ref": "#/$defs/item_config_value"
+    },
+    "busy": {
+     "$ref": "#/$defs/item_config_busy"
+    },
+    "glow": {
+     "$ref": "#/$defs/item_config_glow"
+    },
+    "cross": {
+     "$ref": "#/$defs/item_config_cross"
+    },
+    "grid_lines": {
+     "$ref": "#/$defs/item_config_grid_lines"
+    },
+    "minor_lines": {
+     "$ref": "#/$defs/item_config_minor_lines"
+    },
+    "labels": {
+     "$ref": "#/$defs/item_config_labels"
+    },
+    "cell_size": {
+     "$ref": "#/$defs/item_config_cell_size_2"
+    },
+    "seed": {
+     "$ref": "#/$defs/item_config_seed_4"
+    },
+    "color": {
+     "$ref": "#/$defs/item_config_color_25"
+    },
+    "grid_color": {
+     "$ref": "#/$defs/item_config_grid_color"
+    },
+    "bracket_color": {
+     "$ref": "#/$defs/item_config_bracket_color"
+    },
+    "ring_color": {
+     "$ref": "#/$defs/item_config_ring_color"
+    },
+    "label_color": {
+     "$ref": "#/$defs/item_config_label_color"
+    },
+    "opacity": {
+     "$ref": "#/$defs/item_config_opacity"
+    }
+   }
+  },
+  "item_config_22": {
+   "type": "object",
+   "description": "Params for the \"helix\" preset: a DNA display in one of five flat LCARS styles (WebGL).",
+   "properties": {
+    "speed": {
+     "$ref": "#/$defs/item_config_speed"
+    },
+    "style": {
+     "$ref": "#/$defs/item_config_style"
+    },
+    "value": {
+     "$ref": "#/$defs/item_config_value_2"
+    },
+    "busy": {
+     "$ref": "#/$defs/item_config_busy_2"
+    },
+    "number": {
+     "$ref": "#/$defs/item_config_number"
+    },
+    "orientation": {
+     "$ref": "#/$defs/item_config_orientation"
+    },
+    "scroll_speed": {
+     "$ref": "#/$defs/item_config_scroll_speed"
+    },
+    "amplitude": {
+     "$ref": "#/$defs/item_config_amplitude"
+    },
+    "wavelength": {
+     "$ref": "#/$defs/item_config_wavelength"
+    },
+    "thickness": {
+     "$ref": "#/$defs/item_config_thickness"
+    },
+    "mirror": {
+     "$ref": "#/$defs/item_config_mirror"
+    },
+    "scales": {
+     "$ref": "#/$defs/item_config_scales"
+    },
+    "labels": {
+     "$ref": "#/$defs/item_config_labels_2"
+    },
+    "alt_share": {
+     "$ref": "#/$defs/item_config_alt_share"
+    },
+    "seed": {
+     "$ref": "#/$defs/item_config_seed_5"
+    },
+    "color": {
+     "$ref": "#/$defs/item_config_color_27"
+    },
+    "accent_colors": {
+     "$ref": "#/$defs/item_config_accent_colors"
+    },
+    "text_color": {
+     "$ref": "#/$defs/item_config_text_color"
+    },
+    "alt_color": {
+     "$ref": "#/$defs/item_config_alt_color"
+    },
+    "frame_color": {
+     "$ref": "#/$defs/item_config_frame_color"
+    },
+    "mirror_color": {
+     "$ref": "#/$defs/item_config_mirror_color"
+    },
+    "opacity": {
+     "$ref": "#/$defs/item_config_opacity"
+    }
+   }
+  },
   "item_config_3": {
    "grid": {
     "$ref": "#/$defs/item_config_4"
@@ -554,6 +680,12 @@
    },
    "holo-sphere": {
     "$ref": "#/$defs/item_config_20"
+   },
+   "matrix-scan": {
+    "$ref": "#/$defs/item_config_21"
+   },
+   "helix": {
+    "$ref": "#/$defs/item_config_22"
    }
   },
   "item_config_4": {
@@ -1072,6 +1204,193 @@
     }
    }
   },
+  "item_config_accent_colors": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_accent_colors_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_accent_colors_2": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/item_config_colors_item"
+   },
+   "default": [
+    "var(--lcards-orange-medium)",
+    "var(--lcards-orange-light)",
+    "var(--lcards-blue)",
+    "var(--lcards-moonlight)"
+   ],
+   "description": "Bars, stripes and nodes take one of these; base letters use them in the order A, C, G, T."
+  },
+  "item_config_alt_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_alt_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_alt_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Alternate ovals and scale blocks.",
+   "default": "var(--lcards-orange-medium-dark)"
+  },
+  "item_config_alt_share": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0.3,
+     "description": "Share of ovals in the alternate colour (chain)."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_amplitude": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0.05,
+     "maximum": 0.5,
+     "default": 0.36,
+     "description": "Strand swing as a share of the card thickness. Animatable."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
   "item_config_angle": {
    "oneOf": [
     {
@@ -1296,6 +1615,136 @@
      "type": "boolean",
      "default": true,
      "description": "On = colors fade smoothly between rings; off = hard-cutoff flat rings."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_bracket_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_bracket_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_bracket_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Bracket colour.",
+   "default": "var(--lcards-gray-medium-light)"
+  },
+  "item_config_busy": {
+   "oneOf": [
+    {
+     "type": "boolean",
+     "default": false,
+     "description": "Breathing spread and a ring running out from the centre; bind it to a state such as processing."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_busy_2": {
+   "oneOf": [
+    {
+     "type": "boolean",
+     "default": false,
+     "description": "Scroll or turn faster; bind it to a state such as processing."
     },
     {
      "type": "string",
@@ -1643,6 +2092,48 @@
      "maximum": 16,
      "default": 1,
      "description": "Sample resolution: larger is blockier/cheaper, smaller is crisper/costlier. Clamped in code to 1-16."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_cell_size_2": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "description": "Block cell size in px. Unset: from the card size."
     },
     {
      "type": "string",
@@ -2093,6 +2584,98 @@
    "type": "string",
    "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
    "description": "Wireframe color. The default follows the alert palette. Animatable.",
+   "default": "var(--lcards-blue-light)"
+  },
+  "item_config_color_25": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_color_26"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_color_26": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Block colour. The default follows the alert palette. Animatable.",
+   "default": "var(--lcards-blue-light)"
+  },
+  "item_config_color_27": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_color_28"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_color_28": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Strands and outlines. The default follows the alert palette. Animatable.",
    "default": "var(--lcards-blue-light)"
   },
   "item_config_color_3": {
@@ -2915,6 +3498,49 @@
     }
    ]
   },
+  "item_config_cross": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "default": 0.18,
+     "description": "Strength of the cross bars through the centre; 0 turns them off. Animatable."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
   "item_config_depth_factor": {
    "oneOf": [
     {
@@ -3670,6 +4296,52 @@
     }
    ]
   },
+  "item_config_frame_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_frame_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_frame_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Scales, rails and rungs.",
+   "default": "var(--lcards-gray-medium-light)"
+  },
   "item_config_gap": {
    "oneOf": [
     {
@@ -3677,6 +4349,49 @@
      "minimum": 0,
      "default": 4,
      "description": "Spacing between cells in px."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_glow": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "default": 0.15,
+     "description": "Strength of the soft glow around the cluster; 0 turns it off. Animatable."
     },
     {
      "type": "string",
@@ -3721,6 +4436,96 @@
      "maximum": 100,
      "default": 80,
      "description": "Percent of fill height where the gradient crosses over. Clamped in code to 0-100."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_grid_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_grid_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_grid_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Grid line colour.",
+   "default": "var(--lcards-gray-dark)"
+  },
+  "item_config_grid_lines": {
+   "oneOf": [
+    {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 24,
+     "default": 6,
+     "description": "Major grid divisions each way."
     },
     {
      "type": "string",
@@ -3850,6 +4655,142 @@
      "minimum": 0,
      "default": 0.35,
      "description": "Band width as a fraction of canvas size."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_label_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_label_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_label_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Colour of the scale numbers and codes.",
+   "default": "var(--lcards-gray-medium)"
+  },
+  "item_config_labels": {
+   "oneOf": [
+    {
+     "type": "boolean",
+     "default": true,
+     "description": "Numbers up the right edge and codes along the bottom."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_labels_2": {
+   "oneOf": [
+    {
+     "type": "string",
+     "enum": [
+      "auto",
+      "letters",
+      "numbers",
+      "none"
+     ],
+     "default": "auto",
+     "description": "What sits across the ovals in the chain style (auto: letters); none also hides the lens numbers in the ribbon style."
     },
     {
      "type": "string",
@@ -5012,6 +5953,138 @@
     }
    ]
   },
+  "item_config_minor_lines": {
+   "oneOf": [
+    {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10,
+     "default": 4,
+     "description": "Minor divisions between the major lines; 1 draws none."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_mirror": {
+   "oneOf": [
+    {
+     "type": "boolean",
+     "default": false,
+     "description": "A second, mirrored helix below the first, as a comparison (ribbon and nodes)."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_mirror_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_mirror_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_mirror_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Strands of the mirrored helix.",
+   "default": "var(--lcards-moonlight)"
+  },
   "item_config_noise_scale": {
    "oneOf": [
     {
@@ -5400,6 +6473,47 @@
     }
    ]
   },
+  "item_config_number": {
+   "oneOf": [
+    {
+     "type": "number",
+     "description": "The big number in the lens style. Unset: the value times 100. Animatable."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
   "item_config_opacity": {
    "oneOf": [
     {
@@ -5452,6 +6566,53 @@
      "maximum": 1,
      "default": 1,
      "description": "Multiplies with any alpha already present in color."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_orientation": {
+   "oneOf": [
+    {
+     "type": "string",
+     "enum": [
+      "auto",
+      "horizontal",
+      "vertical"
+     ],
+     "default": "auto",
+     "description": "auto runs it vertically in a card clearly taller than wide."
     },
     {
      "type": "string",
@@ -5941,12 +7102,100 @@
     }
    ]
   },
+  "item_config_ring_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_ring_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_ring_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Colour of the ring while busy.",
+   "default": "var(--lcards-moonlight)"
+  },
   "item_config_rotate_speed": {
    "oneOf": [
     {
      "type": "number",
      "default": 1,
      "description": "Revolutions per minute; negative turns the other way. Animatable (a change never jumps the rotation)."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_scales": {
+   "oneOf": [
+    {
+     "type": "boolean",
+     "default": true,
+     "description": "Scales down both sides (ribbon)."
     },
     {
      "type": "string",
@@ -6124,6 +7373,48 @@
      "minimum": 0,
      "default": 6,
      "description": "Seconds per scan sweep, including a short rest; 0 turns the band off."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_scroll_speed": {
+   "oneOf": [
+    {
+     "type": "number",
+     "default": 0.25,
+     "description": "Lenses per second (turns per second in pairs); negative runs the other way. Animatable."
     },
     {
      "type": "string",
@@ -6997,6 +8288,88 @@
     }
    ]
   },
+  "item_config_seed_4": {
+   "oneOf": [
+    {
+     "type": "integer",
+     "description": "Random seed: the same seed always gives the same block layout and codes. Random by default when unset."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_seed_5": {
+   "oneOf": [
+    {
+     "type": "integer",
+     "description": "Random seed: the same seed always gives the same bars, numbers and letters. Random by default when unset."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
   "item_config_show_border_lines": {
    "oneOf": [
     {
@@ -7615,6 +8988,58 @@
     }
    ]
   },
+  "item_config_style": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_style_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_style_2": {
+   "type": "string",
+   "enum": [
+    "ribbon",
+    "chain",
+    "lens",
+    "nodes",
+    "pairs"
+   ],
+   "default": "ribbon",
+   "description": "Which DNA display to draw. ribbon: flat strands with barred lenses and numbers. chain: striped ovals with base-pair letters or numbers. lens: one big lens showing the value between brackets. nodes: ball and stick. pairs: base-pair block columns turning between two rails."
+  },
   "item_config_surface": {
    "oneOf": [
     {
@@ -7999,6 +9424,95 @@
     }
    ]
   },
+  "item_config_text_color": {
+   "oneOf": [
+    {
+     "$ref": "#/$defs/item_config_text_color_2"
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_text_color_2": {
+   "type": "string",
+   "pattern": "^(#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|(aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen|transparent|currentcolor|currentColor|match-light)$|theme:|var\\(--|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color|color-mix)\\(|(alpha|darken|lighten|saturate|desaturate|mix|base)\\()",
+   "description": "Numbers and highlights.",
+   "default": "var(--lcards-moonlight)"
+  },
+  "item_config_thickness": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0.2,
+     "default": 1,
+     "description": "Stroke width multiplier."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
   "item_config_tilt": {
    "oneOf": [
     {
@@ -8111,6 +9625,94 @@
      "maximum": 1,
      "default": 0.5,
      "description": "How ragged/organic the cloud edges are. Clamped in code to 0-1."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_value": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0.4,
+     "description": "How far the cluster spreads, 0 to 1. Bind it to an entity with map_range. Animatable."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_value_2": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "default": 0.5,
+     "description": "The style's measure, 0 to 1: bar lengths (ribbon), the highlighted oval (chain), the big number (lens), node size and the match ring (nodes), the highlighted pair (pairs). Bind it to an entity with map_range. Animatable."
     },
     {
      "type": "string",
@@ -8505,6 +10107,49 @@
      "type": "number",
      "default": 20,
      "description": "Primary wave speed."
+    },
+    {
+     "type": "string",
+     "pattern": "\\[\\[\\[[\\s\\S]*\\]\\]\\]|\\{[a-zA-Z_][\\w.:-]*\\}",
+     "description": "Template string ([[[ JavaScript ]]] or a {token}), evaluated on every Home Assistant update."
+    },
+    {
+     "type": "object",
+     "properties": {
+      "template": {
+       "type": "string",
+       "required": true
+      },
+      "default": {
+       "type": [
+        "number",
+        "string",
+        "boolean"
+       ]
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "map_range": {
+       "type": "object",
+       "additionalProperties": true,
+       "required": true
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "item_config_wavelength": {
+   "oneOf": [
+    {
+     "type": "number",
+     "minimum": 0.3,
+     "default": 1.6,
+     "description": "Lens length, in card thicknesses."
     },
     {
      "type": "string",

@@ -98,7 +98,15 @@ LCARdS is built with AI coding assistants (mainly Claude Code), directed by its 
 
 A very sincere thanks to these projects and their authors, contributors and communities:
 
-[**ha-lcars theme**](https://github.com/th3jesta/ha-lcars): the definitive LCARS theme for Home Assistant
+[**ha-lcars theme**](https://github.com/th3jesta/ha-lcars) by Jesse Wisener and contributors: the definitive LCARS theme for Home Assistant
+
+[**UI eXtension (UIX)**](https://github.com/Lint-Free-Technology/uix) by Darryn Capes-Davis ([dcapslock](https://github.com/dcapslock), Lint-Free Technology), the successor to card-mod and the styling engine HA-LCARS runs on. The LCARdS skill includes pages of the [UIX documentation](https://uix.lf.technology/) under its [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [MIT](https://github.com/Lint-Free-Technology/uix/blob/master/LICENSE.txt) licenses.
+
+[**anomaly**](https://github.com/adejong5) (adejong5), co-maintainer of HA-LCARS, for the Shuttlecraft 15 master systems display (CC BY-SA 4.0).
+
+[**engage**](https://github.com/warp-drive-engineering/engage) by Chris Thoburn and contributors for the NCC-1701-A master systems displays.
+
+[TrekCore.com](https://www.trekcore.com/audio/) for its collection of Star Trek sound effects used by the built-in sound schemes.
 
 [LCARSlad London](https://twitter.com/lcarslad) for excellent LCARS images and diagrams for reference.
 
@@ -106,9 +114,13 @@ A very sincere thanks to these projects and their authors, contributors and comm
 
 [TheLCARS.com](https://www.thelcars.com): a great LCARS design reference, and the original base reference for colours, Data Cascade and Pulsewave animations.
 
-[lcars](https://github.com/joernweissenborn/lcars) for the SVG used inline in the D-pad control.
+[lcars](https://github.com/joernweissenborn/lcars) by Garrett and Jörn Weißenborn for the SVG used inline in the D-pad control.
 
-[**lovelace-layout-card**](https://github.com/thomasloven/lovelace-layout-card) · [**lovelace-card-mod**](https://github.com/thomasloven/lovelace-card-mod)
+[Home Assistant frontend](https://github.com/home-assistant/frontend) (Apache 2.0): LCARdS ports its entity state colour logic so states look as they do in Home Assistant.
+
+[NASA](https://www.nasa.gov/) and [USGS Astrogeology](https://astrogeology.usgs.gov/) for the planetary maps, [CelesTrak](https://celestrak.org) and NASA JPL for orbital data, and the Pixabay and Pexels photographers credited in the image library.
+
+[**lovelace-layout-card**](https://github.com/thomasloven/lovelace-layout-card) · [**lovelace-card-mod**](https://github.com/thomasloven/lovelace-card-mod) by Thomas Lovén
 
 **All Star Trek & LCARS fans**: your passion drives this project 🖖
 
@@ -116,7 +128,7 @@ A very sincere thanks to these projects and their authors, contributors and comm
 
 ## License & disclaimers
 
-This project is released under the [MIT License](LICENSE).
+This project is released under the [MIT License](LICENSE). Third-party material it uses (ported code, documentation in the skill, pictures, sounds, SVGs, data) is credited with its licence texts in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); npm libraries and fonts are listed on the docs site's [About page](https://lcards.unimatrix01.ca/credits).
 
 **A STAR TREK FAN PRODUCTION**
 

@@ -315,6 +315,18 @@ ${ASTRO_FLOOR}  - { type: path, from: a, to: b, arc: 20, width: 2, color: var(--
       webglTile('fluid', '- preset: fluid\n  config:\n    color: var(--lcards-blue-light)'),
     ],
   },
+  'background-helix': {
+    hint: 'Drawn with WebGL in your browser; without it these draw nothing.',
+    minWidth: 280,
+    tiles: [
+      webglTile('style: ribbon, mirror', '- preset: helix\n  config:\n    style: ribbon\n    mirror: true'),
+      webglTile('style: chain', '- preset: helix\n  config:\n    style: chain'),
+      webglTile('style: chain, numbers', '- preset: helix\n  config:\n    style: chain\n    labels: numbers\n    alt_share: 0.5'),
+      webglTile('style: lens', '- preset: helix\n  config:\n    style: lens\n    value: 0.38'),
+      webglTile('style: nodes, mirror', '- preset: helix\n  config:\n    style: nodes\n    mirror: true'),
+      webglTile('style: pairs', '- preset: helix\n  config:\n    style: pairs'),
+    ],
+  },
   'grid-surfaces': {
     hint: 'Drawn with WebGL in your browser; without it each draws the flat grid.',
     minWidth: 280,

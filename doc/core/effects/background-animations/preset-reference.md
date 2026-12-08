@@ -1195,6 +1195,140 @@ background_animation:
 | `speed` | number | `1` | Time multiplier for the rotation and the scan |
 | `opacity` | number | `1` | Effect opacity, 0 to 1 |
 
+## `matrix-scan`
+
+**`matrix-scan` is a scan readout: translucent blocks cluster about the centre of a bracketed grid and glow where they overlap, spreading as a value rises.** Use it behind a reading that grows and shrinks (a load, a signal, a level), or as a busy indicator. It needs WebGL; without it the background stays empty.
+
+- `value` (0 to 1) sets the spread: blocks light from the centre out, so a higher value adds outer blocks and a brighter core. Bind it to an entity with `map_range`; it glides over `transition`.
+- `busy` pulls the cluster in to a breathing core with a ring running out from the centre. Bind it with a template, for example to a voice assistant's `processing` state.
+- The grid, brackets, scale numbers and codes stay crisp over the glow; `grid_lines`, `minor_lines` and `labels` set how busy the frame is.
+
+```yaml live controls
+type: custom:lcards-button
+preset: outline
+text:
+  name:
+    show: false
+grid_options:
+  rows: 5
+background_animation:
+  # the spread follows the value; the toggle makes it breathe
+  - preset: matrix-scan
+    transition: 1200
+    config:
+      value:
+        map_range:
+          entity: input_number.lcards_test_value
+          input: [0, 100]
+          output: [0, 1]
+      busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ]]]"
+```
+
+::: details More about matrix-scan
+- **Layout:** the blocks sit at fixed, centre-weighted places on the cell grid, so the cluster keeps its shape as it grows. `seed` fixes the layout and the codes; without one each card gets its own.
+- **Flicker:** each block eases between brightness steps rather than blinking.
+- **Reduced motion:** the background holds one frame, like every other preset.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `value` | number | `0.4` | How far the cluster spreads, 0 to 1 |
+| `busy` | boolean | `false` | Breathing spread and a ring running out from the centre |
+| `glow` | number | `0.15` | Soft glow around the cluster; `0` turns it off |
+| `cross` | number | `0.18` | Strength of the cross bars through the centre; `0` turns them off |
+| `grid_lines` | integer | `6` | Major grid divisions each way |
+| `minor_lines` | integer | `4` | Minor divisions between the major lines; `1` draws none |
+| `labels` | boolean | `true` | Numbers up the right edge and codes along the bottom |
+| `cell_size` | number | from the card size | Block cell size in px |
+| `seed` | integer | random | The same seed always gives the same block layout and codes |
+| `color` | colour | `var(--lcards-blue-light)` | Block colour (follows the alert palette) |
+| `grid_color` | colour | `var(--lcards-gray-dark)` | Grid line colour |
+| `bracket_color` | colour | `var(--lcards-gray-medium-light)` | Bracket colour |
+| `ring_color` | colour | `var(--lcards-moonlight)` | Colour of the ring while busy |
+| `label_color` | colour | `var(--lcards-gray-medium)` | Colour of the scale numbers and codes |
+| `speed` | number | `1` | Time multiplier for the flicker and the breathing |
+| `opacity` | number | `1` | Effect opacity, 0 to 1 |
+
+## `helix`
+
+**`helix` is a DNA display in the flat LCARS manner: strands crossing into lenses filled with bars, stripes, numbers or base-pair letters, in one of five styles.** Use it as a living panel behind a card, or the `lens` style as a gauge with the value as its big number. It needs WebGL; without it the background stays empty.
+
+- `style` picks the look; the gallery below shows each one. Every style but `lens` scrolls or turns slowly (`lens` stays put while its side numbers and lights change), and `busy` speeds it up.
+- `value` (0 to 1) drives each style's measure: the bar lengths in `ribbon`, the highlighted oval in `chain`, the big number and its bar in `lens`, the node size and match ring in `nodes`, the highlighted pair in `pairs`.
+- A card clearly taller than wide runs the helix vertically; `orientation` fixes it either way.
+
+<CardGallery set="background-helix" />
+
+```yaml live controls
+type: custom:lcards-button
+preset: outline
+text:
+  name:
+    show: false
+grid_options:
+  rows: 4
+background_animation:
+  # the big number is the value; the toggle speeds it up
+  - preset: helix
+    transition: 1200
+    config:
+      style: lens
+      value:
+        map_range:
+          entity: input_number.lcards_test_value
+          input: [0, 100]
+          output: [0, 1]
+      busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ]]]"
+```
+
+::: details More about helix
+- **The styles:** `ribbon` draws flat strands whose lenses hold bars from both strands and a number, with scales down both sides. `chain` draws upright striped ovals with base-pair letters (or numbers, `labels: numbers`) across the middle. `lens` draws one large lens with the big number between bracketed colour columns, with small lenses either side. `nodes` draws thin strands with round nodes and rungs (ball and stick). `pairs` draws base pairs as block columns turning between two rails, a letter over and under each.
+- **A comparison:** `mirror: true` adds a second, mirrored helix under the first in the `ribbon` and `nodes` styles.
+- **Colours:** `accent_colors` colours the bars, stripes and nodes; base letters use the list in the order A, C, G, T.
+- **Numbers and letters** come from `seed`; without one each card gets its own.
+- **Settings by style:** `style`, `value`, `busy`, `orientation`, `seed`, `speed`, `opacity`, `color`, `accent_colors` and `text_color` work in every style. The others apply only where the table below has a ✓; the editor still shows them all. `lens` doesn't scroll, so `scroll_speed` and `wavelength` do nothing there, and in `lens`, `chain` and `pairs` `amplitude` sets the height of the lens, the ovals or the columns.
+
+| Setting | `ribbon` | `chain` | `lens` | `nodes` | `pairs` |
+|---------|:--------:|:-------:|:------:|:-------:|:-------:|
+| `scroll_speed` | ✓ | ✓ | - | ✓ | ✓ |
+| `amplitude` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `wavelength` | ✓ | ✓ | - | ✓ | ✓ |
+| `thickness` | ✓ | ✓ | ✓ | ✓ | - |
+| `mirror` | ✓ | - | - | ✓ | - |
+| `scales` | ✓ | - | - | - | - |
+| `labels` | ✓ | ✓ | - | - | - |
+| `alt_share` | - | ✓ | - | - | - |
+| `number` | - | - | ✓ | - | - |
+| `alt_color` | ✓ | ✓ | - | - | - |
+| `frame_color` | ✓ | - | - | ✓ | ✓ |
+| `mirror_color` | ✓ | - | - | ✓ | - |
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style` | string | `ribbon` | `ribbon`, `chain`, `lens`, `nodes` or `pairs` |
+| `value` | number | `0.5` | The style's measure, 0 to 1 |
+| `busy` | boolean | `false` | Scroll or turn faster |
+| `number` | number | the value times 100 | The big number in the `lens` style |
+| `orientation` | string | `auto` | `auto`, `horizontal` or `vertical`; `auto` runs it vertically in a card clearly taller than wide |
+| `scroll_speed` | number | `0.25` | Lenses per second (turns per second in `pairs`); negative runs the other way |
+| `amplitude` | number | `0.36` | Strand swing as a share of the card thickness, 0.05 to 0.5 |
+| `wavelength` | number | `1.6` | Lens length, in card thicknesses |
+| `thickness` | number | `1` | Stroke width multiplier |
+| `mirror` | boolean | `false` | A second, mirrored helix (`ribbon` and `nodes`) |
+| `scales` | boolean | `true` | Scales down both sides (`ribbon`) |
+| `labels` | string | `auto` | Across the ovals in `chain`: `letters` (auto), `numbers` or `none`; `none` also hides the lens numbers in `ribbon` |
+| `alt_share` | number | `0.3` | Share of ovals in the alternate colour (`chain`), 0 to 1 |
+| `seed` | integer | random | The same seed always gives the same bars, numbers and letters |
+| `color` | colour | `var(--lcards-blue-light)` | Strands and outlines (follows the alert palette) |
+| `accent_colors` | list | orange, light orange, blue, moonlight | Bars, stripes, nodes and base letters |
+| `text_color` | colour | `var(--lcards-moonlight)` | Numbers and highlights |
+| `alt_color` | colour | `var(--lcards-orange-medium-dark)` | Alternate ovals and scale blocks |
+| `frame_color` | colour | `var(--lcards-gray-medium-light)` | Scales, rails and rungs |
+| `mirror_color` | colour | `var(--lcards-moonlight)` | Strands of the mirrored helix |
+| `speed` | number | `1` | Time multiplier for all motion |
+| `opacity` | number | `1` | Effect opacity, 0 to 1 |
+
 ---
 
 ## See Also

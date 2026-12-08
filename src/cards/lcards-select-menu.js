@@ -33,6 +33,7 @@ import { Directive, directive, PartType } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { getSelectMenuSchema } from './schemas/select-menu-schema.js';
 import {
@@ -516,7 +517,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
     static async getConfigElement() {
         // Editors load on demand (HA awaits getConfigElement), keeping them out of
         // the bundle every dashboard loads.
-        await import('../editor/cards/lcards-select-menu-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-select-menu-editor.js'));
         return document.createElement('lcards-select-menu-editor');
     }
 

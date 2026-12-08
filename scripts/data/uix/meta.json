@@ -5,7 +5,7 @@
   "site": "https://uix.lf.technology/",
   "commit": "95c40eb2a60707523f68421d51d9aefff94d47a7",
   "date": "2026-12-03",
-  "license": "Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology"
+  "license": "Documentation prose CC BY 4.0, code examples MIT; Copyright (c) 2019 Thomas Lovén, (c) 2025 Darryn Capes-Davis (Lint-Free Technology)"
  },
  "pages": [
   "quick-start.md",

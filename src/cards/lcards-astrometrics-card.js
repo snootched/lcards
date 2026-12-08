@@ -36,6 +36,7 @@ import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { html, svg, css } from 'lit';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
 import { WEBGL_RESTORED_EVENT, webglLost } from '../core/packs/backgrounds/webgl/webgl-support.js';
@@ -109,7 +110,7 @@ let runtimePromise = null;
  * cached, so a later render can try again.
  */
 function loadRuntime() {
-    runtimePromise ??= import('../core/astrometrics/index.js').catch((error) => {
+    runtimePromise ??= loadChunk(() => import('../core/astrometrics/index.js')).catch((error) => {
         runtimePromise = null;
         throw error;
     });
@@ -2160,7 +2161,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
 
     static async getConfigElement() {
         // Editors load on demand, keeping them out of the bundle every dashboard loads
-        await import('../editor/cards/lcards-astrometrics-editor.js');
+        await loadChunk(() => import('../editor/cards/lcards-astrometrics-editor.js'));
         return document.createElement('lcards-astrometrics-editor');
     }
 

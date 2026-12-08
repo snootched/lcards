@@ -1,5 +1,6 @@
-// Snapshot of lcards-ks-voice-skin/preview/modules.js at f3fb58f.
+// Snapshot of lcards-ks-voice-skin/preview/modules.js at 956e9a9.
 // Do not edit: change the plugin, then run npm run sync:voice-skin.
+// @third-party lcards-voice-skin: from lcards-ks-voice-skin by Jason Weyermars (Apache-2.0); LICENSE and NOTICE beside this file.
 // Modules: each draws itself in any box of its size class.
 //   draw(c, b, s, p): c canvas 2D, b {x, y, w, h} in dp, s turn snapshot, p palette (roles)
 // s: { t seconds, state: listening|processing|responding|idle|announcement, lvl 0..1 eased,

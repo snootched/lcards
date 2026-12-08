@@ -59,7 +59,7 @@ topics:
     title: Backgrounds
     groups:
       - title: WebGL
-        views: [webgl-scenes, webgl-fields, holo-sphere, nebula-volumetric, warp-spectrum, zoom-webgl]
+        views: [webgl-scenes, webgl-fields, holo-sphere, nebula-volumetric, warp-spectrum, zoom-webgl, spike-backgrounds]
       - title: Grids
         views: [grid-views, grid-surfaces, grid-surfaces-inside, grid-polar, grid-wells, grid-motion]
       - title: Renderer parity
@@ -95,6 +95,16 @@ topics:
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
 releases:
+  - version: "2026.12.2"
+    views:
+      - file: spike-backgrounds
+        summary: "Spike: matrix scan and helix backgrounds on WebGL, from the voice skin's level displays"
+        description:
+          - "Drag VALUE: the matrix scan spreads from the centre and the helix swells, gliding over 1.2 s."
+          - "BUSY: the scan breathes with a ring running out; the helix turns faster."
+          - "Helix styles: ribbon (mirrored), chain, lens (the big number is VALUE), nodes (mirrored), pairs, chain with numbers, and a tall ribbon running vertically."
+        session: "Voice skin backgrounds spike 2026-12-06"
+        public: false
   - version: "2026.12.1"
     views:
       - file: chart-echarts

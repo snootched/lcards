@@ -18,6 +18,11 @@
  * Not ported: the media player / vacuum shades (paused and returning drawn a
  * little lighter, a CIELAB brighten).
  *
+ * @third-party ha-frontend: Home Assistant frontend (https://github.com/home-assistant/frontend),
+ * Apache License 2.0. Modified by LCARdS: ported from TypeScript to JavaScript and reduced
+ * to what LCARdS needs. Credit and licence text: THIRD_PARTY_LICENSES
+ * (scripts/data/third-party-material.json).
+ *
  * @module utils/ha-state-color
  */
 

@@ -1,0 +1,54 @@
+LCARdS Voice Skin for Kiosk Satellite
+Copyright 2026 Jason Weyermars (snootched)
+Licensed under the Apache License, Version 2.0 (LICENSE).
+In the plugin package this file is assets/NOTICE.txt.
+
+This plugin includes or is based on the following work. Thank you to their authors.
+
+------------------------------------------------------------------------------
+Kiosk Satellite plugin template and SDK
+https://github.com/jxlarrea/kiosk-satellite-plugins
+By jxlarrea (Kiosk Satellite). Apache License 2.0 (the same text as LICENSE).
+
+Used: sdk/ holds the Kiosk Satellite plugin interfaces from the template (unchanged).
+The build and check tools in tools/ come from the template; community_plugins.py,
+test.py and test_community_plugins.py are modified for this plugin, and build.py
+also packs this notice. The skin controller and its test follow the template's
+VoiceSkinDemo, OverlayDemo and StorageDemo examples. Each file names what it
+follows in its header.
+
+------------------------------------------------------------------------------
+Hovi voice skin
+https://github.com/dlarkinsponderosa/hovi-voice-skin
+By Ponderosa (dlarkinsponderosa). Apache License 2.0 (the same text as LICENSE).
+
+Used: the font loading (a variable font at a set weight, with a fallback below
+Android 8), the overlay transition helper animated() and a few state fields
+(background, textScale, reactive) follow Hovi's code, rewritten for this plugin.
+None of Hovi's artwork is used: it is under a separate licence (ART-LICENSE.md in
+Hovi) that does not allow reuse.
+
+------------------------------------------------------------------------------
+Antonio font
+https://github.com/googlefonts/antonioFont
+Copyright 2013 The Antonio Project Authors. SIL Open Font License 1.1
+(assets/fonts/OFL.txt, shipped with the font).
+
+Used: assets/fonts/Antonio-wght.ttf, the skin's built-in font, unchanged.
+
+------------------------------------------------------------------------------
+LCARdS
+https://github.com/snootched/lcards
+By the same author. MIT License.
+
+Used: the LCARS look (frames, modules, presets and colour roles) follows LCARdS's
+design; the preview kit in preview/ and the Java drawing kit are written for this
+plugin. The colours and fonts come from LCARdS at run time when it is installed.
+
+------------------------------------------------------------------------------
+Star Trek
+
+This plugin is a non-commercial fan production. Star Trek and all related marks,
+logos and characters are solely owned by CBS Studios Inc. This fan production is
+not endorsed by, sponsored by, nor affiliated with CBS, Paramount Pictures, or
+any other Star Trek franchise.
