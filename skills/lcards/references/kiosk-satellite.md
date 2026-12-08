@@ -7,7 +7,8 @@ Use this file when a user shows LCARdS dashboards on a wall tablet in Kiosk Sate
 ## What it is
 
 - **An Android kiosk app made only for Home Assistant dashboards** (with a voice satellite, screensavers, camera wake and a remote admin page). It installs from APKs at https://kiosksatellite.com/download/ and updates itself from GitHub. It is not built on Fully Kiosk Browser.
-- **It shows the dashboard in the system Android WebView.** There is no other engine and no engine setting: on this app, "update Android System WebView" is the fix for rendering bugs (Play Store, then Settings > Apps to check the version).
+- **It shows Home Assistant dashboards in the system Android WebView.** There is no other engine and no engine setting: on this app, "update Android System WebView" is the fix for rendering bugs (Play Store, then Settings > Apps to check the version).
+- **LCARdS runs only in those Home Assistant dashboards, not in Kiosk Satellite's native dashboards.** Since 2026.12.3 the app also has native dashboards: its own dashboards with its own reimplementations of Home Assistant's cards, stored on the kiosk, drawn without a WebView. They can't run custom cards, so LCARdS cards (and every other `custom:` card) don't appear there, and LCARdS has no native version. When a user's LCARdS cards are missing on a kiosk, check which dashboard the kiosk shows: it must be a Home Assistant dashboard (the default dashboard, or a Compass view or link set to one), not a native one.
 - **Home Assistant sees it as an ESPHome device** (screen, brightness and screensaver controls, sensors, an Update entity). Automations can wake the screen or stop the screensaver through it.
 
 ## Screensavers pause the dashboard
