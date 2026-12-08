@@ -1,4 +1,6 @@
-<!-- From the UIX documentation, https://uix.lf.technology/using/ (commit 95c40eb, 2026-12-03). Docs prose CC BY 4.0, examples MIT (c) Lint-Free Technology. Reformatted for plain markdown. -->
+> **From the [UI eXtension (UIX) documentation](https://uix.lf.technology/using/)** by Darryn Capes-Davis (Lint-Free Technology), building on Thomas Lovén's card-mod (commit `95c40eb`, 2026-12-03).
+> The prose is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the code examples under the [MIT License](https://github.com/Lint-Free-Technology/uix/blob/master/LICENSE.txt), Copyright (c) 2019 Thomas Lovén, Copyright (c) 2025 Darryn Capes-Davis.
+> Changed for the LCARdS skill: converted from MkDocs to plain markdown (front matter, images, admonitions, tabs and attribute lists removed); links to pages not included point at the UIX site. Licence texts: [../LICENSE.txt](../LICENSE.txt), [../docs-LICENSE.md](../docs-LICENSE.md) and THIRD_PARTY_NOTICES.md at the top of the skill.
 
 # Using UI eXtension Styling for Home Assistant
 

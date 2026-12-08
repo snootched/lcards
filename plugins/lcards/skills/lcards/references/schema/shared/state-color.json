@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.2: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "oneOf": [
   {
    "type": "string",

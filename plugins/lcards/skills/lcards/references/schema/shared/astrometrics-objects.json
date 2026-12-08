@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "$comment": "LCARdS 2026.12.1: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
+ "$comment": "LCARdS 2026.12.2: generated from src/cards/schemas/ by scripts/generate-llm-schema.js; do not hand-edit.",
  "description": "What the scene draws. type picks one of: grid, volume, sphere, image, glow, nebula, model, ring, path, beam, belt, asteroid, comet, galaxy, trail, cube, lightning, crystalline, satellites, system.",
  "type": "object",
  "required": [

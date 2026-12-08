@@ -1,7 +1,7 @@
 {
- "$comment": "LCARdS 2026.12.1: index of the published JSON Schemas. Generated; do not hand-edit.",
- "lcards_version": "2026.12.1",
- "generated_at": "2026-12-06T14:53:31.768Z",
+ "$comment": "LCARdS 2026.12.2: index of the published JSON Schemas. Generated; do not hand-edit.",
+ "lcards_version": "2026.12.2",
+ "generated_at": "2026-12-08T01:04:44.369Z",
  "usage": "Load the file for the card, view or strategy you are writing YAML for, plus the shared files it lists under \"uses\" (it references them as {\"$ref\": \"../shared/<name>.json\"}). Only use properties a schema declares; do not invent keys. lcards-schema.json at the site root holds everything in one file. registries.json lists the built-in names (presets, components, animation and background presets, filters, sound assets, MSD backgrounds, theme tokens) a value must match.",
  "cards": {
   "lcards-button": {
@@ -204,7 +204,7 @@
   "background-animation": {
    "file": "shared/background-animation.json",
    "description": "Animated background layers drawn behind the card content: a list of effects (preset plus config), or { inset, effects }.",
-   "bytes": 252992,
+   "bytes": 306848,
    "uses": []
   },
   "state-color": {
