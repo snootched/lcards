@@ -695,7 +695,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    */
   _renderSchemaSections(preset, config, index) {
     return html`
-      ${SCHEMA_SECTIONS[preset].map((section) => this._renderSchemaSection(section.header, section.icon, schemaFields(preset, section.keys), config, index))}
+      ${SCHEMA_SECTIONS[preset].map((section) => this._renderSchemaSection(section.header, section.icon, schemaFields(preset, section.keys), config, index, section.description))}
       ${preset === 'warp-starfield' ? html`
         <lcards-form-section header="Colours" icon="mdi:palette" ?expanded=${true}>
           <lcards-color-list
@@ -729,12 +729,13 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    * @param {import('./background-animation-fields.js').EditorField[]} fields
    * @param {Record<string, any>} config
    * @param {number} index
+   * @param {string} [description] - one line under the header
    */
-  _renderSchemaSection(header, icon, fields, config, index) {
+  _renderSchemaSection(header, icon, fields, config, index, description = '') {
     const plain = fields.filter((f) => f.type !== 'color');
     const colors = fields.filter((f) => f.type === 'color');
     return html`
-      <lcards-form-section header=${header} icon=${icon} ?expanded=${true}>
+      <lcards-form-section header=${header} icon=${icon} description=${description} ?expanded=${true}>
         ${plain.length ? html`<div class="param-grid">${plain.map((f) => this._renderField(f, config, index))}</div>` : ''}
         ${colors.map((f) => this._renderColorSlot(f, config, index))}
       </lcards-form-section>

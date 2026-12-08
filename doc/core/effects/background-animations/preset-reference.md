@@ -1253,7 +1253,7 @@ background_animation:
 
 **`helix` is a DNA display in the flat LCARS manner: strands crossing into lenses filled with bars, stripes, numbers or base-pair letters, in one of five styles.** Use it as a living panel behind a card, or the `lens` style as a gauge with the value as its big number. It needs WebGL; without it the background stays empty.
 
-- `style` picks the look; the gallery below shows each one. Every style scrolls or turns slowly, and `busy` speeds it up.
+- `style` picks the look; the gallery below shows each one. Every style but `lens` scrolls or turns slowly (`lens` stays put while its side numbers and lights change), and `busy` speeds it up.
 - `value` (0 to 1) drives each style's measure: the bar lengths in `ribbon`, the highlighted oval in `chain`, the big number and its bar in `lens`, the node size and match ring in `nodes`, the highlighted pair in `pairs`.
 - A card clearly taller than wide runs the helix vertically; `orientation` fixes it either way.
 
@@ -1286,6 +1286,22 @@ background_animation:
 - **A comparison:** `mirror: true` adds a second, mirrored helix under the first in the `ribbon` and `nodes` styles.
 - **Colours:** `accent_colors` colours the bars, stripes and nodes; base letters use the list in the order A, C, G, T.
 - **Numbers and letters** come from `seed`; without one each card gets its own.
+- **Settings by style:** `style`, `value`, `busy`, `orientation`, `seed`, `speed`, `opacity`, `color`, `accent_colors` and `text_color` work in every style. The others apply only where the table below has a ✓; the editor still shows them all. `lens` doesn't scroll, so `scroll_speed` and `wavelength` do nothing there, and in `lens`, `chain` and `pairs` `amplitude` sets the height of the lens, the ovals or the columns.
+
+| Setting | `ribbon` | `chain` | `lens` | `nodes` | `pairs` |
+|---------|:--------:|:-------:|:------:|:-------:|:-------:|
+| `scroll_speed` | ✓ | ✓ | - | ✓ | ✓ |
+| `amplitude` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `wavelength` | ✓ | ✓ | - | ✓ | ✓ |
+| `thickness` | ✓ | ✓ | ✓ | ✓ | - |
+| `mirror` | ✓ | - | - | ✓ | - |
+| `scales` | ✓ | - | - | - | - |
+| `labels` | ✓ | ✓ | - | - | - |
+| `alt_share` | - | ✓ | - | - | - |
+| `number` | - | - | ✓ | - | - |
+| `alt_color` | ✓ | ✓ | - | - | - |
+| `frame_color` | ✓ | - | - | ✓ | ✓ |
+| `mirror_color` | ✓ | - | - | ✓ | - |
 :::
 
 | Key | Type | Default | Description |
