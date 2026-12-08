@@ -94,7 +94,7 @@ export const BUILTIN_MSD_SVG_PACK = {
         class: 'Constitution-class',
         era: 'Kelvin Timeline Films (2009-2016)',
         description: 'Kelvin-timeline Enterprise master systems display',
-        author: 'charner1963',
+        author: 'charner1963 (FreeSVG)',
         source: 'https://freesvg.org/new-spaceship-enterprise-vector-drawing',
         license: 'Public Domain',
         license_url: 'https://freesvg.org/'
