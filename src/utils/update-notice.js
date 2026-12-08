@@ -23,6 +23,7 @@
  * which imports the old, deleted chunks again and the toast comes back.
  */
 import { lcardsLog } from './lcards-logging.js';
+import { bundleBase } from './bundle-url.js';
 
 /** One toast id: showing it again replaces it instead of stacking. */
 export const UPDATE_TOAST_ID = 'lcards-updated';
@@ -144,7 +145,7 @@ const CLEAR_TIMEOUT_MS = 3000;
 export async function clearBundleCache() {
     const g = /** @type {any} */ (globalThis);
     const boot = g.window?.__LCARDS_BOOT__;
-    const base = new URL(boot?.base ?? '/lcards/', g.location.href).href;
+    const base = new URL(bundleBase(), g.location.href).href;
     const storage = g.caches;
     if (storage) {
         for (const name of await storage.keys()) {
