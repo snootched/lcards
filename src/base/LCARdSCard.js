@@ -4081,8 +4081,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             if (this._lightVarsKey === 'off') return;
             this._lightVarsKey = 'off';
             // Light is off, remove variables
-            document.documentElement.style.removeProperty(varName);
-            document.documentElement.style.removeProperty(`--lcards-light-alpha-${this._cardGuid}`);
+            this.style.removeProperty(varName);
+            this.style.removeProperty(`--lcards-light-alpha-${this._cardGuid}`);
             this._lightColorValue = null;
             this._lightAlphaValue = null;
             this._onLightColorChanged();
@@ -4119,9 +4119,12 @@ export class LCARdSCard extends LCARdSNativeCard {
             color = `rgb(${level}, ${Math.round(level * 0.97)}, ${Math.round(level * 0.85)})`;
         }
 
+        // The variables live on the card's own host element (they were on the document
+        // root until 2026-12-09: every write there restyled the whole page, 184 ms of
+        // style work for a ten-step brightness ramp at a sixth of desktop speed).
         // This runs on every Home Assistant update (any entity in the house). When the
-        // colour and brightness are what the page already holds, stop: no writes to the
-        // document's style (each one restyles the page) and no _onLightColorChanged(),
+        // colour and brightness are what the card already holds, stop: no style writes
+        // and no _onLightColorChanged(),
         // which made every light button resolve its whole style on every update. A
         // disconnect clears the variables and the key, so a reconnect writes them again.
         // 2026-11-17
@@ -4134,7 +4137,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         // can embed the resolved colour directly in generated markup (e.g. slider
         // SVG) without relying on browser CSS-var re-evaluation in SVG attributes.
         if (color) {
-            document.documentElement.style.setProperty(varName, color);
+            this.style.setProperty(varName, color);
             this._lightColorValue = color;
             lcardsLog.trace(`[LCARdSCard] Set light color variable ${varName} = ${color}`);
         }
@@ -4143,7 +4146,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         const alphaVarName = `--lcards-light-alpha-${this._cardGuid}`;
         const brightness = this._entity.attributes.brightness ?? 255;
         const alpha = (brightness / 255).toFixed(3);
-        document.documentElement.style.setProperty(alphaVarName, alpha);
+        this.style.setProperty(alphaVarName, alpha);
         this._lightAlphaValue = parseFloat(alpha);
         lcardsLog.trace(`[LCARdSCard] Set light alpha variable ${alphaVarName} = ${alpha}`);
 
@@ -4172,8 +4175,8 @@ export class LCARdSCard extends LCARdSNativeCard {
     _cleanupLightColorVariable() {
         if (this._cardGuid) {
             const varName = `--lcards-light-color-${this._cardGuid}`;
-            document.documentElement.style.removeProperty(varName);
-            document.documentElement.style.removeProperty(`--lcards-light-alpha-${this._cardGuid}`);
+            this.style.removeProperty(varName);
+            this.style.removeProperty(`--lcards-light-alpha-${this._cardGuid}`);
             this._lightVarsKey = null;
             lcardsLog.trace(`[LCARdSCard] Cleaned up light color variable ${varName}`);
         }
