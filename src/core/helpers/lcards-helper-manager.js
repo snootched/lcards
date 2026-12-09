@@ -178,12 +178,21 @@ export class LCARdSHelperManager extends BaseService {
       return;
     }
 
-    getAllHelpers().forEach(helper => {
-      const state = this.hass.states[helper.entity_id];
-      if (state) {
-        this._valueCache.set(helper.key, state.state);
+    // By the entity map built once in _setupStateListeners(): getAllHelpers() builds a
+    // new object per helper on every call, and this runs on every Home Assistant update.
+    if (this._helperKeyByEntity.size > 0) {
+      for (const [entityId, key] of this._helperKeyByEntity) {
+        const state = this.hass.states[entityId];
+        if (state) this._valueCache.set(key, state.state);
       }
-    });
+    } else {
+      getAllHelpers().forEach(helper => {
+        const state = this.hass.states[helper.entity_id];
+        if (state) {
+          this._valueCache.set(helper.key, state.state);
+        }
+      });
+    }
 
     // Fallback for the initial "apply current alert mode on load" check — the
     // fixed-delay retry loop in _setupAlertModeAutoSwitch() may give up before

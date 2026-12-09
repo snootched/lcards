@@ -2594,9 +2594,9 @@ export class LCARdSSlider extends LCARdSButton {
         // — while a value_tween is active, _effectiveSliderValue() changes every
         // animation frame, which would make this hash miss on every incidental
         // re-render an unrelated part of the app triggers during the tween window
-        // (e.g. the base class's _scheduleTemplateUpdate(), which fires a
-        // requestUpdate() after every HASS change regardless of whether anything
-        // changed) — forcing an expensive full tick/label rebuild each time, only
+        // (e.g. the base class's _scheduleTemplateUpdate(), which asks for a render
+        // after a tracked entity's change unless its template pass found nothing new)
+        // — forcing an expensive full tick/label rebuild each time, only
         // for the per-frame imperative updater to immediately overwrite it again on
         // the very next frame. Keeping this stable means such re-renders keep
         // hitting the cache and skip the rebuild entirely; since the DOM subtree is
@@ -3113,9 +3113,9 @@ export class LCARdSSlider extends LCARdSButton {
      *
      * This matters because at least one such re-render is essentially guaranteed
      * during almost every tween: the base class's _scheduleTemplateUpdate()
-     * (LCARdSCard.js) unconditionally calls requestUpdate() one rAF + one async
-     * template round-trip after every HASS change, regardless of whether anything
-     * actually changed — and that round-trip typically resolves well inside this
+     * (LCARdSCard.js) can call requestUpdate() one rAF + one async template
+     * round-trip after a tracked entity's change (it skips the render only when
+     * the template pass found nothing new) — and that round-trip typically resolves well inside this
      * card's ~500ms tween window. Without this indirection, that unrelated
      * requestUpdate() would rebuild the full SVG from the (already-final)
      * authoritative value, snapping the fill/needle/markers to 100% early; this
