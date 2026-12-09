@@ -320,7 +320,9 @@ export class LCARdSButton extends LCARdSCard {
                 });
 
                 // Re-resolve button style when entity state changes for reactive color updates
-                this._resolveButtonStyleSync();
+                // (once: a light turning on or off has already resolved it for this entity
+                // update through _onLightColorChanged(), as for attribute changes below)
+                if (this._lightResolvedFor !== this._entity) this._resolveButtonStyleSync();
 
                 lcardsLog.debug(`[LCARdSButton] Button style re-resolved after state change`);
 
