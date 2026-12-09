@@ -782,6 +782,8 @@ export class LCARdSElbow extends LCARdSButton {
         if ((hasSimpleInteraction || hasSegmentedInteraction) && this._elbowGeometry) {
             lcardsLog.debug('[LCARdSElbow] Re-setting up interactivity after render');
             this._setupElbowInteractivity();
+        } else if (!hasSimpleInteraction && !hasSegmentedInteraction) {
+            this._cleanupElbowInteractivity();
         }
 
         // Re-attach symbiont element after each render (Lit may recreate container div)
@@ -1950,11 +1952,27 @@ export class LCARdSElbow extends LCARdSButton {
     }
 
     /**
+     * Remove the hover/pressed listeners of every elbow part.
+     * @private
+     */
+    _cleanupElbowInteractivity() {
+        for (const key of ['_elbowInteractivityCleanup', '_elbowOuterInteractivityCleanup', '_elbowInnerInteractivityCleanup']) {
+            if (this[key]) {
+                this[key]();
+                this[key] = null;
+            }
+        }
+    }
+
+    /**
      * Setup elbow interactivity for hover and pressed states
      * Uses base class method for consistent interaction handling
      * @private
      */
     _setupElbowInteractivity() {
+        // The nodes stay across renders (morphMarkup), so listeners from an earlier
+        // setup that no longer applies are not thrown away with them
+        this._cleanupElbowInteractivity();
         const isSegmented = this._elbowConfig?.style === 'segmented';
 
         if (isSegmented) {

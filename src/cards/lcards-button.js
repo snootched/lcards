@@ -50,7 +50,7 @@
  */
 
 import { html, css } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -173,6 +173,14 @@ export class LCARdSButton extends LCARdSCard {
         this._isButtonPressed = false;
         this._buttonInteractivityCleanup = null;
         this._lastActionElement = null;
+        /** Set by morphMarkup() when it replaced nodes instead of patching them */
+        this._markupNodesReplaced = false;
+        /** @type {import('../utils/morph-markup.js').MorphOptions} */
+        this._morphOptions = {
+            onReplace: () => { this._markupNodesReplaced = true; },
+            // the hover/pressed handlers (LCARdSCard._setupBaseInteractivity) own these at run time
+            resetAttributes: ['fill', 'stroke'],
+        };
         this._containerSize = { width: 200, height: 40 };
         this._resizeObserver = null;
         this._preEditHeight = null; // Frozen height captured just before entering edit mode
@@ -2486,6 +2494,13 @@ export class LCARdSButton extends LCARdSCard {
             this._ensureFontsLoaded();
         }
 
+        // morphMarkup() swapped nodes inside the SVG (its structure changed): handlers
+        // and animation scopes on them are gone, so attach again as after a full render
+        if (this._markupNodesReplaced) {
+            this._markupNodesReplaced = false;
+            this._lastActionElement = null;
+        }
+
         // Only re-attach actions if we have relevant changes and actions are initialized
         // This prevents excessive re-attachment on every render
         if (this._actionsInitialized) {
@@ -2516,6 +2531,11 @@ export class LCARdSButton extends LCARdSCard {
         if (this._buttonHoverStyle || this._buttonPressedStyle ||
             this._buttonBorderHoverStyle || this._buttonBorderPressedStyle) {
             this._setupButtonInteractivity();
+        } else if (this._buttonInteractivityCleanup) {
+            // No interaction styles any more (the config settled on interactive: false):
+            // the nodes stay across renders now, so their listeners have to go by hand
+            this._buttonInteractivityCleanup();
+            this._buttonInteractivityCleanup = null;
         }
 
         // Apply cursor CSS custom property (interactive flag + style.cursor override)
@@ -3726,7 +3746,7 @@ export class LCARdSButton extends LCARdSCard {
 
             return html`
                 <div class="button-container" style="${containerStyle}" data-render-time="${timestamp}">
-                    ${unsafeHTML(svgMarkup)}
+                    ${morphMarkup(svgMarkup, this._morphOptions)}
                 </div>
             `;
 
