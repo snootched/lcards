@@ -14,7 +14,7 @@
  * Used by both LCARdS card and MSD card systems.
  */
 
-import { lcardsLog } from '../utils/lcards-logging.js';
+import { lcardsLog, lcardsGetGlobalLogLevel } from '../utils/lcards-logging.js';
 import { TriggerManager } from '../core/animation/TriggerManager.js';
 import { showConfirmDialog } from '../utils/lcards-confirm-dialog.js';
 
@@ -588,12 +588,17 @@ export class LCARdSActionHandler {
         element.setAttribute('data-lcards-actions-attached', 'true');
         element.setAttribute('data-lcards-handler-count', String(cleanupFunctions.length));
 
-        lcardsLog.trace(`[LCARdSActionHandler] ✅ Actions setup complete - ${cleanupFunctions.length} handlers attached to ${element.tagName} element`, {
-            elementId,
-            elementSelector: element.getAttribute('data-button-id') || element.getAttribute('data-overlay-id') || element.id,
-            hasPointerEvents: window.getComputedStyle(element).pointerEvents,
-            boundingBox: element.getBoundingClientRect()
-        });
+        // Only at trace level: the computed style and the bounding box each force a
+        // synchronous style and layout pass, and log arguments are evaluated even when
+        // the level is off (8% of a 30-card burst, 2026-12-09 perf review).
+        if (lcardsGetGlobalLogLevel() === 'trace') {
+            lcardsLog.trace(`[LCARdSActionHandler] ✅ Actions setup complete - ${cleanupFunctions.length} handlers attached to ${element.tagName} element`, {
+                elementId,
+                elementSelector: element.getAttribute('data-button-id') || element.getAttribute('data-overlay-id') || element.id,
+                hasPointerEvents: window.getComputedStyle(element).pointerEvents,
+                boundingBox: element.getBoundingClientRect()
+            });
+        }
 
         return () => {
             lcardsLog.debug(`[LCARdSActionHandler] 🧹 Cleaning up ${cleanupFunctions.length} action listeners`);
