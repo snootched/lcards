@@ -2898,16 +2898,24 @@ export class LCARdSCard extends LCARdSNativeCard {
         const explained = resolver?.explain?.(tokenPath) ?? { value: undefined, steps: [] };
         const steps = [...explained.steps];
         const last = steps[steps.length - 1];
-        if (last?.step === 'css-var' && this.isConnected) {
-            const concrete = ColorUtils.resolveCssVariable(last.value, null, this);
-            if (concrete && concrete !== last.value) steps.push({ step: 'value', value: concrete });
-        }
+        // The variable's concrete value is read when provenance is looked at (the
+        // editor's provenance and theme tabs, getProvenance()), not here: this runs
+        // on every style resolve, and getComputedStyle() forces a style pass each
+        // time (15% of a 30-card burst, 2026-12-09 perf review).
+        const lazySteps = last?.step === 'css-var'
+            ? () => {
+                if (!this.isConnected) return [];
+                const concrete = ColorUtils.resolveCssVariable(last.value, null, this);
+                return concrete && concrete !== last.value ? [{ step: 'value', value: concrete }] : [];
+            }
+            : null;
         this._provenanceTracker.trackThemeToken(
             tokenPath,
             originalRef ?? `theme:${tokenPath}`,
             explained.value,
             steps,
-            Array.isArray(fields) ? fields : [fields]
+            Array.isArray(fields) ? fields : [fields],
+            lazySteps
         );
     }
 
