@@ -3,8 +3,9 @@
 //   node equiv.mjs <repoDir> [filterRegex]
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-const repo = process.argv[2] ?? new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const repo = resolve(process.argv[2] ?? new URL('../..', import.meta.url).pathname);
 const filter = new RegExp(process.argv[3] ?? '^(button|elbow|select)');
 const require = createRequire(`${repo}/package.json`);
 const { chromium } = require('@playwright/test');

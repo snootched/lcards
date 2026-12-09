@@ -11,6 +11,9 @@ node tests/perf/profile.mjs .                 # CPU profile of the 30-card burst
 node tests/perf/profile-families.mjs .        # CPU profile of data grid, select menu, chart and MSD
 node tests/perf/equiv.mjs .                   # the button family's DOM with morphMarkup() on and off
 LC_QUERY='?lcards_morph=0' node tests/perf/bench.mjs . 6 7   # the same bench through unsafeHTML()
+LC_ONLY=anim node tests/perf/bench.mjs . 6 5  # only the running-animation scenarios
+node tests/perf/anim-steps.mjs . before.json  # every animation preset at fixed points of its duration
+node tests/perf/anim-steps.mjs . --compare before.json after.json
 ```
 
 - `bench.mjs` reports main-thread milliseconds per scenario (scripting, Parse HTML, style,
@@ -21,6 +24,11 @@ LC_QUERY='?lcards_morph=0' node tests/perf/bench.mjs . 6 7   # the same bench th
 - `equiv.mjs` drives every button, elbow and select menu fixture through state changes, both
   alert modes, a hover and a resize, and compares the serialized shadow DOM between the two
   render paths. Fixtures with a running animation differ by timing only.
+
+- `anim-steps.mjs` mounts one button per registered animation preset (seed 7), pauses the
+  running instances and moves them to 0, 10, 25, 50, 75, 90 and 100% of their duration, recording
+  the card's DOM each time. Record before and after an anime.js upgrade or a preset change and
+  compare. `chaos` and `text-scramble` do not repeat between runs; `march` and `morph` are skipped.
 
 Counts (nodes added, renders) are deterministic and are what a CI guard should use
 (`tests/browser/node-persistence.spec.js`); milliseconds are not.

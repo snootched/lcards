@@ -2,9 +2,10 @@
 //   node profile.mjs <repoDir>
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
 
-const repo = process.argv[2] ?? new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const repo = resolve(process.argv[2] ?? new URL('../..', import.meta.url).pathname);
 const require = createRequire(`${repo}/package.json`);
 const { chromium } = require('@playwright/test');
 const { SourceMapConsumer } = require('source-map-js');

@@ -4,9 +4,10 @@
 //   node bench.mjs <repoDir> [throttleRates=1,4,6] [runs=7]
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { writeFileSync } from 'node:fs';
 
-const repo = process.argv[2] ?? new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const repo = resolve(process.argv[2] ?? new URL('../..', import.meta.url).pathname);
 const rates = (process.argv[3] ?? '1,4,6').split(',').map(Number);
 const RUNS = Number(process.argv[4] ?? 7);
 const require = createRequire(`${repo}/package.json`);
@@ -130,7 +131,7 @@ const results = {};
 for (const rate of rates) {
     const out = [];
     // A: one lozenge button
-    {
+    if (process.env.LC_ONLY !== 'anim') {
         const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
         const cdp = await page.context().newCDPSession(page);
         await setup(page, [button(1)], ['b']);
@@ -140,7 +141,7 @@ for (const rate of rates) {
         await page.close();
     }
     // B: the dashboard: 20 buttons, 5 elbows, 5 sliders
-    {
+    if (process.env.LC_ONLY !== 'anim') {
         const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
         const cdp = await page.context().newCDPSession(page);
         const cards = [...Array.from({ length: 20 }, (_, i) => button(i + 1)), ...Array.from({ length: 5 }, (_, i) => elbow(i + 1)), ...sliders];
@@ -170,6 +171,23 @@ for (const rate of rates) {
         out.push(await scenario(page, cdp, '30 cards: container resize (-40px)', (i) => page.evaluate((i) => { document.body.style.width = i % 2 ? '' : '1180px'; for (const d of document.querySelectorAll('body > div.b')) d.style.width = i % 2 ? '230px' : '210px'; }, i), { settle: 1500 }));
         await page.close();
     }
+    // D: running animations. 30 cards, 10 of the buttons looping one preset; nothing else happens.
+    //    Main-thread time only: what a filter costs the GPU or the raster threads is not in it.
+    if (process.env.LC_ANIM !== '0') for (const preset of [null, 'fade', 'pulse', 'glitch', 'shimmer', 'color-shift']) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
+        const cdp = await page.context().newCDPSession(page);
+        const anim = (c) => preset ? { ...c, animations: [{ trigger: 'on_load', preset, loop: true, params: { duration: 1200, seed: 7 } }] } : c;
+        const cards = [...Array.from({ length: 20 }, (_, i) => (i < 10 ? anim(button(i + 1)) : button(i + 1))), ...Array.from({ length: 5 }, (_, i) => elbow(i + 1)), ...sliders];
+        const sizes = [...Array(20).fill('b'), ...Array(5).fill('e'), ...Array(5).fill('s')];
+        await setup(page, cards, sizes);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        out.push(await scenario(page, cdp, `30 cards idle for 2 s, 10 buttons looping ${preset ?? '(no animation)'}`, async () => {}, { settle: 2000 }));
+        if (preset === 'pulse') out.push(await scenario(page, cdp, '30 cards: burst while 10 buttons loop pulse', (i) => page.evaluate((i) => {
+            for (let k = 1; k <= 20; k++) window.__setState(`light.b${k}`, i % 2 ? { state: 'on', attributes: { brightness: 200 } } : 'off');
+        }, i), { settle: 2000 }));
+        await page.close();
+    }
+    if (process.env.LC_ONLY === 'anim') { results[`cpu x${rate}`] = out; console.log(`\n=== CPU throttle x${rate} ===`); for (const o of out.filter(o => /loop/.test(o.name))) console.log(JSON.stringify(o)); continue; }
     // C: continuity: textured + animated button, and a segmented dpad
     {
         const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
