@@ -30,5 +30,26 @@ node tests/perf/anim-steps.mjs . --compare before.json after.json
   the card's DOM each time. Record before and after an anime.js upgrade or a preset change and
   compare. `chaos` and `text-scramble` do not repeat between runs; `march` and `morph` are skipped.
 
+## On a tablet
+
+Chrome on an Android tablet, over adb (no CPU throttling on a device, so rate 1):
+
+```bash
+adb forward tcp:9222 localabstract:chrome_devtools_remote   # Chrome open on the tablet
+adb reverse tcp:4871 tcp:4871                               # the tablet reaches this machine's harness
+LC_CDP=http://localhost:9222 LC_OUT=a9plus-chrome-<label> node tests/perf/bench.mjs <repoDir> 1 7
+```
+
+`<repoDir>` is the checkout whose harness and built bundle are served: a worktree of the
+last release (built with `npm run build:integration`) for "before", this repo for "after".
+The results record the device's user agent.
+
+Under Kiosk Satellite (no remote debugging) the tablet lab measures a burst on the real dev
+Home Assistant: `npm run lab:tablet -- --host ks --only burst --tag <label>` (the lab
+dashboard's `perf` view; the longest long task and frame gap per round go to
+`tmp/tablet-lab/burst.jsonl`). The dev Home Assistant serves whatever is in
+`custom_components/lcards/`: copy a release build there for "before", then `npm run build`,
+and clear Kiosk Satellite's web cache after each swap.
+
 Counts (nodes added, renders) are deterministic and are what a CI guard should use
 (`tests/browser/node-persistence.spec.js`); milliseconds are not.

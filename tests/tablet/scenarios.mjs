@@ -5,6 +5,11 @@
  * `manual` scenarios ask the person at the tablet to do the step. `optIn` ones
  * run only when named with --only.
  */
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ALL = ['ks', 'chrome', 'local'];
 const TABLET = ['ks', 'chrome'];
 const BORG = { intro_duration: 15000 };
@@ -98,10 +103,78 @@ const landscape = (ctx) => pageEval(ctx, 'String(innerWidth > innerHeight)').the
 const reduced = (ctx) => pageEval(ctx, "String(matchMedia('(prefers-reduced-motion: reduce)').matches)").then((v) => v === 'true');
 const notReduced = (ctx) => reduced(ctx).then((v) => !v);
 
+/**
+ * Burst (reports/perf-animejs5, phase 2): on the `perf` view, five booleans and five
+ * numbers change at once, the way a scene does; eight rounds, 3 s apart, so the
+ * helpers end where they started. The probe's page frame rate and timer gaps during
+ * the rounds are the measure (a gap well over 500 ms is a freeze).
+ */
+const BURST_BOOLEANS = ['toggle', 'lights', 'doors', 'lamp_power', 'lamp_2_power'].map((b) => `input_boolean.lcards_test_${b}`);
+const BURST_NUMBERS = ['value', 'power', 'temperature', 'humidity', 'shields'].map((n) => `input_number.lcards_test_${n}`);
+const BURST_PATH = '/lcards-tablet-lab/perf';
+/** Page side: long tasks and the longest gap between animation frames, per round. */
+const BURST_RECORDER = `(() => {
+    const r = window.__lcBurst = { round: -1, rounds: [] };
+    const cur = () => r.rounds[r.round];
+    r.next = () => { r.round++; r.rounds.push({ longTasks: 0, longTotal: 0, longMax: 0, maxFrameGap: 0 }); return 'ok'; };
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) { const c = cur(); if (!c) continue; c.longTasks++; c.longTotal += e.duration; c.longMax = Math.max(c.longMax, e.duration); } }).observe({ type: 'longtask' });
+    let last = performance.now();
+    const tick = (t) => { const c = cur(); if (c) c.maxFrameGap = Math.max(c.maxFrameGap, t - last); last = t; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return 'ok';
+})()`;
+/** Rounds after the first (warm-up): median of each measure, and the worst round. */
+function burstSummary(rounds) {
+    const rest = rounds.slice(1);
+    const med = (k) => { const v = rest.map((x) => x[k]).sort((a, b) => a - b); return Math.round(v[Math.floor(v.length / 2)] ?? 0); };
+    const worst = (k) => Math.round(Math.max(0, ...rest.map((x) => x[k])));
+    return { rounds: rest.length, longestTaskMedian: med('longMax'), longestTaskWorst: worst('longMax'), longTaskTotalMedian: med('longTotal'), maxFrameGapMedian: med('maxFrameGap'), maxFrameGapWorst: worst('maxFrameGap') };
+}
+const parseEval = (v) => { let x = v; for (let i = 0; i < 2 && typeof x === 'string'; i++) { try { x = JSON.parse(x); } catch { break; } } return x; };
+
 export const SCENARIOS = [
     {
         id: 'baseline', title: 'everything running, nothing done', hosts: ALL,
         async run(ctx) { ctx.mark('baseline'); await ctx.sleep(4000); ctx.mark('act'); await ctx.sleep(10000); ctx.mark('end'); },
+    },
+    {
+        id: 'burst', title: 'perf view: 5 booleans and 5 numbers change at once, 8 rounds', hosts: ALL, optIn: true, kinds: ['page', 'anime'],
+        async run(ctx) {
+            const states = await Promise.all(BURST_NUMBERS.map((id) => ctx.ha.getState(id)));
+            ctx.burstNumbers = Object.fromEntries(states.map((st, k) => [BURST_NUMBERS[k], st?.state]));
+            // a quarter and three quarters of each helper's own range
+            const at = (k, f) => { const { min = 0, max = 100, step = 1 } = states[k]?.attributes ?? {}; return Math.round((min + (max - min) * f) / step) * step; };
+            await ctx.navigate(BURST_PATH);
+            await ctx.sleep(8000);
+            ctx.mark('baseline');
+            await ctx.sleep(4000);
+            await ctx.host.eval(BURST_RECORDER);
+            ctx.mark('act');
+            for (let i = 0; i < 8; i++) {
+                await ctx.host.eval('window.__lcBurst.next()');
+                await Promise.all([
+                    ...BURST_BOOLEANS.map((entity_id) => ctx.ha.callService('input_boolean', 'toggle', { entity_id })),
+                    ...BURST_NUMBERS.map((entity_id, k) => ctx.ha.callService('input_number', 'set_value', { entity_id, value: at(k, i % 2 ? 0.25 : 0.75) })),
+                ]);
+                await ctx.sleep(3000);
+            }
+            ctx.mark('wake');
+            const rounds = parseEval(await ctx.host.eval('JSON.stringify(window.__lcBurst.rounds)'));
+            const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
+            const summary = { host: ctx.host.name, lcards: version, ...burstSummary(rounds), perRound: rounds };
+            ctx.log('  burst', JSON.stringify({ ...summary, perRound: undefined }));
+            const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
+            mkdirSync(dir, { recursive: true });
+            appendFileSync(resolve(dir, 'burst.jsonl'), JSON.stringify({ date: new Date().toISOString(), tag: ctx.opt('tag'), ...summary }) + '\n');
+            await ctx.sleep(3000);
+            ctx.mark('end');
+        },
+        async cleanup(ctx) {
+            for (const [entity_id, value] of Object.entries(ctx.burstNumbers ?? {})) {
+                if (value != null && !Number.isNaN(Number(value))) await ctx.ha.callService('input_number', 'set_value', { entity_id, value: Number(value) }).catch(() => {});
+            }
+            await ctx.navigate(ctx.LAB_PATH).catch(() => {});
+        },
     },
     { id: 'ss-black', title: 'Black screensaver 10 s, then wake', ...screensaver('black', 10000) },
     { id: 'ss-black-long', title: 'Black screensaver 90 s (connection may suspend), then wake', ...screensaver('black', 90000) },

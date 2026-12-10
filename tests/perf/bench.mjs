@@ -2,6 +2,12 @@
 // Mounts real cards in the repo's Layer A harness (fake hass), drives state
 // changes, and reads a Chrome trace for the main-thread breakdown.
 //   node bench.mjs <repoDir> [throttleRates=1,4,6] [runs=7]
+// On a device (Chrome on an Android tablet over adb):
+//   adb forward tcp:9222 localabstract:chrome_devtools_remote
+//   adb reverse tcp:4871 tcp:4871          (the tablet reaches this machine's harness)
+//   LC_CDP=http://localhost:9222 LC_OUT=a9plus-12.2 node bench.mjs <repoDir> 1 7
+// LC_CDP attaches instead of launching (no viewport or CPU throttling on a device:
+// use rate 1); LC_HOST overrides the harness host; LC_OUT names the results file.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -45,7 +51,7 @@ const textured = { type: 'custom:lcards-button', entity: 'light.b3', preset: 'lo
     animations: [{ trigger: 'on_load', preset: 'pulse', loop: true, params: { duration: 600, max_scale: 1.1 } }] };
 
 async function setup(page, cards, sizes) {
-    await page.goto(`http://127.0.0.1:${PORT}/harness.html${process.env.LC_QUERY ?? ""}`);
+    await page.goto(`http://${process.env.LC_HOST ?? '127.0.0.1'}:${PORT}/harness.html${process.env.LC_QUERY ?? ""}`);
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
     await page.addStyleTag({ content: `#mount{display:none} body{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
         body > div.b{width:230px;height:64px} body > div.e{width:300px;height:120px} body > div.s{width:110px;height:300px} body>div{position:relative}` });
@@ -72,6 +78,7 @@ async function setup(page, cards, sizes) {
         }
     }, { cards, sizes });
     await page.waitForTimeout(2500); // first sizes, template passes, fonts
+    userAgent ??= await page.evaluate(() => navigator.userAgent);
 }
 
 // ── trace helpers ────────────────────────────────────────────────────────────
@@ -126,28 +133,36 @@ async function scenario(page, cdp, name, act, { settle = 1200, reset = null } = 
 }
 
 // ── run ──────────────────────────────────────────────────────────────────────
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
+const DEVICE = !!process.env.LC_CDP;
+const browser = DEVICE
+    ? await chromium.connectOverCDP(process.env.LC_CDP)
+    : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
+/** A new tab: a sized page locally, the device's own size on a device. */
+const newPage = (viewport) => DEVICE ? browser.contexts()[0].newPage() : browser.newPage({ viewport });
+/** CPU throttling only applies to the desktop proxy. */
+const throttle = (cdp, rate) => DEVICE ? Promise.resolve() : cdp.send('Emulation.setCPUThrottlingRate', { rate });
+let userAgent = null;
 const results = {};
 for (const rate of rates) {
     const out = [];
     // A: one lozenge button
     if (process.env.LC_ONLY !== 'anim') {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const page = await newPage({ width: 1280, height: 900 });
         const cdp = await page.context().newCDPSession(page);
         await setup(page, [button(1)], ['b']);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        await throttle(cdp, rate);
         out.push(await scenario(page, cdp, 'idle window, 1 card (noise floor)', async () => {}));
         out.push(await scenario(page, cdp, '1 button: its entity toggles', (i) => page.evaluate((i) => window.__setState('light.b1', i % 2 ? 'on' : 'off'), i)));
         await page.close();
     }
     // B: the dashboard: 20 buttons, 5 elbows, 5 sliders
     if (process.env.LC_ONLY !== 'anim') {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
+        const page = await newPage({ width: 1280, height: 1400 });
         const cdp = await page.context().newCDPSession(page);
         const cards = [...Array.from({ length: 20 }, (_, i) => button(i + 1)), ...Array.from({ length: 5 }, (_, i) => elbow(i + 1)), ...sliders];
         const sizes = [...Array(20).fill('b'), ...Array(5).fill('e'), ...Array(5).fill('s')];
         await setup(page, cards, sizes);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        await throttle(cdp, rate);
         out.push(await scenario(page, cdp, 'idle window, 30 cards (noise floor)', async () => {}));
         out.push(await scenario(page, cdp, '30 cards: one unrelated entity changes', (i) => page.evaluate((i) => window.__setState('sensor.unrelated', String(i + 2)), i)));
         out.push(await scenario(page, cdp, '30 cards: 50 unrelated changes in one tick', (i) => page.evaluate((i) => { for (let k = 0; k < 50; k++) window.__setState('sensor.unrelated', `${i}-${k}`); }, i)));
@@ -174,13 +189,13 @@ for (const rate of rates) {
     // D: running animations. 30 cards, 10 of the buttons looping one preset; nothing else happens.
     //    Main-thread time only: what a filter costs the GPU or the raster threads is not in it.
     if (process.env.LC_ANIM !== '0') for (const preset of [null, 'fade', 'pulse', 'glitch', 'shimmer', 'color-shift']) {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
+        const page = await newPage({ width: 1280, height: 1400 });
         const cdp = await page.context().newCDPSession(page);
         const anim = (c) => preset ? { ...c, animations: [{ trigger: 'on_load', preset, loop: true, params: { duration: 1200, seed: 7 } }] } : c;
         const cards = [...Array.from({ length: 20 }, (_, i) => (i < 10 ? anim(button(i + 1)) : button(i + 1))), ...Array.from({ length: 5 }, (_, i) => elbow(i + 1)), ...sliders];
         const sizes = [...Array(20).fill('b'), ...Array(5).fill('e'), ...Array(5).fill('s')];
         await setup(page, cards, sizes);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        await throttle(cdp, rate);
         out.push(await scenario(page, cdp, `30 cards idle for 2 s, 10 buttons looping ${preset ?? '(no animation)'}`, async () => {}, { settle: 2000 }));
         if (preset === 'pulse') out.push(await scenario(page, cdp, '30 cards: burst while 10 buttons loop pulse', (i) => page.evaluate((i) => {
             for (let k = 1; k <= 20; k++) window.__setState(`light.b${k}`, i % 2 ? { state: 'on', attributes: { brightness: 200 } } : 'off');
@@ -190,10 +205,10 @@ for (const rate of rates) {
     if (process.env.LC_ONLY === 'anim') { results[`cpu x${rate}`] = out; console.log(`\n=== CPU throttle x${rate} ===`); for (const o of out.filter(o => /loop/.test(o.name))) console.log(JSON.stringify(o)); continue; }
     // C: continuity: textured + animated button, and a segmented dpad
     {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const page = await newPage({ width: 1280, height: 900 });
         const cdp = await page.context().newCDPSession(page);
         await setup(page, [textured, dpad], ['b', 'e']);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        await throttle(cdp, 1);
         const probe = await page.evaluate(async () => {
             const [tex, pad] = window.__cards;
             const q = (c, s) => c.shadowRoot.querySelector(s);
@@ -225,6 +240,9 @@ for (const rate of rates) {
     console.log(`\n=== CPU throttle x${rate} ===`);
     for (const o of out) console.log(JSON.stringify(o));
 }
+results.meta = { userAgent, device: DEVICE, version: process.env.LC_OUT ?? null, runs: RUNS, date: new Date().toISOString() };
 await browser.close();
 server.kill();
-writeFileSync(new URL(`./results-${rates.join('_')}.json`, import.meta.url), JSON.stringify(results, null, 2));
+const outName = process.env.LC_OUT ? `results-${process.env.LC_OUT}.json` : `results-${rates.join('_')}.json`;
+writeFileSync(new URL(`./${outName}`, import.meta.url), JSON.stringify(results, null, 2));
+console.log(`\nwrote tests/perf/${outName}`);
