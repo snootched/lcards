@@ -35,3 +35,36 @@ test('four series: the minute tick moves the window to now and redraws once, wit
     for (const n of after.series) expect(n).toBeGreaterThan(0);
     await expectNoErrors(page);
 });
+
+test('off screen: deliveries do not redraw; the chart draws once, with the latest data, when it shows again', async ({ page }) => {
+    await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => {
+        const host = /** @type {any} */ (window).__card._chart;
+        /** @type {any} */ (window).__calls = 0;
+        const o = host.setOption.bind(host);
+        host.setOption = (/** @type {any[]} */ ...a) => { /** @type {any} */ (window).__calls++; return o(...a); };
+        // push the card far below the fold
+        const spacer = document.createElement('div');
+        spacer.id = 'spacer';
+        spacer.style.height = '5000px';
+        document.querySelector('#mount')?.before(spacer);
+    });
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__card._onScreen)).toBe(false);
+    const max0 = await page.evaluate(() => /** @type {any} */ (window).__card._chart.chart.getOption().xAxis[0].max);
+    for (let i = 0; i < 3; i++) {
+        await page.waitForTimeout(1100);
+        await page.evaluate(() => /** @type {any} */ (window).__card._fetcher._onWindowTick());
+    }
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__calls)).toBe(0);
+    // back on screen: one draw, and it shows where the window is now
+    await page.evaluate(() => document.getElementById('spacer')?.remove());
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__calls), { timeout: 3000 }).toBe(1);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__calls)).toBe(1);
+    const max1 = await page.evaluate(() => /** @type {any} */ (window).__card._chart.chart.getOption().xAxis[0].max);
+    expect(max1 - max0).toBeGreaterThanOrEqual(3000);
+    await expectNoErrors(page);
+});
