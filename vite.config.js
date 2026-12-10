@@ -93,6 +93,11 @@ export default defineConfig(({ mode }) => ({
         keepNames: true,
     },
     build: {
+        // The browser floor (doc/getting-started/installation.md): CSS color-mix(), which
+        // keeps computed colours live through alert modes, needs Chromium 111, Safari 16.2
+        // and Firefox 113. Older browsers already render wrong colours, so there is no
+        // reason to lower newer syntax for them.
+        target: ['chrome111', 'edge111', 'firefox113', 'safari16.2'],
         lib: {
             entry: 'src/lcards.js',
             name: 'LCARdS',
