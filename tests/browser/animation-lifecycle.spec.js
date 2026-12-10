@@ -164,3 +164,25 @@ test('a fade-in with alternate but no loop stays faded in', async ({ page }) => 
     expect(opacity).toBe('1');
     await expectNoErrors(page);
 });
+
+test('an on_load animation plays once when a card mounts', async ({ page }) => {
+    // it played twice: actions were set up twice on the first updates, and the rebuilt
+    // scope fired on_load again (two text decodes on one text; 2026-12-10)
+    await mountCase(page, 'button-lozenge', { width: '400', height: '120' });
+    const plays = await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        const am = w.lcards.core.animationManager;
+        let n = 0;
+        const orig = am.playAnimation.bind(am);
+        am.playAnimation = (/** @type {any} */ id, /** @type {any} */ def, /** @type {any[]} */ ...rest) => { if (def?.preset === 'text-decode') n++; return orig(id, def, ...rest); };
+        await w.__mountExtra({
+            type: 'custom:lcards-button', preset: 'lozenge', entity: 'light.demo',
+            text: { name: { content: 'ENGAGE WARP', show: true, position: 'center' } },
+            animations: [{ trigger: 'on_load', preset: 'text-decode', target: 'text', params: { seed: 7 } }],
+        });
+        await new Promise((r) => setTimeout(r, 1500));
+        return n;
+    });
+    expect(plays).toBe(1);
+    await expectNoErrors(page);
+});

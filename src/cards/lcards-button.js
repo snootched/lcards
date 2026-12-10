@@ -3572,6 +3572,11 @@ export class LCARdSButton extends LCARdSCard {
                 ...this._getButtonActionOptions()
             }
         );
+        // the element these actions (and the animation scope) belong to: updated() sets
+        // them up again only for another element. Not recording it here made the first
+        // update after mount set up a second time, and on_load animations played twice
+        // (two text decodes on one text: plain, then scrambling again; 2026-12-10).
+        this._lastActionElement = buttonElement;
 
         lcardsLog.trace(`[LCARdSButton] Actions attached to button element`);
     }
