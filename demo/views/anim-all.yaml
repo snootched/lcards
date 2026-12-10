@@ -1,0 +1,1187 @@
+# Every animation preset on one board (2026-12-10), one example per preset taken from
+# doc/core/animations/preset-reference.md. One-shot presets on a button replay on a tap.
+title: Every animation preset
+path: anim-all
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: MOTION
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: PULSE
+            show: true
+        animations:
+          - trigger: on_load
+            preset: pulse
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: GLOW
+            show: true
+        animations:
+          - trigger: on_load
+            preset: glow
+            params:
+              color: var(--lcars-orange)
+              blur_max: 14
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SHAKE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: shake
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO BOUNCE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: bounce
+            params:
+              scale_max: 1.1
+              bounces: 2
+              duration: 300
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO TURN
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: rotate
+            params:
+              direction: counterclockwise
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: BLINK
+            show: true
+        animations:
+          - trigger: on_load
+            preset: blink
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: STROBE
+            show: true
+        animations:
+          - trigger: on_load
+            preset: strobe
+            params:
+              min_opacity: 0.2
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SKEW
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: skew
+            loop: 1
+            alternate: true
+            params:
+              skewX: -15
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: FADE IN
+            show: true
+        animations:
+          - trigger: on_load
+            preset: fade
+            params:
+              from: 0
+              to: 1
+              duration: 1500
+          - trigger: on_tap
+            preset: fade
+            params:
+              from: 0
+              to: 1
+              duration: 1500
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: SLIDE IN
+            show: true
+        animations:
+          - trigger: on_load
+            preset: slide
+            params:
+              from: left
+              distance: 60
+          - trigger: on_tap
+            preset: slide
+            params:
+              from: left
+              distance: 60
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SCALE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: scale
+            loop: 1
+            alternate: true
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: HOVER ME
+            show: true
+        animations:
+          - trigger: on_hover
+            preset: scale
+            params:
+              scale: 1.1
+          - trigger: on_leave
+            preset: scale-reset
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SNAP
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: snap
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO POP
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: overshoot
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SETTLE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: settle
+            params:
+              property: translateY
+              from: -10
+        grid_options:
+          columns: 8
+          rows: 1
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: TEXT ANIMATION
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: SENSOR ARRAY ONLINE
+            show: true
+        animations:
+          - trigger: on_load
+            preset: text-reveal
+            target: '[data-field-id=''name'']'
+          - trigger: on_tap
+            preset: text-reveal
+            target: '[data-field-id=''name'']'
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        entity: input_number.lcards_test_power
+        tap_action:
+          action: none
+        text:
+          name:
+            content: DESK SENSOR
+            show: true
+          state:
+            show: true
+        animations:
+          - trigger: on_show
+            preset: text-decode
+          - trigger: on_entity_change
+            entity: input_number.lcards_test_power
+            preset: text-decode
+            params:
+              chars: numbers
+              duration: 600
+          - trigger: on_tap
+            preset: text-decode
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SCRAMBLE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: text-scramble
+            params:
+              stagger: 30
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: SUBSPACE INTERFERENCE
+            show: true
+        animations:
+          - trigger: on_load
+            preset: text-glitch
+            target: '[data-field-id=''name'']'
+            loop: true
+            params:
+              intensity: 3
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: INCOMING TRANSMISSION
+            show: true
+        animations:
+          - trigger: on_load
+            preset: text-typewriter
+            target: '[data-field-id=''name'']'
+          - trigger: on_tap
+            preset: text-typewriter
+            target: '[data-field-id=''name'']'
+        grid_options:
+          columns: 8
+          rows: 1
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: VISUAL EFFECT
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: SHIMMER
+            show: true
+        animations:
+          - trigger: on_load
+            preset: shimmer
+            params:
+              opacity_to: 0.6
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: FLICKER
+            show: true
+        animations:
+          - trigger: on_load
+            preset: flicker
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: EPS GRID
+            show: true
+        animations:
+          - trigger: on_load
+            preset: power-fluctuation
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO RIPPLE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: ripple
+            loop: 1
+            alternate: true
+            params:
+              scale_max: 1.2
+              opacity_min: 0.3
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO GLITCH
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: glitch
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: CASCADE
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(8, 1fr)
+          grid-template-rows: repeat(4, auto)
+        animations:
+          - trigger: on_load
+            preset: cascade
+            target: .grid-cell
+            params:
+              stagger: 40
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: COLOR ANIMATION
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SHIFT
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: color-shift
+            target: .button-bg
+            loop: 1
+            alternate: true
+            params:
+              property: fill
+              color_from: var(--lcars-orange)
+              color_to: var(--lcars-blue)
+              duration: 600
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: CASCADE-COLOR
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(8, 1fr)
+          grid-template-rows: repeat(4, auto)
+        animations:
+          - trigger: on_load
+            preset: cascade-color
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: SVG-SPECIFIC
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: DRAW
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-msd-card
+        msd:
+          view_box:
+            - 0
+            - 0
+            - 400
+            - 160
+          overlays:
+            - id: conduit
+              type: line
+              anchor:
+                - 40
+                - 40
+              attach_to:
+                - 360
+                - 120
+              style:
+                color: var(--lcars-orange)
+                width: 6
+              animations:
+                - trigger: on_load
+                  preset: draw
+                  loop: true
+                  alternate: true
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: MARCH
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-msd-card
+        msd:
+          view_box:
+            - 0
+            - 0
+            - 400
+            - 160
+          overlays:
+            - id: power_feed
+              type: line
+              anchor:
+                - 40
+                - 40
+              attach_to:
+                - 360
+                - 120
+              style:
+                color: var(--lcars-blue)
+                width: 6
+                dash_array:
+                  - 14
+                  - 8
+              animations:
+                - trigger: on_load
+                  preset: march
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: MORPH
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-msd-card
+        msd:
+          base_svg:
+            source: none
+          view_box:
+            - 0
+            - 0
+            - 400
+            - 200
+          overlays:
+            - id: status_shape
+              type: shape
+              kind: polyline
+              closed: true
+              points:
+                - - 150
+                  - 40
+                - - 250
+                  - 40
+                - - 250
+                  - 140
+                - - 150
+                  - 140
+              corner_style: miter
+              style:
+                color: var(--lcars-orange)
+                fill: var(--lcars-orange)
+              animations:
+                - trigger: on_load
+                  preset: morph
+                  loop: true
+                  alternate: true
+                  params:
+                    to: '[data-overlay-id="warn_shape"]'
+                    duration: 1200
+            - id: warn_shape
+              type: shape
+              kind: polyline
+              closed: true
+              points:
+                - - 200
+                  - 40
+                - - 250
+                  - 140
+                - - 150
+                  - 140
+              corner_style: miter
+              style:
+                color: transparent
+                fill: transparent
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: STAGGER
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: STAGGER-GRID
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(8, 1fr)
+          grid-template-rows: repeat(4, auto)
+        animations:
+          - trigger: on_tap
+            preset: stagger-grid
+            target: .grid-cell
+            params:
+              grid:
+                - 8
+                - 4
+              from: center
+              delay: 50
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: STAGGER-WAVE
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(10, 1fr)
+          grid-template-rows: repeat(2, auto)
+        animations:
+          - trigger: on_tap
+            preset: stagger-wave
+            target: .grid-cell
+            params:
+              delay: 60
+              amplitude: -12
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: STAGGER-RADIAL
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(8, 1fr)
+          grid-template-rows: repeat(4, auto)
+        animations:
+          - trigger: on_tap
+            preset: stagger-radial
+            target: .grid-cell
+            params:
+              from:
+                - 0
+                - 0
+              delay: 40
+              jitter: 25
+              seed: 7
+              property: opacity
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: STAGGER-FLASH
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(10, 1fr)
+          grid-template-rows: repeat(1, auto)
+        animations:
+          - trigger: on_load
+            preset: stagger-flash
+            target: .grid-cell
+            params:
+              property: color
+              lead_color: var(--lcars-orange)
+              trail_color: var(--lcars-blue)
+        grid_options:
+          columns: full
+          rows: auto
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: TAP-RIPPLE
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        grid:
+          grid-template-columns: repeat(8, 1fr)
+          grid-template-rows: repeat(4, auto)
+        animations:
+          - trigger: on_tap
+            preset: tap-ripple
+            target: .grid-cell
+            params:
+              color: var(--lcars-orange)
+              jitter: 30
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: TIMELINE
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO RUN
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: timeline-cascade
+            params:
+              steps:
+                - targets: .button-bg
+                  params:
+                    opacity:
+                      - 1
+                      - 0.3
+                      - 1
+                  duration: 600
+                - targets: '[data-field-id=''name'']'
+                  params:
+                    scale:
+                      - 1
+                      - 1.2
+                      - 1
+                  duration: 400
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP FOR ATTENTION
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: timeline-attention
+        grid_options:
+          columns: 8
+          rows: 1
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: EFFECT
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: WARP CORE
+            show: true
+        animations:
+          - trigger: on_show
+            preset: boot-sequence
+            params:
+              fill: sweep
+          - trigger: on_tap
+            preset: boot-sequence
+            params:
+              fill: sweep
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: SENSOR-SWEEP
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-msd-card
+        msd:
+          base_svg:
+            source: none
+          view_box:
+            - 0
+            - 0
+            - 400
+            - 200
+          overlays:
+            - id: scanner
+              type: shape
+              kind: circle
+              position:
+                - 130
+                - 30
+              size:
+                - 140
+                - 140
+              style:
+                color: var(--lcars-blue)
+                width: 2
+              animations:
+                - trigger: on_load
+                  preset: sensor-sweep
+                  params:
+                    color: var(--lcars-orange)
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: UTILITY
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: DIMMED
+            show: true
+        animations:
+          - trigger: on_load
+            preset: set
+            target: .button-bg
+            params:
+              properties:
+                opacity: 0.5
+                fill: var(--lcars-red)
+          - trigger: on_tap
+            preset: set
+            target: .button-bg
+            params:
+              properties:
+                opacity: 0.5
+                fill: var(--lcars-red)
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO WOBBLE
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: custom
+            params:
+              scale:
+                - 1
+                - 1.08
+                - 1
+              rotate:
+                - 0
+                - 3
+                - -3
+                - 0
+              duration: 600
+              ease: outQuad
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 30
+        text:
+          label:
+            content: MOTIONPATH
+        tap_action:
+          action: none
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-msd-card
+        msd:
+          view_box:
+            - 0
+            - 0
+            - 400
+            - 160
+          overlays:
+            - id: route
+              type: line
+              anchor:
+                - 40
+                - 40
+              attach_to:
+                - 360
+                - 120
+              style:
+                color: var(--lcars-blue)
+                width: 4
+              animations:
+                - trigger: on_load
+                  preset: motionpath
+                  duration: 3000
+                  loop: true
+                  alternate: true
+                  params:
+                    path: '#route'
+                    shape:
+                      type: circle
+                      size: 14
+                      fill: var(--lcars-orange)
+        grid_options:
+          columns: full
+          rows: auto
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text:
+          label:
+            content: ADVANCED
+        grid_options:
+          columns: full
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO REPLAY
+            show: true
+        animations:
+          - trigger: on_show
+            preset: sequence
+            params:
+              steps:
+                - target: .button-bg
+                  opacity:
+                    - 0
+                    - 1
+                  duration: 400
+                - target: '[data-field-id=''name'']'
+                  opacity:
+                    - 0
+                    - 1
+                  duration: 300
+                  offset: '-=150'
+          - trigger: on_tap
+            preset: sequence
+            params:
+              steps:
+                - target: .button-bg
+                  opacity:
+                    - 0
+                    - 1
+                  duration: 400
+                - target: '[data-field-id=''name'']'
+                  opacity:
+                    - 0
+                    - 1
+                  duration: 300
+                  offset: '-=150'
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: CONTAINMENT FAILING
+            show: true
+        animations:
+          - trigger: on_load
+            preset: chaos
+            params:
+              range:
+                x:
+                  - -6
+                  - 6
+                'y':
+                  - -3
+                  - 3
+                rotate:
+                  - -2
+                  - 2
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        tap_action:
+          action: none
+        text:
+          name:
+            content: TAP TO SPRING
+            show: true
+        animations:
+          - trigger: on_tap
+            preset: physics-spring
+            params:
+              from: 0.9
+              to: 1
+              damping: 6
+        grid_options:
+          columns: 8
+          rows: 1

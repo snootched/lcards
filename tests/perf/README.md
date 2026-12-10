@@ -47,7 +47,11 @@ The results record the device's user agent.
 Under Kiosk Satellite (no remote debugging) the tablet lab measures a burst on the real dev
 Home Assistant: `npm run lab:tablet -- --host ks --only burst --tag <label>` (the lab
 dashboard's `perf` view; the longest long task and frame gap per round go to
-`tmp/tablet-lab/burst.jsonl`). The dev Home Assistant serves whatever is in
+`tmp/tablet-lab/burst.jsonl`). `--only home` measures a typical dashboard instead: it opens
+the gallery's Bridge dashboard from the demo board (`npm run demo:push` first) and plays a
+scripted minute of household activity (readings, a light, a scene, a dimmer drag); opening
+the view and the minute are recorded separately in `tmp/tablet-lab/home.jsonl`, with the
+card count (drop a session whose count is 0: the view had not rendered yet). The dev Home Assistant serves whatever is in
 `custom_components/lcards/`: copy a release build there for "before", then `npm run build`,
 and clear Kiosk Satellite's web cache after each swap.
 

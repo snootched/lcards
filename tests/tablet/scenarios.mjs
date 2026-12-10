@@ -123,6 +123,31 @@ const BURST_RECORDER = `(() => {
     requestAnimationFrame(tick);
     return 'ok';
 })()`;
+/**
+ * Home (reports/perf-animejs5, phase 8): the gallery's Bridge dashboard (about 100
+ * buttons, a chart, a data grid, elbows, a select menu and sliders), opened from the
+ * lab view, then a scripted minute of household activity: a reading changes every 2 s,
+ * a light toggles, a five-entity scene, a dimmer dragged in 10 steps, a door, the scene
+ * back. The page records long tasks and frame gaps in two windows: opening the view
+ * (8 s) and the minute. The mode select is left alone (the dev Home Assistant turns
+ * `beta` into yellow alert).
+ */
+const HOME_PATH = '/lcards-demo-public/dashboard-bridge';
+const HOME_READINGS = ['temperature', 'humidity', 'power', 'shields', 'value'].map((n) => `input_number.lcards_test_${n}`);
+const HOME_BOOLEANS = ['lights', 'doors', 'toggle'].map((b) => `input_boolean.lcards_test_${b}`);
+/** Page side: the LCARdS cards on the page, through shadow roots. */
+const HOME_COUNT_CARDS = `(() => { let n = 0; const w = (r) => { for (const e of r.querySelectorAll('*')) { if (/^LCARDS-(BUTTON|ELBOW|SLIDER|CHART|DATA-GRID|SELECT-MENU|MSD-CARD)$/.test(e.tagName)) n++; if (e.shadowRoot) w(e.shadowRoot); } }; w(document); return JSON.stringify({ at: location.pathname, n }); })()`;
+/** Page side: per window, long tasks (count, total, longest), frames, janky frames (gap > 50 ms), longest gap. */
+const HOME_RECORDER = `(() => {
+    const r = window.__lcHome = { cur: null, windows: {} };
+    r.start = (name) => { r.cur = r.windows[name] = { t0: performance.now(), ms: 0, longTasks: 0, longTotal: 0, longMax: 0, frames: 0, jank: 0, maxFrameGap: 0 }; return 'ok'; };
+    r.stop = () => { if (r.cur) r.cur.ms = Math.round(performance.now() - r.cur.t0); r.cur = null; return 'ok'; };
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) { const c = r.cur; if (!c) continue; c.longTasks++; c.longTotal += e.duration; c.longMax = Math.max(c.longMax, e.duration); } }).observe({ type: 'longtask' });
+    let last = performance.now();
+    const tick = (t) => { const c = r.cur; if (c) { const gap = t - last; c.frames++; if (gap > 50) c.jank++; c.maxFrameGap = Math.max(c.maxFrameGap, gap); } last = t; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return 'ok';
+})()`;
 /** Rounds after the first (warm-up): median of each measure, and the worst round. */
 function burstSummary(rounds) {
     const rest = rounds.slice(1);
@@ -172,6 +197,65 @@ export const SCENARIOS = [
         async cleanup(ctx) {
             for (const [entity_id, value] of Object.entries(ctx.burstNumbers ?? {})) {
                 if (value != null && !Number.isNaN(Number(value))) await ctx.ha.callService('input_number', 'set_value', { entity_id, value: Number(value) }).catch(() => {});
+            }
+            await ctx.navigate(ctx.LAB_PATH).catch(() => {});
+        },
+    },
+    {
+        id: 'home', title: 'Bridge dashboard: open it, then a minute of household activity', hosts: ALL, optIn: true, kinds: ['page'],
+        async run(ctx) {
+            const ids = [...HOME_READINGS, ...HOME_BOOLEANS];
+            const states = await Promise.all(ids.map((id) => ctx.ha.getState(id)));
+            ctx.homeStates = Object.fromEntries(states.map((st, k) => [ids[k], st?.state]));
+            const range = (id) => { const a = states[ids.indexOf(id)]?.attributes ?? {}; return { min: a.min ?? 0, max: a.max ?? 100, step: a.step ?? 1 }; };
+            const at = (id, f) => { const { min, max, step } = range(id); return Math.round((min + (max - min) * f) / step) * step; };
+            const setN = (entity_id, f) => ctx.ha.callService('input_number', 'set_value', { entity_id, value: at(entity_id, f) });
+            const toggle = (entity_id) => ctx.ha.callService('input_boolean', 'toggle', { entity_id });
+            await ctx.navigate(ctx.LAB_PATH);
+            await ctx.sleep(4000);
+            await ctx.host.eval(HOME_RECORDER);
+            ctx.mark('baseline');
+            await ctx.host.eval("window.__lcHome.start('open')");
+            await ctx.navigate(HOME_PATH);
+            await ctx.sleep(8000);
+            await ctx.host.eval('window.__lcHome.stop()');
+            const cards = parseEval(await ctx.host.eval(HOME_COUNT_CARDS));
+            await ctx.sleep(2000);
+            ctx.mark('act');
+            await ctx.host.eval("window.__lcHome.start('minute')");
+            const t0 = Date.now();
+            const events = {
+                10: () => toggle('input_boolean.lcards_test_lights'),
+                20: () => Promise.all([...HOME_BOOLEANS.map(toggle), setN('input_number.lcards_test_power', 0.8), setN('input_number.lcards_test_shields', 0.9)]),
+                30: async () => { for (let k = 1; k <= 10; k++) { await setN('input_number.lcards_test_value', k / 10); await ctx.sleep(200); } },
+                40: () => toggle('input_boolean.lcards_test_doors'),
+                50: () => Promise.all([...HOME_BOOLEANS.map(toggle), setN('input_number.lcards_test_power', 0.3), setN('input_number.lcards_test_shields', 0.4)]),
+            };
+            for (let sec = 0; sec < 60; sec += 2) {
+                const reading = HOME_READINGS[(sec / 2) % HOME_READINGS.length];
+                const jobs = [setN(reading, 0.3 + 0.4 * (((sec * 7) % 10) / 10))];
+                if (events[sec]) jobs.push(events[sec]());
+                await Promise.all(jobs);
+                const wait = t0 + (sec + 2) * 1000 - Date.now();
+                if (wait > 0) await ctx.sleep(wait);
+            }
+            await ctx.host.eval('window.__lcHome.stop()');
+            ctx.mark('wake');
+            const windows = parseEval(await ctx.host.eval('JSON.stringify(window.__lcHome.windows)'));
+            const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
+            const round = (w) => Object.fromEntries(Object.entries(w ?? {}).map(([k, v]) => [k, Math.round(v)]));
+            const summary = { host: ctx.host.name, lcards: version, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute) };
+            ctx.log('  home', JSON.stringify(summary));
+            const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
+            mkdirSync(dir, { recursive: true });
+            appendFileSync(resolve(dir, 'home.jsonl'), JSON.stringify({ date: new Date().toISOString(), tag: ctx.opt('tag'), ...summary }) + '\n');
+            ctx.mark('end');
+        },
+        async cleanup(ctx) {
+            for (const [entity_id, value] of Object.entries(ctx.homeStates ?? {})) {
+                if (value == null) continue;
+                if (entity_id.startsWith('input_number.')) { if (!Number.isNaN(Number(value))) await ctx.ha.callService('input_number', 'set_value', { entity_id, value: Number(value) }).catch(() => {}); }
+                else await ctx.ha.callService('input_boolean', value === 'on' ? 'turn_on' : 'turn_off', { entity_id }).catch(() => {});
             }
             await ctx.navigate(ctx.LAB_PATH).catch(() => {});
         },

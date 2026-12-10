@@ -90,7 +90,7 @@ topics:
       - title: Alerts
         views: [alert-modes, alert-band, borg, alert-recolour, alert-overlay-edit]
       - title: Animation
-        views: [anim-classic, anim-triggers, anim-presets, anim-v5]
+        views: [anim-all, anim-classic, anim-triggers, anim-presets, anim-v5]
   - id: benchmarks
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
@@ -110,6 +110,14 @@ releases:
           - "7: drag VALUE: the left chart draws each point at once, the right one (value_tween) glides it."
         session: "Perf and anime.js 5, 2026-12-09"
         public: false
+      - file: anim-all
+        summary: "Every animation preset on one board, one example each from the preset reference"
+        description:
+          - "One section per category, in the preset reference's order. Loops run on their own; cards that say TAP or HOVER play when you do; one-shot buttons (FADE IN, SLIDE IN, text reveals, WARP CORE) replay on a tap."
+          - "DESK SENSOR decodes again when POWER changes (input_number.lcards_test_power). Add ?lcards_compositor=0 to the URL to run the whole-card loops on anime.js instead of the compositor."
+        session: "Perf and anime.js 5, 2026-12-10"
+        docs: /core/animations/preset-reference
+        public: true
       - file: anim-v5
         summary: "anime.js 5: whole-card loops on the compositor, the timed spring presets and the seeded power fluctuation"
         description:
