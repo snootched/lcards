@@ -178,3 +178,76 @@ sections:
         text: { name: { content: "NO TWEEN", show: true } }
         value_tween: { enabled: false }
         grid_options: { columns: 16, rows: 2 }
+  # 5. Glide on move (createLayout): rows sorted by state, options reordered
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "5  GLIDE CHANGES" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: SHIELDS } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-data-grid
+        data_mode: data
+        highlight_changes: true
+        rows:
+          - values: [System, Level]
+            header: true
+          - target:
+              entity_id: [input_number.lcards_test_power, input_number.lcards_test_shields]
+            values:
+              - "{entity.name}"
+              - "{entity}"
+            sort: state
+        grid:
+          grid-template-columns: 2fr 1fr
+          gap: 4px
+        style:
+          font_size: 20px
+        grid_options: { columns: 24, rows: 3 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "MODES A-Z", show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: input_select.set_options
+          target: { entity_id: input_select.lcards_test_mode }
+          data: { options: [alpha, beta, gamma] }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "MODES Z-A", show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: input_select.set_options
+          target: { entity_id: input_select.lcards_test_mode }
+          data: { options: [gamma, beta, alpha] }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "ADD DELTA", show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: input_select.set_options
+          target: { entity_id: input_select.lcards_test_mode }
+          data: { options: [alpha, delta, beta, gamma] }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-select-menu
+        entity: input_select.lcards_test_mode
+        preset: lozenge
+        grid: { columns: 1, gap: 4px }
+        grid_options: { columns: 24, rows: 4 }

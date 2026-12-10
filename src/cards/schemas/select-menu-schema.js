@@ -25,7 +25,8 @@ import {
     cardOverflowSchema,
     cardOverflowXSchema,
     cardOverflowYSchema,
-    cardZIndexSchema, cardLevelProperties
+    cardZIndexSchema, cardLevelProperties,
+    glideChangesSchema
 } from './common-schemas.js';
 
 /**
@@ -283,6 +284,11 @@ export function getSelectMenuSchema(options = {}) {
 
             id: cardIdSchema,
             tags: tagsSchema,
+
+            glide_changes: {
+                ...glideChangesSchema,
+                description: 'Options that move (the entity\'s option list changed) glide to their new place, new ones fade in: true (default), false, or { duration, ease }'
+            },
 
             // ── Sizing ────────────────────────────────────────────────────
             height:     cardHeightSchema,

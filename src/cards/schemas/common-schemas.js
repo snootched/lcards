@@ -2327,3 +2327,23 @@ export const cardLevelProperties = {
     },
     debug_zones: { type: 'boolean', description: 'Outline every zone on the card (development aid).' },
 };
+
+/**
+ * glide_changes (data grid, select menu): elements that move to a new place glide
+ * there (anime.js createLayout, src/utils/glide-layout.js).
+ */
+export const glideChangesSchema = {
+    oneOf: [
+        { type: 'boolean', description: 'true glides moved elements (the default), false makes them jump' },
+        {
+            type: 'object',
+            description: 'Glide with these settings',
+            properties: {
+                duration: { type: 'number', minimum: 0, maximum: 5000, default: 350, description: 'Milliseconds the glide takes' },
+                ease: { type: 'string', default: 'outQuad', description: 'Easing of the glide, e.g. outQuad or inOutCubic' }
+            },
+            additionalProperties: false
+        }
+    ],
+    default: true
+};

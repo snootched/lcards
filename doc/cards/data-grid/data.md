@@ -172,7 +172,7 @@ style:
 - The copies take the row's place, so header rows above and rows below stay where they are. `style` applies to every copy.
 - `sort` orders the copies: `name` (default), `state` (numbers low to high, then text) or `none`. `max_items` keeps the first ones.
 - `filter` keeps only the entities of a kind, so an area lists its power meters and not its lights: Home Assistant's filter words `domain`, `device_class` and `integration`, plus `unit_of_measurement`, each one value or a list. Entities named in `entity_id` always stay.
-- The rows follow Home Assistant: a label added or removed adds or removes a row, and a state change moves a row when `sort: state`.
+- The rows follow Home Assistant: a label added or removed adds or removes a row, and a state change moves a row when `sort: state`. A moved row glides to its place ([Gliding moved rows](./styling#gliding-moved-rows)).
 
 ```yaml live
 type: custom:lcards-data-grid

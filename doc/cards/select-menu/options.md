@@ -1,5 +1,5 @@
 ---
-description: "Select menu card options and actions: which options show and in what order, labels, icons and per-option styles, and what tap, hold and double-tap do."
+description: "Select menu card options and actions: which options show and in what order, labels, icons and per-option styles, how options glide when the list changes, and what tap, hold and double-tap do."
 ---
 
 # Options and Actions
@@ -149,6 +149,29 @@ options:
 | `sounds` | object | - | Sound overrides for this button: see [Card Sounds](../../core/sounds.md) |
 | `zones` | object | - | Named areas on this button that text fields and animations can target |
 | `debug_zones` | boolean | `false` | Outline this button's zones |
+
+## Moving options
+
+**When the entity's list of options changes, each button glides to its new place instead of jumping.** `glide_changes` is on by default; `false` turns it off, and an object sets the speed.
+
+- Each option keeps its own button, so a reordered list moves the buttons rather than relabelling them; a new option fades in.
+- The list changes when the `input_select` or `select` entity gets new options (`input_select.set_options`, or an integration changing them). With array-form `options` the list is yours and only changes when you edit it.
+- Under reduced motion the buttons jump to their place.
+
+```yaml
+type: custom:lcards-select-menu
+entity: input_select.demo_mode
+preset: lozenge
+glide_changes:
+  duration: 500
+  ease: outCubic
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `glide_changes` | boolean / object | `true` | `true` glides moved options, `false` makes them jump, or the keys below |
+| `glide_changes.duration` | number | `350` | Length of the glide in ms |
+| `glide_changes.ease` | string | `outQuad` | Easing |
 
 ## Actions
 

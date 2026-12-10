@@ -98,6 +98,10 @@ const TEMPLATE_EXAMPLES = [
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v ?? {}));
+/** What the highlight_changes and glide_changes controls show when the key is `true` or unset. */
+const HIGHLIGHT_DEFAULTS = { preset: 'pulse', duration: 500 };
+const GLIDE_DEFAULTS = { duration: 350 };
+
 const isEmptyValue = (v) => v === undefined || v === null || v === '' || (isObject(v) && Object.keys(v).length === 0);
 
 /** Cell as an object (`{ value }` for plain cells). */
@@ -202,6 +206,14 @@ export function compactDataGridConfig(working) {
         out.highlight_changes = Object.keys(h).length ? h : true;
     } else if (!out.highlight_changes) {
         delete out.highlight_changes;
+    }
+    // glide_changes is on by default: keep only false or a changed duration/ease
+    if (isObject(out.glide_changes)) {
+        const g = Object.fromEntries(Object.entries(out.glide_changes).filter(([, v]) => !isEmptyValue(v)));
+        if (Object.keys(g).length) out.glide_changes = g;
+        else delete out.glide_changes;
+    } else if (out.glide_changes !== false) {
+        delete out.glide_changes;
     }
     if (Array.isArray(out.animations) && !out.animations.length) delete out.animations;
     if (Array.isArray(out.filters) && !out.filters.length) delete out.filters;
@@ -1519,6 +1531,8 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
     _renderEffectsTab() {
         const highlight = this._workingConfig.highlight_changes;
         const h = isObject(highlight) ? highlight : {};
+        const glide = this._workingConfig.glide_changes;
+        const g = isObject(glide) ? glide : {};
         return html`
             <lcards-form-section header="Animations" description="Add the cascade-color preset for the classic LCARS colour waterfall" icon="mdi:animation" ?expanded=${true}>
                 <lcards-animation-editor
@@ -1566,6 +1580,23 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 ` : ''}
             </lcards-form-section>
 
+            <lcards-form-section header="Glide Changes" description="Rows that move (rows from Home Assistant sorted by state) glide to their new place" icon="mdi:swap-vertical" ?expanded=${false}>
+                <ha-switch
+                    .checked=${glide !== false}
+                    @change=${(e) => this._setConfigValue('glide_changes', e.target.checked ? undefined : false)}>
+                    Glide moved rows
+                </ha-switch>
+                ${glide !== false ? html`
+                    <ha-selector
+                        .hass=${this.hass}
+                        .selector=${{ number: { mode: 'box', min: 50, max: 5000, step: 50, unit_of_measurement: 'ms' } }}
+                        .label=${'Duration'}
+                        .value=${g.duration ?? 350}
+                        @value-changed=${(e) => this._setGlide('duration', e.detail.value)}>
+                    </ha-selector>
+                ` : ''}
+            </lcards-form-section>
+
             <lcards-form-section header="Filters" description="CSS filters on the whole grid (blur, brightness, ...)" icon="mdi:auto-fix" ?expanded=${false}>
                 <lcards-filter-editor
                     .hass=${this.hass}
@@ -1579,8 +1610,19 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
     /** @private */
     _setHighlight(key, value) {
         const current = this._workingConfig.highlight_changes;
+        // `true` shows the defaults: a control set to what it shows changes nothing
+        if (!isObject(current) && (isEmptyValue(value) || value === HIGHLIGHT_DEFAULTS[key])) return;
         this._workingConfig.highlight_changes = isObject(current) ? current : {};
         this._setConfigValue(`highlight_changes.${key}`, value);
+    }
+
+    /** @private */
+    _setGlide(key, value) {
+        const current = this._workingConfig.glide_changes;
+        // on by default: a control set to what it shows changes nothing
+        if (!isObject(current) && (isEmptyValue(value) || value === GLIDE_DEFAULTS[key])) return;
+        this._workingConfig.glide_changes = isObject(current) ? current : {};
+        this._setConfigValue(`glide_changes.${key}`, value);
     }
 
     // ========================================================================

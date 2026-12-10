@@ -718,8 +718,55 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 ${this._renderAddRow(hasExplicit)}
             </lcards-form-section>
 
+            ${this._renderGlideSection()}
+
             ${this._renderConfirmDialog()}
         `;
+    }
+
+    /**
+     * glide_changes: options that move when the entity's option list changes glide
+     * to their new place. On by default (the key left out); off is `false`.
+     * @private
+     */
+    _renderGlideSection() {
+        const glide = this.config?.glide_changes;
+        const g = glide && typeof glide === 'object' ? glide : {};
+        return html`
+            <lcards-form-section
+                header="Glide Changes"
+                description="Options that move when the entity's option list changes glide to their new place"
+                icon="mdi:swap-vertical"
+                ?expanded=${false}
+                outlined>
+                <ha-switch
+                    .checked=${glide !== false}
+                    @change=${(e) => e.target.checked ? this._removeConfigPath('glide_changes') : this._setConfigValue('glide_changes', false)}>
+                    Glide moved options
+                </ha-switch>
+                ${glide !== false ? html`
+                    <ha-selector
+                        .hass=${this.hass}
+                        .selector=${{ number: { mode: 'box', min: 50, max: 5000, step: 50, unit_of_measurement: 'ms' } }}
+                        .label=${'Duration'}
+                        .value=${g.duration ?? 350}
+                        @value-changed=${(e) => this._setGlideDuration(e.detail.value)}>
+                    </ha-selector>
+                ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * @param {number|undefined} value
+     * @private
+     */
+    _setGlideDuration(value) {
+        const glide = this.config?.glide_changes;
+        const isObj = glide && typeof glide === 'object';
+        // on by default: the duration it shows changes nothing
+        if (!isObj && (value === undefined || value === null || value === 350)) return;
+        this._setConfigValue('glide_changes', { ...(isObj ? glide : {}), duration: value });
     }
 
     _renderOptionRow(opt, index, interactive) {

@@ -21,6 +21,8 @@
  */
 
 import { html, css } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
+import { GlideLayout, glideConfig } from '../utils/glide-layout.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { pointerOf } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -41,6 +43,23 @@ import {
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 
 
+
+/**
+ * A key per row: a target row's copies by their entity (and how many times it was
+ * seen), the other rows by how many other rows come before them.
+ * @param {Array<any>} rows
+ * @returns {string[]}
+ */
+function rowKeys(rows) {
+  const seen = new Map();
+  let fixed = 0;
+  return rows.map((row) => {
+    if (!row?.entity) return `s:${fixed++}`;
+    const n = seen.get(row.entity) ?? 0;
+    seen.set(row.entity, n + 1);
+    return `e:${row.entity}:${n}`;
+  });
+}
 
 export class LCARdSDataGrid extends LCARdSCard {
   /** Card type identifier for CoreConfigManager */
@@ -143,11 +162,15 @@ export class LCARdSDataGrid extends LCARdSCard {
     super();
     /** @type {string[][]} display strings, one per cell */
     this._gridData = [];
-    /** @type {Array<{values: Array, style?: Object, header: boolean}>} normalised rows (data mode) */
+    /** @type {Array<{values: Array, style?: Object, header: boolean, entity?: string}>} normalised rows (data mode) */
     this._rows = [];
     /** @type {Array<Array<*>>} raw cell config (data mode), same shape as _gridData */
     this._cellConfigs = [];
     this._previousGridData = null;
+    /** @type {Array<{values: Array, style?: Object, header: boolean, entity?: string}>|null} the rows _previousGridData was built from */
+    this._previousRows = null;
+    /** glide_changes: moved rows glide to their place (utils/glide-layout.js) */
+    this._glide = new GlideLayout();
     this._error = null;
     this._styleCache = new Map();
     this._refreshTimer = null;
@@ -195,6 +218,7 @@ export class LCARdSDataGrid extends LCARdSCard {
     this._styleCache.clear();
     this._error = null;
     this._previousGridData = null;
+    this._previousRows = null;
     this._stopRefresh();
 
     this._rows = this._dataMode === 'data' ? this._dataRows() : [];
@@ -292,7 +316,10 @@ export class LCARdSDataGrid extends LCARdSCard {
     const next = await Promise.all(texts.map(row => Promise.all(row)));
     this._cellRun = (this._cellRun ?? 0) + 1;
 
-    if (this._gridData.length) this._previousGridData = this._gridData;
+    if (this._gridData.length) {
+      this._previousGridData = this._gridData;
+      this._previousRows = this._rows;
+    }
     this._rows = rows;
     this._cellConfigs = rows.map(r => r.values);
     this._gridData = next;
@@ -417,6 +444,7 @@ export class LCARdSDataGrid extends LCARdSCard {
   /** @protected */
   _onDisconnected() {
     this._effectsRun++;
+    this._glide.stop();
     this._stopRefresh();
     this._clearCellActions();
     super._onDisconnected(); // destroys the scope from _getAnimationSetup()
@@ -621,9 +649,14 @@ export class LCARdSDataGrid extends LCARdSCard {
     const cells = this._gridData.length * (this._gridData[0]?.length || 0);
     const max = highlight.max_cells ?? Math.min(cells, 100);
     const changed = [];
+    // Compare each row with the same row before (by key), so a row that only moved
+    // (sorted by state) does not flash; a new row compares with the row in its place
+    const prevIndex = new Map(rowKeys(this._previousRows ?? this._rows).map((k, i) => [k, i]));
+    const keys = rowKeys(this._rows);
     outer: for (let r = 0; r < this._gridData.length; r++) {
+      const pr = prevIndex.get(keys[r]) ?? r;
       for (let c = 0; c < this._gridData[r].length; c++) {
-        if (prev[r]?.[c] !== this._gridData[r][c]) {
+        if (prev[pr]?.[c] !== this._gridData[r][c]) {
           changed.push([r, c]);
           if (changed.length >= max) break outer;
         }
@@ -735,9 +768,30 @@ export class LCARdSDataGrid extends LCARdSCard {
     this._cellActionKey = '';
   }
 
+  /**
+   * Every cell with a key that follows its row: a moved row keeps its elements, so
+   * glide_changes can move them (and Lit moves them rather than rewriting texts).
+   * @returns {Array<{ key: string, r: number, c: number, text: any }>}
+   * @private
+   */
+  _gridCells() {
+    const keys = rowKeys(this._rows ?? []);
+    return this._gridData.flatMap((row, r) => row.map((text, c) => ({ key: `${keys[r] ?? `s:${r}`}|${c}`, r, c, text })));
+  }
+
+  /**
+   * Before a render that moves rows: record where every cell is (glide_changes).
+   * @param {Map<string, unknown>} changedProperties
+   */
+  willUpdate(changedProperties) {
+    super.willUpdate(changedProperties);
+    this._glide.before(this.renderRoot?.querySelector('.data-grid'), '.grid-cell', rowKeys(this._rows ?? []), glideConfig(this.config?.glide_changes));
+  }
+
   /** @param {Map<string, unknown>} changedProperties */
   updated(changedProperties) {
     super.updated(changedProperties);
+    this._glide.after(glideConfig(this.config?.glide_changes));
     // Data cells render after the first effects pass; bind once their shape is known.
     if (this._cellActionKey) this._bindCellActions();
   }
@@ -834,7 +888,7 @@ export class LCARdSDataGrid extends LCARdSCard {
       <div class="lcards-card-container">
         <div class="data-grid-container" @click=${this._onGridTap}>
           <div class="data-grid" style="${gridCss}">
-            ${this._gridData.map((row, r) => row.map((text, c) => {
+            ${repeat(this._gridCells(), ({ key }) => key, ({ r, c, text }) => {
               const cell = this._cellConfigs[r]?.[c];
               const style = this._resolveCellColors(this._cellStyle(r, c), cell);
               const header = this._rows[r]?.header;
@@ -842,7 +896,7 @@ export class LCARdSDataGrid extends LCARdSCard {
               return html`<div class="grid-cell${header ? ' grid-header' : ''}${clickable ? ' clickable' : ''}"
                 data-row="${r}" data-col="${c}"
                 style="${styleToCSS(style, { exclude })}">${text}</div>`;
-            }))}
+            })}
           </div>
         </div>
       </div>

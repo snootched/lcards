@@ -89,6 +89,7 @@ The complete anime.js v4 documentation structure:
 - **States**: enterFrom, leaveTo, swapAt
 - **Methods**: record(), animate(), update(), revert()
 - Layout id attribute, Callbacks, Properties, Common gotchas
+- **LCARdS** (`src/utils/glide-layout.js`, `glide_changes` on the data grid and select menu): a string `children` selector is looked up from `scope.root` (the document), which can't see into a card's shadow root; unmatched elements fall into the half-duration "swap" path and jump. Pass the elements (`layout.children = [...root.querySelectorAll(sel)]`) before `record()` and again before `animate()`. Its default `properties` include `border`, `color`, `backgroundColor`, `fontSize`: it restores them by writing the shorthand from the inline style, which wipes longhands (a `border-bottom-*` rule); delete them from `layout.properties` and `layout.recordedProperties` when only the move is wanted
 
 ### Scope (`createScope`)
 - Add constructor function, Register method function

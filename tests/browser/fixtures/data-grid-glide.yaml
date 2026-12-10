@@ -1,0 +1,20 @@
+# glide_changes (on by default): rows from a Home Assistant target sorted by state
+# glide to their new place when a value passes another (power and shields, both 40)
+type: custom:lcards-data-grid
+data_mode: data
+highlight_changes: true
+rows:
+  - values: [System, Level]
+    header: true
+  - target:
+      area_id: lcards_test_engineering
+    values:
+      - "{entity.name}"
+      - "{entity}"
+    sort: state
+  - [Total, "-"]
+grid:
+  grid-template-columns: 2fr 1fr
+  gap: 4px
+style:
+  font_size: 18px

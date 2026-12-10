@@ -10,7 +10,7 @@
  */
 
 import {
-    animationSchema, filterSchema, actionSchema, stateColorSchema, dataSourcesSchema,
+    animationSchema, glideChangesSchema, filterSchema, actionSchema, stateColorSchema, dataSourcesSchema,
     gridOptionsSchema, triggersUpdateSchema, cardIdSchema, tagsSchema,
     cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema,
     cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema,
@@ -262,6 +262,10 @@ export const dataGridSchema = {
                     }
                 }
             ]
+        },
+        glide_changes: {
+            ...glideChangesSchema,
+            description: 'Rows that move (rows from a Home Assistant target sorted by state) glide to their new place instead of jumping: true (default), false, or { duration, ease }'
         },
         filters: {
             type: 'array',

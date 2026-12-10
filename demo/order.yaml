@@ -118,6 +118,7 @@ releases:
           - "2: tap each spring: SNAP dips and springs back, OVERSHOOT pops past full size, SETTLE wobbles level, SETTLE DROP falls into place, SNAP 1 S takes a second; OVERSHOOT ON CHANGE pops when tapped."
           - "3: EPS 1 and EPS 2 dim exactly together (same seed), EPS 3 on its own, EPS 4 more unevenly."
           - "4: tap POWER 10 and POWER 90 (also mid-glide): GLIDE eases over half a second and turns round where it is, SPRING overshoots and settles, NO TWEEN jumps."
+          - "5: drag POWER past SHIELDS: their rows in the grid glide past each other (only the changed value flashes); MODES Z-A and A-Z: the buttons glide into the new order; ADD DELTA: delta fades in."
         session: "Perf and anime.js 5, 2026-12-10"
         public: false
   - version: "2026.12.2"
