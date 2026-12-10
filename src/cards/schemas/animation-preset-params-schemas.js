@@ -530,7 +530,7 @@ export const chaosParamsSchema = {
 export const physicsSpringParamsSchema = {
   type: 'object',
   'x-required': ['from', 'to'],
-  description: 'Params for the "physics-spring" preset. `ease`, `duration`, and `alternate` (canonical) are entirely bypassed; spring dynamics determine the effective duration internally. `loop`, however, genuinely is read and respected. Has its own parallel spring-config system separate from the generic `ease: {type:"spring", params:{...}}` path: see Phase 13.6.',
+  description: 'Params for the "physics-spring" preset. `ease` and `alternate` (canonical) are bypassed; without `duration` the spring dynamics decide how long it runs, with it the spring settles in that time keeping its bounce. `loop` is read and respected. Has its own spring config separate from the generic `ease: {type:"spring", params:{...}}` path.',
   properties: {
     property: { type: 'string', default: 'scale', description: 'Passthrough anime property name.' },
     from: { type: ['number', 'string'], description: 'Required (typically a number; a color string is also valid for color-like properties).' },
@@ -539,6 +539,10 @@ export const physicsSpringParamsSchema = {
     damping: { type: 'number', minimum: 0, default: 10 },
     mass: { type: 'number', minimum: 0, default: 1 },
     velocity: { type: 'number', default: 0 },
+    duration: {
+      ..._CANONICAL_REDECLARED.duration,
+      description: 'Settle in this many milliseconds, keeping the same bounce (so the spring fits a sequence). Default: none, the spring dynamics decide how long it runs.'
+    },
     loop: { ..._CANONICAL_REDECLARED.loop, default: false }
   },
   additionalProperties: 'warn'

@@ -301,14 +301,18 @@ export function resolveEasing(easingConfig) {
             params.y2 ?? 1
           );
 
-        case 'spring':
+        case 'spring': {
           // Returns a Spring, which anime.js accepts as an ease (and which sets the duration)
-          return anim.spring({
+          const spring = anim.spring({
             mass: params.mass ?? 1,
             stiffness: params.stiffness ?? 100,
             damping: params.damping ?? 10,
             velocity: params.velocity ?? 0
           });
+          // duration (anime.js 5 stretch()): settle in that time, keeping the bounce
+          if (Number.isFinite(params.duration) && params.duration > 0) spring.stretch?.(params.duration);
+          return spring;
+        }
 
         case 'steps':
           return anim.steps(params.steps ?? 10, params.fromStart ?? false);
@@ -318,7 +322,10 @@ export function resolveEasing(easingConfig) {
           return anim.linear(...(params.points ?? [0, 1]));
 
         case 'irregular':
-          return anim.irregular(params.steps ?? 10, params.randomness ?? 1);
+          // seed (anime.js 5): the same steps every time, on every screen; none draws new ones
+          return Number.isInteger(params.seed)
+            ? anim.irregular(params.steps ?? 10, params.randomness ?? 1, params.seed)
+            : anim.irregular(params.steps ?? 10, params.randomness ?? 1);
 
         case 'custom':
           return _resolveCustomEasing(params.customString, anim);

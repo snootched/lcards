@@ -1804,6 +1804,7 @@ registerAnimationPreset('chaos', (def) => {
  * - damping (default: 10) - Spring damping (higher = less bounce)
  * - mass (default: 1) - Spring mass (higher = slower)
  * - velocity (default: 0) - Initial velocity
+ * - duration (optional) - Settle in this many ms, keeping the bounce (anime.js 5 stretch)
  * - loop (default: false)
  */
 registerAnimationPreset('physics-spring', (def) => {
@@ -1832,6 +1833,12 @@ registerAnimationPreset('physics-spring', (def) => {
     mass,
     velocity
   }) || 'outElastic'; // v4 easing name (was 'easeOutElastic')
+  // duration (anime.js 5 stretch()): settle in exactly that time with the same bounce,
+  // so the spring fits a sequence; without one its physics decide how long it runs
+  if (typeof springEasing === 'object' && typeof springEasing.stretch === 'function' &&
+      Number.isFinite(p.duration) && p.duration > 0) {
+    springEasing.stretch(p.duration);
+  }
 
   return {
     anime: {

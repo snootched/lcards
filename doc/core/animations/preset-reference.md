@@ -1633,7 +1633,8 @@ animations:
 
 **A spring-physics animation: the value overshoots and settles like a real spring.** It gives more natural motion than an easing curve.
 
-- The spring sets the easing and the length of the animation, so `ease` and `duration` aren't used.
+- The spring sets the easing, so `ease` isn't used.
+- Without `duration` the spring's physics decide how long it runs; with `duration` it settles in exactly that time with the same bounce, which keeps a sequence or timeline on schedule.
 
 ```yaml live
 type: custom:lcards-button
@@ -1662,6 +1663,7 @@ animations:
 | `damping` | number | `10` | Higher bounces less |
 | `mass` | number | `1` | Higher is slower |
 | `velocity` | number | `0` | Starting velocity |
+| `duration` | number | - | Settle in this many milliseconds, keeping the bounce; without it the physics decide |
 | `loop` | boolean / number | `false` | Loop forever, or a number of extra plays |
 
 <AnimationPlayground preset="physics-spring" />
