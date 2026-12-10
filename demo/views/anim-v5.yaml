@@ -127,3 +127,54 @@ sections:
         text: { name: { content: "EPS 4 (RANDOMNESS 3)", show: true } }
         animations: [{ trigger: on_load, preset: power-fluctuation, params: { randomness: 3, min_opacity: 0.15 } }]
         grid_options: { columns: 8, rows: 1 }
+  # 4. Slider value follow (createAnimatable): jump the value; tap again mid-glide
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "4  SLIDER FOLLOW" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "POWER 10", show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: input_number.set_value
+          target: { entity_id: input_number.lcards_test_power }
+          data: { value: 10 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "POWER 90", show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: input_number.set_value
+          target: { entity_id: input_number.lcards_test_power }
+          data: { value: 90 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: gauge-basic
+        text: { name: { content: GLIDE, show: true } }
+        grid_options: { columns: 16, rows: 2 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: gauge-basic
+        text: { name: { content: SPRING, show: true } }
+        value_tween: { ease: spring, duration: 600 }
+        grid_options: { columns: 16, rows: 2 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: gauge-basic
+        text: { name: { content: "NO TWEEN", show: true } }
+        value_tween: { enabled: false }
+        grid_options: { columns: 16, rows: 2 }

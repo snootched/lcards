@@ -392,7 +392,7 @@ The MSD card overrides `_detectPreviewMode()` and returns `'picker'` / `'editor'
 
 ## Render path: `morphMarkup()`
 
-**The button family (button, elbow, select menu options, buttons inside an MSD) renders its generated SVG string through `morphMarkup()` (`src/utils/morph-markup.js`), which keeps the SVG's nodes across renders.** The slider still uses `unsafeHTML()` (its value tween writes transforms on the live nodes and relies on a render to clear them).
+**The button family (button, elbow, select menu options, buttons inside an MSD) and the slider render their generated SVG string through `morphMarkup()` (`src/utils/morph-markup.js`), which keeps the SVG's nodes across renders.** The slider's value tween writes absolute values on the live nodes every frame, the same ones its render writes, so a render mid-glide and the next frame agree.
 
 - Each render parses the new string into an inert template and compares it with the previous string's tree, not with the live DOM. Only attributes and texts whose generated value changed are written, so values other code set at run time (anime.js, the hover handler, a texture canvas in its host) stay until the generated value itself changes, as with a Lit binding.
 - Where the structure differs (another element, another number of children, another `id` or `data-overlay-id`, `data-field-id`, `data-segment-id`), that subtree is replaced and `onReplace` tells the card to attach its handlers again (`_markupNodesReplaced` in `LCARdSButton.updated()`).
