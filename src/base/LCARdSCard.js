@@ -3626,17 +3626,28 @@ export class LCARdSCard extends LCARdSNativeCard {
             el.addEventListener('touchend', handleMouseUp);
         }
 
-        // Pre-set style.fill immediately so it wins over the SVG attribute from
-        // the very first render. Without this, a prior hover cycle's style.fill
+        // This setup runs again after every render. When the pointer is still over the
+        // card (a state change while hovering), carry the hover over: otherwise the
+        // fresh handler starts as not hovering and the hover colour is lost until the
+        // pointer leaves and comes back. Only on devices with a real hover pointer: on a
+        // touchscreen a tapped element stays :hover until the next tap elsewhere, and a
+        // tapped light button would show its hover colour after its state changed.
+        const canHover = globalThis.matchMedia?.('(hover: hover)')?.matches === true;
+        isHovering = canHover && listenerTargets.some(el => el.matches?.(':hover'));
+
+        // Pre-set the fill immediately so it wins over the SVG attribute from
+        // the very first render. Without this, a prior hover cycle's colour
         // persists after config-driven re-renders (e.g. select-menu rebuilding
         // btnConfig), causing the old colour to linger until the next hover.
-        const initialRestoreColor = getRestoreColor();
-        if (initialRestoreColor) {
-            applyColor(initialRestoreColor);
+        const initialColor = isHovering && hoverStyle ? hoverStyle.backgroundColor : getRestoreColor();
+        if (initialColor) {
+            applyColor(initialColor);
         }
-        // Similarly pre-set border stroke to the current entity-state border color.
+        // Similarly pre-set the border stroke (hover colour or the entity-state colour).
         if (hasBorderInteraction) {
-            const initialBorderColor = getRestoreBorderColor?.();
+            const initialBorderColor = isHovering && borderHoverStyle
+                ? borderHoverStyle.borderColor
+                : getRestoreBorderColor?.();
             if (initialBorderColor) {
                 applyBorderColor(initialBorderColor);
             }

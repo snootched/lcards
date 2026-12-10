@@ -209,3 +209,40 @@ test('a dpad with its own fill map still lightens on hover and press, and keeps 
     await expect.poll(async () => (await seg('up')).fill).toBe('rgb(85, 85, 85)');
     await expectNoErrors(page);
 });
+
+/** The button's background fill, and the light flipped (light.demo starts on). */
+const bgFill = (page) => page.evaluate(() => /** @type {any} */ (window).__card.shadowRoot.querySelector('.button-bg').getAttribute('fill'));
+// the hover handler writes the resolved colour as rgb()
+const HOVER = 'rgb(51, 102, 255)';
+const OFF = 'rgb(102, 102, 102)';
+const flipLight = (page, state) => page.evaluate((s) => window.__setState('light.demo', s), state);
+
+test('hover: a state change while the pointer is over the button keeps the hover colour (mouse)', async ({ page }) => {
+    await mountCase(page, 'button-hover-state-change', { width: '400', height: '120' });
+    await page.waitForTimeout(600);
+    const box = await page.locator('#mount > *').first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => bgFill(page)).toBe(HOVER);
+    await flipLight(page, 'off');
+    await page.waitForTimeout(600);
+    expect(await bgFill(page)).toBe(HOVER);
+    // leaving shows the new state's colour
+    await page.mouse.move(1, 1);
+    await expect.poll(() => bgFill(page)).toBe(OFF);
+    await expectNoErrors(page);
+});
+
+test.describe('touchscreen', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    test('hover: a tapped button shows its new state colour after the change, not the hover colour', async ({ page }) => {
+        await mountCase(page, 'button-hover-state-change', { width: '400', height: '120' });
+        await page.waitForTimeout(600);
+        expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+        const box = await page.locator('#mount > *').first().boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await flipLight(page, 'off');
+        await page.waitForTimeout(600);
+        expect(await bgFill(page)).toBe(OFF);
+        await expectNoErrors(page);
+    });
+});
