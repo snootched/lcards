@@ -1284,7 +1284,12 @@ export async function animateElement(scope, options, hass = null, onInstanceCrea
         cleanedAnimeParamKeys: Object.keys(cleanedAnimeParams)
       });
 
-      const animeInstance = window.lcards.anim.anime(targetElement, cleanedAnimeParams);
+      // Whole-card loops run on the browser's compositor when they can (see
+      // compositorTargetFor()); everything else is an anime.js animation as before
+      const compositorRoot = compositorTargetFor(type, targetElement, cleanedAnimeParams);
+      const animeInstance = compositorRoot
+        ? animateOnCompositor(compositorRoot, cleanedAnimeParams)
+        : window.lcards.anim.anime(targetElement, cleanedAnimeParams);
       lcardsLog.debug(`[animateElement] Animation instance created:`, {
         scopeId: scope.id || 'no-id',
         element: element.id || element.tagName,
@@ -1318,6 +1323,96 @@ export async function animateElement(scope, options, hass = null, onInstanceCrea
   }
 }
 
+
+// ── Compositor path (reports/perf-animejs5, phase 6) ─────────────────────────
+//
+// pulse animates scale and filter on the button's main group, a <g> inside the SVG.
+// Chromium runs transforms and filters of inner SVG elements on the main thread, so
+// every frame is laid out and painted there: ten pulsing buttons kept a Tab A9+
+// about half busy. The same look on the card's SVG root, through the Web Animations
+// API (anime.js waapi.animate()), runs on the compositor and leaves the main thread
+// idle. Only presets whose whole effect is a whole-card transform (scale, rotate,
+// skew), opacity or filter qualify, and only on the button family's main group. A
+// filter (pulse's brightness, glow's drop-shadow) still costs the GPU every frame.
+
+/** Presets that may run on the compositor. */
+export const COMPOSITOR_PRESETS = new Set(['pulse', 'fade', 'blink', 'strobe', 'glow', 'scale', 'ripple', 'rotate', 'skew']);
+/** anime.js parameters the compositor path carries over; anything else keeps the anime.js path. */
+const COMPOSITOR_KEYS = new Set(['scale', 'rotate', 'skewX', 'skewY', 'opacity', 'filter', 'duration', 'ease', 'loop', 'alternate', 'delay', 'loopDelay', 'onComplete', 'onBegin', 'autoplay']);
+/** Transform shorthands in anime.js's order (rotate, scale, skew), with their identity and unit. */
+const COMPOSITOR_TRANSFORMS = [['rotate', 0, 'deg'], ['scale', 1, ''], ['skewX', 0, 'deg'], ['skewY', 0, 'deg']];
+
+/**
+ * Whether the compositor path is on for this page (read once). Off switch for
+ * comparing on a device: `?lcards_compositor=0` or
+ * `localStorage['lcards-compositor'] = 'off'` and a reload.
+ * @returns {boolean}
+ */
+function readCompositorEnabled() {
+  try {
+    const param = new URLSearchParams(globalThis.location?.search ?? '').get('lcards_compositor');
+    if (param === '0' || param === 'off') return false;
+    if (globalThis.localStorage?.getItem('lcards-compositor') === 'off') return false;
+  } catch {
+    // storage blocked: the default applies
+  }
+  return true;
+}
+const COMPOSITOR_ENABLED = readCompositorEnabled();
+
+/**
+ * The SVG root to animate instead of `target`, or null for the anime.js path.
+ * @param {any} type - the preset name
+ * @param {any} target - the element the preset would animate
+ * @param {Record<string, any>} params - the cleaned anime.js parameters
+ * @returns {SVGSVGElement|null}
+ */
+export function compositorTargetFor(type, target, params) {
+  if (!COMPOSITOR_ENABLED || typeof type !== 'string' || !COMPOSITOR_PRESETS.has(type.toLowerCase())) return null;
+  if (!(target instanceof Element) || target.getAttribute('data-overlay-id') !== 'button') return null;
+  const svg = /** @type {any} */ (target).ownerSVGElement;
+  if (!svg || !svg.parentElement?.classList.contains('button-container')) return null;
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (!COMPOSITOR_KEYS.has(key)) return null;
+    // a function value (per target) or a map_range object keeps the anime.js path
+    if (!['onComplete', 'onBegin', 'ease'].includes(key) && (typeof value === 'function' || (value && typeof value === 'object' && !Array.isArray(value)))) return null;
+  }
+  return svg;
+}
+
+/**
+ * Run an eligible preset on the card's SVG root with anime.js waapi.animate().
+ * The instance stands in for an anime.js animation in AnimationManager: it has
+ * pause, play, seek, revert, complete, cancel, speed, completed and then, and gets
+ * the iterationCount reduced motion reads to tell a finite animation from a loop.
+ * @param {SVGSVGElement} svg
+ * @param {Record<string, any>} params
+ * @returns {any}
+ */
+export function animateOnCompositor(svg, params) {
+  svg.style.transformOrigin = 'center';
+  // anime.js animates its transform shorthands (scale) through registered CSS custom
+  // properties, which run on the main thread; a plain transform runs on the compositor
+  const waapiParams = { ...params };
+  const used = COMPOSITOR_TRANSFORMS.filter(([key]) => waapiParams[key] !== undefined);
+  if (used.length) {
+    // [from, to] per property (a single value animates from the identity), joined into
+    // one transform per keyframe
+    const tracks = used.map(([key, identity, unit]) => {
+      const v = waapiParams[key];
+      delete waapiParams[key];
+      const list = Array.isArray(v) ? v : [identity, v];
+      return list.map((x) => (typeof x === 'number' ? `${key}(${x}${unit})` : `${key}(${x})`));
+    });
+    const frames = Math.max(...tracks.map((t) => t.length));
+    waapiParams.transform = Array.from({ length: frames }, (_, i) => tracks.map((t) => t[Math.min(i, t.length - 1)]).join(' '));
+  }
+  const instance = /** @type {any} */ (window.lcards.anim.animejs).waapi.animate(svg, waapiParams);
+  const loop = params.loop;
+  instance.iterationCount = loop === true ? Infinity : (Number(loop) || 0) + 1;
+  instance._lcardsCompositor = true;
+  return instance;
+}
 
 /**
  * Applies one or more animation presets to the anime.js params object.

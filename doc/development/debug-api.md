@@ -237,6 +237,18 @@ window.lcards.debug.datasources.getStats('temp_sensor')
 | `lcards_morph` | URL parameter, `0` or `off` | Full replacement for this page load |
 | `lcards-render-morph` | `localStorage`, `off` | Full replacement until removed |
 
+### Compositor animations
+
+**Whole-card loops of the button family (`pulse`, `fade`, `blink`, `strobe`, `glow`, `scale`, `ripple`, `rotate`, `skew`) run on the card's SVG root through the Web Animations API, on the browser's compositor, instead of anime.js on the inner group.** Chromium runs transforms and filters of inner SVG elements on the main thread; on the root they leave it free. A preset qualifies only on the button's own overlay group with plain values (no per-target functions or `map_range`); everything else stays on anime.js. Code: `compositorTargetFor()` and `animateOnCompositor()` in `src/utils/lcards-anim-helpers.js`.
+
+- `?lcards_compositor=0` (or `off`) on the page URL, or `localStorage.setItem('lcards-compositor', 'off')` and a reload, puts every animation back on anime.js.
+- A filter (`pulse`'s brightness, `glow`'s drop-shadow) still costs the GPU every frame; measured on a Tab A9+: the page's main thread drops by about 70% for ten pulsing buttons, total work across threads rises by about 20%. `fade` and the other opacity and transform presets cost less everywhere.
+
+| Setting | Where | Effect |
+|---|---|---|
+| `lcards_compositor` | URL parameter, `0` or `off` | anime.js for every animation, this page load |
+| `lcards-compositor` | `localStorage`, `off` | anime.js for every animation until removed |
+
 ---
 
 ## Diagnosing a Card

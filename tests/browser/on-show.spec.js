@@ -62,8 +62,9 @@ test('button-on-show: the entrance is visible (starts transparent, ends opaque)'
     await mountCase(page, 'button-on-show');
     await page.waitForTimeout(800);
     const opacity = () => page.locator('lcards-button').evaluate(el => {
+        // The fade runs on the SVG root (compositor path) or on the group (anime.js path).
         const g = el.shadowRoot.querySelector('[data-overlay-id="button"]');
-        return Number(getComputedStyle(g).opacity);
+        return Number(getComputedStyle(g).opacity) * Number(getComputedStyle(g.ownerSVGElement).opacity);
     });
     expect(await opacity()).toBeGreaterThan(0.95);
 

@@ -38,9 +38,19 @@ test('one rule stopping leaves another rule\'s loop on the same card running', a
 test('a rule animates an elbow; its on_entity_change without its own entity plays on a state change', async ({ page }) => {
     await mountCase(page, 'elbow-entity-change');
     await expect.poll(() => running(page, 'on_rule'), { timeout: 10_000 }).toBe(1);
-    const before = await running(page, 'on_entity_change');
+    // Tag what runs now; a replay starts a new instance (on the compositor path it
+    // also cancels the old loop, so the count can stay the same).
+    await page.evaluate(() => {
+        const card = /** @type {any} */ (window).__card;
+        const scope = window.lcards.core.animationManager.scopes.get(card._getAnimationSetup().overlayId);
+        for (const i of scope?.runningInstances.get('on_entity_change') ?? []) if (i) i.__before = true;
+    });
     await page.evaluate(() => window.__setState('light.demo', 'off'));
-    await expect.poll(() => running(page, 'on_entity_change'), { timeout: 10_000 }).toBeGreaterThan(before);
+    await expect.poll(() => page.evaluate(() => {
+        const card = /** @type {any} */ (window).__card;
+        const scope = window.lcards.core.animationManager.scopes.get(card._getAnimationSetup().overlayId);
+        return (scope?.runningInstances.get('on_entity_change') ?? []).filter((/** @type {any} */ i) => i && !i.completed && !i.__before).length;
+    }), { timeout: 10_000 }).toBeGreaterThan(0);
     await expectNoErrors(page);
 });
 
