@@ -1526,6 +1526,36 @@ opacityTo: {
                                         }
                                     }
                                 }
+                            },
+                            value_tween: {
+                                type: 'object',
+                                description: 'Animate live data updates. Off by default: a new point draws at once, so a live chart keeps up with its sensor. When enabled, each update glides from the old values to the new ones (one canvas repaint per frame while it runs). The preset still animates the first draw and other changes. Gauges, dials and bar races always animate their updates.',
+                                'x-ui-hints': {
+                                    label: 'Value tween',
+                                    helper: 'Glide live data updates instead of drawing them at once'
+                                },
+                                properties: {
+                                    enabled: {
+                                        type: 'boolean',
+                                        default: false,
+                                        description: 'Animate each live data update. Default: false (new points draw at once). Off under the operating system\'s reduced motion setting.',
+                                        'x-ui-hints': {
+                                            label: 'Animate live updates',
+                                            helper: 'Off: new points draw at once'
+                                        }
+                                    },
+                                    duration: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 5000,
+                                        description: 'Length of each update animation in milliseconds. Default: the animation preset\'s update speed (350 for lcars_standard).',
+                                        'x-ui-hints': {
+                                            label: 'Duration',
+                                            helper: 'Milliseconds; empty uses the preset\'s update speed',
+                                            selector: { number: { min: 0, max: 5000, step: 50, mode: 'box', unit_of_measurement: 'ms' } }
+                                        }
+                                    }
+                                }
                             }
                         }
                     },

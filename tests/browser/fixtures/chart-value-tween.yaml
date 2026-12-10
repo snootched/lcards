@@ -1,0 +1,13 @@
+# doc/cards/chart/styling.md (Live updates): value_tween makes live updates glide
+type: custom:lcards-chart
+chart_type: line
+graph_span: 6h
+sources:
+  - entity: input_number.demo_level
+    name: Level
+style:
+  animation:
+    preset: lcars_standard
+    value_tween:
+      enabled: true
+      duration: 120

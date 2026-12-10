@@ -12,7 +12,7 @@ import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
 import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, LATEST_VALUE_TYPES } from '../../src/charts/chart-type-options.js';
 
 /** Switches that reveal the fields under them */
-const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true };
+const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true, animation: { value_tween: { enabled: true } } };
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',

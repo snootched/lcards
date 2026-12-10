@@ -142,6 +142,9 @@ export const OPTION_CHART_TYPES = {
     'style.theme.monochrome.shade_to': except(ALL, ['treemap']),
     'style.theme.monochrome.shade_intensity': except(ALL, ['treemap']),
     'style.animation.preset': ALL,
+    // gauges, dials and bar races always animate their updates (charts/chart-live-updates.js)
+    'style.animation.value_tween.enabled': except(ALL, ['gauge', 'radialBar', 'barRace']),
+    'style.animation.value_tween.duration': except(ALL, ['gauge', 'radialBar', 'barRace']),
     'style.typography.font_family': ALL,
     'style.typography.font_size': ALL,
     'style.formatters.xaxis_label': [...CART, 'rangeBar', 'heatmap'],

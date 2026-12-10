@@ -52,6 +52,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
 import { deepMerge } from '../utils/deepMerge.js';
 import { getChartSchema } from './schemas/chart-schema.js';
+import { liveUpdateAnimation } from '../charts/chart-live-updates.js';
 
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
@@ -427,16 +428,17 @@ export class LCARdSChart extends LCARdSCard {
 
   /** @private */
   _redrawSeries() {
-    this._draw();
+    this._draw({ live: true });
   }
 
   /**
    * Draw the current data, window and style. Merge mode keeps the chart's
    * state (a zoom stays); `replace` for a changed structure (rule patches).
    * @private
-   * @param {{replace?: boolean}} [opts]
+   * @param {{replace?: boolean, live?: boolean}} [opts] - `live`: new data from the
+   *   sources (drawn at once unless style.animation.value_tween is on)
    */
-  _draw({ replace = false } = {}) {
+  _draw({ replace = false, live = false } = {}) {
     if (!this._chart || !this._chartReady) return;
     if (!this._drawVisible()) {
       // one draw when the card shows again; a replace stays a replace
@@ -446,6 +448,7 @@ export class LCARdSChart extends LCARdSCard {
     try {
       const container = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart-container'));
       this._chartOptions = this._buildChartOptions(container?.offsetWidth || 400, container?.offsetHeight || 200);
+      if (live) liveUpdateAnimation(this._chartOptions, this.config);
       this._chart.setOption(this._chartOptions, { replace });
     } catch (error) {
       lcardsLog.error('[LCARdSChart] Error updating chart:', error);
@@ -467,7 +470,7 @@ export class LCARdSChart extends LCARdSCard {
     this._bandRedrawQueued = true;
     queueMicrotask(() => {
       this._bandRedrawQueued = false;
-      this._draw();
+      this._draw({ live: true });
     });
   }
 
