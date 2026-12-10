@@ -178,6 +178,8 @@ export class LCARdSButton extends LCARdSCard {
         /** @type {import('../utils/morph-markup.js').MorphOptions} */
         this._morphOptions = {
             onReplace: () => { this._markupNodesReplaced = true; },
+            // the values finished animations left go, as with replaced nodes (AnimationManager.revertFinishedIn)
+            beforeChange: () => { (this._singletons?.animationManager ?? window.lcards?.core?.animationManager)?.revertFinishedIn?.(this.shadowRoot); },
             // the hover/pressed handlers (LCARdSCard._setupBaseInteractivity) own these at run time
             resetAttributes: ['fill', 'stroke'],
         };

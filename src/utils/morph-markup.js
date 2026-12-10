@@ -209,6 +209,9 @@ class MorphMarkupDirective extends Directive {
         const reset = options?.resetAttributes ?? null;
         const text = markup == null ? '' : String(markup);
         if (text === this._markup && this._tree) return noChange;
+        // a changed string replaces what replacing the nodes used to: let the card put
+        // back what finished animations left on them first
+        if (this._tree) options?.beforeChange?.();
 
         const template = document.createElement('template');
         // trusted-markup: the caller's generated string (same contract as unsafeHTML(), see morphMarkup())
@@ -266,6 +269,8 @@ class MorphMarkupDirective extends Directive {
  * @typedef {Object} MorphOptions
  * @property {(() => void)|null} [onReplace] - Called when nodes were replaced instead of
  *   patched (never for the first render): handlers on them are gone
+ * @property {(() => void)|null} [beforeChange] - Called before a changed string is applied
+ *   (never for the first render), while the nodes still hold the old render
  * @property {string[]|null} [resetAttributes] - Attributes other code writes on the live
  *   nodes; each changed render puts them back to their generated values first
  */

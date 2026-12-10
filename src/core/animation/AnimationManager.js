@@ -193,6 +193,43 @@ export class AnimationManager extends BaseService {
   }
 
   /**
+   * Put back the values finished animations left on elements inside `root`, and forget
+   * them. A card whose nodes stay across renders (morphMarkup) calls this just before
+   * a changed render is applied: replacing the nodes used to drop those values at that
+   * moment, so a finished tap, hover or entity-change animation keeps its end state
+   * until the card's next real change, as before (2026-12-09). on_load and on_show
+   * are left as they are: the old path replayed them after that render (a visible
+   * restart) and they ended in the same state again. anime.js 5 `revert(false)`
+   * restores the original values without seeking back to the start; running
+   * animations are left alone.
+   * @param {Node|null|undefined} root - the card's shadow root
+   * @returns {number} how many finished instances were reverted
+   */
+  revertFinishedIn(root) {
+    if (!root) return 0;
+    let reverted = 0;
+    this.scopes.forEach((scopeData) => {
+      const el = scopeData?.element;
+      if (!el || !scopeData.runningInstances || !(el === root || root.contains(el))) return;
+      scopeData.runningInstances.forEach((instances, trigger) => {
+        if (trigger === 'on_load' || trigger === 'on_show' || trigger === undefined) return;
+        const live = [];
+        for (const instance of instances) {
+          if (!instance?.completed) { live.push(instance); continue; }
+          try {
+            instance.revert?.(false);
+            reverted++;
+          } catch (error) {
+            lcardsLog.warn('[AnimationManager] Error reverting a finished animation:', error);
+          }
+        }
+        scopeData.runningInstances.set(trigger, live);
+      });
+    });
+    return reverted;
+  }
+
+  /**
    * Revert every tracked instance of a scope and forget them.
    * @param {object} scopeData
    * @returns {number} how many were still running

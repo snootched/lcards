@@ -102,3 +102,63 @@ test('?lcards_morph=0 renders through unsafeHTML: every change replaces the SVG'
     await expect.poll(async () => (await kept(page)).svg, { timeout: 3000 }).toBe(false);
     await expectNoErrors(page);
 });
+
+/** Inline opacity on the animated group (the button's own overlay element). */
+const groupOpacity = (page) => page.evaluate(() => {
+    const g = /** @type {any} */ (window).__card.shadowRoot.querySelector('[data-overlay-id="button"]');
+    return g?.style.opacity ?? null;
+});
+
+test('a finished on_load animation keeps its end state through a change, without playing again', async ({ page }) => {
+    await mountCase(page, 'button-fade-hold', { width: '400', height: '120' });
+    await expect.poll(() => groupOpacity(page), { timeout: 4000 }).toBe('0.3');
+    await page.waitForTimeout(500);
+    // replaced nodes used to drop the value and replay the fade to the same end: now it just stays
+    const seen = await page.evaluate(async () => {
+        const g = () => /** @type {any} */ (window).__card.shadowRoot.querySelector('[data-overlay-id="button"]');
+        window.__setState('light.demo', 'off');
+        const out = new Set();
+        for (let i = 0; i < 15; i++) { await new Promise((r) => setTimeout(r, 40)); out.add(g()?.style.opacity); }
+        return [...out];
+    });
+    expect(seen).toEqual(['0.3']);
+    await expectNoErrors(page);
+});
+
+test('a finished tap animation keeps its end value until the card changes, then lets it go (as replaced nodes did)', async ({ page }) => {
+    await mountCase(page, 'button-fade-hold', { width: '400', height: '120' });
+    await page.evaluate((cfg) => window.__reconfigure(cfg), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', tap_action: { action: 'none' }, interactive: true,
+        text: { name: { content: 'FADE', show: true }, label: { content: '{entity.state}', show: true, position: 'top-right' } },
+        animations: [{ trigger: 'on_tap', preset: 'fade', params: { from: 1, to: 0.3, duration: 300 } }],
+    });
+    await page.waitForTimeout(800);
+    const box = await page.locator('#mount > *').first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => groupOpacity(page), { timeout: 3000 }).toBe('0.3');
+    await page.waitForTimeout(300);
+    expect(await groupOpacity(page)).toBe('0.3');
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(() => groupOpacity(page), { timeout: 3000 }).toBe('');
+    await expectNoErrors(page);
+});
+
+test('a looping animation keeps running through a change of the card', async ({ page }) => {
+    await mountCase(page, 'button-texture-pulse', { width: '400', height: '120' });
+    await page.evaluate((cfg) => window.__reconfigure(cfg), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        text: { name: { content: 'PULSE', show: true }, label: { content: '{entity.state}', show: true, position: 'top-right' } },
+        animations: [{ trigger: 'on_load', preset: 'pulse', loop: true, params: { duration: 600 } }],
+    });
+    await page.waitForTimeout(800);
+    const running = () => page.evaluate(() => {
+        let n = 0;
+        window.lcards.core.animationManager.scopes.forEach((sd) => sd.runningInstances?.forEach((l) => l.forEach((i) => { if (i && !i.completed && !i.paused) n++; })));
+        return n;
+    });
+    expect(await running()).toBeGreaterThan(0);
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await page.waitForTimeout(500);
+    expect(await running()).toBeGreaterThan(0);
+    await expectNoErrors(page);
+});
