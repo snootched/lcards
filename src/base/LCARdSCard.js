@@ -1397,22 +1397,20 @@ export class LCARdSCard extends LCARdSNativeCard {
             _resizeDebounceTimer = setTimeout(() => {
                 if (!this.isConnected) return;
 
-                const rect = this.getBoundingClientRect();
+                // The same element, rounding and hysteresis as the ResizeObserver path:
+                // measuring the host to a tenth of a pixel here made every card with a
+                // fractional size render once more after each real resize (2026-12-09).
+                const ref = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
+                const rect = ref.getBoundingClientRect();
                 // Skip if element has no size yet (hidden / not yet painted)
                 if (!rect || (rect.width === 0 && rect.height === 0)) return;
 
-                // Round to 1 decimal to absorb sub-pixel jitter while still
-                // detecting real layout shifts (matches browser rounding behaviour).
-                // Note: by the time window.resize fires, the rAF first-measurement
-                // block has already applied `height: calc(100% - Npx)` on :host to
-                // account for parent margins, so getBCR() here is already correct.
-                const w = Math.round(rect.width * 10) / 10;
-                const h = Math.round(rect.height * 10) / 10;
+                const w = Math.round(rect.width);
+                const h = Math.round(rect.height);
+                const cw = this._containerSize ? Math.round(this._containerSize.width) : null;
+                const ch = this._containerSize ? Math.round(this._containerSize.height) : null;
 
-                const cw = this._containerSize ? Math.round(this._containerSize.width * 10) / 10 : null;
-                const ch = this._containerSize ? Math.round(this._containerSize.height * 10) / 10 : null;
-
-                if (cw === null || w !== cw || h !== ch) {
+                if (cw === null || Math.abs(w - cw) >= 2 || Math.abs(h - /** @type {number} */ (ch)) >= 2) {
                     this._containerSize = { width: w, height: h };
 
                     lcardsLog.trace(`[LCARdSCard] window.resize: container now ${w}x${h} for ${this._getDisplayId()}`);
