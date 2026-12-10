@@ -1,6 +1,6 @@
 // Morph on/off equivalence: for every button and elbow fixture, drive the same state
 // changes with ?lcards_morph=0 and with the default, and compare the card's DOM.
-//   node equiv.mjs <repoDir> [filterRegex]
+//   node equiv.mjs <repoDir> [filterRegex]   (LC_WAIT=<ms> between steps, default 450: longer lets value tweens finish)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -35,7 +35,7 @@ async function run(name, morph) {
     });
     const identity = () => page.evaluate(() => { const c = window.__card; const bg = c?.shadowRoot?.querySelector('.button-bg, .button-group'); if (!bg) return null; window.__idn ??= new Map(); if (!window.__idn.has(bg)) window.__idn.set(bg, window.__idn.size); return window.__idn.get(bg); });
     const steps = []; const ids = [];
-    const mark = async (label, wait = 450) => { await page.waitForTimeout(wait); steps.push([label, await snap()]); ids.push(await identity()); };
+    const mark = async (label, wait = Number(process.env.LC_WAIT ?? 450)) => { await page.waitForTimeout(wait); steps.push([label, await snap()]); ids.push(await identity()); };
     await mark('initial', 1200);
     for (const e of ents) {
         const dom = e.split('.')[0];

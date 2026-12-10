@@ -85,7 +85,7 @@
 
 
 import { html, css } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -190,7 +190,7 @@ export class LCARdSSlider extends LCARdSButton {
                  * With position:absolute the SVG has zero flow contribution. The
                  * container height is determined entirely by CSS/grid (height:100%
                  * resolves from the grid track), the SVG silently fills it.
-                 * NOTE: The SVG is injected via unsafeHTML() so it has no class; the
+                 * NOTE: The SVG is injected via morphMarkup() so it has no class; the
                  * child selector (.slider-container > svg) is required to reach it.
                  * .slider-svg is kept as a fallback for any direct SVG element usage. */
                 .slider-container > svg,
@@ -869,6 +869,8 @@ export class LCARdSSlider extends LCARdSButton {
         const pills = (this.shadowRoot.querySelectorAll('.pill'));
         pills.forEach((pill) => {
             pill.style.transition = suspend ? 'none' : '';
+            // the pills stay across renders (morphMarkup): leave no empty style attribute
+            if (!suspend && !pill.getAttribute('style')) pill.removeAttribute('style');
         });
     }
 
@@ -2600,7 +2602,7 @@ export class LCARdSSlider extends LCARdSButton {
         // for the per-frame imperative updater to immediately overwrite it again on
         // the very next frame. Keeping this stable means such re-renders keep
         // hitting the cache and skip the rebuild entirely; since the DOM subtree is
-        // then untouched (unsafeHTML no-ops on an unchanged string), the imperative
+        // then untouched (morphMarkup no-ops on an unchanged string), the imperative
         // overlay's in-progress attributes are left completely undisturbed. The one
         // place this value actually needs to reflect the tween (the "settle" render
         // that happens before a tween starts, via _pendingTween) still gets it right
@@ -3542,7 +3544,9 @@ export class LCARdSSlider extends LCARdSButton {
         const x = axis === 'x' ? pos : fixed;
         const y = axis === 'x' ? fixed : pos;
 
-        el.setAttribute('transform', `translate(${x},${y}) rotate(${rotation})`);
+        // as the generator writes it: labels (text) carry no rotate, shapes always do
+        const plainLabel = el.tagName.toLowerCase() === 'text' && Number(rotation) === 0;
+        el.setAttribute('transform', plainLabel ? `translate(${x},${y})` : `translate(${x},${y}) rotate(${rotation})`);
     }
 
     /**
@@ -4376,7 +4380,7 @@ export class LCARdSSlider extends LCARdSButton {
             const hitLeft = Math.max(0, Math.min(cardWidth - hitWidth, controlZone.x - (hitWidth - controlZone.width) / 2));
             return html`
                 <div class="slider-container" style="${containerStyle}">
-                    ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
+                    ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                     ${!this._controlConfig.locked ? html`
                         <div
                             class="slider-input-overlay vertical-slider-overlay"
@@ -4413,7 +4417,7 @@ export class LCARdSSlider extends LCARdSButton {
 
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
+                ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!this._controlConfig.locked ? html`
                     <input
                         type="range"
@@ -5056,7 +5060,7 @@ export class LCARdSSlider extends LCARdSButton {
         const label = this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider';
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
+                ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!locked && ring ? html`
                     <div
                         class="ring-overlay ${this._sliderStyle?.ring?.focus_ring === true ? 'show-focus' : ''}"
