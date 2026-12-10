@@ -100,3 +100,24 @@ test('highlight_changes: only the cell whose value changed flashes, not the row 
     expect(flashed.map(String)).toEqual(['90']);
     await expectNoErrors(page);
 });
+
+test('glide_changes: cells keep their size while they glide (the header does not swell)', async ({ page }) => {
+    await mountCase(page, 'data-grid-glide', { width: '400', height: '200' });
+    await page.waitForTimeout(1500);
+    const worst = await page.evaluate(async () => {
+        const cells = [...window.__card.renderRoot.querySelectorAll('.grid-cell')];
+        // layout size: the highlight pulse scales the changed cell (a transform), which is not a swell
+        const size = () => cells.map(c => [c.offsetWidth, c.offsetHeight]);
+        const rest = size();
+        let max = 0;
+        const t0 = performance.now();
+        window.__setState('input_number.lcards_test_power', '90');
+        await new Promise(r => { const tick = () => {
+            size().forEach(([w, h], i) => { max = Math.max(max, Math.abs(w - rest[i][0]), Math.abs(h - rest[i][1])); });
+            if (performance.now() - t0 < 450) requestAnimationFrame(tick); else r(undefined);
+        }; requestAnimationFrame(tick); });
+        return max;
+    });
+    expect(worst, "whole-pixel offset sizes may round by 1").toBeLessThanOrEqual(1);
+    await expectNoErrors(page);
+});

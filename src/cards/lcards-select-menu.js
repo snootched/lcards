@@ -107,6 +107,11 @@ export class LCARdSSelectMenu extends LCARdSCard {
                     box-sizing: border-box;
                 }
 
+                /* while options glide, createLayout pins buttons to their border-box size */
+                .sm-grid.lcards-gliding > lcards-button {
+                    box-sizing: border-box;
+                }
+
                 .sm-loading {
                     display: flex;
                     align-items: center;

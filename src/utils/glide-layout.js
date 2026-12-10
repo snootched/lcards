@@ -19,6 +19,9 @@ import { prefersReducedMotion } from './reduced-motion.js';
  * shorthand it read from the inline style, which wipes longhands such as a data
  * grid header's border-bottom-*; colours belong to the card's own styles.
  */
+/** Class on the root while a glide runs (cards style their moving elements border-box under it). */
+export const GLIDING_CLASS = 'lcards-gliding';
+
 const DROPPED_PROPERTIES = ['fontSize', 'color', 'backgroundColor', 'borderRadius', 'border', 'filter', 'clipPath'];
 
 /**
@@ -59,6 +62,8 @@ export class GlideLayout {
         /** @type {Element | null} */
         this._root = null;
         this._selector = '';
+        /** glides started: only the latest one's end takes the gliding class off */
+        this._run = 0;
     }
 
     /**
@@ -86,6 +91,11 @@ export class GlideLayout {
                 for (const prop of DROPPED_PROPERTIES) set.delete(prop);
             }
         }
+        // createLayout pins each element to its measured (border-box) width and height
+        // while it glides; on content-box elements that adds the padding again and every
+        // cell swells for the length of the glide. The card's CSS makes its moving
+        // elements border-box under this class.
+        root.classList.add(GLIDING_CLASS);
         this._layout.children = elements();
         this._layout.record();
         this._root = root;
@@ -100,14 +110,22 @@ export class GlideLayout {
     after(config) {
         if (!this._pending) return;
         this._pending = false;
-        if (!config || !this._layout || !this._root) return;
+        const root = this._root;
+        if (!config || !this._layout || !root) {
+            root?.classList.remove(GLIDING_CLASS);
+            return;
+        }
         // the render may have added elements: they enter
-        this._layout.children = Array.from(this._root.querySelectorAll(this._selector));
-        this._layout.animate({ duration: config.duration, ease: config.ease });
+        this._layout.children = Array.from(root.querySelectorAll(this._selector));
+        const run = ++this._run;
+        const done = () => { if (run === this._run) root.classList.remove(GLIDING_CLASS); };
+        const timeline = this._layout.animate({ duration: config.duration, ease: config.ease });
+        if (typeof timeline?.then === 'function') timeline.then(done); else done();
     }
 
     /** Stop a glide and forget the layout (disconnect). */
     stop() {
+        this._root?.classList.remove(GLIDING_CLASS);
         this._layout?.revert();
         this._layout = null;
         this._keys = null;

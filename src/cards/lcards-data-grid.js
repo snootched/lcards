@@ -112,6 +112,11 @@ export class LCARdSDataGrid extends LCARdSCard {
           padding: var(--ha-space-1) var(--ha-space-2);
         }
 
+        /* while rows glide, createLayout pins cells to their border-box size */
+        .data-grid.lcards-gliding .grid-cell {
+          box-sizing: border-box;
+        }
+
         .grid-cell.clickable {
           cursor: pointer;
         }
