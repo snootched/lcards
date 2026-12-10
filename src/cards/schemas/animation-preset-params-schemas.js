@@ -492,7 +492,7 @@ export const sequenceParamsSchema = {
 
 export const customParamsSchema = {
   type: 'object',
-  description: 'Params for the "custom" preset: raw anime.js v4 animation properties passed through to animate(), for example opacity, scale, translateX, keyframes, loop, alternate, ease. The target comes from the animation\'s own target/targets.',
+  description: 'Params for the "custom" preset: raw anime.js animation properties passed through to animate(), for example opacity, scale, translateX, keyframes, loop, alternate, ease. The target comes from the animation\'s own target/targets.',
   properties: {
     ..._CANONICAL_REDECLARED
   },

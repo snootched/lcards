@@ -1151,7 +1151,7 @@ export const rulesSchema = {
                                 },
                                 ease: {
                                     type: ['string', 'object'],
-                                    description: 'Animation easing function (anime.js v4 name, or an object with type and params). Simple strings like \'inOutQuad\', \'outBounce\', \'inElastic\'.',
+                                    description: 'Animation easing function (anime.js name, or an object with type and params). Simple strings like \'inOutQuad\', \'outBounce\', \'inElastic\'.',
                                     examples: ['inOutQuad', 'linear', 'outElastic', 'inOutBounce']
                                 },
                                 // Every rule animation entry goes to playAnimation() whole

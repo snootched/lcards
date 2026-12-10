@@ -1,6 +1,6 @@
 # Animation System
 
-> **How an `animations:` entry or a rule animation becomes an anime.js v4 animation**: who fires each trigger, where scopes live, and which files to read.
+> **How an `animations:` entry or a rule animation becomes an anime.js animation**: who fires each trigger, where scopes live, and which files to read.
 > **Reference**: [Animation Manager](../subsystems/animation-manager.md) (scopes, registration, playback, API). **User docs**: [Animations](../../core/animations.md), [Triggers](../../core/animations/triggers.md), [Preset reference](../../core/animations/preset-reference.md).
 
 ---
@@ -64,7 +64,7 @@ flowchart TD
     AM --> Res["resolveAnimParams.js<br/>map_range duration, delay, params"]
     AM --> Help["animateElement() (utils/lcards-anim-helpers.js)<br/>preset builder + resolveEasing()"]
     Help --> Pre["Preset registry (core/animation/presets.js)<br/>built-ins in core/packs/animations/presets/"]
-    Help --> Anime["anime.js 4.5.0<br/>animate(), createTimeline(), createScope()"]
+    Help --> Anime["anime.js 5.0.1<br/>animate(), createTimeline(), createScope()"]
 ```
 
 - **One manager.** `LCARdSCore` creates the only `AnimationManager`; cards and MSD cards share it. Each animated element (a card, a card segment, an MSD overlay) gets a **scope**: an anime.js `createScope()`, a `TriggerManager`, and the instances it started.
@@ -147,4 +147,4 @@ More console helpers: [Animation Manager: Console access](../subsystems/animatio
 - [Entity Change Triggers](../../core/animations/entity-change-triggers.md)
 - [Rule-based Animations](../../core/animations/rule-based-animations.md)
 - [DataSource Buffers](../internals/datasource-buffers.md)
-- [anime.js v4 documentation](https://animejs.com)
+- [anime.js documentation](https://animejs.com)

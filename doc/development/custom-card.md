@@ -226,7 +226,7 @@ See [Action Handler](../architecture/subsystems/action-handler.md) for the suppo
 - **Colours.** Use `_resolveEntityStateColor(value, fallback)` for CSS (a `var()` stays live, so alert modes recolour without a re-render) and `_resolveColorValue(value, fallback)` for SVG attributes, Canvas2D and anime.js. Defaults are `theme:` tokens (`'theme:colors.ui.primary'`), never literal colours. See [Colour Resolution](colour-resolution.md).
 - **CSS.** New `--lcards-*` variables go in `src/lcards-vars.js` and `--lcars-*` ones in `scripts/ha-lcars-theme-vars.js`, or `npm run validate:css-vars` fails the build. Use Home Assistant's spacing, radius and border variables (see [Home Assistant CSS Variables](ha-css-vars.md)).
 - **Logging.** `lcardsLog.debug('[LCARdSMyCard] ...', { data })`, never `console.log`. Turn on debug output in the browser console with `window.lcards.setGlobalLogLevel('debug')`.
-- **Animations** use the anime.js v4 API through the [Animation API](anim-api.md).
+- **Animations** use the anime.js 5 API (v4 shape) through the [Animation API](anim-api.md).
 - **Zones.** Cards that place text fields in named zones override `_calculateZones(width, height)` and call `_rebuildZones(width, height)` at the top of each render; the zone text helpers are on `LCARdSButton`, not `LCARdSCard`. See `.claude/rules/cards.md` "Zone System".
 
 ## 2. The schema

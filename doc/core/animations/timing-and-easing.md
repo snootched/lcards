@@ -1,5 +1,5 @@
 ---
-description: "Animation timing and easing: duration, delay, loops and alternate, numbers that follow an entity with map_range, anime.js v4 easing curves and springs, and reduced motion."
+description: "Animation timing and easing: duration, delay, loops and alternate, numbers that follow an entity with map_range, anime.js easing curves and springs, and reduced motion."
 ---
 
 # Timing and Easing
@@ -87,7 +87,7 @@ animations:
 
 ## Easing functions
 
-**`ease` sets how the animation speeds up and slows down: a gentle start, a bounce at the end, a spring.** LCARdS runs anime.js v4, so ease names have no `ease` prefix: `inOutQuad`, `outElastic`, `inOutSine`.
+**`ease` sets how the animation speeds up and slows down: a gentle start, a bounce at the end, a spring.** LCARdS runs anime.js 5, so ease names have no `ease` prefix: `inOutQuad`, `outElastic`, `inOutSine`.
 
 - An anime.js v3 name such as `easeInOutQuad` is not a v4 name: it plays as `linear`. Write `inOutQuad`.
 - A curve with numbers is written as a string, as in the [anime.js easing editor](https://animejs.com/easing-editor), whose output you can paste in: `steps(4)`, `cubicBezier(0.4, 0, 0.2, 1)`, `spring({ bounce: 0.4, duration: 500 })`. The animation editor offers these too, with a field for each number.

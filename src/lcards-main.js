@@ -194,6 +194,7 @@ async function initializeCustomCard() {
 
     // Animation namespace organization
     window.lcards.anim = {
+        version: anime.version,        // the bundled anime.js version ('5.0.1'), export of anime.js 5
         animejs: anime,                // full animejs module
         anime: anime.animate,          // shortcut for anime.animate
         stagger: anime.stagger,        // stagger function for animations
@@ -214,7 +215,7 @@ async function initializeCustomCard() {
         cubicBezier: anime.cubicBezier, // cubicBezier(x1, y1, x2, y2)
         steps: anime.steps,             // steps(count, fromStart)
         linear: anime.linear,           // linear(...points)
-        irregular: anime.irregular,     // irregular(steps, randomness)
+        irregular: anime.irregular,     // irregular(steps, randomness, seed): seed since anime.js 5
     };
 
 

@@ -1398,7 +1398,7 @@ animations:
 
 ### `custom`
 
-**Raw anime.js v4 animation properties, passed straight to `animate()`: anything a preset doesn't cover.** `params` holds the properties; the element comes from the animation's own `target` or `targets` (a `targets` key inside `params` is ignored).
+**Raw anime.js animation properties, passed straight to `animate()`: anything a preset doesn't cover.** `params` holds the properties; the element comes from the animation's own `target` or `targets` (a `targets` key inside `params` is ignored).
 
 - Colours (theme tokens, CSS variables) are resolved and the [reduced-motion gate](./timing-and-easing#reduced-motion) applies, as for every preset. The animation editor's **Use custom anime.js code** switch writes this shape.
 
@@ -1428,7 +1428,7 @@ animations:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| any anime.js v4 property | - | - | `opacity`, `scale`, `translateX`, `rotate`, `fill`, `keyframes`, ... with anime.js v4 values (`[from, to]`, keyframe lists, `'+=10'`) |
+| any anime.js property | - | - | `opacity`, `scale`, `translateX`, `rotate`, `fill`, `keyframes`, ... with anime.js values (`[from, to]`, keyframe lists, `'+=10'`) |
 | `duration` | number | `1000` | ms (anime.js's default) |
 | `ease` | string | `out(2)` | Easing (anime.js's default), with the same names as every preset (`outQuad`, `inOutSine`, ...) |
 | `loop` | boolean / number | `false` | As in anime.js |
@@ -1437,7 +1437,7 @@ animations:
 
 ### `motionpath`
 
-**Moves something along the route of an SVG line or shape, with anime.js v4's `createMotionPath()`.** It works in two ways:
+**Moves something along the route of an SVG line or shape, with anime.js's `createMotionPath()`.** It works in two ways:
 
 - **Move an element:** set `target` or `targets` to the element that travels, and `params.path` to a different element that is the route (a line's id, for example). Pointing `path` at the element being animated logs a warning and does nothing.
 - **A tracer:** set `params.shape` and leave out `target`; the preset makes a small dot, square or diamond and moves it along `path`, for energy flowing along a line. It can sit on the line's own `animations`, with `path` naming that line. If `shape` and a `target` are both set, `shape` wins (with a warning).

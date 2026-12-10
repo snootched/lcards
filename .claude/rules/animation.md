@@ -10,7 +10,7 @@ paths:
 
 # LCARdS Animation Rules
 
-These rules apply to card, MSD and animation code. LCARdS ships **anime.js 4.5.0** (v4; most examples online are v3). The **`animejs` project skill** owns the API (v3 to v4 table, signatures, 4.4/4.5 changes): load it before writing anime.js calls. The traps that matter most:
+These rules apply to card, MSD and animation code. LCARdS ships **anime.js 5.0.1** (the v4 API shape; most examples online are v3). The **`animejs` project skill** owns the API (v3 to v4 table, signatures, 4.4/4.5 and 5.0 changes): load it before writing anime.js calls. The traps that matter most:
 
 - Namespace import, no default export: `import * as anime from 'animejs'` (`src/lcards-main.js` exposes it as `window.lcards.anim`).
 - `anime.animate(targets, { x: 100, ease: 'inOutQuad' })`: the key is `ease`, the names have no `ease` prefix; `anime.createTimeline()`.

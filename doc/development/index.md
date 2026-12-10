@@ -19,7 +19,7 @@ Documentation for developers working on LCARdS itself: adding cards, options, ed
 
 | Page | Description |
 |---|---|
-| [Animation API](anim-api.md) | `window.lcards.anim.*`: anime.js v4 access, helpers, presets, scopes |
+| [Animation API](anim-api.md) | `window.lcards.anim.*`: anime.js 5 access, helpers, presets, scopes |
 | [Assets and SVG API](assets-api.md) | Font loading, SVG cache, SVG and anchor helpers, text measure cache |
 | [Backend WS API](backend-api.md) | `lcards/*` WebSocket commands and the integration's actions: storage, Home Assistant service targeting, degraded mode |
 | [Debug API](debug-api.md) | Console introspection: log level, core singletons, MSD cards, data sources |

@@ -1,6 +1,6 @@
 # Animation Manager
 
-> **`window.lcards.core.animationManager`**: the one anime.js v4 (4.5.0) coordinator for card, segment and MSD overlay animations.
+> **`window.lcards.core.animationManager`**: the one anime.js 5 (5.0.1) coordinator for card, segment and MSD overlay animations.
 > **Source**: `src/core/animation/` (`AnimationManager.js`, `TriggerManager.js`, `PerformanceMonitor.js`, `resolveAnimParams.js`, `presets.js`)
 > **User docs**: [Animations](../../core/animations.md), [Triggers](../../core/animations/triggers.md), [Preset reference](../../core/animations/preset-reference.md)
 

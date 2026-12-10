@@ -243,7 +243,7 @@ await this.callService('light', 'turn_on', { entity_id: '...' });
 await this.hass.callService('light', 'turn_on', { ... });
 ```
 
-### Animation — anime.js v4 API (not v3)
+### Animation — anime.js 5 (v4 API, not v3)
 
 ```javascript
 // CORRECT v4
