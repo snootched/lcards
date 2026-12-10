@@ -245,3 +245,38 @@ sections:
                 text:
                   name: { content: "BRIGHTNESS {entity.attributes.brightness}", show: true }
         grid_options: { columns: 12, rows: 4 }
+  # 7. Live charts: new points draw at once by default; value_tween glides them
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "7  LIVE CHARTS: INSTANT AND VALUE TWEEN" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 10min
+        sources:
+          - entity: input_number.lcards_test_value
+            name: Instant
+        grid_options: { columns: 18, rows: 4 }
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 10min
+        sources:
+          - entity: input_number.lcards_test_value
+            name: Value tween
+        style:
+          animation:
+            value_tween:
+              enabled: true
+              duration: 400
+        grid_options: { columns: 18, rows: 4 }

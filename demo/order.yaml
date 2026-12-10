@@ -107,6 +107,7 @@ releases:
           - "4: drag VALUE: TOKEN shows the number and HIGH over 80; the select menu changes mode."
           - "5: RED ALERT, then ALL CLEAR: INTERACTIVE and NOT INTERACTIVE recolour both ways, also after a hover."
           - "6: the button inside the MSD shows the lamp's brightness."
+          - "7: drag VALUE: the left chart draws each point at once, the right one (value_tween) glides it."
         session: "Perf and anime.js 5, 2026-12-09"
         public: false
   - version: "2026.12.2"
