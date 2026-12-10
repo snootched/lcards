@@ -224,6 +224,21 @@ window.lcards.debug.datasources.getStats('temp_sensor')
 
 ---
 
+## Render path off switch
+
+**The button family keeps its SVG nodes across renders (`morphMarkup()`, see [Card Foundation: Render path](../architecture/cards/lcards-card-foundation.md#render-path-morphmarkup)). Turn it off to compare with the old full replacement on a device, or to rule it out when a card misbehaves.**
+
+- `?lcards_morph=0` (or `off`) on the page URL, for one page load.
+- `localStorage.setItem('lcards-render-morph', 'off')` in the console, then a reload; `localStorage.removeItem('lcards-render-morph')` turns it back on.
+- The setting is read once when the bundle loads. With it off, `morphMarkup()` renders through `unsafeHTML()` exactly as before.
+
+| Setting | Where | Effect |
+|---|---|---|
+| `lcards_morph` | URL parameter, `0` or `off` | Full replacement for this page load |
+| `lcards-render-morph` | `localStorage`, `off` | Full replacement until removed |
+
+---
+
 ## Diagnosing a Card
 
 **Select the card's element in the browser's element inspector (it becomes `$0`), then walk these checks in order; stop at the first one that fails.** Leading-underscore names are internals: fine for diagnosis, never for code outside the card.

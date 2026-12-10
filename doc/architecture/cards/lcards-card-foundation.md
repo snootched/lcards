@@ -389,6 +389,18 @@ The MSD card overrides `_detectPreviewMode()` and returns `'picker'` / `'editor'
 
 ---
 
+## Render path: `morphMarkup()`
+
+**The button family (button, elbow, select menu options, buttons inside an MSD) renders its generated SVG string through `morphMarkup()` (`src/utils/morph-markup.js`), which keeps the SVG's nodes across renders.** The slider still uses `unsafeHTML()` (its value tween writes transforms on the live nodes and relies on a render to clear them).
+
+- Each render parses the new string into an inert template and compares it with the previous string's tree, not with the live DOM. Only attributes and texts whose generated value changed are written, so values other code set at run time (anime.js, the hover handler, a texture canvas in its host) stay until the generated value itself changes, as with a Lit binding.
+- Where the structure differs (another element, another number of children, another `id` or `data-overlay-id`, `data-field-id`, `data-segment-id`), that subtree is replaced and `onReplace` tells the card to attach its handlers again (`_markupNodesReplaced` in `LCARdSButton.updated()`).
+- `resetAttributes: ['fill', 'stroke']` puts the hover and pressed handler's colours back to their generated values on each changed render, as replacing the nodes did; `_setupBaseInteractivity()` writes them again after the render.
+- The input follows the `unsafeHTML()` contract: generated markup only, user text escaped, user SVG sanitized (`.claude/rules/security.md`).
+- Off switch for comparing both paths on a device: [Debug API: Render path](../../development/debug-api.md#render-path-off-switch).
+
+---
+
 ## Zones and segments
 
 - **Zones** are named rectangles text fields are placed in (`zone: <name>`). Cards override `_calculateZones(width, height)` and call `_rebuildZones(width, height)` at the top of each render, which recalculates and merges user zones (`_mergeUserZones()`). `_generateZoneTextMarkup()`, `_generateZoneDebugMarkup()` and `_injectTextFieldsToElement()` are defined on `LCARdSButton` (so the button, elbow and slider have them), not on `LCARdSCard`.
