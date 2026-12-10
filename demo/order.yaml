@@ -30,7 +30,7 @@ topics:
       - title: Docs audit fixes
         views: [d2-batch1-fixes, d2-batch4-msd-fixes, d2-batch5-core-fixes, b1-banners-red, b1-banners-blue]
       - title: Checks
-        views: [perf-regression]
+        views: [perf-regression, perf-update-path]
   - id: msd
     title: MSD
     views: [msd-basics, msd-routing, msd-routing-lab, msd-shapes, msd-leader-lines, msd-lineart]
@@ -95,6 +95,20 @@ topics:
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
 releases:
+  - version: "2026.12.3"
+    views:
+      - file: perf-update-path
+        summary: "Perf update path: cards keep their nodes across renders (morphMarkup), light colours on the card"
+        description:
+          - "Walk through after a render-path change (reports/perf-animejs5/plan.md). Add ?lcards_morph=0 to the URL to compare with the old full replacement."
+          - "1: SCENE toggles four entities at once: every button and elbow follows."
+          - "2: drag LEVEL and HUE: MATCH LIGHT and the slider follow; hover HOVER ME: it turns blue, and takes the lamp colour again when the pointer leaves."
+          - "3: tap PULSE or TEXTURE: the pulse, the texture and the glow keep running through the state change, without restarting."
+          - "4: drag VALUE: TOKEN shows the number and HIGH over 80; the select menu changes mode."
+          - "5: RED ALERT, then ALL CLEAR: INTERACTIVE and NOT INTERACTIVE recolour both ways, also after a hover."
+          - "6: the button inside the MSD shows the lamp's brightness."
+        session: "Perf and anime.js 5, 2026-12-09"
+        public: false
   - version: "2026.12.2"
     views:
       - file: spike-backgrounds
