@@ -1,0 +1,129 @@
+# anime.js 5 (2026-12-10): reports/perf-animejs5 phases 6 and 7. Whole-card loops run
+# on the browser's compositor (add ?lcards_compositor=0 to the URL to compare with the
+# anime.js path), the timed spring presets, and the seeded power fluctuation.
+title: anime.js 5
+path: anim-v5
+type: sections
+max_columns: 4
+sections:
+  # 1. Compositor: looping whole-card presets on the card's SVG root
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "1  COMPOSITOR LOOPS" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: PULSE, show: true } }
+        animations: [{ trigger: on_load, preset: pulse, loop: true }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: FADE, show: true } }
+        animations: [{ trigger: on_load, preset: fade, loop: true, alternate: true, params: { from: 1, to: 0.3 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: GLOW, show: true } }
+        animations: [{ trigger: on_load, preset: glow, loop: true }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: BLINK, show: true } }
+        animations: [{ trigger: on_load, preset: blink, loop: true }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: SCALE, show: true } }
+        animations: [{ trigger: on_load, preset: scale, loop: true, alternate: true }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: ROTATE, show: true } }
+        animations: [{ trigger: on_load, preset: rotate, loop: true, alternate: true, params: { from: -4, to: 4, duration: 1500 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: SKEW, show: true } }
+        animations: [{ trigger: on_load, preset: skew, loop: true, alternate: true, params: { skewX: 15 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text: { name: { content: "PULSE ON CHANGE", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        animations: [{ trigger: on_entity_change, preset: pulse, loop: 2 }]
+        grid_options: { columns: 8, rows: 1 }
+  # 2. Timed springs: tap each; they always finish in their duration
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "2  TIMED SPRINGS: TAP" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: SNAP, show: true } }
+        animations: [{ trigger: on_tap, preset: snap }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: OVERSHOOT, show: true } }
+        animations: [{ trigger: on_tap, preset: overshoot }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: SETTLE, show: true } }
+        animations: [{ trigger: on_tap, preset: settle }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "SETTLE DROP", show: true } }
+        animations: [{ trigger: on_tap, preset: settle, params: { property: translateY, from: -10 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "SNAP 1 S", show: true } }
+        animations: [{ trigger: on_tap, preset: snap, params: { duration: 1000, bounce: 0.5 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text: { name: { content: "OVERSHOOT ON CHANGE", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        animations: [{ trigger: on_entity_change, preset: overshoot }]
+        grid_options: { columns: 8, rows: 1 }
+  # 3. Power fluctuation: the same seed dims together, another seed on its own
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "3  POWER FLUCTUATION" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "EPS 1 (SEED 1701)", show: true } }
+        animations: [{ trigger: on_load, preset: power-fluctuation }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "EPS 2 (SEED 1701)", show: true } }
+        animations: [{ trigger: on_load, preset: power-fluctuation }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "EPS 3 (SEED 42)", show: true } }
+        animations: [{ trigger: on_load, preset: power-fluctuation, params: { seed: 42 } }]
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "EPS 4 (RANDOMNESS 3)", show: true } }
+        animations: [{ trigger: on_load, preset: power-fluctuation, params: { randomness: 3, min_opacity: 0.15 } }]
+        grid_options: { columns: 8, rows: 1 }

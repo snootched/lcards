@@ -610,6 +610,43 @@ registerAnimationPreset('flicker', (def) => {
 });
 
 /**
+ * Power fluctuation - the light dims and recovers in uneven surges
+ *
+ * Opacity between max and min on anime.js's seeded `irregular` ease: the progress
+ * stalls and surges at random, the same way on every screen for the same seed
+ * (a kiosk wall of tablets flickers together).
+ *
+ * Parameters:
+ * - max_opacity (default: 1), min_opacity (default: 0.35)
+ * - steps (default: 16) - how many uneven stretches per dim
+ * - randomness (default: 1) - 0 is an even fade, higher is more uneven
+ * - seed (default: 1701) - the pattern; the same seed gives the same flicker
+ * - duration (default: 1600), loop (default: true), alternate (default: true)
+ */
+registerAnimationPreset('power-fluctuation', (def) => {
+  const p = resolvePresetParams(def);
+  const clamp01 = (v, d) => Math.min(1, Math.max(0, Number.isFinite(Number(v)) ? Number(v) : d));
+  const maxOpacity = clamp01(p.max_opacity, 1);
+  const minOpacity = clamp01(p.min_opacity, 0.35);
+  const steps = Math.min(100, Math.max(2, Math.round(Number(p.steps) || 16)));
+  const randomness = Math.min(4, Math.max(0, Number.isFinite(Number(p.randomness)) ? Number(p.randomness) : 1));
+  const seed = Number.isFinite(Number(p.seed)) ? Number(p.seed) : 1701;
+  const irregular = window.lcards?.animejs?.irregular;
+  const ease = typeof irregular === 'function' ? irregular(steps, randomness, seed) : 'linear';
+
+  return {
+    anime: {
+      opacity: [maxOpacity, minOpacity],
+      duration: p.duration || 1600,
+      ease,
+      loop: p.loop !== undefined ? p.loop : true,
+      alternate: p.alternate !== undefined ? p.alternate : true
+    },
+    styles: {}
+  };
+});
+
+/**
  * Cascade - Staggered animation for multiple targets
  *
  * Parameters:
@@ -1851,6 +1888,60 @@ registerAnimationPreset('physics-spring', (def) => {
       transformBox: 'fill-box'
     }
   };
+});
+
+/**
+ * Timed springs - snap, overshoot, settle: spring motion that ends in a set time
+ *
+ * A spring ease (anime.js 5 `spring({ bounce })`) stretched to `duration`, so the
+ * cue keeps its bounce and still finishes on schedule (tap and state-change cues,
+ * sequences). They differ only in their defaults.
+ *
+ * Parameters:
+ * - property ('scale' | 'rotate' | 'opacity' | 'translateX' | 'translateY')
+ * - from, to - start and end value
+ * - bounce (0-0.9) - 0 glides in without overshoot, higher swings past the end more
+ * - duration - ms until it has settled
+ * - loop (default: false)
+ */
+const TIMED_SPRINGS = {
+  snap: { property: 'scale', from: 0.92, to: 1, bounce: 0.15, duration: 300 },
+  overshoot: { property: 'scale', from: 0.8, to: 1, bounce: 0.45, duration: 600 },
+  settle: { property: 'rotate', from: -4, to: 0, bounce: 0.7, duration: 1000 }
+};
+const TIMED_SPRING_PROPERTIES = new Set(['scale', 'rotate', 'opacity', 'translateX', 'translateY']);
+
+Object.entries(TIMED_SPRINGS).forEach(([name, defaults]) => {
+  registerAnimationPreset(name, (def) => {
+    const p = resolvePresetParams(def);
+    const property = TIMED_SPRING_PROPERTIES.has(p.property) ? p.property : defaults.property;
+    const from = Number.isFinite(Number(p.from)) && p.from !== null && p.from !== '' ? Number(p.from) : defaults.from;
+    const to = Number.isFinite(Number(p.to)) && p.to !== null && p.to !== '' ? Number(p.to) : defaults.to;
+    const bounce = Math.min(0.9, Math.max(0, Number.isFinite(Number(p.bounce)) ? Number(p.bounce) : defaults.bounce));
+    const duration = Number.isFinite(p.duration) && p.duration > 0 ? p.duration : defaults.duration;
+    const loop = p.loop !== undefined ? p.loop : false;
+
+    // stretch() refuses a time below the spring's minimum; it then keeps its own length
+    const springFn = window.lcards?.animejs?.spring;
+    let ease = /** @type {any} */ ('outBack');
+    if (typeof springFn === 'function') {
+      ease = springFn({ bounce });
+      if (typeof ease?.stretch === 'function') ease.stretch(duration);
+    }
+
+    return {
+      anime: {
+        [property]: [from, to],
+        duration,
+        ease,
+        loop
+      },
+      styles: {
+        transformOrigin: 'center',
+        transformBox: 'fill-box'
+      }
+    };
+  });
 });
 
 // ==============================================================================

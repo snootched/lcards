@@ -548,6 +548,60 @@ export const physicsSpringParamsSchema = {
   additionalProperties: 'warn'
 };
 
+/**
+ * snap / overshoot / settle: one builder in the presets, different defaults.
+ * @param {string} name
+ * @param {{ property: string, from: number, to: number, bounce: number, duration: number }} d
+ */
+function timedSpringParamsSchema(name, d) {
+  return {
+    type: 'object',
+    description: `Params for the "${name}" preset: a spring that settles in \`duration\` milliseconds keeping its bounce. The spring sets the easing, so \`ease\` is not used.`,
+    properties: {
+      property: {
+        type: 'string', enum: ['scale', 'rotate', 'opacity', 'translateX', 'translateY'], default: d.property,
+        description: 'What springs: scale, rotate (degrees), opacity, or translateX / translateY (pixels).'
+      },
+      from: { type: 'number', default: d.from, description: 'Start value.' },
+      to: { type: 'number', default: d.to, description: 'End value, where the spring comes to rest.' },
+      bounce: {
+        type: 'number', minimum: 0, maximum: 0.9, default: d.bounce,
+        description: '0 glides in without overshoot; higher swings past the end value more before it settles.',
+        'x-ui-hints': { selector: { number: { min: 0, max: 0.9, step: 0.05, mode: 'slider' } } }
+      },
+      duration: { ..._CANONICAL_REDECLARED.duration, default: d.duration, description: 'Milliseconds until the spring has settled.' },
+      loop: { ..._CANONICAL_REDECLARED.loop, default: false },
+      alternate: { ..._CANONICAL_REDECLARED.alternate, default: false },
+      delay: _CANONICAL_REDECLARED.delay
+    },
+    additionalProperties: 'warn'
+  };
+}
+
+export const snapParamsSchema = timedSpringParamsSchema('snap', { property: 'scale', from: 0.92, to: 1, bounce: 0.15, duration: 300 });
+export const overshootParamsSchema = timedSpringParamsSchema('overshoot', { property: 'scale', from: 0.8, to: 1, bounce: 0.45, duration: 600 });
+export const settleParamsSchema = timedSpringParamsSchema('settle', { property: 'rotate', from: -4, to: 0, bounce: 0.7, duration: 1000 });
+
+export const powerFluctuationParamsSchema = {
+  type: 'object',
+  description: 'Params for the "power-fluctuation" preset: opacity dims and recovers in uneven surges on a seeded irregular ease, the same on every screen for the same seed. Its own ease replaces `ease`.',
+  properties: {
+    ..._CANONICAL_REDECLARED,
+    duration: { ..._CANONICAL_REDECLARED.duration, default: 1600, description: 'Milliseconds for one dim (and, with alternate, one recovery).' },
+    loop: { ..._CANONICAL_REDECLARED.loop, default: true },
+    alternate: { ..._CANONICAL_REDECLARED.alternate, default: true },
+    max_opacity: { type: 'number', minimum: 0, maximum: 1, default: 1, description: 'Full power opacity.' },
+    min_opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.35, description: 'Opacity at the deepest dip.' },
+    steps: { type: 'integer', minimum: 2, maximum: 100, default: 16, description: 'How many uneven stretches make up one dim.' },
+    randomness: {
+      type: 'number', minimum: 0, maximum: 4, default: 1,
+      description: '0 is an even fade; higher makes the surges and stalls more uneven.'
+    },
+    seed: { type: 'number', default: 1701, description: 'The flicker pattern: cards and screens with the same seed fluctuate together.' }
+  },
+  additionalProperties: 'warn'
+};
+
 // ============================================================================
 // STAGGER PRESETS (mirrors src/core/packs/animations/presets/stagger-presets.js)
 // ============================================================================
@@ -938,6 +992,10 @@ export const ANIMATION_PRESET_PARAMS_SCHEMAS = {
   custom: customParamsSchema,
   chaos: chaosParamsSchema,
   'physics-spring': physicsSpringParamsSchema,
+  snap: snapParamsSchema,
+  overshoot: overshootParamsSchema,
+  settle: settleParamsSchema,
+  'power-fluctuation': powerFluctuationParamsSchema,
   'stagger-grid': staggerGridParamsSchema,
   'stagger-wave': staggerWaveParamsSchema,
   'stagger-radial': staggerRadialParamsSchema,

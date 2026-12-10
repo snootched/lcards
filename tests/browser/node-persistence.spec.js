@@ -205,6 +205,8 @@ const COMPOSITOR_CASES = {
     blink: { duration: 800 }, strobe: { duration: 800 }, glow: { duration: 800 },
     scale: { duration: 800 }, ripple: { duration: 800 }, rotate: { duration: 800 },
     skew: { skewX: 20, skewY: 5, duration: 800 },
+    // anime.js 5 presets: a spring object and the seeded irregular ease become CSS linear()
+    snap: {}, overshoot: {}, settle: {}, 'power-fluctuation': {},
 };
 for (const [preset, params] of Object.entries(COMPOSITOR_CASES)) {
     test(`compositor path: a looping ${preset} runs on the card's SVG root as a browser animation`, async ({ page }) => {
@@ -217,6 +219,13 @@ for (const [preset, params] of Object.entries(COMPOSITOR_CASES)) {
         await expectNoErrors(page);
     });
 }
+
+test('compositor path: a spring on translateY stays on anime.js', async ({ page }) => {
+    await mountCase(page, 'button-lozenge', { width: '400', height: '120' });
+    await page.evaluate((cfg) => window.__reconfigure(cfg), { ...PULSING, animations: [{ trigger: 'on_load', preset: 'settle', loop: true, params: { property: 'translateY', from: -10 } }] });
+    await expect.poll(() => paths(page), { timeout: 3000 }).toEqual(['anime:button']);
+    await expectNoErrors(page);
+});
 
 test('compositor path: a preset off the list stays on anime.js', async ({ page }) => {
     await mountCase(page, 'button-lozenge', { width: '400', height: '120' });

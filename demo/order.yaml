@@ -90,7 +90,7 @@ topics:
       - title: Alerts
         views: [alert-modes, alert-band, borg, alert-recolour, alert-overlay-edit]
       - title: Animation
-        views: [anim-classic, anim-triggers, anim-presets]
+        views: [anim-classic, anim-triggers, anim-presets, anim-v5]
   - id: benchmarks
     title: Benchmarks
     views: [bench-12, bench-20, bench-stars-500-instances, bench-stars-500-shader, bench-stars-2000-instances, bench-stars-2000-shader, bench-stars-5000-instances, bench-stars-5000-shader]
@@ -109,6 +109,15 @@ releases:
           - "6: the button inside the MSD shows the lamp's brightness."
           - "7: drag VALUE: the left chart draws each point at once, the right one (value_tween) glides it."
         session: "Perf and anime.js 5, 2026-12-09"
+        public: false
+      - file: anim-v5
+        summary: "anime.js 5: whole-card loops on the compositor, the timed spring presets and the seeded power fluctuation"
+        description:
+          - "Add ?lcards_compositor=0 to the URL to compare with the anime.js path: the loops should look the same."
+          - "1: every loop keeps running smoothly; tap PULSE ON CHANGE: it pulses twice after the state flips."
+          - "2: tap each spring: SNAP dips and springs back, OVERSHOOT pops past full size, SETTLE wobbles level, SETTLE DROP falls into place, SNAP 1 S takes a second; OVERSHOOT ON CHANGE pops when tapped."
+          - "3: EPS 1 and EPS 2 dim exactly together (same seed), EPS 3 on its own, EPS 4 more unevenly."
+        session: "Perf and anime.js 5, 2026-12-10"
         public: false
   - version: "2026.12.2"
     views:

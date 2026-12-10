@@ -73,6 +73,8 @@ import { getAttributeOptions } from '../../utils/attribute-options.js';
 const SCHEMA_DRIVEN_PRESETS = new Set([
   // Original 6 (previously had no dedicated UI at all)
   'glitch', 'motionpath', 'sequence', 'chaos', 'physics-spring',
+  // Timed springs and seeded static (anime.js 5)
+  'snap', 'overshoot', 'settle', 'power-fluctuation',
   // Core motion/visual presets
   'pulse', 'fade', 'glow', 'draw', 'march', 'blink', 'shimmer', 'strobe',
   'flicker', 'cascade', 'cascade-color', 'ripple', 'scale', 'scale-reset',
@@ -129,6 +131,10 @@ const PRESET_HIDDEN_CANONICAL_FIELDS = {
   'text-decode': { hideEasing: true, hideAlternate: true },
   'text-glitch': { hideEasing: true },
   'physics-spring': { hideDuration: true, hideEasing: true, hideAlternate: true },
+  'snap': { hideEasing: true },
+  'overshoot': { hideEasing: true },
+  'settle': { hideEasing: true },
+  'power-fluctuation': { hideEasing: true },
   'march': { hideEasing: true, hideAlternate: true, hideStartDelay: true },
   'stagger-flash': { hideDuration: true, hideEasing: true, hideLoop: true, hideAlternate: true, hideStartDelay: true },
   'sequence': { hideDuration: true, hideEasing: true },
@@ -191,6 +197,9 @@ const ANIMEJS_REFERENCE_URLS = {
   draw: `${ANIMEJS_DOCS_BASE}/svg/createdrawable`,
   motionpath: `${ANIMEJS_DOCS_BASE}/svg/createmotionpath`,
   'physics-spring': `${ANIMEJS_DOCS_BASE}/easings/spring`,
+  snap: `${ANIMEJS_DOCS_BASE}/easings/spring`,
+  overshoot: `${ANIMEJS_DOCS_BASE}/easings/spring`,
+  settle: `${ANIMEJS_DOCS_BASE}/easings/spring`,
   cascade: `${ANIMEJS_DOCS_BASE}/utilities/stagger`,
   'stagger-grid': `${ANIMEJS_DOCS_BASE}/utilities/stagger`,
   'stagger-wave': `${ANIMEJS_DOCS_BASE}/utilities/stagger`,
@@ -1969,6 +1978,10 @@ export class LCARdSAnimationEditor extends LitElement {
       'shimmer': 'Shimmer',
       'strobe': 'Strobe',
       'flicker': 'Flicker',
+      'power-fluctuation': 'Power Fluctuation',
+      'snap': 'Snap',
+      'overshoot': 'Overshoot',
+      'settle': 'Settle',
       'cascade': 'Cascade',
       'cascade-color': 'Cascade Colour',
       'ripple': 'Ripple',
@@ -2046,6 +2059,7 @@ export class LCARdSAnimationEditor extends LitElement {
       { value: 'shimmer', label: 'Shimmer - Colour + opacity shimmer' },
       { value: 'strobe', label: 'Strobe - Fast flashing' },
       { value: 'flicker', label: 'Flicker - Random flickering' },
+      { value: 'power-fluctuation', label: 'Power Fluctuation - Uneven dimming, the same on every screen' },
       { value: 'cascade', label: 'Cascade - Staggered animation' },
       { value: 'cascade-color', label: 'Cascade Colour - Row-by-row colour cycling' },
       { value: 'ripple', label: 'Ripple - Expanding wave effect' },
@@ -2065,6 +2079,9 @@ export class LCARdSAnimationEditor extends LitElement {
       { value: 'chaos', label: 'Chaos - Randomized multi-property glitch motion' },
       { value: 'glitch', label: 'Glitch - Digital distortion' },
       { value: 'physics-spring', label: 'Physics Spring - Spring physics simulation' },
+      { value: 'snap', label: 'Snap - Quick spring into place' },
+      { value: 'overshoot', label: 'Overshoot - Springs past the end, then settles' },
+      { value: 'settle', label: 'Settle - Wobbles to rest' },
 
       // Text Animations (NEW - PR#234)
       { value: 'text-reveal', label: 'Text Reveal - Character-by-character reveal' },

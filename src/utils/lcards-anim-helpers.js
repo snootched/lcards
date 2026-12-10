@@ -1336,7 +1336,7 @@ export async function animateElement(scope, options, hass = null, onInstanceCrea
 // filter (pulse's brightness, glow's drop-shadow) still costs the GPU every frame.
 
 /** Presets that may run on the compositor. */
-export const COMPOSITOR_PRESETS = new Set(['pulse', 'fade', 'blink', 'strobe', 'glow', 'scale', 'ripple', 'rotate', 'skew']);
+export const COMPOSITOR_PRESETS = new Set(['pulse', 'fade', 'blink', 'strobe', 'glow', 'scale', 'ripple', 'rotate', 'skew', 'snap', 'overshoot', 'settle', 'power-fluctuation']);
 /** anime.js parameters the compositor path carries over; anything else keeps the anime.js path. */
 const COMPOSITOR_KEYS = new Set(['scale', 'rotate', 'skewX', 'skewY', 'opacity', 'filter', 'duration', 'ease', 'loop', 'alternate', 'delay', 'loopDelay', 'onComplete', 'onBegin', 'autoplay']);
 /** Transform shorthands in anime.js's order (rotate, scale, skew), with their identity and unit. */
