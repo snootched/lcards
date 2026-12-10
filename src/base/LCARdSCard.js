@@ -228,6 +228,14 @@ export class LCARdSCard extends LCARdSNativeCard {
         // its pass asks for a render itself (_templateRenderRequests)
         this._templatePassId = 0;
         this._templateRenderRequests = 0;
+        /** @type {boolean} a hass render waits for the scheduled template pass (scheduleUpdate()) */
+        this._renderWaitsForTemplatePass = false;
+        /** @type {Promise<void>|null} settles when the scheduled template pass has run */
+        this._templatePassDone = null;
+        /** @type {object|null} the config _jinja2InConfig was worked out for */
+        this._jinja2ConfigRef = null;
+        /** @type {boolean} */
+        this._jinja2InConfig = false;
         /** @type {{[key: string]: any} | null} */
         this._processedIcon = null; // Processed icon configuration
 
@@ -888,6 +896,13 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // Re-process templates when tracked entities change (the first hass has
                 // no rendered state to build on: a full pass, as for any other reason)
                 this._scheduleTemplateUpdate(oldHass ? 'hass' : undefined);
+                // Token and JavaScript templates evaluate without a round trip: the
+                // render this change asks for waits for the pass (scheduleUpdate()), so
+                // the card renders once, with the new state and its new text together.
+                // Jinja2 can wait on Home Assistant, so those cards render the state now.
+                if (oldHass && this.hasUpdated && !this._configHasJinja2()) {
+                    this._renderWaitsForTemplatePass = true;
+                }
             }
         }
 
@@ -2391,15 +2406,31 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         this._templateUpdateScheduled = true;
         this._templateUpdateHassOnly = reason === 'hass';
+        /** @type {(() => void)|null} */
+        let passDone = null;
+        this._templatePassDone = new Promise((resolve) => { passDone = resolve; });
         requestAnimationFrame(async () => {
             this._templateUpdateScheduled = false;
             const hassOnly = this._templateUpdateHassOnly;
             this._templateUpdateHassOnly = false;
             const passId = ++this._templatePassId;
             const requestsBefore = this._templateRenderRequests;
+            // A render waiting for this pass (scheduleUpdate()) renders its results
+            const renderWaits = this._renderWaitsForTemplatePass;
+            this._renderWaitsForTemplatePass = false;
 
             // Process templates (async for Jinja2 support)
-            const changed = await this._processTemplates();
+            let changed;
+            try {
+                changed = await this._processTemplates();
+            } finally {
+                passDone?.();
+            }
+            // Still waiting (not timed out): that render picks the results up
+            if (renderWaits && this.isUpdatePending) {
+                lcardsLog.trace(`[LCARdSCard] Template pass results go into the waiting render for ${this._cardGuid}`, { changed });
+                return;
+            }
 
             if (hassOnly && passId === this._templatePassId &&
                 (changed === false || (changed === true && this._templateRenderRequests > requestsBefore))) {
@@ -2420,6 +2451,39 @@ export class LCARdSCard extends LCARdSNativeCard {
                 });
             }
         });
+    }
+
+    /**
+     * Lit hook: when a hass change scheduled a template pass this render can wait
+     * for (token and JavaScript templates only, see _onHassChanged()), render after
+     * it, once. Every requestUpdate() in between (the hass setter, the style
+     * resolve, the light hook) joins this one update. The pass runs in the next
+     * animation frame, before that frame paints, so nothing shows later than with
+     * the extra render; a pass that has not finished after 250 ms is not waited for.
+     * @returns {void|Promise<unknown>}
+     * @protected
+     * @override
+     */
+    scheduleUpdate() {
+        if (!this._renderWaitsForTemplatePass || !this._templatePassDone) return super.scheduleUpdate();
+        const done = this._templatePassDone;
+        return Promise.race([done, new Promise((resolve) => setTimeout(resolve, 250))])
+            .then(() => super.scheduleUpdate());
+    }
+
+    /**
+     * Whether the config holds Jinja2 templates ({{ }} or {% %}), per config object.
+     * @returns {boolean}
+     * @protected
+     */
+    _configHasJinja2() {
+        if (this._jinja2ConfigRef !== this.config) {
+            this._jinja2ConfigRef = this.config;
+            let text = '';
+            try { text = JSON.stringify(this.config) ?? ''; } catch { /* cyclic: treat as Jinja2 */ text = '{{'; }
+            this._jinja2InConfig = text.includes('{{') || text.includes('{%');
+        }
+        return !!this._jinja2InConfig;
     }
 
     /**

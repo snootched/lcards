@@ -57,8 +57,10 @@ for (const theme of ['LCARS Picard [LCARdS Red Accent]', 'LCARS Default']) {
             await card.screenshot({ path: info.outputPath(`${preset}-on.png`) });
 
             await page.evaluate(() => window.__setState('input_boolean.demo_toggle', 'off'));
-            await expect.poll(() => paints(card)).toContain(dark);
-            expect(await paints(card)).not.toContain(accent);
+            // the off colours together: a card renders a state change once, in the next
+            // animation frame (toggle-tab's background is dark in both states, so the
+            // dark colour alone shows before the render)
+            await expect.poll(async () => { const p = await paints(card); return p.includes(dark) && !p.includes(accent); }).toBe(true);
             await card.screenshot({ path: info.outputPath(`${preset}-off.png`) });
             await expectNoErrors(page);
         });
