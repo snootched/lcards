@@ -1044,8 +1044,8 @@ export class AnimationManager extends BaseService {
     try {
       // Query for the actual DOM element
       // For simple cards, the element is the card itself
-      const cardElement = document.querySelector(`[data-card-id="${overlayId}"]`) ||
-                          document.querySelector(`lcards-${overlayMetadata.type}[data-card-id="${overlayId.replace(/^lcards-/, '')}"]`);
+      const cardElement = document.querySelector(`[data-card-id="${CSS.escape(overlayId)}"]`) ||
+                          document.querySelector(`lcards-${overlayMetadata.type}[data-card-id="${CSS.escape(overlayId.replace(/^lcards-/, ''))}"]`);
 
       if (!cardElement) {
         lcardsLog.warn(`[AnimationManager] Cannot create ad-hoc scope - element not found for overlay: ${overlayId}`);

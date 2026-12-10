@@ -1936,7 +1936,7 @@ export class LCARdSMSDCard extends LCARdSCard {
                     z-index: 0;
                     pointer-events: auto;
                 ">
-                    ${svgContent ? unsafeHTML(svgContent) : html`
+                    ${svgContent ? unsafeHTML(/* trusted-markup: base SVG from AssetManager, sanitized when registered */ svgContent) : html`
                         <div class="lcards-msd-loading">Loading SVG...</div>
                     `}
                 </div>
@@ -2032,6 +2032,7 @@ export class LCARdSMSDCard extends LCARdSCard {
     _wrapSvgContentForRender(svgContent, viewBox) {
         try {
             const tempDiv = document.createElement('div');
+            // trusted-markup: base SVG from AssetManager, sanitized when registered (detached element)
             tempDiv.innerHTML = svgContent;
             const svgEl = tempDiv.querySelector('svg');
 
@@ -2146,7 +2147,7 @@ export class LCARdSMSDCard extends LCARdSCard {
             if (!patch.style) continue;
 
             // Find overlay element in DOM
-            const overlayEl = mountEl.querySelector(`#${overlayId}`);
+            const overlayEl = mountEl.querySelector(`#${CSS.escape(overlayId)}`);
             if (!overlayEl) {
                 lcardsLog.debug(`[LCARdSMSDCard] Overlay element not found: ${overlayId}`);
                 allFound = false;

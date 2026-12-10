@@ -3746,7 +3746,7 @@ export class LCARdSButton extends LCARdSCard {
 
             return html`
                 <div class="button-container" style="${containerStyle}" data-render-time="${timestamp}">
-                    ${morphMarkup(svgMarkup, this._morphOptions)}
+                    ${morphMarkup(/* trusted-markup: generated button SVG; text escaped, user SVG through sanitizeSvg() */ svgMarkup, this._morphOptions)}
                 </div>
             `;
 

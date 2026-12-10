@@ -31,6 +31,7 @@ export function findSvgAnchors(svgContent) {
 
   const container = document.createElement('div');
   container.style.cssText = 'position:absolute; left:-99999px; top:-99999px; width:0; height:0; overflow:hidden;';
+  // trusted-markup: base SVG from AssetManager, sanitized when registered
   container.innerHTML = svgContent;
   const svgRoot = container.querySelector('svg');
   if (!svgRoot) return anchors;

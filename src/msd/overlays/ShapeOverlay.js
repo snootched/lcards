@@ -26,6 +26,7 @@ import { OverlayBase } from './OverlayBase.js';
 import { OverlayUtils } from '../renderer/OverlayUtils.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { resolveColor } from '../../core/themes/resolve-color.js';
+import { escapeXmlAttribute } from '../../utils/lcards-svg-helpers.js';
 
 const VALID_KINDS = ['polyline', 'rect', 'circle'];
 
@@ -113,8 +114,8 @@ export class ShapeOverlay extends OverlayBase {
         geometry.markup
       ].filter(Boolean);
 
-      const markup = `<g id="${overlay.id}"
-                data-overlay-id="${overlay.id}"
+      const markup = `<g id="${escapeXmlAttribute(overlay.id)}"
+                data-overlay-id="${escapeXmlAttribute(overlay.id)}"
                   data-overlay-type="shape"
                   data-shape-kind="${kind}"
                   data-animation-ready="${!!animationAttributes.hasAnimations}">
@@ -287,7 +288,7 @@ export class ShapeOverlay extends OverlayBase {
 
     const rect = `<rect
       class="shape-path"
-      data-shape-id="${overlay.id}"
+      data-shape-id="${escapeXmlAttribute(overlay.id)}"
       x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}"
       ${attrs}
       data-animatable="${animationAttributes.animatable}"
@@ -334,7 +335,7 @@ export class ShapeOverlay extends OverlayBase {
 
     const ellipse = `<ellipse
       class="shape-path"
-      data-shape-id="${overlay.id}"
+      data-shape-id="${escapeXmlAttribute(overlay.id)}"
       cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"
       ${attrs}
       data-animatable="${animationAttributes.animatable}"
@@ -641,7 +642,7 @@ export class ShapeOverlay extends OverlayBase {
 
     const visiblePath = `<path
       class="shape-path"
-      data-shape-id="${overlayId}"
+      data-shape-id="${escapeXmlAttribute(overlayId)}"
       d="${pathD}"
       stroke="${stroke}"
       stroke-width="${shapeStyle.width}"

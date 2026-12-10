@@ -4247,6 +4247,7 @@ export class LCARdSSlider extends LCARdSButton {
         // Inject track content
         const trackZoneElement = shellElement.querySelector('#track-zone');
         if (trackZoneElement && trackContent) {
+            // trusted-markup: generated track markup, written on a detached document
             trackZoneElement.innerHTML = trackContent;
         }
 
@@ -4256,6 +4257,7 @@ export class LCARdSSlider extends LCARdSButton {
         if (effectiveMode === 'gauge' && trackZoneElement && trackZone) {
             const markerSvg = this._generateGaugeMarkers(trackZone, orientation);
             if (markerSvg) {
+                // trusted-markup: generated marker markup, written on a detached document
                 trackZoneElement.innerHTML += markerSvg;
             }
         }
@@ -4285,6 +4287,7 @@ export class LCARdSSlider extends LCARdSButton {
                     shellElement.querySelector(fallbackId);
 
                 if (targetElement) {
+                    // trusted-markup: generated progress markup, written on a detached document
                     targetElement.innerHTML = progressBarContent;
                 }
             }
@@ -4301,6 +4304,7 @@ export class LCARdSSlider extends LCARdSButton {
         if ((effectiveMode === 'gauge' || ownRangeColumn) && rangeZone) {
             const rangeZoneEl = shellElement.querySelector('#range-zone');
             if (rangeZoneEl) {
+                // trusted-markup: generated gauge band markup, written on a detached document
                 rangeZoneEl.innerHTML = this._generateGaugeBandRanges(rangeZone.width, rangeZone.height, ownRangeColumn);
             }
         }
@@ -4372,7 +4376,7 @@ export class LCARdSSlider extends LCARdSButton {
             const hitLeft = Math.max(0, Math.min(cardWidth - hitWidth, controlZone.x - (hitWidth - controlZone.width) / 2));
             return html`
                 <div class="slider-container" style="${containerStyle}">
-                    ${unsafeHTML(finalSvg)}
+                    ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
                     ${!this._controlConfig.locked ? html`
                         <div
                             class="slider-input-overlay vertical-slider-overlay"
@@ -4409,7 +4413,7 @@ export class LCARdSSlider extends LCARdSButton {
 
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(finalSvg)}
+                ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
                 ${!this._controlConfig.locked ? html`
                     <input
                         type="range"
@@ -5052,7 +5056,7 @@ export class LCARdSSlider extends LCARdSButton {
         const label = this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider';
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(finalSvg)}
+                ${unsafeHTML(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg)}
                 ${!locked && ring ? html`
                     <div
                         class="ring-overlay ${this._sliderStyle?.ring?.focus_ring === true ? 'show-focus' : ''}"

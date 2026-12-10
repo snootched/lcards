@@ -1,4 +1,5 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { escapeXmlAttribute } from '../../utils/lcards-svg-helpers.js';
 
 // Module-scoped text measurement state (private implementation detail)
 let _textMeasureCanvas = null;
@@ -1016,7 +1017,7 @@ export class RendererUtils {
         `<stop offset="${stop.offset}" stop-color="${stop.color}"/>`
       ).join('');
 
-      return `<radialGradient id="${id}" cx="${gradient.cx}" cy="${gradient.cy}" r="${gradient.r}">
+      return `<radialGradient id="${escapeXmlAttribute(id)}" cx="${gradient.cx}" cy="${gradient.cy}" r="${gradient.r}">
                 ${stops}
               </radialGradient>`;
     } else {
@@ -1026,7 +1027,7 @@ export class RendererUtils {
         `<stop offset="${stop.offset}" stop-color="${stop.color}"/>`
       ).join('');
 
-      return `<linearGradient id="${id}" ${coords}>
+      return `<linearGradient id="${escapeXmlAttribute(id)}" ${coords}>
                 ${stops}
               </linearGradient>`;
     }
@@ -1105,7 +1106,7 @@ export class RendererUtils {
                                   fill="${color}" opacity="${opacity}"/>`;
     }
 
-    return `<pattern id="${id}" x="0" y="0" width="${size}" height="${size}"
+    return `<pattern id="${escapeXmlAttribute(id)}" x="0" y="0" width="${size}" height="${size}"
                      patternUnits="userSpaceOnUse">
               ${patternContent}
             </pattern>`;
@@ -1191,7 +1192,7 @@ export class RendererUtils {
         markerContent = `<circle cx="${size/2}" cy="${size/2}" r="${size/4}" fill="${color}"/>`;
     }
 
-    return `<marker id="${id}"
+    return `<marker id="${escapeXmlAttribute(id)}"
                     viewBox="${viewBox}"
                     refX="${refX}" refY="${refY}"
                     markerWidth="${size}" markerHeight="${size}"

@@ -808,6 +808,7 @@ export class LCARdSLayoutView extends LitElement {
                 placeholder.className = 'card-add-placeholder';
                 placeholder.style.gridArea = name;
                 placeholder.title = `Add card to "${name}"`;
+                // trusted-markup: static placeholder markup
                 placeholder.innerHTML = `<ha-icon icon="mdi:plus"></ha-icon><span>Add card</span>`;
                 placeholder.addEventListener('click', (e) => {
                     e.stopPropagation();

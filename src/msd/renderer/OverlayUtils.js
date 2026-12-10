@@ -1,4 +1,5 @@
 import { RendererUtils } from './RendererUtils.js';
+import { escapeXmlAttribute } from '../../utils/lcards-svg-helpers.js';
 
 /**
  * Implicit z-index defaults by overlay type, applied when an overlay has no
@@ -142,7 +143,7 @@ export class OverlayUtils {
    */
   static buildSvgAttributes(overlayId, overlayType, additionalAttrs = {}) {
     const attrs = [
-      `data-overlay-id="${overlayId}"`,
+      `data-overlay-id="${escapeXmlAttribute(overlayId)}"`,
       `data-overlay-type="${overlayType}"`
     ];
 

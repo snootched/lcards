@@ -631,7 +631,7 @@ export class MsdControlsRenderer {
     // CRITICAL FIX: Get SVG container first, then search for existing foreignObject within it
     const svgContainer = this.getSvgControlsContainer();
     if (svgContainer) {
-      const existingForeignObject = svgContainer.querySelector(`foreignObject[id="${overlay.id}"]`);
+      const existingForeignObject = svgContainer.querySelector(`foreignObject[id="${CSS.escape(overlay.id)}"]`);
       if (existingForeignObject) {
         lcardsLog.debug('[MsdControlsRenderer] Removing existing foreignObject for', overlay.id);
         try {
@@ -1604,7 +1604,7 @@ export class MsdControlsRenderer {
       try {
         // Remove foreignObject wrapper from SVG
         const foreignObject = element.closest('foreignObject') ||
-                             document.querySelector(`#msd-control-foreign-${id}`);
+                             document.querySelector(`#${CSS.escape(`msd-control-foreign-${id}`)}`);
         if (foreignObject && foreignObject.remove) {
           foreignObject._msdScaleObserver?.disconnect();
           foreignObject.remove();

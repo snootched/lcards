@@ -211,6 +211,7 @@ class MorphMarkupDirective extends Directive {
         if (text === this._markup && this._tree) return noChange;
 
         const template = document.createElement('template');
+        // trusted-markup: the caller's generated string (same contract as unsafeHTML(), see morphMarkup())
         template.innerHTML = text;
         const next = template.content;
 
@@ -275,10 +276,13 @@ const morphDirective = directive(MorphMarkupDirective);
  * Render generated markup, keeping the nodes of the previous render where the
  * string's structure is the same (see the module comment).
  *
- * @param {string} markup - The generated SVG/HTML string (trusted, as for unsafeHTML())
+ * @param {string} markup - The generated SVG/HTML string. Same contract as unsafeHTML(): markup
+ *   LCARdS generated, with user text escaped and user SVG through sanitizeSvg(); never a raw
+ *   config or entity string
  * @param {MorphOptions|null} [options]
  * @returns {unknown} A Lit directive result for a child expression
  */
 export function morphMarkup(markup, options = null) {
+    // trusted-markup: the caller's generated string (the contract above)
     return MORPH_ENABLED ? morphDirective(markup, options) : unsafeHTML(markup);
 }
