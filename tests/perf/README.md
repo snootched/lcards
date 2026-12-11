@@ -60,7 +60,8 @@ dashboard's `perf` view; the longest long task and frame gap per round go to
 `tmp/tablet-lab/burst.jsonl`). `--only home` measures a typical dashboard instead: it opens
 the gallery's Bridge dashboard from the demo board (`npm run demo:push` first) and plays a
 scripted minute of household activity (readings, a light, a scene, a dimmer drag); opening
-the view and the minute are recorded separately in `tmp/tablet-lab/home.jsonl`, with the
+the view (cards created), the minute, and coming back to it from another view of the same
+dashboard (cards connected again) are recorded separately in `tmp/tablet-lab/home.jsonl`, with the
 card count (drop a session whose count is 0: the view had not rendered yet). The dev Home Assistant serves whatever is in
 `custom_components/lcards/`: copy a release build there for "before", then `npm run build`,
 and clear Kiosk Satellite's web cache after each swap. `--ks-host <ip>` reaches another tablet

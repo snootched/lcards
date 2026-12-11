@@ -128,11 +128,14 @@ const BURST_RECORDER = `(() => {
  * buttons, a chart, a data grid, elbows, a select menu and sliders), opened from the
  * lab view, then a scripted minute of household activity: a reading changes every 2 s,
  * a light toggles, a five-entity scene, a dimmer dragged in 10 steps, a door, the scene
- * back. The page records long tasks and frame gaps in two windows: opening the view
- * (8 s) and the minute. The mode select is left alone (the dev Home Assistant turns
+ * back. The page records long tasks and frame gaps in three windows: opening the view
+ * (8 s, the cards are created), the minute, and coming back to it from another view
+ * of the same dashboard (6 s, the cards are connected again). The mode select is left alone (the dev Home Assistant turns
  * `beta` into yellow alert).
  */
 const HOME_PATH = '/lcards-demo-public/dashboard-bridge';
+/** Another view of the same dashboard, for the tab switch back to Bridge. */
+const HOME_OTHER_VIEW = '/lcards-demo-public/index';
 const HOME_READINGS = ['temperature', 'humidity', 'power', 'shields', 'value'].map((n) => `input_number.lcards_test_${n}`);
 const HOME_BOOLEANS = ['lights', 'doors', 'toggle'].map((b) => `input_boolean.lcards_test_${b}`);
 /** Page side: the LCARdS cards on the page, through shadow roots. */
@@ -240,11 +243,19 @@ export const SCENARIOS = [
                 if (wait > 0) await ctx.sleep(wait);
             }
             await ctx.host.eval('window.__lcHome.stop()');
+            // The everyday tab switch: Home Assistant keeps a view's cards while the
+            // dashboard stays the same and connects them again on the way back.
+            await ctx.navigate(HOME_OTHER_VIEW);
+            await ctx.sleep(4000);
+            await ctx.host.eval("window.__lcHome.start('back')");
+            await ctx.navigate(HOME_PATH);
+            await ctx.sleep(6000);
+            await ctx.host.eval('window.__lcHome.stop()');
             ctx.mark('wake');
             const windows = parseEval(await ctx.host.eval('JSON.stringify(window.__lcHome.windows)'));
             const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
             const round = (w) => Object.fromEntries(Object.entries(w ?? {}).map(([k, v]) => [k, Math.round(v)]));
-            const summary = { host: ctx.host.name, lcards: version, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute) };
+            const summary = { host: ctx.host.name, lcards: version, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute), back: round(windows?.back) };
             ctx.log('  home', JSON.stringify(summary));
             const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
             mkdirSync(dir, { recursive: true });
