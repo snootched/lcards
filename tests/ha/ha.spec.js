@@ -2005,3 +2005,47 @@ test('UIX theme styles: LCARdS leaf cards opt out, other cards keep them (in an 
     expect(css.uix_own.outline).toBe('rgb(1, 2, 3)');
     expect(errors).toEqual([]);
 });
+
+test('a tab switch between views with different themes: each view\'s cards keep their own theme colours', async ({ page }) => {
+    // Home Assistant puts a view's theme on the container its views share, a moment
+    // after the view's cards are connected again. A card connected again drew with the
+    // previous view's theme (found in a screen recording, 2026-12-11): the index view
+    // turned orange after a visit to a TNG-themed view.
+    const errors = await openDashboard(page, 'cards');
+    const fillOf = (id) => page.evaluate((id) => {
+        /** @type {any} */ let found = null;
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'lcards-button' && el.config?.id === id && el.offsetParent !== null) found = el; if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+        const bg = found?.shadowRoot?.querySelector('.button-bg');
+        return bg ? getComputedStyle(bg).fill : null;
+    }, id);
+    const go = (path) => page.evaluate((p) => { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, `/${TEST_DASHBOARD}/${path}`);
+
+    await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2000);
+    const plainFirst = await fillOf('theme_colour_button');
+
+    await go('themed-alert');
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    const themedAfterSwitch = await fillOf('themed_view_button');
+    // the themed view's own colour, not the one the cards view uses
+    expect(themedAfterSwitch).not.toBe(plainFirst);
+
+    await go('cards');
+    await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('theme_colour_button')).toBe(plainFirst);
+
+    await go('themed-alert');
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('themed_view_button')).toBe(themedAfterSwitch);
+
+    // and a fresh load of the themed view shows the same colour as after the switch
+    await page.goto(`/${TEST_DASHBOARD}/themed-alert`);
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 20_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('themed_view_button')).toBe(themedAfterSwitch);
+    expect(errors).toEqual([]);
+});

@@ -5,6 +5,18 @@ views:
   - title: Cards
     path: cards
     cards:
+      # No entity, an action: its fill is a concrete colour taken from the theme when it
+      # renders (the demo index's buttons). The theme test reads it after tab switches.
+      - type: custom:lcards-button
+        id: theme_colour_button
+        preset: lozenge
+        text:
+          label:
+            content: THEME COLOUR
+            show: true
+        tap_action:
+          action: navigate
+          navigation_path: /lcards-test/cards
       - type: custom:lcards-button
         id: test_toggle_button
         entity: input_boolean.lcards_test_toggle

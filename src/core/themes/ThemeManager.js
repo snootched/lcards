@@ -24,6 +24,24 @@ import { loadAlertTransformsFromHelpers } from './alertModeTransform.js';
 import { STORAGE_KEY_THEME_OVERRIDES } from '../services/ScopedSettingsConstants.js';
 
 /**
+ * The first element with this tag name below `root`, through open shadow roots.
+ * @param {Document|ShadowRoot|Element} root
+ * @param {string} localName
+ * @returns {HTMLElement|null}
+ */
+function findInShadowTrees(root, localName) {
+  const direct = root.querySelector(localName);
+  if (direct) return /** @type {HTMLElement} */ (direct);
+  for (const el of root.querySelectorAll('*')) {
+    if (el.shadowRoot) {
+      const found = findInShadowTrees(el.shadowRoot, localName);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
  * ThemeManager - Central theme system coordinator
  *
  * Manages theme loading, activation, and provides unified access to component defaults.
@@ -642,10 +660,59 @@ export class ThemeManager extends BaseService {
       if (!first) this._scheduleAlertScopeRefresh();
     }
     if (!this._locationListener && typeof window !== 'undefined') {
-      this._locationListener = () => this._scheduleAlertScopeRefresh();
+      this._locationListener = () => {
+        this._scheduleAlertScopeRefresh();
+        this._watchViewTheme();
+      };
       window.addEventListener('location-changed', this._locationListener);
       window.addEventListener('popstate', this._locationListener);
+      this._watchViewTheme();
     }
+  }
+
+  /**
+   * Watch the element Home Assistant puts a view's theme on.
+   *
+   * A dashboard's views share one `hui-view-container`; Home Assistant writes the
+   * view's theme variables on it (or clears them) when the view changes, a moment
+   * AFTER the view's cards are connected again. Cards draw concrete colours (SVG
+   * attributes, canvases, charts) from the variables in effect when they render, so a
+   * card connected again on a tab switch drew with the previous view's theme and
+   * nothing told it the theme had changed since. (Until 2026-12 the cards happened
+   * to render several more times after connecting, which hid this.)
+   *
+   * When the container's theme changes, `lcards:theme-scope-changed` names it and
+   * the cards inside repaint (LCARdSCard._subscribeThemeChanges()).
+   * @private
+   */
+  _watchViewTheme() {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (this._viewThemeHost?.isConnected) return;
+    const host = findInShadowTrees(document, 'hui-view-container');
+    if (!host) {
+      // The dashboard panel loads after the first hass: look again shortly, a few times
+      this._viewThemeTries = (this._viewThemeTries ?? 0) + 1;
+      if (this._viewThemeTries <= 5) {
+        clearTimeout(this._viewThemeRetry);
+        this._viewThemeRetry = setTimeout(() => this._watchViewTheme(), 1000);
+      }
+      return;
+    }
+    this._viewThemeTries = 0;
+    this._viewThemeObserver?.disconnect();
+    this._viewThemeHost = host;
+    const keyOf = () => String(/** @type {any} */ (host).__themes?.cacheKey ?? '');
+    let key = keyOf();
+    this._viewThemeObserver = new MutationObserver(() => {
+      // Home Assistant writes the variables one by one: one callback for all of them
+      const now = keyOf();
+      if (now === key) return;
+      key = now;
+      this.resolver?.clearCache?.();
+      lcardsLog.debug(`[ThemeManager] The view's theme changed (${now || 'none'}): its cards repaint`);
+      window.dispatchEvent(new CustomEvent('lcards:theme-scope-changed', { detail: { scopes: [host] } }));
+    });
+    this._viewThemeObserver.observe(host, { attributes: true, attributeFilter: ['style'] });
   }
 
   /**

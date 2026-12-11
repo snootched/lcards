@@ -1119,6 +1119,18 @@ export class LCARdSCard extends LCARdSNativeCard {
             };
             window.addEventListener('lcards:theme-overrides-changed', this._themeOverridesChangedHandler);
         }
+        if (!this._themeScopeChangedHandler) {
+            // Home Assistant changed the theme of a scope this card sits in (the view's
+            // theme lands after the view's cards are connected again on a tab switch:
+            // ThemeManager._watchViewTheme()). The variables under the card changed,
+            // as for an alert mode: repaint what was drawn from them.
+            this._themeScopeChangedHandler = (/** @type {Event} */ event) => {
+                const scopes = /** @type {CustomEvent} */ (event)?.detail?.scopes;
+                if (Array.isArray(scopes) && !this._isInsideAny(scopes)) return;
+                this._onAlertModeChanged(window.lcards?.core?.themeManager?.getAlertMode?.() ?? 'green_alert');
+            };
+            window.addEventListener('lcards:theme-scope-changed', this._themeScopeChangedHandler);
+        }
         const themeManager = window.lcards?.core?.themeManager;
         if (!this._alertModeSubscription && themeManager?.subscribeToAlertMode) {
             this._alertModeSubscription = themeManager.subscribeToAlertMode((mode) => this._onAlertModeChanged(mode));
@@ -4318,6 +4330,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (this._themeOverridesChangedHandler) {
             window.removeEventListener('lcards:theme-overrides-changed', this._themeOverridesChangedHandler);
             this._themeOverridesChangedHandler = null;
+        }
+        if (this._themeScopeChangedHandler) {
+            window.removeEventListener('lcards:theme-scope-changed', this._themeScopeChangedHandler);
+            this._themeScopeChangedHandler = null;
         }
         this._alertModeSubscription?.();
         this._alertModeSubscription = null;
