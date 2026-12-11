@@ -44,6 +44,8 @@ const COUNT = () => {
 
 const browser = await launchChromium();
 const ctx = await newHAContext(browser, token, { width: 1920, height: 1080 });
+// LC_NO_UIX=1: block the UIX plugin's files, to see opening without it (it is not part of LCARdS)
+if (process.env.LC_NO_UIX) await ctx.route(/\/uix\//, (r) => r.abort());
 const page = await ctx.newPage();
 await page.goto(`${HA_URL}/${dashboard}/index`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.lcards?.core?.themeManager, null, { timeout: 60000 });
@@ -110,7 +112,7 @@ const ms = (us) => (us / 1000 / RUNS).toFixed(1).padStart(8);
 const pct = (us) => (100 * us / sampled).toFixed(1).padStart(5);
 const top = (m, n, filter = () => true) => [...m].filter(([k]) => filter(k)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `${ms(us)} ms ${pct(us)}%  ${k}`);
 const out = [
-    `# Opening /${target} at ${RATE}x CPU throttle, ${RUNS} runs (median; profile totals are per run)`,
+    `# Opening /${target} at ${RATE}x CPU throttle, ${RUNS} runs (median; profile totals are per run)${process.env.LC_NO_UIX ? ', UIX blocked' : ''}`,
     `cards ${med('cards')} · to the last card ${med('toLastCardMs')} ms · script ${med('scriptMs')} ms · style ${med('styleMs')} ms · layout ${med('layoutMs')} ms · all tasks ${med('taskMs')} ms`,
     `runs: ${runs.map((x) => `${x.toLastCardMs}/${x.scriptMs}/${x.styleMs}/${x.layoutMs}`).join('  ')}  (last card/script/style/layout)`,
     '', '## Self time per source file', ...top(selfFile, 40),
