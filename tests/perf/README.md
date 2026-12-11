@@ -13,6 +13,7 @@ node tests/perf/equiv.mjs .                   # the button family's DOM with mor
 LC_QUERY='?lcards_morph=0' node tests/perf/bench.mjs . 6 7   # the same bench through unsafeHTML()
 LC_ONLY=anim node tests/perf/bench.mjs . 6 5  # only the running-animation scenarios
 node tests/perf/anim-steps.mjs . before.json  # every animation preset at fixed points of its duration
+node tests/perf/profile-open.mjs [dashboard/view] [rate] [runs]  # opening a view on the dev Home Assistant
 node tests/perf/anim-steps.mjs . --compare before.json after.json
 ```
 
