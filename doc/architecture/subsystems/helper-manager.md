@@ -71,6 +71,8 @@ This is the link between the `alert_mode` helper and the [Theme System](theme-sy
 - **Auto-switch turned on**: when `alert_mode_auto_switch` goes from off to on, the current `alert_mode` is applied.
 - **On page load**: if `alert_mode_auto_switch` is on and `alert_mode` holds one of the six LCARdS modes, it is applied with `{ skipTransition: true }`. Home Assistant can report a transient state while it restores the helper, so the check is retried after 100 ms, 750 ms and 2500 ms and then on every later `updateHass()` until it succeeds or becomes moot (auto-switch off, or a real change event arrived).
 
+A page that follows the helper passes `{ fromHelper: true }` to `setAlertMode()` and never writes the mode back ([Theme System: alert mode](theme-system.md#alert-mode-integration)).
+
 Targeted alerts from the `lcards.set_alert_mode` action do not go through the helper: `IntegrationService` calls `setAlertMode(mode, { skipHelperSync: true })` on the targeted browsers only.
 
 ---

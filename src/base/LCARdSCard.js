@@ -1109,13 +1109,37 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _subscribeThemeChanges() {
         if (!this._themeOverridesChangedHandler) {
-            this._themeOverridesChangedHandler = () => this._reprocessForThemeChange();
+            this._themeOverridesChangedHandler = (/** @type {Event} */ event) => {
+                // An alert shifted some themed scopes (ThemeManager.refreshAlertScopes()):
+                // only the cards inside them have new colours. Every card on the page
+                // used to re-process its config for one themed section.
+                const scopes = /** @type {CustomEvent} */ (event)?.detail?.scopes;
+                if (Array.isArray(scopes) && !this._isInsideAny(scopes)) return;
+                this._reprocessForThemeChange();
+            };
             window.addEventListener('lcards:theme-overrides-changed', this._themeOverridesChangedHandler);
         }
         const themeManager = window.lcards?.core?.themeManager;
         if (!this._alertModeSubscription && themeManager?.subscribeToAlertMode) {
             this._alertModeSubscription = themeManager.subscribeToAlertMode((mode) => this._onAlertModeChanged(mode));
         }
+    }
+
+    /**
+     * Whether this card sits inside one of `elements`, through shadow roots.
+     * @param {Element[]} elements
+     * @returns {boolean}
+     * @protected
+     */
+    _isInsideAny(elements) {
+        const targets = new Set(elements);
+        /** @type {any} */
+        let node = this;
+        while (node) {
+            if (targets.has(node)) return true;
+            node = node.parentElement ?? node.getRootNode?.()?.host ?? null;
+        }
+        return false;
     }
 
     /**

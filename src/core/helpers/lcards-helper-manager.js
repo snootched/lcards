@@ -241,7 +241,8 @@ export class LCARdSHelperManager extends BaseService {
       }
 
       if (window.lcards?.setAlertMode) {
-        window.lcards.setAlertMode(newMode).catch(error => {
+        // fromHelper: the helper holds this mode already; the page must not write it back
+        window.lcards.setAlertMode(newMode, { fromHelper: true }).catch(error => {
           lcardsLog.error('[HelperManager] Failed to apply alert mode:', error);
         });
       } else {
@@ -262,7 +263,7 @@ export class LCARdSHelperManager extends BaseService {
         }
 
         if (window.lcards?.setAlertMode) {
-          window.lcards.setAlertMode(currentMode).catch(error => {
+          window.lcards.setAlertMode(currentMode, { fromHelper: true }).catch(error => {
             lcardsLog.error('[HelperManager] Failed to apply current alert mode:', error);
           });
         }
@@ -345,7 +346,7 @@ export class LCARdSHelperManager extends BaseService {
     if (window.lcards?.setAlertMode) {
       lcardsLog.debug(`[HelperManager] Calling setAlertMode('${currentMode}') on initial load (no transition)`);
       // Skip transition on initial load — there is nothing visible to transition from.
-      window.lcards.setAlertMode(currentMode, { skipTransition: true }).catch(error => {
+      window.lcards.setAlertMode(currentMode, { skipTransition: true, fromHelper: true }).catch(error => {
         lcardsLog.error('[HelperManager] Failed to apply initial alert mode:', error);
       });
     } else {

@@ -669,10 +669,13 @@ export class ThemeManager extends BaseService {
   refreshAlertScopes() {
     const mode = this.currentAlertMode;
     if (!mode || mode === 'green_alert' || typeof document === 'undefined') return 0;
-    const { fresh } = applyAlertToScopes(mode);
+    const { fresh, freshScopes } = applyAlertToScopes(mode);
     if (fresh) {
       this.resolver?.clearCache?.();
-      window.dispatchEvent(new CustomEvent('lcards:theme-overrides-changed'));
+      // Only the cards inside the scopes that were shifted have new colours: the
+      // event names them (LCARdSCard re-processes when it is inside one). Without
+      // `scopes` the event means "everything", as for a theme override change.
+      window.dispatchEvent(new CustomEvent('lcards:theme-overrides-changed', { detail: { scopes: freshScopes } }));
     }
     return fresh;
   }

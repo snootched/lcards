@@ -583,6 +583,10 @@ window.lcards.loadAlertPreview = () => import('./editor/components/alert-overlay
 /**
  * Set alert mode (console/testing API)
  * @param {string} mode - Alert mode name
+ * @param {object} [opts]
+ * @param {boolean} [opts.skipTransition] - apply without the transition effect
+ * @param {boolean} [opts.skipHelperSync] - this device only: do not write the helper
+ * @param {boolean} [opts.fromHelper] - following a change of the helper: it holds the mode already
  */
 window.lcards.setAlertMode = async (mode, opts = {}) => {
   if (!window.lcards?.core?.themeManager) {
@@ -638,15 +642,39 @@ window.lcards.setAlertMode = async (mode, opts = {}) => {
   // set_alert_mode case) so the change stays local to this tab — writing to
   // input_select would re-trigger all other tabs via their HelperManager
   // subscriptions, defeating the targeting entirely.
+  //
+  // fromHelper: true is the other direction: this page is following a change of the
+  // helper (HelperManager), so the helper already holds the mode. Writing it back
+  // was redundant, and it happened after the transition: on a slow device seconds
+  // later, by which time the alert could have been cleared, and the late write
+  // raised it again on every page (seen with two tablets, 2026-12-11). The sound and
+  // the alert overlay follow the helper change itself.
   const helperEntityId = 'input_select.lcards_alert_mode';
-  const helperExists = hass?.states?.[helperEntityId] !== undefined;
+  // The helper manager's hass, when it has one: every card passes it each new hass
+  // object, while the core's own snapshot only moves when a card's entities change
+  // and can predate the helper.
+  const freshHass = () => window.lcards.core.helperManager?.hass ?? window.lcards.core._currentHass ?? hass;
+  const helperExists = freshHass()?.states?.[helperEntityId] !== undefined;
 
-  if (helperExists && mode !== previousMode && !opts.skipHelperSync) {
-    // Fire and forget — the HelperManager subscription will handle sound.
-    hass.callService('input_select', 'select_option', {
-      entity_id: helperEntityId,
-      option: mode,
-    }).catch(err => lcardsLog.warn('[LCARdS] Failed to sync alert_mode helper:', err));
+  if (opts.fromHelper) {
+    // nothing to sync
+  } else if (helperExists && mode !== previousMode && !opts.skipHelperSync) {
+    // The transition above can take seconds: another change may have overtaken this
+    // one meanwhile (the helper moved on, and this page with it). Then there is
+    // nothing of ours left to write.
+    const modeNow = window.lcards.core.themeManager.getAlertMode?.();
+    const helperNow = freshHass()?.states?.[helperEntityId]?.state;
+    if (modeNow !== mode) {
+      lcardsLog.debug(`[LCARdS] Alert mode ${mode} was overtaken by ${modeNow}: the helper is left alone`);
+    } else if (helperNow === mode) {
+      // already there (another page wrote it first)
+    } else {
+      // Fire and forget — the HelperManager subscription will handle sound.
+      freshHass().callService('input_select', 'select_option', {
+        entity_id: helperEntityId,
+        option: mode,
+      }).catch(err => lcardsLog.warn('[LCARdS] Failed to sync alert_mode helper:', err));
+    }
   } else if (mode !== previousMode && (!helperExists || opts.skipHelperSync)) {
     // No helper OR helper sync explicitly skipped — play sound directly since
     // the HelperManager subscription will not fire in this case.
