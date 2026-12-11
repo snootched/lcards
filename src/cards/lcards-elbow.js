@@ -3139,6 +3139,14 @@ export class LCARdSElbow extends LCARdSButton {
                 return;
             }
 
+            // An embedded card that is still on its way to its first full render
+            // (an LCARdS card holds it for its config and templates): inject after it
+            const pending = /** @type {any} */ (imprintTarget).isUpdatePending ? /** @type {any} */ (imprintTarget).updateComplete : null;
+            if (pending?.then) {
+                pending.then(() => { if (++attempts < maxAttempts) tryInject(); }, () => {});
+                return;
+            }
+
             if (this._injectSymbiontImprint(imprintTarget)) return;
             if (++attempts < maxAttempts) setTimeout(tryInject, delayMs);
         };
@@ -3173,7 +3181,8 @@ export class LCARdSElbow extends LCARdSButton {
         const fullCss      = [imprintCss, customCss].filter(Boolean).join('\n\n');
 
         // Skip DOM mutation when styles haven't changed (called on every HASS update)
-        if (fullCss === this._lastImprintCss) return true;
+        // and the style element is still where it was put
+        if (fullCss === this._lastImprintCss && (!fullCss || cardElement.shadowRoot?.querySelector('#lcards-symbiont-imprint'))) return true;
 
         // Nothing to inject — record the empty state and exit cleanly.
         // _lastImprintCss is only set here (empty) or after a successful injection

@@ -14,6 +14,7 @@ LC_QUERY='?lcards_morph=0' node tests/perf/bench.mjs . 6 7   # the same bench th
 LC_ONLY=anim node tests/perf/bench.mjs . 6 5  # only the running-animation scenarios
 node tests/perf/anim-steps.mjs . before.json  # every animation preset at fixed points of its duration
 node tests/perf/profile-open.mjs [dashboard/view] [rate] [runs]  # opening a view on the dev Home Assistant
+node tests/perf/equiv-ab.mjs <beforeRepoDir> [afterRepoDir] [filter]  # pictures of every fixture, step by step, on two builds
 node tests/perf/anim-steps.mjs . --compare before.json after.json
 ```
 
@@ -25,6 +26,14 @@ node tests/perf/anim-steps.mjs . --compare before.json after.json
 - `equiv.mjs` drives every button, elbow and select menu fixture through state changes, both
   alert modes, a hover and a resize, and compares the serialized shadow DOM between the two
   render paths. Fixtures with a running animation differ by timing only.
+
+- `equiv-ab.mjs` is the regression net for changes to the render and lifecycle paths: it drives
+  every fixture through entity states, both alert modes, a hover (and a state change while
+  hovering), a resize and a detach and re-attach on two builds and compares the card's picture
+  at each step. `<beforeRepoDir>` is a `git worktree` of the last commit with the bundle built
+  from it copied into its `custom_components/lcards/`. Run it once with the same bundle on both
+  sides first: fixtures with looping animations, live charts and value tweens differ by timing,
+  and that list is the noise floor to read the real run against.
 
 - `anim-steps.mjs` mounts one button per registered animation preset (seed 7), pauses the
   running instances and moves them to 0, 10, 25, 50, 75, 90 and 100% of their duration, recording

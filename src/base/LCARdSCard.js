@@ -115,6 +115,63 @@ export const RULES_RELEASE_MS = 3000;
 
 /** Connected LCARdS cards, newest last (for LCARdSCard.findByConfig). */
 const CONNECTED_CARDS = new Set();
+/** The page's --ha-card-border-width default was checked (connectedCallback()). */
+let haCardBorderWidthChecked = false;
+/**
+ * Elements whose fill or stroke currently holds a hover or pressed colour written by
+ * an interaction handler (_setupBaseInteractivity()), not the colour the render
+ * generated. The set-up after a render repaints only these.
+ * @type {WeakSet<Element>}
+ */
+const INTERACTION_PAINTED = new WeakSet();
+/**
+ * Elements whose generated fill or stroke was not a concrete colour (`var()`,
+ * `color-mix()`) and was materialized by _setupBaseInteractivity(), with the value
+ * written. The generated markup stays the same when only the palette changes (an alert
+ * mode), so the attribute is not reset by the render: these are painted again after
+ * every render, as every card was before.
+ * @type {WeakMap<Element, string>}
+ */
+const MATERIALIZED_COLOURS = new WeakMap();
+
+/**
+ * First size measurements, one pass per frame for every card that is waiting.
+ *
+ * Each card used to measure itself in its own animation-frame callback and ask for a
+ * render; the render ran in the microtasks right after that callback, so the next
+ * card's measurement met a changed DOM and the browser laid the page out again, once
+ * per card (110 times for a view of 110 cards). Here all cards read their margins,
+ * then all write, then all read their sizes, then all commit: one layout per phase.
+ *
+ * A job waits two frames, as before (see _setupAutoSizing(): the first frame lets
+ * ancestors inject their styles, the second sees them applied).
+ * @typedef {{ readMargin: () => void, write: () => void, readSize: () => void, commit: () => void }} FirstMeasureJob
+ */
+/** @type {FirstMeasureJob[]} */
+let firstMeasureNext = [];
+/** @type {FirstMeasureJob[]} */
+let firstMeasureLater = [];
+let firstMeasureTicking = false;
+function firstMeasureTick() {
+    const run = firstMeasureNext;
+    firstMeasureNext = firstMeasureLater;
+    firstMeasureLater = [];
+    for (const phase of /** @type {const} */ (['readMargin', 'write', 'readSize', 'commit'])) {
+        for (const job of run) {
+            try { job[phase](); } catch (error) { lcardsLog.warn('[LCARdSCard] First size measurement failed:', error); }
+        }
+    }
+    if (firstMeasureNext.length || firstMeasureLater.length) requestAnimationFrame(firstMeasureTick);
+    else firstMeasureTicking = false;
+}
+/** @param {FirstMeasureJob} job */
+function scheduleFirstMeasure(job) {
+    firstMeasureLater.push(job);
+    if (!firstMeasureTicking) {
+        firstMeasureTicking = true;
+        requestAnimationFrame(firstMeasureTick);
+    }
+}
 
 /** Config as comparable text (key order kept: HA hands the same object to editor and preview). */
 const configText = (config) => {
@@ -232,6 +289,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._renderWaitsForTemplatePass = false;
         /** @type {Promise<void>|null} settles when the scheduled template pass has run */
         this._templatePassDone = null;
+        /** @type {Promise<unknown>|null} resolves when setConfig()'s merged config is on the card (scheduleUpdate()) */
+        this._configMergePending = null;
+        /** @type {boolean} the first render after the placeholder was held for its config and templates (scheduleUpdate()) */
+        this._firstRenderHeld = false;
         /** @type {object|null} the config _jinja2InConfig was worked out for */
         this._jinja2ConfigRef = null;
         /** @type {boolean} */
@@ -321,9 +382,14 @@ export class LCARdSCard extends LCARdSNativeCard {
         // Guard against HA layout instability: if the theme CSS has not yet set
         // --ha-card-border-width, HA's card infrastructure can enter an infinite
         // resize loop in the card picker. Default it to 0px until the theme loads.
-        if (!getComputedStyle(document.documentElement).getPropertyValue('--ha-card-border-width').trim()) {
-            document.documentElement.style.setProperty('--ha-card-border-width', '0px');
-            lcardsLog.debug('[LCARdSCard] Set global --ha-card-border-width to prevent resize loops');
+        // Once per page, not per card: the read brings the document's style up to date,
+        // and a view of 110 cards asked 110 times while it was being built.
+        if (!haCardBorderWidthChecked) {
+            haCardBorderWidthChecked = true;
+            if (!getComputedStyle(document.documentElement).getPropertyValue('--ha-card-border-width').trim()) {
+                document.documentElement.style.setProperty('--ha-card-border-width', '0px');
+                lcardsLog.debug('[LCARdSCard] Set global --ha-card-border-width to prevent resize loops');
+            }
         }
     }
 
@@ -374,7 +440,16 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Start async config processing in background (don't await!)
         // Store the promise so subclasses can wait for it if needed
-        this._configProcessingPromise = this._processConfigAsync(config).catch(error => {
+        //
+        // _configMergePending resolves as soon as the merged config is on the card
+        // (before data sources are created): a render asked for meanwhile waits for it
+        // (scheduleUpdate()), so the card is not drawn once with the raw config.
+        let merged = () => {};
+        const pending = new Promise((resolve) => { merged = () => resolve(undefined); });
+        this._configMergePending = pending;
+        pending.then(() => { if (this._configMergePending === pending) this._configMergePending = null; });
+        this._configProcessingPromise = this._processConfigAsync(config, merged).catch(error => {
+            merged();
             lcardsLog.error(`[LCARdSCard] Async config processing failed:`, error);
         });
     }
@@ -383,9 +458,11 @@ export class LCARdSCard extends LCARdSNativeCard {
      * Process config asynchronously through CoreConfigManager
      * This runs in the background after setConfig completes synchronously
      * @param {Object} rawConfig - Raw card configuration
+     * @param {() => void} [onMerged] - called once the merged config is on the card
+     *   (or will not be: no config manager, a newer run, an error)
      * @private
      */
-    async _processConfigAsync(rawConfig) {
+    async _processConfigAsync(rawConfig, onMerged = () => {}) {
         // Capture a run-ID on entry.  If a newer run starts before this one
         // reaches its first await checkpoint, the newer run will have already
         // incremented _configRunId; we check before committing results so the
@@ -396,6 +473,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         if (!core?.configManager?.initialized) {
             lcardsLog.trace(`[LCARdSCard] CoreConfigManager not available`);
+            onMerged();
             return;
         }
 
@@ -456,6 +534,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // in-progress run's eventual write.
                 if (runId !== this._configRunId) {
                     lcardsLog.trace(`[LCARdSCard] Stale config run ${runId} superseded by ${this._configRunId} — discarding`);
+                    onMerged();
                     return;
                 }
 
@@ -480,6 +559,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // Trigger re-render with processed config
                 this.requestUpdate();
             }
+            onMerged();
 
             // Process data_sources config if present (for advanced DataSource configs)
             if (result.mergedConfig?.data_sources) {
@@ -488,6 +568,8 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         } catch (error) {
             lcardsLog.error(`[LCARdSCard] CoreConfigManager processing failed:`, error);
+        } finally {
+            onMerged();
         }
     }
 
@@ -1209,9 +1291,15 @@ export class LCARdSCard extends LCARdSNativeCard {
         const configuredH = this.config?.height !== undefined && this.config?.height !== null && this.config?.height !== '';
         if (!configuredH) this.style.removeProperty('height');
         this._parentMarginV = undefined;
-        // Reset stored size so the first ResizeObserver callback takes the rAF path
-        // (margin re-detection) rather than the debounced update path.
-        this._containerSize = null;
+        // The first ResizeObserver callback after this takes the measure path (margin
+        // re-detection) rather than the debounced update path. A size measured before
+        // (the card was disconnected and connected again: a tab switch, a move) stays
+        // meanwhile, so the card is not drawn at the fallback size and then again at
+        // the size it already had; the fresh measurement replaces it only when it
+        // differs. A card never measured starts without a size, as before.
+        if (!this._sizeMeasured) this._containerSize = null;
+        let firstMeasure = true;
+        let firstMeasureQueued = false;
 
         // Persist callback reference so it can be restored on reconnect
         this._autoSizingCallback = onResize;
@@ -1249,6 +1337,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
                     // Update stored size
                     this._containerSize = { width, height };
+                    this._sizeMeasured = true;
 
                     lcardsLog.trace(`[LCARdSCard] Container resized to ${width}x${height} for ${this._getDisplayId()}`);
 
@@ -1291,17 +1380,25 @@ export class LCARdSCard extends LCARdSNativeCard {
             //
             // Subsequent changes: debounce at 150 ms to absorb rapid viewport
             // jitter (e.g. Android toolbar slide-in/out) without looping.
-            if (!this._containerSize) {
+            if (firstMeasure) {
                 clearTimeout(_roDebounceTimer);
-                // Double-rAF: the first frame lets all ancestor `firstUpdated()`
+                if (firstMeasureQueued) return;
+                firstMeasureQueued = true;
+                // Two frames later: the first frame lets all ancestor `firstUpdated()`
                 // microtasks complete AND the browser recalculate styles (including
                 // injected --card-margin).  The second frame ensures the style
                 // recalculation has been fully committed before we call
                 // getComputedStyle — a single rAF can fire before CSSOM has
                 // propagated a dynamically-injected <style> block.
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                    if (!this.isConnected) return;
-
+                // The measurement runs in the shared pass (scheduleFirstMeasure()).
+                let marginV = 0;
+                /** @type {DOMRect|null} */
+                let cr = null;
+                let connected = false;
+                scheduleFirstMeasure({
+                    readMargin: () => {
+                        connected = this.isConnected;
+                        if (!connected) return;
                     // ── Margin compensation ────────────────────────────────────────
                     // Problem: our immediate DOM parent (typically HA's `hui-card`) has
                     // `height: 100%` in its own shadow DOM, which makes its content-box
@@ -1327,42 +1424,61 @@ export class LCARdSCard extends LCARdSNativeCard {
                     //                     height is `auto`, so calc(100% - 12px) on an
                     //                     auto-height parent resolves to `auto` →
                     //                     min-height floor applies as before ✓
-                    const myStyle = window.getComputedStyle(this);
-                    const marginV = (parseFloat(myStyle.marginTop)    || 0)
-                                  + (parseFloat(myStyle.marginBottom) || 0);
-                    // A configured height wins (LCARdSNativeCard._onConfigSet set it):
-                    // clearing it here lost `height` on every card that doesn't
-                    // re-apply it in render (a slider with height: 50% filled its cell).
-                    const configuredH = this.config?.height !== undefined && this.config?.height !== null && this.config?.height !== '';
-                    if (configuredH) {
-                        this._parentMarginV = undefined;
-                    } else if (marginV > 0) {
-                        this.style.height = `calc(100% - ${marginV}px)`;
-                        this._parentMarginV = marginV; // cache for reconnect / window.resize
-                    } else {
-                        this.style.removeProperty('height');
-                        this._parentMarginV = 0;
-                    }
-
-                    // Re-read size after forcing layout (getBCR is synchronous flush).
-                    const freshRef = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
-                    const cr = freshRef ? freshRef.getBoundingClientRect() : null;
-                    if (cr && (cr.width > 0 || cr.height > 0)) {
-                        const freshW = Math.round(cr.width);
-                        const freshH = Math.round(cr.height);
-                        this._containerSize = { width: freshW, height: freshH };
-                        lcardsLog.trace(`[LCARdSCard] First size (rAF): ${freshW}x${freshH} for ${this._getDisplayId()}`);
-                        if (onResize && typeof onResize === 'function') {
-                            onResize(freshW, freshH);
+                        const myStyle = window.getComputedStyle(this);
+                        marginV = (parseFloat(myStyle.marginTop)    || 0)
+                                + (parseFloat(myStyle.marginBottom) || 0);
+                    },
+                    write: () => {
+                        if (!connected) return;
+                        // A configured height wins (LCARdSNativeCard._onConfigSet set it):
+                        // clearing it here lost `height` on every card that doesn't
+                        // re-apply it in render (a slider with height: 50% filled its cell).
+                        const configuredH = this.config?.height !== undefined && this.config?.height !== null && this.config?.height !== '';
+                        if (configuredH) {
+                            this._parentMarginV = undefined;
+                        } else if (marginV > 0) {
+                            this.style.height = `calc(100% - ${marginV}px)`;
+                            this._parentMarginV = marginV; // cache for reconnect / window.resize
                         } else {
-                            this.requestUpdate();
+                            if (this.style.height) this.style.removeProperty('height');
+                            this._parentMarginV = 0;
                         }
-                    } else {
-                        // Element not yet visible (e.g. hidden tab, loading overlay).
-                        // Fall back to the ROb-captured value so we don't stay blank.
-                        applySize();
+                    },
+                    readSize: () => {
+                        if (!connected) return;
+                        // Re-read size after the margin write (getBCR brings layout up to date).
+                        const freshRef = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
+                        cr = freshRef ? freshRef.getBoundingClientRect() : null;
+                    },
+                    commit: () => {
+                        firstMeasureQueued = false;
+                        // Disconnected meanwhile: the next callback measures again
+                        if (!connected) return;
+                        firstMeasure = false;
+                        if (cr && (cr.width > 0 || cr.height > 0)) {
+                            const freshW = Math.round(cr.width);
+                            const freshH = Math.round(cr.height);
+                            // The size the card already had (kept across a reconnect): nothing to draw
+                            const prev = this._containerSize;
+                            if (prev && Math.abs(freshW - Math.round(prev.width)) < 2 && Math.abs(freshH - Math.round(prev.height)) < 2) {
+                                lcardsLog.trace(`[LCARdSCard] First size (rAF) unchanged: ${freshW}x${freshH} for ${this._getDisplayId()}`);
+                                return;
+                            }
+                            this._containerSize = { width: freshW, height: freshH };
+                            this._sizeMeasured = true;
+                            lcardsLog.trace(`[LCARdSCard] First size (rAF): ${freshW}x${freshH} for ${this._getDisplayId()}`);
+                            if (onResize && typeof onResize === 'function') {
+                                onResize(freshW, freshH);
+                            } else {
+                                this.requestUpdate();
+                            }
+                        } else {
+                            // Element not yet visible (e.g. hidden tab, loading overlay).
+                            // Fall back to the ROb-captured value so we don't stay blank.
+                            applySize();
+                        }
                     }
-                }));
+                });
             } else {
                 clearTimeout(_roDebounceTimer);
                 _roDebounceTimer = setTimeout(applySize, 150);
@@ -1412,6 +1528,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
                 if (cw === null || Math.abs(w - cw) >= 2 || Math.abs(h - /** @type {number} */ (ch)) >= 2) {
                     this._containerSize = { width: w, height: h };
+                    this._sizeMeasured = true;
 
                     lcardsLog.trace(`[LCARdSCard] window.resize: container now ${w}x${h} for ${this._getDisplayId()}`);
 
@@ -2458,15 +2575,62 @@ export class LCARdSCard extends LCARdSNativeCard {
      * resolve, the light hook) joins this one update. The pass runs in the next
      * animation frame, before that frame paints, so nothing shows later than with
      * the extra render; a pass that has not finished after 250 ms is not waited for.
+     * The same hold applies to setConfig()'s merge (see below).
      * @returns {void|Promise<unknown>}
      * @protected
      * @override
      */
     scheduleUpdate() {
-        if (!this._renderWaitsForTemplatePass || !this._templatePassDone) return super.scheduleUpdate();
-        const done = this._templatePassDone;
-        return Promise.race([done, new Promise((resolve) => setTimeout(resolve, 250))])
+        // The first render after the placeholder: wait for what is on its way, so
+        // the card is drawn once and not once per arrival (_holdFirstRender()).
+        if (this.hasUpdated && !this._firstRenderHeld && this._rendersWaitForConfig()) {
+            this._firstRenderHeld = true;
+            return this._holdFirstRender().then(() => super.scheduleUpdate());
+        }
+        const waits = [];
+        // A later setConfig(): its merged config, a few microtasks away
+        if (this.hasUpdated && this._configMergePending && this._rendersWaitForConfig()) waits.push(this._configMergePending);
+        if (this._renderWaitsForTemplatePass && this._templatePassDone) waits.push(this._templatePassDone);
+        if (!waits.length) return super.scheduleUpdate();
+        return Promise.race([Promise.all(waits), new Promise((resolve) => setTimeout(resolve, 250))])
             .then(() => super.scheduleUpdate());
+    }
+
+    /**
+     * What the first render after the placeholder waits for, at most 250 ms:
+     *
+     * - the merged config: a few microtasks away, but Lit's own update needs fewer,
+     *   so the card was first drawn with the raw config (presets missing) and again
+     *   once the merge landed;
+     * - the first template pass, when its templates need no round trip (token and
+     *   JavaScript: the next animation frame). It re-resolves the style and used to
+     *   ask for two more renders. Cards with Jinja2 templates do not wait: those
+     *   results come from Home Assistant.
+     *
+     * Every requestUpdate() in between joins this one update.
+     * @returns {Promise<void>}
+     * @private
+     */
+    async _holdFirstRender() {
+        const arrivals = (async () => {
+            if (this._configMergePending) await this._configMergePending;
+            if (this._templateUpdateScheduled && this._templatePassDone && !this._configHasJinja2()) {
+                this._renderWaitsForTemplatePass = true;
+                await this._templatePassDone;
+            }
+        })();
+        await Promise.race([arrivals, new Promise((resolve) => setTimeout(resolve, 250))]);
+    }
+
+    /**
+     * Whether a render asked for while setConfig()'s merge is still running waits for
+     * it (at most 250 ms). Cards whose config processing does real asynchronous work
+     * and that draw their own loading state (the MSD) return false.
+     * @returns {boolean}
+     * @protected
+     */
+    _rendersWaitForConfig() {
+        return true;
     }
 
     /**
@@ -3572,7 +3736,7 @@ export class LCARdSCard extends LCARdSNativeCard {
          * attribute anime.js animates, which silently defeats fill-property
          * animations (see #401).
          */
-        const applyColor = (color) => {
+        const applyColor = (color, transient = false) => {
             if (!targetElement || !color) {
                 lcardsLog.trace('[LCARdSCard] Skipping color application', {
                     hasTarget: !!targetElement,
@@ -3582,7 +3746,9 @@ export class LCARdSCard extends LCARdSNativeCard {
             }
 
             const resolved = materializeColor(targetElement, 'fill', color);
-            targetElement.setAttribute('fill', /** @type {string} */ (resolved));
+            if (targetElement.getAttribute('fill') !== resolved) targetElement.setAttribute('fill', /** @type {string} */ (resolved));
+            if (transient) INTERACTION_PAINTED.add(targetElement); else INTERACTION_PAINTED.delete(targetElement);
+            if (MATERIALIZED_COLOURS.has(targetElement)) MATERIALIZED_COLOURS.set(targetElement, /** @type {string} */ (resolved));
 
             lcardsLog.trace('[LCARdSCard] Applied interaction color', {
                 color,
@@ -3595,12 +3761,16 @@ export class LCARdSCard extends LCARdSNativeCard {
          * Apply stroke color to all border path elements.
          * See applyColor() above for why this uses setAttribute() instead of style.stroke.
          */
-        const applyBorderColor = (color) => {
+        const applyBorderColor = (color, transient = false) => {
             if (!color || !borderElements.length) return;
+            // The border paths share one cascade: resolve each colour once per call
+            let resolved = null;
             for (const el of borderElements) {
                 const target = /** @type {HTMLElement} */ (el);
-                const resolved = materializeColor(target, 'stroke', color);
-                target.setAttribute('stroke', /** @type {string} */ (resolved));
+                resolved ??= materializeColor(target, 'stroke', color);
+                if (target.getAttribute('stroke') !== resolved) target.setAttribute('stroke', /** @type {string} */ (resolved));
+                if (transient) INTERACTION_PAINTED.add(target); else INTERACTION_PAINTED.delete(target);
+                if (MATERIALIZED_COLOURS.has(target)) MATERIALIZED_COLOURS.set(target, /** @type {string} */ (resolved));
             }
             lcardsLog.trace('[LCARdSCard] Applied border interaction color', { color });
         };
@@ -3613,10 +3783,10 @@ export class LCARdSCard extends LCARdSNativeCard {
                     lcardsLog.trace('[LCARdSCard] Applying hover style', {
                         backgroundColor: hoverStyle.backgroundColor
                     });
-                    applyColor(hoverStyle.backgroundColor);
+                    applyColor(hoverStyle.backgroundColor, true);
                 }
                 if (borderHoverStyle) {
-                    applyBorderColor(borderHoverStyle.borderColor);
+                    applyBorderColor(borderHoverStyle.borderColor, true);
                 }
             }
             e.stopPropagation(); // Prevent button-level hover interference
@@ -3641,12 +3811,12 @@ export class LCARdSCard extends LCARdSNativeCard {
         const handleMouseDown = (e) => {
             if (pressedStyle) {
                 isPressed = true;
-                applyColor(pressedStyle.backgroundColor);
+                applyColor(pressedStyle.backgroundColor, true);
             } else if (hasBorderInteraction) {
                 isPressed = true;
             }
             if (borderPressedStyle) {
-                applyBorderColor(borderPressedStyle.borderColor);
+                applyBorderColor(borderPressedStyle.borderColor, true);
             }
             e.stopPropagation();
         };
@@ -3655,14 +3825,14 @@ export class LCARdSCard extends LCARdSNativeCard {
             isPressed = false;
             // Return to hover or entity state
             if (isHovering && hoverStyle) {
-                applyColor(hoverStyle.backgroundColor);
+                applyColor(hoverStyle.backgroundColor, true);
             } else {
                 const restoreColor = getRestoreColor();
                 applyColor(restoreColor);
             }
             if (hasBorderInteraction) {
                 if (isHovering && borderHoverStyle) {
-                    applyBorderColor(borderHoverStyle.borderColor);
+                    applyBorderColor(borderHoverStyle.borderColor, true);
                 } else {
                     applyBorderColor(getRestoreBorderColor?.() ?? null);
                 }
@@ -3697,21 +3867,41 @@ export class LCARdSCard extends LCARdSNativeCard {
         const canHover = globalThis.matchMedia?.('(hover: hover)')?.matches === true;
         isHovering = canHover && listenerTargets.some(el => el.matches?.(':hover'));
 
-        // Pre-set the fill immediately so it wins over the SVG attribute from
-        // the very first render. Without this, a prior hover cycle's colour
-        // persists after config-driven re-renders (e.g. select-menu rebuilding
-        // btnConfig), causing the old colour to linger until the next hover.
-        const initialColor = isHovering && hoverStyle ? hoverStyle.backgroundColor : getRestoreColor();
-        if (initialColor) {
-            applyColor(initialColor);
+        // After a render the elements hold the colours the render generated (a changed
+        // render writes fill and stroke back: morphMarkup()'s resetAttributes). They
+        // are painted here only when that is not what should show:
+        //   - the pointer is over the card: the hover colour goes back on;
+        //   - an element still holds a hover or pressed colour from the handlers this
+        //     set-up replaces (the render changed nothing, or the pointer left unseen);
+        //   - the generated value is not a concrete colour (`var()`, `color-mix()`):
+        //     it is materialized, as SVG presentation attributes are only safe with
+        //     concrete colours in every browser.
+        // Painting every card after every render regardless cost a style write and a
+        // forced style read per fill and per border path, on each state change and
+        // 754 times while a view of 110 cards was built.
+        // (An element materialized before still holds the value written then: the
+        // markup did not change, but the palette may have, so it is painted again.)
+        const notConcrete = (/** @type {Element} */ el, /** @type {string} */ attribute) => {
+            const value = el.getAttribute(attribute);
+            if (!value) return false;
+            if (value.includes('var(') || value.includes('color-mix(')) {
+                if (!MATERIALIZED_COLOURS.has(el)) MATERIALIZED_COLOURS.set(el, '');
+                return true;
+            }
+            if (MATERIALIZED_COLOURS.get(el) === value) return true;
+            MATERIALIZED_COLOURS.delete(el);   // the render generated a concrete colour now
+            return false;
+        };
+        if (isHovering && hoverStyle) {
+            applyColor(hoverStyle.backgroundColor, true);
+        } else if (targetElement && (notConcrete(targetElement, 'fill') || INTERACTION_PAINTED.has(targetElement))) {
+            applyColor(getRestoreColor());
         }
-        // Similarly pre-set the border stroke (hover colour or the entity-state colour).
         if (hasBorderInteraction) {
-            const initialBorderColor = isHovering && borderHoverStyle
-                ? borderHoverStyle.borderColor
-                : getRestoreBorderColor?.();
-            if (initialBorderColor) {
-                applyBorderColor(initialBorderColor);
+            if (isHovering && borderHoverStyle) {
+                applyBorderColor(borderHoverStyle.borderColor, true);
+            } else if (borderElements.filter(el => notConcrete(el, 'stroke') || INTERACTION_PAINTED.has(el)).length) {
+                applyBorderColor(getRestoreBorderColor?.() ?? null);
             }
         }
 

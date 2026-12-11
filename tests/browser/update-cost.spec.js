@@ -20,13 +20,16 @@ const CARDS = BUTTONS + 4;
 /**
  * Limits for one burst of the dashboard below (see the header). Measured 2026-12-09:
  * 14 renders, 0 nodes, 118 style reads (about 8 per card, mostly the interaction
- * colours materialized for hover, plan B1), 0 rect reads. The style limit leaves
+ * colours materialized for hover), 0 rect reads. Since 2026-12-10 the hover set-up
+ * paints only while the pointer is over the card, a handler colour is left on it, or
+ * the generated colour is not concrete (`var()`: the lights that are off here)
+ * (LCARdSCard._setupBaseInteractivity()): 82 style reads. The style limit leaves
  * room for noise in which cards re-resolve, not for one more read per card.
  */
 const LIMITS = {
     renders: CARDS,
     nodesAdded: 0,
-    styleReads: 125,
+    styleReads: 90,
     rectReads: 0,
 };
 

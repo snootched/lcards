@@ -94,6 +94,10 @@ export class LCARdSHelperManager extends BaseService {
       this._setupStateListeners();
       this._setupAlertModeAutoSwitch();
       this._autoSwitchInitialized = true;
+      // The helpers' values as of this first snapshot. Without this the cache only
+      // filled on the next, different hass object, so a page that got none for a
+      // while (nothing changing in Home Assistant) did not know its helpers' values.
+      this._updateValueCache();
     } else if (hass) {
       // Update value cache with new state
       this._updateValueCache();

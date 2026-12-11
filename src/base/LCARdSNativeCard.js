@@ -10,6 +10,7 @@
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
+import { watchFonts } from '../utils/font-watch.js';
 
 /**
  * Normalise a config height/width value to a valid CSS length string.
@@ -335,6 +336,21 @@ export class LCARdSNativeCard extends LitElement {
     }
 
     render() {
+        // One outer template for the error, the placeholder and the card: Lit removes
+        // every node after its start marker when the template it renders is replaced
+        // by another, including nodes other code appended to this shadow root (the
+        // elbow's imprint <style> in an embedded card, anything a theme tool adds).
+        // With the choice made in an inner part, only that part's own nodes go.
+        return html`${this._renderState()}`;
+    }
+
+    /**
+     * What the card shows now: its error, the placeholder until the first update is
+     * through, or the card itself.
+     * @returns {import('lit').TemplateResult}
+     * @private
+     */
+    _renderState() {
         if (this._errorState) {
             return html`
                 <div class="lcards-error">
@@ -709,11 +725,9 @@ export class LCARdSNativeCard extends LitElement {
     }
 
     /**
-     * Load LCARS fonts
-     * Registers a one-shot 'loadingdone' listener on the browser FontFaceSet so
-     * that any card re-renders once all fonts (loaded on-demand via AssetManager)
-     * are fully available.  This prevents text being measured / rendered with the
-     * fallback font on first paint.
+     * Load the LCARdS fonts the config names (on demand, through AssetManager) and
+     * render again once fonts finish loading, so text is not left measured with a
+     * fallback font.
      * @private
      */
     _loadFonts() {
@@ -740,24 +754,11 @@ export class LCARdSNativeCard extends LitElement {
         _scanForFonts(this.config);
         fontsToLoad.forEach(f => window.lcards?.loadFont?.(f));
 
-        // Bind handler with reference so we can remove it in _cleanup()
-        this._fontLoadingDoneHandler = () => {
-            lcardsLog.debug(`[LCARdSNativeCard] Fonts loaded, triggering re-render: ${this._cardGuid}`);
-
-            // Invalidate text measurement cache so sizes are re-measured with real fonts
-            window.lcards?.clearTextMeasureCache?.();
-
-            this.requestUpdate();
-        };
-
-        document.fonts.addEventListener('loadingdone', this._fontLoadingDoneHandler);
-
-        // Backup: document.fonts.ready resolves when currently-loading fonts finish.
-        // Handles the race where loadingdone already fired before our listener registered.
-        document.fonts.ready.then(() => {
-            window.lcards?.clearTextMeasureCache?.();
-            this.requestUpdate();
-        });
+        // Render again when fonts finish loading (text is measured with the font
+        // available at the time). One listener for the page, shared by every card:
+        // src/utils/font-watch.js.
+        this._stopFontWatch?.();
+        this._stopFontWatch = watchFonts(this);
 
         lcardsLog.trace(`[LCARdSNativeCard] Font loading initialized: ${this._cardGuid}`);
     }
@@ -767,12 +768,16 @@ export class LCARdSNativeCard extends LitElement {
      * @private
      */
     _resolveMountElement() {
-        // For native LitElement, mount is shadowRoot
-        // This ensures compatibility with existing template patterns
-        setTimeout(() => {
+        // For native LitElement, mount is shadowRoot.
+        // First connection: firstUpdated() marks the mount resolved and the card
+        // renders for real (a timer here used to ask for one more, identical render).
+        // Connected again (a tab switch, a move): one render in this update cycle, so
+        // updated() runs and the card re-attaches what it needs; it joins the renders
+        // _onConnected() asks for instead of following them from a timer.
+        if (this.hasUpdated) {
             this._mountResolved = true;
             this.requestUpdate();
-        }, 0);
+        }
     }
 
     /**
@@ -780,11 +785,9 @@ export class LCARdSNativeCard extends LitElement {
      * @private
      */
     _cleanup() {
-        // Remove font loading listener
-        if (this._fontLoadingDoneHandler && document.fonts) {
-            document.fonts.removeEventListener('loadingdone', this._fontLoadingDoneHandler);
-            this._fontLoadingDoneHandler = null;
-        }
+        // Stop watching for font loads
+        this._stopFontWatch?.();
+        this._stopFontWatch = null;
 
         // Subclasses can override to add cleanup logic
     }

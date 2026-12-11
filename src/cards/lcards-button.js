@@ -51,6 +51,7 @@
 
 import { html, css } from 'lit';
 import { morphMarkup } from '../utils/morph-markup.js';
+import { ensureFont } from '../utils/font-watch.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -2455,34 +2456,6 @@ export class LCARdSButton extends LCARdSCard {
     }
 
     /**
-     * Ensure fonts are loaded before measuring text
-     * Triggers a re-render once fonts are available to get accurate measurements
-     * @private
-     */
-    async _ensureFontsLoaded() {
-        try {
-            // Check if document.fonts API is available
-            if (!document.fonts || !document.fonts.load) {
-                lcardsLog.debug('[LCARdSButton] Font Loading API not available');
-                return;
-            }
-
-            // Try to load Antonio font explicitly
-            await document.fonts.load('100 56px Antonio');
-
-            // Clear text measurement cache to force remeasure with loaded font
-            RendererUtils.clearTextMeasureCache();
-
-            // Trigger re-render with correct font measurements
-            this.requestUpdate();
-
-            lcardsLog.debug('[LCARdSButton] Fonts loaded, re-rendering with correct measurements');
-        } catch (error) {
-            lcardsLog.debug(`[LCARdSButton] Font loading check failed: ${error.message}`);
-        }
-    }
-
-    /**
      * Lit lifecycle - called after every render
      * Re-attach actions because Lit recreates DOM elements
      */
@@ -2491,9 +2464,11 @@ export class LCARdSButton extends LCARdSCard {
 
         // Ensure fonts are loaded before rendering text backgrounds
         // This prevents measuring with fallback fonts (Helvetica) instead of Antonio
+        // (once per page while it loads; the cards render again when it arrives:
+        // src/utils/font-watch.js)
         if (!this._fontsChecked) {
             this._fontsChecked = true;
-            this._ensureFontsLoaded();
+            ensureFont('100 56px Antonio');
         }
 
         // morphMarkup() swapped nodes inside the SVG (its structure changed): handlers

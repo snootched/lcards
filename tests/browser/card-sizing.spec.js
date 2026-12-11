@@ -10,7 +10,8 @@ import { mountCase, expectNoErrors } from './support.js';
 const boxes = (page, tag) => page.evaluate((tag) => {
     const card = document.querySelector(tag);
     const inner = card.shadowRoot.querySelector('.button-container, .slider-container');
-    const r = (/** @type {Element} */ e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+    // (the drawing is not there yet while the card shows its placeholder)
+    const r = (/** @type {Element|null} */ e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
     return { card: r(card), inner: r(inner), parent: r(card.parentElement) };
 }, tag);
 

@@ -1459,6 +1459,17 @@ export class LCARdSMSDCard extends LCARdSCard {
     }
 
     /**
+     * The MSD's config processing loads packs and SVG and the card shows its own
+     * "Initializing" state meanwhile: its renders do not wait for the merge.
+     * @returns {boolean}
+     * @protected
+     * @override
+     */
+    _rendersWaitForConfig() {
+        return false;
+    }
+
+    /**
      * Detect if running in preview mode with tiered strategy
      * Returns: false (full render), 'picker' (Tier 3), 'editor' (Tier 2)
      * @returns {false|'picker'|'editor'}

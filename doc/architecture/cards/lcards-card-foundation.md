@@ -88,9 +88,23 @@ sequenceDiagram
     C->>C: _initialized = true
     C->>Sub: _handleFirstUpdate(changedProps)
     HA->>N: disconnectedCallback()
-    N->>N: _cleanup() (font listener)
+    N->>N: _cleanup() (font watch)
     N->>C: _onDisconnected(): subscriptions, rules, observers, core unregister
 ```
+
+### Opening a view: how often a card renders
+
+A view of a hundred cards is a hundred of these lifecycles at once, so each avoidable render is paid a hundred times (2026-12-10, measured on the gallery's Bridge dashboard). There are two paths, and `tests/browser/open-cost.spec.js` counts both:
+
+- **Created** (first visit, or coming from another dashboard): three updates per card. The placeholder; then one full render that `scheduleUpdate()` holds (`_holdFirstRender()`, at most 250 ms) until the merged config is on the card and, for cards without Jinja2, the first template pass has run; then the measured size. Before, a card updated seven times: with the raw config, with the merged one, three more times from font and mount timers, and for the size.
+- **Connected again** (Home Assistant keeps a view's cards while you stay in one dashboard and reconnects them on a tab switch): one update, which changes nothing in the drawn SVG. The card keeps its measured size (`_sizeMeasured`) and draws again only if the fresh measurement differs. Before, it forgot the size, drew at the fallback size and then at the size it already had.
+
+What keeps it that way:
+
+- **Config.** `setConfig()` sets `_configMergePending`, resolved as soon as the merged config is on the card (before data sources are created). A render asked for meanwhile waits for it. The MSD opts out (`_rendersWaitForConfig()`): its processing loads packs and it draws its own loading state.
+- **Fonts.** One `loadingdone` listener for the page (`src/utils/font-watch.js`, `watchFonts()`): when fonts finish loading the text measurement cache is cleared once and the connected cards render once. `ensureFont()` asks for Antonio once per page. Never read `document.fonts.ready` per card: the read brings the document's style up to date each time.
+- **Size.** First measurements run in one shared pass per frame (`scheduleFirstMeasure()` in `LCARdSCard.js`): every waiting card reads its margins, then all write, then all read their size, then all commit. A card that measured in its own animation-frame callback rendered right after it, and the next card's measurement laid the page out again.
+- **Hover colours.** `_setupBaseInteractivity()` runs after every render but paints only when the pointer is over the card, when an element still holds a hover or pressed colour from the handlers it replaces (`INTERACTION_PAINTED`), or when the generated `fill` / `stroke` is not a concrete colour (`var()`, `color-mix()`), which it materializes. Otherwise the render already wrote the state colour.
 
 ### Hooks on `LCARdSNativeCard`
 
@@ -365,7 +379,7 @@ flowchart TD
 
 - **Card size.** Override `_getCardSize()` when the card is taller than one row, e.g. `return Math.ceil((this._configPx(this.config?.height) || 200) / 50);` (the chart and MSD do this).
 - **Host size keys.** `height`, `width`, `min_*`, `max_*`, `overflow*` and `z_index` are applied to the host by `LCARdSNativeCard._onConfigSet()`; an explicit `height` / `width` sets the matching `min-*` to `0px`.
-- **`_setupAutoSizing(onResize)`** (call from `_handleFirstUpdate()`): a `ResizeObserver` on `.lcards-size-ref` stores `this._containerSize = { width, height }` and calls `onResize(width, height)` (default: `requestUpdate()`). The first measurement waits one animation frame (parents such as the layout card inject margins in their own first update); later ones are debounced (150 ms) with a 2 px hysteresis. It also detects a parent `card_margin` and sets `calc(100% - Npx)` on the host (`_parentMarginV`). Inside an MSD `foreignObject` it locks `_containerSize` to the design size instead. `_onConnected()` re-creates the observer after a reconnect.
+- **`_setupAutoSizing(onResize)`** (call from `_handleFirstUpdate()`): a `ResizeObserver` on `.lcards-size-ref` stores `this._containerSize = { width, height }` and calls `onResize(width, height)` (default: `requestUpdate()`). The first measurement waits two animation frames (parents such as the layout card inject margins in their own first update) and runs in a pass shared by every waiting card; later ones are debounced (150 ms) with a 2 px hysteresis. A size measured before a disconnect is kept and replaced only when the fresh measurement differs. It also detects a parent `card_margin` and sets `calc(100% - Npx)` on the host (`_parentMarginV`). Inside an MSD `foreignObject` it locks `_containerSize` to the design size instead. `_onConnected()` re-creates the observer after a reconnect.
 - Sizing inside nested grids (`hui-card`, layout card and view tracks) follows the rules in `.claude/rules/cards.md` ("Sizing in Nested Grids").
 
 ---
@@ -413,7 +427,7 @@ See `.claude/rules/cards.md` ("Zone System") for the rules.
 
 ## Cleanup on disconnect
 
-`LCARdSNativeCard.disconnectedCallback()` calls `_cleanup()` (removes the font `loadingdone` listener), then `_onDisconnected()`. `LCARdSCard._onDisconnected()` then:
+`LCARdSNativeCard.disconnectedCallback()` calls `_cleanup()` (stops the card's font watch), then `_onDisconnected()`. `LCARdSCard._onDisconnected()` then:
 
 - removes the card from `LCARdSCard.findByConfig()`'s set of connected cards;
 - unsubscribes data source subscriptions and removes the card from each data source it registered with (`removeCardFromSource()`);
