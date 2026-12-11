@@ -11,7 +11,8 @@ export default async function globalTeardown() {
     if (!token) return;
     const client = await HAClient.connect(token);
     try {
-        await ensureGreenAlert(client);
+        // 15 s of green: long enough for a slow tablet's late write of the last alert
+        await ensureGreenAlert(client, 60_000, 15_000);
     } finally {
         client.close();
     }
