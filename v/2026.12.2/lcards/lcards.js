@@ -1,0 +1,2 @@
+let l=null,r="/lcards/",e=null;try{const t=new URL(import.meta.url);e=t.href,l=t.searchParams.get("log");const o=t.pathname.slice(0,t.pathname.lastIndexOf("/")+1);(t.protocol==="http:"||t.protocol==="https:")&&o.startsWith("/")&&(r=t.origin===location.origin?o:t.origin+o)}catch{}window.__LCARDS_BOOT__={log:l,base:r,src:e};import("./chunks/lcards-main-DlEgyQTM.js").then(t=>t.eD);
+//# sourceMappingURL=lcards.js.map

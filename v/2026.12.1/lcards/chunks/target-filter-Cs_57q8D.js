@@ -1,0 +1,10 @@
+var k=Object.defineProperty;var l=(e,n)=>k(e,"name",{value:n,configurable:true});import{a as O,a0 as _,b as p}from"./lcards-main-DYTCs1pW.js";const w=l(e=>e==null?[]:Array.isArray(e)?e:[e],"list"),h=[{key:"domain",label:"Only these domains",read:l((e,n)=>n.split(".")[0],"read")},{key:"device_class",label:"Only these device classes",read:l((e,n)=>{var t,r,i;return(i=(r=(t=e==null?void 0:e.states)==null?void 0:t[n])==null?void 0:r.attributes)==null?void 0:i.device_class},"read")},{key:"unit_of_measurement",label:"Only these units",read:l((e,n)=>{var t,r,i;return(i=(r=(t=e==null?void 0:e.states)==null?void 0:t[n])==null?void 0:r.attributes)==null?void 0:i.unit_of_measurement},"read")},{key:"integration",label:"Only these integrations",read:l((e,n)=>{var t,r;return(r=(t=e==null?void 0:e.entities)==null?void 0:t[n])==null?void 0:r.platform},"read")}];function v({hass:e,target:n,filter:t,onChange:r,what:i="series"}){const o=O(e,n),g=_(e,o,t,n),y=t&&typeof t=="object"?t:{},b=l((c,s)=>{const m={...y,[c]:Array.isArray(s)&&s.length?s.length===1?s[0]:s:void 0},d=Object.fromEntries(Object.entries(m).filter(([,u])=>u!==void 0));r(Object.keys(d).length?d:void 0)},"set"),f=Object.keys(y).length>0;return p`
+        ${h.map(({key:c,label:s,read:m})=>{const d=[...new Set(o.map(a=>m(e,a)).filter(a=>a!=null&&a!==""))].map(String).sort(),u=w(y[c]).map(String),$=[...new Set([...d,...u])];return p`
+                <ha-selector .required=${false} .hass=${e} .label=${s} .value=${u}
+                    .selector=${{select:{multiple:true,custom_value:true,mode:"dropdown",options:$}}}
+                    @value-changed=${a=>b(c,a.detail.value)}>
+                </ha-selector>
+            `})}
+        <div class="helper-text full">${f?`${g.length} of ${o.length} entities kept as ${i}. Entities picked by name always stay.`:`Empty: every entity the target brings in (${o.length} now). Pick a device class such as power to keep only those.`}</div>
+    `}l(v,"renderTargetFilter");export{v as r};
+//# sourceMappingURL=target-filter-Cs_57q8D.js.map

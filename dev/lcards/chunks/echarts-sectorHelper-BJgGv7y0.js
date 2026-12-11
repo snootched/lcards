@@ -1,0 +1,2 @@
+var o=Object.defineProperty;var n=(e,a)=>o(e,"name",{value:a,configurable:true});import{T as s,U as c,V as d}from"./echarts-extension-Cbfaad4i.js";function l(e,a,t){var r=e.get("borderRadius");if(r==null)return t?{cornerRadius:0}:null;s(r)||(r=[r,r,r,r]);var u=Math.abs(a.r||0-a.r0||0);return{cornerRadius:c(r,function(i){return d(i,u)})}}n(l,"getSectorCornerRadius");export{l as g};
+//# sourceMappingURL=echarts-sectorHelper-BJgGv7y0.js.map
