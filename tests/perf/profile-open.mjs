@@ -1,6 +1,7 @@
 // Opening a dashboard view on the dev Home Assistant: where the time goes.
 //   node tests/perf/profile-open.mjs [dashboard/view] [rate] [runs]
-// Defaults: lcards-demo-public/dashboard-bridge (the gallery's Bridge, 110 cards), CPU
+// With one run the view is created; later runs in the same page find its cards kept
+// (LC_RECONNECT=1 measures only that). Defaults: lcards-demo-public/dashboard-bridge (the gallery's Bridge, 110 cards), CPU
 // throttle 4 (about a Tab A9; the A9+ is nearer 2), 3 runs. Needs `.ha-token` and the
 // demo board pushed (npm run demo:push). The view is opened the way a tab tap does
 // (pushState + location-changed) from the demo index, so Home Assistant and LCARdS are
@@ -59,6 +60,10 @@ await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
 const go = (path) => page.evaluate((p) => { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, path);
 
+// LC_RECONNECT=1: visit the view once before measuring, so every measured run finds its
+// cards kept by Home Assistant and connects them again (a tab switch back) instead of
+// creating them.
+if (process.env.LC_RECONNECT) { await go(`/${target}`); await page.waitForTimeout(8000); }
 const runs = [];
 const self = new Map(), selfFile = new Map(), incl = new Map();
 let sampled = 0;
@@ -112,7 +117,7 @@ const ms = (us) => (us / 1000 / RUNS).toFixed(1).padStart(8);
 const pct = (us) => (100 * us / sampled).toFixed(1).padStart(5);
 const top = (m, n, filter = () => true) => [...m].filter(([k]) => filter(k)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, us]) => `${ms(us)} ms ${pct(us)}%  ${k}`);
 const out = [
-    `# Opening /${target} at ${RATE}x CPU throttle, ${RUNS} runs (median; profile totals are per run)${process.env.LC_NO_UIX ? ', UIX blocked' : ''}`,
+    `# ${process.env.LC_RECONNECT ? 'Coming back to' : 'Opening'} /${target} at ${RATE}x CPU throttle, ${RUNS} runs (median; profile totals are per run)${process.env.LC_NO_UIX ? ', UIX blocked' : ''}`,
     `cards ${med('cards')} · to the last card ${med('toLastCardMs')} ms · script ${med('scriptMs')} ms · style ${med('styleMs')} ms · layout ${med('layoutMs')} ms · all tasks ${med('taskMs')} ms`,
     `runs: ${runs.map((x) => `${x.toLastCardMs}/${x.scriptMs}/${x.styleMs}/${x.layoutMs}`).join('  ')}  (last card/script/style/layout)`,
     '', '## Self time per source file', ...top(selfFile, 40),
