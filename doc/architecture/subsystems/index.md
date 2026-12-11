@@ -12,7 +12,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 
 | Subsystem | Singleton | Class (file under `src/`) | Role |
 |-----------|-----------|---------------------------|------|
-| [Animation Manager](#animation-manager) | `animationManager` | `AnimationManager` (`core/animation/AnimationManager.js`) | anime.js v4 orchestration, scoped per overlay |
+| [Animation Manager](#animation-manager) | `animationManager` | `AnimationManager` (`core/animation/AnimationManager.js`) | anime.js orchestration, scoped per overlay |
 | [Asset Manager](#asset-manager) | `assetManager` | `AssetManager` (`core/assets/AssetManager.js`) | SVG / font / audio / image loading and caching |
 | [Borg Assimilation](#borg-assimilation) | `borgAssimilationManager` | `BorgAssimilationManager` (`core/borg/BorgAssimilationManager.js`) | The assimilate / deassimilate screen takeover |
 | [Component Manager](#component-manager) | `componentManager` | `ComponentManager` (`core/components/ComponentManager.js`) | Named multi-segment SVG component registry |
@@ -105,7 +105,7 @@ Consult this when wiring interactions on a card element or running an action fro
 
 **`window.lcards.core.animationManager`** · [Full reference →](./animation-manager.md)
 
-Orchestrates anime.js v4 animations scoped per overlay. Integrates with DataSource thresholds and the Rules Engine for reactive and rule-triggered playback.
+Orchestrates anime.js animations scoped per overlay. Integrates with DataSource thresholds and the Rules Engine for reactive and rule-triggered playback.
 
 Consult this when implementing card animations, wiring entity-change or datasource triggers, or using built-in presets like `pulse` and `slide`.
 

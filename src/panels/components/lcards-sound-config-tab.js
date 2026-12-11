@@ -882,6 +882,7 @@ export class LCARdSSoundConfigTab extends LitElement {
         <!-- ── BROWSER AUTOPLAY NOTICE ── -->
         <lcards-message
           type="info"
+          markup
           .message=${`Most sounds play after your first tap. <em>System Ready</em> plays on page load only if the browser allows autoplay here. <a href="${docsUrl(DOCS.soundAutoplay)}" target="_blank" rel="noopener noreferrer">Browser setup</a>`}
         ></lcards-message>
 

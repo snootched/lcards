@@ -936,7 +936,9 @@ export class LCARdSColorSectionV2 extends LitElement {
             dialog.open = true;
 
             const content = document.createElement('div');
-            content.innerHTML = message;
+            // Plain text: messages carry user ids and error texts (no markup parsing)
+            content.textContent = message;
+            content.style.whiteSpace = 'pre-line';
             content.style.padding = '16px';
             dialog.appendChild(content);
 
@@ -972,7 +974,9 @@ export class LCARdSColorSectionV2 extends LitElement {
             dialog.open = true;
 
             const content = document.createElement('div');
-            content.innerHTML = message;
+            // Plain text: messages carry user ids and error texts (no markup parsing)
+            content.textContent = message;
+            content.style.whiteSpace = 'pre-line';
             content.style.padding = '16px';
             content.style.lineHeight = '1.5';
             dialog.appendChild(content);

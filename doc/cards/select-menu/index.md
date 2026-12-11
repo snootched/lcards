@@ -131,6 +131,7 @@ hold_action:
 | `options` | object / list | the entity's options | Labels, icons, styles and actions per option, and which options show: see [options](./options#options) |
 | `style` | object | from the preset | Colours, text and borders for every option: see [style](./styles#style) |
 | `button_template` | object | - | Any other button card keys for every option: see [button_template](./styles#button-template) |
+| `glide_changes` | boolean / object | `true` | Options that change place glide there: see [Moving options](./options#moving-options) |
 | `tap_action` | object | select the option | Replaces the tap of every option: see [Actions](./options#actions) |
 | `hold_action` | object | `action: none` | Hold action for every option |
 | `double_tap_action` | object | `action: none` | Double-tap action for every option |

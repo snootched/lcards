@@ -85,7 +85,7 @@
 
 
 import { html, css } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -190,7 +190,7 @@ export class LCARdSSlider extends LCARdSButton {
                  * With position:absolute the SVG has zero flow contribution. The
                  * container height is determined entirely by CSS/grid (height:100%
                  * resolves from the grid track), the SVG silently fills it.
-                 * NOTE: The SVG is injected via unsafeHTML() so it has no class; the
+                 * NOTE: The SVG is injected via morphMarkup() so it has no class; the
                  * child selector (.slider-container > svg) is required to reach it.
                  * .slider-svg is kept as a fallback for any direct SVG element usage. */
                 .slider-container > svg,
@@ -387,14 +387,26 @@ export class LCARdSSlider extends LCARdSButton {
 
         // Value-tween state (see value_tween config). _displayValue/_displayMarkerValues
         // are plain (non-reactive) fields — they're mutated every animation frame by
-        // _valueTween's onUpdate and must NOT trigger a Lit re-render each tick. The
+        // the value follower and must NOT trigger a Lit re-render each tick. The
         // authoritative _sliderValue/_resolvedMarkerValues (both reactive/tracked
         // elsewhere) always reflect the true target; these track the currently-painted
         // (possibly mid-tween) visual position, applied imperatively by
         // _updateAnimatedElements() on top of the already-correct full render.
         this._displayValue = 0;
         this._displayMarkerValues = [];
+        // The glide under way (the follower below while it moves), else null
+        /** @type {any} */
         this._valueTween = null;
+        // anime.js createAnimatable over the shown value and markers (_createValueFollow),
+        // the settings it was built with, what it glides to and where markers started
+        /** @type {any} */
+        this._valueFollow = null;
+        /** @type {string|null} */
+        this._valueFollowKey = null;
+        /** @type {{ value: number, markers: Array<number|null> } | null} */
+        this._followTargets = null;
+        /** @type {Array<number|null>} */
+        this._followStartMarkers = [];
         // True from the moment _handleHassUpdate() decides a tween WILL start through
         // to _maybeStartValueTween() actually creating the anime instance. Needed
         // because _effectiveSliderValue()/_effectiveMarkerValue() must already return
@@ -734,8 +746,8 @@ export class LCARdSSlider extends LCARdSButton {
         const tweenConfig = this.config?.value_tween;
         const enabled = tweenConfig?.enabled !== false;
         const reducedMotion = prefersReducedMotion();
-        const anime = window.lcards?.anim?.anime;
-        return enabled && !reducedMotion && typeof anime === 'function' && !!this.shadowRoot;
+        const createAnimatable = window.lcards?.anim?.animejs?.createAnimatable;
+        return enabled && !reducedMotion && typeof createAnimatable === 'function' && !!this.shadowRoot;
     }
 
     /**
@@ -761,8 +773,7 @@ export class LCARdSSlider extends LCARdSButton {
         const available = this._valueTweenAvailable();
 
         if (!available) {
-            this._valueTween?.cancel();
-            this._valueTween = null;
+            this._stopValueFollow();
             this._pendingTween = false;
             this._setPillTransitionsSuspended(false);
             this._displayValue = to;
@@ -770,90 +781,132 @@ export class LCARdSSlider extends LCARdSButton {
             return;
         }
 
-        // If a tween is already mid-flight, restart from the currently-painted
-        // position (not the stale `from`) so the new tween doesn't visually snap back.
-        const startFrom = this._valueTween ? this._displayValue : from;
-        const startMarkers = this._valueTween ? (this._displayMarkerValues || prevMarkerValues) : prevMarkerValues;
-        this._valueTween?.cancel();
-
         // Pills have their own CSS opacity transition (.pill { transition: opacity
         // 0.15s ease-out }), added long before this feature to softly fade a single
         // once-per-real-render opacity change. Now that value_tween drives opacity
         // every animation frame, that CSS transition keeps retargeting mid-flight and
         // never catches up — producing a visible jank/pause right as the JS tween
         // stops and the CSS transition has to finish its own lagging 150ms. Suspend it
-        // for the duration of the JS tween; restore it in onComplete/below so the
+        // for the duration of the JS tween; restore it when the glide settles so the
         // original lightweight fade still applies whenever value_tween is off/disabled.
         const pillsTargeted = tweenConfig?.targets?.track !== false && this._mode === 'pills';
         this._setPillTransitionsSuspended(pillsTargeted);
 
         const duration = Math.max(0, Math.min(5000, tweenConfig?.duration ?? 500));
-        // 'spring' isn't a named anime.js ease string — it requires an actual
-        // anime.spring() Spring instance (exposed as window.lcards.anim.spring;
-        // the deprecated alias is createSpring(), which just logs a console
-        // warning and constructs the identical thing — never call it directly).
-        //
-        // CRITICAL: anime.js v4 completely IGNORES the `duration` passed to the
-        // anime() call below whenever `ease` is a Spring instance — it always uses
-        // the spring's own physics-derived `settlingDuration` instead (see
-        // node_modules/animejs animation.js: `hasSpring ? ease.settlingDuration :
-        // duration`). Constructing the spring from raw {mass, stiffness, damping}
-        // (the previous approach here) ignores value_tween.duration entirely and
-        // can settle far slower than configured — e.g. {mass:1, stiffness:100,
-        // damping:10} is a zeta≈0.5 underdamped spring whose natural settling
-        // duration is ~1.7-2s regardless of what duration/config says, which reads
-        // as a long, slow, oscillating "jank" tail rather than a bug in the tween
-        // logic itself. Constructing from {duration, bounce} instead (anime.js's
-        // "perceived duration" API — see Spring.calculateSDFromBD()) derives
-        // stiffness/damping FROM the configured duration, so the spring's actual
-        // settling time tracks value_tween.duration instead of ignoring it.
-        //
-        // bounce and damping ratio (zeta) are related by zeta = 1 - bounce (verified
-        // directly against the installed anime.js Spring class): the old raw-physics
-        // {mass:1, stiffness:100, damping:10} spring had zeta≈0.5, a genuinely
-        // underdamped/visibly-bouncy spring — bounce:0.5 reproduces that exact same
-        // damping ratio (settlingDuration≈1440ms for a 500ms configured duration,
-        // vs the old version's coincidental, duration-independent ~1760ms). A lower
-        // bounce (e.g. 0.2, zeta=0.8) is close to critically damped and reads as
-        // barely any spring effect at all — that undershoot was the bug reported
-        // after the first duration-based attempt.
         const easeName = tweenConfig?.ease ?? 'outQuad';
-        const ease = easeName === 'spring'
-            ? window.lcards.anim.spring({ duration, bounce: 0.5 })
-            : easeName;
+        this._followTargets = { value: to, markers: [...targetMarkers] };
 
-        this._displayValue = startFrom;
-        this._displayMarkerValues = [...startMarkers];
-        // The real tween now owns display state via _valueTween — the "about to
-        // tween" placeholder is no longer needed.
+        // A glide under way with the same settings is retargeted where it is
+        // (createAnimatable); otherwise a new follower starts from the shown position:
+        // mid-glide the painted one, settled the old value (the follower would hold a
+        // stale value after a drag, which moves the slider without it).
+        const key = `${duration}|${easeName}|${targetMarkers.length}`;
+        if (!this._valueTween || !this._valueFollow || this._valueFollowKey !== key) {
+            const startFrom = this._valueTween ? this._displayValue : from;
+            const startMarkers = this._valueTween ? (this._displayMarkerValues || prevMarkerValues) : prevMarkerValues;
+            this._stopValueFollow();
+            this._valueFollow = this._createValueFollow(startFrom, targetMarkers.map((tm, i) => startMarkers[i] ?? tm), duration, easeName);
+            this._valueFollowKey = key;
+            this._displayValue = startFrom;
+            this._displayMarkerValues = targetMarkers.map((tm, i) => startMarkers[i] ?? tm);
+            this._followStartMarkers = [...startMarkers];
+        }
+        // The follower now owns display state via _valueTween: the "about to tween"
+        // placeholder is no longer needed.
         this._pendingTween = false;
+        this._valueTween = this._valueFollow;
 
-        // `t` rides the same duration/ease curve as `v` but always spans 0→1 — needed
-        // so markers still animate even when the primary value itself doesn't change
-        // (e.g. a marker's own bound entity moved), when `v`'s span would otherwise be 0.
-        const proxy = { v: startFrom, t: 0 };
-        const anime = window.lcards.anim.anime;
-        this._valueTween = anime(proxy, {
-            v: [startFrom, to],
-            t: [0, 1],
-            duration,
-            ease,
-            onUpdate: () => {
-                this._displayValue = proxy.v;
-                this._displayMarkerValues = targetMarkers.map((tv, i) => {
-                    const sv = startMarkers[i];
-                    if (sv == null || tv == null) return tv;
-                    return sv + (tv - sv) * proxy.t;
-                });
-                this._updateAnimatedElements();
-            },
-            onComplete: () => {
-                this._displayValue = to;
-                this._displayMarkerValues = [...targetMarkers];
-                this._valueTween = null;
-                this._setPillTransitionsSuspended(false);
-            }
-        });
+        const follow = this._valueFollow;
+        follow.v(to);
+        targetMarkers.forEach((tm, i) => { if (tm != null) follow[`m${i}`](tm); });
+    }
+
+    /**
+     * An anime.js animatable (createAnimatable) over the shown value and markers.
+     * `v` is the value and `m0`, `m1`, ... the markers; each glides to whatever it is
+     * set to next, from where it is. anime.js writes them through setters, which
+     * paint once per frame.
+     *
+     * 'spring' isn't a named anime.js ease string: it is a spring() built from
+     * {duration, bounce} (the "perceived duration" API), so its settling time tracks
+     * value_tween.duration. anime.js ignores `duration` when the ease is a spring and
+     * uses the spring's own settlingDuration; a spring built from raw
+     * {mass, stiffness, damping} would settle in about 1.7 s whatever the duration.
+     * bounce 0.5 is a damping ratio of 0.5, the visibly bouncy spring the slider has
+     * always had (a lower bounce reads as no spring at all).
+     * @param {number} startValue
+     * @param {Array<number|null>} startMarkers - one per resolved marker
+     * @param {number} duration
+     * @param {string} easeName
+     * @returns {any}
+     * @private
+     */
+    _createValueFollow(startValue, startMarkers, duration, easeName) {
+        const anim = /** @type {any} */ (window.lcards.anim.animejs);
+        const ease = easeName === 'spring' ? anim.spring({ duration, bounce: 0.5 }) : easeName;
+        /** @type {Record<string, number>} */
+        const values = { v: startValue };
+        startMarkers.forEach((m, i) => { values[`m${i}`] = m ?? 0; });
+
+        const state = {};
+        let scheduled = false;
+        let follow = null;
+        const paint = () => {
+            scheduled = false;
+            if (!follow || this._valueFollow !== follow) return;
+            this._onValueFollowFrame(values, follow);
+        };
+        /** @type {Record<string, any>} */
+        const props = {};
+        for (const key of Object.keys(values)) {
+            Object.defineProperty(state, key, {
+                enumerable: true,
+                get: () => values[key],
+                set: (x) => {
+                    values[key] = x;
+                    if (!scheduled) { scheduled = true; queueMicrotask(paint); }
+                }
+            });
+            props[key] = { duration, ease };
+        }
+        follow = anim.createAnimatable(state, props);
+        return follow;
+    }
+
+    /**
+     * One painted frame of the value follower: the shown value and markers, then the
+     * elements that show them; when every property has arrived, the final values.
+     * @param {Record<string, number>} values
+     * @param {any} follow
+     * @private
+     */
+    _onValueFollowFrame(values, follow) {
+        const targets = this._followTargets || { value: this._sliderValue, markers: [] };
+        const startMarkers = this._followStartMarkers || [];
+        this._displayValue = values.v;
+        this._displayMarkerValues = targets.markers.map((tm, i) =>
+            (tm == null || startMarkers[i] == null) ? tm : values[`m${i}`]);
+        this._updateAnimatedElements();
+
+        const settled = Object.values(follow.animations || {}).every((/** @type {any} */ a) => a.completed || a.paused);
+        if (settled) {
+            this._displayValue = targets.value;
+            this._displayMarkerValues = [...targets.markers];
+            this._valueTween = null;
+            this._setPillTransitionsSuspended(false);
+        }
+    }
+
+    /**
+     * Stop the value follower where it is (disconnect, or motion no longer allowed).
+     * @private
+     */
+    _stopValueFollow() {
+        const follow = this._valueFollow;
+        this._valueFollow = null;
+        this._valueFollowKey = null;
+        this._valueTween = null;
+        follow?.revert();
     }
 
     /**
@@ -869,6 +922,8 @@ export class LCARdSSlider extends LCARdSButton {
         const pills = (this.shadowRoot.querySelectorAll('.pill'));
         pills.forEach((pill) => {
             pill.style.transition = suspend ? 'none' : '';
+            // the pills stay across renders (morphMarkup): leave no empty style attribute
+            if (!suspend && !pill.getAttribute('style')) pill.removeAttribute('style');
         });
     }
 
@@ -2594,13 +2649,13 @@ export class LCARdSSlider extends LCARdSButton {
         // — while a value_tween is active, _effectiveSliderValue() changes every
         // animation frame, which would make this hash miss on every incidental
         // re-render an unrelated part of the app triggers during the tween window
-        // (e.g. the base class's _scheduleTemplateUpdate(), which fires a
-        // requestUpdate() after every HASS change regardless of whether anything
-        // changed) — forcing an expensive full tick/label rebuild each time, only
+        // (e.g. the base class's _scheduleTemplateUpdate(), which asks for a render
+        // after a tracked entity's change unless its template pass found nothing new)
+        // — forcing an expensive full tick/label rebuild each time, only
         // for the per-frame imperative updater to immediately overwrite it again on
         // the very next frame. Keeping this stable means such re-renders keep
         // hitting the cache and skip the rebuild entirely; since the DOM subtree is
-        // then untouched (unsafeHTML no-ops on an unchanged string), the imperative
+        // then untouched (morphMarkup no-ops on an unchanged string), the imperative
         // overlay's in-progress attributes are left completely undisturbed. The one
         // place this value actually needs to reflect the tween (the "settle" render
         // that happens before a tween starts, via _pendingTween) still gets it right
@@ -3113,9 +3168,9 @@ export class LCARdSSlider extends LCARdSButton {
      *
      * This matters because at least one such re-render is essentially guaranteed
      * during almost every tween: the base class's _scheduleTemplateUpdate()
-     * (LCARdSCard.js) unconditionally calls requestUpdate() one rAF + one async
-     * template round-trip after every HASS change, regardless of whether anything
-     * actually changed — and that round-trip typically resolves well inside this
+     * (LCARdSCard.js) can call requestUpdate() one rAF + one async template
+     * round-trip after a tracked entity's change (it skips the render only when
+     * the template pass found nothing new) — and that round-trip typically resolves well inside this
      * card's ~500ms tween window. Without this indirection, that unrelated
      * requestUpdate() would rebuild the full SVG from the (already-final)
      * authoritative value, snapping the fill/needle/markers to 100% early; this
@@ -3542,7 +3597,9 @@ export class LCARdSSlider extends LCARdSButton {
         const x = axis === 'x' ? pos : fixed;
         const y = axis === 'x' ? fixed : pos;
 
-        el.setAttribute('transform', `translate(${x},${y}) rotate(${rotation})`);
+        // as the generator writes it: labels (text) carry no rotate, shapes always do
+        const plainLabel = el.tagName.toLowerCase() === 'text' && Number(rotation) === 0;
+        el.setAttribute('transform', plainLabel ? `translate(${x},${y})` : `translate(${x},${y}) rotate(${rotation})`);
     }
 
     /**
@@ -4247,6 +4304,7 @@ export class LCARdSSlider extends LCARdSButton {
         // Inject track content
         const trackZoneElement = shellElement.querySelector('#track-zone');
         if (trackZoneElement && trackContent) {
+            // trusted-markup: generated track markup, written on a detached document
             trackZoneElement.innerHTML = trackContent;
         }
 
@@ -4256,6 +4314,7 @@ export class LCARdSSlider extends LCARdSButton {
         if (effectiveMode === 'gauge' && trackZoneElement && trackZone) {
             const markerSvg = this._generateGaugeMarkers(trackZone, orientation);
             if (markerSvg) {
+                // trusted-markup: generated marker markup, written on a detached document
                 trackZoneElement.innerHTML += markerSvg;
             }
         }
@@ -4285,6 +4344,7 @@ export class LCARdSSlider extends LCARdSButton {
                     shellElement.querySelector(fallbackId);
 
                 if (targetElement) {
+                    // trusted-markup: generated progress markup, written on a detached document
                     targetElement.innerHTML = progressBarContent;
                 }
             }
@@ -4301,6 +4361,7 @@ export class LCARdSSlider extends LCARdSButton {
         if ((effectiveMode === 'gauge' || ownRangeColumn) && rangeZone) {
             const rangeZoneEl = shellElement.querySelector('#range-zone');
             if (rangeZoneEl) {
+                // trusted-markup: generated gauge band markup, written on a detached document
                 rangeZoneEl.innerHTML = this._generateGaugeBandRanges(rangeZone.width, rangeZone.height, ownRangeColumn);
             }
         }
@@ -4372,7 +4433,7 @@ export class LCARdSSlider extends LCARdSButton {
             const hitLeft = Math.max(0, Math.min(cardWidth - hitWidth, controlZone.x - (hitWidth - controlZone.width) / 2));
             return html`
                 <div class="slider-container" style="${containerStyle}">
-                    ${unsafeHTML(finalSvg)}
+                    ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                     ${!this._controlConfig.locked ? html`
                         <div
                             class="slider-input-overlay vertical-slider-overlay"
@@ -4409,7 +4470,7 @@ export class LCARdSSlider extends LCARdSButton {
 
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(finalSvg)}
+                ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!this._controlConfig.locked ? html`
                     <input
                         type="range"
@@ -5052,7 +5113,7 @@ export class LCARdSSlider extends LCARdSButton {
         const label = this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider';
         return html`
             <div class="slider-container" style="${containerStyle}">
-                ${unsafeHTML(finalSvg)}
+                ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!locked && ring ? html`
                     <div
                         class="ring-overlay ${this._sliderStyle?.ring?.focus_ring === true ? 'show-focus' : ''}"
@@ -5974,9 +6035,8 @@ export class LCARdSSlider extends LCARdSButton {
         super.disconnectedCallback();
         this._animationContainer = null;
 
-        // Cancel any in-flight value_tween animation
-        this._valueTween?.cancel();
-        this._valueTween = null;
+        // Stop any in-flight value_tween glide
+        this._stopValueFollow();
 
         // A pending keyboard commit on the ring is dropped with the card.
         if (this._ringKeyCommitTimer) {

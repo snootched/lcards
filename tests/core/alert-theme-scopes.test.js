@@ -33,13 +33,13 @@ test('nested scopes shift from their own originals and restore exactly', () => {
     const view = scope('LCARS Modern', { '--lcars-ui-primary': '#ff9966' });
     const section = scope('LCARS Picard', { '--lcars-ui-primary': '#3366cc', '--lcars-ui-tertiary': 'var(--lcars-ui-primary)' });
     const r = applyAlertToScopes('red_alert', [view, section]);
-    assert.deepEqual(r, { count: 2, fresh: 2 });
+    assert.deepEqual(r, { count: 2, fresh: 2, freshScopes: [view, section] });
     assert.notEqual(view.get('--lcars-ui-primary'), '#ff9966');
     assert.notEqual(section.get('--lcars-ui-primary'), '#3366cc');
     assert.equal(section.get('--lcars-ui-tertiary'), 'var(--lcars-ui-primary)');   // reference left to follow
     // Switching modes re-shifts from the originals (no drift), nothing new
     const red = view.get('--lcars-ui-primary');
-    assert.deepEqual(applyAlertToScopes('blue_alert', [view, section]), { count: 2, fresh: 0 });
+    assert.deepEqual(applyAlertToScopes('blue_alert', [view, section]), { count: 2, fresh: 0, freshScopes: [] });
     assert.notEqual(view.get('--lcars-ui-primary'), red);
     restoreThemeScopes();
     assert.equal(view.get('--lcars-ui-primary'), '#ff9966');
@@ -50,7 +50,8 @@ test('a scope Home Assistant re-themed during the alert takes its new originals,
     const view = scope('LCARS Modern', { '--lcars-ui-primary': '#ff9966' });
     applyAlertToScopes('red_alert', [view]);
     view.rethemed('LCARS Modern__dark', { '--lcars-ui-primary': '#cc6633' });
-    assert.deepEqual(applyAlertToScopes('red_alert', [view]), { count: 1, fresh: 1 });
+    // (the event the theme manager sends names the scope, so only the cards inside it re-process)
+    assert.deepEqual(applyAlertToScopes('red_alert', [view]), { count: 1, fresh: 1, freshScopes: [view] });
     assert.notEqual(view.get('--lcars-ui-primary'), '#cc6633');
     restoreThemeScopes();
     assert.equal(view.get('--lcars-ui-primary'), '#cc6633');

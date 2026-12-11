@@ -1310,7 +1310,7 @@ export class LCARdSPackExplorerTab extends LitElement {
     return definition?.svg ? html`
       <lcards-form-section header="SVG Preview" icon="mdi:eye-outline" ?expanded=${true} ?outlined=${true} ?noCollapse=${true}>
         <div class="svg-preview-container">
-          ${unsafeHTML(definition.svg)}
+          ${unsafeHTML(/* trusted-markup: built-in pack SVG shipped with LCARdS */ definition.svg)}
         </div>
       </lcards-form-section>
     ` : '';
@@ -1545,7 +1545,7 @@ export class LCARdSPackExplorerTab extends LitElement {
     if (this._svgContent) {
       return html`
         <div class="svg-preview-container">
-          ${unsafeHTML(this._svgContent)}
+          ${unsafeHTML(/* trusted-markup: SVG from AssetManager, sanitized when registered */ this._svgContent)}
         </div>
       `;
     }
@@ -1690,7 +1690,7 @@ export class LCARdSPackExplorerTab extends LitElement {
             <img
               src="${bundleUrl(asset.url)}"
               alt="${asset.label || asset.key}"
-              @error=${(e) => { e.target.style.display='none'; e.target.insertAdjacentHTML('afterend', '<span style="color:var(--secondary-text-color)">Image not found</span>'); }}
+              @error=${(e) => { e.target.style.display='none'; /* trusted-markup: static fallback text */ e.target.insertAdjacentHTML('afterend', '<span style="color:var(--secondary-text-color)">Image not found</span>'); }}
             />
           </div>
         </lcards-form-section>

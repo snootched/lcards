@@ -1,0 +1,282 @@
+# Perf update path (2026-12-09): the card render path of reports/perf-animejs5. Cards
+# keep their SVG nodes across renders (morphMarkup), light variables live on the card,
+# templates compile once. Each block shows one thing that must keep working; add
+# ?lcards_morph=0 to the page URL to compare with the old full replacement.
+title: Perf update path
+path: perf-update-path
+type: sections
+max_columns: 4
+sections:
+  # 1. Burst: one tap changes four entities; every card follows in one go
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "1  BURST: ONE TAP, FOUR ENTITIES" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: SCENE, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: homeassistant.toggle
+          target:
+            entity_id:
+              - input_boolean.lcards_test_toggle
+              - input_boolean.lcards_test_lights
+              - input_boolean.lcards_test_lamp_power
+              - input_boolean.lcards_test_doors
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text: { name: { content: TOGGLE, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text: { name: { content: LIGHTS, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_doors
+        preset: lozenge
+        text: { name: { content: DOORS, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-elbow
+        entity: input_boolean.lcards_test_toggle
+        elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+        text: { label: { content: "TOGGLE {entity.state}", show: true, position: center, color: theme:colors.ui.tertiary } }
+        grid_options: { columns: 12, rows: 2 }
+      - type: custom:lcards-elbow
+        entity: input_boolean.lcards_test_lights
+        elbow: { type: header-right, segment: { bar_width: 90, bar_height: 20 } }
+        text: { label: { content: "LIGHTS {entity.state}", show: true, position: center, color: theme:colors.ui.tertiary } }
+        grid_options: { columns: 12, rows: 2 }
+  # 2. Light colour on the card host: brightness ramps restyle only these cards
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "2  LIGHT COLOUR AND BRIGHTNESS" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_lamp_level
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: LEVEL } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_lamp_hue
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: HUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-button
+        entity: light.lcards_test_lamp
+        preset: lozenge
+        tap_action: { action: none }
+        text:
+          name: { content: MATCH LIGHT, show: true }
+          label: { content: "{entity.attributes.brightness}", show: true, position: top-right }
+        style:
+          card:
+            color:
+              background:
+                active: match-light
+                inactive: var(--lcards-gray)
+        grid_options: { columns: 8, rows: 1 }
+      # hover styles on a light button: hover, then change LEVEL while still hovering
+      # (interactive: true, since a button with no tap action is decorative and ignores hover)
+      - type: custom:lcards-button
+        entity: light.lcards_test_lamp
+        preset: lozenge
+        tap_action: { action: none }
+        interactive: true
+        text: { name: { content: HOVER ME, show: true } }
+        style:
+          card:
+            color:
+              background:
+                active: match-light
+                inactive: var(--lcards-gray)
+                hover: var(--lcards-blue)
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        entity: light.lcards_test_lamp
+        preset: pills-left-border
+        text: { name: { content: TEST LAMP, show: true } }
+        grid_options: { columns: 8, rows: 1 }
+  # 3. Nodes kept: running animations and textures do not restart on a state change
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "3  ANIMATIONS AND TEXTURES KEEP RUNNING" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text: { name: { content: PULSE, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        animations:
+          - trigger: on_load
+            preset: pulse
+            loop: true
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text: { name: { content: TEXTURE, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        tap_action: { action: toggle }
+        shape_texture:
+          preset: pulse
+          opacity: 0.8
+          config: { color: var(--lcars-alert-red) }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-elbow
+        entity: input_boolean.lcards_test_toggle
+        elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+        text: { label: { content: "GLOW {entity.state}", show: true, position: center, color: theme:colors.ui.tertiary } }
+        animations:
+          - trigger: on_load
+            preset: glow
+            loop: true
+        grid_options: { columns: 8, rows: 2 }
+  # 4. Templates: token and JavaScript text follow the value (compiled once)
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "4  TOKEN AND JAVASCRIPT TEMPLATES" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: panel-dark
+        interactive: false
+        text:
+          name: { content: TOKEN, show: true, position: top-left }
+          label: { content: "{entity.state}", position: bottom-right }
+          state: { content: "[[[ return Number(entity.state) > 80 ? 'HIGH' : 'LOW'; ]]]", show: true, position: center }
+        grid_options: { columns: 12, rows: 2 }
+      - type: custom:lcards-select-menu
+        entity: input_select.lcards_test_mode
+        preset: lozenge
+        grid_options: { columns: 12, rows: 2 }
+  # 5. Alert mode: interactive buttons recolour (the hover handler writes fill at run time)
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "5  ALERT MODE RECOLOURS" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: RED ALERT, show: true } }
+        tap_action: { action: perform-action, perform_action: lcards.red_alert }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: ALL CLEAR, show: true } }
+        tap_action: { action: perform-action, perform_action: lcards.clear_alert }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_select.lcards_alert_mode
+        preset: lozenge
+        tap_action: { action: none }
+        text: { name: { content: MODE, show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text: { name: { content: INTERACTIVE, show: true } }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        interactive: false
+        text: { name: { content: NOT INTERACTIVE, show: true } }
+        grid_options: { columns: 8, rows: 1 }
+  # 6. A button inside an MSD keeps its nodes too
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "6  MSD CONTROL" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-msd-card
+        msd:
+          base_svg: { source: none }
+          view_box: [0, 0, 400, 120]
+          overlays:
+            - id: lamp_ctl
+              type: control
+              position: [40, 20]
+              size: [320, 80]
+              card:
+                type: custom:lcards-button
+                preset: lozenge
+                entity: light.lcards_test_lamp
+                tap_action: { action: none }
+                text:
+                  name: { content: "BRIGHTNESS {entity.attributes.brightness}", show: true }
+        grid_options: { columns: 12, rows: 4 }
+  # 7. Live charts: new points draw at once by default; value_tween glides them
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: bar-label-left
+        height: 40
+        text: { label: { content: "7  LIVE CHARTS: INSTANT AND VALUE TWEEN" } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 10min
+        sources:
+          - entity: input_number.lcards_test_value
+            name: Instant
+        grid_options: { columns: 18, rows: 4 }
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 10min
+        sources:
+          - entity: input_number.lcards_test_value
+            name: Value tween
+        style:
+          animation:
+            value_tween:
+              enabled: true
+              duration: 400
+        grid_options: { columns: 18, rows: 4 }

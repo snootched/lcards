@@ -63,6 +63,7 @@
  */
 
 import { html, css } from 'lit';
+import { restoreUixTheme } from '../utils/uix-theme.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -782,6 +783,8 @@ export class LCARdSElbow extends LCARdSButton {
         if ((hasSimpleInteraction || hasSegmentedInteraction) && this._elbowGeometry) {
             lcardsLog.debug('[LCARdSElbow] Re-setting up interactivity after render');
             this._setupElbowInteractivity();
+        } else if (!hasSimpleInteraction && !hasSegmentedInteraction) {
+            this._cleanupElbowInteractivity();
         }
 
         // Re-attach symbiont element after each render (Lit may recreate container div)
@@ -1950,11 +1953,27 @@ export class LCARdSElbow extends LCARdSButton {
     }
 
     /**
+     * Remove the hover/pressed listeners of every elbow part.
+     * @private
+     */
+    _cleanupElbowInteractivity() {
+        for (const key of ['_elbowInteractivityCleanup', '_elbowOuterInteractivityCleanup', '_elbowInnerInteractivityCleanup']) {
+            if (this[key]) {
+                this[key]();
+                this[key] = null;
+            }
+        }
+    }
+
+    /**
      * Setup elbow interactivity for hover and pressed states
      * Uses base class method for consistent interaction handling
      * @private
      */
     _setupElbowInteractivity() {
+        // The nodes stay across renders (morphMarkup), so listeners from an earlier
+        // setup that no longer applies are not thrown away with them
+        this._cleanupElbowInteractivity();
         const isSegmented = this._elbowConfig?.style === 'segmented';
 
         if (isSegmented) {
@@ -3093,6 +3112,10 @@ export class LCARdSElbow extends LCARdSButton {
         if (!container) return;
 
         if (!container.contains(this._symbiontElement)) {
+            // The elbow opts out of the theme's UIX card styles (utils/uix-theme.js);
+            // the card it holds is somebody else's and keeps them. Before the card is
+            // attached: UIX reads the variable when it styles the card.
+            restoreUixTheme(container, this);
             container.appendChild(this._symbiontElement);
             this._symbiontMounted = true;
             lcardsLog.debug('[LCARdSElbow] Symbiont: attached to container');
@@ -3118,6 +3141,14 @@ export class LCARdSElbow extends LCARdSButton {
             if (!imprintTarget) {
                 // Inner element not ready yet — wait and retry
                 if (++attempts < maxAttempts) setTimeout(tryInject, delayMs);
+                return;
+            }
+
+            // An embedded card that is still on its way to its first full render
+            // (an LCARdS card holds it for its config and templates): inject after it
+            const pending = /** @type {any} */ (imprintTarget).isUpdatePending ? /** @type {any} */ (imprintTarget).updateComplete : null;
+            if (pending?.then) {
+                pending.then(() => { if (++attempts < maxAttempts) tryInject(); }, () => {});
                 return;
             }
 
@@ -3155,7 +3186,8 @@ export class LCARdSElbow extends LCARdSButton {
         const fullCss      = [imprintCss, customCss].filter(Boolean).join('\n\n');
 
         // Skip DOM mutation when styles haven't changed (called on every HASS update)
-        if (fullCss === this._lastImprintCss) return true;
+        // and the style element is still where it was put
+        if (fullCss === this._lastImprintCss && (!fullCss || cardElement.shadowRoot?.querySelector('#lcards-symbiont-imprint'))) return true;
 
         // Nothing to inject — record the empty state and exit cleanly.
         // _lastImprintCss is only set here (empty) or after a successful injection

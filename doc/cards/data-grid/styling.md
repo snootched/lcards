@@ -1,5 +1,5 @@
 ---
-description: "Data grid card styling and animation: style layers from grid to cell, style keys, header rows, CSS Grid layout, the LCARS colour cascade, highlighting changed cells and filters."
+description: "Data grid card styling and animation: style layers from grid to cell, style keys, header rows, CSS Grid layout, the LCARS colour cascade, highlighting changed cells, gliding moved rows and filters."
 ---
 
 # Styling and Animation
@@ -350,6 +350,38 @@ highlight_changes:
 | `highlight_changes.ease` | string | `outQuad` | Easing |
 | `highlight_changes.params` | object | - | Preset params, such as `max_scale: 1.08` for pulse, `color` and `blur_max` for glow. `duration` and `ease` here win over the ones above |
 | `highlight_changes.max_cells` | number | all, up to 100 | The most cells to animate at once, for large grids. A value you set has no cap |
+
+## Gliding moved rows
+
+**`glide_changes` lets rows that change place glide to their new position instead of jumping.** It is on by default; `false` turns it off, and an object sets the speed.
+
+- Rows move when they come from a Home Assistant target with `sort: state` ([rows](./data#rows)): a value passing another one swaps their rows. Each row keeps its cells, so they glide together.
+- Only the place changes: colours and text update at once, and `highlight_changes` still flashes only the cell whose value changed, not a row that moved past it.
+- Under reduced motion rows jump to their place.
+
+```yaml
+type: custom:lcards-data-grid
+data_mode: data
+rows:
+  - values: [System, Level]
+    header: true
+  - target:
+      label_id: power_systems
+    values:
+      - "{entity.name}"
+      - "{entity}"
+    sort: state
+grid:
+  grid-template-columns: 2fr 1fr
+glide_changes:
+  duration: 600
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `glide_changes` | boolean / object | `true` | `true` glides moved rows, `false` makes them jump, or the keys below |
+| `glide_changes.duration` | number | `350` | Length of the glide in ms |
+| `glide_changes.ease` | string | `outQuad` | Easing |
 
 ## Filters
 

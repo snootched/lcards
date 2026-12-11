@@ -224,6 +224,33 @@ window.lcards.debug.datasources.getStats('temp_sensor')
 
 ---
 
+## Render path off switch
+
+**The button family keeps its SVG nodes across renders (`morphMarkup()`, see [Card Foundation: Render path](../architecture/cards/lcards-card-foundation.md#render-path-morphmarkup)). Turn it off to compare with the old full replacement on a device, or to rule it out when a card misbehaves.**
+
+- `?lcards_morph=0` (or `off`) on the page URL, for one page load.
+- `localStorage.setItem('lcards-render-morph', 'off')` in the console, then a reload; `localStorage.removeItem('lcards-render-morph')` turns it back on.
+- The setting is read once when the bundle loads. With it off, `morphMarkup()` renders through `unsafeHTML()` exactly as before.
+
+| Setting | Where | Effect |
+|---|---|---|
+| `lcards_morph` | URL parameter, `0` or `off` | Full replacement for this page load |
+| `lcards-render-morph` | `localStorage`, `off` | Full replacement until removed |
+
+### Compositor animations
+
+**Whole-card loops of the button family (`pulse`, `fade`, `blink`, `strobe`, `glow`, `scale`, `ripple`, `rotate`, `skew`) run on the card's SVG root through the Web Animations API, on the browser's compositor, instead of anime.js on the inner group.** Chromium runs transforms and filters of inner SVG elements on the main thread; on the root they leave it free. A preset qualifies only on the button's own overlay group with plain values (no per-target functions or `map_range`); everything else stays on anime.js. Code: `compositorTargetFor()` and `animateOnCompositor()` in `src/utils/lcards-anim-helpers.js`.
+
+- `?lcards_compositor=0` (or `off`) on the page URL, or `localStorage.setItem('lcards-compositor', 'off')` and a reload, puts every animation back on anime.js.
+- A filter (`pulse`'s brightness, `glow`'s drop-shadow) still costs the GPU every frame; measured on a Tab A9+: the page's main thread drops by about 70% for ten pulsing buttons, total work across threads rises by about 20%. `fade` and the other opacity and transform presets cost less everywhere.
+
+| Setting | Where | Effect |
+|---|---|---|
+| `lcards_compositor` | URL parameter, `0` or `off` | anime.js for every animation, this page load |
+| `lcards-compositor` | `localStorage`, `off` | anime.js for every animation until removed |
+
+---
+
 ## Diagnosing a Card
 
 **Select the card's element in the browser's element inspector (it becomes `$0`), then walk these checks in order; stop at the first one that fails.** Leading-underscore names are internals: fine for diagnosis, never for code outside the card.

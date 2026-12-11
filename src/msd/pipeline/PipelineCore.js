@@ -268,7 +268,7 @@ export async function initMsdPipeline(userMsdConfig, svgContent, mountEl, hass =
           const hasAnimations = coordinator.animationManager.registeredAnimations.has(overlay.id);
           if (hasAnimations) {
             // Find the rendered element
-            const element = mountEl.querySelector(`[data-overlay-id="${overlay.id}"]`);
+            const element = mountEl.querySelector(`[data-overlay-id="${CSS.escape(overlay.id)}"]`);
             if (element) {
               try {
                 await coordinator.animationManager.onOverlayRendered(overlay.id, element, overlay, coordinator);

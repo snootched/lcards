@@ -10,6 +10,7 @@ import { html } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { deepMerge } from '../../utils/deepMerge.js';
+import { escapeHtml } from '../../utils/StringUtils.js';
 import { fireEvent } from 'custom-card-helpers';
 import { dropStrayRangeLabels } from '../utils/slider-config-cleanup.js';
 import { controlSetter, settableAttributes } from '../../cards/slider-control.js';
@@ -2508,8 +2509,9 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
 
                 <lcards-message style="margin-bottom: 16px;"
                     type="info"
-                    message="These options are specific to the <strong>${metadata.displayName || componentName}</strong> component. Changes will only affect cards using this component."></lcards-message>
-                </lcards-message>
+                    markup
+                    .message=${`These options are specific to the <strong>${escapeHtml(metadata.displayName || componentName)}</strong> component. Changes will only affect cards using this component.`}></lcards-message>
+
 
                 ${metadata.configurableOptions.map(option => this._renderComponentOption(option))}
             </lcards-form-section>

@@ -7,6 +7,7 @@
  * Hosts:
  *   ks      Kiosk Satellite on the lab tablet, through its remote admin API
  *           (.kiosk-satellite: KS_HOST, KS_PORT, KS_PASSWORD; gitignored).
+ *           --ks-host <ip[:port]> reaches another tablet with the same password.
  *   chrome  Chrome on the lab tablet over adb CDP (`adb forward tcp:9222
  *           localabstract:chrome_devtools_remote`, then open the lab dashboard).
  *           --cdp <url> overrides http://localhost:9222.
@@ -24,6 +25,7 @@
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
+import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline/promises';
 import { HAClient, HA_URL, readToken, ensureTabletLabDashboard, TABLET_LAB_DASHBOARD } from '../ha/ha-client.mjs';
@@ -49,7 +51,9 @@ function readKsConfig() {
     const file = resolve(ROOT, '.kiosk-satellite');
     if (!existsSync(file)) throw new Error('.kiosk-satellite missing (KS_HOST, KS_PORT, KS_PASSWORD)');
     const env = Object.fromEntries(readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]));
-    return { base: `http://${env.KS_HOST}:${env.KS_PORT || 2324}`, password: env.KS_PASSWORD };
+    const other = opt('ks-host');
+    const host = other ? (String(other).includes(':') ? other : `${other}:${env.KS_PORT || 2324}`) : `${env.KS_HOST}:${env.KS_PORT || 2324}`;
+    return { base: `http://${host}`, password: env.KS_PASSWORD };
 }
 
 class KsHost {
@@ -104,7 +108,22 @@ class KsHost {
         }
         this.changed.clear();
     }
+    /**
+     * The tablet must show the dev Home Assistant: the lab pushes its dashboard and
+     * calls services there, and a tablet set up for another Home Assistant (a real
+     * house) would be sent to pages that do not exist on it. Its `ha.url` has to
+     * name this machine on the dev Home Assistant's port.
+     */
+    async checkHomeAssistant() {
+        const all = await this._fetch('/api/settings');
+        const url = all.settings?.find((s) => s.key === 'ha.url')?.value;
+        const mine = new Set(['localhost', '127.0.0.1', ...Object.values(networkInterfaces()).flat().filter(Boolean).map((i) => i.address)]);
+        let ok = false;
+        try { const u = new URL(String(url)); ok = mine.has(u.hostname) && (u.port || '80') === (new URL(HA_URL).port || '80'); } catch { /* not a URL */ }
+        if (!ok) throw new Error(`Kiosk Satellite at ${this.base} shows a Home Assistant other than the dev one (ha.url is not this machine on port ${new URL(HA_URL).port}); set it to the dev Home Assistant first`);
+    }
     async load() {
+        await this.checkHomeAssistant();
         await this.cmd('loadDashboard', { dashboard: TABLET_LAB_DASHBOARD });
         await sleep(3000);
         await this.cmd('haNavigate', { path: LAB_PATH.slice(1) }).catch(() => {});

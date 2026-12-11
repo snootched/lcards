@@ -84,6 +84,24 @@ describe('resolveEasing', () => {
         approx(ease(1), 1);
     });
 
+    it('irregular with a seed draws the same steps every time; without one it does not', () => {
+        const curve = (ease) => Array.from({ length: 11 }, (_, i) => Math.round(ease(i / 10) * 1e6));
+        const a = curve(resolveEasing({ type: 'irregular', params: { steps: 8, randomness: 1, seed: 7 } }));
+        const b = curve(resolveEasing({ type: 'irregular', params: { steps: 8, randomness: 1, seed: 7 } }));
+        const c = curve(resolveEasing({ type: 'irregular', params: { steps: 8, randomness: 1, seed: 8 } }));
+        assert.deepEqual(a, b);
+        assert.notDeepEqual(a, c);
+        const s = curve(resolveEasing('irregular(8, 1, 7)'));
+        assert.deepEqual(s, a, 'the string form takes the seed too');
+    });
+
+    it('spring with a duration settles in that time (anime.js 5 stretch)', () => {
+        const free = resolveEasing({ type: 'spring', params: { stiffness: 100, damping: 10 } });
+        const timed = resolveEasing({ type: 'spring', params: { stiffness: 100, damping: 10, duration: 600 } });
+        assert.notEqual(free.settlingDuration, 600);
+        assert.equal(timed.settlingDuration, 600);
+    });
+
     it('spring returns a Spring anime.js accepts as an ease', () => {
         const spring = resolveEasing({ type: 'spring', params: { stiffness: 150, damping: 15 } });
         assert.equal(typeof spring.ease, 'function');

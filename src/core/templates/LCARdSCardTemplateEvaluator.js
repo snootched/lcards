@@ -12,6 +12,11 @@ import {
     extractUnit
 } from '../../utils/ha-entity-display.js';
 
+/** Compiled [[[ JavaScript ]]] templates by parameter list and source (cleared when full). */
+const COMPILED_TEMPLATES_MAX = 500;
+/** @type {Map<string, Function>} */
+const _compiledTemplates = new Map();
+
 /**
  * LCARdSCardTemplateEvaluator - Evaluates button-card style templates
  *
@@ -258,10 +263,16 @@ export class LCARdSCardTemplateEvaluator extends TemplateEvaluator {
 
     // Create function with context variables as parameters
     // Note: Code should include 'return' statement if a value is needed
-    const func = new Function(
-      ...Object.keys(evalContext),
-      code
-    );
+    // Compiled once per template and parameter list: a card evaluates the same few
+    // templates on every state change, and compiling was the larger part of each run.
+    const names = Object.keys(evalContext);
+    const cacheKey = `${names.join(',')}\n${code}`;
+    let func = _compiledTemplates.get(cacheKey);
+    if (!func) {
+      func = new Function(...names, code);
+      if (_compiledTemplates.size >= COMPILED_TEMPLATES_MAX) _compiledTemplates.clear();
+      _compiledTemplates.set(cacheKey, func);
+    }
 
     // Execute with context values
     const value = func(...Object.values(evalContext));

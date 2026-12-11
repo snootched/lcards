@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import yaml from 'js-yaml';
 import { readFileSync } from 'node:fs';
-import { HAClient, HA_URL, TEST_DASHBOARD, readToken, ensureHelpers, ensureDashboard, setInputNumberMax, withNonAdminUser } from './ha-client.mjs';
+import { HAClient, HA_URL, TEST_DASHBOARD, readToken, ensureHelpers, ensureDashboard, ensureGreenAlert, setInputNumberMax, withNonAdminUser } from './ha-client.mjs';
 
 const TOKEN = readToken();
 /** The fixed LCARdS device id the tests' browser uses (see openDashboard). */
@@ -60,8 +60,7 @@ const settle = (page, ms = 1500) => page.waitForTimeout(ms);
 test.beforeEach(async () => {
     await client.callService('input_boolean', 'turn_off', { entity_id: 'input_boolean.lcards_test_toggle' });
     await client.callService('input_boolean', 'turn_on', { entity_id: 'input_boolean.lcards_test_visible' });
-    await client.callService('lcards', 'clear_alert');
-    await client.callService('input_select', 'select_option', { entity_id: 'input_select.lcards_test_mode', option: 'alpha' });
+    await ensureGreenAlert(client);
     await setInputNumberMax(client, 'lcards_test_value', 100);
 });
 
@@ -1965,4 +1964,98 @@ test('storage/delete_many removes the given keys with one call and leaves the re
     const { value } = await client.call({ type: 'lcards/storage/get' });
     expect(Object.keys(value).filter(k => k.startsWith('lcards_test_bulk_'))).toEqual(['lcards_test_bulk_keep']);
     await client.call({ type: 'lcards/storage/delete', key: 'lcards_test_bulk_keep' });
+});
+
+test('UIX theme styles: LCARdS leaf cards opt out, other cards keep them (in an elbow and a layout card too), a card\'s own uix block applies', async ({ page }) => {
+    const errors = await openDashboard(page, 'uix');
+    await settle(page, 4000);
+    /** Per card title or id: the length of the CSS UIX put in the card's shadow root, and where the card sits. */
+    const read = () => page.evaluate(() => {
+        const out = {};
+        const cssOf = (/** @type {any} */ el) => {
+            const node = el.shadowRoot?.querySelector(':scope > uix-node') ?? el.shadowRoot?.querySelector('uix-node');
+            if (!node) return null;
+            return [...(node.shadowRoot?.querySelectorAll('style') ?? []), ...node.querySelectorAll('style')].map((s) => s.textContent.trim().length).reduce((a, n) => a + n, 0);
+        };
+        const walk = (/** @type {any} */ root, /** @type {string} */ inside) => {
+            for (const el of root.querySelectorAll('*')) {
+                if (el.localName === 'hui-entities-card') out[`stock ${inside}`] = cssOf(el);
+                if (el.localName === 'lcards-button' && el.config?.id) out[el.config.id] = { css: cssOf(el), outline: getComputedStyle(el).outlineColor };
+                if (el.localName === 'lcards-elbow') out.elbow = cssOf(el);
+                if (el.shadowRoot) walk(el.shadowRoot, el.localName === 'lcards-elbow' ? 'in elbow' : el.localName === 'lcards-layout-card' ? 'in layout card' : inside);
+            }
+        };
+        walk(document, 'on the view');
+        return out;
+    });
+    await expect.poll(async () => Object.keys(await read()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(6);
+    await settle(page, 2000);
+    const css = await read();
+    // No UIX, or a theme without card styles: nothing to opt out of on this Home Assistant
+    test.skip(!css['stock on the view'], 'the active theme has no UIX card styles');
+    // Other people's cards keep the theme's styles, wherever they sit
+    expect(css['stock in elbow']).toBe(css['stock on the view']);
+    expect(css['stock in layout card']).toBe(css['stock on the view']);
+    // LCARdS leaf cards carry none of them
+    expect(css.uix_plain.css).toBe(0);
+    expect(css.elbow).toBe(0);
+    // ...but a card's own uix: block is applied
+    expect(css.uix_own.css).toBeGreaterThan(0);
+    expect(css.uix_own.css).toBeLessThan(200);
+    expect(css.uix_own.outline).toBe('rgb(1, 2, 3)');
+    expect(errors).toEqual([]);
+});
+
+test('a tab switch between views with different themes: each view\'s cards keep their own theme colours', async ({ page }) => {
+    // Home Assistant puts a view's theme on the container its views share, a moment
+    // after the view's cards are connected again. A card connected again drew with the
+    // previous view's theme (found in a screen recording, 2026-12-11): the index view
+    // turned orange after a visit to a TNG-themed view.
+    const errors = await openDashboard(page, 'cards');
+    const fillOf = (id) => page.evaluate((id) => {
+        /** @type {any} */ let found = null;
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'lcards-button' && el.config?.id === id && el.offsetParent !== null) found = el; if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+        const bg = found?.shadowRoot?.querySelector('.button-bg');
+        return bg ? getComputedStyle(bg).fill : null;
+    }, id);
+    const go = (path) => page.evaluate((p) => { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, `/${TEST_DASHBOARD}/${path}`);
+
+    await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2000);
+    const plainFirst = await fillOf('theme_colour_button');
+    // count this card's updates (installed now: the view's cards are detached while another view shows)
+    await page.evaluate(() => {
+        /** @type {any} */ const w = window;
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'lcards-button' && el.config?.id === 'theme_colour_button') { const updated = el.updated; el.updated = function (/** @type {any} */ changed) { w.__themeSwitchUpdates++; return updated.call(this, changed); }; } if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+    });
+
+    await go('themed-alert');
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    const themedAfterSwitch = await fillOf('themed_view_button');
+    // the themed view's own colour, not the one the cards view uses
+    expect(themedAfterSwitch).not.toBe(plainFirst);
+
+    // Coming back, the card waits for the view's theme and draws once: not once with
+    // the previous view's colours and again when the theme lands.
+    await page.evaluate(() => { /** @type {any} */ (window).__themeSwitchUpdates = 0; });
+    await go('cards');
+    await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('theme_colour_button')).toBe(plainFirst);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__themeSwitchUpdates)).toBe(1);
+
+    await go('themed-alert');
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('themed_view_button')).toBe(themedAfterSwitch);
+
+    // and a fresh load of the themed view shows the same colour as after the switch
+    await page.goto(`/${TEST_DASHBOARD}/themed-alert`);
+    await expect.poll(() => fillOf('themed_view_button'), { timeout: 20_000 }).not.toBeNull();
+    await settle(page, 2500);
+    expect(await fillOf('themed_view_button')).toBe(themedAfterSwitch);
+    expect(errors).toEqual([]);
 });

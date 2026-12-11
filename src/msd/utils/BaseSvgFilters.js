@@ -348,7 +348,7 @@ export function applyBaseSvgFilters(svgElement, filters, transition) {
       const oldFilters = defs.querySelectorAll('filter[id^="lcards-filter-"]');
       oldFilters.forEach(f => {
         // Only remove if not currently in use
-        const inUse = parentSvg.querySelector(`[filter="url(#${f.id})"]`);
+        const inUse = parentSvg.querySelector(`[filter="url(#${CSS.escape(f.id)})"]`);
         if (!inUse || f.id === svgFilterId) {
           f.remove();
         }

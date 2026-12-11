@@ -12,6 +12,9 @@ import { HAClient, HA_URL, readToken, withNonAdminUser } from './ha-client.mjs';
 const TOKEN = readToken();
 const ANTONIO = readFileSync(fileURLToPath(new URL('../../src/assets/fonts/antonio-variablefont_wght.ttf', import.meta.url)));
 const MICHROMA = readFileSync(fileURLToPath(new URL('../../src/assets/fonts/michroma-regular.ttf', import.meta.url)));
+/** The bring-your-own font keys and names (src/assets/fonts/fonts.json). */
+const BYOF = Object.entries(JSON.parse(readFileSync(fileURLToPath(new URL('../../src/assets/fonts/fonts.json', import.meta.url)), 'utf8')).fonts)
+    .filter(([, f]) => f.status === 'byof').map(([key, f]) => [key, f.displayName]);
 const FILES = ['lcards-test-okuda.ttf', 'lcards-test-Tungsten-Medium.ttf', 'lcards-test-Tungsten-Bold.ttf', 'lcards-test-twin.ttf'];
 
 /** @type {HAClient} */
@@ -87,24 +90,31 @@ test('fonts tab: a file becomes a font, it stands in for bring-your-own fonts, A
     await card.locator('.face-row ha-button', { hasText: 'Remove' }).last().click();
     await expect.poll(async () => (await record()).lcards_user_michroma?.faces.length, { timeout: 15_000 }).toBe(1);
 
-    // Stands in for: Michroma also draws Swiss 911 and Galaxy, and stays a font of its own
-    // (2026-12-03: "Use as" moved the font, so clearing the mapping lost it)
-    await card.evaluate((el) => {
+    // Stands in for: Michroma also draws two bring-your-own fonts and stays a font of its
+    // own (2026-12-03: "Use as" moved the font, so clearing the mapping lost it). A
+    // bring-your-own font with its own file on the instance keeps that file, so the one
+    // checked is one without (2026-12-10: the dev instance holds 20 of the 21).
+    const before = await (await fetch(`${HA_URL}/api/lcards/fonts.css`)).text();
+    const free = BYOF.filter(([key]) => !before.includes(`/lcards-user/fonts/${key}.`));
+    test.skip(free.length === 0, 'every bring-your-own font has its own file on this instance');
+    const [checkedKey, checkedName] = free[0];
+    const otherKey = BYOF.map(([key]) => key).find((key) => key !== checkedKey);
+    await card.evaluate((el, value) => {
         const sel = [...el.querySelectorAll('ha-selector')].find((s) => /** @type {any} */ (s).label === 'Stands in for');
-        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: ['lcards_swiss_911', 'lcards_galaxy'] } }));
-    });
-    await expect.poll(async () => (await record()).lcards_user_michroma?.stands_in_for, { timeout: 15_000 }).toEqual(['lcards_swiss_911', 'lcards_galaxy']);
-    const swiss = tab.locator('.check-row', { hasText: 'Swiss 911' });
-    await expect(swiss).toContainText('Uses Michroma');
+        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+    }, [checkedKey, otherKey]);
+    await expect.poll(async () => (await record()).lcards_user_michroma?.stands_in_for, { timeout: 15_000 }).toEqual([checkedKey, otherKey]);
+    const checked = tab.locator('.check-row', { hasText: checkedName });
+    await expect(checked).toContainText('Uses Michroma');
     const sheet = await (await fetch(`${HA_URL}/api/lcards/fonts.css`)).text();
-    expect(sheet.split('@font-face').some((b) => b.includes("'lcards_swiss_911'") && b.includes(FILES[0]))).toBe(true);
-    // Clear takes Swiss 911 off the list; Michroma and its Galaxy stay
+    expect(sheet.split('@font-face').some((b) => b.includes(`'${checkedKey}'`) && b.includes(FILES[0]))).toBe(true);
+    // Clear takes the checked font off the list; Michroma and the other stay
     await tab.locator('lcards-form-section[header="Bring your own fonts"]').evaluate((el) => { /** @type {any} */ (el).expanded = true; });
-    await swiss.locator('ha-button', { hasText: 'Clear' }).click();
+    await checked.locator('ha-button', { hasText: 'Clear' }).click();
     await expect.poll(async () => (await record()).lcards_user_michroma, { timeout: 15_000 }).toMatchObject({
-        name: 'Michroma', faces: [{ file: FILES[0] }], stands_in_for: ['lcards_galaxy'],
+        name: 'Michroma', faces: [{ file: FILES[0] }], stands_in_for: [otherKey],
     });
-    await expect(swiss).toContainText('Use one of your fonts');
+    await expect(checked).toContainText('Use one of your fonts');
 
     // Add Tungsten: Medium and Bold, HA-LCARS's weights, its other name and size
     const tungstenChooser = page.waitForEvent('filechooser');

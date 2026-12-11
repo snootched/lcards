@@ -62,6 +62,7 @@ customElements.whenDefined('hui-view-editor').then(() => {
             if (!this.shadowRoot || this.shadowRoot.querySelector('.lcards-view-editor-help')) return;
             const help = document.createElement('p');
             help.className = 'lcards-view-editor-help';
+            // trusted-markup: static help text, docs URL from a constant
             help.innerHTML = `
                 You have <b>LCARdS</b> installed, which adds the <b>LCARdS Layout</b> view type.
                 See the

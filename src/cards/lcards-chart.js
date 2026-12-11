@@ -35,6 +35,7 @@
  */
 
 import { html, css, svg } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -52,6 +53,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
 import { deepMerge } from '../utils/deepMerge.js';
 import { getChartSchema } from './schemas/chart-schema.js';
+import { liveUpdateAnimation } from '../charts/chart-live-updates.js';
 
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
@@ -74,6 +76,7 @@ export class LCARdSChart extends LCARdSCard {
   static get styles() {
     return [
       super.styles,
+            uixThemeOptOut,
       css`
         :host {
           display: block;
@@ -220,6 +223,13 @@ export class LCARdSChart extends LCARdSCard {
     /** @type {ChartSeriesFetcher|null} */
     this._fetcher = null;
     this._firstUpdateDone = false;
+    /** @type {IntersectionObserver|null} whether the card is on screen (_draw() waits while it is not) */
+    this._drawObserver = null;
+    /** @type {(() => void)|null} the page visibilitychange listener */
+    this._drawVisibilityListener = null;
+    this._onScreen = true;
+    /** @type {{replace: boolean}|null} a draw due while the card could not be seen */
+    this._drawDeferred = null;
   }
 
   /**
@@ -244,9 +254,58 @@ export class LCARdSChart extends LCARdSCard {
   async _onConnected() {
     // The base initialises singletons (DataSourceManager etc.) here.
     await super._onConnected();
+    this._watchDrawVisibility();
     if (this._firstUpdateDone && !this._fetcher && this.isConnected) {
       await this._startLoading();
     }
+  }
+
+  /**
+   * Live data redraws the whole chart (a full option build and setOption()) for
+   * every delivery. While the card is off screen or the page is hidden that work
+   * is invisible: _draw() keeps one draw due and makes it when the card shows
+   * again (2026-12-09, reports/perf-animejs5 finding 10). Not in previews: the
+   * card editor dialog can report a card as off screen before its layout settles.
+   * @private
+   */
+  _watchDrawVisibility() {
+    if (this._drawObserver || typeof IntersectionObserver === 'undefined') return;
+    this._drawObserver = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      this._onScreen = !!entry?.isIntersecting;
+      this._drawIfDue();
+    });
+    this._drawObserver.observe(this);
+    this._drawVisibilityListener = () => this._drawIfDue();
+    document.addEventListener('visibilitychange', this._drawVisibilityListener);
+  }
+
+  /** @private */
+  _stopWatchingDrawVisibility() {
+    this._drawObserver?.disconnect();
+    this._drawObserver = null;
+    if (this._drawVisibilityListener) document.removeEventListener('visibilitychange', this._drawVisibilityListener);
+    this._drawVisibilityListener = null;
+    this._onScreen = true;
+    this._drawDeferred = null;
+  }
+
+  /**
+   * Whether a draw now would be seen.
+   * @returns {boolean}
+   * @private
+   */
+  _drawVisible() {
+    if (this._isPreviewMode) return true;
+    return this._onScreen && document.visibilityState !== 'hidden';
+  }
+
+  /** Make the draw that came due while the card could not be seen. @private */
+  _drawIfDue() {
+    if (!this._drawDeferred || !this._drawVisible()) return;
+    const { replace } = this._drawDeferred;
+    this._drawDeferred = null;
+    this._draw({ replace });
   }
 
   /**
@@ -371,20 +430,27 @@ export class LCARdSChart extends LCARdSCard {
 
   /** @private */
   _redrawSeries() {
-    this._draw();
+    this._draw({ live: true });
   }
 
   /**
    * Draw the current data, window and style. Merge mode keeps the chart's
    * state (a zoom stays); `replace` for a changed structure (rule patches).
    * @private
-   * @param {{replace?: boolean}} [opts]
+   * @param {{replace?: boolean, live?: boolean}} [opts] - `live`: new data from the
+   *   sources (drawn at once unless style.animation.value_tween is on)
    */
-  _draw({ replace = false } = {}) {
+  _draw({ replace = false, live = false } = {}) {
     if (!this._chart || !this._chartReady) return;
+    if (!this._drawVisible()) {
+      // one draw when the card shows again; a replace stays a replace
+      this._drawDeferred = { replace: replace || !!this._drawDeferred?.replace };
+      return;
+    }
     try {
       const container = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart-container'));
       this._chartOptions = this._buildChartOptions(container?.offsetWidth || 400, container?.offsetHeight || 200);
+      if (live) liveUpdateAnimation(this._chartOptions, this.config);
       this._chart.setOption(this._chartOptions, { replace });
     } catch (error) {
       lcardsLog.error('[LCARdSChart] Error updating chart:', error);
@@ -406,7 +472,7 @@ export class LCARdSChart extends LCARdSCard {
     this._bandRedrawQueued = true;
     queueMicrotask(() => {
       this._bandRedrawQueued = false;
-      this._draw();
+      this._draw({ live: true });
     });
   }
 
@@ -882,6 +948,7 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onDisconnected() {
+    this._stopWatchingDrawVisibility();
     this._leaveSyncGroup();
     this._stopLoading();
     this._resizeObserverChart?.disconnect();

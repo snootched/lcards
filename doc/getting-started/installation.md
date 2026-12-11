@@ -7,6 +7,7 @@ description: "Install LCARdS from the Home Assistant Marketplace (HACS), add the
 **Install LCARdS from the Home Assistant Marketplace, add the LCARdS integration, then create its helpers in the LCARdS Config panel.** There is nothing else to install: the integration loads the cards on every dashboard.
 
 - **Needs Home Assistant 2026.11 or newer.** LCARdS relies on 2026.11's chip styling and dashboard card paths, and on 2026.10's dashboard visibility handling and validation library. The Marketplace doesn't offer it to older versions, and on an older version the integration logs an error and does not load.
+- **Needs a current browser:** Chrome, Edge or the Android System WebView 111 or newer, Safari 16.2 or newer (iOS and iPadOS 16.2), Firefox 113 or newer. LCARdS mixes its colours with CSS `color-mix()`, which older browsers don't have: colours there come out wrong. A wall tablet on Android 8 or 9 still gets a new enough WebView from the Play Store.
 - Something not working after installing? See [Troubleshooting](getting-help). The LCARdS Config panel's **Welcome** tab also has a health check for common installation problems.
 
 ::: tip Pair it with HA-LCARS

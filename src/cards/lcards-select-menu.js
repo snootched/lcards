@@ -29,8 +29,11 @@
 
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { html, css, noChange } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { Directive, directive, PartType } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { GlideLayout, glideConfig, uniqueKeys } from '../utils/glide-layout.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -92,6 +95,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
     static get styles() {
         return [
             super.styles,
+            uixThemeOptOut,
             css`
                 :host {
                     display: block;
@@ -102,6 +106,11 @@ export class LCARdSSelectMenu extends LCARdSCard {
                 .sm-grid {
                     width: 100%;
                     height: auto;
+                    box-sizing: border-box;
+                }
+
+                /* while options glide, createLayout pins buttons to their border-box size */
+                .sm-grid.lcards-gliding > lcards-button {
                     box-sizing: border-box;
                 }
 
@@ -126,6 +135,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._optionList      = [];
         this._containerHeight = 0;
         this._containerRO     = null;
+        /** glide_changes: options that move glide to their place (utils/glide-layout.js) */
+        this._glide = new GlideLayout();
     }
 
     // =========================================================================
@@ -135,7 +146,33 @@ export class LCARdSSelectMenu extends LCARdSCard {
     _onDisconnected() {
         this._containerRO?.disconnect();
         this._containerRO = null;
+        this._glide.stop();
         super._onDisconnected();
+    }
+
+    /**
+     * A key per option (its value), so an option keeps its button when the list
+     * changes order and glide_changes can move it.
+     * @returns {string[]}
+     * @private
+     */
+    _optionKeys() {
+        return uniqueKeys(this._optionList.map(o => String(o.value)));
+    }
+
+    /**
+     * Before a render that moves options: record where every option is (glide_changes).
+     * @param {Map<string, unknown>} changedProperties
+     */
+    willUpdate(changedProperties) {
+        super.willUpdate(changedProperties);
+        this._glide.before(this.renderRoot?.querySelector('.sm-grid'), '.sm-grid > lcards-button', this._optionKeys(), glideConfig(this.config?.glide_changes));
+    }
+
+    /** @param {Map<string, unknown>} changedProperties */
+    updated(changedProperties) {
+        super.updated(changedProperties);
+        this._glide.after(glideConfig(this.config?.glide_changes));
     }
 
     _onConfigSet(config) {
@@ -303,9 +340,10 @@ export class LCARdSSelectMenu extends LCARdSCard {
             this.style.height = '';
         }
 
+        const optionKeys = this._optionKeys();
         return html`
             <div class="sm-grid" style="${gridStyle}">
-                ${this._optionList.map(opt => this._renderOption(opt))}
+                ${repeat(this._optionList, (_opt, i) => optionKeys[i], opt => this._renderOption(opt))}
             </div>
         `;
     }

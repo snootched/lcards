@@ -409,6 +409,105 @@ animations:
 
 <AnimationPlayground preset="scale-reset" />
 
+### `snap`
+
+**A short, crisp spring into place, for tap feedback.**
+
+- The spring sets the easing, so `ease` isn't used. It always ends exactly at `duration`, keeping its bounce, so it fits a sequence or a quick tap cue.
+- By default the card dips to 92% and springs back with almost no overshoot in 300 ms.
+
+```yaml live
+type: custom:lcards-button
+preset: lozenge
+tap_action:
+  action: none
+text:
+  name:
+    content: TAP TO SNAP
+    show: true
+animations:
+  - trigger: on_tap
+    preset: snap
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `property` | string | `scale` | What springs: `scale`, `rotate` (degrees), `opacity`, or `translateX` / `translateY` (pixels) |
+| `from` | number | `0.92` | Start value |
+| `to` | number | `1` | End value, where the spring comes to rest |
+| `bounce` | number | `0.15` | `0` glides in without overshoot; up to `0.9` swings past the end more |
+| `duration` | number | `300` | ms until the spring has settled |
+| `loop` | boolean / number | `false` | Loop forever, or a number of extra plays |
+
+<AnimationPlayground preset="snap" />
+
+### `overshoot`
+
+**Springs past its end value once, then settles: a pop-in for something that just turned on.**
+
+- The spring sets the easing, so `ease` isn't used. It always ends exactly at `duration`, keeping its bounce, so it fits a sequence or a quick tap cue.
+- By default the card grows from 80% to a little past full size and back in 600 ms. Pair it with `on_entity_change` to mark a state change.
+
+```yaml live
+type: custom:lcards-button
+preset: lozenge
+tap_action:
+  action: none
+text:
+  name:
+    content: TAP TO POP
+    show: true
+animations:
+  - trigger: on_tap
+    preset: overshoot
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `property` | string | `scale` | What springs: `scale`, `rotate` (degrees), `opacity`, or `translateX` / `translateY` (pixels) |
+| `from` | number | `0.8` | Start value |
+| `to` | number | `1` | End value, where the spring comes to rest |
+| `bounce` | number | `0.45` | `0` glides in without overshoot; up to `0.9` swings past the end more |
+| `duration` | number | `600` | ms until the spring has settled |
+| `loop` | boolean / number | `false` | Loop forever, or a number of extra plays |
+
+<AnimationPlayground preset="overshoot" />
+
+### `settle`
+
+**Wobbles a few times and comes to rest, like something set down on a table.**
+
+- The spring sets the easing, so `ease` isn't used. It always ends exactly at `duration`, keeping its bounce, so it fits a sequence or a quick tap cue.
+- By default the card tilts 4 degrees and swings back to level over a second. With `property: translateY` and `from: -10` it drops into place instead.
+
+```yaml live
+type: custom:lcards-button
+preset: lozenge
+tap_action:
+  action: none
+text:
+  name:
+    content: TAP TO SETTLE
+    show: true
+animations:
+  - trigger: on_tap
+    preset: settle
+    params:
+      property: translateY
+      from: -10
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `property` | string | `rotate` | What springs: `scale`, `rotate` (degrees), `opacity`, or `translateX` / `translateY` (pixels) |
+| `from` | number | `-4` | Start value |
+| `to` | number | `0` | End value, where the spring comes to rest |
+| `bounce` | number | `0.7` | `0` glides in without overshoot; up to `0.9` swings past the end more |
+| `duration` | number | `1000` | ms until the spring has settled |
+| `loop` | boolean / number | `false` | Loop forever, or a number of extra plays |
+
+<AnimationPlayground preset="settle" />
+
 ---
 
 ## Text Animation Presets
@@ -667,6 +766,41 @@ animations:
 | `seed` | number | - | The same random pattern on every load |
 
 <AnimationPlayground preset="flicker" />
+
+### `power-fluctuation`
+
+**The card dims and recovers in uneven surges, like a supply line under strain.**
+
+- The dimming stalls and surges at random along the way, on anime.js's seeded `irregular` ease. Unlike `flicker` it moves smoothly between the two opacities rather than jumping.
+- The pattern comes from `seed`, which has a default: every card and every screen with the same seed fluctuates the same way, so a wall of tablets dims together. Give cards different seeds to make them fluctuate apart.
+- Its own easing replaces `ease`.
+
+```yaml live
+type: custom:lcards-button
+preset: lozenge
+tap_action:
+  action: none
+text:
+  name:
+    content: EPS GRID
+    show: true
+animations:
+  - trigger: on_load
+    preset: power-fluctuation
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `max_opacity` | number | `1` | Full power opacity |
+| `min_opacity` | number | `0.35` | Opacity at the deepest dip |
+| `steps` | number | `16` | How many uneven stretches make up one dim (2 to 100) |
+| `randomness` | number | `1` | `0` is an even fade; higher makes the surges and stalls more uneven (up to 4) |
+| `seed` | number | `1701` | The pattern: the same seed fluctuates the same way |
+| `duration` | number | `1600` | ms for one dim, and with `alternate` one recovery |
+| `loop` | boolean / number | `true` | Loop forever, or a number of extra plays |
+| `alternate` | boolean | `true` | Recover after each dim |
+
+<AnimationPlayground preset="power-fluctuation" />
 
 ### `cascade`
 
@@ -1398,7 +1532,7 @@ animations:
 
 ### `custom`
 
-**Raw anime.js v4 animation properties, passed straight to `animate()`: anything a preset doesn't cover.** `params` holds the properties; the element comes from the animation's own `target` or `targets` (a `targets` key inside `params` is ignored).
+**Raw anime.js animation properties, passed straight to `animate()`: anything a preset doesn't cover.** `params` holds the properties; the element comes from the animation's own `target` or `targets` (a `targets` key inside `params` is ignored).
 
 - Colours (theme tokens, CSS variables) are resolved and the [reduced-motion gate](./timing-and-easing#reduced-motion) applies, as for every preset. The animation editor's **Use custom anime.js code** switch writes this shape.
 
@@ -1428,7 +1562,7 @@ animations:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| any anime.js v4 property | - | - | `opacity`, `scale`, `translateX`, `rotate`, `fill`, `keyframes`, ... with anime.js v4 values (`[from, to]`, keyframe lists, `'+=10'`) |
+| any anime.js property | - | - | `opacity`, `scale`, `translateX`, `rotate`, `fill`, `keyframes`, ... with anime.js values (`[from, to]`, keyframe lists, `'+=10'`) |
 | `duration` | number | `1000` | ms (anime.js's default) |
 | `ease` | string | `out(2)` | Easing (anime.js's default), with the same names as every preset (`outQuad`, `inOutSine`, ...) |
 | `loop` | boolean / number | `false` | As in anime.js |
@@ -1437,7 +1571,7 @@ animations:
 
 ### `motionpath`
 
-**Moves something along the route of an SVG line or shape, with anime.js v4's `createMotionPath()`.** It works in two ways:
+**Moves something along the route of an SVG line or shape, with anime.js's `createMotionPath()`.** It works in two ways:
 
 - **Move an element:** set `target` or `targets` to the element that travels, and `params.path` to a different element that is the route (a line's id, for example). Pointing `path` at the element being animated logs a warning and does nothing.
 - **A tracer:** set `params.shape` and leave out `target`; the preset makes a small dot, square or diamond and moves it along `path`, for energy flowing along a line. It can sit on the line's own `animations`, with `path` naming that line. If `shape` and a `target` are both set, `shape` wins (with a warning).
@@ -1633,7 +1767,8 @@ animations:
 
 **A spring-physics animation: the value overshoots and settles like a real spring.** It gives more natural motion than an easing curve.
 
-- The spring sets the easing and the length of the animation, so `ease` and `duration` aren't used.
+- The spring sets the easing, so `ease` isn't used.
+- Without `duration` the spring's physics decide how long it runs; with `duration` it settles in exactly that time with the same bounce, which keeps a sequence or timeline on schedule.
 
 ```yaml live
 type: custom:lcards-button
@@ -1662,6 +1797,7 @@ animations:
 | `damping` | number | `10` | Higher bounces less |
 | `mass` | number | `1` | Higher is slower |
 | `velocity` | number | `0` | Starting velocity |
+| `duration` | number | - | Settle in this many milliseconds, keeping the bounce; without it the physics decide |
 | `loop` | boolean / number | `false` | Loop forever, or a number of extra plays |
 
 <AnimationPlayground preset="physics-spring" />

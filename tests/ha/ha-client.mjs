@@ -189,6 +189,37 @@ export async function withNonAdminUser(admin, fn, username = NON_ADMIN_USERNAME)
 
 // ── Fixtures ─────────────────────────────────────────────────────────────
 
+/**
+ * Leave no alert behind: the dev Home Assistant's test automation raises yellow alert
+ * when `input_select.lcards_test_mode` turns `beta`, and it can run after a test's own
+ * `clear_alert`, so the next test started in yellow now and then. Sets the mode back,
+ * clears the alert and returns once the alert helper has stayed green for `stableMs`.
+ * @param {HAClient} client
+ * @param {number} [timeoutMs]
+ * @param {number} [stableMs]
+ */
+export async function ensureGreenAlert(client, timeoutMs = 10_000, stableMs = 350) {
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const green = async () => (await client.getState('input_select.lcards_alert_mode'))?.state === 'green_alert';
+    await client.callService('input_select', 'select_option', { entity_id: 'input_select.lcards_test_mode', option: 'alpha' });
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+        await client.callService('lcards', 'clear_alert');
+        await pause(350);
+        if (!(await green())) continue;
+        // Green for `stableMs`: every other page on this Home Assistant (the lab
+        // tablets) plays the alert transition too and writes the mode to the helper
+        // when it ends, seconds later on a slow device, after the alert was cleared.
+        let held = true;
+        for (let waited = 0; waited < stableMs && held; waited += 350) {
+            await pause(350);
+            held = await green();
+        }
+        if (held) return;
+    }
+    throw new Error('the alert helper did not return to green_alert');
+}
+
 /** Helpers the test dashboard uses (entity id -> create command). */
 export const TEST_HELPERS = {
     'input_boolean.lcards_test_toggle': { type: 'input_boolean/create', name: 'LCARdS Test Toggle' },

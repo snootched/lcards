@@ -94,6 +94,10 @@ export class LCARdSHelperManager extends BaseService {
       this._setupStateListeners();
       this._setupAlertModeAutoSwitch();
       this._autoSwitchInitialized = true;
+      // The helpers' values as of this first snapshot. Without this the cache only
+      // filled on the next, different hass object, so a page that got none for a
+      // while (nothing changing in Home Assistant) did not know its helpers' values.
+      this._updateValueCache();
     } else if (hass) {
       // Update value cache with new state
       this._updateValueCache();
@@ -178,12 +182,21 @@ export class LCARdSHelperManager extends BaseService {
       return;
     }
 
-    getAllHelpers().forEach(helper => {
-      const state = this.hass.states[helper.entity_id];
-      if (state) {
-        this._valueCache.set(helper.key, state.state);
+    // By the entity map built once in _setupStateListeners(): getAllHelpers() builds a
+    // new object per helper on every call, and this runs on every Home Assistant update.
+    if (this._helperKeyByEntity.size > 0) {
+      for (const [entityId, key] of this._helperKeyByEntity) {
+        const state = this.hass.states[entityId];
+        if (state) this._valueCache.set(key, state.state);
       }
-    });
+    } else {
+      getAllHelpers().forEach(helper => {
+        const state = this.hass.states[helper.entity_id];
+        if (state) {
+          this._valueCache.set(helper.key, state.state);
+        }
+      });
+    }
 
     // Fallback for the initial "apply current alert mode on load" check — the
     // fixed-delay retry loop in _setupAlertModeAutoSwitch() may give up before
@@ -228,7 +241,8 @@ export class LCARdSHelperManager extends BaseService {
       }
 
       if (window.lcards?.setAlertMode) {
-        window.lcards.setAlertMode(newMode).catch(error => {
+        // fromHelper: the helper holds this mode already; the page must not write it back
+        window.lcards.setAlertMode(newMode, { fromHelper: true }).catch(error => {
           lcardsLog.error('[HelperManager] Failed to apply alert mode:', error);
         });
       } else {
@@ -249,7 +263,7 @@ export class LCARdSHelperManager extends BaseService {
         }
 
         if (window.lcards?.setAlertMode) {
-          window.lcards.setAlertMode(currentMode).catch(error => {
+          window.lcards.setAlertMode(currentMode, { fromHelper: true }).catch(error => {
             lcardsLog.error('[HelperManager] Failed to apply current alert mode:', error);
           });
         }
@@ -332,7 +346,7 @@ export class LCARdSHelperManager extends BaseService {
     if (window.lcards?.setAlertMode) {
       lcardsLog.debug(`[HelperManager] Calling setAlertMode('${currentMode}') on initial load (no transition)`);
       // Skip transition on initial load — there is nothing visible to transition from.
-      window.lcards.setAlertMode(currentMode, { skipTransition: true }).catch(error => {
+      window.lcards.setAlertMode(currentMode, { skipTransition: true, fromHelper: true }).catch(error => {
         lcardsLog.error('[HelperManager] Failed to apply initial alert mode:', error);
       });
     } else {

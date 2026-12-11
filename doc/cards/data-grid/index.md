@@ -133,4 +133,5 @@ highlight_changes: true
 | `columns` | list | - | Per column, by position: `style`, and `format` in decorative mode. See [Style layers](./styling#style-layers) |
 | `animations` | list | - | Card animations, including the `cascade-color` preset: see [The cascade](./styling#the-cascade) |
 | `highlight_changes` | boolean / object | off | Animate cells whose value just changed: see [Highlighting changes](./styling#highlighting-changes) |
+| `glide_changes` | boolean / object | `true` | Rows that change place glide there: see [Gliding moved rows](./styling#gliding-moved-rows) |
 | `filters` | list | - | CSS filters on the whole grid: see [Filters](./styling#filters) |

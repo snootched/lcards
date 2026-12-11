@@ -111,24 +111,35 @@ export class ProvenanceTracker {
    * @param {any} resolvedValue - Final resolved value
    * @param {Array<Object>} resolutionChain - Resolution steps
    * @param {string[]} usedByFields - Fields using this token
+   * @param {(() => Array<Object>)|null} [lazySteps] - More steps for the end of the chain,
+   *   worked out only when the chain is read (the concrete value of a CSS variable needs
+   *   getComputedStyle(), which forces a style pass: never on the render path)
    */
-  trackThemeToken(tokenPath, originalRef, resolvedValue, resolutionChain = [], usedByFields = []) {
+  trackThemeToken(tokenPath, originalRef, resolvedValue, resolutionChain = [], usedByFields = [], lazySteps = null) {
     const before = this.data.theme_tokens[tokenPath]?.used_by_fields ?? [];
-    this.data.theme_tokens[tokenPath] = {
+    const record = {
       original_ref: originalRef,
       resolved_value: resolvedValue,
       resolution_chain: resolutionChain,
       used_by_fields: [...new Set([...before, ...usedByFields])],
       timestamp: Date.now()
     };
+    if (typeof lazySteps === 'function') {
+      // Read at display time, so the value shown is the current one (alert mode, theme)
+      Object.defineProperty(record, 'resolution_chain', {
+        enumerable: true,
+        configurable: true,
+        get: () => {
+          try { return [...resolutionChain, ...(lazySteps() ?? [])]; } catch { return resolutionChain; }
+        }
+      });
+    }
+    this.data.theme_tokens[tokenPath] = record;
     this._changed();
 
     this.stats.tokensTracked++;
 
-    lcardsLog.trace(`[ProvenanceTracker:${this.cardGuid}] Token tracked: ${tokenPath}`, {
-      resolvedValue,
-      chainLength: resolutionChain.length
-    });
+    lcardsLog.trace(`[ProvenanceTracker:${this.cardGuid}] Token tracked: ${tokenPath}`, { resolvedValue });
   }
 
   /**

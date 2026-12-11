@@ -1,0 +1,8 @@
+# glide_changes (on by default): when the entity's option list changes order, each
+# option keeps its button and glides to its new place
+type: custom:lcards-select-menu
+entity: input_select.demo_mode
+preset: lozenge
+grid:
+  columns: 1
+  gap: 4px

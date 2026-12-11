@@ -1,0 +1,6 @@
+# A gauge animates its needle on every update, value_tween or not (chart-live-updates.js)
+type: custom:lcards-chart
+chart_type: gauge
+sources:
+  - entity: input_number.demo_level
+    name: Level

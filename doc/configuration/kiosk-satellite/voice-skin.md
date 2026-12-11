@@ -10,6 +10,7 @@ description: "The LCARdS Voice Skin for Kiosk Satellite: an LCARS voice assistan
 
 - Pick a preset for each look: **full screen** covers the dashboard during a conversation, **docked** is a bar at the bottom of the screen. Every part of a preset can then be changed on its own.
 - The skin takes its colours from the LCARdS dashboard on the same kiosk, alert modes included, so a red alert turns the voice screen red too.
+- LCARdS cards show in Kiosk Satellite's **Home Assistant dashboards**, not in its native dashboards, which can't run custom cards. Pick a Home Assistant dashboard with LCARdS for the kiosk; that is also where the skin finds its colours.
 - The answer is the point of the screen: frames and readouts are decoration round it, and the state (listening, processing, responding) is always clear.
 - It draws in Antonio, or in any TTF or OTF font from [LCARdS Config > Fonts](#font).
 

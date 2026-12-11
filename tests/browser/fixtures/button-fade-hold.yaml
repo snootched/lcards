@@ -1,0 +1,15 @@
+# node-persistence.spec.js: a finished fade keeps its end value until the card's next
+# change, then lets it go (as replaced nodes did); a looping pulse keeps running
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+text:
+  name: { content: FADE, show: true }
+  label: { content: "{entity.state}", show: true, position: top-right }
+animations:
+  - trigger: on_load
+    preset: fade
+    params:
+      from: 1
+      to: 0.3
+      duration: 300

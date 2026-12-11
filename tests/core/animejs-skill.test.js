@@ -92,16 +92,17 @@ test('the window.lcards.anim members SKILL.md lists are the ones src/lcards-main
     assert.deepEqual(named.filter(n => !exposed.includes(n)), [], "SKILL.md names window.lcards.anim members that don't exist");
 });
 
-test('every "4.5.0"-style version named in the agent docs matches the installed animejs', () => {
+test('every "5.0.1"-style version named in the agent docs matches the installed animejs', () => {
     const installed = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'animejs', 'package.json'), 'utf8')).version;
-    const [major, minor] = installed.split('.');
+    const major = Number(installed.split('.')[0]);
+    // These three name only the version LCARdS ships; history lives in references/changes-*.md
     const docs = [join(ROOT, 'CLAUDE.md'), join(ROOT, '.claude', 'rules', 'animation.md'), join(SKILL, 'SKILL.md')];
     const stale = [];
     for (const file of docs) {
         const text = readFileSync(file, 'utf8');
-        for (const m of text.matchAll(/\b(4\.\d+\.\d+)\b/g)) {
-            // only "the version we ship" claims: the same major.minor or newer than installed is a mismatch
-            if (m[1] !== installed && m[1].startsWith(`${major}.`) && Number(m[1].split('.')[1]) >= Number(minor)) stale.push(`${relative(ROOT, file)}: ${m[1]}`);
+        for (const m of text.matchAll(/\b(\d+)\.(\d+)\.(\d+)\b/g)) {
+            // an anime.js-like version (this major or the one before) that is not the installed one
+            if (m[0] !== installed && [major, major - 1].includes(Number(m[1]))) stale.push(`${relative(ROOT, file)}: ${m[0]}`);
         }
     }
     assert.deepEqual(stale, []);

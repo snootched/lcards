@@ -20,6 +20,7 @@ import { OverlayBase } from './OverlayBase.js';
 import { OverlayUtils } from '../renderer/OverlayUtils.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { resolveColor } from '../../core/themes/resolve-color.js';
+import { escapeXmlAttribute } from '../../utils/lcards-svg-helpers.js';
 
 /**
  * LineOverlay - Instance-based line overlay
@@ -251,8 +252,8 @@ export class LineOverlay extends OverlayBase {
         this._buildMarkers(pathResult, lineStyle, overlay.id)
       ].filter(Boolean);
 
-      const markup = `<g id="${overlay.id}"
-                data-overlay-id="${overlay.id}"
+      const markup = `<g id="${escapeXmlAttribute(overlay.id)}"
+                data-overlay-id="${escapeXmlAttribute(overlay.id)}"
                   data-overlay-type="line"
                   data-routing-strategy="${pathResult.meta?.strategy || 'unknown'}"
                   data-animation-ready="${!!animationAttributes.hasAnimations}">
@@ -788,7 +789,7 @@ export class LineOverlay extends OverlayBase {
 
     const visiblePath = `<path
       class="line-path"
-      data-line-id="${overlayId}"
+      data-line-id="${escapeXmlAttribute(overlayId)}"
       d="${pathD}"
       stroke="${stroke}"
       stroke-width="${lineStyle.width}"
@@ -838,7 +839,7 @@ export class LineOverlay extends OverlayBase {
 
     lcardsLog.warn(`[LineOverlay] Using fallback rendering for overlay ${overlay.id}`);
 
-    return `<g id="${overlay.id}" data-overlay-id="${overlay.id}" data-overlay-type="line" data-fallback="true">
+    return `<g id="${escapeXmlAttribute(overlay.id)}" data-overlay-id="${escapeXmlAttribute(overlay.id)}" data-overlay-type="line" data-fallback="true">
               <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
                     stroke="${color}" stroke-width="2" />
             </g>`;

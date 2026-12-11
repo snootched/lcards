@@ -10,7 +10,8 @@ import { mountCase, expectNoErrors } from './support.js';
 const boxes = (page, tag) => page.evaluate((tag) => {
     const card = document.querySelector(tag);
     const inner = card.shadowRoot.querySelector('.button-container, .slider-container');
-    const r = (/** @type {Element} */ e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+    // (the drawing is not there yet while the card shows its placeholder)
+    const r = (/** @type {Element|null} */ e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
     return { card: r(card), inner: r(inner), parent: r(card.parentElement) };
 }, tag);
 
@@ -122,4 +123,18 @@ test('a layout card filling a definite cell gives its rows a definite height (ne
     const [, auto] = await heights();
     for (const b of auto.buttons) expect(b.drawn).toBeGreaterThanOrEqual(40);
     await expectNoErrors(page);
+});
+
+test('a window resize that changes nothing does not render a card of fractional width again', async ({ page }) => {
+    await mountCase(page, 'button-lozenge', { width: '230.4', height: '64.6' });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => {
+        const c = /** @type {any} */ (window).__card;
+        const proto = Object.getPrototypeOf(c);
+        /** @type {any} */ (window).__renders = 0;
+        c.update = function (/** @type {any[]} */ ...a) { /** @type {any} */ (window).__renders++; return proto.update.apply(this, a); };
+        window.dispatchEvent(new Event('resize'));
+    });
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__renders)).toBe(0);
 });

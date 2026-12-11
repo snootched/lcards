@@ -162,6 +162,8 @@ _resolveStyle() {
 
 **What `_processCustomTemplates()` returns matters** (button, elbow, slider, since 2026-11-17): `true` / `false` says whether any template result changed, and lets `_scheduleTemplateUpdate('hass')` skip its re-render when nothing changed or when the card already asked for one after writing its results (`_onTemplatesChanged()` ends in `requestUpdate()`, counted in `_templateRenderRequests`). A subclass that evaluates more templates before calling `super` must OR its own result in (`lcards-elbow.js`, `lcards-slider.js`); returning `false` while something changed leaves the card stale. Return nothing (other cards) to always re-render.
 
+**One render per change** (since 2026-12-09): a `hass` change whose card has token or JavaScript templates but no Jinja2 renders once, after its template pass: `LCARdSCard.scheduleUpdate()` waits for the pass (`_renderWaitsForTemplatePass`, `_templatePassDone`, at most 250 ms). Keep `_processCustomTemplates()` free of awaits that wait on anything but evaluation, or every state change of such a card waits with it. Details: `doc/architecture/cards/lcards-card-foundation.md` (Templates).
+
 ---
 
 ## `displayFormat` Option

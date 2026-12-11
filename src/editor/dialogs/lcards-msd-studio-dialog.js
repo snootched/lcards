@@ -74,6 +74,7 @@ import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { QUICK_LABEL_STYLES, BRACKET_KINDS, QUICK_LABEL_TEXT, buildQuickLabel, guessQuickLabelStyle, QUICK_LABEL_SIZES, unitsPerPxForSize, guessQuickLabelSize, isLabelOverlay, snapLabelPoint, nearestSnapTarget, controlConnectionPoints, isNamedAnchor } from './msd-studio/msd-quick-label.js';
 import { copyStyle, pasteStyle } from './msd-studio/msd-style-clipboard.js';
 import { createHistory } from './studio-history.js';
+import { escapeHtml } from '../../utils/StringUtils.js';
 
 /** How often (ms) at most the working config is compared with the last undo step. */
 const HISTORY_CHECK_MS = 400;
@@ -3215,7 +3216,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
             dialog.open = true;
 
             const content = document.createElement('div');
-            content.innerHTML = message;
+            // Plain text: messages carry user ids and error texts (no markup parsing)
+            content.textContent = message;
+            content.style.whiteSpace = 'pre-line';
             content.style.padding = '16px';
             content.style.lineHeight = '1.5';
             dialog.appendChild(content);
@@ -10457,7 +10460,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
             return html`
                 <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1000;">
                     <svg style="width: 100%; height: 100%; position: absolute;">
-                        ${unsafeSVG(svgContent)}
+                        ${unsafeSVG(/* trusted-markup: generated debug geometry (numbers only) */ svgContent)}
                     </svg>
                     ${hint}
                 </div>
@@ -10493,7 +10496,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         return html`
             <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1000;">
                 <svg style="width: 100%; height: 100%; position: absolute;">
-                    ${unsafeSVG(bboxContent)}
+                    ${unsafeSVG(/* trusted-markup: generated debug geometry (numbers only) */ bboxContent)}
                 </svg>
                 ${hint}
             </div>
@@ -11815,6 +11818,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 lcardsLog.trace('[MSDStudio] Preview card created via createElement:', normalizedType);
             } else {
                 // Card might not be registered yet
+                // trusted-markup: static loading text
                 container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--secondary-text-color);">Loading card...</div>';
 
                 // Wait for registration
@@ -11842,6 +11846,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 lcardsLog.trace('[MSDStudio] Preview card config set successfully');
             } else {
                 lcardsLog.warn('[MSDStudio] Preview card has no setConfig method:', normalizedType);
+                // trusted-markup: static message
                 container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--warning-color);">Card does not support configuration</div>';
                 return;
             }
@@ -11857,10 +11862,11 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
         } catch (error) {
             lcardsLog.error('[MSDStudio] Failed to create preview card in tab:', error);
+            // trusted-markup: error text escaped with escapeHtml()
             container.innerHTML = `<div style="padding: 20px; text-align: center; color: var(--error-color);">
                 <ha-icon icon="mdi:alert-circle" style="--mdc-icon-size: 32px; display: block; margin: 0 auto 8px;"></ha-icon>
                 <strong>Preview Error</strong><br/>
-                <span style="font-size: 12px;">${error.message}</span>
+                <span style="font-size: 12px;">${escapeHtml(error?.message)}</span>
             </div>`;
         }
     }
@@ -12651,6 +12657,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 lcardsLog.debug('[MSD Studio] Card config set successfully');
             } else {
                 lcardsLog.warn('[MSD Studio] Card element has no setConfig method:', normalizedType);
+                // trusted-markup: static message
                 container.innerHTML = '<div style="padding: 8px; color: var(--error-color); font-size: 11px;">Card does not support configuration</div>';
                 return;
             }
@@ -12666,7 +12673,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
         } catch (error) {
             lcardsLog.error('[MSD Studio] Failed to create card preview:', error);
-            container.innerHTML = `<div style="padding: 8px; color: var(--error-color); font-size: 11px;">Error: ${error.message}</div>`;
+            // trusted-markup: error text escaped with escapeHtml()
+            container.innerHTML = `<div style="padding: 8px; color: var(--error-color); font-size: 11px;">Error: ${escapeHtml(error?.message)}</div>`;
         }
     }
 
@@ -13380,7 +13388,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         return html`
             <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1000;">
                 <svg style="width: 100%; height: 100%; position: absolute;">
-                    ${unsafeSVG(svgContent)}
+                    ${unsafeSVG(/* trusted-markup: generated drawing geometry (numbers only) */ svgContent)}
                 </svg>
             </div>
         `;
@@ -15150,7 +15158,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
      * @private
      */
     async _deleteChannel(id) {
-        if (!await this._showConfirmDialog('Delete Channel', `Delete routing channel "${id}"?<br><br>Lines using this channel may be affected.`)) {
+        if (!await this._showConfirmDialog('Delete Channel', `Delete routing channel "${id}"?\n\nLines using this channel may be affected.`)) {
             return;
         }
 
@@ -18656,8 +18664,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <!-- color: sets currentColor fallback for unfilled markers (card host normally provides this) -->
                 <svg viewBox="0 0 200 280" preserveAspectRatio="xMidYMid meet" style="flex: 1; width: 100%; min-height: 0; max-height: 500px; color: ${color};">
                     <defs>
-                        ${unsafeSVG(createMarker(markerStart, 'start-preview-v', 'start'))}
-                        ${unsafeSVG(createMarker(markerEnd, 'end-preview-v', 'end'))}
+                        ${unsafeSVG(/* trusted-markup: generated marker preview */ createMarker(markerStart, 'start-preview-v', 'start'))}
+                        ${unsafeSVG(/* trusted-markup: generated marker preview */ createMarker(markerEnd, 'end-preview-v', 'end'))}
                     </defs>
                     <path
                         d="${pathD}"
@@ -18778,7 +18786,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     </lcards-message>
                 ` : ''}
                 <svg viewBox="0 0 200 280" preserveAspectRatio="xMidYMid meet" style="flex: 1; width: 100%; min-height: 0; max-height: 500px; color: ${color};">
-                    ${unsafeSVG(bodyMarkup)}
+                    ${unsafeSVG(/* trusted-markup: generated line preview */ bodyMarkup)}
                 </svg>
             </div>
         `;
@@ -19085,11 +19093,11 @@ export class LCARdSMSDStudioDialog extends LitElement {
     async _showValidationErrors() {
         const errorsList = this._validationErrors.map(err =>
             `• ${err.message}`
-        ).join('<br>');
+        ).join('\n');
 
         await this._showDialog(
             'Validation Errors',
-            `${errorsList}<br><br><strong>Please fix these issues before saving.</strong>`,
+            `${errorsList}\n\nPlease fix these issues before saving.`,
             'warning'
         );
     }
@@ -19152,7 +19160,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
             dialog.open = true;
 
             const content = document.createElement('div');
-            content.innerHTML = message;
+            // Plain text: messages carry user ids and error texts (no markup parsing)
+            content.textContent = message;
+            content.style.whiteSpace = 'pre-line';
             content.style.padding = '16px';
             dialog.appendChild(content);
 

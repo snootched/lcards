@@ -21,6 +21,7 @@
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import '../../cards/lcards-msd.js';  // Import the MSD card component
+import { escapeHtml } from '../../utils/StringUtils.js';
 
 export class LCARdSMSDLivePreview extends LitElement {
 
@@ -244,6 +245,7 @@ export class LCARdSMSDLivePreview extends LitElement {
         // Check if we have base SVG configured
         if (!this._hasBaseSvg()) {
             // Render empty state directly in container
+            // trusted-markup: static empty-state markup
             container.innerHTML = `
                 <div class="preview-empty">
                     <ha-icon icon="mdi:image-off"></ha-icon>
@@ -327,11 +329,12 @@ export class LCARdSMSDLivePreview extends LitElement {
      * @private
      */
     _renderErrorInContainer(container, error) {
+        // trusted-markup: error text escaped with escapeHtml()
         container.innerHTML = `
             <div class="preview-error">
                 <ha-icon icon="mdi:alert-circle"></ha-icon>
                 <p class="error-message">Preview Error</p>
-                <p class="error-details">${error.message}</p>
+                <p class="error-details">${escapeHtml(error?.message)}</p>
             </div>
         `;
     }

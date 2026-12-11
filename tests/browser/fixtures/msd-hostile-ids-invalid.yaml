@@ -1,0 +1,29 @@
+# tests/browser/markup-escaping.spec.js: overlay ids with quotes and markup stay inside
+# their attributes; the embedded button shows a hostile entity state as text.
+type: custom:lcards-msd-card
+msd:
+  base_svg:
+    source: none
+  view_box: [0, 0, 400, 120]
+  overlays:
+    - id: "box\"'><img src=x onerror=\"window.__xss=(window.__xss||0)+1\">"
+      type: shape
+      kind: rect
+      position: [10, 10]
+      size: [60, 40]
+    - id: "ctl\"'><img src=x onerror=\"window.__xss=(window.__xss||0)+1\">"
+      type: control
+      position: [100, 20]
+      size: [280, 80]
+      card:
+        type: custom:lcards-button
+        preset: lozenge
+        entity: input_select.demo_mode
+        text:
+          name:
+            content: "{entity.state}"
+            show: true
+    - id: "line\"'><img src=x onerror=\"window.__xss=(window.__xss||0)+1\">"
+      type: line
+      anchor: [70, 30]
+      attach_to: [100, 60]

@@ -22,7 +22,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { HAClient, HA_URL, TEST_DASHBOARD, readToken, ensureHelpers, ensureDashboard } from './ha-client.mjs';
+import { HAClient, HA_URL, TEST_DASHBOARD, readToken, ensureHelpers, ensureDashboard, ensureGreenAlert } from './ha-client.mjs';
 
 const TOKEN = readToken();
 const TEST_DEVICE_ID = '1c4d5e57-0000-4000-8000-00000000c0de';
@@ -45,6 +45,11 @@ test.beforeAll(async () => {
     await client.callService('input_boolean', 'turn_off', { entity_id: 'input_boolean.lcards_test_toggle' });
     await client.callService('input_number', 'set_value', { entity_id: 'input_number.lcards_test_value', value: 10 });
     await client.callService('lcards', 'clear_alert');
+});
+
+// No alert left by the test before (ha-client.mjs: the dev Home Assistant's own automation can raise one late)
+test.beforeEach(async () => {
+    await ensureGreenAlert(client);
 });
 
 test.afterAll(async () => {

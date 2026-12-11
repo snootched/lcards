@@ -129,3 +129,28 @@ test('the custom preset passes raw anime.js properties through; the legacy type:
     expect(result.attrs).not.toContain('animejs');
     await expectNoErrors(page);
 });
+
+test('physics-spring with a duration settles in that time (anime.js 5 spring stretch)', async ({ page }) => {
+    await mountCase(page, 'button-lozenge', { width: '400', height: '120' });
+    const lengths = await page.evaluate(async () => {
+        const w = /** @type {any} */ (window);
+        const out = {};
+        for (const [key, duration] of [['free', undefined], ['timed', 600]]) {
+            const card = await w.__mountExtra({
+                type: 'custom:lcards-button', preset: 'lozenge', text: { name: { content: key, show: true } },
+                animations: [{ trigger: 'on_load', preset: 'physics-spring', params: { from: 0.9, to: 1, damping: 6, ...(duration ? { duration } : {}) } }],
+            });
+            await new Promise((r) => setTimeout(r, 300));
+            let len = null;
+            w.lcards.core.animationManager.scopes.forEach((sd) => {
+                if (!card.shadowRoot.contains(sd.element)) return;
+                sd.runningInstances?.forEach((list) => list.forEach((i) => { if (i) len = Math.round(i.iterationDuration ?? i.duration); }));
+            });
+            out[key] = len;
+        }
+        return out;
+    });
+    expect(lengths.timed).toBe(600);
+    expect(lengths.free).not.toBe(600);
+    await expectNoErrors(page);
+});

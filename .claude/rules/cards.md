@@ -101,6 +101,21 @@ _onDisconnected() {
 }
 ```
 
+### The first full render is held, and it is the only one that should be needed
+
+`LCARdSCard.scheduleUpdate()` holds the first render after the placeholder (at most 250 ms) until the merged config is on the card and, without Jinja2, the first template pass has run; a created card updates three times (placeholder, full render, measured size), a reconnected one once. `tests/browser/open-cost.spec.js` fails on more. So:
+
+- Wait for the card's DOM with `await this.updateComplete` (it resolves after the held render), never with a timer or "the microtask after `firstUpdated()`".
+- Don't add a `requestUpdate()` on a timer, on `document.fonts.ready` or "to be safe": fonts are watched once for the page (`src/utils/font-watch.js`).
+- Don't reset `_containerSize`: `_setupAutoSizing()` keeps a measured size across a reconnect and measurements run in a shared pass.
+- Code that appends a node to another card's shadow root (the elbow's imprint) waits for that card's `updateComplete` first.
+- A card connected again in a view whose theme Home Assistant has not written yet holds its render for it (`themeManager.viewThemePending()`, `lcards:theme-scope-changed`); don't resolve concrete colours in `_onConnected()`.
+- Something that must reach a card before it has rendered (a rule animation at load) is kept until the card is there, not dropped.
+
+### UIX theme styles
+
+Leaf cards include `uixThemeOptOut` (`src/utils/uix-theme.js`) in `static get styles()`: the theme's UIX card CSS (36 KB per card under HA-LCARS) is not applied to them. A card that mounts other people's cards in its shadow root must not leave them opted out: call `restoreUixTheme(container, this)` before attaching them (the elbow's symbiont), or don't opt out at all (layout card, MSD). Details: `doc/architecture/cards/lcards-card-foundation.md` ("UIX theme styles").
+
 ---
 
 ## Entity Access

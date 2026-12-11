@@ -68,7 +68,7 @@ export { initMsdPipelineCore as initMsdPipeline, processMsdConfig };
       if (!core?.systemsManager) {
         // Fallback to DOM query if SystemsManager not available
         lcardsLog.warn('[MSD Production] ⚠️ SystemsManager not available, using fallback');
-        return document.querySelector(`lcards-msd-card[id="${id}"]`);
+        return document.querySelector(`lcards-msd-card[id="${CSS.escape(id)}"]`);
       }
 
       let found = null;

@@ -74,3 +74,179 @@ views:
             text: { name: { content: OTHER VIEW, show: true } }
             tap_action: { action: navigate, navigation_path: /lcards-tablet-lab/lab }
             grid_options: { columns: 6, rows: 1 }
+  # `perf`: the burst scenario's view (reports/perf-animejs5/plan.md, phase 2). 20 buttons,
+  # 5 elbows and 5 sliders on five booleans and five numbers; the scenario flips them all
+  # at once and the probe counts frames and timer gaps.
+  - title: Perf
+    path: perf
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_toggle
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 1", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lights
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 2", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_doors
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 3", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 4", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_2_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 5", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_toggle
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 6", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lights
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 7", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_doors
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 8", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 9", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_2_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 10", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_toggle
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 11", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lights
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 12", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_doors
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 13", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 14", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_2_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 15", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_toggle
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 16", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lights
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 17", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_doors
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 18", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 19", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-button
+            entity: input_boolean.lcards_test_lamp_2_power
+            preset: lozenge
+            tap_action: { action: toggle }
+            text: { name: { content: "ROOM 20", show: true }, label: { content: "{entity.state}", show: true, position: top-right } }
+            grid_options: { columns: 6, rows: 1 }
+          - type: custom:lcards-elbow
+            entity: input_boolean.lcards_test_toggle
+            elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+            text: { label: { content: "DECK 1 {entity.state}", show: true, position: center } }
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-elbow
+            entity: input_boolean.lcards_test_lights
+            elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+            text: { label: { content: "DECK 2 {entity.state}", show: true, position: center } }
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-elbow
+            entity: input_boolean.lcards_test_doors
+            elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+            text: { label: { content: "DECK 3 {entity.state}", show: true, position: center } }
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-elbow
+            entity: input_boolean.lcards_test_lamp_power
+            elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+            text: { label: { content: "DECK 4 {entity.state}", show: true, position: center } }
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-elbow
+            entity: input_boolean.lcards_test_lamp_2_power
+            elbow: { type: header-left, segment: { bar_width: 90, bar_height: 20 } }
+            text: { label: { content: "DECK 5 {entity.state}", show: true, position: center } }
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_value
+            preset: pills-left-border
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_power
+            preset: gauge-basic
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_temperature
+            preset: pills-left-border
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_humidity
+            preset: gauge-basic
+            grid_options: { columns: 6, rows: 2 }
+          - type: custom:lcards-slider
+            entity: input_number.lcards_test_shields
+            preset: pills-left-border
+            grid_options: { columns: 6, rows: 2 }

@@ -11,6 +11,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
     testDir: 'tests/ha',
     testMatch: /\.spec\.js$/,
+    // Leave the shared dev Home Assistant in green alert (tests/ha/global-teardown.mjs)
+    globalTeardown: './tests/ha/global-teardown.mjs',
     timeout: 60_000,
     workers: 1,            // tests change shared HA state
     fullyParallel: false,

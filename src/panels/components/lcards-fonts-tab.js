@@ -29,7 +29,6 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { copyTextToClipboard } from '../../utils/clipboard-utils.js';
 // lcards-message renders HTML; errors can repeat what the user typed (an alias, a file name)
-import { escapeHtml } from '../../utils/StringUtils.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import {
@@ -459,7 +458,7 @@ export class LCARdSFontsTab extends LitElement {
             <div class="studio-layout"><div class="scrollable-body">
                 <input id="file-input" type="file" multiple hidden accept=${FONT_EXTENSIONS.join(',')} @change=${this._onPicked}>
                 ${admin ? nothing : html`<lcards-message type="info" message="Only an administrator can change fonts."></lcards-message>`}
-                ${this._error ? html`<lcards-message type="error" .message=${escapeHtml(this._error)}></lcards-message>` : nothing}
+                ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
                 ${this._renderHaLcars(admin)}
                 ${admin ? this._renderAdd() : nothing}
                 ${this._renderYourFonts(admin)}

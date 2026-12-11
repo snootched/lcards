@@ -14,8 +14,10 @@ User config (YAML, templates, SVG files, URLs) reaches the DOM and Home Assistan
 
 ## Writing to the DOM
 
-- `unsafeHTML()` / `unsafeSVG()` only on content LCARdS generated or sanitized, with a comment saying which. User SVG goes through `sanitizeSvg()` (`src/utils/lcards-svg-helpers.js`) first.
-- `innerHTML =` the same: generated markup only, never a raw config string.
+- Markup sinks are `unsafeHTML()`, `unsafeSVG()`, `morphMarkup()` (`src/utils/morph-markup.js`, the button family's render path), `innerHTML`/`outerHTML` assignment, `insertAdjacentHTML()` and `createContextualFragment()`. Each takes only markup LCARdS generated: user and entity text (names, states, ids, template results, error messages) escaped with `escapeHtml()` / `escapeXmlAttribute()`, user SVG through `sanitizeSvg()` (`src/utils/lcards-svg-helpers.js`) or `AssetManager` (sanitizes on register). Never a raw config or entity string.
+- Each sink carries `// trusted-markup: <where the string comes from>` on its line or the line above (inside a template expression: `${unsafeHTML(/* trusted-markup: ... */ svg)}`). `tests/core/trusted-markup.test.js` fails on a sink without one; clearing (`innerHTML = ''`) is exempt.
+- Prefer no sink: Lit bindings, `textContent`, `lcards-message` (plain text; its `markup` flag only for text LCARdS wrote). Editor dialogs set their message with `textContent` (line breaks as `\n`, `white-space: pre-line`).
+- Ids and other user strings written into generated SVG attributes go through `escapeXmlAttribute()` (MSD overlays: `OverlayUtils`, `LineOverlay`, `ShapeOverlay`, `RendererUtils`).
 - User strings put into generated CSS or SVG `style` (`<style>`, `style=`, `setAttribute('style', ...)`) are escaped or validated by the schema first.
 - A template result used as a link (`href`, `src`) is checked before use; one used as an `id` or `class` keeps to safe characters.
 

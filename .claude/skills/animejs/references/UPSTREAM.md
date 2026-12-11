@@ -5,6 +5,7 @@
 - License: MIT (declared in the upstream README; the repo has no LICENSE file)
 - Vendored: `SKILL.md` (from "Core Concepts" down), `references/api-reference.md`, `references/examples.md`. Not vendored: `README.md`, `install.sh`.
 - The v3 to v4 callback/parameter rows in the LCARdS rules section are adapted from almeidamarcell/claude-code-skills `animejs` (Apache-2.0).
+- `references/changes-5.0.md` is ours, not vendored: written 2026-12-09 for the 4.5.0 to 5.0.1 upgrade from the upstream release notes, the changelog and the LCARdS code.
 - `references/changes-4.4-4.5.md` is ours, not vendored: written 2026-10-22 for the 4.3.6 to 4.5.0 upgrade from the upstream release notes and the 4.5.0 `.d.ts` (the vendored text stops at January 2026, before 4.4).
 
 ## Local patches (re-apply after a re-vendor)
@@ -19,6 +20,7 @@ Every patched line is marked: a trailing `<!-- lcards -->` in prose and tables, 
 6. "React Integration" and "Bundle Sizes" in `SKILL.md` replaced with "Lit / Shadow DOM Integration"; "React Integration" in `references/examples.md` replaced with "Lit Integration" (2026-12-02).
 7. (2026-10-22, upgrade to 4.5.0) Version lines; function-value examples take `(el, i, targets)` (4.4 changed the third argument from the count to the targets array); `revert()` described as restoring attributes and object props too.
 8. (2026-12-02) Timeline positions corrected against 4.5.0 (`node_modules/animejs/dist/modules/timeline/position.js`): `'<'` is the end of the previous child and `'<<'` its start; `'>'` is not a position. The `api-reference.md` table and the examples that meant "start together" now use `'<<'`. `examples.md`: a NodeList spread before `.map`.
+9. (2026-12-09, upgrade to 5.0.1) Version lines; `references/changes-5.0.md`; `window.lcards.anim.version` in the namespace list.
 
 ## Why this one
 

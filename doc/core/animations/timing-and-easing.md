@@ -1,5 +1,5 @@
 ---
-description: "Animation timing and easing: duration, delay, loops and alternate, numbers that follow an entity with map_range, anime.js v4 easing curves and springs, and reduced motion."
+description: "Animation timing and easing: duration, delay, loops and alternate, numbers that follow an entity with map_range, anime.js easing curves and springs, and reduced motion."
 ---
 
 # Timing and Easing
@@ -87,7 +87,7 @@ animations:
 
 ## Easing functions
 
-**`ease` sets how the animation speeds up and slows down: a gentle start, a bounce at the end, a spring.** LCARdS runs anime.js v4, so ease names have no `ease` prefix: `inOutQuad`, `outElastic`, `inOutSine`.
+**`ease` sets how the animation speeds up and slows down: a gentle start, a bounce at the end, a spring.** LCARdS runs anime.js 5, so ease names have no `ease` prefix: `inOutQuad`, `outElastic`, `inOutSine`.
 
 - An anime.js v3 name such as `easeInOutQuad` is not a v4 name: it plays as `linear`. Write `inOutQuad`.
 - A curve with numbers is written as a string, as in the [anime.js easing editor](https://animejs.com/easing-editor), whose output you can paste in: `steps(4)`, `cubicBezier(0.4, 0, 0.2, 1)`, `spring({ bounce: 0.4, duration: 500 })`. The animation editor offers these too, with a field for each number.
@@ -137,10 +137,10 @@ ease:                               # spring physics
 | Back | `inBack`, `outBack`, `inOutBack`, `outInBack` |
 | Elastic | `inElastic`, `outElastic`, `inOutElastic`, `outInElastic` |
 | Bounce | `inBounce`, `outBounce`, `inOutBounce`, `outInBounce` |
-| Other | `linear`, `steps(N)`, `cubicBezier(x1, y1, x2, y2)`, `irregular(steps, randomness)`, `spring({ bounce, duration })` |
+| Other | `linear`, `steps(N)`, `cubicBezier(x1, y1, x2, y2)`, `irregular(steps, randomness, seed)`, `spring({ bounce, duration })` |
 
 ::: details More about easing
-- **Object `params` by `type`:** `in`, `out`, `inOut`, `outIn` take `power` (`1.675`); the `Back` curves `overshoot` (`1.70158`); the `Elastic` curves `amplitude` (`1`) and `period` (`0.3`); `cubicBezier` takes `x1`, `y1`, `x2`, `y2` (`0.25`, `0.1`, `0.25`, `1`); `spring` takes `mass` (`1`), `stiffness` (`100`), `damping` (`10`) and `velocity` (`0`); `steps` takes `steps` (`10`) and `fromStart` (`false`); `irregular` takes `steps` (`10`) and `randomness` (`1`); `custom` takes `customString`, any of the string forms above.
+- **Object `params` by `type`:** `in`, `out`, `inOut`, `outIn` take `power` (`1.675`); the `Back` curves `overshoot` (`1.70158`); the `Elastic` curves `amplitude` (`1`) and `period` (`0.3`); `cubicBezier` takes `x1`, `y1`, `x2`, `y2` (`0.25`, `0.1`, `0.25`, `1`); `spring` takes `mass` (`1`), `stiffness` (`100`), `damping` (`10`), `velocity` (`0`) and `duration` (milliseconds: settle in exactly that time with the same bounce; without it the physics decide); `steps` takes `steps` (`10`) and `fromStart` (`false`); `irregular` takes `steps` (`10`), `randomness` (`1`) and `seed` (a whole number: the same steps every time and on every screen; without it each animation draws new ones); `custom` takes `customString`, any of the string forms above.
 - **`ease_params`:** a string `ease` with `params.ease_params` is read as the object form: `ease: outBack` with `ease_params: { overshoot: 3 }` is a stronger overshoot.
 - **`easing`:** the anime.js v3 key is still read when `ease` is missing, but the config checker flags it as unknown. Write `ease`.
 - **A bad curve:** a string with numbers that can't be read, or an unknown `type`, plays as `linear`.

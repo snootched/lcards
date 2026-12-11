@@ -1499,7 +1499,7 @@ export function getSliderSchema(options = {}) {
                         type: 'string',
                         enum: _valueTweenEaseOptions.map(o => o.value),
                         default: 'outQuad',
-                        description: 'anime.js v4 easing function used for the tween',
+                        description: 'anime.js easing function used for the tween',
                         'x-ui-hints': {
                             label: 'Easing',
                             selector: { select: { mode: 'dropdown', options: _valueTweenEaseOptions } }

@@ -27,6 +27,14 @@ export class AnimationManager extends BaseService {
 
     // Core components
     this.scopes = new Map(); // overlayId -> { scope, overlay, activeAnimations, triggerManager }
+    /**
+     * Rule animations asked for before their card had rendered (playAnimation()):
+     * started when the card's scope registers (onOverlayRendered()).
+     * @type {{ overlayId: string, animDef: any, options: any, at: number }[]}
+     */
+    this._parkedRuleAnimations = [];
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    this._parkedRuleTimer = undefined;
 
     // Animation tracking
     this.activeAnimations = new Map(); // overlayId -> Set<animation instances>
@@ -190,6 +198,43 @@ export class AnimationManager extends BaseService {
       lcardsLog.warn('[AnimationManager] Error stopping instance:', error);
       return false;
     }
+  }
+
+  /**
+   * Put back the values finished animations left on elements inside `root`, and forget
+   * them. A card whose nodes stay across renders (morphMarkup) calls this just before
+   * a changed render is applied: replacing the nodes used to drop those values at that
+   * moment, so a finished tap, hover or entity-change animation keeps its end state
+   * until the card's next real change, as before (2026-12-09). on_load and on_show
+   * are left as they are: the old path replayed them after that render (a visible
+   * restart) and they ended in the same state again. anime.js 5 `revert(false)`
+   * restores the original values without seeking back to the start; running
+   * animations are left alone.
+   * @param {Node|null|undefined} root - the card's shadow root
+   * @returns {number} how many finished instances were reverted
+   */
+  revertFinishedIn(root) {
+    if (!root) return 0;
+    let reverted = 0;
+    this.scopes.forEach((scopeData) => {
+      const el = scopeData?.element;
+      if (!el || !scopeData.runningInstances || !(el === root || root.contains(el))) return;
+      scopeData.runningInstances.forEach((instances, trigger) => {
+        if (trigger === 'on_load' || trigger === 'on_show' || trigger === undefined) return;
+        const live = [];
+        for (const instance of instances) {
+          if (!instance?.completed) { live.push(instance); continue; }
+          try {
+            instance.revert?.(false);
+            reverted++;
+          } catch (error) {
+            lcardsLog.warn('[AnimationManager] Error reverting a finished animation:', error);
+          }
+        }
+        scopeData.runningInstances.set(trigger, live);
+      });
+    });
+    return reverted;
   }
 
   /**
@@ -640,6 +685,15 @@ export class AnimationManager extends BaseService {
         });
       });
 
+      // The scope exists (also for a card with no animations of its own, which
+      // returns below). Parked rule animations start once the card's set-up has settled: a card
+      // registers its scope two or three times while it sets up, and a start still
+      // in flight is reverted by the next registration.
+      if (this._parkedRuleAnimations.length) {
+        clearTimeout(this._parkedRuleTimer);
+        this._parkedRuleTimer = setTimeout(() => this._playParkedRuleAnimations(), 150);
+      }
+
       // Get registered animations for this overlay
       const animations = this.registeredAnimations.get(overlayId) ||
                         overlayConfig.animations ||
@@ -679,6 +733,28 @@ export class AnimationManager extends BaseService {
     } catch (error) {
       lcardsLog.error(`[AnimationManager] Failed to initialize animations for ${overlayId}:`, error);
     }
+  }
+
+  /**
+   * Start the parked rule animations whose scope exists now; drop the ones that have
+   * waited longer than a card takes to render (a rule that unmatches stops its loops,
+   * which removes them here; a one-shot is not worth playing late).
+   * @private
+   */
+  _playParkedRuleAnimations() {
+    if (!this._parkedRuleAnimations.length) return;
+    const now = Date.now();
+    const waiting = [];
+    for (const parked of this._parkedRuleAnimations) {
+      if (now - parked.at > 5000) continue;
+      if (this._resolveScopeFromOverlay(parked.overlayId)) {
+        this.playAnimation(parked.overlayId, parked.animDef, parked.options)
+          .catch(error => lcardsLog.warn('[AnimationManager] Parked rule animation failed:', error));
+      } else {
+        waiting.push(parked);
+      }
+    }
+    this._parkedRuleAnimations = waiting;
   }
 
   /**
@@ -973,6 +1049,12 @@ export class AnimationManager extends BaseService {
    *   definition (a `while` condition ending stops its own animation, not its trigger's others)
    */
   stopAnimations(overlayId, trigger = null, animDef = null) {
+    // A rule stopping its animation before the card rendered: it must not start later.
+    // (Only the rule's own stop: a card clearing its overlay while it sets up must
+    // not drop what a rule is waiting to play on it.)
+    if (this._parkedRuleAnimations.length && trigger === 'on_rule') {
+      this._parkedRuleAnimations = this._parkedRuleAnimations.filter(p => p.overlayId !== overlayId || (animDef && p.animDef !== animDef));
+    }
     const resolved = this._resolveScopeFromOverlay(overlayId);
     if (!resolved) {
       lcardsLog.debug(`[AnimationManager] No scope found for ${overlayId}`);
@@ -1044,8 +1126,8 @@ export class AnimationManager extends BaseService {
     try {
       // Query for the actual DOM element
       // For simple cards, the element is the card itself
-      const cardElement = document.querySelector(`[data-card-id="${overlayId}"]`) ||
-                          document.querySelector(`lcards-${overlayMetadata.type}[data-card-id="${overlayId.replace(/^lcards-/, '')}"]`);
+      const cardElement = document.querySelector(`[data-card-id="${CSS.escape(overlayId)}"]`) ||
+                          document.querySelector(`lcards-${overlayMetadata.type}[data-card-id="${CSS.escape(overlayId.replace(/^lcards-/, ''))}"]`);
 
       if (!cardElement) {
         lcardsLog.warn(`[AnimationManager] Cannot create ad-hoc scope - element not found for overlay: ${overlayId}`);
@@ -1129,6 +1211,14 @@ export class AnimationManager extends BaseService {
   async playAnimation(overlayId, animDef, options = {}) {
     const resolved = this._resolveScopeFromOverlay(overlayId);
     if (!resolved) {
+      // A rule that already matches when the view opens evaluates once, and can do so
+      // before the card it animates has drawn anything (a card holds its first full
+      // render for its config and templates): keep the animation for the scope.
+      if (animDef?.trigger === 'on_rule') {
+        this._parkedRuleAnimations.push({ overlayId, animDef, options, at: Date.now() });
+        lcardsLog.debug(`[AnimationManager] Rule animation parked until ${overlayId} has rendered`);
+        return null;
+      }
       lcardsLog.warn(`[AnimationManager] Cannot play animation - overlay not found: ${overlayId}`);
       return null;
     }

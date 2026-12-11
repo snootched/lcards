@@ -1,0 +1,15 @@
+# tests/browser/button-fixes.spec.js: a state change while the pointer is over the
+# button keeps its hover colour (a mouse); a touchscreen never carries hover over.
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+tap_action:
+  action: none
+interactive: true
+style:
+  card:
+    color:
+      background:
+        active: "#ff9900"
+        inactive: "#666666"
+        hover: "#3366ff"

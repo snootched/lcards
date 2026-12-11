@@ -50,7 +50,9 @@
  */
 
 import { html, css } from 'lit';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
+import { morphMarkup } from '../utils/morph-markup.js';
+import { ensureFont } from '../utils/font-watch.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -111,6 +113,7 @@ export class LCARdSButton extends LCARdSCard {
     static get styles() {
         return [
             super.styles,
+            uixThemeOptOut,
             css`
                 :host {
                     display: block;
@@ -173,6 +176,16 @@ export class LCARdSButton extends LCARdSCard {
         this._isButtonPressed = false;
         this._buttonInteractivityCleanup = null;
         this._lastActionElement = null;
+        /** Set by morphMarkup() when it replaced nodes instead of patching them */
+        this._markupNodesReplaced = false;
+        /** @type {import('../utils/morph-markup.js').MorphOptions} */
+        this._morphOptions = {
+            onReplace: () => { this._markupNodesReplaced = true; },
+            // the values finished animations left go, as with replaced nodes (AnimationManager.revertFinishedIn)
+            beforeChange: () => { (this._singletons?.animationManager ?? window.lcards?.core?.animationManager)?.revertFinishedIn?.(this.shadowRoot); },
+            // the hover/pressed handlers (LCARdSCard._setupBaseInteractivity) own these at run time
+            resetAttributes: ['fill', 'stroke'],
+        };
         this._containerSize = { width: 200, height: 40 };
         this._resizeObserver = null;
         this._preEditHeight = null; // Frozen height captured just before entering edit mode
@@ -320,7 +333,9 @@ export class LCARdSButton extends LCARdSCard {
                 });
 
                 // Re-resolve button style when entity state changes for reactive color updates
-                this._resolveButtonStyleSync();
+                // (once: a light turning on or off has already resolved it for this entity
+                // update through _onLightColorChanged(), as for attribute changes below)
+                if (this._lightResolvedFor !== this._entity) this._resolveButtonStyleSync();
 
                 lcardsLog.debug(`[LCARdSButton] Button style re-resolved after state change`);
 
@@ -2443,34 +2458,6 @@ export class LCARdSButton extends LCARdSCard {
     }
 
     /**
-     * Ensure fonts are loaded before measuring text
-     * Triggers a re-render once fonts are available to get accurate measurements
-     * @private
-     */
-    async _ensureFontsLoaded() {
-        try {
-            // Check if document.fonts API is available
-            if (!document.fonts || !document.fonts.load) {
-                lcardsLog.debug('[LCARdSButton] Font Loading API not available');
-                return;
-            }
-
-            // Try to load Antonio font explicitly
-            await document.fonts.load('100 56px Antonio');
-
-            // Clear text measurement cache to force remeasure with loaded font
-            RendererUtils.clearTextMeasureCache();
-
-            // Trigger re-render with correct font measurements
-            this.requestUpdate();
-
-            lcardsLog.debug('[LCARdSButton] Fonts loaded, re-rendering with correct measurements');
-        } catch (error) {
-            lcardsLog.debug(`[LCARdSButton] Font loading check failed: ${error.message}`);
-        }
-    }
-
-    /**
      * Lit lifecycle - called after every render
      * Re-attach actions because Lit recreates DOM elements
      */
@@ -2479,9 +2466,18 @@ export class LCARdSButton extends LCARdSCard {
 
         // Ensure fonts are loaded before rendering text backgrounds
         // This prevents measuring with fallback fonts (Helvetica) instead of Antonio
+        // (once per page while it loads; the cards render again when it arrives:
+        // src/utils/font-watch.js)
         if (!this._fontsChecked) {
             this._fontsChecked = true;
-            this._ensureFontsLoaded();
+            ensureFont('100 56px Antonio');
+        }
+
+        // morphMarkup() swapped nodes inside the SVG (its structure changed): handlers
+        // and animation scopes on them are gone, so attach again as after a full render
+        if (this._markupNodesReplaced) {
+            this._markupNodesReplaced = false;
+            this._lastActionElement = null;
         }
 
         // Only re-attach actions if we have relevant changes and actions are initialized
@@ -2514,6 +2510,11 @@ export class LCARdSButton extends LCARdSCard {
         if (this._buttonHoverStyle || this._buttonPressedStyle ||
             this._buttonBorderHoverStyle || this._buttonBorderPressedStyle) {
             this._setupButtonInteractivity();
+        } else if (this._buttonInteractivityCleanup) {
+            // No interaction styles any more (the config settled on interactive: false):
+            // the nodes stay across renders now, so their listeners have to go by hand
+            this._buttonInteractivityCleanup();
+            this._buttonInteractivityCleanup = null;
         }
 
         // Apply cursor CSS custom property (interactive flag + style.cursor override)
@@ -3548,6 +3549,11 @@ export class LCARdSButton extends LCARdSCard {
                 ...this._getButtonActionOptions()
             }
         );
+        // the element these actions (and the animation scope) belong to: updated() sets
+        // them up again only for another element. Not recording it here made the first
+        // update after mount set up a second time, and on_load animations played twice
+        // (two text decodes on one text: plain, then scrambling again; 2026-12-10).
+        this._lastActionElement = buttonElement;
 
         lcardsLog.trace(`[LCARdSButton] Actions attached to button element`);
     }
@@ -3724,7 +3730,7 @@ export class LCARdSButton extends LCARdSCard {
 
             return html`
                 <div class="button-container" style="${containerStyle}" data-render-time="${timestamp}">
-                    ${unsafeHTML(svgMarkup)}
+                    ${morphMarkup(/* trusted-markup: generated button SVG; text escaped, user SVG through sanitizeSvg() */ svgMarkup, this._morphOptions)}
                 </div>
             `;
 

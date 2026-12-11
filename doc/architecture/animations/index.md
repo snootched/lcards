@@ -1,6 +1,6 @@
 # Animation System
 
-> **How an `animations:` entry or a rule animation becomes an anime.js v4 animation**: who fires each trigger, where scopes live, and which files to read.
+> **How an `animations:` entry or a rule animation becomes an anime.js animation**: who fires each trigger, where scopes live, and which files to read.
 > **Reference**: [Animation Manager](../subsystems/animation-manager.md) (scopes, registration, playback, API). **User docs**: [Animations](../../core/animations.md), [Triggers](../../core/animations/triggers.md), [Preset reference](../../core/animations/preset-reference.md).
 
 ---
@@ -64,7 +64,7 @@ flowchart TD
     AM --> Res["resolveAnimParams.js<br/>map_range duration, delay, params"]
     AM --> Help["animateElement() (utils/lcards-anim-helpers.js)<br/>preset builder + resolveEasing()"]
     Help --> Pre["Preset registry (core/animation/presets.js)<br/>built-ins in core/packs/animations/presets/"]
-    Help --> Anime["anime.js 4.5.0<br/>animate(), createTimeline(), createScope()"]
+    Help --> Anime["anime.js 5.0.1<br/>animate(), createTimeline(), createScope()"]
 ```
 
 - **One manager.** `LCARdSCore` creates the only `AnimationManager`; cards and MSD cards share it. Each animated element (a card, a card segment, an MSD overlay) gets a **scope**: an anime.js `createScope()`, a `TriggerManager`, and the instances it started.
@@ -92,11 +92,15 @@ The list of triggers and what each one does for a user is on the [Triggers](../.
 
 ## Playback features
 
-- **Presets and easing.** An entry's `preset` names a registered preset (`registerAnimationPreset()` in `src/core/animation/presets.js`; the built-ins are in `src/core/packs/animations/presets/` and are registered by `registerBuiltinAnimationPresets()` during pack loading). `ease` is resolved by `resolveEasing()` in `src/utils/lcards-anim-helpers.js`. Code that calls anime.js follows the project's `animejs` skill (v4 API: `animate()`, `createTimeline()`, `inOutQuad`).
+- **Presets and easing.** An entry's `preset` names a registered preset (`registerAnimationPreset()` in `src/core/animation/presets.js`; the built-ins are in `src/core/packs/animations/presets/` and are registered by `registerBuiltinAnimationPresets()` during pack loading). `ease` is resolved by `resolveEasing()` in `src/utils/lcards-anim-helpers.js`. Code that calls anime.js follows the project's `animejs` skill (anime.js 5, v4 API: `animate()`, `createTimeline()`, `inOutQuad`).
 - **`map_range` values.** `duration`, `delay` and params can be `map_range` descriptors on an entity (`resolveAnimParams.js`). A looping animation whose `duration` is mapped gets a **live speed binding**: when that entity changes, the running instance's `speed` is adjusted without a restart.
 - **Targets.** `target` / `targets` select elements inside the scope (or through the MSD overlay's targeting API); `target: background` animates the card's background effect handles (`effect: N` for one layer).
 - **Segments.** Button component segments get scopes of their own (`{cardId}:segment:{segmentId}`, `registerSegmentAnimations()`, `playSegmentAnimation()`).
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` an animation is settled instead of played: a finite one jumps to its end frame, a looping one is reverted. Switching the setting on settles running animations. `essential_motion: true` exempts an entry.
+- **Glide on move (`glide_changes`).** The data grid and the select menu render their moving elements keyed (Lit `repeat`: cells by row entity, options by value) and glide them to a new place with anime.js `createLayout` (`src/utils/glide-layout.js`, `GlideLayout`): `before()` in `willUpdate()` records the elements when the keys change, `after()` in `updated()` animates. The helper hands createLayout the elements, not a selector (its selector is looked up from the document and can't see a shadow root), and drops createLayout's default colour, border and font properties: it restores them by writing the shorthand back, which wipes longhands such as a header's `border-bottom-*`.
+- **Slider value follow.** The slider's `value_tween` glides on an anime.js `createAnimatable` over the shown value and markers (`_createValueFollow()`): a change mid-glide retargets it where it is. Its `on*` callbacks run on a 1000 ms helper animation, so the slider watches its own object through setters and checks the animations for the end.
+- **Compositor path.** Whole-card transform, opacity and filter loops on the button family (`pulse`, `fade`, `blink`, `strobe`, `glow`, `scale`, `ripple`, `rotate`, `skew`, and the anime.js 5 presets `snap`, `overshoot`, `settle`, `power-fluctuation`, whose spring or irregular ease becomes CSS `linear()`) run on the card's SVG root through anime.js `waapi.animate()` (Web Animations API, composited) instead of `animate()` on the inner group, whose transforms and filters Chromium runs on the main thread. `compositorTargetFor()` decides, `animateOnCompositor()` turns `scale`/`rotate`/`skew` into `transform` keyframes (anime.js's own shorthands go through registered custom properties, which are not composited). The instance stands in for an anime.js animation (`pause`, `seek`, `revert`, `completed`, `speed`, `iterationCount`). A replay of the same loop (an `on_entity_change` on each state change) replaces the running one, because the browser cancels the earlier animation of the same properties on the same element; on anime.js the earlier loop kept running beside the new one. Off switch: [Debug API](../../development/debug-api.md#compositor-animations).
+- **Finished animations and kept nodes.** The button family keeps its SVG nodes across renders (`morphMarkup()`). Just before a changed render, `revertFinishedIn()` reverts the card's finished tap, hover and entity-change animations (`revert(false)`), as replaced nodes used to drop their values; finished `on_load` and `on_show` keep their end state.
 - **Stopping.** `stopAnimations(id, trigger?, def?)` reverts instances (anime.js `revert()` restores the captured styles and attributes); `destroyOverlayScope(id)` runs on disconnect.
 
 Details and line references: [Playback: playAnimation()](../subsystems/animation-manager.md#playback-playanimation).
@@ -147,4 +151,4 @@ More console helpers: [Animation Manager: Console access](../subsystems/animatio
 - [Entity Change Triggers](../../core/animations/entity-change-triggers.md)
 - [Rule-based Animations](../../core/animations/rule-based-animations.md)
 - [DataSource Buffers](../internals/datasource-buffers.md)
-- [anime.js v4 documentation](https://animejs.com)
+- [anime.js documentation](https://animejs.com)

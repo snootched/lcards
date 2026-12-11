@@ -88,9 +88,23 @@ sequenceDiagram
     C->>C: _initialized = true
     C->>Sub: _handleFirstUpdate(changedProps)
     HA->>N: disconnectedCallback()
-    N->>N: _cleanup() (font listener)
+    N->>N: _cleanup() (font watch)
     N->>C: _onDisconnected(): subscriptions, rules, observers, core unregister
 ```
+
+### Opening a view: how often a card renders
+
+A view of a hundred cards is a hundred of these lifecycles at once, so each avoidable render is paid a hundred times (2026-12-10, measured on the gallery's Bridge dashboard). There are two paths, and `tests/browser/open-cost.spec.js` counts both:
+
+- **Created** (first visit, or coming from another dashboard): three updates per card. The placeholder; then one full render that `scheduleUpdate()` holds (`_holdFirstRender()`, at most 250 ms) until the merged config is on the card and, for cards without Jinja2, the first template pass has run; then the measured size. Before, a card updated seven times: with the raw config, with the merged one, three more times from font and mount timers, and for the size.
+- **Connected again** (Home Assistant keeps a view's cards while you stay in one dashboard and reconnects them on a tab switch): one update, which changes nothing in the drawn SVG. The card keeps its measured size (`_sizeMeasured`) and draws again only if the fresh measurement differs. Before, it forgot the size, drew at the fallback size and then at the size it already had.
+
+What keeps it that way:
+
+- **Config.** `setConfig()` sets `_configMergePending`, resolved as soon as the merged config is on the card (before data sources are created). A render asked for meanwhile waits for it. The MSD opts out (`_rendersWaitForConfig()`): its processing loads packs and it draws its own loading state.
+- **Fonts.** One `loadingdone` listener for the page (`src/utils/font-watch.js`, `watchFonts()`): when fonts finish loading the text measurement cache is cleared once and the connected cards render once. `ensureFont()` asks for Antonio once per page. Never read `document.fonts.ready` per card: the read brings the document's style up to date each time.
+- **Size.** First measurements run in one shared pass per frame (`scheduleFirstMeasure()` in `LCARdSCard.js`): every waiting card reads its margins, then all write, then all read their size, then all commit. A card that measured in its own animation-frame callback rendered right after it, and the next card's measurement laid the page out again.
+- **Hover colours.** `_setupBaseInteractivity()` runs after every render but paints only when the pointer is over the card, when an element still holds a hover or pressed colour from the handlers it replaces (`INTERACTION_PAINTED`), or when the generated `fill` / `stroke` is not a concrete colour (`var()`, `color-mix()`), which it materializes. Otherwise the render already wrote the state colour.
 
 ### Hooks on `LCARdSNativeCard`
 
@@ -175,7 +189,7 @@ flowchart TD
 
 - **Re-render gate.** The setter always calls `_onHassChanged()`, but calls `requestUpdate()` only when `_shouldUpdateOnHassChange()` says so: on the first HASS, or when the state object of `config.entity` or of any `_trackedEntities` entry changed (Home Assistant replaces a state object when it changes, so `!==` is enough). An unrelated entity change costs no render.
 - **Forwarding to the core** is gated the same way, and an entity the card holds a `subscribeToEntity()` subscription to counts as well (`_subscribedEntityCounts`), so its callback fires even when nothing else tracks it. One forwarded HASS updates every service, and `CoreSystemsManager.updateHass()` diffs every watched entity (read or subscribed; it never enumerates `hass.states`), so changes to entities no card forwarded for are still delivered. The distribution order, the microtask deduplication and the global HASS feed for pages without cards are documented in [HASS distribution](../subsystems/index.md#hass-distribution) and [Systems Manager: HASS Update Flow](../subsystems/systems-manager.md#hass-update-flow).
-- **Light colour variable.** `_updateLightColorVariable()` runs on every HASS the card sees (any entity), but writes `--lcards-light-color-<guid>` / `--lcards-light-alpha-<guid>` and calls `_onLightColorChanged()` only when the light's colour and brightness differ from what the page holds (`_lightVarsKey`, `'off'` or `'colour|alpha'`; `src/base/LCARdSCard.js:3991-4077`). The button's hook re-resolves its style; colours keyed by `state_attribute` / `ranges_attribute` follow attribute-only changes of the card's own entity through `_handleHassUpdate()` instead, once per update, unless `_styleFollowsAttributes()` returns `false` (the slider, which resolves its own style; `src/cards/lcards-button.js:343`, `src/cards/lcards-slider.js:592`).
+- **Light colour variable.** `_updateLightColorVariable()` runs on every HASS the card sees (any entity), but writes `--lcards-light-color-<guid>` / `--lcards-light-alpha-<guid>` (on the card's own host element, not the document root) and calls `_onLightColorChanged()` only when the light's colour and brightness differ from what the card holds (`_lightVarsKey`, `'off'` or `'colour|alpha'`; `src/base/LCARdSCard.js:3991-4077`). The button's hook re-resolves its style; colours keyed by `state_attribute` / `ranges_attribute` follow attribute-only changes of the card's own entity through `_handleHassUpdate()` instead, once per update, unless `_styleFollowsAttributes()` returns `false` (the slider, which resolves its own style; `src/cards/lcards-button.js:343`, `src/cards/lcards-slider.js:592`).
 - **Synthetic HASS.** A parent card may hand a child a rewritten HASS copy for that child only (the select menu does for its option buttons). `isSyntheticHass()` (`src/utils/synthetic-hass.js`) marks it; such a copy never reaches the core or the helper manager.
 - **Ordering.** `_onHassChanged()` is `async`: on the first HASS it awaits `setupHassMonitoring()` before it forwards and calls `_handleHassUpdate()`.
 
@@ -223,6 +237,7 @@ The systems manager's cache, change detection and subscription semantics are in 
 - **`processTemplate(template, options)`** evaluates one string with all four template types (JavaScript `[[[...]]]`, tokens `{entity.state}`, data sources `{ds:name}`, Jinja2 `{{ ... }}`) through `UnifiedTemplateEvaluator.evaluateAsync()`. Options: `displayFormat` (`friendly`, `raw`, `parts`, `unit`), `field` (provenance path), `entity` (evaluate against another entity, `null` for none) and `extra` (more names for the template).
 - **`_processTemplates()`** runs `_processIcon()`, clears the style template cache (`_evaluatedStyleCache`) and calls `_processCustomTemplates()`. **`_scheduleTemplateUpdate(reason)`** batches it into the next animation frame and re-renders afterwards; tracked entity changes, data source updates and config changes call it.
 - **Skipped re-render (2026-11-17).** With `reason` `'hass'` (a change of an entity the card uses, other than the first hass, which the hass setter has already rendered), the re-render is skipped when the pass returned `false` (no template result changed) or `true` after the card asked for a render itself once its results were written (the button family's `_onTemplatesChanged()` ends in `requestUpdate()`; counted in `_templateRenderRequests`). Every other reason, a pass that returns nothing, and two passes overlapping (`_templatePassId`) render as before. Buttons and sliders went from three renders per state change to two, an elbow without templates from two to one; the DOM after each change was compared with the old bundle's for every button, elbow and slider fixture. Tests: `tests/browser/render-count.spec.js`.
+- **One render per change (2026-12-09).** When a `hass` change schedules a `'hass'` template pass and the config holds no Jinja2 (`_configHasJinja2()`: no `{{` or `{%`), `_onHassChanged()` sets `_renderWaitsForTemplatePass` and Lit's `scheduleUpdate()` (overridden in `LCARdSCard`) waits for the pass (`_templatePassDone`) before rendering. Every `requestUpdate()` in between (the hass setter, the style resolve, the light hook) joins that one update, so the state and its new text render together; the pass then asks for no render of its own while the update is still pending (`isUpdatePending`). The pass runs in the next animation frame, before that frame paints, so nothing shows later than before. A pass still running after 250 ms is not waited for, and the pass renders as usual. Cards with Jinja2 render the state at once, as before (their pass can wait on Home Assistant). Buttons and sliders with token or JavaScript templates went from two renders per change to one. Tests: `tests/browser/render-count.spec.js` (counts, and no render shows a stale value), `tests/browser/update-cost.spec.js`.
 - **`_preEvaluateStyleTemplates(obj)`** / **`_resolveTemplateValue(value)`**: evaluate Jinja2 and JavaScript templates in style values ahead of time, so the synchronous SVG builders can read the results.
 - **Data sources in templates.** `_registerTemplateDatasourceDependencies()` finds `{ds:...}` references in the config, waits up to 5 s for each source, registers the card as a dependent (`createDataSource()` with the source's own config) and subscribes, so a new value schedules a template update.
 
@@ -360,11 +375,21 @@ flowchart TD
 
 ---
 
+## UIX theme styles
+
+UIX (the card-mod successor every HA-LCARS installation runs) puts a `<uix-node>` with a `<style>` into each card's shadow root and fills it with the theme's card styles: `card-mod-card-yaml` in HA-LCARS, about 36 KB of CSS per card once its templates are rendered, written for stock `ha-card` cards. LCARdS cards draw themselves and use none of it; they read the theme's CSS variables from the page. A view of 106 cards carried 3.8 MB of it.
+
+- **The opt-out.** UIX picks the theme whose styles apply from a CSS variable it reads on the card's own element: `--uix-theme`, else `--card-mod-theme` (the one HA-LCARS sets). Leaf cards (button, elbow, slider, chart, data grid, select menu, astrometrics) set `--uix-theme` on their host to a name that is no theme (`uixThemeOptOut` in `src/utils/uix-theme.js`), so UIX applies no theme styles to them. Nothing in UIX or the theme changes.
+- **A card's own `uix:` block still applies** (a `card_mod:` block too): only the theme's styles go.
+- **Cards that hold other people's cards.** Custom properties inherit. The layout card, the layout view and the MSD do not opt out. The elbow does, so it gives its symbiont the outer value back before attaching it (`restoreUixTheme()`): an embedded stock card keeps its HA-LCARS styling. A new leaf card that can hold another card must do the same.
+- **A theme that styles LCARdS cards through its card YAML** sets `lcards-uix-theme` to its UIX theme name; the cards follow it again (`--uix-theme: var(--lcards-uix-theme, ...)`).
+- **Guard.** `tests/ha/ha.spec.js` ("UIX theme styles") checks on the real Home Assistant that LCARdS cards carry no theme CSS, that stock cards on the view, in an elbow and in a layout card carry the same amount, and that a card's own `uix:` style applies. It leans on UIX reading the variable from the card's element (`uix-theme` is the documented theme variable; an unknown name yielding no styles is not documented), so a UIX change shows there.
+
 ## Sizing
 
 - **Card size.** Override `_getCardSize()` when the card is taller than one row, e.g. `return Math.ceil((this._configPx(this.config?.height) || 200) / 50);` (the chart and MSD do this).
 - **Host size keys.** `height`, `width`, `min_*`, `max_*`, `overflow*` and `z_index` are applied to the host by `LCARdSNativeCard._onConfigSet()`; an explicit `height` / `width` sets the matching `min-*` to `0px`.
-- **`_setupAutoSizing(onResize)`** (call from `_handleFirstUpdate()`): a `ResizeObserver` on `.lcards-size-ref` stores `this._containerSize = { width, height }` and calls `onResize(width, height)` (default: `requestUpdate()`). The first measurement waits one animation frame (parents such as the layout card inject margins in their own first update); later ones are debounced (150 ms) with a 2 px hysteresis. It also detects a parent `card_margin` and sets `calc(100% - Npx)` on the host (`_parentMarginV`). Inside an MSD `foreignObject` it locks `_containerSize` to the design size instead. `_onConnected()` re-creates the observer after a reconnect.
+- **`_setupAutoSizing(onResize)`** (call from `_handleFirstUpdate()`): a `ResizeObserver` on `.lcards-size-ref` stores `this._containerSize = { width, height }` and calls `onResize(width, height)` (default: `requestUpdate()`). The first measurement waits two animation frames (parents such as the layout card inject margins in their own first update) and runs in a pass shared by every waiting card; later ones are debounced (150 ms) with a 2 px hysteresis. A size measured before a disconnect is kept and replaced only when the fresh measurement differs. It also detects a parent `card_margin` and sets `calc(100% - Npx)` on the host (`_parentMarginV`). Inside an MSD `foreignObject` it locks `_containerSize` to the design size instead. `_onConnected()` re-creates the observer after a reconnect.
 - Sizing inside nested grids (`hui-card`, layout card and view tracks) follows the rules in `.claude/rules/cards.md` ("Sizing in Nested Grids").
 
 ---
@@ -389,6 +414,18 @@ The MSD card overrides `_detectPreviewMode()` and returns `'picker'` / `'editor'
 
 ---
 
+## Render path: `morphMarkup()`
+
+**The button family (button, elbow, select menu options, buttons inside an MSD) and the slider render their generated SVG string through `morphMarkup()` (`src/utils/morph-markup.js`), which keeps the SVG's nodes across renders.** The slider's value tween writes absolute values on the live nodes every frame, the same ones its render writes, so a render mid-glide and the next frame agree.
+
+- Each render parses the new string into an inert template and compares it with the previous string's tree, not with the live DOM. Only attributes and texts whose generated value changed are written, so values other code set at run time (anime.js, the hover handler, a texture canvas in its host) stay until the generated value itself changes, as with a Lit binding.
+- Where the structure differs (another element, another number of children, another `id` or `data-overlay-id`, `data-field-id`, `data-segment-id`), that subtree is replaced and `onReplace` tells the card to attach its handlers again (`_markupNodesReplaced` in `LCARdSButton.updated()`).
+- `resetAttributes: ['fill', 'stroke']` puts the hover and pressed handler's colours back to their generated values on each changed render, as replacing the nodes did; `_setupBaseInteractivity()` writes them again after the render.
+- The input follows the `unsafeHTML()` contract: generated markup only, user text escaped, user SVG sanitized (`.claude/rules/security.md`).
+- Off switch for comparing both paths on a device: [Debug API: Render path](../../development/debug-api.md#render-path-off-switch).
+
+---
+
 ## Zones and segments
 
 - **Zones** are named rectangles text fields are placed in (`zone: <name>`). Cards override `_calculateZones(width, height)` and call `_rebuildZones(width, height)` at the top of each render, which recalculates and merges user zones (`_mergeUserZones()`). `_generateZoneTextMarkup()`, `_generateZoneDebugMarkup()` and `_injectTextFieldsToElement()` are defined on `LCARdSButton` (so the button, elbow and slider have them), not on `LCARdSCard`.
@@ -400,7 +437,7 @@ See `.claude/rules/cards.md` ("Zone System") for the rules.
 
 ## Cleanup on disconnect
 
-`LCARdSNativeCard.disconnectedCallback()` calls `_cleanup()` (removes the font `loadingdone` listener), then `_onDisconnected()`. `LCARdSCard._onDisconnected()` then:
+`LCARdSNativeCard.disconnectedCallback()` calls `_cleanup()` (stops the card's font watch), then `_onDisconnected()`. `LCARdSCard._onDisconnected()` then:
 
 - removes the card from `LCARdSCard.findByConfig()`'s set of connected cards;
 - unsubscribes data source subscriptions and removes the card from each data source it registered with (`removeCardFromSource()`);

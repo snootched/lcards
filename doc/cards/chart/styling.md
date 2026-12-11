@@ -252,9 +252,10 @@ style:
 
 ## Animation
 
-**`style.animation.preset` picks how the chart animates in when it first draws, and how it moves when new values arrive.** Without a preset charts animate like `lcars_standard`.
+**`style.animation.preset` picks how the chart animates in when it first draws, and how it moves when its look changes.** Without a preset charts animate like `lcars_standard`.
 
 - When your device asks for reduced motion, charts draw without animation.
+- New data from the chart's sources draws at once, so a live chart keeps up with its sensor; [`value_tween`](#live-updates) makes it glide instead.
 
 The chart below uses `lcars_dramatic`; reload the page to see it again.
 
@@ -281,9 +282,38 @@ style:
 | `lcars_alert` | Fast, 600 ms, for alert displays | 250 ms |
 | `none` | None | None |
 
+The Updates column is how long a change of look animates (an alert colour, a rule, a resize), and how long each live update glides when `value_tween` is on.
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.animation.preset` | string | - | One of the presets above |
+
+### Live updates
+
+**`style.animation.value_tween` makes each new value glide into place instead of drawing at once.** Off by default: a live chart draws a new point the moment it arrives, with one repaint, which keeps it current and light on a wall tablet.
+
+- With `enabled: true` every update animates for the preset's update time, or for `duration` when you set it. The chart repaints on every frame of that animation, so keep it short on a busy sensor.
+- Gauges, dials and bar races always animate their updates: the moving needle, ring or ranking is the point of them.
+- The first draw still animates the way the preset says.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 1h
+sources:
+  - entity: sensor.house_power
+    name: Power
+style:
+  animation:
+    preset: lcars_standard
+    value_tween:
+      enabled: true
+      duration: 300
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.animation.value_tween.enabled` | boolean | `false` | Animate each live data update; off, new points draw at once |
+| `style.animation.value_tween.duration` | number | the preset's update time | Length of each update animation, in milliseconds (0 to 5000) |
 
 ## style.renderer
 

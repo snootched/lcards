@@ -30,7 +30,7 @@ test('a light button follows colour, brightness and effect, and ignores other en
             bg: fill(bg),
             level: fill(root.querySelector('text[data-field-id="label"]')),
             name: fill(root.querySelector('text[data-field-id="name"]')),
-            variable: getComputedStyle(document.documentElement).getPropertyValue(`--lcards-light-color-${c._cardGuid}`),
+            variable: getComputedStyle(c).getPropertyValue(`--lcards-light-color-${c._cardGuid}`),
             resolves: c.__resolves,
         };
     });

@@ -1,9 +1,9 @@
 # Animation API
 
-Pack and card developer reference for `window.lcards.anim`, the LCARdS interface to anime.js v4.
+Pack and card developer reference for `window.lcards.anim`, the LCARdS interface to anime.js 5.
 
-::: info anime.js v4
-LCARdS bundles **anime.js v4**. The v4 API differs from v3 in several important ways: always use `ease` not `easing`, and the timeline API has changed. Refer to the [anime.js v4 docs](https://animejs.com) for the full reference.
+::: info anime.js 5
+LCARdS bundles **anime.js 5** (`window.lcards.anim.version`). It keeps the v4 API, which differs from v3 in several important ways: always use `ease` not `easing`, and the timeline API has changed. Refer to the [anime.js docs](https://animejs.com) for the full reference, and see [Changes in anime.js 5](#changes-in-anime-js-5) if your code was written for anime.js 4.
 :::
 
 ---
@@ -16,6 +16,7 @@ All anime.js primitives and LCARdS animation utilities live here.
 
 | Property | Source | Description |
 |---|---|---|
+| `anim.version` | `anime.version` | The bundled anime.js version, for example `'5.0.1'` |
 | `anim.animejs` | `anime` (full module) | Full anime.js module, all exports available |
 | `anim.anime` | `anime.animate` | Create a single animation (most common call) |
 | `anim.stagger` | `anime.stagger` | Stagger function for sequenced delays |
@@ -27,7 +28,7 @@ All anime.js primitives and LCARdS animation utilities live here.
 | `anim.eases` | `anime.eases` | Built-in and advanced easing functions |
 
 ```javascript
-// Direct anime.js v4 call
+// Direct anime.js call (v4 API shape)
 window.lcards.anim.anime('.my-element', {
   x: [0, 100],            // v4: use 'x', not 'translateX'
   duration: 800,
@@ -155,9 +156,32 @@ Preset names are passed as the `type` field when using `animateElement` or in ca
 
 ---
 
+## Changes in anime.js 5
+
+**LCARdS moved from anime.js 4.5 to 5.0.1. Code that calls `window.lcards.anim` directly keeps working, with these differences.** The presets and cards were checked against them; this list is for your own animations.
+
+- **Durations are read-only.** `duration`, `iterationDuration` and `deltaTime` of an animation, timeline or timer can't be assigned; change a length with `.stretch(ms)`.
+- **`currentTime` reads whole milliseconds.** After `seek(33.3)` it reads `33`.
+- **A new animation replaces scheduled ones too.** Starting an animation on a property also cancels animations of that property that were set to start later (a `delay`).
+- **`.then()` resolves with your callback's result,** waits for a promise it returns, and rejects when the callback throws (anime.js 4 resolved `undefined` and never settled on a throw).
+- **Transform shorthands win.** `x`, `rotate` and the other shorthands always beat a `transform` value in the same animation, whatever the key order; `transform` is written after other styles in the `style` attribute.
+- **`utils.get()` returns colours as `rgba()`** (`rgba(255,0,0,1)`, was `#ff0000`).
+- **Stagger ranges with `start`** add `start` to the first value: `stagger([200, 800], { start: 100 })` runs 300 to 900.
+- **`muted` is a parameter,** not an animatable property: `muted: true` keeps an animation's timing but writes no values.
+
+New in 5 and available through `anim.animejs`: `.revert(false)` (restore without seeking to the start), `spring({...}).stretch(ms)` (a spring that settles in a set time), a `seed` for `irregular()`, colour animation in `oklch()` and `oklab()`, and `utils.parseColor()`.
+
+| Change | anime.js 4.5 | anime.js 5 |
+|---|---|---|
+| `duration`, `deltaTime` | Writable | Read-only (`stretch()`) |
+| `currentTime` | Fractional ms | Whole ms |
+| `.then(cb)` result | `undefined` | `cb`'s return value |
+| `utils.get()` colour | `#rrggbb` | `rgba(r,g,b,a)` |
+| `stagger([a, b], { start })` | `start` replaces `a` | `start` adds to `a` |
+
 ## Background effects as anime.js targets
 
-Background effects (`background_animation`) draw on a canvas in their own loop, so anime.js can't see them as elements. LCARdS registers an anime.js 4.5 adapter for them (`registerAdapter` from the `animejs/adapters` sub-path, in `src/core/packs/backgrounds/effect-adapter.js`, called once from `lcards-main.js`). That gives every anime.js feature (easing, springs, timelines, `revert()`) and so every LCARdS trigger, rule and the reduced-motion gate on effect parameters. Users reach it with `target: background` ([Animating the background](../core/effects/background-animations/binding-and-animation.md#animating-the-background)).
+Background effects (`background_animation`) draw on a canvas in their own loop, so anime.js can't see them as elements. LCARdS registers an anime.js adapter for them (`registerAdapter` from the `animejs/adapters` sub-path, in `src/core/packs/backgrounds/effect-adapter.js`, called once from `lcards-main.js`). That gives every anime.js feature (easing, springs, timelines, `revert()`) and so every LCARdS trigger, rule and the reduced-motion gate on effect parameters. Users reach it with `target: background` ([Animating the background](../core/effects/background-animations/binding-and-animation.md#animating-the-background)).
 
 **The target is an `EffectHandle`, not the effect** (`effect-handle.js`): one per `background_animation` entry, owned by `BackgroundAnimationRenderer` (`renderer.getHandles(index?)`). A zoomed starfield is one object per layer, and an effect can be rebuilt (an alert-mode palette change on an effect that bakes its colours, a WebGL fallback); the handle outlives both, re-attaches the new objects and re-applies the numeric values set so far. It has `isConnected` (true while its renderer lives), so `AnimationManager`'s target filters and re-render carry-over treat it like an element.
 

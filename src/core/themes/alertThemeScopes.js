@@ -102,12 +102,15 @@ const shifted = new Set();
  * Shift every themed scope to `mode`, from each scope's own originals.
  * @param {string} mode - an alert mode other than green_alert
  * @param {HTMLElement[]} [scopes]
- * @returns {{ count: number, fresh: number }} scopes shifted, and how many of
- *   them were new (or newly re-themed by Home Assistant) since the last call
+ * @returns {{ count: number, fresh: number, freshScopes: HTMLElement[] }} scopes
+ *   shifted, how many of them were new (or newly re-themed by Home Assistant) since
+ *   the last call, and which
  */
 export function applyAlertToScopes(mode, scopes = findThemeScopes()) {
     let count = 0;
     let fresh = 0;
+    /** @type {HTMLElement[]} */
+    const freshScopes = [];
     for (const el of scopes) {
         const cacheKey = /** @type {any} */ (el).__themes?.cacheKey;
         let state = scopeState.get(el);
@@ -119,7 +122,7 @@ export function applyAlertToScopes(mode, scopes = findThemeScopes()) {
                 originals: scopeOriginals(/** @type {any} */ (el).__themes?.keys, n => el.style.getPropertyValue(n)),
             };
             scopeState.set(el, state);
-            if (Object.keys(state.originals).length) fresh++;
+            if (Object.keys(state.originals).length) { fresh++; freshScopes.push(el); }
         }
         for (const [name, original] of Object.entries(state.originals)) {
             el.style.setProperty(name, transformColorToAlertMode(original, mode));
@@ -133,7 +136,7 @@ export function applyAlertToScopes(mode, scopes = findThemeScopes()) {
         if (!el.isConnected) shifted.delete(el);
     }
     if (count) lcardsLog.debug(`[AlertThemeScopes] ${mode}: shifted ${count} themed scope(s), ${fresh} new`);
-    return { count, fresh };
+    return { count, fresh, freshScopes };
 }
 
 /**

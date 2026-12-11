@@ -2972,6 +2972,14 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Animation Preset'
                 })}
 
+                ${this._field('style.animation.value_tween.enabled', {
+                    label: 'Animate live updates'
+                })}
+
+                ${this._getNestedValue('style.animation.value_tween.enabled') === true ? this._field('style.animation.value_tween.duration', {
+                    label: 'Update duration'
+                }) : ''}
+
                 ${renderInfoGuide({
                     header: 'Animation presets',
                     body: html`
@@ -2983,6 +2991,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                             <li><strong>lcars_alert</strong>: quick and attention-grabbing, for alert displays.</li>
                             <li><strong>none</strong>: no animations at all.</li>
                         </ul>
+                        <p>New data from the chart's sources draws at once, so a live chart keeps up with its sensor. <strong>Animate live updates</strong> glides each update instead (gauges, dials and bar races always do).</p>
                     `,
                 })}
             </lcards-form-section>
