@@ -29,6 +29,7 @@
 
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { html, css, noChange } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { Directive, directive, PartType } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -94,6 +95,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
     static get styles() {
         return [
             super.styles,
+            uixThemeOptOut,
             css`
                 :host {
                     display: block;

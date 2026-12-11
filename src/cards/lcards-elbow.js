@@ -63,6 +63,7 @@
  */
 
 import { html, css } from 'lit';
+import { restoreUixTheme } from '../utils/uix-theme.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -3111,6 +3112,10 @@ export class LCARdSElbow extends LCARdSButton {
         if (!container) return;
 
         if (!container.contains(this._symbiontElement)) {
+            // The elbow opts out of the theme's UIX card styles (utils/uix-theme.js);
+            // the card it holds is somebody else's and keeps them. Before the card is
+            // attached: UIX reads the variable when it styles the card.
+            restoreUixTheme(container, this);
             container.appendChild(this._symbiontElement);
             this._symbiontMounted = true;
             lcardsLog.debug('[LCARdSElbow] Symbiont: attached to container');

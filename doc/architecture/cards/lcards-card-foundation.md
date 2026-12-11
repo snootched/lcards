@@ -375,6 +375,16 @@ flowchart TD
 
 ---
 
+## UIX theme styles
+
+UIX (the card-mod successor every HA-LCARS installation runs) puts a `<uix-node>` with a `<style>` into each card's shadow root and fills it with the theme's card styles: `card-mod-card-yaml` in HA-LCARS, about 36 KB of CSS per card once its templates are rendered, written for stock `ha-card` cards. LCARdS cards draw themselves and use none of it; they read the theme's CSS variables from the page. A view of 106 cards carried 3.8 MB of it.
+
+- **The opt-out.** UIX picks the theme whose styles apply from a CSS variable it reads on the card's own element: `--uix-theme`, else `--card-mod-theme` (the one HA-LCARS sets). Leaf cards (button, elbow, slider, chart, data grid, select menu, astrometrics) set `--uix-theme` on their host to a name that is no theme (`uixThemeOptOut` in `src/utils/uix-theme.js`), so UIX applies no theme styles to them. Nothing in UIX or the theme changes.
+- **A card's own `uix:` block still applies** (a `card_mod:` block too): only the theme's styles go.
+- **Cards that hold other people's cards.** Custom properties inherit. The layout card, the layout view and the MSD do not opt out. The elbow does, so it gives its symbiont the outer value back before attaching it (`restoreUixTheme()`): an embedded stock card keeps its HA-LCARS styling. A new leaf card that can hold another card must do the same.
+- **A theme that styles LCARdS cards through its card YAML** sets `lcards-uix-theme` to its UIX theme name; the cards follow it again (`--uix-theme: var(--lcards-uix-theme, ...)`).
+- **Guard.** `tests/ha/ha.spec.js` ("UIX theme styles") checks on the real Home Assistant that LCARdS cards carry no theme CSS, that stock cards on the view, in an elbow and in a layout card carry the same amount, and that a card's own `uix:` style applies. It leans on UIX reading the variable from the card's element (`uix-theme` is the documented theme variable; an unknown name yielding no styles is not documented), so a UIX change shows there.
+
 ## Sizing
 
 - **Card size.** Override `_getCardSize()` when the card is taller than one row, e.g. `return Math.ceil((this._configPx(this.config?.height) || 200) / 50);` (the chart and MSD do this).

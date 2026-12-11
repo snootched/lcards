@@ -798,3 +798,52 @@ views:
           label:
             content: "MODE {{ states.input_select.lcards_test_mode.state | upper }}"
             show: true
+  # UIX theme styles (reports/perf-open, O0): LCARdS leaf cards opt out of the theme's
+  # card styles (src/utils/uix-theme.js); other people's cards keep them, also inside an
+  # elbow (symbiont) and a layout card; a card's own uix: block still applies.
+  - title: UIX
+    path: uix
+    cards:
+      - type: entities
+        title: Stock card
+        entities:
+          - input_boolean.lcards_test_toggle
+      - type: custom:lcards-button
+        id: uix_plain
+        preset: lozenge
+        text:
+          name:
+            content: PLAIN
+            show: true
+      - type: custom:lcards-button
+        id: uix_own
+        preset: lozenge
+        text:
+          name:
+            content: OWN UIX
+            show: true
+        uix:
+          style: |
+            :host { outline: 3px solid rgb(1, 2, 3); }
+      - type: custom:lcards-elbow
+        id: uix_elbow
+        height: 260
+        elbow:
+          type: header-left
+        symbiont:
+          enabled: true
+          card:
+            type: entities
+            title: In the elbow
+            entities:
+              - input_boolean.lcards_test_toggle
+      - type: custom:lcards-layout-card
+        layout:
+          height: 200px
+          grid-template-columns: 1fr
+          grid-template-rows: minmax(0, 1fr)
+        cards:
+          - type: entities
+            title: In the layout card
+            entities:
+              - input_boolean.lcards_test_toggle

@@ -34,6 +34,7 @@
 
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
 import { html, svg, css } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -169,6 +170,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     static get styles() {
         return [
             super.styles,
+            uixThemeOptOut,
             css`
                 :host {
                     display: block;

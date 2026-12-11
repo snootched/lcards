@@ -21,6 +21,7 @@
  */
 
 import { html, css } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlideLayout, glideConfig } from '../utils/glide-layout.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
@@ -75,6 +76,7 @@ export class LCARdSDataGrid extends LCARdSCard {
   static get styles() {
     return [
       super.styles,
+            uixThemeOptOut,
       css`
         :host {
           display: block;

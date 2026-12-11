@@ -35,6 +35,7 @@
  */
 
 import { html, css, svg } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -75,6 +76,7 @@ export class LCARdSChart extends LCARdSCard {
   static get styles() {
     return [
       super.styles,
+            uixThemeOptOut,
       css`
         :host {
           display: block;

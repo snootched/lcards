@@ -50,6 +50,7 @@
  */
 
 import { html, css } from 'lit';
+import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { ensureFont } from '../utils/font-watch.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
@@ -112,6 +113,7 @@ export class LCARdSButton extends LCARdSCard {
     static get styles() {
         return [
             super.styles,
+            uixThemeOptOut,
             css`
                 :host {
                     display: block;
