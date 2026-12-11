@@ -1,0 +1,18 @@
+# The same control as msd-control-scaled, in a view box whose origin is not 0,0 and at
+# a negative x (msd-control-paint.spec.js, #435): WebKit dropped the origin as well as
+# the scale, and the control sits left of the root SVG element's own box.
+type: custom:lcards-msd-card
+msd:
+  base_svg:
+    source: none
+  view_box: [-85, 100, 800, 300]
+  overlays:
+    - id: box
+      type: control
+      attachment: top-left
+      position: [-45, 200]
+      size: [200, 40]
+      card:
+        type: custom:lcards-button
+        preset: lozenge
+        min_height: 0

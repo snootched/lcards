@@ -142,14 +142,18 @@ test('MSD Studio quick label: snaps to an anchor; copied style for new labels an
     });
     await expect.poll(async () => (await svgBox(page))?.width ?? 0, { timeout: 20_000 }).toBeGreaterThan(100);
     await page.evaluate(() => window.__msd._setMode('quick_label'));
-    // Measure once the preview has stopped moving (layout settles under load).
+    // Measure once the preview has stopped moving (layout settles under load): the
+    // same box three reads in a row, 200 ms apart. A single comparison passes on the
+    // first poll, before a slower engine (WebKit) has finished laying the dialog out.
     let box = await svgBox(page);
+    let stills = 0;
     await expect.poll(async () => {
+        await page.waitForTimeout(200);
         const next = await svgBox(page);
-        const still = JSON.stringify(next) === JSON.stringify(box);
+        stills = JSON.stringify(next) === JSON.stringify(box) ? stills + 1 : 0;
         box = next;
-        return still;
-    }, { intervals: [200] }).toBe(true);
+        return stills;
+    }, { intervals: [0] }).toBeGreaterThanOrEqual(3);
     const at = (vx, vy) => {
         const s = Math.max(1000 / box.width, 500 / box.height);
         return [box.x + (box.width - 1000 / s) / 2 + vx / s, box.y + (box.height - 500 / s) / 2 + vy / s];

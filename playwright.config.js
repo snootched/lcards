@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Browser tests (Layers A and B) against the built bundle in custom_components/lcards/.
@@ -9,6 +9,11 @@ import { defineConfig } from '@playwright/test';
  *   npm run test:visual    screenshot baselines (local only; --update-snapshots to refresh)
  */
 const PORT = Number(process.env.LCARDS_TEST_PORT ?? 4870);
+
+// Playwright checks WebKit's libraries against Ubuntu's package list before a launch
+// and refuses on other distributions, where scripts/setup-webkit-libs.sh supplies
+// them. CI (Ubuntu, --with-deps) keeps the check.
+if (!process.env.CI) process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS ??= '1';
 
 export default defineConfig({
     testDir: 'tests/browser',
@@ -31,6 +36,21 @@ export default defineConfig({
     },
     projects: [
         { name: 'component', testIgnore: /visual\.spec\.js/ },
+        {
+            // Safari / iOS / the Companion app's WKWebView engine (#435). Playwright's WebKit
+            // build, not Safari itself: same engine, Linux port. Runs the tests tagged
+            // @webkit; `npm run test:webkit:all` runs every component test on it.
+            // launchOptions reset: the shared executablePath is the system Chromium.
+            // On a Linux that is not Ubuntu or Debian: npm run test:webkit:setup once.
+            name: 'webkit',
+            testIgnore: /visual\.spec\.js/,
+            grep: process.env.LCARDS_WEBKIT_ALL ? undefined : /@webkit/,
+            use: {
+                ...devices['iPad (gen 7) landscape'],
+                viewport: { width: 800, height: 600 },
+                launchOptions: {},
+            },
+        },
         {
             name: 'visual',
             testMatch: /visual\.spec\.js/,

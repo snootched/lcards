@@ -190,6 +190,69 @@ export function resolveEffectiveViewBox(explicitViewBox, svgContent) {
 }
 
 /**
+ * The MSD's root `<svg>` carries no `viewBox` attribute: its view box lives in this
+ * data attribute and the fit to the card is one CSS transform on the element
+ * (`fitMsdRootSvg()`). WebKit (Safari, iOS, the Companion app) skips every SVG
+ * transform, the viewBox included, for HTML inside a `<foreignObject>` and honours
+ * only a CSS transform on the outer `<svg>` (#435), so this is the one way of scaling
+ * that every engine paints the same. User units stay view box coordinates.
+ */
+export const MSD_VIEW_BOX_ATTR = 'data-msd-view-box';
+
+/** Style of the MSD's root `<svg>` (the transform is added by `fitMsdRootSvg()`). */
+export const MSD_ROOT_SVG_STYLE = 'display: block; overflow: visible; transform-origin: 0 0;';
+
+/**
+ * Set the size, style and view box attribute of an MSD root `<svg>`.
+ *
+ * @param {Element} svg
+ * @param {number[]} viewBox - [minX, minY, width, height]
+ */
+export function setMsdRootSvgViewBox(svg, viewBox) {
+  const [, , w, h] = viewBox;
+  svg.removeAttribute('viewBox');
+  svg.removeAttribute('preserveAspectRatio');
+  svg.setAttribute(MSD_VIEW_BOX_ATTR, viewBox.join(' '));
+  svg.setAttribute('width', String(w));
+  svg.setAttribute('height', String(h));
+  svg.setAttribute('style', MSD_ROOT_SVG_STYLE);
+}
+
+/**
+ * The view box of a rendered MSD root `<svg>` (its data attribute; the `viewBox`
+ * attribute for any other `<svg>`).
+ *
+ * @param {?Element} svg
+ * @returns {?{x: number, y: number, width: number, height: number}}
+ */
+export function readRenderedViewBox(svg) {
+  if (!svg) return null;
+  const raw = svg.getAttribute(MSD_VIEW_BOX_ATTR) ?? svg.getAttribute('viewBox');
+  const v = raw ? raw.trim().split(/[\s,]+/).map(Number) : null;
+  if (!v || !isValidViewBox(v)) return null;
+  return { x: v[0], y: v[1], width: v[2], height: v[3] };
+}
+
+/**
+ * Fit an MSD root `<svg>` into a box of `width` x `height` CSS px: the whole view box
+ * visible and centred (what `preserveAspectRatio="xMidYMid meet"` did).
+ *
+ * @param {SVGElement|HTMLElement} svg
+ * @param {number} width
+ * @param {number} height
+ * @returns {boolean} true when a transform was set
+ */
+export function fitMsdRootSvg(svg, width, height) {
+  const vb = readRenderedViewBox(svg);
+  if (!vb || !(width > 0) || !(height > 0)) return false;
+  const k = Math.min(width / vb.width, height / vb.height);
+  const tx = (width - vb.width * k) / 2 - vb.x * k;
+  const ty = (height - vb.height * k) / 2 - vb.y * k;
+  svg.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+  return true;
+}
+
+/**
  * Calculate aspect ratio from viewBox
  *
  * @param {[number, number, number, number]} viewBox - ViewBox array [minX, minY, width, height]

@@ -192,6 +192,7 @@ Not in CI (local only): `test:visual`, `test:ha`, `lab:tablet`, `check:ha-impact
 | `test:routing`, `test:data-grid` | One suite. |
 | `test:browser` | Layer A, Playwright: fixture cards on the built bundle, fake hass (CI). |
 | `test:browser:changed` | Layer A, only what the files changed since `origin/dev` (committed, uncommitted, new) need: each card's own spec files and its `cards.spec.js` tests, plus the size budget. Shared code (`src/base`, `src/core`, `src/utils`, the button, the editor's shared components, the build config, the harness) and any file the map doesn't know run the full suite. The map is `scripts/lib/browser-test-select.js` (guarded by `tests/core/browser-test-select.test.js`). `-- --dry-run` shows the pick, `-- --base <ref>` compares with another ref, `-- --all` runs everything; other arguments go to Playwright (`--workers=2`, `--reporter=dot`). |
+| `test:webkit` | Layer A on WebKit, the engine of Safari, iOS and the Companion app (iPad emulation): the tests tagged `@webkit`. `test:webkit:all` runs every component test there. Tag a test `@webkit` when it checks layout or paint that engines can disagree on (#435). The tagged tests also run in CI (the `webkit` job). `test:webkit:setup` (once, and after Playwright updates WebKit) makes it run on a Linux that is not Ubuntu or Debian: it downloads ICU 74, libxml2 2.9 and libjxl 0.8 into `~/.cache/lcards-webkit-libs` and links them next to WebKit (`scripts/setup-webkit-libs.sh`; no root). |
 | `test:visual` | Layer B: screenshot baselines (local; `-- --update-snapshots` after an intended change). |
 | `test:ha` | Layer C: smoke tests on the dev HA (local; `.ha-token`). |
 | `lab:tablet` | Tablet lab (local, by hand): pushes the `lcards-tablet-lab` dashboard (`tests/tablet/dashboard.yaml`), injects `tests/tablet/probe.js` and runs the scenarios in `tests/tablet/scenarios.mjs` (screensaver, screen off, Borg under a screensaver, context loss, ...), counting frames per animation kind. `-- --host ks` (Kiosk Satellite remote API, `.kiosk-satellite`), `chrome` (Chrome on the tablet over `adb forward tcp:9222 localabstract:chrome_devtools_remote`) or `local` (Chromium here); `--only a,b`, `--manual` (power button, rotation), `--list`, `--only long-run --hours N`. Results in `tmp/tablet-lab/<date>/`; findings in `reports/kiosk/lab-results.md`. |
@@ -254,6 +255,7 @@ Not in CI (local only): `test:visual`, `test:ha`, `lab:tablet`, `check:ha-impact
 |---|---|---|---|
 | Unit (node:test) | `npm test` | CI + local | nothing |
 | A: browser components | `npm run test:browser` (local: `test:browser:changed`) | CI + local | `npm run build` |
+| A on WebKit | `npm run test:webkit` (tests tagged `@webkit`; `test:webkit:all` for every one) | CI (tagged tests) + local | `npm run build`, `npx playwright install webkit` once, then `npm run test:webkit:setup` on Manjaro |
 | B: visual baselines | `npm run test:visual` | local | `npm run build` |
 | C: real HA | `npm run test:ha` | local | `npm run build`, dev HA at `localhost:8123`, `.ha-token` |
 | Tablet lab | `npm run lab:tablet` | local, with the lab tablet | dev HA, `.ha-token`, `.kiosk-satellite` for Kiosk Satellite |

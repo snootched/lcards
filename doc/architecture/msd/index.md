@@ -81,8 +81,8 @@ In MSD Studio's live preview (`isEditMode`, the card's `_isStudioPreview`) the p
 ```
 #msd-v1-comprehensive-wrapper           aspect-ratio from the view box; opacity 0 until revealed
 ├─ div[data-msd-background-layer]       background_animation canvas (z-index -1), when configured
-└─ div
-   └─ svg[viewBox]                      the base SVG (or an empty one for source: none)
+└─ div                                  overflow: hidden; observed for size
+   └─ svg[data-msd-view-box]            the base SVG (or an empty one for source: none); no viewBox
       ├─ g#__msd-base-content           base SVG children; display:none with render_visual: false
       ├─ g#msd-overlay-container        after the z-order pass: every overlay, sorted
       │  ├─ g[data-overlay-id]          line / shape markup
@@ -91,6 +91,19 @@ In MSD Studio's live preview (`isEditMode`, the card's `_isStudioPreview`) the p
       │        └─ hui-card              wraps the embedded card (visibility: support)
       └─ g#msd-controls-container       where controls are first inserted; emptied by the z-order pass
 ```
+
+### How the SVG is scaled
+
+The root `<svg>` has no `viewBox` attribute. It is sized at the view box width and height in CSS pixels, so one user unit is one pixel before scaling, and its view box is kept in `data-msd-view-box`. `LCARdSMSDCard._fitMsdSvg()` fits it to its host with a single CSS transform (`translate(...) scale(k)`, from `fitMsdRootSvg()` in `src/utils/lcards-anchor-helpers.js`), on every Lit update and from a `ResizeObserver` on the host. The whole view box stays visible and centred, as `preserveAspectRatio="xMidYMid meet"` would do. The SVG is `overflow: visible` and the host clips, so content outside the view box paints up to the card's edge, as it did with a viewBox.
+
+Why not a viewBox: WebKit (Safari, every browser on iOS, the Companion app) ignores every SVG transform for positioned HTML inside a `<foreignObject>`. That covers the viewBox, a `<g transform>`, a nested `<svg>`, and a transform or opacity on the `<foreignObject>` itself. It paints the content at the raw `x`/`y` of the `<foreignObject>`, relative to the outer `<svg>`, and honours only a CSS transform on that `<svg>` (issue #435). With the scale and the view box origin in that one transform, every engine paints controls in the same place, and no coordinate in the pipeline changes.
+
+What follows from it:
+
+- Read the rendered view box with `readRenderedViewBox(svg)`, never `svg.viewBox` or the `viewBox` attribute. `svg.getBoundingClientRect()` is the drawn view box area exactly (no letterbox inside it), and `getScreenCTM()` includes the transform.
+- No transformed `<g>` may sit between the root `<svg>` and a control's `<foreignObject>`.
+- A transform or opacity set on a control's `<foreignObject>` (an animation, a rule style patch) does not show on WebKit.
+- `tests/browser/msd-control-paint.spec.js` compares painted pixels with the `<foreignObject>` box on Chromium and WebKit (`npm run test:webkit`).
 
 ---
 

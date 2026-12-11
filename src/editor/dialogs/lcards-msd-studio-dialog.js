@@ -75,6 +75,7 @@ import { QUICK_LABEL_STYLES, BRACKET_KINDS, QUICK_LABEL_TEXT, buildQuickLabel, g
 import { copyStyle, pasteStyle } from './msd-studio/msd-style-clipboard.js';
 import { createHistory } from './studio-history.js';
 import { escapeHtml } from '../../utils/StringUtils.js';
+import { readRenderedViewBox } from '../../utils/lcards-anchor-helpers.js';
 
 /** How often (ms) at most the working config is compared with the last undo step. */
 const HISTORY_CHECK_MS = 400;
@@ -6561,8 +6562,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
         if (Array.isArray(viewBox) && viewBox.length === 4) {
             [viewBoxX, viewBoxY, viewBoxWidth, viewBoxHeight] = viewBox;
         } else {
-            const vb = svg.viewBox.baseVal;
-            if (vb && vb.width > 0 && vb.height > 0) {
+            const vb = readRenderedViewBox(svg);
+            if (vb) {
                 ({ x: viewBoxX, y: viewBoxY, width: viewBoxWidth, height: viewBoxHeight } = vb);
             }
         }
@@ -7873,8 +7874,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
         const svg = shadowRoot.querySelector('svg');
         if (!svg) return '';
 
-        const viewBox = svg.getAttribute('viewBox')?.split(' ').map(Number);
-        if (!viewBox || viewBox.length !== 4) return '';
+        const vb = readRenderedViewBox(svg);
+        if (!vb) return '';
+        const viewBox = [vb.x, vb.y, vb.width, vb.height];
         const [viewBoxX, viewBoxY, viewBoxWidth, viewBoxHeight] = viewBox;
         const rect = svg.getBoundingClientRect();
         const panelRect = this.shadowRoot?.querySelector('.preview-panel')?.getBoundingClientRect();
@@ -8101,8 +8103,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
         const svg = shadowRoot.querySelector('svg');
         if (!svg) return '';
 
-        const viewBox = svg.getAttribute('viewBox')?.split(' ').map(Number);
-        if (!viewBox || viewBox.length !== 4) return '';
+        const vb = readRenderedViewBox(svg);
+        if (!vb) return '';
+        const viewBox = [vb.x, vb.y, vb.width, vb.height];
 
         const [viewBoxX, viewBoxY, viewBoxWidth, viewBoxHeight] = viewBox;
         const rect = svg.getBoundingClientRect();
@@ -8625,8 +8628,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
         const svg = shadowRoot.querySelector('svg');
         if (!svg) return '';
 
-        const viewBox = svg.getAttribute('viewBox')?.split(' ').map(Number);
-        if (!viewBox || viewBox.length !== 4) return '';
+        const vb = readRenderedViewBox(svg);
+        if (!vb) return '';
+        const viewBox = [vb.x, vb.y, vb.width, vb.height];
 
         const [viewBoxX, viewBoxY, viewBoxWidth, viewBoxHeight] = viewBox;
         const rect = svg.getBoundingClientRect();

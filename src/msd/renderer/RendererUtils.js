@@ -1,5 +1,6 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { escapeXmlAttribute } from '../../utils/lcards-svg-helpers.js';
+import { readRenderedViewBox } from '../../utils/lcards-anchor-helpers.js';
 
 // Module-scoped text measurement state (private implementation detail)
 let _textMeasureCanvas = null;
@@ -48,7 +49,9 @@ export class RendererUtils {
       if (!svg) return null;
 
       // Get the viewBox and current dimensions
-      const viewBox = svg.viewBox.baseVal;
+      // the MSD root svg keeps its view box in a data attribute (readRenderedViewBox)
+      const viewBox = readRenderedViewBox(svg);
+      if (!viewBox) return null;
       const rect = svg.getBoundingClientRect();
 
       // Calculate scale factors

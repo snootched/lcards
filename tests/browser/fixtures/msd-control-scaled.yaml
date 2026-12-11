@@ -1,0 +1,17 @@
+# A control drawn at a view box scale other than 1 (msd-control-paint.spec.js, #435):
+# one filled lozenge and nothing else, so every lit pixel on the card is the control.
+type: custom:lcards-msd-card
+msd:
+  base_svg:
+    source: none
+  view_box: [0, 0, 800, 300]
+  overlays:
+    - id: box
+      type: control
+      attachment: top-left
+      position: [40, 100]
+      size: [200, 40]
+      card:
+        type: custom:lcards-button
+        preset: lozenge
+        min_height: 0

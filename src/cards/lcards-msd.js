@@ -20,7 +20,7 @@ import { mergeOverlayPatches } from '../core/rules/merge-patches.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 import { initMsdPipeline } from '../msd/index.js';
 import { getMsdSchema } from './schemas/msd-schema.js';
-import { resolveEffectiveViewBox } from '../utils/lcards-anchor-helpers.js';
+import { resolveEffectiveViewBox, setMsdRootSvgViewBox, fitMsdRootSvg, MSD_VIEW_BOX_ATTR, MSD_ROOT_SVG_STYLE } from '../utils/lcards-anchor-helpers.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 
@@ -226,6 +226,10 @@ export class LCARdSMSDCard extends LCARdSCard {
         // _msdInitialized, which must flip early for the pipeline's own DOM
         // measurements to work.
         this._msdRevealed = false;
+        /** @type {ResizeObserver|null} Watches the root SVG's host (_fitMsdSvg) */
+        this._msdFitObserver = null;
+        /** @type {Element|null} */
+        this._msdFitHost = null;
         this._configIssues = null;
         this._backgroundRenderer = null;
         // True once _detectPreviewMode() has confirmed this instance is
@@ -1034,6 +1038,9 @@ export class LCARdSMSDCard extends LCARdSCard {
      * Cleanup when card is removed from DOM
      */
     disconnectedCallback() {
+        this._msdFitObserver?.disconnect();
+        this._msdFitObserver = null;
+        this._msdFitHost = null;
         this._cleanupMsdPipeline();
         super.disconnectedCallback();
     }
@@ -1862,6 +1869,36 @@ export class LCARdSMSDCard extends LCARdSCard {
     }
 
     /**
+     * Lit update hook: the root SVG may be new (first render, base SVG loaded, view
+     * box changed), so fit it before anything measures or paints it.
+     * @param {Map<string, any>} changedProperties
+     */
+    updated(changedProperties) {
+        super.updated(changedProperties);
+        this._fitMsdSvg();
+    }
+
+    /**
+     * Scale and place the root SVG in its host with a CSS transform, and keep it
+     * fitted as the host resizes. The SVG has no viewBox attribute: WebKit ignores
+     * the viewBox (and every other SVG transform) for the cards inside a control's
+     * foreignObject, and honours only a CSS transform on the root SVG (#435).
+     * @private
+     */
+    _fitMsdSvg() {
+        const svg = /** @type {SVGElement|null} */ (this.renderRoot?.querySelector(`svg[${MSD_VIEW_BOX_ATTR}]`));
+        const host = svg?.parentElement;
+        if (!svg || !host) return;
+        if (this._msdFitHost !== host) {
+            this._msdFitObserver?.disconnect();
+            this._msdFitObserver = new ResizeObserver(() => this._fitMsdSvg());
+            this._msdFitObserver.observe(host);
+            this._msdFitHost = host;
+        }
+        fitMsdRootSvg(svg, host.clientWidth, host.clientHeight);
+    }
+
+    /**
      * Render SVG container with proper structure for MSD mounting
      * Replicates the YAML template's SVG container setup
      * @private
@@ -1899,13 +1936,14 @@ export class LCARdSMSDCard extends LCARdSCard {
                         top: 0; left: 0;
                         width: 100%; height: 100%;
                         z-index: 0;
+                        overflow: hidden;
                         pointer-events: auto;
                     ">
                         <svg xmlns="http://www.w3.org/2000/svg"
-                             viewBox="${vbX} ${vbY} ${vbW} ${vbH}"
-                             width="100%"
-                             height="100%"
-                             style="display: block;">
+                             data-msd-view-box="${vbX} ${vbY} ${vbW} ${vbH}"
+                             width="${vbW}"
+                             height="${vbH}"
+                             style="${MSD_ROOT_SVG_STYLE}">
                             <!-- Empty base SVG - overlays will be mounted here -->
                         </svg>
                     </div>
@@ -1945,6 +1983,7 @@ export class LCARdSMSDCard extends LCARdSCard {
                     top: 0; left: 0;
                     width: 100%; height: 100%;
                     z-index: 0;
+                    overflow: hidden;
                     pointer-events: auto;
                 ">
                     ${svgContent ? unsafeHTML(/* trusted-markup: base SVG from AssetManager, sanitized when registered */ svgContent) : html`
@@ -2050,11 +2089,9 @@ export class LCARdSMSDCard extends LCARdSCard {
             if (svgEl) {
                 const [vbX, vbY, vbW, vbH] = viewBox;
 
-                // Apply viewBox to outer SVG element for proper coordinate system
-                svgEl.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
-                svgEl.setAttribute('width', '100%');
-                svgEl.setAttribute('height', '100%');
-                svgEl.setAttribute('style', 'display: block;');
+                // The view box goes on the outer SVG as a data attribute, not as viewBox:
+                // _fitMsdSvg() scales the element with a CSS transform (#435)
+                setMsdRootSvgViewBox(svgEl, viewBox);
 
                 // Remove width/height from any nested SVG elements to avoid conflicts
                 // The outer viewBox defines the coordinate system, nested SVGs should inherit it

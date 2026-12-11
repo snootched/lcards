@@ -27,6 +27,7 @@ The commands are in CLAUDE.md ("Build workflow"); every npm script and layer is 
 - Visual tests pin `now=` (sample values follow the time of day) and `seed=` (randomness reseeded before mount). After an intended change: `--update-snapshots=all` (the plain flag keeps baselines within tolerance).
 - Always `--workers=2` locally (the machine runs the dev Home Assistant too); one heavy run at a time.
 - `npm run test:browser:changed` picks specs from the changed files (`scripts/lib/browser-test-select.js`). A new spec belongs to an area in `AREAS`, `FULL_ONLY` or `ALWAYS` there, or `tests/core/browser-test-select.test.js` fails.
+- WebKit (`webkit` project, `npm run test:webkit`) runs the tests tagged `{ tag: '@webkit' }`. Tag a test that checks layout or paint where engines can differ. WebKit bugs are often paint-only (#435: the DOM box was right, the pixels were not), so check pixels: `msd-control-paint.spec.js` compares painted pixels with an element's box. Mark a known WebKit bug with `test.fail(browserName === 'webkit', '#issue')` so its fix shows up. CDP (`newCDPSession`) is Chromium-only. The tagged tests run in CI (the `webkit` job); locally on Manjaro run `npm run test:webkit:setup` once. WebKit is slower to lay out: wait for a layout to hold still over time, not for one equal read.
 - Full-run-only failures that pass alone are usually machine load; re-run the spec before chasing them.
 
 ## Real Home Assistant, Layer C (`tests/ha/`)

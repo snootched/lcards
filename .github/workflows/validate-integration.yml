@@ -221,6 +221,36 @@ jobs:
             npx playwright test --project=component --grep "$GREP" --shard=${{ matrix.shard }}/4 --pass-with-no-tests
           fi
 
+  # The tests tagged @webkit (layout and paint that engines can disagree on, #435),
+  # on Playwright's WebKit: the engine of Safari, iOS and the Companion app. Few and
+  # quick, so they all run whenever the browser tests run.
+  webkit:
+    name: Browser tests (WebKit)
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.browser != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build bundle for browser tests
+        run: npm run build:integration
+
+      - name: Install Playwright WebKit
+        run: npx playwright install --with-deps webkit
+
+      - name: WebKit tests
+        run: npm run test:webkit
+
   validate-build:
     name: Validate Build
     if: needs.changes.outputs.run == 'true'

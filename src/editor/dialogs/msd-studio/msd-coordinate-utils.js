@@ -8,6 +8,7 @@
  */
 
 import { lcardsLog } from '../../../utils/lcards-logging.js';
+import { readRenderedViewBox } from '../../../utils/lcards-anchor-helpers.js';
 
 /**
  * Convert mouse event to ViewBox coordinates
@@ -46,8 +47,8 @@ export function getPreviewCoordinatesFromMouseEvent(event, dialogShadowRoot, con
     // re-deriving from config — always matches what's really on screen, with
     // no risk of drifting from whatever the card's own render-time resolution
     // (explicit config > SVG-native > fallback) decided.
-    const vb = svg.viewBox.baseVal;
-    if (!vb || vb.width <= 0 || vb.height <= 0) return null;
+    const vb = readRenderedViewBox(svg);
+    if (!vb) return null;
     const { x: viewBoxX, y: viewBoxY, width: viewBoxWidth, height: viewBoxHeight } = vb;
 
     // Get SVG rect
