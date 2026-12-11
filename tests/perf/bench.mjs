@@ -20,7 +20,13 @@ const require = createRequire(`${repo}/package.json`);
 const { chromium } = require('@playwright/test');
 const PORT = 4871;
 
+// A server left on the port (a crashed earlier run) would serve its own checkout's bundle
+// instead of this one's, and the results would measure the wrong build: refuse to start.
+const portTaken = await fetch(`http://127.0.0.1:${PORT}/`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false);
+if (portTaken) throw new Error(`port ${PORT} is already serving (a server left by an earlier run?): stop it first, e.g. pkill -f "serve.mjs ${PORT}"`);
 const server = spawn('node', [`${repo}/tests/browser/serve.mjs`, String(PORT)], { stdio: 'ignore' });
+process.on('exit', () => server.kill());
+process.on('uncaughtException', (e) => { server.kill(); console.error(e); process.exit(1); });
 await new Promise(r => setTimeout(r, 800));
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -79,6 +85,7 @@ async function setup(page, cards, sizes) {
     }, { cards, sizes });
     await page.waitForTimeout(2500); // first sizes, template passes, fonts
     userAgent ??= await page.evaluate(() => navigator.userAgent);
+    lcardsVersion ??= await page.evaluate(() => window.lcards?.version ?? null);
 }
 
 // ── trace helpers ────────────────────────────────────────────────────────────
@@ -142,6 +149,7 @@ const newPage = (viewport) => DEVICE ? browser.contexts()[0].newPage() : browser
 /** CPU throttling only applies to the desktop proxy. */
 const throttle = (cdp, rate) => DEVICE ? Promise.resolve() : cdp.send('Emulation.setCPUThrottlingRate', { rate });
 let userAgent = null;
+let lcardsVersion = null;
 const results = {};
 for (const rate of rates) {
     const out = [];
@@ -240,7 +248,7 @@ for (const rate of rates) {
     console.log(`\n=== CPU throttle x${rate} ===`);
     for (const o of out) console.log(JSON.stringify(o));
 }
-results.meta = { userAgent, device: DEVICE, version: process.env.LC_OUT ?? null, runs: RUNS, date: new Date().toISOString() };
+results.meta = { userAgent, device: DEVICE, version: process.env.LC_OUT ?? null, lcards: lcardsVersion, runs: RUNS, date: new Date().toISOString() };
 await browser.close();
 server.kill();
 const outName = process.env.LC_OUT ? `results-${process.env.LC_OUT}.json` : `results-${rates.join('_')}.json`;

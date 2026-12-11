@@ -53,7 +53,12 @@ scripted minute of household activity (readings, a light, a scene, a dimmer drag
 the view and the minute are recorded separately in `tmp/tablet-lab/home.jsonl`, with the
 card count (drop a session whose count is 0: the view had not rendered yet). The dev Home Assistant serves whatever is in
 `custom_components/lcards/`: copy a release build there for "before", then `npm run build`,
-and clear Kiosk Satellite's web cache after each swap.
+and clear Kiosk Satellite's web cache after each swap. `--ks-host <ip>` reaches another tablet
+with the same Remote Admin password (plain HTTP); the lab refuses a tablet whose Home Assistant
+URL is not this machine's dev Home Assistant. Kiosk Satellite brings itself back to the front, so
+stop it (`am force-stop`) while the Chrome bench runs on the same tablet, and start it again after.
+`bench.mjs` refuses to start while port 4871 is taken: a server left by a crashed run would serve
+its own checkout's bundle. Each result records the measured version in `meta.lcards`.
 
 Counts (nodes added, renders) are deterministic and are what a CI guard should use
 (`tests/browser/node-persistence.spec.js`); milliseconds are not.
