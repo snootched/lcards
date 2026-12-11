@@ -160,6 +160,18 @@ function burstSummary(rounds) {
 }
 const parseEval = (v) => { let x = v; for (let i = 0; i < 2 && typeof x === 'string'; i++) { try { x = JSON.parse(x); } catch { break; } } return x; };
 
+/**
+ * The performance scenarios measure a calm dashboard: in an alert mode every navigation
+ * re-applies the alert to themed scopes and every card re-processes its config, which
+ * is a different (slower) page. Refuse to measure then.
+ * @returns {Promise<string>} the alert mode ('green_alert')
+ */
+async function requireGreenAlert(ctx) {
+    const mode = (await ctx.ha.getState('input_select.lcards_alert_mode'))?.state ?? 'green_alert';
+    if (mode !== 'green_alert') throw new Error(`the dev Home Assistant is in ${mode}: clear the alert before measuring (lcards.clear_alert)`);
+    return mode;
+}
+
 export const SCENARIOS = [
     {
         id: 'baseline', title: 'everything running, nothing done', hosts: ALL,
@@ -168,6 +180,7 @@ export const SCENARIOS = [
     {
         id: 'burst', title: 'perf view: 5 booleans and 5 numbers change at once, 8 rounds', hosts: ALL, optIn: true, kinds: ['page', 'anime'],
         async run(ctx) {
+            const alert = await requireGreenAlert(ctx);
             const states = await Promise.all(BURST_NUMBERS.map((id) => ctx.ha.getState(id)));
             ctx.burstNumbers = Object.fromEntries(states.map((st, k) => [BURST_NUMBERS[k], st?.state]));
             // a quarter and three quarters of each helper's own range
@@ -189,7 +202,7 @@ export const SCENARIOS = [
             ctx.mark('wake');
             const rounds = parseEval(await ctx.host.eval('JSON.stringify(window.__lcBurst.rounds)'));
             const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
-            const summary = { host: ctx.host.name, lcards: version, ...burstSummary(rounds), perRound: rounds };
+            const summary = { host: ctx.host.name, lcards: version, alert, ...burstSummary(rounds), perRound: rounds };
             ctx.log('  burst', JSON.stringify({ ...summary, perRound: undefined }));
             const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
             mkdirSync(dir, { recursive: true });
@@ -207,6 +220,7 @@ export const SCENARIOS = [
     {
         id: 'home', title: 'Bridge dashboard: open it, then a minute of household activity', hosts: ALL, optIn: true, kinds: ['page'],
         async run(ctx) {
+            const alert = await requireGreenAlert(ctx);
             const ids = [...HOME_READINGS, ...HOME_BOOLEANS];
             const states = await Promise.all(ids.map((id) => ctx.ha.getState(id)));
             ctx.homeStates = Object.fromEntries(states.map((st, k) => [ids[k], st?.state]));
@@ -255,7 +269,7 @@ export const SCENARIOS = [
             const windows = parseEval(await ctx.host.eval('JSON.stringify(window.__lcHome.windows)'));
             const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
             const round = (w) => Object.fromEntries(Object.entries(w ?? {}).map(([k, v]) => [k, Math.round(v)]));
-            const summary = { host: ctx.host.name, lcards: version, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute), back: round(windows?.back) };
+            const summary = { host: ctx.host.name, lcards: version, alert, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute), back: round(windows?.back) };
             ctx.log('  home', JSON.stringify(summary));
             const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
             mkdirSync(dir, { recursive: true });
