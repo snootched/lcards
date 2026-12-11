@@ -172,6 +172,9 @@ async function requireGreenAlert(ctx) {
     return mode;
 }
 
+/** The page's size, so each result shows the orientation it was measured in. */
+const viewportOf = async (ctx) => parseEval(await ctx.host.eval('JSON.stringify({ w: innerWidth, h: innerHeight })'));
+
 export const SCENARIOS = [
     {
         id: 'baseline', title: 'everything running, nothing done', hosts: ALL,
@@ -202,7 +205,7 @@ export const SCENARIOS = [
             ctx.mark('wake');
             const rounds = parseEval(await ctx.host.eval('JSON.stringify(window.__lcBurst.rounds)'));
             const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
-            const summary = { host: ctx.host.name, lcards: version, alert, ...burstSummary(rounds), perRound: rounds };
+            const summary = { host: ctx.host.name, lcards: version, alert, viewport: await viewportOf(ctx), ...burstSummary(rounds), perRound: rounds };
             ctx.log('  burst', JSON.stringify({ ...summary, perRound: undefined }));
             const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
             mkdirSync(dir, { recursive: true });
@@ -269,7 +272,7 @@ export const SCENARIOS = [
             const windows = parseEval(await ctx.host.eval('JSON.stringify(window.__lcHome.windows)'));
             const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
             const round = (w) => Object.fromEntries(Object.entries(w ?? {}).map(([k, v]) => [k, Math.round(v)]));
-            const summary = { host: ctx.host.name, lcards: version, alert, path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute), back: round(windows?.back) };
+            const summary = { host: ctx.host.name, lcards: version, alert, viewport: await viewportOf(ctx), path: HOME_PATH, cards, open: round(windows?.open), minute: round(windows?.minute), back: round(windows?.back) };
             ctx.log('  home', JSON.stringify(summary));
             const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
             mkdirSync(dir, { recursive: true });
