@@ -25,7 +25,7 @@ MY_MODELS_URL = f"{USER_URL}/models"
 # (lcards_handel_gothic.otf); the font CSS tries them before its fallback.
 MY_FONTS_DIR = f"{USER_DIR}/fonts"
 MY_FONTS_URL = f"{USER_URL}/fonts"
-DOMAIN_VERSION = "2026.12.3-dev.1"
+DOMAIN_VERSION = "2026.12.3-dev.2"
 
 # Options
 CONF_SHOW_PANEL = "show_panel"
