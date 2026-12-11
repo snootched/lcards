@@ -671,6 +671,25 @@ export class ThemeManager extends BaseService {
   }
 
   /**
+   * True when `el` sits in a dashboard view whose theme is not the one on the
+   * view container yet. Home Assistant connects a view's cards first and sets the
+   * container's theme in its next update, so a card connected again on a tab
+   * switch asks here and holds its render until `lcards:theme-scope-changed`.
+   * @param {Element} el
+   * @returns {boolean}
+   */
+  viewThemePending(el) {
+    const host = /** @type {any} */ (this._viewThemeHost);
+    if (!host?.isConnected) return false;
+    /** @type {any} */
+    let node = el;
+    while (node && node.localName !== 'hui-view') node = node.parentNode || node.host;
+    if (!node) return false;
+    const wanted = node.lovelace?.config?.views?.[node.index]?.theme;
+    return String(wanted || '') !== String(host.theme || '');
+  }
+
+  /**
    * Watch the element Home Assistant puts a view's theme on.
    *
    * A dashboard's views share one `hui-view-container`; Home Assistant writes the

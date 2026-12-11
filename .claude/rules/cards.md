@@ -109,6 +109,7 @@ _onDisconnected() {
 - Don't add a `requestUpdate()` on a timer, on `document.fonts.ready` or "to be safe": fonts are watched once for the page (`src/utils/font-watch.js`).
 - Don't reset `_containerSize`: `_setupAutoSizing()` keeps a measured size across a reconnect and measurements run in a shared pass.
 - Code that appends a node to another card's shadow root (the elbow's imprint) waits for that card's `updateComplete` first.
+- A card connected again in a view whose theme Home Assistant has not written yet holds its render for it (`themeManager.viewThemePending()`, `lcards:theme-scope-changed`); don't resolve concrete colours in `_onConnected()`.
 - Something that must reach a card before it has rendered (a rule animation at load) is kept until the card is there, not dropped.
 
 ### UIX theme styles

@@ -2024,6 +2024,12 @@ test('a tab switch between views with different themes: each view\'s cards keep 
     await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
     await settle(page, 2000);
     const plainFirst = await fillOf('theme_colour_button');
+    // count this card's updates (installed now: the view's cards are detached while another view shows)
+    await page.evaluate(() => {
+        /** @type {any} */ const w = window;
+        const walk = (/** @type {any} */ root) => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'lcards-button' && el.config?.id === 'theme_colour_button') { const updated = el.updated; el.updated = function (/** @type {any} */ changed) { w.__themeSwitchUpdates++; return updated.call(this, changed); }; } if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+    });
 
     await go('themed-alert');
     await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();
@@ -2032,10 +2038,14 @@ test('a tab switch between views with different themes: each view\'s cards keep 
     // the themed view's own colour, not the one the cards view uses
     expect(themedAfterSwitch).not.toBe(plainFirst);
 
+    // Coming back, the card waits for the view's theme and draws once: not once with
+    // the previous view's colours and again when the theme lands.
+    await page.evaluate(() => { /** @type {any} */ (window).__themeSwitchUpdates = 0; });
     await go('cards');
     await expect.poll(() => fillOf('theme_colour_button'), { timeout: 15_000 }).not.toBeNull();
     await settle(page, 2500);
     expect(await fillOf('theme_colour_button')).toBe(plainFirst);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__themeSwitchUpdates)).toBe(1);
 
     await go('themed-alert');
     await expect.poll(() => fillOf('themed_view_button'), { timeout: 15_000 }).not.toBeNull();

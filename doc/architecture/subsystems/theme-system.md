@@ -237,7 +237,7 @@ sequenceDiagram
 | MSD | Line and shape colours re-resolved in place; background animation refreshed |
 | Astrometrics | `_scene.recolor()` (WebGL colours re-resolved, camera kept); background animation refreshed |
 
-**A view with its own theme.** Home Assistant applies a view's `theme:` to the shared `hui-view-container`, a moment after the view's cards reconnect on a tab switch, so a reconnected card can resolve its concrete colours against the previous view's theme. `ThemeManager._watchViewTheme()` observes the container's `style` attribute; when its theme changes it clears the resolver cache and dispatches `lcards:theme-scope-changed` with `detail.scopes: [container]`, and the cards inside it repaint through `_onAlertModeChanged()`. `tests/ha/ha.spec.js` ("a tab switch between views with different themes") guards it.
+**A view with its own theme.** Home Assistant applies a view's `theme:` to the shared `hui-view-container`, a moment after the view's cards reconnect on a tab switch, so a reconnected card can resolve its concrete colours against the previous view's theme. `ThemeManager._watchViewTheme()` observes the container's `style` attribute; when its theme changes it clears the resolver cache and dispatches `lcards:theme-scope-changed` with `detail.scopes: [container]`, and the cards inside it repaint through `_onAlertModeChanged()`. A card connected again asks `themeManager.viewThemePending(this)` (the view's configured theme against the container's `theme` property) and, when the theme is still on its way, holds its render in `scheduleUpdate()` until that event (at most 250 ms), so it draws once with its own view's colours. `tests/ha/ha.spec.js` ("a tab switch between views with different themes") guards it.
 
 Outside cards:
 

@@ -293,6 +293,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._configMergePending = null;
         /** @type {boolean} the first render after the placeholder was held for its config and templates (scheduleUpdate()) */
         this._firstRenderHeld = false;
+        /** @type {Promise<void>|null} A render held until the view's theme is written (scheduleUpdate()) */
+        this._viewThemeWait = null;
+        /** @type {(() => void)|null} */
+        this._viewThemeRelease = null;
         /** @type {object|null} the config _jinja2InConfig was worked out for */
         this._jinja2ConfigRef = null;
         /** @type {boolean} */
@@ -1119,6 +1123,9 @@ export class LCARdSCard extends LCARdSNativeCard {
             };
             window.addEventListener('lcards:theme-overrides-changed', this._themeOverridesChangedHandler);
         }
+        if (this.hasUpdated && !this._viewThemeWait && window.lcards?.core?.themeManager?.viewThemePending?.(this)) {
+            this._viewThemeWait = new Promise((resolve) => { this._viewThemeRelease = resolve; });
+        }
         if (!this._themeScopeChangedHandler) {
             // Home Assistant changed the theme of a scope this card sits in (the view's
             // theme lands after the view's cards are connected again on a tab switch:
@@ -1127,6 +1134,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             this._themeScopeChangedHandler = (/** @type {Event} */ event) => {
                 const scopes = /** @type {CustomEvent} */ (event)?.detail?.scopes;
                 if (Array.isArray(scopes) && !this._isInsideAny(scopes)) return;
+                // A render held for this theme (scheduleUpdate()) goes ahead now
+                this._viewThemeRelease?.();
                 this._onAlertModeChanged(window.lcards?.core?.themeManager?.getAlertMode?.() ?? 'green_alert');
             };
             window.addEventListener('lcards:theme-scope-changed', this._themeScopeChangedHandler);
@@ -2627,9 +2636,16 @@ export class LCARdSCard extends LCARdSNativeCard {
         // A later setConfig(): its merged config, a few microtasks away
         if (this.hasUpdated && this._configMergePending && this._rendersWaitForConfig()) waits.push(this._configMergePending);
         if (this._renderWaitsForTemplatePass && this._templatePassDone) waits.push(this._templatePassDone);
+        // Connected again in a view whose theme Home Assistant has not written yet
+        // (it lands after the view's cards): render once, with the view's own colours
+        if (this._viewThemeWait) waits.push(this._viewThemeWait);
         if (!waits.length) return super.scheduleUpdate();
         return Promise.race([Promise.all(waits), new Promise((resolve) => setTimeout(resolve, 250))])
-            .then(() => super.scheduleUpdate());
+            .then(() => {
+                this._viewThemeWait = null;
+                this._viewThemeRelease = null;
+                return super.scheduleUpdate();
+            });
     }
 
     /**
