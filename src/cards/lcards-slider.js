@@ -471,6 +471,8 @@ export class LCARdSSlider extends LCARdSButton {
 
         this._isDragging = false;
         this._isHorizontalDragging = false;
+        /** The value moved after the press: the release sound plays (_playReleaseSound()) */
+        this._dragMoved = false;
 
         // Live drag-value badge (style.drag_badge). _dragBadgeEl is a cached shadow-DOM
         // reference (queried lazily on first use) written to imperatively on every drag
@@ -3811,9 +3813,11 @@ export class LCARdSSlider extends LCARdSButton {
     _handleSliderInput(event) {
                 if (!this._isHorizontalDragging) {
             this._isHorizontalDragging = true;
+            this._dragMoved = false;
             this._playSound('slider_drag_start');
             this._showDragBadge();
         } else {
+            this._dragMoved = true;
             this._playSound('slider_change');
         }
 
@@ -3848,11 +3852,21 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * The release sound, only after a real drag: a tap that jumps the value plays the
+     * grab sound on press and nothing on release (two beeps for one tap, 2026-12-11).
+     * @private
+     */
+    _playReleaseSound() {
+        if (this._dragMoved) this._playSound('slider_drag_end');
+        this._dragMoved = false;
+    }
+
+    /**
      * Handle slider change (on release)
      * @private
      */
     async _handleSliderChange(event) {
-        this._playSound('slider_drag_end');
+        this._playReleaseSound();
         this._isHorizontalDragging = false;
         this._hideDragBadge();
 
@@ -3894,6 +3908,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._isDragging = true;
         // Measured once per drag: the track does not move under the finger
         this._verticalDragRect = el.getBoundingClientRect();
+        this._dragMoved = false;
         this._playSound('slider_drag_start');
         this._showDragBadge();
         this._setVerticalValueFromPointer(event);
@@ -3908,7 +3923,10 @@ export class LCARdSSlider extends LCARdSButton {
         event.preventDefault();
         const before = this._sliderValue;
         this._setVerticalValueFromPointer(event);
-        if (this._sliderValue !== before) this._playSound('slider_change');
+        if (this._sliderValue !== before) {
+            this._dragMoved = true;
+            this._playSound('slider_change');
+        }
     }
 
     /**
@@ -3922,7 +3940,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._verticalDragRect = null;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
-        this._playSound('slider_drag_end');
+        this._playReleaseSound();
         this._hideDragBadge();
         await this._setEntityValue(this._sliderValue);
     }
@@ -5182,6 +5200,7 @@ export class LCARdSSlider extends LCARdSButton {
         try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
         this._isDragging = true;
         this._ringDragFraction = null;
+        this._dragMoved = false;
         this._playSound('slider_drag_start');
         this._showDragBadge();
         this._setRingValueFromPoint(pt);
@@ -5198,7 +5217,10 @@ export class LCARdSSlider extends LCARdSButton {
         event.preventDefault();
         const before = this._sliderValue;
         this._setRingValueFromPoint(pt);
-        if (this._sliderValue !== before) this._playSound('slider_change');
+        if (this._sliderValue !== before) {
+            this._dragMoved = true;
+            this._playSound('slider_change');
+        }
     }
 
     /**
@@ -5211,7 +5233,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._ringDragFraction = null;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
-        this._playSound('slider_drag_end');
+        this._playReleaseSound();
         this._hideDragBadge();
         await this._setEntityValue(this._sliderValue);
     }
