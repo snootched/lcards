@@ -218,27 +218,35 @@ export class LayoutEntrance {
             const animate = /** @type {any} */ (window).lcards?.anim?.animateElement;
             let pending = order.length;
             const settle = () => { if (--pending <= 0) { this._cancel = null; finish(); } };
-            order.forEach((key, i) => {
-                const els = /** @type {{ els: HTMLElement[] }} */ (groups.get(key)).els;
-                timers.push(setTimeout(() => {
-                    for (const el of els) el.style.removeProperty('visibility');
-                    if (typeof animate !== 'function') { settle(); return; }
-                    const { duration, ease, ...params } = cfg.params;
-                    let left = els.length;
-                    const ended = () => { if (--left <= 0) settle(); };
-                    Promise.resolve(animate({ id: 'layout-entrance' }, {
-                        type: ENTRANCE_PRESETS[cfg.preset].preset, targets: els, root: container.getRootNode(),
-                        params, duration, ease, loop: false,
-                    }, null, (/** @type {any} */ inst) => {
-                        instances.push(inst);
-                        // revert at the end: the cell is back exactly as it was
-                        Promise.resolve(inst.then?.(() => {})).then(() => { try { inst.revert?.(); } catch (_) { /* gone */ } ended(); });
-                    })).catch((/** @type {any} */ e) => {
-                        lcardsLog.warn('[LayoutEntrance] Entrance animation failed', e);
-                        ended();
-                    });
-                }, i * cfg.step));
-            });
+            /**
+             * Start group i, then the next one `step` ms after this one really started:
+             * chained, not all timed from the start, so a busy main thread (Home
+             * Assistant building its cards on the first load) delays the sequence
+             * instead of letting several late timers fire at once.
+             * @param {number} i
+             */
+            const startGroup = (i) => {
+                if (done || i >= order.length) return;
+                const els = /** @type {{ els: HTMLElement[] }} */ (groups.get(order[i])).els;
+                for (const el of els) el.style.removeProperty('visibility');
+                if (i + 1 < order.length) timers.push(setTimeout(() => startGroup(i + 1), cfg.step));
+                if (typeof animate !== 'function') { settle(); return; }
+                const { duration, ease, ...params } = cfg.params;
+                let left = els.length;
+                const ended = () => { if (--left <= 0) settle(); };
+                Promise.resolve(animate({ id: 'layout-entrance' }, {
+                    type: ENTRANCE_PRESETS[cfg.preset].preset, targets: els, root: container.getRootNode(),
+                    params, duration, ease, loop: false,
+                }, null, (/** @type {any} */ inst) => {
+                    instances.push(inst);
+                    // revert at the end: the cell is back exactly as it was
+                    Promise.resolve(inst.then?.(() => {})).then(() => { try { inst.revert?.(); } catch (_) { /* gone */ } ended(); });
+                })).catch((/** @type {any} */ e) => {
+                    lcardsLog.warn('[LayoutEntrance] Entrance animation failed', e);
+                    ended();
+                });
+            };
+            startGroup(0);
             if (!order.length) finish();
         });
     }
