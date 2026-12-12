@@ -8,6 +8,7 @@
  *
  * @see src/strategies/lcards-shell-strategy.js
  */
+import { entranceSchema } from './layout-card-schema.js';
 
 export const shellStrategySchema = {
     type: 'object',
@@ -50,6 +51,11 @@ export const shellStrategySchema = {
                 + 'The second button under the top left corner toggles it.',
             'x-ui-hints': { selector: { entity: { domain: ['input_boolean'] } } },
         },
+        entrance: {
+            ...entranceSchema,
+            title: 'Entrance',
+            description: 'The screen powers up when it opens: its parts come on one after another (the layout view\'s layout.entrance, e.g. preset: crt, order: outward). YAML only: the settings dialog keeps it.',
+        },
     },
 };
 
@@ -58,14 +64,14 @@ export const shellStrategySchema = {
  * @returns {Array<{name: string, label: string, description: string, selector: object}>}
  */
 export function shellStrategyEditorSchema() {
+    // the form's fields are the entity pickers; `entrance` is YAML only (ha-form keeps it)
     return Object.entries(shellStrategySchema.properties)
-        .filter(([name]) => name !== 'type')
-        .map(([name, prop]) => ({
-            name,
-            label: prop.title,
-            description: prop.description,
-            selector: prop['x-ui-hints'].selector,
-        }));
+        .filter(([name, prop]) => name !== 'type' && 'x-ui-hints' in prop)
+        .map(([name, prop]) => {
+            // every property but `type` has a title and a selector (the union type can't say so)
+            const p = /** @type {{ title: string, description: string, 'x-ui-hints': { selector: object } }} */ (prop);
+            return { name, label: p.title, description: p.description, selector: p['x-ui-hints'].selector };
+        });
 }
 
 /**

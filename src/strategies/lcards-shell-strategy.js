@@ -741,6 +741,9 @@ export class LCARdSShellDashboardStrategy extends HTMLElement {
             contentCard = _contentPlaceholderCard();
         }
 
-        return { views: [_buildShellView(contentCard, { pageEntity, topBarEntity, rightSidebarEntity })] };
+        const view = _buildShellView(contentCard, { pageEntity, topBarEntity, rightSidebarEntity });
+        // the screen powers up when it opens (layout.entrance on the view)
+        if (config?.entrance && typeof config.entrance === 'object') view.layout.entrance = config.entrance;
+        return { views: [view] };
     }
 }

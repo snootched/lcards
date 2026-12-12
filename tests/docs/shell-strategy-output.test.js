@@ -49,6 +49,7 @@ for (const [name, config] of [
     ['no entities (placeholders)', {}],
     ['entity mode, every option', { room_selector_entity: 'input_select.rooms', page_selector_entity: 'input_select.rooms', top_bar_entity: 'input_boolean.top', right_sidebar_entity: 'input_boolean.right' }],
     ['auto-areas mode', { room_selector_entity: 'input_text.area' }],
+    ['with an entrance', { entrance: { preset: 'crt', order: 'outward', step: 90 } }],
 ]) {
     test(`shell strategy output is valid: ${name}`, async () => {
         const dashboard = await strategy.generate(config, hass);
@@ -57,6 +58,12 @@ for (const [name, config] of [
         assert.deepEqual(issues.map(i => `${i.severity} ${i.path}: ${i.message}`), []);
     });
 }
+
+test('the strategy\'s entrance goes to the view\'s layout', async () => {
+    const view = (await strategy.generate({ entrance: { preset: 'crt', step: 90 } }, hass)).views[0];
+    assert.deepEqual(view.layout.entrance, { preset: 'crt', step: 90 });
+    assert.equal((await strategy.generate({}, hass)).views[0].layout.entrance, undefined);
+});
 
 /** Every action config (`*_action` or `actions[]` entry) anywhere in the generated dashboard. */
 function collectActions(node, out = []) {

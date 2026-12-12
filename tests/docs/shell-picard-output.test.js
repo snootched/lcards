@@ -56,6 +56,7 @@ for (const [name, config] of [
     ['no entities (placeholders)', {}],
     ['entity mode, every option', FULL],
     ['auto-areas mode', { room_selector_entity: 'input_text.area' }],
+    ['with an entrance', { entrance: { preset: 'flicker', order: 'columns' } }],
 ]) {
     test(`Picard shell output is valid: ${name}`, async () => {
         const dashboard = await strategy.generate(config, hass);

@@ -427,6 +427,9 @@ export class LCARdSShellPicardDashboardStrategy extends HTMLElement {
             rightSidebarEntity: config?.right_sidebar_entity || null,
         };
         lcardsLog.debug('[LCARdSShellPicardStrategy] generate()', entities);
-        return { views: [buildPicardShellView(hass, entities)] };
+        const view = buildPicardShellView(hass, entities);
+        // the screen powers up when it opens (layout.entrance on the view)
+        if (config?.entrance && typeof config.entrance === 'object') view.layout.entrance = config.entrance;
+        return { views: [view] };
     }
 }

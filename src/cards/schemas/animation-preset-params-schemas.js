@@ -582,6 +582,19 @@ export const snapParamsSchema = timedSpringParamsSchema('snap', { property: 'sca
 export const overshootParamsSchema = timedSpringParamsSchema('overshoot', { property: 'scale', from: 0.8, to: 1, bounce: 0.45, duration: 600 });
 export const settleParamsSchema = timedSpringParamsSchema('settle', { property: 'rotate', from: -4, to: 0, bounce: 0.7, duration: 1000 });
 
+export const crtParamsSchema = {
+  type: 'object',
+  description: 'Params for the "crt" preset: an old picture tube switching on (a dot spreads into a bright line, the line opens into the picture) or off (the reverse). Plays once.',
+  properties: {
+    ..._CANONICAL_REDECLARED,
+    duration: { ..._CANONICAL_REDECLARED.duration, default: 450, description: 'Milliseconds for the whole effect.' },
+    mode: { type: 'string', enum: ['power_on', 'power_off'], default: 'power_on', description: 'power_on: the picture switches on from a dot and a line; power_off: it collapses to a line and a dot.' },
+    line_width: { type: 'number', minimum: 0.001, maximum: 1, default: 0.02, description: 'The dot, as a fraction of the width.' },
+    glare: { type: 'number', minimum: 1, maximum: 10, default: 3, description: 'Brightness of the line at its brightest (1 is none).' }
+  },
+  additionalProperties: 'warn'
+};
+
 export const powerFluctuationParamsSchema = {
   type: 'object',
   description: 'Params for the "power-fluctuation" preset: opacity dims and recovers in uneven surges on a seeded irregular ease, the same on every screen for the same seed. Its own ease replaces `ease`.',
@@ -996,6 +1009,7 @@ export const ANIMATION_PRESET_PARAMS_SCHEMAS = {
   overshoot: overshootParamsSchema,
   settle: settleParamsSchema,
   'power-fluctuation': powerFluctuationParamsSchema,
+  crt: crtParamsSchema,
   'stagger-grid': staggerGridParamsSchema,
   'stagger-wave': staggerWaveParamsSchema,
   'stagger-radial': staggerRadialParamsSchema,

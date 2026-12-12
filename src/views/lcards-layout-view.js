@@ -69,6 +69,7 @@ import {
     renderAreaSurfaces,
     placeGridChildren,
 } from './layout-render.js';
+import { LayoutEntrance } from './layout-entrance.js';
 import {
     ICON,
     editBarStyles,
@@ -157,10 +158,17 @@ export class LCARdSLayoutView extends LitElement {
         // hui-card fires a bubbling, composed `card-visibility-changed` whenever it
         // hides/shows itself (same signal hui-section listens to).
         this._boundCardVisibilityChanged = () => this._scheduleTrackUpdate();
+        this._entrance = new LayoutEntrance(this);
     }
 
     connectedCallback() {
         super.connectedCallback();
+        // Shown (a view switch reconnects the view): the cells come on in turn
+        // (layout.entrance). Already placed: hide them now, before the next paint.
+        if (!this._editMode) {
+            this._entrance.arm();
+            if (this.hasUpdated) this._runEntrance();
+        }
         document.addEventListener('pointerdown', this._boundDocPointerDown, true);
         this.addEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
         // disconnectedCallback removed the edit overlay; a re-attached view (moved
@@ -309,6 +317,7 @@ export class LCARdSLayoutView extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._entrance.cancel();
         this._teardownMediaQueries();
         document.removeEventListener('pointerdown', this._boundDocPointerDown, true);
         this.removeEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
@@ -371,6 +380,7 @@ export class LCARdSLayoutView extends LitElement {
             el.addEventListener('layout-settings-changed',(e) => this._onLayoutSettingsChanged(e));
             el.addEventListener('area-settings-changed',  (e) => this._onAreaSettingsChanged(e));
             el.addEventListener('area-renamed',           (e) => this._onAreaRenamed(e));
+            el.addEventListener('play-entrance',          () => { this._entrance.arm({ force: true }); this._runEntrance(); });
             el.addEventListener('switch-to-cards-mode',   () => { this._editSubMode = 'cards'; });
             el.addEventListener('dock-changed',           (e) => { this._overlayDockOpen = !!(/** @type {CustomEvent} */ (e)).detail?.open; });
             this.renderRoot.appendChild(el);
@@ -701,6 +711,24 @@ export class LCARdSLayoutView extends LitElement {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
+     * Play the entrance (layout.entrance) once every configured card is in the grid:
+     * Home Assistant hands a view its cards in steps while it builds (#409), and a
+     * card placed after the start would simply appear.
+     * @private
+     */
+    _runEntrance() {
+        const grid = this._qh('#grid-root');
+        const cards = this._cardElements ?? [];
+        if (!grid || !cards.length || cards.length < (this._config?.cards?.length ?? 0)) return;
+        if (cards.some((c) => c.parentElement !== grid)) return;
+        const items = [
+            ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })),
+            ...cards.map((el) => ({ el, area: el.config?.view_layout?.['grid-area'] ?? null, entrance: el.config?.view_layout?.entrance })),
+        ];
+        this._entrance.run(this._config?.layout, items, grid);
+    }
+
+    /**
      * Place HA-provided card elements into the grid.
      * Applies view_layout CSS properties directly to each card element.
      * Called whenever cards or layout changes.
@@ -785,6 +813,8 @@ export class LCARdSLayoutView extends LitElement {
             }
         });
         if (!cardMode) placeGridChildren(grid, this._cardElements ?? [], surfaces);
+        if (!this._editMode) this._runEntrance();
+        else this._entrance.cancel();
 
         for (const [area, list] of stacks) {
             const picker = document.createElement('div');

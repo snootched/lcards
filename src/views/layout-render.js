@@ -263,6 +263,7 @@ export function renderAreaSurfaces(grid, layout, areas) {
         const surface = document.createElement('div');
         surface.className = 'area-surface';
         surface.style.gridArea = name;
+        surface.dataset.area = name; // the layout entrance groups it with its area's cards
         applyAreaSurfaceStyle(surface, settings);
         grid.appendChild(surface);
     }

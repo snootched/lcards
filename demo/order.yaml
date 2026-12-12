@@ -72,7 +72,7 @@ topics:
       - title: Select menu
         views: [select-menu]
       - title: Layouts
-        views: [layouts]
+        views: [layouts, layout-entrance]
       - title: Chart
         views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas]
       - title: Data grid
@@ -97,6 +97,14 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: layout-entrance
+        summary: "Layout entrance: the panels power up one after another when the view opens (CRT effect, outward), and a layout card flickers its own cells in"
+        description:
+          - "Phase 6 of the touch plan. Open another view and come back: the entrance plays each time. The header is skipped; the footer goes first (order 1); the rest come on outward from the centre."
+          - "The right panel is a layout card with its own entrance (flicker, in columns). Any card in a cell comes on, not only LCARdS cards."
+          - "Edit the view: Grid settings has an Entrance section with Play; each area's settings have its order and No entrance."
+        session: "Touch and feedback phase 6, 2026-12-12"
+        public: false
       - file: slider-drag
         summary: "Slider drag modes (control.drag): jump, handle and relative, and a horizontal slider that lets the page scroll"
         description:

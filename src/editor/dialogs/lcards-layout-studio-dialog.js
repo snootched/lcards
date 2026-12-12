@@ -28,6 +28,7 @@ import {
 } from '../../views/layout-grid-utils.js';
 import { showConfirmDeleteDialog, showInfoDialog } from '../../views/layout-edit-dialogs.js';
 import { measureGridFrame } from '../../views/layout-render.js';
+import { renderEntranceSettings } from '../../views/layout-entrance-settings.js';
 import { EDIT_DOCK_WIDTH, DOCK_SHEET_BREAKPOINT } from '../../views/layout-edit-chrome.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-color-picker.js';
@@ -414,6 +415,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                             @change=${(e) => setLayout('margin', e.target.value || undefined)}></ha-input>
                     </div>
                 </lcards-form-section>
+                ${renderEntranceSettings({
+                    layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
+                    onChange: (entrance) => setLayout('entrance', entrance),
+                    onPlay: () => /** @type {any} */ (this._previewEl)?.playEntrance?.(),
+                })}
             </div>
         `;
     }

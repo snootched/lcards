@@ -610,6 +610,48 @@ registerAnimationPreset('flicker', (def) => {
 });
 
 /**
+ * CRT - an old picture tube switching on or off
+ *
+ * On: a bright dot spreads into a horizontal line, then the line opens up into the
+ * picture and its glare fades. Off: the reverse, the picture collapses to a bright
+ * line, the line to a dot, and the dot goes out. Plays once.
+ *
+ * Parameters:
+ * - mode (default: 'power_on') - 'power_on' or 'power_off' (not on/off: Home
+ *   Assistant's YAML editor reads those as booleans)
+ * - duration (default: 450) - the whole effect, in ms
+ * - line_width (default: 0.02) - the dot, as a fraction of the width
+ * - glare (default: 3) - brightness of the line at its brightest
+ */
+registerAnimationPreset('crt', (def) => {
+  const p = resolvePresetParams(def);
+  const duration = Number(p.duration) > 0 ? Number(p.duration) : 450;
+  const dot = Math.min(1, Math.max(0.001, Number(p.line_width) || 0.02));
+  const line = 0.005; // the line's height, as a fraction
+  const glare = `brightness(${Math.max(1, Number(p.glare) || 3)})`;
+  // the dot and line take a third, the opening (or collapse) two thirds
+  const a = Math.round(duration / 3);
+  const b = duration - a;
+  const anime = p.mode === 'power_off'
+    ? {
+        scaleY: [{ from: 1, to: line, duration: b, ease: 'inExpo' }],
+        scaleX: [{ from: 1, to: 1, duration: b }, { to: dot, duration: a, ease: 'inQuad' }],
+        filter: [{ from: 'brightness(1)', to: glare, duration: b, ease: 'inQuad' }],
+        opacity: [{ from: 1, to: 1, duration: b + Math.round(a * 0.6) }, { to: 0, duration: a - Math.round(a * 0.6) }],
+      }
+    : {
+        opacity: [{ from: 0, to: 1, duration: Math.round(a * 0.3) }],
+        scaleX: [{ from: dot, to: 1, duration: a, ease: 'outQuad' }],
+        scaleY: [{ from: line, to: line, duration: a }, { to: 1, duration: b, ease: 'outExpo' }],
+        filter: [{ from: glare, to: glare, duration: a }, { to: 'brightness(1)', duration: b, ease: 'outQuad' }],
+      };
+  return {
+    anime: { ...anime, loop: false, alternate: false },
+    styles: { transformOrigin: 'center', transformBox: 'fill-box' }
+  };
+});
+
+/**
  * Power fluctuation - the light dims and recovers in uneven surges
  *
  * Opacity between max and min on anime.js's seeded `irregular` ease: the progress
