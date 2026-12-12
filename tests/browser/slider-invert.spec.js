@@ -27,7 +27,7 @@ test('invert_value: the drag badge, the scale and aria show the entity value; th
             atHandle: nearest.t,
             top: top.t,
             fillShare: fill ? Math.round(100 * fill.height / root.querySelector('svg').getBoundingClientRect().height) : null,
-            valuetext: root.querySelector('input.slider-input-overlay')?.getAttribute('aria-valuetext') ?? null,
+            valuenow: root.querySelector('.slider-input-overlay')?.getAttribute('aria-valuenow') ?? null,
         };
     });
     expect(r.badge).toBe('90');
@@ -36,7 +36,7 @@ test('invert_value: the drag badge, the scale and aria show the entity value; th
     // the fill (the lowered part) is still about a tenth of the track, from the top
     expect(r.fillShare).toBeGreaterThan(5);
     expect(r.fillShare).toBeLessThan(20);
-    if (r.valuetext !== null) expect(r.valuetext).toBe('90');
+    expect(r.valuenow).toBe('90');
     await expectNoErrors(page);
 });
 

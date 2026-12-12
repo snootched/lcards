@@ -74,11 +74,11 @@ for (const c of CASES) {
         await card.evaluate(async (el) => {
             const c = /** @type {any} */ (el);
             // a full render at the same value, as if the drag had ended
-            const flags = [c._isDragging, c._isHorizontalDragging];
-            c._isDragging = false; c._isHorizontalDragging = false;
+            const dragging = c._isDragging;
+            c._isDragging = false;
             c.requestUpdate('_sliderValue', -1);
             await c.updateComplete;
-            [c._isDragging, c._isHorizontalDragging] = flags;
+            c._isDragging = dragging;
         });
         await page.waitForTimeout(300);
         const rendered = await card.screenshot({ animations: 'disabled' });

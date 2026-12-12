@@ -12,7 +12,7 @@
  * - Dynamic Generation: Pills/gauge elements are dynamically generated and
  *   injected into the correct zone at runtime
  * - Track System: Pills rendered using count/gap/shape parameters from config
- * - Control Overlay: HTML <input type="range"> overlayed as invisible control
+ * - Control Overlay: an invisible role="slider" element over the track (Pointer Events, keyboard)
  * - Preset System: Style presets define visual appearance (pills-basic, gauge-basic)
  *
  * Visual Styles:
@@ -288,58 +288,22 @@ export class LCARdSSlider extends LCARdSButton {
                     outline-offset: 2px;
                 }
 
-                /* The vertical slider's pointer/keyboard overlay: the drag is ours, not a scroll */
+                /* The track's pointer/keyboard overlay. Vertical: the drag is ours, not a
+                 * scroll. Horizontal: a vertical swipe still scrolls the page */
                 .vertical-slider-overlay {
                     touch-action: none;
-                    -webkit-tap-highlight-color: transparent;
+                }
+                .horizontal-slider-overlay {
+                    touch-action: pan-y;
                 }
 
                 .slider-input-overlay {
                     position: absolute;
-                    margin: 0;
-                    padding: 0;
-                    -webkit-appearance: none;
-                    appearance: none;
-                    background: transparent;
-                    border: none;
                     outline: none;
-                    opacity: 0;
                     cursor: pointer;
                     z-index: 10;
                     pointer-events: auto;
-                }
-
-                /* Slider track styling */
-                .slider-input-overlay::-webkit-slider-runnable-track {
-                    background: transparent;
-                    border: none;
-                    cursor: pointer;
-                    height: 100%;
-                }
-
-                .slider-input-overlay::-moz-range-track {
-                    background: transparent;
-                    border: none;
-                    cursor: pointer;
-                    height: 100%;
-                }
-
-                .slider-input-overlay::-webkit-slider-thumb {
-                    -webkit-appearance: none;
-                    appearance: none;
-                    width: 20px;
-                    height: 100%;
-                    background: transparent;
-                    cursor: pointer;
-                    border: none;
-                }
-
-                .slider-input-overlay::-moz-range-thumb {
-                    width: 20px;
-                    height: 100%;
-                    background: transparent;
-                    cursor: pointer;
-                    border: none;
+                    -webkit-tap-highlight-color: transparent;
                 }
 
                 .slider-loading {
@@ -467,12 +431,7 @@ export class LCARdSSlider extends LCARdSButton {
         // Entity domain for behavior
         this._domain = null;
 
-        // Bind event handlers
-        this._handleSliderInput = this._handleSliderInput.bind(this);
-        this._handleSliderChange = this._handleSliderChange.bind(this);
-
         this._isDragging = false;
-        this._isHorizontalDragging = false;
         /** The value moved after the press: the release sound plays (_playReleaseSound()) */
         this._dragMoved = false;
 
@@ -656,7 +615,7 @@ export class LCARdSSlider extends LCARdSButton {
             // under the user's finger/pointer. See issue #392.
             // also while a live update is settling: a light's late state echo would
             // move the handle back to where it was two sends ago
-            const isDragging = this._isDragging || this._isHorizontalDragging || !!this._liveSender?.holding();
+            const isDragging = this._isDragging || !!this._liveSender?.holding();
 
             if (!isDragging) {
                 // Get new value and set it
@@ -3809,33 +3768,6 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Handle slider input (while dragging)
-     * @private
-     */
-    _handleSliderInput(event) {
-        if (!this._isHorizontalDragging) {
-            this._isHorizontalDragging = true;
-            this._dragMoved = false;
-            this._playSound('slider_drag_start');
-            this._showDragBadge();
-        } else {
-            this._dragMoved = true;
-            this._playSound('slider_change');
-        }
-
-        let value = parseFloat(event.target.value);
-
-        // For sliders with inverted fill, flip the value
-        // Inverted fill means the slider physical movement is opposite to the visual fill
-        if (this._invertFill) {
-            const { min, max } = this._controlConfig;
-            value = max - value + min;
-        }
-
-        this._applyDragValue(value);
-    }
-
-    /**
      * A value under the finger, drawn without a full render (touch plan phase 3): the
      * fill, the needle, the pills or ring arc, the drag badge and ARIA are patched on
      * the elements the last render built, and shouldUpdate() drops the render the
@@ -3860,8 +3792,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._updateValueIndicatorFromValue();
         const shown = String(this._toEntityValue(value));
         const root = this.shadowRoot;
-        root?.querySelector('.vertical-slider-overlay')?.setAttribute('aria-valuenow', shown);
-        root?.querySelector('input.slider-input-overlay')?.setAttribute('aria-valuetext', shown);
+        root?.querySelector('.slider-input-overlay')?.setAttribute('aria-valuenow', shown);
         this._updateDragBadgePosition();
         this._pushLiveValue();
     }
@@ -3881,7 +3812,7 @@ export class LCARdSSlider extends LCARdSButton {
      * @returns {boolean}
      */
     shouldUpdate(changed) {
-        if ((this._isDragging || this._isHorizontalDragging) && changed.size > 0 && [...changed.keys()].every((k) => k === '_sliderValue')) {
+        if (this._isDragging && changed.size > 0 && [...changed.keys()].every((k) => k === '_sliderValue')) {
             return false;
         }
         return super.shouldUpdate(changed);
@@ -3898,68 +3829,40 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Handle slider change (on release)
-     * @private
-     */
-    async _handleSliderChange(event) {
-        this._playReleaseSound();
-        this._isHorizontalDragging = false;
-        this._hideDragBadge();
-        this._endDragRender();
-
-        let value = parseFloat(event.target.value);
-        const rawValue = value;
-
-        // For sliders with inverted fill, flip the value
-        if (this._invertFill) {
-            const { min, max } = this._controlConfig;
-            value = max - value + min;
-        }
-
-        lcardsLog.debug(`[LCARdSSlider] Change event`, {
-            raw: rawValue,
-            processed: value,
-            domain: this._domain,
-            entity: this.config.entity
-        });
-
-        // Call appropriate service based on entity domain
-        await this._setEntityValue(value);
-    }
-
-    /**
-     * The vertical slider's drag, on Pointer Events with capture (as the ring): one
-     * path for mouse, touch and pen, the element keeps the pointer when it leaves
-     * the track, and a cancelled pointer (a system gesture) ends the drag. It was a
-     * mouse path and a touch path with listeners on window and no cancel handling:
-     * a touch the system took left the drag open (2026-12-11 review).
+     * The slider's drag, on Pointer Events with capture (as the ring), both
+     * orientations: one path for mouse, touch and pen; the element keeps the pointer
+     * when it leaves the track. The vertical slider was a mouse path and a touch path
+     * with listeners on window (2026-12-11 review); the horizontal one a native range
+     * input, which cannot tell a scroll from a drag (touch plan phase 3).
      * @param {PointerEvent} event
      * @private
      */
-    _handleVerticalPointerDown(event) {
+    _handleTrackPointerDown(event) {
         if (event.button !== 0) return;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
-        event.preventDefault();
+        // a horizontal track lets a vertical swipe scroll the page (touch-action: pan-y):
+        // no preventDefault here, or the browser could not take the gesture
+        if (this._trackVertical()) event.preventDefault();
         el.focus?.({ preventScroll: true });
         try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
         this._isDragging = true;
         // Measured once per drag: the track does not move under the finger
-        this._verticalDragRect = el.getBoundingClientRect();
+        this._trackDrag = { rect: el.getBoundingClientRect(), startValue: this._sliderValue };
         this._dragMoved = false;
         this._playSound('slider_drag_start');
         this._showDragBadge();
-        this._setVerticalValueFromPointer(event);
+        this._setValueFromPointer(event);
     }
 
     /**
      * @param {PointerEvent} event
      * @private
      */
-    _handleVerticalPointerMove(event) {
-        if (!this._isDragging || !this._verticalDragRect) return;
+    _handleTrackPointerMove(event) {
+        if (!this._isDragging || !this._trackDrag) return;
         event.preventDefault();
         const before = this._sliderValue;
-        this._setVerticalValueFromPointer(event);
+        this._setValueFromPointer(event);
         if (this._sliderValue !== before) {
             this._dragMoved = true;
             this._playSound('slider_change');
@@ -3967,14 +3870,14 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Release or cancel: the drag ends and the value is set.
+     * Release: the drag ends and the value is set.
      * @param {PointerEvent} event
      * @private
      */
-    async _handleVerticalPointerUp(event) {
-        if (!this._isDragging || !this._verticalDragRect) return;
+    async _handleTrackPointerUp(event) {
+        if (!this._isDragging || !this._trackDrag) return;
         this._isDragging = false;
-        this._verticalDragRect = null;
+        this._trackDrag = null;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
         this._playReleaseSound();
@@ -3984,12 +3887,36 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Keyboard on the vertical slider, as on the ring: arrows one step, Page Up/Down
-     * ten, Home/End the ends; a burst of presses commits once.
+     * Cancel. On a horizontal track the browser cancels the pointer when it takes the
+     * gesture as a vertical scroll: the press was a scroll, so the value goes back to
+     * where it was and nothing is set. On a vertical track (touch-action: none) only
+     * the system cancels (a notification shade), and the value reached is set, as on
+     * the ring.
+     * @param {PointerEvent} event
+     * @private
+     */
+    async _handleTrackPointerCancel(event) {
+        if (!this._isDragging || !this._trackDrag) return;
+        if (this._trackVertical()) {
+            await this._handleTrackPointerUp(event);
+            return;
+        }
+        const { startValue } = this._trackDrag;
+        this._isDragging = false;
+        this._trackDrag = null;
+        this._dragMoved = false;
+        this._hideDragBadge();
+        this._applyDragValue(startValue);
+        this._endDragRender();
+    }
+
+    /**
+     * Keyboard on the slider, as on the ring: arrows one step, Page Up/Down ten,
+     * Home/End the ends; a burst of presses commits once.
      * @param {KeyboardEvent} event
      * @private
      */
-    _handleVerticalKeyDown(event) {
+    _handleTrackKeyDown(event) {
         const value = this._keyboardValue(event);
         if (value === null) return;
         event.preventDefault();
@@ -3998,6 +3925,11 @@ export class LCARdSSlider extends LCARdSButton {
         this._sliderValue = value;
         this._updateDynamicElements();
         this._scheduleKeyCommit();
+    }
+
+    /** @returns {boolean} @private */
+    _trackVertical() {
+        return this._sliderStyle?.track?.orientation === 'vertical';
     }
 
     /**
@@ -4038,28 +3970,24 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * The vertical slider's value from the pointer's height on the track.
+     * The slider's value from the pointer's place on the track. The overlay covers the
+     * control range of the track: along the track it maps straight to the control
+     * range (with invert_fill, from the other end).
      * @param {PointerEvent} event
      * @private
      */
-    _setVerticalValueFromPointer(event) {
-        const rect = this._verticalDragRect;
-        if (!rect || !rect.height) return;
-
-        // Relative position (0 = top, 1 = bottom). The overlay covers the control-range
-        // band of the track, so 0→1 maps directly to ctrlMax→ctrlMin.
-        const relativeY = (event.clientY - rect.top) / rect.height;
-        const controlMin = this._controlConfig.min;
-        const controlMax = this._controlConfig.max;
-        let value = this._invertFill
-            ? controlMin + (relativeY * (controlMax - controlMin))
-            : controlMax - (relativeY * (controlMax - controlMin));
-
-        // Step snap and safety clamp
+    _setValueFromPointer(event) {
+        const rect = this._trackDrag?.rect;
+        if (!rect) return;
+        const vertical = this._trackVertical();
+        const length = vertical ? rect.height : rect.width;
+        if (!length) return;
+        // 0 at the low end of the track (bottom, or left), 1 at the high end
+        const along = vertical ? 1 - (event.clientY - rect.top) / length : (event.clientX - rect.left) / length;
+        const fraction = Math.max(0, Math.min(1, this._invertFill ? 1 - along : along));
+        const { min, max } = this._controlConfig;
         const step = this._controlConfig.step || 1;
-        value = Math.max(controlMin, Math.min(controlMax, Math.round(value / step) * step));
-
-        this._applyDragValue(value);
+        this._applyDragValue(snapValue(min + fraction * (max - min), min, max, step));
     }
 
     /**
@@ -4438,8 +4366,8 @@ export class LCARdSSlider extends LCARdSButton {
         }
         this._ringLayout = null;
 
-        // For vertical sliders, use a div overlay with mouse events instead of <input type="range">
-        // because writing-mode breaks mouse coordinate mapping in browsers
+        // Both orientations: a role="slider" element over the track, on Pointer Events
+        // (_handleTrackPointerDown()) with the keyboard handler
         if (isVertical) {
             // Vertical: y=0 is top = visual max; y=zoneHeight is bottom = visual min.
             // Overlay top aligns with ctrlMax, overlay bottom aligns with ctrlMin.
@@ -4465,11 +4393,11 @@ export class LCARdSSlider extends LCARdSButton {
                             aria-valuemin="${ctrlMin}"
                             aria-valuemax="${ctrlMax}"
                             aria-valuenow="${this._toEntityValue(this._sliderValue)}"
-                            @pointerdown="${this._handleVerticalPointerDown}"
-                            @pointermove="${this._handleVerticalPointerMove}"
-                            @pointerup="${this._handleVerticalPointerUp}"
-                            @pointercancel="${this._handleVerticalPointerUp}"
-                            @keydown="${this._handleVerticalKeyDown}"
+                            @pointerdown="${this._handleTrackPointerDown}"
+                            @pointermove="${this._handleTrackPointerMove}"
+                            @pointerup="${this._handleTrackPointerUp}"
+                            @pointercancel="${this._handleTrackPointerCancel}"
+                            @keydown="${this._handleTrackKeyDown}"
                             style="
                                 left: ${hitLeft}px;
                                 top: ${overlayTop}px;
@@ -4484,43 +4412,39 @@ export class LCARdSSlider extends LCARdSButton {
             `;
         }
 
-        // Horizontal sliders work fine with <input type="range">
-        // Constrain the input to the control-range pixel footprint within the display range
-        // so the native thumb position stays in sync with the fill bar.
-        // When invert_fill is true, mirror the input value so the thumb visually aligns with
-        // the fill end.  Using a CSS scaleX(-1) transform is unreliable because browsers
-        // calculate the reported value from the pre-transform coordinate space, causing the
-        // thumb and the fill to move in opposite directions during drag.  Feeding the mirrored
-        // value (max - value + min) is the reliable equivalent: the event handlers already
-        // invert the raw value back to the actual entity value.
+        // Horizontal: the overlay covers the control-range footprint of the track within
+        // the display range, at least 44 px tall (a finger) and kept inside the card.
         const inputLeft  = controlZone.x + ctrlStartFrac * controlZone.width;
         const inputWidth = (ctrlEndFrac - ctrlStartFrac) * controlZone.width;
-        const inputDisplayValue = this._invertFill
-            ? String(ctrlMax - this._sliderValue + ctrlMin)
-            : String(this._sliderValue);
+        const cardHeight = Number(this._containerSize?.height) || (controlZone.y + controlZone.height);
+        const hitHeight = Math.min(Math.max(controlZone.height, 44), cardHeight);
+        const hitTop = Math.max(0, Math.min(cardHeight - hitHeight, controlZone.y - (hitHeight - controlZone.height) / 2));
 
         return html`
             <div class="slider-container" style="${containerStyle}">
                 ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!this._controlConfig.locked ? html`
-                    <input
-                        type="range"
-                        class="slider-input-overlay"
-                        .value="${inputDisplayValue}"
-                        aria-valuetext="${String(this._toEntityValue(this._sliderValue))}"
-                        .min="${String(ctrlMin)}"
-                        .max="${String(ctrlMax)}"
-                        .step="${String(this._controlConfig.step || 1)}"
-                        ?disabled="${this._controlConfig.locked}"
-                        @input="${this._handleSliderInput}"
-                        @change="${this._handleSliderChange}"
+                    <div
+                        class="slider-input-overlay horizontal-slider-overlay"
+                        role="slider"
+                        tabindex="0"
+                        aria-orientation="horizontal"
+                        aria-label="${this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider'}"
+                        aria-valuemin="${ctrlMin}"
+                        aria-valuemax="${ctrlMax}"
+                        aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                        @pointerdown="${this._handleTrackPointerDown}"
+                        @pointermove="${this._handleTrackPointerMove}"
+                        @pointerup="${this._handleTrackPointerUp}"
+                        @pointercancel="${this._handleTrackPointerCancel}"
+                        @keydown="${this._handleTrackKeyDown}"
                         style="
                             left: ${inputLeft}px;
-                            top: ${controlZone.y}px;
+                            top: ${hitTop}px;
                             width: ${inputWidth}px;
-                            height: ${controlZone.height}px;
+                            height: ${hitHeight}px;
                         "
-                    />
+                    ></div>
                 ` : ''}
                 ${!this._controlConfig.locked ? this._renderDragBadge() : ''}
             </div>
@@ -6037,7 +5961,7 @@ export class LCARdSSlider extends LCARdSButton {
             this._ringKeyCommitTimer = null;
         }
         this._isDragging = false;
-        this._verticalDragRect = null;
+        this._trackDrag = null;
         this._liveSender?.stop();
         this._liveSender = null;
 

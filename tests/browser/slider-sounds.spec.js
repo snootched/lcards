@@ -42,7 +42,7 @@ test('vertical slider: a tap plays the grab sound only; a drag plays grab and re
 
 test('horizontal slider: a tap plays the grab sound only; a drag plays grab and release', async ({ page }) => {
     const card = await mountCase(page, 'slider-pills', { width: '400', height: '80' });
-    await tapThenDrag(page, card, card.locator('input.slider-input-overlay'), false);
+    await tapThenDrag(page, card, card.locator('.horizontal-slider-overlay'), false);
     await expectNoErrors(page);
 });
 
