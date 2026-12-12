@@ -418,6 +418,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 ${renderEntranceSettings({
                     layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
                     onChange: (entrance) => setLayout('entrance', entrance),
+                    onAreasChange: (areas) => setLayout('areas', areas),
                     onPlay: () => /** @type {any} */ (this._previewEl)?.playEntrance?.(),
                 })}
             </div>

@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderEntranceGroups, entranceConfig, ENTRANCE_PRESETS, ENTRANCE_ORDERS, ENTRANCE_DEFAULTS } from '../../src/views/layout-entrance.js';
+import { areaEntranceList, withAreaOrder, withAreaEntrance } from '../../src/views/layout-entrance-areas.js';
 import { entranceSchema } from '../../src/cards/schemas/layout-card-schema.js';
 
 /** A 3 x 2 grid of 100 x 50 cells: a b c / d e f */
@@ -72,4 +73,54 @@ test('schema names match the code', () => {
     assert.deepEqual(entranceSchema.properties.preset.enum, Object.keys(ENTRANCE_PRESETS));
     assert.deepEqual(entranceSchema.properties.order.enum, [...ENTRANCE_ORDERS]);
     assert.equal(entranceSchema.properties.step.default, ENTRANCE_DEFAULTS.step);
+});
+
+// ---- The editors' area order list (layout-entrance-areas.js) ----
+
+const AREA_GRID = [
+    ['header', 'header', 'header'],
+    ['left', 'centre', 'right'],
+    ['footer', 'footer', 'footer'],
+];
+
+test('area list: automatic reading order from the grid template', () => {
+    assert.deepEqual(areaEntranceList(AREA_GRID, undefined, null).map((a) => a.name),
+        ['header', 'left', 'centre', 'right', 'footer']);
+    assert.deepEqual(areaEntranceList(AREA_GRID, undefined, { order: 'columns' }).map((a) => a.name),
+        ['header', 'left', 'footer', 'centre', 'right']);
+    assert.equal(areaEntranceList(AREA_GRID, undefined, { order: 'outward' })[0].name, 'centre');
+    // random has no fixed order to show: the list reads it in reading order
+    assert.equal(areaEntranceList(AREA_GRID, undefined, { order: 'random' })[0].name, 'header');
+});
+
+test('area list: explicit orders first, skipped areas last', () => {
+    const areas = { footer: { entrance: { order: 1 } }, header: { background: 'red', entrance: { skip: true } } };
+    const list = areaEntranceList(AREA_GRID, areas, null);
+    assert.deepEqual(list.map((a) => a.name), ['footer', 'left', 'centre', 'right', 'header']);
+    assert.deepEqual(list[0], { name: 'footer', order: 1, skip: false });
+    assert.equal(list[4].skip, true);
+});
+
+test('withAreaOrder numbers every playing area, keeps other settings, and clears back to automatic', () => {
+    const areas = { header: { background: 'red', entrance: { skip: true } } };
+    const ordered = withAreaOrder(areas, ['right', 'left', 'centre', 'footer']);
+    assert.deepEqual(ordered, {
+        header: { background: 'red', entrance: { skip: true } },
+        right: { entrance: { order: 1 } },
+        left: { entrance: { order: 2 } },
+        centre: { entrance: { order: 3 } },
+        footer: { entrance: { order: 4 } },
+    });
+    assert.deepEqual(areaEntranceList(AREA_GRID, ordered, null).map((a) => a.name),
+        ['right', 'left', 'centre', 'footer', 'header']);
+    // automatic: the orders go, the empty entries with them
+    assert.deepEqual(withAreaOrder(ordered, null), { header: { background: 'red', entrance: { skip: true } } });
+    assert.equal(withAreaOrder({ left: { entrance: { order: 1 } } }, null), undefined);
+});
+
+test('withAreaEntrance patches one area and drops what is left empty', () => {
+    assert.deepEqual(withAreaEntrance(undefined, 'left', { skip: true }), { left: { entrance: { skip: true } } });
+    assert.equal(withAreaEntrance({ left: { entrance: { skip: true } } }, 'left', { skip: undefined }), undefined);
+    assert.deepEqual(withAreaEntrance({ left: { border: 'x', entrance: { order: 2 } } }, 'left', { skip: true, order: undefined }),
+        { left: { border: 'x', entrance: { skip: true } } });
 });

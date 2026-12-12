@@ -5,15 +5,16 @@
  */
 import { html, nothing } from 'lit';
 import { getAreaNames } from './layout-grid-utils.js';
+import './lcards-entrance-area-order.js';
 
 /** @param {Array<[string, string]>} options */
 const select = (options) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
 /**
- * @param {{ layout: any, hass: any, areas: string[][], onChange: (entrance: any) => void, onPlay: () => void, headerLevel?: string }} opts
+ * @param {{ layout: any, hass: any, areas: string[][], onChange: (entrance: any) => void, onAreasChange: (areas: any) => void, onPlay: () => void, headerLevel?: string }} opts
  * @returns {import('lit').TemplateResult}
  */
-export function renderEntranceSettings({ layout, hass, areas, onChange, onPlay, headerLevel }) {
+export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasChange, onPlay, headerLevel }) {
     const e = layout?.entrance ?? null;
     const on = !!e && e.enabled !== false;
     const set = (/** @type {Record<string, any>} */ patch) => {
@@ -68,6 +69,16 @@ export function renderEntranceSettings({ layout, hass, areas, onChange, onPlay, 
                     .value=${e.when ?? 'always'}
                     @value-changed=${(/** @type {any} */ ev) => set({ when: ev.detail.value === 'always' ? undefined : ev.detail.value })}
                 ></ha-selector>
+                ${getAreaNames(areas).length > 1 ? html`
+                    <lcards-form-section header="Area order" icon="mdi:sort" ?expanded=${true} ?outlined=${true} ?nested=${true}
+                        description="Drag the areas into the order they come on">
+                        <lcards-entrance-area-order
+                            .grid=${areas}
+                            .areaSettings=${layout?.areas}
+                            .entrance=${e}
+                            @areas-changed=${(/** @type {any} */ ev) => onAreasChange(ev.detail.areas)}
+                        ></lcards-entrance-area-order>
+                    </lcards-form-section>` : nothing}
                 <div class="edit-panel-actions">
                     <ha-button appearance="plain" size="s" @click=${onPlay}>
                         <ha-icon slot="start" icon="mdi:play"></ha-icon>

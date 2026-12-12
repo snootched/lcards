@@ -978,6 +978,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         return renderEntranceSettings({
             layout, hass: this.hass, areas: this.areas,
             onChange: (entrance) => this._emitLayoutProp('entrance', entrance),
+            onAreasChange: (areas) => this._emitLayoutProp('areas', areas),
             onPlay: () => this.dispatchEvent(new CustomEvent('play-entrance', { bubbles: false })),
         });
     }
