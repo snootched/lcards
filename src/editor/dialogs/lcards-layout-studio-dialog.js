@@ -28,7 +28,7 @@ import {
 } from '../../views/layout-grid-utils.js';
 import { showConfirmDeleteDialog, showInfoDialog } from '../../views/layout-edit-dialogs.js';
 import { measureGridFrame } from '../../views/layout-render.js';
-import { renderEntranceSettings } from '../../views/layout-entrance-settings.js';
+import { renderEntranceSettings, entranceSettingsStyles } from '../../views/layout-entrance-settings.js';
 import { EDIT_DOCK_WIDTH, DOCK_SHEET_BREAKPOINT, followDockWidth } from '../../views/layout-edit-chrome.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-color-picker.js';
@@ -760,6 +760,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         return [
             editorStyles,
             studioDialogStyles,
+            entranceSettingsStyles,
             messageStyles,
             css`
                 :host { display: block; }

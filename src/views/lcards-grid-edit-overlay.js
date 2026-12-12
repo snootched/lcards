@@ -49,7 +49,7 @@ import {
 // Side-effect imports: registers components used by the area settings panel.
 import '../editor/components/shared/lcards-color-picker.js';
 import '../editor/components/shared/lcards-form-section.js';
-import { renderEntranceSettings } from './layout-entrance-settings.js';
+import { renderEntranceSettings, entranceSettingsStyles } from './layout-entrance-settings.js';
 
 // ─── Per-area settings option lists ─────────────────────────────────────────
 const AREA_ALIGN_V_OPTIONS = [
@@ -252,7 +252,7 @@ export class LCARdSGridEditOverlay extends LitElement {
     // Styles
     // ──────────────────────────────────────────────────────────────────────
 
-    static styles = [editBarStyles, editPanelStyles, editDockStyles, css`
+    static styles = [editBarStyles, editPanelStyles, editDockStyles, entranceSettingsStyles, css`
         :host {
             display: block;
             position: absolute;
