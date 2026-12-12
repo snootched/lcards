@@ -545,16 +545,24 @@ export function getElbowSchema(options = {}) {
                                         outer_curve: 45,
                                         inner_curve: 22.5,
                                         color: '#FF9900',
-                                        entity_id: 'light.outer'
+                                        entity: 'light.outer'
                                     }
                                 ],
                                 properties: {
-                                    entity_id: {
+                                    entity: {
                                         type: 'string',
                                         format: 'entity',
                                         pattern: '^[a-z_]+\\.[a-z0-9_]+$',
                                         description: "Entity this segment follows: its colour state map matches this entity's state, and its taps act on it (default: the card's entity).",
                                         examples: ['light.outer_frame', 'switch.outer_power']
+                                    },
+                                    entity_id: {
+                                        type: 'string',
+                                        format: 'entity',
+                                        pattern: '^[a-z_]+\\.[a-z0-9_]+$',
+                                        deprecated: true,
+                                        'x-replacement': 'entity',
+                                        description: "Deprecated: use entity (the same word as everywhere else). Still read; entity wins when both are set."
                                     },
                                     bar_width: {
                                         oneOf: [
@@ -622,16 +630,24 @@ export function getElbowSchema(options = {}) {
                                         outer_curve: 18,
                                         inner_curve: 9,
                                         color: '#FFCC99',
-                                        entity_id: 'light.inner'
+                                        entity: 'light.inner'
                                     }
                                 ],
                                 properties: {
-                                    entity_id: {
+                                    entity: {
                                         type: 'string',
                                         format: 'entity',
                                         pattern: '^[a-z_]+\\.[a-z0-9_]+$',
                                         description: "Entity this segment follows: its colour state map matches this entity's state, and its taps act on it (default: the card's entity).",
                                         examples: ['light.inner_zone', 'switch.inner_power']
+                                    },
+                                    entity_id: {
+                                        type: 'string',
+                                        format: 'entity',
+                                        pattern: '^[a-z_]+\\.[a-z0-9_]+$',
+                                        deprecated: true,
+                                        'x-replacement': 'entity',
+                                        description: "Deprecated: use entity (the same word as everywhere else). Still read; entity wins when both are set."
                                     },
                                     bar_width: {
                                         oneOf: [

@@ -138,13 +138,23 @@ function declaredKeys(schema, out = new Set()) {
 
 /**
  * Collect `path` strings of keys the schema does not declare. With `hints` (a Map),
- * also records path -> the closest declared key, when one is close.
+ * also records path -> the closest declared key, when one is close. With
+ * `deprecated` (an array), also collects the keys the schema marks `deprecated`,
+ * with their `x-replacement`.
+ * @param {any} value
+ * @param {any} schema
+ * @param {string} [pathPrefix]
+ * @param {string[]} [out]
+ * @param {boolean} [isCardRoot]
+ * @param {Map<string, string>|null} [hints]
+ * @param {Array<{ path: string, replacement?: string }>|null} [deprecated]
+ * @returns {string[]}
  */
-export function unknownKeys(value, schema, pathPrefix = '', out = [], isCardRoot = false, hints = null) {
+export function unknownKeys(value, schema, pathPrefix = '', out = [], isCardRoot = false, hints = null, deprecated = null) {
   if (!value || typeof value !== 'object' || !schema) return out;
   if (Array.isArray(value)) {
     const items = schema.items ?? [schema, ...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].find(b => b?.items)?.items;
-    value.forEach((v, i) => unknownKeys(v, items, `${pathPrefix}[${i}]`, out, false, hints));
+    value.forEach((v, i) => unknownKeys(v, items, `${pathPrefix}[${i}]`, out, false, hints, deprecated));
     return out;
   }
   // A oneOf/anyOf keyed by `type` (one branch per type: astrometrics objects): check
@@ -169,7 +179,8 @@ export function unknownKeys(value, schema, pathPrefix = '', out = [], isCardRoot
       }
       continue;
     }
-    if (sub) unknownKeys(v, sub, p, out, false, hints);
+    if (sub?.deprecated && deprecated) deprecated.push({ path: p, replacement: sub['x-replacement'] });
+    if (sub) unknownKeys(v, sub, p, out, false, hints, deprecated);
   }
   return out;
 }
@@ -858,7 +869,7 @@ function distance(a, b) {
 // ── The validator ──────────────────────────────────────────────────────────────
 /**
  * @typedef {{ path: string, tag: string, severity: 'error'|'warning'|'info', code: string, message: string }} Issue
- *   code: schema | unknown-key | msd-canvas | legacy-format | registry | reference | missing-param | cut-value | legacy-action
+ *   code: schema | unknown-key | deprecated | msd-canvas | legacy-format | registry | reference | missing-param | cut-value | legacy-action
  */
 
 /**
@@ -933,10 +944,15 @@ export function createConfigValidator({ entries, registries = null }) {
       if (changed) add('warning', 'legacy-format', '', `legacy ${tag === 'lcards-chart' ? 'chart' : 'data grid'} format (still works; ${notes.join('; ') || 'legacy keys'})`);
     }
     const hints = new Map();
-    for (const key of unknownKeys(node, raw.get(tag), '', [], true, hints)) {
+    /** @type {Array<{ path: string, replacement?: string }>} */
+    const deprecatedKeys = [];
+    for (const key of unknownKeys(node, raw.get(tag), '', [], true, hints, deprecatedKeys)) {
       const last = key.split('.').pop();
       const yaml11 = last === 'true' || last === 'false' ? ` (${YAML11_KEY_HINT})` : '';
       add('error', 'unknown-key', key, `unknown key (not in the schema)${hints.has(key) ? ` (did you mean "${hints.get(key)}"?)` : ''}${yaml11}`);
+    }
+    for (const { path, replacement } of deprecatedKeys) {
+      add('warning', 'deprecated', path, `deprecated (still works)${replacement ? `: use "${replacement}"` : ''}`);
     }
     if (!validate(node)) {
       // A bindable number (a number, { entity, ... } or a template: astrometrics settings) that is

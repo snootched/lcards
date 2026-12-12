@@ -184,7 +184,7 @@ sections:
             inner_segment:
               bar_width: 30
               bar_height: 10
-              entity_id: input_boolean.lcards_test_toggle
+              entity: input_boolean.lcards_test_toggle
               color:
                 active: var(--lcards-orange-dark)
                 inactive: var(--lcards-blue)

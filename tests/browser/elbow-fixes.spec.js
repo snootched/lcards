@@ -26,7 +26,7 @@ const svgPoint = (page, dx, dy) => card(page).evaluate((el, [x, y]) => {
     return { x: r.left + x, y: r.top + y };
 }, [dx, dy]);
 
-test('segmented elbow: each segment\'s colour follows its own entity_id, live; the others follow the card entity', async ({ page }) => {
+test('segmented elbow: each segment\'s colour follows its own entity, live; the others follow the card entity', async ({ page }) => {
     await mountCase(page, 'elbow-segment-entity', { width: '400', height: '200' });
     // light.demo is on (outer: active), switch.demo_switch is off (inner: inactive)
     await expect.poll(() => fill(page, 'path.elbow-outer')).toBe(ORANGE);
@@ -36,6 +36,17 @@ test('segmented elbow: each segment\'s colour follows its own entity_id, live; t
     await page.evaluate(() => window.__setState('light.demo', 'off'));
     await expect.poll(() => fill(page, 'path.elbow-outer')).toBe(BLUE);
     expect(await fill(page, 'path.elbow-inner')).toBe(ORANGE);
+    await expectNoErrors(page);
+});
+
+test('segmented elbow: the older segment key entity_id still works (colour and taps follow it)', async ({ page }) => {
+    await mountCase(page, 'elbow-segment-entity-id', { width: '400', height: '200' });
+    await expect.poll(() => fill(page, 'path.elbow-inner')).toBe(BLUE);
+    await page.evaluate(() => window.__setState('switch.demo_switch', 'on'));
+    await expect.poll(() => fill(page, 'path.elbow-inner')).toBe(ORANGE);
+    const p = await svgPoint(page, 100, 190);
+    await page.mouse.click(p.x, p.y);
+    await expect.poll(() => page.evaluate(() => window.__hass.serviceCalls.map(c => c.data?.entity_id ?? c.target?.entity_id))).toEqual(['switch.demo_switch']);
     await expectNoErrors(page);
 });
 

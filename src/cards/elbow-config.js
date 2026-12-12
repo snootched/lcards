@@ -228,7 +228,7 @@ export const SEGMENT_ACTION_KEYS = /** @type {const} */ (['tap_action', 'hold_ac
 
 /**
  * The actions a segmented elbow's segment runs and the entity they act on: each
- * of the segment's own actions, else the card's; the segment's `entity_id`, else
+ * of the segment's own actions, else the card's; the segment's `entity`, else
  * the card's entity.
  * @param {any} segment - validated outer_segment / inner_segment
  * @param {any} card - the card config (tap_action, hold_action, double_tap_action, entity)
@@ -241,12 +241,22 @@ export function segmentActions(segment, card, defaultTap) {
         hold_action: segment?.hold_action ?? card?.hold_action,
         double_tap_action: segment?.double_tap_action ?? card?.double_tap_action,
     };
-    return { actions, entity: segment?.entity_id || card?.entity || undefined };
+    return { actions, entity: segment?.entity || card?.entity || undefined };
+}
+
+/**
+ * A segment's entity: `entity`, else the deprecated `entity_id` (released before
+ * 2026.12.3; segments now use the word every other config uses).
+ * @param {any} segment - a raw outer_segment / inner_segment
+ * @returns {string|undefined}
+ */
+export function segmentEntity(segment) {
+    return segment?.entity || segment?.entity_id || undefined;
 }
 
 /** Does this segment set anything that needs its own action handler? */
 export function segmentOwnsInput(segment) {
-    return !!segment && (!!segment.entity_id || SEGMENT_ACTION_KEYS.some(k => segment[k]));
+    return !!segment && (!!segment.entity || SEGMENT_ACTION_KEYS.some(k => segment[k]));
 }
 
 /**

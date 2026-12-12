@@ -185,7 +185,7 @@ elbow:
 
 - Both segments are required, each with its own `bar_width`.
 - The inner elbow sits inside the outer one, `gap` px in from its bars. Leave the inner `outer_curve` out and it follows the outer elbow's inner curve less the gap, so the two curves stay concentric. Leave its `inner_curve` out too and the inner bar keeps one even width round the corner, like a line drawn inside the outer sweep.
-- Each segment can follow an entity of its own: with `entity_id` its colour state map matches that entity, and a tap on it acts on that entity. Its own `tap_action`, `hold_action` and `double_tap_action` replace the card's for that segment; the ones it leaves out are the card's.
+- Each segment can follow an entity of its own: with `entity` its colour state map matches that entity, and a tap on it acts on that entity. Its own `tap_action`, `hold_action` and `double_tap_action` replace the card's for that segment; the ones it leaves out are the card's.
 
 ```yaml live
 type: custom:lcards-elbow
@@ -256,7 +256,7 @@ elbow:
     inner_segment:
       bar_width: 30
       bar_height: 10
-      entity_id: switch.coffee_maker # its colour and taps follow this
+      entity: switch.coffee_maker # its colour and taps follow this
       color:
         active: var(--lcars-blue)
         inactive: alpha(var(--lcars-blue), 0.3)
@@ -272,9 +272,9 @@ elbow:
 | `inner_curve` | number / string | `outer_curve` less the bar when the curve is bigger than the bar, else half of it | Inner corner radius: px, a CSS length or a [keyword](#arc-radius-modes) |
 | `outer_curve_clamp` | string / number | `card` | Upper limit for the outer radius, as in [Paired elbows](#paired-elbows) |
 | `diagonal_angle` | number / string | outer: `45`; inner: the outer one's | Cut angle on the diagonal caps, or `theme` |
-| `color` | colour / state map | the theme's header or footer colour | Fill colour of this segment: see [Colours](./appearance#colours). A state map follows `entity_id`, else the card's `entity` |
-| `entity_id` | string | the card's `entity` | The entity this segment follows: its colour state map matches this entity's state, and its taps act on it |
-| `tap_action` | object | the card's `tap_action` | What a tap on this segment does, on its `entity_id`: see [Actions](/core/actions) |
+| `color` | colour / state map | the theme's header or footer colour | Fill colour of this segment: see [Colours](./appearance#colours). A state map follows the segment's `entity`, else the card's |
+| `entity` | string | the card's `entity` | The entity this segment follows: its colour state map matches this entity's state, and its taps act on it. The older name `entity_id` still works |
+| `tap_action` | object | the card's `tap_action` | What a tap on this segment does, on its `entity`: see [Actions](/core/actions) |
 | `hold_action` | object | the card's `hold_action` | What a hold on this segment does |
 | `double_tap_action` | object | the card's `double_tap_action` | What a double tap on this segment does |
 

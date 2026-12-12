@@ -20,7 +20,7 @@ import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { editorComponentStyles } from '../base/editor-component-styles.js';
 import { configToYaml, yamlToConfig } from '../utils/yaml-utils.js';
 import { getElbowSchema } from '../../cards/schemas/elbow-schema.js';
-import { concentricInnerCurve, parseFrameConfig } from '../../cards/elbow-config.js';
+import { concentricInnerCurve, parseFrameConfig, segmentEntity } from '../../cards/elbow-config.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
 import '../components/shared/lcards-message.js';
 import '../components/yaml/lcards-yaml-editor.js';
@@ -1407,7 +1407,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
 
                 <lcards-color-section-v2
                     .editor=${this}
-                    .entityId=${outerSegment.entity_id || this.config?.entity || ''}
+                    .entityId=${segmentEntity(outerSegment) || this.config?.entity || ''}
                     basePath="elbow.segments.outer_segment.color"
                     header="Colour"
                     description="Colour states for outer frame segment (matched against its entity)"
@@ -1467,7 +1467,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
 
                 <lcards-color-section-v2
                     .editor=${this}
-                    .entityId=${innerSegment.entity_id || this.config?.entity || ''}
+                    .entityId=${segmentEntity(innerSegment) || this.config?.entity || ''}
                     basePath="elbow.segments.inner_segment.color"
                     header="Colour"
                     description="Colour states for inner content segment (matched against its entity)"
@@ -3153,6 +3153,27 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
     }
 
     /**
+     * Set (or clear) a segment's entity. Writes `entity` and drops the deprecated
+     * `entity_id`, so an old config moves to the new key when edited.
+     * @param {'outer_segment'|'inner_segment'} key
+     * @param {string|undefined} value
+     * @private
+     */
+    _setSegmentEntity(key, value) {
+        const config = structuredClone(this.config ?? {});
+        const segment = config.elbow?.segments?.[key];
+        if (!segment && !value) return;
+        config.elbow ??= {};
+        config.elbow.segments ??= {};
+        const next = { ...(segment ?? {}) };
+        delete next.entity_id;
+        if (value) next.entity = value;
+        else delete next.entity;
+        config.elbow.segments[key] = next;
+        this._replaceConfig(config);
+    }
+
+    /**
      * A segmented elbow segment's own entity and actions: its colour state map
      * follows the entity, and its taps run its actions (the card's where it sets
      * none) on that entity.
@@ -3175,10 +3196,8 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     .label=${'Entity'}
                     .helper=${"Its colour state map and actions follow this entity (default: the card's entity)"}
                     .selector=${{ entity: {} }}
-                    .value=${segment.entity_id || ''}
-                    @value-changed=${(e) => e.detail.value
-                        ? this._setConfigValue(`${base}.entity_id`, e.detail.value)
-                        : this._removeConfigPath(`${base}.entity_id`)}>
+                    .value=${segmentEntity(segment) || ''}
+                    @value-changed=${(e) => this._setSegmentEntity(key, e.detail.value)}>
                 </ha-selector>
                 <lcards-multi-action-editor
                     .hass=${this.hass}
