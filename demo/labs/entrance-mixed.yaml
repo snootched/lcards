@@ -1,6 +1,9 @@
 # Entrance lab (2026-12-12): the layout entrance with LCARdS and Home Assistant cards
 # side by side (tiles, a light card, a gauge, a history graph, entities, glance,
-# markdown; HA-LCARS styles them through UIX), to judge how smooth it is on the tablet.
+# markdown), to judge how smooth it is on the tablet. The Home Assistant cards take
+# HA-LCARS classes (uix: class, the theme's opt-in looks); a card without one gets the
+# theme's plain card. A history graph fills its cell only with grid_options.rows set
+# (Home Assistant's own rule), else it keeps its natural height and spills over.
 # A dev-only dashboard (npm run lab:push), not a demo board: demo views hold LCARdS
 # cards only. Entities: the lcards_test_* helpers, lamps and power sensors that
 # lab:push creates (tests/ha/ha-client.mjs).
@@ -72,22 +75,26 @@ views:
       - type: tile
         entity: light.lcards_test_lamp
         features: [{ type: light-brightness }]
+        uix: { class: middle-contained }
         view_layout: { grid-area: t1 }
-      - type: tile
+      - type: button
         entity: light.lcards_test_lamp_2
-        features: [{ type: light-brightness }]
+        uix: { class: button-lozenge-left }
         view_layout: { grid-area: t2 }
-      - type: tile
+      - type: button
         entity: input_boolean.lcards_test_doors
+        uix: { class: button-capped-right }
         view_layout: { grid-area: t3 }
       - type: gauge
         entity: sensor.lcards_test_solar_power
         min: 0
         max: 800
         name: Solar
+        uix: { class: middle-blank }
         view_layout: { grid-area: gauge }
       - type: light
         entity: light.lcards_test_lamp
+        uix: { class: middle-left }
         view_layout: { grid-area: light }
       - type: history-graph
         title: Power
@@ -96,17 +103,21 @@ views:
           - sensor.lcards_test_bridge_console_power
           - sensor.lcards_test_cargo_transporter_power
           - sensor.lcards_test_solar_power
+        grid_options: { rows: 6 }
+        uix: { class: middle-contained }
         view_layout: { grid-area: hist }
       - type: markdown
         content: |
-          ## Entrance lab
+          # Entrance lab
           Home Assistant cards and LCARdS cards come on together.
+        uix: { class: header-contained }
         view_layout: { grid-area: md }
       - type: glance
         entities:
           - input_boolean.lcards_test_lights
           - input_boolean.lcards_test_doors
           - input_boolean.lcards_test_toggle
+        uix: { class: middle-right }
         view_layout: { grid-area: glance }
       - type: entities
         title: Systems
@@ -116,6 +127,7 @@ views:
           - sensor.lcards_test_cargo_climate_power
           - input_number.lcards_test_shields
           - input_select.lcards_test_mode
+        uix: { class: list-lozenge-left }
         view_layout: { grid-area: side }
       # LCARdS chart beside the history graph
       - type: custom:lcards-chart
@@ -181,16 +193,21 @@ views:
                 view_layout: { grid-column: 1 / -1 }
               - type: tile
                 entity: light.lcards_test_lamp
+                uix: { class: middle-contained }
               - type: tile
                 entity: light.lcards_test_lamp_2
-              - type: tile
+                uix: { class: middle-contained }
+              - type: button
                 entity: input_boolean.lcards_test_doors
-              - type: tile
+                uix: { class: button-bullet-left }
+              - type: button
                 entity: input_boolean.lcards_test_toggle
+                uix: { class: button-barrel-right }
               - type: gauge
                 entity: sensor.lcards_test_grid_power
                 min: 0
                 max: 1500
+                uix: { class: middle-blank }
               - type: custom:lcards-slider
                 entity: light.lcards_test_lamp_2
                 preset: pills-left-border
@@ -211,10 +228,13 @@ views:
                 entities:
                   - sensor.lcards_test_solar_power
                   - sensor.lcards_test_grid_power
+                grid_options: { rows: 4 }
+                uix: { class: middle-contained }
               - type: entities
                 entities:
                   - sensor.lcards_test_bridge_console_power
                   - sensor.lcards_test_cargo_transporter_power
+                uix: { class: list-capped-right }
               - type: custom:lcards-button
                 preset: bar-label-right
                 text: { label: { content: POWER GRID } }
@@ -231,10 +251,13 @@ views:
             cards:
               - type: light
                 entity: light.lcards_test_lamp_2
+                uix: { class: middle-blank }
               - type: glance
                 entities: [input_boolean.lcards_test_lights, input_boolean.lcards_test_doors]
+                uix: { class: middle-right }
               - type: markdown
-                content: Power surge entrance, by columns.
+                content: "# Power surge"
+                uix: { class: header-contained }
               - type: custom:lcards-button
                 preset: panel-light
                 min_height: 0
