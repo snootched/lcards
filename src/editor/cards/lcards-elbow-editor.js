@@ -226,7 +226,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
             { label: 'Symbiont', content: () => this._renderSymbiontTab() },
             { label: 'Actions', content: () => this._renderActionsTab() },
             { label: 'Effects', content: () => this._renderEffectsTab() },
-            { label: 'Sound', content: () => this._renderSoundTab(['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'toggle_on', 'toggle_off']) },
+            { label: 'Sound', content: () => this._renderSoundTab(['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied', 'toggle_on', 'toggle_off']) },
             ...this._getUtilityTabs()
         ];
     }

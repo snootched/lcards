@@ -228,7 +228,7 @@ const AUDIO_ASSETS = {
 //
 // Event keys (the full list with labels: SOUND_EVENT_LABELS in
 // src/core/sound/SoundManager.js), for example:
-//   card_tap, card_hold, card_double_tap, card_hover
+//   card_tap, card_hold, card_double_tap, card_hover, card_denied
 //   toggle_on, toggle_off
 //   slider_drag_start, slider_drag_end, slider_change
 //   menu_expand, nav_page, dialog_open, dialog_close

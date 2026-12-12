@@ -1,0 +1,15 @@
+# on_press and on_release animations (touch plan phase 2): the press animation loops
+# while held and stops on release (tests/browser/button-gestures.spec.js)
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+tap_action:
+  action: none
+animations:
+  - trigger: on_press
+    preset: pulse
+    duration: 600
+    loop: true
+  - trigger: on_release
+    preset: pulse
+    duration: 200

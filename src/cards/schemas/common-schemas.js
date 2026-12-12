@@ -409,6 +409,30 @@ export const actionSchema = {
             ],
             examples: [true, { text: 'Open the airlock?', exemptions: [{ user: 'a1b2c3d4e5f6' }] }]
         },
+        hold_time: {
+            type: 'number',
+            minimum: 100,
+            maximum: 5000,
+            default: 500,
+            description: 'hold_action only: how long a press is held before the hold action runs, in ms (default 500). Button, elbow, slider, select menu and data grid; not astrometrics.'
+        },
+        repeat: {
+            type: 'number',
+            minimum: 100,
+            description: 'hold_action only: run the hold action again every this many ms while the press lasts (no repeat when left out), for stepping a volume or a temperature. Button, elbow, slider, select menu and data grid; not astrometrics.'
+        },
+        repeat_limit: {
+            type: 'integer',
+            minimum: 1,
+            description: 'hold_action only, with repeat: the most repeats of one press (no limit when left out).'
+        },
+        window: {
+            type: 'number',
+            minimum: 100,
+            maximum: 1000,
+            default: 300,
+            description: 'double_tap_action only: how long after a tap a second tap counts as a double tap, in ms (default 300). A single tap waits this long before it runs. Button, elbow, slider, select menu and data grid; not astrometrics.'
+        },
         url_path: {
             type: 'string',
             description: 'url only: the address to open, in a new tab',
@@ -498,7 +522,7 @@ export const animationSchema = {
     properties: {
         trigger: {
             type: 'string',
-            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_entity_change', 'on_datasource_change'],
+            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_entity_change', 'on_datasource_change'],
             default: 'on_load',
             description: 'When to trigger the animation (default: on_load)',
             enumDescriptions: [
@@ -509,6 +533,9 @@ export const animationSchema = {
                 'When card is held (long press)',
                 'When mouse enters card',
                 'When mouse leaves card',
+                'When a finger or the mouse button goes down on the card (the touch counterpart of on_hover); a looping one stops on release',
+                'When the press ends: the finger lifts, or the press is cancelled (a scroll took it, or the pointer left the card)',
+                'When an action could not run: a toggle on an unavailable entity, or Home Assistant refused the action',
                 'When associated entity state changes',
                 'When the DataSource named in `datasource` changes'
             ]
@@ -1836,6 +1863,11 @@ export const soundsSchema = {
             type: ['string', 'null'],
             description: 'Asset key for card double-tap, or null to mute. Omit to use global scheme.',
             'x-ui-hints': { label: 'Card Double-Tap' }
+        },
+        card_denied: {
+            type: ['string', 'null'],
+            description: 'Asset key for an action that could not run (a toggle on an unavailable entity, or Home Assistant refused the action), or null to mute. Omit to use global scheme.',
+            'x-ui-hints': { label: 'Card Action Denied' }
         },
         card_hover: {
             type: ['string', 'null'],

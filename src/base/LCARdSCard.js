@@ -4134,7 +4134,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _cardSoundOverride() {
         const sounds = this.config?.sounds ?? {};
-        const CARD_SOUND_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'toggle_on', 'toggle_off'];
+        const CARD_SOUND_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied', 'toggle_on', 'toggle_off'];
         /** @type {Record<string, any>} */
         const soundOverride = {};
         if (sounds.enabled === false) {

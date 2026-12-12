@@ -3,7 +3,7 @@
  */
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { LCARdSActionHandler, toggleService, actionSoundEvent, confirmationApplies, confirmationText } from '../../src/base/LCARdSActionHandler.js';
+import { LCARdSActionHandler, toggleService, actionSoundEvent, confirmationApplies, confirmationText, deniedBeforeRunning } from '../../src/base/LCARdSActionHandler.js';
 import { createFakeHass } from '../helpers/fake-hass.js';
 
 /** EventTarget standing in for the card element; records dispatched events. */
@@ -239,7 +239,8 @@ test('confirmation: asks first, runs only when confirmed; an exempt user is not 
     handler.confirmDialog = async (opts) => { asked.push(opts); return answer; };
     const cfg = { action: 'toggle', entity: 'light.desk', confirmation: { title: 'Lights', confirm_text: 'Yes', dismiss_text: 'No' } };
 
-    assert.equal(await handler._confirmThenRun(cfg, hass, fakeElement()), false);
+    // cancelled: undefined, not false (false means denied: card_denied and on_denied)
+    assert.equal(await handler._confirmThenRun(cfg, hass, fakeElement()), undefined);
     assert.equal(hass.serviceCalls.length, 0, 'cancel runs nothing');
     assert.equal(asked.length, 1);
     assert.equal(asked[0].title, 'Lights');
@@ -288,4 +289,26 @@ test('a toggle with no entity fires the failure haptic and calls nothing', () =>
     handler._handleToggle(hass, undefined);
     assert.deepEqual(haptics(), ['failure']);
     assert.equal(hass.serviceCalls.length, 0);
+});
+
+// Touch plan phase 2 (2026-12-11): an action that cannot run is denied. A toggle on an
+// unavailable entity sends nothing; a perform-action always runs (it may wake a device).
+test('denied: a toggle on an unavailable entity sends nothing and resolves false', async () => {
+    hass = createFakeHass({ states: { 'light.gone': 'unavailable', 'light.desk': 'on' } });
+    assert.equal(deniedBeforeRunning({ action: 'toggle', entity: 'light.gone' }, hass), true);
+    assert.equal(deniedBeforeRunning({ action: 'toggle' }, hass, 'light.gone'), true);
+    assert.equal(deniedBeforeRunning({ action: 'toggle', entity: 'light.desk' }, hass), false);
+    assert.equal(deniedBeforeRunning({ action: 'perform-action', perform_action: 'light.turn_on' }, hass, 'light.gone'), false);
+    assert.equal(await handler._executeAction({ action: 'toggle', entity: 'light.gone' }, hass, null), false);
+    assert.equal(hass.serviceCalls.length, 0);
+    // no haptic: nothing was sent, so nothing was refused
+    assert.deepEqual(windowEvents.filter((e) => e.type === 'haptic'), []);
+});
+
+test('denied: a refused perform-action resolves false; an accepted one true', async () => {
+    assert.equal(await handler._executeAction({ action: 'perform-action', perform_action: 'script.ok' }, hass, null), true);
+    hass.callService = async () => { throw new Error('not allowed'); };
+    assert.equal(await handler._executeAction({ action: 'perform-action', perform_action: 'script.no' }, hass, null), false);
+    // other actions report nothing
+    assert.equal(await handler._executeAction({ action: 'navigate', navigation_path: '/x' }, hass, null), undefined);
 });

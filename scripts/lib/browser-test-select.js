@@ -48,7 +48,7 @@ export const AREAS = {
  * card's files does not reach.
  */
 export const FULL_ONLY = [
-    'bundle-base', 'button-fixes', 'colours', 'editor-roundtrip', 'studio-roundtrip', 'core-audit', 'fire-dom-event',
+    'bundle-base', 'button-fixes', 'button-gestures', 'colours', 'editor-roundtrip', 'studio-roundtrip', 'core-audit', 'fire-dom-event',
     'ha-labels-editor', 'jinja-live', 'picker-pictures', 'listener-leaks', 'new-presets', 'presets-theme', 'provenance', 'render-count', 'node-persistence', 'markup-escaping', 'update-cost', 'open-cost',
     'states-enumeration', 'fonts', 'card-editor-commits', 'color-picker-keys',
 ].map((n) => `${n}.spec.js`);

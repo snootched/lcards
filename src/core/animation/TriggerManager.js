@@ -10,13 +10,22 @@
  * Not handled here:
  * - on_load: fired by AnimationManager when the overlay is rendered
  * - on_show: fired by AnimationManager each time the card is attached
- * - on_tap, on_hold, on_hover, on_leave, on_double_tap: the card's own event
+ * - on_tap, on_hold, on_double_tap, on_hover, on_leave, on_press, on_release,
+ *   on_denied (POINTER_TRIGGERS): the card's own event
  *   handlers (ActionHelpers / the card's action setup) play them
  * - on_datasource_change, on_state_change: accepted, no listener (logged)
  */
 
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { compareNumericBounds } from '../../utils/comparison-utils.js';
+
+/**
+ * Triggers the card's own gesture and action handling fires (LCARdSActionHandler,
+ * button segments), not a TriggerManager listener: a pointer or an action starts them.
+ * on_press / on_release: the finger lands and lifts (or the press is cancelled);
+ * on_denied: an action could not run (an unavailable entity, or Home Assistant refused it).
+ */
+export const POINTER_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied']);
 
 export class TriggerManager {
   constructor(overlayId, element, animationManager) {
@@ -107,8 +116,7 @@ export class TriggerManager {
   setupTriggerListener(trigger) {
     // Interactive triggers (tap, hold, hover, leave, double_tap) are handled by the card
     // For segments, these are triggered directly via playSegmentAnimation from the card's event handlers
-    const interactiveTriggers = ['on_tap', 'on_hold', 'on_hover', 'on_leave', 'on_double_tap'];
-    if (interactiveTriggers.includes(trigger)) {
+    if (POINTER_TRIGGERS.has(trigger)) {
       lcardsLog.debug(`[TriggerManager] ${trigger} handled by card event handlers (skipping)`);
       return;
     }

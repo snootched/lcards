@@ -1,5 +1,5 @@
 ---
-description: "Animation triggers: play an animation on a tap, double tap or hold, on hover, once on load, each time a card appears (on_show), on an entity change or on a data source update."
+description: "Animation triggers: play an animation on a tap, double tap or hold, when a press starts and ends, on hover, when an action is denied, once on load, each time a card appears (on_show), on an entity change or on a data source update."
 ---
 
 # Triggers
@@ -43,6 +43,9 @@ animations:
 | `on_hold` | On a long press |
 | `on_hover` | While the mouse is over the card |
 | `on_leave` | When the mouse leaves the card |
+| `on_press` | When a finger or the mouse button goes down on the card: see [Press and release](#press-and-release) |
+| `on_release` | When the press ends: the finger lifts, or the press is cancelled |
+| `on_denied` | When an action could not run: see [Denied actions](#denied-actions) |
 | `on_entity_change` | When a watched entity changes: see [Entity Change Triggers](/core/animations/entity-change-triggers) |
 | `on_datasource_change` | When a [data source](/core/datasources/) updates: see [on_datasource_change](#on-datasource-change) |
 
@@ -86,7 +89,7 @@ animations:
 
 **`on_hover` plays while the mouse is over the card, and `on_leave` when it moves off.** A looping hover animation, such as a glow, stops as soon as the mouse leaves.
 
-- Hover only works with a mouse or trackpad: on a touch screen these triggers never fire.
+- Hover only works with a mouse, trackpad or pen: on a touch screen these triggers never fire. For touch, use [`on_press`](#press-and-release).
 - Leaving the card first stops the `on_hover` animations, then plays the `on_leave` ones.
 
 ```yaml live
@@ -114,6 +117,69 @@ animations:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `trigger` | string | `on_load` | `on_hover` or `on_leave` |
+
+## Press and release
+
+**`on_press` plays the moment a finger or the mouse button goes down on the card, before anyone knows whether it is a tap or a hold; `on_release` plays when the press ends.** They are the touch counterpart of `on_hover` and `on_leave`: the panel answers when it is touched, not when the finger lifts.
+
+- A press ends when the finger lifts, and also when it is cancelled: the page scrolled, the system took the touch, or the pointer left the card. So an `on_press` animation always has its `on_release`.
+- A looping `on_press` animation, such as a glow, stops on release, as a hover loop stops on leave.
+- They play alongside the tap and hold triggers: a tap plays `on_press`, then `on_release` and `on_tap`.
+
+```yaml live
+type: custom:lcards-button
+entity: light.workbench
+preset: lozenge
+text:
+  name:
+    show: true
+tap_action:
+  action: toggle
+animations:
+  # brightens while the finger is down
+  - trigger: on_press
+    preset: glow
+    loop: true
+    params:
+      color: var(--lcars-orange)
+      blur_max: 12
+  # a short pulse as it lets go
+  - trigger: on_release
+    preset: pulse
+    loop: 1
+    duration: 200
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `trigger` | string | `on_load` | `on_press` or `on_release` |
+
+## Denied actions
+
+**`on_denied` plays when a tap or hold could not do what it was set to do.** Use it for a short "no" flash, such as `shake`.
+
+- A `toggle` on an entity that is `unavailable` sends nothing to Home Assistant and plays `on_denied` straight away, with the [Card Action Denied](/core/sounds) sound instead of the tap sound.
+- An action Home Assistant refuses (not allowed, wrong data) plays `on_denied` once Home Assistant answers; Home Assistant shows its own message.
+- A `perform-action` is always sent, even when its entity is unavailable: a script may be meant to wake the device.
+
+```yaml live
+type: custom:lcards-button
+entity: light.workbench
+preset: lozenge
+text:
+  name:
+    show: true
+tap_action:
+  action: toggle
+animations:
+  # shakes when the light is unavailable
+  - trigger: on_denied
+    preset: shake
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `trigger` | string | `on_load` | `on_denied` |
 
 ## Entrance animations with `on_show`
 

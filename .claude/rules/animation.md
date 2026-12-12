@@ -72,7 +72,7 @@ animations:
 |---------|---------|
 | `on_load` | `AnimationManager`: fires once when the overlay first registers |
 | `on_show` | `AnimationManager`: each time the card is attached |
-| `on_tap` / `on_hold` / `on_hover` / `on_leave` / `on_double_tap` | The card's action handler (`LCARdSActionHandler`) calls `AnimationManager.triggerAnimations()` |
+| `on_tap` / `on_hold` / `on_hover` / `on_leave` / `on_double_tap` / `on_press` / `on_release` / `on_denied` | The card's action handler (`LCARdSActionHandler`, on the gesture module `src/base/gestures.js`) or the button's segments call `AnimationManager.triggerAnimations()`; the list is `POINTER_TRIGGERS` in `TriggerManager.js` |
 | `on_entity_change` | `TriggerManager` — HA entity state subscription |
 | `on_datasource_change` | `AnimationManager` — DataSource subscription |
 

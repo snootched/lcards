@@ -1,0 +1,10 @@
+# A toggle on an unavailable entity is denied (touch plan phase 2): nothing is sent,
+# card_denied plays and on_denied fires (tests/browser/button-gestures.spec.js)
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+tap_action:
+  action: toggle
+animations:
+  - trigger: on_denied
+    preset: shake

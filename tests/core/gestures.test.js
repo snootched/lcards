@@ -218,3 +218,60 @@ test('cleanup removes every listener and clears the timers', () => {
     el.dispatchEvent(click());
     assert.deepEqual(calls, ['press']);
 });
+
+test('hold to repeat: again every repeatMs while held, stopped by the release', () => {
+    const { el } = fakeElement();
+    /** @type {string[]} */
+    const calls = [];
+    attachGestures(el, {
+        onHold: () => calls.push('hold'),
+        onHoldRepeat: ({ count }) => calls.push(`repeat ${count}`)
+    }, { holdMs: 500, repeatMs: 200 });
+    el.dispatchEvent(pointer('pointerdown'));
+    mock.timers.tick(500);
+    mock.timers.tick(200);
+    mock.timers.tick(200);
+    assert.deepEqual(calls, ['hold', 'repeat 1', 'repeat 2']);
+    el.dispatchEvent(pointer('pointerup'));
+    mock.timers.tick(2000);
+    assert.deepEqual(calls, ['hold', 'repeat 1', 'repeat 2']);
+});
+
+test('hold to repeat: repeatLimit caps the repeats of one press', () => {
+    const { el } = fakeElement();
+    /** @type {string[]} */
+    const calls = [];
+    attachGestures(el, {
+        onHold: () => calls.push('hold'),
+        onHoldRepeat: ({ count }) => calls.push(`repeat ${count}`)
+    }, { holdMs: 500, repeatMs: 100, repeatLimit: 2 });
+    el.dispatchEvent(pointer('pointerdown'));
+    for (let i = 0; i < 20; i++) mock.timers.tick(100);
+    assert.deepEqual(calls, ['hold', 'repeat 1', 'repeat 2']);
+});
+
+test('hold to repeat: leaving the element stops it; moving within does not', () => {
+    const { el } = fakeElement();
+    /** @type {string[]} */
+    const calls = [];
+    attachGestures(el, {
+        onHold: () => calls.push('hold'),
+        onHoldRepeat: ({ count }) => calls.push(`repeat ${count}`)
+    }, { holdMs: 500, repeatMs: 100 });
+    el.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    mock.timers.tick(500);
+    el.dispatchEvent(pointer('pointermove', { x: 40, y: 0 }));
+    mock.timers.tick(100);
+    el.dispatchEvent(pointer('pointerleave'));
+    mock.timers.tick(1000);
+    assert.deepEqual(calls, ['hold', 'repeat 1']);
+});
+
+test('gestureTiming: the action keys, clamped, with the defaults when left out', async () => {
+    const { gestureTiming } = await import('../../src/base/gestures.js');
+    assert.deepEqual(gestureTiming({}), { holdMs: 500, doubleTapMs: 300, repeatMs: 0, repeatLimit: 0 });
+    assert.deepEqual(gestureTiming({ hold_action: { action: 'none', hold_time: 800, repeat: 250, repeat_limit: 10 }, double_tap_action: { action: 'none', window: 450 } }),
+        { holdMs: 800, doubleTapMs: 450, repeatMs: 250, repeatLimit: 10 });
+    assert.deepEqual(gestureTiming({ hold_action: { hold_time: 10, repeat: 5, repeat_limit: 0 }, double_tap_action: { window: 99999 } }),
+        { holdMs: 100, doubleTapMs: 1000, repeatMs: 100, repeatLimit: 0 });
+});

@@ -17,7 +17,7 @@
 import { lcardsLog, lcardsGetGlobalLogLevel } from '../utils/lcards-logging.js';
 import { TriggerManager } from '../core/animation/TriggerManager.js';
 import { showConfirmDialog } from '../utils/lcards-confirm-dialog.js';
-import { attachGestures } from './gestures.js';
+import { attachGestures, gestureTiming } from './gestures.js';
 
 /**
  * States a toggle turns on from (Home Assistant's STATES_OFF, src/common/const.ts
@@ -161,6 +161,22 @@ export async function callServiceForGesture(hass, domain, service, data, target)
         lcardsLog.warn(`[LCARdSActionHandler] ${domain}.${service} failed`, err);
         return false;
     }
+}
+
+/**
+ * Whether an action is denied before anything is sent: a toggle whose entity is
+ * `unavailable` (Home Assistant cannot switch it). A perform-action always runs, as
+ * it may be meant to wake the device. The tap sound is skipped for it; the caller
+ * plays `card_denied` and fires `on_denied` once the action resolves `false`.
+ * @param {any} actionConfig
+ * @param {any} hass
+ * @param {string|null} [defaultEntity]
+ * @returns {boolean}
+ */
+export function deniedBeforeRunning(actionConfig, hass, defaultEntity = null) {
+    if (actionConfig?.action !== 'toggle') return false;
+    const entityId = actionConfig.entity || defaultEntity;
+    return !!entityId && hass?.states?.[entityId]?.state === 'unavailable';
 }
 
 /**
@@ -405,6 +421,29 @@ export class LCARdSActionHandler {
             return false;
         };
 
+        /**
+         * Run an action with its sound (skipped when the action is denied before it is
+         * sent: a toggle on an unavailable entity), then, when it was denied, play
+         * card_denied and fire on_denied.
+         * @param {any} actionConfig
+         * @param {string} soundEvent
+         * @param {boolean} [withSound=true]
+         */
+        const act = async (actionConfig, soundEvent, withSound = true) => {
+            const hassNow = liveHass();
+            if (withSound && !deniedBeforeRunning(actionConfig, hassNow, defaultEntity)) {
+                playActionSound(actionConfig, defaultEntity, soundEvent);
+            }
+            const result = await this._executeAction(actionConfig, hassNow, element, defaultEntity);
+            if (result !== false) return;
+            playSound('card_denied');
+            await ensureAnimationsRegistered();
+            const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+            if (currentAnimationManager && elementId) {
+                currentAnimationManager.triggerAnimations(elementId, 'on_denied');
+            }
+        };
+
         /** Run the tap (or double tap) action with its animation and sound. */
         const runTap = async (event, actionConfig, trigger, soundEvent) => {
             // The tap point, for stagger `from: 'pointer'` (tap-ripple)
@@ -415,8 +454,7 @@ export class LCARdSActionHandler {
             if (currentAnimationManager && elementId) {
                 currentAnimationManager.triggerAnimations(elementId, trigger, tapContext);
             }
-            playActionSound(actionConfig, defaultEntity, soundEvent);
-            this._executeAction(actionConfig, liveHass(), element, defaultEntity);
+            act(actionConfig, soundEvent);
         };
 
         /** @type {import('./gestures.js').GestureHandlers} */
@@ -445,8 +483,37 @@ export class LCARdSActionHandler {
                 if (currentAnimationManager && elementId) {
                     currentAnimationManager.triggerAnimations(elementId, 'on_hold', holdContext);
                 }
-                playActionSound(actions.hold_action, defaultEntity, 'card_hold');
-                this._executeAction(actions.hold_action, liveHass(), element, defaultEntity);
+                act(actions.hold_action, 'card_hold');
+            };
+            // hold_action.repeat: the action again while the press lasts; its sound at
+            // most once per 150 ms, so a fast repeat does not stack beeps. Not with a
+            // confirmation: every repeat would ask again.
+            let lastRepeatSound = 0;
+            if (!actions.hold_action.confirmation) gestureHandlers.onHoldRepeat = () => {
+                const now = Date.now();
+                const withSound = now - lastRepeatSound >= 150;
+                if (withSound) lastRepeatSound = now;
+                act(actions.hold_action, 'card_hold', withSound);
+            };
+        }
+
+        // on_press / on_release animations: the finger lands, and lifts (or the press is
+        // cancelled: a scroll took it, or the pointer left), so a press animation always
+        // has its counterpart. A looping on_press animation stops on release, as on_hover
+        // stops on leave. Listened for only when the card has one.
+        const pressTriggers = (options.animations || []).some(a => a?.trigger === 'on_press' || a?.trigger === 'on_release');
+        if (elementId && pressTriggers) {
+            gestureHandlers.onPress = async ({ event }) => {
+                await ensureAnimationsRegistered();
+                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+                currentAnimationManager?.triggerAnimations(elementId, 'on_press', { pointer: pointerOf(event) });
+            };
+            gestureHandlers.onRelease = async () => {
+                await ensureAnimationsRegistered();
+                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+                if (!currentAnimationManager) return;
+                currentAnimationManager.stopAnimations?.(elementId, 'on_press');
+                currentAnimationManager.triggerAnimations(elementId, 'on_release');
             };
         }
 
@@ -475,6 +542,8 @@ export class LCARdSActionHandler {
 
         if (Object.keys(gestureHandlers).length) {
             cleanupFunctions.push(attachGestures(element, gestureHandlers, {
+                // hold_action.hold_time / repeat / repeat_limit, double_tap_action.window
+                ...gestureTiming(actions),
                 capture: true,
                 // Taps inside a segment are always the segment's; holds only when the
                 // card says its segments own them (an elbow segment with its own input)
@@ -514,26 +583,29 @@ export class LCARdSActionHandler {
      * @param {Object} hass
      * @param {HTMLElement} element - dispatches more-info and assist events
      * @param {string|null} [defaultEntity] - when the action names none
+     * @returns {Promise<boolean|undefined>|undefined} as _executeAction(): `false` when denied
      */
     runAction(actionConfig, hass, element, defaultEntity = null) {
-        if (!this._validateActionConfig(actionConfig)) return;
-        this._executeAction(actionConfig, hass, element, defaultEntity);
+        if (!this._validateActionConfig(actionConfig)) return undefined;
+        return this._executeAction(actionConfig, hass, element, defaultEntity);
     }
 
     /**
      * Execute action configuration
      * @private
      * @param {*} [defaultEntity]
+     * @returns {Promise<boolean|undefined>|undefined} resolves `false` when the action
+     *   was denied (a toggle on an unavailable entity, or Home Assistant refused the
+     *   call): the caller plays `card_denied` and fires `on_denied`
      */
     _executeAction(actionConfig, hass, element, defaultEntity = null) {
         if (!actionConfig || !hass) {
-            return;
+            return undefined;
         }
         if (confirmationApplies(actionConfig, hass)) {
-            this._confirmThenRun(actionConfig, hass, element, defaultEntity);
-            return;
+            return this._confirmThenRun(actionConfig, hass, element, defaultEntity);
         }
-        this._runAction(actionConfig, hass, element, defaultEntity);
+        return this._runAction(actionConfig, hass, element, defaultEntity);
     }
 
     /**
@@ -544,7 +616,7 @@ export class LCARdSActionHandler {
      * @param {any} hass
      * @param {any} element
      * @param {*} [defaultEntity]
-     * @returns {Promise<boolean>} whether it ran
+     * @returns {Promise<boolean|undefined>} as _runAction() once confirmed; undefined when cancelled
      */
     async _confirmThenRun(actionConfig, hass, element, defaultEntity = null) {
         const confirmation = typeof actionConfig.confirmation === 'object' ? actionConfig.confirmation : {};
@@ -556,9 +628,8 @@ export class LCARdSActionHandler {
             dismissText: confirmation.dismiss_text || hass.localize?.('ui.common.cancel') || 'Cancel',
             startEl: element
         });
-        if (!confirmed) return false;
-        this._runAction(actionConfig, hass, element, defaultEntity);
-        return true;
+        if (!confirmed) return undefined;
+        return this._runAction(actionConfig, hass, element, defaultEntity);
     }
 
     /**
@@ -568,6 +639,8 @@ export class LCARdSActionHandler {
      * @param {any} hass
      * @param {any} element
      * @param {*} [defaultEntity]
+     * @returns {Promise<boolean>|undefined} toggle and perform-action: whether Home
+     *   Assistant was asked and accepted (false: denied); other actions: undefined
      */
     _runAction(actionConfig, hass, element, defaultEntity = null) {
         const action = actionConfig.action;
@@ -576,15 +649,13 @@ export class LCARdSActionHandler {
 
         switch (action) {
             case 'toggle':
-                this._handleToggle(hass, entityId);
-                break;
+                return this._handleToggle(hass, entityId);
             case 'more-info':
                 this._handleMoreInfo(hass, entityId, element);
                 break;
             case 'call-service':
             case 'perform-action':  // New HA alias for call-service
-                this._handleCallService(hass, actionConfig);
-                break;
+                return this._handleCallService(hass, actionConfig);
             case 'navigate':
                 this._handleNavigate(actionConfig);
                 break;
@@ -620,6 +691,7 @@ export class LCARdSActionHandler {
             default:
                 lcardsLog.warn(`[LCARdSActionHandler] Unknown action: ${action}`);
         }
+        return undefined;
     }
 
     // ============================================================================
@@ -719,12 +791,18 @@ export class LCARdSActionHandler {
         if (!entityId) {
             lcardsLog.warn(`[LCARdSActionHandler] Toggle action requires entity`);
             forwardHaptic('failure');
-            return;
+            return Promise.resolve(false);
+        }
+        // An unavailable entity cannot be switched: nothing is sent (the caller plays
+        // card_denied and fires on_denied), and no haptic, as nothing was refused
+        if (deniedBeforeRunning({ action: 'toggle', entity: entityId }, hass)) {
+            lcardsLog.debug(`[LCARdSActionHandler] ${entityId} is unavailable: toggle not sent`);
+            return Promise.resolve(false);
         }
 
         const { domain, service } = toggleService(entityId, hass.states?.[entityId]?.state);
         lcardsLog.debug(`[LCARdSActionHandler] Toggling ${entityId}: ${domain}.${service}`);
-        callServiceForGesture(hass, domain, service, { entity_id: entityId });
+        return callServiceForGesture(hass, domain, service, { entity_id: entityId });
     }
 
     /**
@@ -765,7 +843,7 @@ export class LCARdSActionHandler {
         if (!service) {
             lcardsLog.warn(`[LCARdSActionHandler] Call service action requires service or perform_action`);
             forwardHaptic('failure');
-            return;
+            return Promise.resolve(false);
         }
         if (actionConfig.action === 'call-service' || actionConfig.service !== undefined || actionConfig.service_data !== undefined) {
             lcardsLog.debug('[LCARdSActionHandler] Older Home Assistant action names (call-service, service, service_data); the current ones are perform-action, perform_action and data', actionConfig);
@@ -778,7 +856,7 @@ export class LCARdSActionHandler {
         const target = actionConfig.target;
 
         lcardsLog.debug(`[LCARdSActionHandler] Calling service ${service}`, { data: serviceData, target });
-        callServiceForGesture(hass, domain, serviceAction, serviceData, target);
+        return callServiceForGesture(hass, domain, serviceAction, serviceData, target);
     }
 
     /**

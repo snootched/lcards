@@ -38,6 +38,8 @@ const HOLD_CLICK_WINDOW_MS = 400;
  * @property {(info: { event: MouseEvent }) => void} [onTap]
  * @property {(info: { event: MouseEvent }) => void} [onDoubleTap]
  * @property {(info: { event: PointerEvent }) => void} [onHold] - once per press, after holdMs (the event is the press's pointerdown)
+ * @property {(info: { event: PointerEvent, count: number }) => void} [onHoldRepeat] - with `repeatMs`: again every
+ *   repeatMs while the press lasts after the hold (count 1, 2, ...), at most `repeatLimit` times
  * @property {(info: { event: PointerEvent }) => void} [onHoverStart]
  * @property {(info: { event: PointerEvent }) => void} [onHoverEnd]
  */
@@ -52,6 +54,8 @@ const HOLD_CLICK_WINDOW_MS = 400;
  *   inside a button with its own handlers): no handler runs and the event goes on
  *   untouched. `kind` lets a caller leave only taps, or only holds, to the target
  * @property {boolean} [capture=false] - listen in the capture phase
+ * @property {number} [repeatMs=0] - with onHoldRepeat: the interval of the repeats after a hold (0: none)
+ * @property {number} [repeatLimit=0] - the most repeats per press (0: no limit)
  */
 
 /**
@@ -71,9 +75,11 @@ export function attachGestures(element, handlers, options = {}) {
         doubleTapMs = DOUBLE_TAP_MS,
         moveTolerance = MOVE_TOLERANCE,
         ignore = null,
-        capture = false
+        capture = false,
+        repeatMs = 0,
+        repeatLimit = 0
     } = options;
-    const { onPress, onRelease, onTap, onDoubleTap, onHold, onHoverStart, onHoverEnd } = handlers;
+    const { onPress, onRelease, onTap, onDoubleTap, onHold, onHoldRepeat, onHoverStart, onHoverEnd } = handlers;
     const opts = { capture };
     /** @type {Array<[string, EventListener]>} */
     const listeners = [];
@@ -93,11 +99,29 @@ export function attachGestures(element, handlers, options = {}) {
     let releasedAt = 0;
     let tapTimer = /** @type {ReturnType<typeof setTimeout>|null} */ (null);
 
+    /** The repeats after a hold: one timer at a time, stopped with the press */
+    let repeatTimer = /** @type {ReturnType<typeof setTimeout>|null} */ (null);
+
     const clearHold = () => {
         if (holdTimer) {
             clearTimeout(holdTimer);
             holdTimer = null;
         }
+        if (repeatTimer) {
+            clearTimeout(repeatTimer);
+            repeatTimer = null;
+        }
+    };
+
+    /** Run the next repeat after repeatMs, until the press ends or the limit is reached. */
+    const scheduleRepeat = (/** @type {PointerEvent} */ event, /** @type {number} */ count) => {
+        if (!onHoldRepeat || !(repeatMs > 0)) return;
+        if (repeatLimit > 0 && count > repeatLimit) return;
+        repeatTimer = setTimeout(() => {
+            repeatTimer = null;
+            onHoldRepeat({ event, count });
+            scheduleRepeat(event, count + 1);
+        }, repeatMs);
     };
 
     const endPress = (/** @type {Event} */ event, /** @type {boolean} */ cancelled) => {
@@ -125,10 +149,13 @@ export function attachGestures(element, handlers, options = {}) {
                     holdTimer = null;
                     holdFired = true;
                     onHold({ event });
+                    scheduleRepeat(event, 1);
                 }, holdMs);
             }
         });
         listen('pointermove', (/** @type {PointerEvent} */ event) => {
+            // Moving drops a hold that has not fired; once it fired (and repeats), only
+            // leaving the element or letting go ends it
             if (event.pointerId !== pressId || !holdTimer) return;
             if (Math.hypot(event.clientX - startX, event.clientY - startY) > moveTolerance) clearHold();
         });
@@ -197,5 +224,26 @@ export function attachGestures(element, handlers, options = {}) {
         if (tapTimer) clearTimeout(tapTimer);
         tapTimer = null;
         pressId = null;
+    };
+}
+
+/**
+ * The gesture timing an element's actions ask for, clamped to what the schema allows:
+ * `hold_action.hold_time`, `hold_action.repeat` / `repeat_limit` and
+ * `double_tap_action.window` (2026-12-11 touch plan, phase 2).
+ * @param {{ hold_action?: any, double_tap_action?: any }} actions
+ * @returns {{ holdMs: number, doubleTapMs: number, repeatMs: number, repeatLimit: number }}
+ */
+export function gestureTiming({ hold_action, double_tap_action } = {}) {
+    const num = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+    const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi, /** @type {number} */ fallback) =>
+        (Number.isNaN(v) ? fallback : Math.min(hi, Math.max(lo, v)));
+    const repeat = num(hold_action?.repeat);
+    const limit = num(hold_action?.repeat_limit);
+    return {
+        holdMs: clamp(num(hold_action?.hold_time), 100, 5000, HOLD_MS),
+        doubleTapMs: clamp(num(double_tap_action?.window), 100, 1000, DOUBLE_TAP_MS),
+        repeatMs: Number.isNaN(repeat) || repeat <= 0 ? 0 : Math.max(100, repeat),
+        repeatLimit: Number.isNaN(limit) || limit < 1 ? 0 : Math.floor(limit)
     };
 }

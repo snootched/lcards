@@ -104,13 +104,15 @@ import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlVa
 import { createLiveSender } from './slider-live-update.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { attachGestures } from '../base/gestures.js';
+import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
 import {
     arcPath, fractionToAngle, pointToFraction, hitsRing, fractionToValue, snapValue, scaleValues, fitTickIntervals,
     estimateTextWidth, labelCentre, markerRadialSpan, ringMarkerSize, ringLayout, RING_MARKER_ALIGN, TICK_GAP
 } from './slider-ring-geometry.js';
 
 /** Animation triggers the border action handlers fire; every other trigger runs on the card scope. */
-const INTERACTIVE_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave']);
+// The triggers the border's gesture handling fires (TriggerManager's list)
+const INTERACTIVE_TRIGGERS = POINTER_TRIGGERS;
 
 
 /**

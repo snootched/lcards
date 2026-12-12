@@ -1,4 +1,5 @@
 import { SPECIAL_TOGGLE_ACTIONS } from '../base/LCARdSActionHandler.js';
+import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
 
 /**
  * Domains the default tap (toggle) acts on: Home Assistant's DOMAINS_TOGGLE
@@ -11,7 +12,7 @@ export const TOGGLE_DOMAINS = new Set([
 ]);
 
 /** Animation triggers a pointer starts: a button with one of these is meant to be touched. */
-export const POINTER_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave']);
+export { POINTER_TRIGGERS };
 
 /**
  * Whether a button (or elbow) is interactive: hover and pressed colours, the hand

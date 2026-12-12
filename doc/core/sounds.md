@@ -84,6 +84,7 @@ sounds:
 | `sounds.card_hold` | string / `null` | the scheme's | A hold (a press of half a second) |
 | `sounds.card_double_tap` | string / `null` | the scheme's | A double tap |
 | `sounds.card_hover` | string / `null` | the scheme's | The mouse pointer moving onto the card. Not on touch screens |
+| `sounds.card_denied` | string / `null` | the scheme's | An action that could not run: a `toggle` on an unavailable entity (played instead of the tap sound), or one Home Assistant refused |
 | `sounds.toggle_on` | string / `null` | the scheme's | A `toggle` action turning the entity on |
 | `sounds.toggle_off` | string / `null` | the scheme's | A `toggle` action turning the entity off |
 | [Slider events](#slider-events) | | | `slider_drag_start`, `slider_change` and `slider_drag_end` |
@@ -120,6 +121,7 @@ sounds:
 | `card_hold` | Button, elbow, select menu options, data grid cells with actions, a slider with a `hold_action`, astrometrics points |
 | `card_double_tap` | Button, elbow, select menu options, data grid cells with actions, a slider with a `double_tap_action` |
 | `card_hover` | Button, elbow and select menu options (not with `interactive: false`), a slider with actions |
+| `card_denied` | Button, elbow, select menu options, data grid cells with actions, a slider with actions |
 | `toggle_on`, `toggle_off` | Any of these whose action is a `toggle` |
 | `slider_drag_start`, `slider_change`, `slider_drag_end` | Slider |
 

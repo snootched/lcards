@@ -167,6 +167,7 @@ tap_action:
 - A hold runs `hold_action` after 500 ms, and the tap that would follow when you let go is skipped. The segments of a d-pad button work the same way.
 - When a card has a `double_tap_action`, a single tap waits 300 ms for a second tap before it runs `tap_action`. A card without one runs its tap at once.
 - Each action can name its own `entity`, so one card can control several things.
+- A `toggle` on an entity that is `unavailable` is not sent: the card plays the Card Action Denied sound and its [`on_denied`](animations/triggers.md#denied-actions) animations instead. A `perform-action` is always sent.
 - In the Home Assistant Companion apps, with vibration on, the phone vibrates lightly when a `toggle` or `perform-action` runs, as with Home Assistant's own cards. An action that cannot run (a `toggle` with no entity) vibrates with the failure pattern; when Home Assistant refuses an action, it shows its own message and vibrates.
 
 ```yaml live
@@ -190,6 +191,50 @@ double_tap_action:
 | `tap_action` | object | `toggle` on a button, none on an elbow or slider | What a tap does. The select menu, data grid and astrometrics pages give their own defaults |
 | `hold_action` | object | - | What a press held for 500 ms does |
 | `double_tap_action` | object | - | What two taps within 300 ms do |
+
+## Hold time, repeat and the double-tap window
+
+**A hold action can take its own hold time and repeat while the press lasts; a double-tap action its own window.** Hold to repeat steps a volume, a temperature or a d-pad without tapping again and again.
+
+- `repeat` runs the hold action again every so many milliseconds after the first hold, until the finger lifts or leaves the card. `repeat_limit` stops it after that many repeats.
+- A hold action with a `confirmation` never repeats: each repeat would ask again.
+- The repeat's sound plays at most every 150 ms, so a fast repeat does not stack beeps.
+- `window` is how long a single tap waits for a second one: a longer window makes double taps easier and single taps slower.
+- These keys work on the button (and its segments), elbow, slider, select menu and data grid; astrometrics keeps its own timing.
+
+```yaml live
+type: custom:lcards-button
+entity: input_number.lcards_test_value
+preset: lozenge
+text:
+  name:
+    content: VALUE +
+    show: true
+  state:
+    show: true
+# tap: one step
+tap_action:
+  action: perform-action
+  perform_action: input_number.increment
+  target:
+    entity_id: input_number.lcards_test_value
+# hold: one step after 400 ms, then four a second, at most 20
+hold_action:
+  action: perform-action
+  perform_action: input_number.increment
+  target:
+    entity_id: input_number.lcards_test_value
+  hold_time: 400
+  repeat: 250
+  repeat_limit: 20
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `hold_action.hold_time` | number | `500` | How long a press is held before the hold action runs, in ms (100 to 5000) |
+| `hold_action.repeat` | number | - | Run the hold action again every this many ms while the press lasts (at least 100); no repeat when left out |
+| `hold_action.repeat_limit` | integer | - | The most repeats of one press; no limit when left out |
+| `double_tap_action.window` | number | `300` | How long after a tap a second tap counts as a double tap, in ms (100 to 1000) |
 
 ## Hover and cursor
 
