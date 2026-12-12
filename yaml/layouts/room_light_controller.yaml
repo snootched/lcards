@@ -1,0 +1,108 @@
+type: custom:lcards-elbow
+elbow:
+  type: frame
+  frame:
+    bar_width: 40
+    bar_height: 20
+    top:
+      enabled: true
+      bar_height: 40
+    bottom:
+      enabled: true
+      bar_height: 40
+    right:
+      enabled: false
+    left:
+      enabled: false
+symbiont:
+  enabled: true
+  overflow_y: auto
+  overflow_x: hidden
+  position:
+    top: 10
+    right: 10
+    bottom: 10
+    left: 10
+  size:
+    width: 95%
+    height: 95%
+  anchor: center
+  card:
+    type: custom:layout-card
+    layout_type: custom:grid-layout
+    layout:
+      grid-template-columns: minmax(60px, 200px) 20px 1fr
+      grid-template-rows: auto 1fr auto
+      grid-template-areas: '"header header header" "selector . list" "footer footer footer"'
+      grid-gap: 5px
+      padding: 0
+      card_margin: 0
+      margin: 0
+      height: 100%
+    card_mod:
+      style: |
+        :host {
+          height: 100%;
+          min-height: 0;
+        }
+        grid-layout {
+          --layout-height: 100% !important;
+          overflow: hidden !important;
+        }
+    cards:
+      - type: custom:lcards-elbow
+        min_height: 60px
+        view_layout:
+          grid-area: header
+
+      - type: custom:lcards-select-menu
+        entity: input_select.lcars_ui_room_selector
+        preset: lozenge
+        grid:
+          columns: 1
+          gap: 5px
+        view_layout:
+          grid-area: selector
+
+      - type: custom:auto-entities
+        filter:
+          template: >
+            [{% for e in
+            area_entities(states('input_select.lcars_ui_room_selector')) %}
+              {% if e.startswith('light.') %}
+                {
+                  'entity': '{{ e }}',
+                  'type': 'custom:lcards-slider',
+                  'preset': 'pills-left-border',
+                  'view_layout': {'grid-column': '1'},
+                  'text': {'name': {'show': 'true'}}
+                },
+              {% endif %}
+            {% endfor %}]
+        card_param: cards
+        card:
+          type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: 1fr
+            grid-template-rows: minmax(45px, 56px)
+            grid-auto-rows: minmax(45px, 56px)
+            grid-gap: 5px
+            padding: 0
+            card_margin: 0
+            margin: 0
+        view_layout:
+          grid-area: list
+
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+          segment:
+            bar_width: 90
+            bar_height: 20
+            outer_curve: auto
+        height: 60px
+        view_layout:
+          grid-area: footer
+view_layout:
+  grid-area: content-panel

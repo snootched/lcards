@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const [view, wait = '6000', out = view] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=vulkan','--enable-features=Vulkan','--ignore-gpu-blocklist','--enable-gpu-rasterization'] });
+const page = await b.newPage({ viewport: { width: 1500, height: 1000 } });
+const logs=[]; page.on('console', m => { if (/error|warn/.test(m.type())) logs.push(m.text().slice(0,200)); });
+await page.goto(process.env.URL || 'http://127.0.0.1:5173/getting-started/live-demo', { waitUntil: 'networkidle' });
+await page.evaluate(() => { for (const t of document.querySelectorAll('button[data-topic]')) if (t.getAttribute('aria-expanded') !== 'true') t.click(); });
+await page.locator('button[data-view="'+view+'"]').click();
+if (await page.locator('.demo-board-load').count()) await page.locator('.demo-board-load').click();
+await page.waitForTimeout(Number(wait));
+await page.evaluate(() => document.querySelector('.demo-board-heading').scrollIntoView());
+await page.evaluate(() => window.scrollBy(0, -70));
+await page.waitForTimeout(500);
+await page.screenshot({ path: '/tmp/claude-1000/-home-jweyermars-code-lcards/5ee16160-0f43-4759-a4e5-8a9078c1f318/scratchpad/' + out + '.png' });
+if (process.env.FULL) await page.locator('.demo-board-stage').screenshot({ path: '/tmp/claude-1000/-home-jweyermars-code-lcards/5ee16160-0f43-4759-a4e5-8a9078c1f318/scratchpad/' + out + '-stage.png' });
+console.log(logs.filter(l=>!/Ignoring Event/.test(l)).join('\n'));
+await b.close();

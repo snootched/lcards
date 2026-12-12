@@ -38,7 +38,7 @@ views:
       - type: custom:lcards-elbow
         elbow: { type: header-left }
         text:
-          label: { content: ENTRANCE LAB, show: true, position: center-right }
+          title: { content: ENTRANCE LAB, zone: horizontal_bar, position: right, font_size: 34, color: "var(--lcars-black)" }
         view_layout: { grid-area: head }
       - type: custom:lcards-layout-card
         view_layout: { grid-area: arm }

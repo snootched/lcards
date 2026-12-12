@@ -1,0 +1,11 @@
+import { spawn } from 'node:child_process';
+import { chromium } from '@playwright/test';
+const repo = process.argv[3] === 'before' ? '/tmp/claude-1000/s/800300229607/scratchpad/pre-open' : '.';
+const server = spawn('node', [`${repo}/tests/browser/serve.mjs`, '4884'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800));
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+const page = await browser.newPage(); const t0 = Date.now();
+page.on('console', (m) => { const t = m.text(); if (/parked|Rule animation|Cannot play|Executing \d|Triggering animation|No overlays found|Overlay rendered|unmatched|stopAnimations called|Torn down|playAnimation|Playing/i.test(t)) console.log(String(Date.now() - t0).padStart(5), t.replace(/%c/g, '').slice(0, 170)); });
+await page.goto(`http://127.0.0.1:4884/harness.html?case=${process.argv[2]}&seed=7&width=420&height=260&log=debug`);
+await page.waitForFunction(() => window.__ready !== false, null, { timeout: 30000 });
+await page.waitForTimeout(2500);
+await browser.close(); server.kill();

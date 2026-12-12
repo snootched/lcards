@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>ship</title>
+<style>body{margin:0;background:#000;display:grid;grid-template-columns:1fr 1fr;gap:2px}canvas{width:640px;height:420px}</style>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const src = q.get('src') ?? '/models/constitution.glb';
+const gltf = await new GLTFLoader().loadAsync(src + '?' + Date.now());
+const views = [
+  ['three-quarter', [180, 110, 260]], ['side (port)', [-380, 10, 0]], ['top', [0, 420, 0.01]], ['front', [0, 20, 400]],
+  ['rear three-quarter', [-220, 90, -260]], ['below', [150, -260, 120]]
+];
+for (const [name, eye] of views) {
+  const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(640, 420); document.body.append(r.domElement);
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x101418);
+  s.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(200, 300, 150); s.add(d);
+  const m = gltf.scene.clone(); s.add(m);
+  if (q.get('edges')) m.traverse((o) => { if (o.isMesh) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), new THREE.LineBasicMaterial({ color: 0x66ccff }))); });
+  const c = new THREE.PerspectiveCamera(30, 640 / 420, 1, 5000); c.position.set(...eye); c.lookAt(0, 0, 0);
+  r.render(s, c);
+}
+window.__results = { nodes: gltf.scene.getObjectByName('constitution').children.map((c) => c.name), anims: gltf.animations.map((a) => a.name) };
+</script>

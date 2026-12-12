@@ -1,0 +1,18 @@
+import { launchChromium } from './lib/ha-browser.mjs';
+const b = await launchChromium();
+const page = await b.newPage();
+page.on('console', m => m.type() === 'error' && console.log('ERR', m.text().slice(0, 150)));
+await page.goto('http://127.0.0.1:4899/harness.html?case=button-light-attributes&width=300&height=60');
+await page.waitForFunction(() => window.__ready === true);
+await page.evaluate(() => { const c = window.__card; c.__resolves = 0; const o = c._resolveButtonStyleSync.bind(c); c._resolveButtonStyleSync = (...a) => { c.__resolves++; return o(...a); }; });
+const snap = async (label) => { await page.waitForTimeout(150); console.log(label.padEnd(26), JSON.stringify(await page.evaluate(() => { const c = window.__card; const root = c.shadowRoot; const g = root.querySelector('.button-group'); const bg = g?.querySelector('path, rect'); const t = root.querySelector('text[data-field-id="name"]'); const cs = (e, p) => e ? (e.getAttribute(p) || getComputedStyle(e)[p]) : null; return { bg: cs(bg, 'fill'), level: (() => { const l = root.querySelector('text[data-field-id="label"]'); return l ? (l.getAttribute('fill') || getComputedStyle(l).fill) : null; })(), name: t ? (t.getAttribute('fill') || getComputedStyle(t).fill) : null, var: getComputedStyle(document.documentElement).getPropertyValue(`--lcards-light-color-${c._cardGuid}`), resolves: c.__resolves }; }))); };
+const set = (v, e = 'light.demo') => page.evaluate(([e, v]) => window.__setState(e, v), [e, v]);
+await set({ state: 'on', attributes: { rgb_color: [255, 0, 0], brightness: 255, effect: 'none' } }); await snap('on red');
+await set({ attributes: { rgb_color: [0, 0, 255] } }); await snap('blue (attr only)');
+await set({ attributes: { brightness: 64 } }); await snap('brightness 64');
+await set({ attributes: { effect: 'rainbow' } }); await snap('effect rainbow');
+for (let i = 0; i < 10; i++) await set(String(i), 'sensor.demo_temperature'); await snap('10 unrelated updates');
+await set('off'); await snap('off');
+await set({ state: 'on', attributes: { rgb_color: [0, 255, 0], effect: 'none' } }); await snap('on green');
+await page.evaluate(() => { const c = window.__card; const p = c.parentElement; c.remove(); p.appendChild(c); }); await snap('after reconnect');
+await b.close();

@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+const [view, name, mode] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+const page = await b.newPage({ viewport: { width: 1500, height: 1000 } });
+const logs = [];
+page.on('console', m => { if (/error|warn/.test(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
+await page.goto(process.env.URL || 'http://127.0.0.1:5173/getting-started/live-demo', { waitUntil: 'networkidle' });
+await page.evaluate(() => { for (const t of document.querySelectorAll('button[data-topic]')) if (t.getAttribute('aria-expanded') !== 'true') t.click(); });
+await page.waitForTimeout(200);
+await page.evaluate((v) => document.querySelector(`button[data-view="${v}"]`).click(), view);
+await page.waitForTimeout(2500);
+const card = await page.evaluateHandle((name) => { let f=null; const w=(r)=>{for(const e of r.querySelectorAll('*')){if(!f&&e.tagName==='LCARDS-BUTTON'&&e.config?.text?.name?.content===name)f=e;if(e.shadowRoot)w(e.shadowRoot);}}; w(document); return f; }, name);
+await card.evaluate(e=>e.scrollIntoView({block:'center'})); await page.waitForTimeout(1500);
+ page.on('console', m => { const t=m.text(); if (/hover|Mouseenter|on_hover|Leave|ActionHandler/i.test(t)) console.log('LOG', t.slice(0,200)); });
+const box = await card.boundingBox();
+const snap = () => card.evaluate((e)=>{ const sc=window.lcards.core.animationManager.scopes.get('button-'+e._cardGuid); return { run: sc?[...sc.runningInstances.entries()].map(([k,v])=>k+':'+v.length).join(','):'noscope', styled: [...e.shadowRoot.querySelectorAll('[style]')].map(x=>x.getAttribute('style')).filter(s=>/opacity|transform|filter|shadow/.test(s)).slice(0,2) }; });
+console.log('mq', await page.evaluate(()=>matchMedia('(hover: hover) and (pointer: fine)').matches)); console.log('before', JSON.stringify(await snap()));
+if (mode === 'click') await page.mouse.click(box.x+box.width/2, box.y+box.height/2);
+else await page.mouse.move(box.x+box.width/2, box.y+box.height/2, { steps: 5 });
+for (let i=0;i<4;i++){ await page.waitForTimeout(200); console.log(JSON.stringify(await snap())); }
+console.log(logs.join('\n'));
+await b.close();

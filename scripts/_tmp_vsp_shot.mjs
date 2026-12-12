@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const [out, setup] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+const p = await b.newPage({ viewport: { width: 1400, height: 1700 } });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+await p.goto('http://127.0.0.1:5173/configuration/kiosk-satellite/voice-skin-preview');
+await p.waitForSelector('.vsp canvas', { timeout: 30000 });
+if (setup) await p.evaluate(setup);
+await p.waitForTimeout(13000);
+await p.locator('.vsp').screenshot({ path: out });
+if (errs.length) console.log('ERR', [...new Set(errs)].join(' | '));
+await b.close();

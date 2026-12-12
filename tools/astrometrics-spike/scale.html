@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>E10: true scale spike</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@100;400;700&display=swap">
+<style>
+html, body { margin: 0; background: #000; color: #ccc; font: 12px monospace; height: 100%; overflow: hidden; }
+#card { position: relative; width: 100vw; height: calc(100vh - 34px); }
+#card canvas { display: block; }
+#bar { height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 8px; font-family: Antonio; }
+#bar button { background: #9c9cff; border: 0; border-radius: 14px; padding: 4px 14px; font: 15px Antonio; cursor: pointer; }
+#bar button.dive { background: #ff9966; }
+#bar a { color: #ff9966; font: 15px Antonio; margin-left: 12px; }
+#bar a.on { color: #ffcc66; text-decoration: none; }
+#hud { position: absolute; right: 8px; top: 8px; background: #000a; padding: 6px 8px; white-space: pre; pointer-events: none; color: #8f8; z-index: 2; }
+.lbl { position: absolute; left: 0; top: 0; font: 14px Antonio; letter-spacing: 1px; color: #ffcc66; white-space: nowrap; pointer-events: none; transform-origin: 0 50%; }
+.lbl::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin: 0 6px 1px -2.5px; }
+.lbl.major { color: #9c9cff; font-size: 16px; }
+</style>
+<div id="card"><div id="hud"></div></div>
+<div id="bar"></div>
+<script type="module" src="./scale.js"></script>

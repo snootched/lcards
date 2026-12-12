@@ -1,0 +1,2114 @@
+# U.S.S. Titan (NCC-80102): a Picard-era LCARS dashboard for the dev HA.
+#
+# Four views share one numbered sidebar: BRIDGE (ship status, alert controls),
+# OPERATIONS (every room as a deck you can light), SCIENCES (room climate and
+# exterior conditions) and TACTICAL (an MSD whose shield arcs are the doors,
+# window and entry motion sensor).
+#
+# Install: Settings > Dashboards > Add dashboard > "New dashboard from scratch",
+# URL "lcars-titan" (the sidebar navigates to /lcars-titan/<view>), then
+# Edit dashboard > Raw configuration editor and paste this file.
+# Best with an HA-LCARS theme; built against the real entities on the dev HA.
+title: U.S.S. Titan
+views:
+  # ================================================================ BRIDGE
+  - title: Bridge
+    path: bridge
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      padding: 12px
+      grid-gap: 6px
+      grid-template-columns: 210px minmax(0, 1.25fr) minmax(0, 1fr) 120px 120px
+      grid-template-rows: 80px 56px 56px 56px 56px 64px minmax(0, 1fr) 80px
+      grid-template-areas: |
+        "header header header  header header"
+        "nav    status cascade light  env"
+        "nav    status cascade light  env"
+        "nav    status cascade light  env"
+        "nav    hull   power   lbl1   lbl2"
+        "nav    alert  alert   alert  alert"
+        "nav    chart  chart   chart  chart"
+        "footer footer footer  footer footer"
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          title:
+            content: U.S.S. TITAN · MAIN BRIDGE
+            position: bottom-right
+            font_size: 28
+            color: var(--lcards-blue-light)
+        animations:
+          - trigger: on_show
+            preset: fade
+            params:
+              from: 0
+              to: 1
+              duration: 500
+        view_layout:
+          grid-area: header
+
+      # Sidebar: the same numbered navigation on every view (current view in orange).
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: repeat(4, 56px) minmax(0, 1fr) 56px
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: BRIDGE
+              state:
+                content: "01"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-orange)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/bridge
+            sounds:
+              card_tap: tng_chirp_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: OPERATIONS
+              state:
+                content: "02"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/operations
+            sounds:
+              card_tap: ops_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 80
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: SCIENCES
+              state:
+                content: "03"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/sciences
+            sounds:
+              card_tap: sensors_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 160
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: TACTICAL
+              state:
+                content: "04"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/tactical
+            sounds:
+              card_tap: tactical_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 240
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: panel-dark
+            background_animation:
+              - preset: starfield
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: "{{ now().strftime('%y%j.%H') }}"
+              state:
+                content: SD
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-blue-medium)
+        view_layout:
+          grid-area: nav
+
+      # Ship status: every row is a real reading from the house.
+      - type: custom:lcards-data-grid
+        data_mode: data
+        rows:
+          - values: [SYSTEM, STATUS, READING]
+            header: true
+          - [LIFE SUPPORT, climate.therm1, "{{ state_attr('climate.therm1', 'temperature') }} °C SET"]
+          - [INTERIOR, "{{ ((states('sensor.office_sensor_temperature') | float(0) + states('sensor.living_room_sensor_temperature') | float(0) + states('sensor.bedroom_sensor_temperature') | float(0) + states('sensor.bathroom_sensor_temperature') | float(0) + states('sensor.studio_sensor_temperature') | float(0)) / 5) | round(1) }} °C", "{{ ((states('sensor.office_sensor_humidity') | float(0) + states('sensor.living_room_sensor_humidity') | float(0) + states('sensor.bedroom_sensor_humidity') | float(0) + states('sensor.bathroom_sensor_humidity') | float(0) + states('sensor.studio_sensor_humidity') | float(0)) / 5) | round(0) | int }} % RH"]
+          - [EXTERIOR, "{{ states('sensor.toronto_weather') | upper }}", "{{ states('sensor.toronto_temperature') | float(0) | round(1) }} °C"]
+          - [DECK LIGHTING, "{{ ['light.living_room', 'light.kitchen', 'light.bedroom', 'light.office', 'light.bathroom', 'light.powder_room', 'light.entryway', 'light.chun_s_studio', 'light.engineering', 'light.closet_2', 'light.fireplace_strip', 'light.media_lights', 'light.patio', 'light.backyard', 'light.garden_lights', 'light.driveway'] | select('is_state', 'on') | list | count }} OF 16", DECKS LIT]
+          - [CONDITION, "{{ states('input_select.lcards_alert_mode') | replace('_', ' ') | upper }}", ""]
+        grid:
+          grid-template-columns: 1.3fr 1.2fr 1fr
+          grid-auto-rows: min-content
+          align-content: start
+          gap: 6px
+        style:
+          font_size: 18px
+          color: var(--lcards-blue-light)
+        columns:
+          - style:
+              align: left
+              color: var(--lcards-orange-medium)
+          - style:
+              align: right
+          - style:
+              align: right
+              color: var(--lcards-blue-lightest)
+        animations:
+          - trigger: on_show
+            preset: fade
+            delay: 200
+            params:
+              from: 0
+              to: 1
+              duration: 600
+        view_layout:
+          grid-area: status
+
+      - type: custom:lcards-data-grid
+        data_mode: decorative
+        format: hex
+        refresh_interval: 1500
+        refresh_cells: 0.15
+        grid:
+          grid-template-rows: repeat(6, auto)
+          grid-template-columns: repeat(6, 1fr)
+          gap: 0px
+        columns:
+          - format: digit
+        style:
+          font_size: 18px
+          color: var(--lcards-blue-medium-light)
+        highlight_changes:
+          preset: pulse
+          duration: 400
+        view_layout:
+          grid-area: cascade
+
+      # Perimeter: turns red (and goes to Tactical) when a door or window opens.
+      - type: custom:lcards-button
+        id: bridge_perimeter
+        preset: filled
+        text:
+          name:
+            content: PERIMETER
+          state:
+            content: "{{ 'BREACH' if ['binary_sensor.back_door_contact', 'binary_sensor.living_room_window_contact', 'binary_sensor.catio_door_contact'] | select('is_state', 'on') | list | count > 0 else 'SEALED' }}"
+            show: true
+        style:
+          card:
+            color:
+              background:
+                default: var(--lcards-blue-medium)
+        tap_action:
+          action: navigate
+          navigation_path: /lcars-titan/tactical
+        sounds:
+          card_tap: tactical_beep_sequence
+        rules:
+          - id: perimeter-breach
+            priority: 20
+            when:
+              any:
+                - entity: binary_sensor.back_door_contact
+                  state: "on"
+                - entity: binary_sensor.living_room_window_contact
+                  state: "on"
+                - entity: binary_sensor.catio_door_contact
+                  state: "on"
+            apply:
+              overlays:
+                bridge_perimeter:
+                  style:
+                    card:
+                      color:
+                        background: var(--lcars-alert-red, #cc0000)
+        view_layout:
+          grid-area: hull
+
+      - type: custom:lcards-button
+        preset: filled
+        entity: sensor.toronto_hydro_electricity_usage
+        text:
+          name:
+            content: POWER GRID
+          state:
+            content: "{{ states('sensor.toronto_hydro_electricity_usage') | float(0) | round(0) | int }} kWh"
+            show: true
+        style:
+          card:
+            color:
+              background:
+                default: var(--lcards-gray-medium-dark)
+        tap_action:
+          action: more-info
+        view_layout:
+          grid-area: power
+
+      # Main lighting and life support on Picard gauges, labelled underneath.
+      - type: custom:lcards-slider
+        entity: light.living_room
+        preset: picard-gauge-vertical
+        component: picard
+        view_layout:
+          grid-area: light
+      - type: custom:lcards-slider
+        entity: climate.therm1
+        preset: picard-gauge-vertical
+        component: picard
+        view_layout:
+          grid-area: env
+      - type: custom:lcards-button
+        preset: text-only
+        text:
+          name:
+            content: MAIN LIGHTS
+            color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: lbl1
+      - type: custom:lcards-button
+        preset: text-only
+        text:
+          name:
+            content: LIFE SUPPORT
+            color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: lbl2
+
+      # Alert controls. The overlay sits on top of the view while an alert is active.
+      - type: custom:lcards-alert-overlay
+        view_layout:
+          grid-area: alert
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: repeat(4, minmax(0, 1fr))
+          grid-template-rows: minmax(0, 1fr)
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: RED ALERT
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcars-alert-red, #cc0000)
+            tap_action:
+              action: perform-action
+              service: lcards.red_alert
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: YELLOW ALERT
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcars-alert-yellow, #ffcc00)
+            tap_action:
+              action: perform-action
+              service: lcards.yellow_alert
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: BLUE ALERT
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcars-alert-blue, #3366ff)
+            tap_action:
+              action: perform-action
+              service: lcards.blue_alert
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: STAND DOWN
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: perform-action
+              service: lcards.clear_alert
+        view_layout:
+          grid-area: alert
+
+      - type: custom:lcards-chart
+        chart_type: area
+        graph_span: 24h
+        sources:
+          - entity: sensor.living_room_sensor_temperature
+            name: Interior
+          - entity: sensor.patio_sensor_temperature
+            name: Exterior
+        style:
+          colors:
+            series:
+              - var(--lcards-blue-light)
+              - var(--lcards-orange-medium)
+          fill:
+            type: gradient
+            gradient:
+              opacity_from: 0.4
+              opacity_to: 0.02
+          legend:
+            show: true
+        view_layout:
+          grid-area: chart
+
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          registry:
+            content: NCC-80102 · LUNA CLASS · {{ states('sensor.time') }}
+            position: top-right
+            font_size: 20
+            color: var(--lcards-gray-medium-light)
+        view_layout:
+          grid-area: footer
+
+  # ============================================================ OPERATIONS
+  - title: Operations
+    path: operations
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      padding: 12px
+      grid-gap: 6px
+      grid-template-columns: 210px minmax(0, 1fr) 110px 110px 110px
+      grid-template-rows: 80px minmax(0, 1fr) 44px 110px 80px
+      grid-template-areas: |
+        "header header header header header"
+        "nav    decks  s1     s2     s3"
+        "nav    decks  l1     l2     l3"
+        "nav    band   band   band   band"
+        "footer footer footer footer footer"
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          title:
+            content: OPERATIONS · DECK LIGHTING
+            position: bottom-right
+            font_size: 28
+            color: var(--lcards-blue-light)
+        view_layout:
+          grid-area: header
+
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: repeat(4, 56px) minmax(0, 1fr) 56px
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: BRIDGE
+              state:
+                content: "01"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/bridge
+            sounds:
+              card_tap: tng_chirp_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: OPERATIONS
+              state:
+                content: "02"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-orange)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/operations
+            sounds:
+              card_tap: ops_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 80
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: SCIENCES
+              state:
+                content: "03"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/sciences
+            sounds:
+              card_tap: sensors_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 160
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: TACTICAL
+              state:
+                content: "04"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/tactical
+            sounds:
+              card_tap: tactical_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 240
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: panel-dark
+            background_animation:
+              - preset: starfield
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: "{{ now().strftime('%y%j.%H') }}"
+              state:
+                content: SD
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-blue-medium)
+        view_layout:
+          grid-area: nav
+
+      # Every room is a deck: tap to toggle, hold for the light's own dialog.
+      # The small number on the left is the brightness while the deck is lit.
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: repeat(4, minmax(0, 1fr))
+          grid-template-rows: repeat(4, minmax(0, 1fr))
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.living_room
+            text:
+              name:
+                content: LIVING ROOM
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.kitchen
+            text:
+              name:
+                content: GALLEY
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 40
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.bedroom
+            text:
+              name:
+                content: QUARTERS
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 80
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.office
+            text:
+              name:
+                content: READY ROOM
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 120
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.bathroom
+            text:
+              name:
+                content: BATHROOM
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 160
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.powder_room
+            text:
+              name:
+                content: POWDER ROOM
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 200
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.entryway
+            text:
+              name:
+                content: TRANSPORTER
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 240
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.chun_s_studio
+            text:
+              name:
+                content: STUDIO
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 280
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.engineering
+            text:
+              name:
+                content: ENGINEERING
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 320
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.closet_2
+            text:
+              name:
+                content: STORES
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 360
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.fireplace_strip
+            text:
+              name:
+                content: FIREPLACE
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 400
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.media_lights
+            text:
+              name:
+                content: HOLODECK
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 440
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          # Exterior decks in blue, so inside and outside read apart at a glance.
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.patio
+            text:
+              name:
+                content: PATIO
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-blue-light)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 480
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.backyard
+            text:
+              name:
+                content: BACKYARD
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-blue-light)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 520
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.garden_lights
+            text:
+              name:
+                content: ARBORETUM
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-blue-light)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 560
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+          - type: custom:lcards-button
+            preset: filled
+            entity: light.driveway
+            text:
+              name:
+                content: SHUTTLE PAD
+              state:
+                content: "[[[ return entity.state === 'on' ? Math.round((entity.attributes.brightness || 0) / 2.55) + '%' : 'OFF' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-blue-light)
+                    inactive: var(--lcards-gray-medium-dark)
+            tap_action:
+              action: toggle
+            hold_action:
+              action: more-info
+            animations:
+              - trigger: on_show
+                preset: fade
+                delay: 600
+                params:
+                  from: 0
+                  to: 1
+                  duration: 400
+        view_layout:
+          grid-area: decks
+
+      # Brightness for the three main decks.
+      - type: custom:lcards-slider
+        entity: light.living_room
+        preset: picard-gauge-vertical
+        component: picard
+        view_layout:
+          grid-area: s1
+      - type: custom:lcards-slider
+        entity: light.kitchen
+        preset: picard-gauge-vertical
+        component: picard
+        view_layout:
+          grid-area: s2
+      - type: custom:lcards-slider
+        entity: light.bedroom
+        preset: picard-gauge-vertical
+        component: picard
+        view_layout:
+          grid-area: s3
+      - type: custom:lcards-button
+        preset: text-only
+        text:
+          name:
+            content: LIVING
+            color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: l1
+      - type: custom:lcards-button
+        preset: text-only
+        text:
+          name:
+            content: GALLEY
+            color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: l2
+      - type: custom:lcards-button
+        preset: text-only
+        text:
+          name:
+            content: QUARTERS
+            color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: l3
+
+      # A data cascade and a hold-to-confirm "all decks dark".
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr) 260px
+          grid-template-rows: minmax(0, 1fr)
+        cards:
+          - type: custom:lcards-data-grid
+            data_mode: decorative
+            format: digit
+            refresh_interval: 2000
+            refresh_cells: 0.2
+            grid:
+              grid-template-rows: repeat(4, auto)
+              grid-template-columns: repeat(14, 1fr)
+              gap: 0px
+            style:
+              font_size: 18px
+              color: var(--lcards-gray-medium-light)
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: ALL DECKS DARK
+              state:
+                content: HOLD
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-red-medium)
+            tap_action:
+              action: none
+            hold_action:
+              action: perform-action
+              service: light.turn_off
+              target:
+                entity_id:
+                  - light.living_room
+                  - light.kitchen
+                  - light.bedroom
+                  - light.office
+                  - light.bathroom
+                  - light.powder_room
+                  - light.entryway
+                  - light.chun_s_studio
+                  - light.engineering
+                  - light.closet_2
+                  - light.fireplace_strip
+                  - light.media_lights
+            sounds:
+              card_hold: tng_poweringdown
+        view_layout:
+          grid-area: band
+
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          registry:
+            content: "{{ ['light.living_room', 'light.kitchen', 'light.bedroom', 'light.office', 'light.bathroom', 'light.powder_room', 'light.entryway', 'light.chun_s_studio', 'light.engineering', 'light.closet_2', 'light.fireplace_strip', 'light.media_lights', 'light.patio', 'light.backyard', 'light.garden_lights', 'light.driveway'] | select('is_state', 'on') | list | count }} OF 16 DECKS LIT"
+            position: top-right
+            font_size: 20
+            color: var(--lcards-gray-medium-light)
+        view_layout:
+          grid-area: footer
+
+  # ============================================================== SCIENCES
+  - title: Sciences
+    path: sciences
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 210px minmax(0, 1.6fr) minmax(0, 1fr)
+      grid-template-rows: 80px minmax(0, 1.2fr) minmax(0, 1fr) 80px
+      grid-template-areas: |
+        "header header  header"
+        "nav    history gauges"
+        "nav    table   exterior"
+        "footer footer  footer"
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-blue-medium-light)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          title:
+            content: SCIENCES · ENVIRONMENTAL ANALYSIS
+            position: bottom-right
+            font_size: 28
+            color: var(--lcards-blue-lightest)
+        view_layout:
+          grid-area: header
+
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: repeat(4, 56px) minmax(0, 1fr) 56px
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: BRIDGE
+              state:
+                content: "01"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/bridge
+            sounds:
+              card_tap: tng_chirp_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: OPERATIONS
+              state:
+                content: "02"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/operations
+            sounds:
+              card_tap: ops_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 80
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: SCIENCES
+              state:
+                content: "03"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-orange)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/sciences
+            sounds:
+              card_tap: sensors_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 160
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: TACTICAL
+              state:
+                content: "04"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/tactical
+            sounds:
+              card_tap: tactical_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 240
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: panel-dark
+            background_animation:
+              - preset: starfield
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: "{{ now().strftime('%y%j.%H') }}"
+              state:
+                content: SD
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-blue-medium)
+        view_layout:
+          grid-area: nav
+
+      # Temperature history for every sensed compartment, in a segmented frame.
+      - type: custom:lcards-elbow
+        elbow:
+          type: frame
+          style: segmented
+          segment:
+            color: var(--lcards-gray-medium)
+          frame:
+            bar_width: 14
+            bar_height: 10
+            segments:
+              gap: 5
+              inner_frame:
+                bar_width: 4
+                color: var(--lcards-blue-medium-light)
+        view_layout:
+          grid-area: history
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 24h
+        sources:
+          - entity: sensor.living_room_sensor_temperature
+            name: Living
+          - entity: sensor.bedroom_sensor_temperature
+            name: Quarters
+          - entity: sensor.office_sensor_temperature
+            name: Ready room
+          - entity: sensor.bathroom_sensor_temperature
+            name: Bathroom
+          - entity: sensor.studio_sensor_temperature
+            name: Studio
+          - entity: sensor.cold_room_sensor_temperature
+            name: Cold room
+        style:
+          colors:
+            series:
+              - var(--lcards-blue-light)
+              - var(--lcards-orange-medium)
+              - var(--lcards-blue-lightest)
+              - var(--lcards-gray-medium-light)
+              - var(--lcards-purple-medium)
+              - var(--lcards-blue-medium)
+          legend:
+            show: true
+        view_layout:
+          grid-area: history
+          margin: 30px 34px
+
+      # Relative humidity per compartment as radial gauges.
+      - type: custom:lcards-elbow
+        elbow:
+          type: frame
+          style: segmented
+          segment:
+            color: var(--lcards-gray-medium)
+          frame:
+            bar_width: 14
+            bar_height: 10
+            segments:
+              gap: 5
+              inner_frame:
+                bar_width: 4
+                color: var(--lcards-orange-medium)
+        view_layout:
+          grid-area: gauges
+      - type: custom:lcards-chart
+        chart_type: radialBar
+        sources:
+          - entity: sensor.living_room_sensor_humidity
+            name: Living
+          - entity: sensor.bedroom_sensor_humidity
+            name: Quarters
+          - entity: sensor.bathroom_sensor_humidity
+            name: Bathroom
+          - entity: sensor.cold_room_sensor_humidity
+            name: Cold room
+          - entity: sensor.patio_sensor_humidity
+            name: Patio
+        style:
+          colors:
+            series:
+              - var(--lcards-blue-light)
+              - var(--lcards-orange-medium)
+              - var(--lcards-blue-medium-light)
+              - var(--lcards-gray-medium-light)
+              - var(--lcards-blue-lightest)
+          legend:
+            show: true
+          gauge_start_angle: -135
+          gauge_end_angle: 135
+          gauge_hollow: 30
+        view_layout:
+          grid-area: gauges
+          margin: 30px 34px
+
+      # Every compartment sensor: temperature, humidity, pressure and its cell charge.
+      - type: custom:lcards-data-grid
+        data_mode: data
+        rows:
+          - values: [COMPARTMENT, TEMP, HUMIDITY, PRESSURE, CELL]
+            header: true
+          - [LIVING ROOM, sensor.living_room_sensor_temperature, sensor.living_room_sensor_humidity, sensor.living_room_sensor_pressure, sensor.living_room_sensor_battery]
+          - [QUARTERS, sensor.bedroom_sensor_temperature, sensor.bedroom_sensor_humidity, sensor.bedroom_sensor_pressure, sensor.bedroom_sensor_battery]
+          - [READY ROOM, sensor.office_sensor_temperature, sensor.office_sensor_humidity, sensor.office_sensor_pressure, sensor.office_sensor_battery]
+          - [BATHROOM, sensor.bathroom_sensor_temperature, sensor.bathroom_sensor_humidity, sensor.bathroom_sensor_pressure, sensor.bathroom_sensor_battery]
+          - [STUDIO, sensor.studio_sensor_temperature, sensor.studio_sensor_humidity, sensor.studio_sensor_pressure, sensor.studio_sensor_battery]
+          - [COLD ROOM, sensor.cold_room_sensor_temperature, sensor.cold_room_sensor_humidity, sensor.cold_room_sensor_pressure, sensor.cold_room_sensor_battery]
+          - [PATIO, sensor.patio_sensor_temperature, sensor.patio_sensor_humidity, sensor.patio_sensor_pressure, sensor.patio_sensor_battery]
+        grid:
+          grid-template-columns: 1.6fr 1fr 1fr 1.2fr 0.8fr
+          grid-auto-rows: min-content
+          align-content: start
+          gap: 6px
+        style:
+          font_size: 18px
+          color: var(--lcards-blue-lightest)
+        columns:
+          - style:
+              align: left
+              color: var(--lcards-orange-medium)
+          - style:
+              align: right
+          - style:
+              align: right
+          - style:
+              align: right
+              color: var(--lcards-gray-medium-light)
+          - style:
+              align: right
+              color: var(--lcards-blue-light)
+        animations:
+          - trigger: on_show
+            preset: cascade
+        view_layout:
+          grid-area: table
+
+      # Exterior conditions beside the life-support thermostat.
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr) 110px
+          grid-template-rows: minmax(0, 1fr) 40px
+          grid-template-areas: |
+            "wx  temp"
+            "wx  label"
+        cards:
+          - type: custom:lcards-data-grid
+            data_mode: data
+            rows:
+              - values: [EXTERIOR, READING]
+                header: true
+              - [CONDITION, "{{ states('sensor.toronto_weather') | upper }}"]
+              - [TEMPERATURE, sensor.toronto_temperature]
+              - [FEELS LIKE, sensor.toronto_feels_like_temperature]
+              - [HUMIDITY, sensor.toronto_humidity]
+              - [WIND, "{{ states('sensor.toronto_wind_speed') | float(0) | round(0) | int }} km/h @ {{ states('sensor.toronto_wind_bearing') }}°"]
+              - [GUSTS, sensor.toronto_wind_gust]
+              - [PRESSURE, sensor.toronto_pressure]
+              - [UV INDEX, sensor.toronto_uv_index]
+            grid:
+              grid-template-columns: 1fr 1.2fr
+              grid-auto-rows: min-content
+              align-content: start
+              gap: 4px
+            style:
+              font_size: 17px
+              color: var(--lcards-blue-lightest)
+            columns:
+              - style:
+                  align: left
+                  color: var(--lcards-orange-medium)
+              - style:
+                  align: right
+            view_layout:
+              grid-area: wx
+          - type: custom:lcards-slider
+            entity: climate.therm1
+            preset: picard-gauge-vertical
+            component: picard
+            view_layout:
+              grid-area: temp
+          - type: custom:lcards-button
+            preset: text-only
+            text:
+              name:
+                content: LIFE SUPPORT
+                color: var(--lcards-orange-medium)
+            view_layout:
+              grid-area: label
+        view_layout:
+          grid-area: exterior
+
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-blue-medium-light)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-orange-medium)
+        text:
+          registry:
+            content: "SUNRISE {{ as_timestamp(states('sensor.sun_next_rising')) | timestamp_custom('%H:%M') }} · SUNSET {{ as_timestamp(states('sensor.sun_next_setting')) | timestamp_custom('%H:%M') }}"
+            position: top-right
+            font_size: 20
+            color: var(--lcards-gray-medium-light)
+        view_layout:
+          grid-area: footer
+
+  # ============================================================== TACTICAL
+  - title: Tactical
+    path: tactical
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      padding: 12px
+      grid-gap: 6px
+      grid-template-columns: 210px minmax(0, 1fr) 320px
+      grid-template-rows: 80px minmax(0, 1fr) 80px
+      grid-template-areas: |
+        "header header header"
+        "nav    msd    right"
+        "footer footer footer"
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-red-medium)
+        text:
+          title:
+            content: TACTICAL · PERIMETER STATUS
+            position: bottom-right
+            font_size: 28
+            color: var(--lcards-orange)
+        view_layout:
+          grid-area: header
+
+      # Sidebar: navigation, then the alert controls.
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: repeat(4, 56px) minmax(0, 1fr) repeat(3, 56px)
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: BRIDGE
+              state:
+                content: "01"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/bridge
+            sounds:
+              card_tap: tng_chirp_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: OPERATIONS
+              state:
+                content: "02"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/operations
+            sounds:
+              card_tap: ops_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 80
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: SCIENCES
+              state:
+                content: "03"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/sciences
+            sounds:
+              card_tap: sensors_1
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 160
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: TACTICAL
+              state:
+                content: "04"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-orange)
+            tap_action:
+              action: navigate
+              navigation_path: /lcars-titan/tactical
+            sounds:
+              card_tap: tactical_beep_sequence
+            animations:
+              - trigger: on_show
+                preset: slide
+                delay: 240
+                params:
+                  from: left
+                  distance: 120
+                  duration: 450
+          - type: custom:lcards-button
+            preset: panel-dark
+            background_animation:
+              - preset: grid
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: RED ALERT
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcars-alert-red, #cc0000)
+            tap_action:
+              action: perform-action
+              service: lcards.red_alert
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: YELLOW ALERT
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcars-alert-yellow, #ffcc00)
+            tap_action:
+              action: perform-action
+              service: lcards.yellow_alert
+          - type: custom:lcards-button
+            preset: filled
+            text:
+              name:
+                content: STAND DOWN
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: perform-action
+              service: lcards.clear_alert
+        view_layout:
+          grid-area: nav
+
+      - type: custom:lcards-alert-overlay
+        view_layout:
+          grid-area: msd
+
+      # The ship: each shield arc is a perimeter sensor (red while open or
+      # triggered), and the exterior lights are wired to the ship by routed lines.
+      - type: custom:lcards-elbow
+        elbow:
+          type: frame
+          segment:
+            color: var(--lcards-gray-medium-dark)
+          frame:
+            bar_width: 3
+            bar_height: 3
+            outer_curve: 18
+        view_layout:
+          grid-area: msd
+      - type: custom:lcards-msd-card
+        msd:
+          base_svg:
+            source: builtin:ncc-1701-a-blue
+          view_box: [180, 270, 1600, 720]
+          overlays:
+            - id: shield_fore
+              type: shape
+              kind: polyline
+              entity: binary_sensor.back_door_contact
+              corner_style: miter
+              points: [[1526, 431], [1553, 450], [1577, 470], [1598, 491], [1616, 512], [1631, 534], [1643, 556], [1651, 579], [1656, 602], [1658, 625], [1656, 648], [1651, 671], [1643, 694], [1631, 716], [1616, 738], [1598, 759], [1577, 780], [1553, 800], [1526, 819]]
+              style:
+                width: 6
+                line_cap: round
+                color:
+                  default: var(--lcards-blue-light)
+                  active: var(--lcars-alert-red, #cc0000)
+                  unavailable: var(--lcards-gray-medium-dark)
+            - id: shield_port
+              type: shape
+              kind: polyline
+              entity: binary_sensor.living_room_window_contact
+              corner_style: miter
+              points: [[562, 358], [602, 345], [644, 334], [687, 324], [732, 315], [778, 308], [825, 302], [872, 298], [920, 296], [968, 295], [1016, 296], [1064, 298], [1111, 302], [1158, 308], [1204, 315], [1249, 324], [1292, 334], [1334, 345], [1374, 358]]
+              style:
+                width: 6
+                line_cap: round
+                color:
+                  default: var(--lcards-blue-light)
+                  active: var(--lcars-alert-red, #cc0000)
+                  unavailable: var(--lcards-gray-medium-dark)
+            - id: shield_starboard
+              type: shape
+              kind: polyline
+              entity: binary_sensor.catio_door_contact
+              corner_style: miter
+              points: [[1374, 892], [1334, 905], [1292, 916], [1249, 926], [1204, 935], [1158, 942], [1111, 948], [1064, 952], [1016, 954], [968, 955], [920, 954], [872, 952], [825, 948], [778, 942], [732, 935], [687, 926], [644, 916], [602, 905], [562, 892]]
+              style:
+                width: 6
+                line_cap: round
+                color:
+                  default: var(--lcards-blue-light)
+                  active: var(--lcars-alert-red, #cc0000)
+                  unavailable: var(--lcards-gray-medium-dark)
+            - id: shield_aft
+              type: shape
+              kind: polyline
+              entity: binary_sensor.entryway_motion
+              corner_style: miter
+              points: [[410, 819], [383, 800], [359, 780], [338, 759], [320, 738], [305, 716], [293, 694], [285, 671], [280, 648], [278, 625], [280, 602], [285, 579], [293, 556], [305, 534], [320, 512], [338, 491], [359, 470], [383, 450], [410, 431]]
+              style:
+                width: 6
+                line_cap: round
+                color:
+                  default: var(--lcards-blue-light)
+                  active: var(--lcards-orange)
+                  unavailable: var(--lcards-gray-medium-dark)
+            - id: entry-ctl
+              type: control
+              attachment: top-left
+              position: [190, 278]
+              size: [340, 96]
+              card:
+                type: custom:lcards-button
+                preset: filled
+                entity: light.entryway
+                text:
+                  name:
+                    content: ENTRYWAY
+                    font_size: 30
+                style:
+                  card:
+                    color:
+                      background:
+                        active: var(--lcards-orange)
+                        inactive: var(--lcards-gray-medium-dark)
+                tap_action:
+                  action: toggle
+            - id: patio-ctl
+              type: control
+              attachment: top-left
+              position: [190, 886]
+              size: [340, 96]
+              card:
+                type: custom:lcards-button
+                preset: filled
+                entity: light.patio
+                text:
+                  name:
+                    content: PATIO
+                    font_size: 30
+                style:
+                  card:
+                    color:
+                      background:
+                        active: var(--lcards-orange)
+                        inactive: var(--lcards-gray-medium-dark)
+                tap_action:
+                  action: toggle
+            - id: yard-ctl
+              type: control
+              attachment: top-left
+              position: [1430, 886]
+              size: [340, 96]
+              card:
+                type: custom:lcards-button
+                preset: filled
+                entity: light.backyard
+                text:
+                  name:
+                    content: BACKYARD
+                    font_size: 30
+                style:
+                  card:
+                    color:
+                      background:
+                        active: var(--lcards-orange)
+                        inactive: var(--lcards-gray-medium-dark)
+                tap_action:
+                  action: toggle
+            - id: entry-line
+              type: line
+              anchor: entry-ctl
+              attach_to: br
+              route: auto
+              corner_style: round
+              style:
+                color: var(--lcards-gray-medium-light)
+                width: 3
+            - id: patio-line
+              type: line
+              anchor: patio-ctl
+              attach_to: wc
+              route: auto
+              corner_style: round
+              style:
+                color: var(--lcards-gray-medium-light)
+                width: 3
+            - id: yard-line
+              type: line
+              anchor: yard-ctl
+              attach_to: sb
+              route: auto
+              corner_style: round
+              style:
+                color: var(--lcards-gray-medium-light)
+                width: 3
+        view_layout:
+          grid-area: msd
+          margin: 10px
+
+      # Right: one button per perimeter sensor (pulses while open), the alarm,
+      # and the sensor network's weakest cells.
+      - type: custom:lcards-layout-card
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: repeat(5, 52px) minmax(0, 1fr)
+        cards:
+          - type: custom:lcards-button
+            preset: filled
+            entity: binary_sensor.back_door_contact
+            text:
+              name:
+                content: FORE · BACK DOOR
+              state:
+                content: "[[[ return entity.state === 'on' ? 'OPEN' : 'SEALED' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcars-alert-red, #cc0000)
+                    inactive: var(--lcards-blue-medium)
+            tap_action:
+              action: more-info
+            animations:
+              - trigger: on_entity_change
+                preset: pulse
+                loop: true
+                while:
+                  state: "on"
+          - type: custom:lcards-button
+            preset: filled
+            entity: binary_sensor.living_room_window_contact
+            text:
+              name:
+                content: PORT · WINDOW
+              state:
+                content: "[[[ return entity.state === 'on' ? 'OPEN' : 'SEALED' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcars-alert-red, #cc0000)
+                    inactive: var(--lcards-blue-medium)
+            tap_action:
+              action: more-info
+            animations:
+              - trigger: on_entity_change
+                preset: pulse
+                loop: true
+                while:
+                  state: "on"
+          - type: custom:lcards-button
+            preset: filled
+            entity: binary_sensor.catio_door_contact
+            text:
+              name:
+                content: STBD · CATIO
+              state:
+                content: "[[[ return entity.state === 'on' ? 'OPEN' : 'SEALED' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcars-alert-red, #cc0000)
+                    inactive: var(--lcards-blue-medium)
+            tap_action:
+              action: more-info
+            animations:
+              - trigger: on_entity_change
+                preset: pulse
+                loop: true
+                while:
+                  state: "on"
+          - type: custom:lcards-button
+            preset: filled
+            entity: binary_sensor.entryway_motion
+            text:
+              name:
+                content: AFT · ENTRY MOTION
+              state:
+                content: "[[[ return entity.state === 'on' ? 'CONTACT' : 'CLEAR' ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcards-orange)
+                    inactive: var(--lcards-blue-medium)
+            tap_action:
+              action: more-info
+          - type: custom:lcards-button
+            id: tactical_alarm
+            preset: filled
+            entity: alarm_control_panel.test_alarm
+            text:
+              name:
+                content: SECURITY GRID
+              state:
+                content: "[[[ return entity.state.replace(/_/g, ' ').toUpperCase() ]]]"
+                show: true
+            style:
+              card:
+                color:
+                  background:
+                    default: var(--lcards-gray-medium)
+            tap_action:
+              action: more-info
+            sounds:
+              card_tap: tactical_beep_sequence
+            rules:
+              - id: alarm-armed
+                priority: 10
+                when:
+                  entity: alarm_control_panel.test_alarm
+                  regex: "^armed"
+                apply:
+                  overlays:
+                    tactical_alarm:
+                      style:
+                        card:
+                          color:
+                            background: var(--lcars-alert-red, #cc0000)
+          - type: custom:lcards-data-grid
+            data_mode: data
+            rows:
+              - values: [SENSOR NODE, CELL, STATUS]
+                header: true
+              - [DESK SENSOR, sensor.desk_sensor_battery, "{{ 'REPLACE' if states('sensor.desk_sensor_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [STUDIO, sensor.studio_sensor_battery, "{{ 'REPLACE' if states('sensor.studio_sensor_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [KITCHEN DIAL, sensor.kitchen_dial_battery, "{{ 'REPLACE' if states('sensor.kitchen_dial_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [COLD ROOM, sensor.cold_room_sensor_battery, "{{ 'REPLACE' if states('sensor.cold_room_sensor_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [POWDER SWITCH, sensor.living_room_wall_battery, "{{ 'REPLACE' if states('sensor.living_room_wall_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [BATH MOTION, sensor.bathroom_motion_battery, "{{ 'REPLACE' if states('sensor.bathroom_motion_battery') | int(0) < 30 else 'NOMINAL' }}"]
+              - [LIVING ROOM, sensor.living_room_sensor_battery, "{{ 'REPLACE' if states('sensor.living_room_sensor_battery') | int(0) < 30 else 'NOMINAL' }}"]
+            grid:
+              grid-template-columns: 1.6fr 0.8fr 1fr
+              grid-auto-rows: min-content
+              align-content: start
+              gap: 4px
+            style:
+              font_size: 16px
+              color: var(--lcards-blue-lightest)
+            columns:
+              - style:
+                  align: left
+                  color: var(--lcards-orange-medium)
+              - style:
+                  align: right
+              - style:
+                  align: right
+                  color: var(--lcards-blue-light)
+        view_layout:
+          grid-area: right
+
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+          style: segmented
+          segments:
+            gap: 6
+            outer_segment:
+              bar_width: 210
+              bar_height: 24
+              color: var(--lcards-gray-medium)
+            inner_segment:
+              bar_width: 52
+              bar_height: 8
+              color: var(--lcards-red-medium)
+        text:
+          registry:
+            content: "CONDITION {{ states('input_select.lcards_alert_mode') | replace('_', ' ') | upper }}"
+            position: top-right
+            font_size: 20
+            color: var(--lcards-gray-medium-light)
+        view_layout:
+          grid-area: footer

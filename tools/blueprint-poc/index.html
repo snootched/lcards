@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LCARdS Blueprint Generator — POC</title>
+<!--
+  Disposable Phase 1 POC harness (see the approved plan). Not part of
+  `npm run build`, not registered anywhere in src/. Validates: does the
+  outer hull trace as one clean, closed line, with internal surface detail
+  (if any is actually visible in the source image) as a separate, optional,
+  tunable layer?
+
+  This uses ES modules, so it must be served over http(s), not opened via
+  file://. From the repo root:
+    npx serve tools/blueprint-poc
+  or:
+    python3 -m http.server 8420 --directory tools/blueprint-poc
+  then open the printed localhost URL.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #0b0e14;
+    color: #d6e4f0;
+    margin: 0;
+    padding: 16px;
+  }
+  h1 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: #ff9c4a; margin: 0 0 4px; }
+  .sub { color: #6d8; font-size: 12px; margin-bottom: 16px; }
+  .layout { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .panel {
+    background: #131822;
+    border: 1px solid #2a3446;
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .controls { width: 300px; display: flex; flex-direction: column; gap: 10px; }
+  .controls label { display: flex; flex-direction: column; font-size: 12px; gap: 2px; }
+  .controls .row { display: flex; justify-content: space-between; }
+  .controls .checkbox-row { flex-direction: row; align-items: center; gap: 6px; }
+  .hint { font-size: 11px; color: #7f97ad; margin: -4px 0 2px; }
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #ff9c4a; margin-bottom: -2px; }
+  input[type="range"] { width: 100%; }
+  input[type="text"], input[type="file"] { width: 100%; box-sizing: border-box; }
+  button {
+    background: #ff9c4a; color: #1a1200; border: none; border-radius: 4px;
+    padding: 8px 12px; font-weight: 600; cursor: pointer;
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #status { font-size: 12px; color: #9fb; min-height: 32px; white-space: pre-wrap; }
+  .view { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+  .thumbs { display: flex; gap: 12px; }
+  .thumbs .panel { flex: 1; }
+  canvas, svg { max-width: 100%; background: #05070b; border: 1px solid #2a3446; border-radius: 8px; }
+  #preview-svg { display: block; }
+  #preview-svg svg { width: 100%; height: auto; color: #ff9c4a; }
+  hr { border: none; border-top: 1px solid #2a3446; margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>LCARdS Blueprint Generator — Disposable POC</h1>
+<div class="sub">Phase 1 spike harness. Not wired into the LCARdS build. Served locally over http(s) only (ES modules).</div>
+
+<div class="layout">
+  <div class="panel controls">
+    <label>Source image (file)
+      <input type="file" id="file-input" accept="image/*" />
+    </label>
+    <label>...or source URL
+      <input type="text" id="url-input" placeholder="https://..." />
+    </label>
+    <button id="load-url-btn" type="button">Load from URL</button>
+    <div class="hint">Works best with a fairly flat/plain background — the silhouette step samples the four corners as "background".</div>
+
+    <hr />
+
+    <div class="section-label">Outer hull (always drawn)</div>
+    <label class="row">Background tolerance <output for="bgTolerance">40</output>
+      <input type="range" id="bgTolerance" data-param="bgTolerance" min="5" max="200" step="1" value="40" />
+    </label>
+    <div class="hint">How different from the sampled background color a pixel must be to count as "ship". Too low = background leaks in; too high = ship gets eaten away.</div>
+    <label class="row">Smoothness <output for="smoothRadius">3</output>
+      <input type="range" id="smoothRadius" data-param="smoothRadius" min="0" max="20" step="1" value="3" />
+    </label>
+    <div class="hint">Blurs the silhouette mask before tracing. This is what kills the squiggles — raise it if the outline is still jittery.</div>
+
+    <hr />
+
+    <div class="section-label">Internal detail (optional, "may or may not be drawn")</div>
+    <label class="row checkbox-row"><input type="checkbox" id="detail-toggle" /> Show internal detail (experimental)</label>
+    <label class="row">Detail threshold <output for="detailThreshold">130</output>
+      <input type="range" id="detailThreshold" data-param="detailThreshold" min="10" max="400" step="5" value="130" />
+    </label>
+    <div class="hint">Lower = more internal lines picked up. Only looks for lines actually visible in the source image (real panel seams/shading) — it can't invent detail that isn't there.</div>
+    <label class="row">Min feature size (px) <output for="minFeatureSize">15</output>
+      <input type="range" id="minFeatureSize" data-param="minFeatureSize" min="0" max="80" step="1" value="15" />
+    </label>
+    <div class="hint">Discards isolated noise-sized blobs (paint texture, compression artifacts) before tracing. This is usually what kills the little squiggly marks — raise it if speckle is still getting through.</div>
+
+    <hr />
+
+    <div class="section-label">Line smoothing (trace output)</div>
+    <label class="row">Corner threshold <output for="cornerThreshold">60</output>
+      <input type="range" id="cornerThreshold" data-param="cornerThreshold" min="0" max="180" step="1" value="60" />
+    </label>
+    <label class="row">Speckle filter <output for="filterSpeckle">4</output>
+      <input type="range" id="filterSpeckle" data-param="filterSpeckle" min="0" max="16" step="1" value="4" />
+    </label>
+    <label class="row">Path precision <output for="pathPrecision">6</output>
+      <input type="range" id="pathPrecision" data-param="pathPrecision" min="0" max="10" step="1" value="6" />
+    </label>
+
+    <hr />
+
+    <button id="generate-btn" type="button">Generate</button>
+    <button id="download-btn" type="button" disabled>Download SVG</button>
+    <div id="status"></div>
+  </div>
+
+  <div class="view">
+    <div class="thumbs">
+      <div class="panel">
+        <div class="sub">Source (downscaled)</div>
+        <canvas id="source-canvas" width="400" height="300"></canvas>
+      </div>
+      <div class="panel">
+        <div class="sub">Silhouette mask (= the "outer hull" guarantee)</div>
+        <canvas id="mask-canvas" width="400" height="300"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="sub">Traced result (toggle internal detail above, re-Generate to apply)</div>
+      <div id="preview-svg"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="poc.js"></script>
+</body>
+</html>

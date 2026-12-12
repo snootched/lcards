@@ -1,0 +1,27 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+const page = await b.newPage({ viewport: { width: 1400, height: 900 } });
+const logs=[]; page.on('console', m => { if (/error|warn/.test(m.type())) logs.push(m.text().slice(0,200)); }); page.on('pageerror', e=>logs.push('PE '+e.message));
+await page.goto('http://127.0.0.1:5173/getting-started/live-demo', { waitUntil: 'networkidle' });
+await page.evaluate(() => { for (const t of document.querySelectorAll('button[data-topic]')) if (t.getAttribute('aria-expanded') !== 'true') t.click(); });
+await page.locator('button[data-view="actions-confirmation"]').click();
+await page.waitForSelector('.demo-board-stage[data-ready="actions-confirmation"]', { timeout: 30000 });
+const find = (name) => page.evaluateHandle((name) => { let f=null; const w=(r)=>{for(const e of r.querySelectorAll('*')){if(!f&&e.tagName==='LCARDS-BUTTON'&&e.config?.text?.name?.content===name)f=e;if(e.shadowRoot)w(e.shadowRoot);}}; w(document); return f; }, name);
+const state = () => air.evaluate(e => e.hass?.states['input_boolean.lcards_test_doors']?.state);
+
+await page.evaluate(()=>window.lcards.setGlobalLogLevel('debug')); page.on('console', m => { const t=m.text(); if (/ActionHandler|toggle|Toggle|callService|confirm/i.test(t)) console.log('LOG', t.slice(0,220)); });
+const air = await find('AIRLOCK');
+console.log('before', await state());
+await air.click();
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/tmp/claude-1000/-home-jweyermars-code-lcards/5ee16160-0f43-4759-a4e5-8a9078c1f318/scratchpad/confirm.png' });
+console.log('DLG', await page.evaluate(() => { const d=[...document.querySelectorAll('ha-dialog')].at(-1); if(!d) return 'none'; d.addEventListener('closed', ()=>console.log('confirm closed-event'), true); document.addEventListener('click', (e)=>console.log('confirm click '+e.composedPath()[0].tagName+' '+e.composedPath()[0].textContent?.slice(0,20)), true); return { open: d.open, display: d.style.display, html: d.outerHTML.slice(0,300) }; }));
+await page.getByText('Cycle', { exact: true }).click();
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/tmp/claude-1000/-home-jweyermars-code-lcards/5ee16160-0f43-4759-a4e5-8a9078c1f318/scratchpad/confirm2.png', clip: { x: 330, y: 300, width: 1000, height: 600 } });
+console.log('after confirm', await state(), 'dialogs visible', await page.evaluate(() => [...document.querySelectorAll('ha-dialog')].filter(d => d.style.display !== 'none').length));
+await air.click(); await page.waitForTimeout(300);
+await page.getByText('Stay', { exact: true }).click(); await page.waitForTimeout(300);
+console.log('after stay', await state());
+console.log(logs.join('\n'));
+await b.close();

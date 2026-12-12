@@ -1,0 +1,36 @@
+height: calc(100% - 0.1px)
+grid-gap: 5px
+card_margin: 0
+margin: 0
+padding: 0
+grid-template-columns: >-
+  45px clamp(100px, 12vw, 180px) 5px 40px 1fr 40px 5px clamp(0px, 8vh, 180px) 45px
+grid-template-rows: >-
+  minmax(0,auto) clamp(25px, 5vh, 95px) 5px 40px 1fr 40px 5px clamp(25px, 5vh, 95px) 45px
+grid-template-areas: >
+
+  "top-border     top-border     top-border    top-border      top-border       top-border     top-border    top-border      top-border"
+
+
+  "left-border    header-left    .             header           header          header         header        header          header"
+  "left-border    header-left    .             .                .               .               .             .               ."
+
+  "left-border    header-left    .             content-panel    content-panel   content-panel  .             right-sidebar   right-sidebar"
+
+  "left-border    left-sidebar   .             content-panel    content-panel  content-panel  .             right-sidebar   right-sidebar"
+
+  "footer-left    footer-left    footer-left   content-panel    content-panel  content-panel  .             right-sidebar   right-sidebar"
+
+
+  "footer-left    footer-left    footer-left   .                .               .              .             .               ."
+
+  "footer-left    footer-left    footer-left   .                footer          footer         footer-right   footer-right   footer-right"
+
+  "footer-left    footer-left    footer-left   .                footer-border   footer-border  footer-right   footer-right   footer-right"
+mediaquery:
+  "(max-width: 1010px)":
+    grid-template-rows: >-
+      minmax(0,auto) clamp(25px, 5vh, 95px) 5px 40px 1fr 40px 5px clamp(25px, 5vh, 95px) 45px
+    grid-gap: 5px
+    grid-template-columns: >-
+      45px clamp(100px, 12vw, 180px) 5px 40px 1fr 40px 1px clamp(0px, 8vh, 180px) 0px

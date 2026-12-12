@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>E1 spike: astrometrics scene</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@100;400;700&display=swap">
+<style>
+:root { --lcars-font: Antonio, 'Helvetica Neue', sans-serif; --c-title: #e8e4f0; --c-major: #d8d2e8; --c-minor: #9a9ab0; --c-tiny: #6f7088; --c-alert: #ff5040; }
+html, body { margin: 0; background: #000; color: #ccc; font: 12px monospace; height: 100%; }
+#card { position: relative; width: 100vw; height: calc(100vh - 34px); overflow: hidden; touch-action: none; }
+#card canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.labels { position: absolute; inset: 0; pointer-events: none; font-family: var(--lcars-font); }
+.label { position: absolute; left: 0; top: 0; white-space: nowrap; display: flex; align-items: center; gap: 4px; will-change: transform; transition: opacity 150ms; margin-top: -0.6em; }
+.label.center { translate: -50% 0; }
+.label .mk { display: inline-flex; margin-left: -6px; }
+.label.title { font-size: 34px; color: var(--c-title); letter-spacing: 1px; font-weight: 400; }
+.label.major { font-size: 20px; color: var(--c-major); }
+.label.minor { font-size: 13px; color: var(--c-minor); }
+.label.tiny  { font-size: 10px; color: var(--c-tiny); }
+.label.sel { color: var(--c-alert) !important; }
+#bar { height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 8px; font-family: var(--lcars-font); }
+#bar button { background: #9c9cff; border: 0; border-radius: 14px; padding: 4px 14px; font: 15px var(--lcars-font); cursor: pointer; }
+#hud { position: absolute; right: 8px; top: 8px; background: #000a; padding: 6px 8px; white-space: pre; pointer-events: none; color: #8f8; }
+</style>
+<div id="card"><canvas id="out"></canvas><div id="hud"></div></div>
+<div id="bar"></div>
+<script type="module" src="./scene.js"></script>

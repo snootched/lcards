@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { launchChromium, newHAContext } from './lib/ha-browser.mjs';
+import { HA_URL } from '../tests/ha/ha-client.mjs';
+const b = await launchChromium();
+const ctx = await newHAContext(b, readFileSync('.ha-token', 'utf8').trim(), { width: 1440, height: 900 });
+const page = await ctx.newPage();
+await page.goto(`${HA_URL}/lcards-demo-public/index`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.lcards?.core?.themeManager, null, { timeout: 60000 });
+await page.waitForTimeout(6000);
+const nav = (p) => page.evaluate((p) => { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, p);
+const scopes = () => page.evaluate(() => { const out = []; const w = (r, path) => { for (const e of r.querySelectorAll('*')) { if (e.__themes) out.push(`${path}${e.localName}${e.id ? '#' + e.id : ''} key=${e.__themes.cacheKey} vars=${Object.keys(e.__themes.keys || {}).length} primary=${e.style.getPropertyValue('--lcars-ui-primary')}`); if (e.shadowRoot) w(e.shadowRoot, path + e.localName + '>'); } }; w(document, ''); return out; });
+console.log('index scopes:', JSON.stringify(await scopes(), null, 1).slice(0, 900));
+await nav('/lcards-demo-public/dashboard-bridge'); await page.waitForTimeout(6000);
+console.log('bridge scopes:', JSON.stringify(await scopes(), null, 1).slice(0, 900));
+// timeline going back to index: when do the first button's connect, render and the scope's theme change happen?
+await page.evaluate(() => { const t0 = performance.now(); const log = window.__tl = []; const stamp = (m) => log.push(`${Math.round(performance.now() - t0)}ms ${m}`);
+  const P = customElements.get('lcards-button').prototype; const u = P.update; let n = 0; P.update = function (...a) { if (n++ < 3) stamp('button update; --lcars-ui-primary here=' + getComputedStyle(this).getPropertyValue('--lcars-ui-primary').trim()); return u.apply(this, a); };
+  const targets = []; const w = (r) => { for (const e of r.querySelectorAll('*')) { if (e.__themes || /^(hui-root|hui-view|hui-view-container|ha-panel-lovelace)$/.test(e.localName)) targets.push(e); if (e.shadowRoot) w(e.shadowRoot); } }; w(document);
+  for (const el of targets) new MutationObserver((recs) => stamp(`style attr changed on ${el.localName}${el.id ? '#' + el.id : ''}; primary=${el.style.getPropertyValue('--lcars-ui-primary')}`)).observe(el, { attributes: true, attributeFilter: ['style'] });
+  window.addEventListener('location-changed', () => stamp('location-changed')); });
+await nav('/lcards-demo-public/index'); await page.waitForTimeout(3000);
+console.log('back to index timeline:\n ' + (await page.evaluate(() => window.__tl)).slice(0, 14).join('\n '));
+await b.close();
