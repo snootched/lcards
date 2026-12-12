@@ -47,9 +47,10 @@ const HOLD_CLICK_WINDOW_MS = 400;
  * @property {number} [holdMs=500]
  * @property {number} [doubleTapMs=300]
  * @property {number} [moveTolerance=10] - px a press may move before the hold is dropped
- * @property {(target: EventTarget|null) => boolean} [ignore] - a press or click on such a
- *   target is not this element's (a segment inside a button with its own handlers): no
- *   handler runs and the event goes on untouched
+ * @property {(target: EventTarget|null, kind: 'press'|'click') => boolean} [ignore] - a
+ *   press (`pointerdown`) or click on such a target is not this element's (a segment
+ *   inside a button with its own handlers): no handler runs and the event goes on
+ *   untouched. `kind` lets a caller leave only taps, or only holds, to the target
  * @property {boolean} [capture=false] - listen in the capture phase
  */
 
@@ -112,7 +113,7 @@ export function attachGestures(element, handlers, options = {}) {
         listen('pointerdown', (/** @type {PointerEvent} */ event) => {
             // Primary button only (a right click is not a press); every touch is primary-button 0
             if (event.button !== 0 || !event.isPrimary) return;
-            if (ignore?.(event.target)) return;
+            if (ignore?.(event.target, 'press')) return;
             pressId = event.pointerId;
             startX = event.clientX;
             startY = event.clientY;
@@ -158,7 +159,7 @@ export function attachGestures(element, handlers, options = {}) {
 
     if (onTap || onDoubleTap || onHold) {
         listen('click', (/** @type {MouseEvent} */ event) => {
-            if (ignore?.(event.target)) return;
+            if (ignore?.(event.target, 'click')) return;
             if (holdFired) {
                 holdFired = false;
                 // A late click (or none: Android may send none after a long press) must

@@ -299,3 +299,22 @@ test('a long press on a dpad segment runs the hold action only; a click runs the
     expect(await scriptCalls(page)).toEqual(['hold_fired', 'tap_fired']);
     await expectNoErrors(page);
 });
+
+// 2026-12-11: with a hold_action, the action handler's capture-phase pointerdown
+// stopped the press before the background's handler saw it: no pressed colour with
+// a mouse. Phase 1 of the touch plan (one gesture module) stops nothing on a press.
+test('a button with a hold action shows its pressed colour on a mouse press', async ({ page }) => {
+    await mountCase(page, 'button-press-hold', { width: '400', height: '120' });
+    await page.waitForTimeout(400);
+    const box = await page.locator('#mount > *').first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(100);
+    expect(await bgColour(page)).toBe(HOVER);
+    await page.mouse.down();
+    await page.waitForTimeout(100);
+    expect(await bgColour(page)).toBe('rgb(0, 204, 102)');
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    expect(await bgColour(page)).toBe(HOVER);
+    await expectNoErrors(page);
+});

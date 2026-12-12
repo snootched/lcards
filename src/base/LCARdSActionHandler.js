@@ -17,6 +17,7 @@
 import { lcardsLog, lcardsGetGlobalLogLevel } from '../utils/lcards-logging.js';
 import { TriggerManager } from '../core/animation/TriggerManager.js';
 import { showConfirmDialog } from '../utils/lcards-confirm-dialog.js';
+import { attachGestures } from './gestures.js';
 
 /**
  * States a toggle turns on from (Home Assistant's STATES_OFF, src/common/const.ts
@@ -394,232 +395,91 @@ export class LCARdSActionHandler {
             if (!playToggleSound(actionConfig, defaultEntityId)) playSound(eventType);
         };
 
-        // Track action state to prevent conflicts
-        let holdTimer = null;
-        let lastTapTime = 0;
-        let tapCount = 0;
-        let isHolding = false;
-
-        // Tap action handler with double-tap coordination
-        if (actions.tap_action || actions.double_tap_action) {
-            const tapHandler = async (event) => {
-                // The tap point, for stagger `from: 'pointer'` (tap-ripple)
-                const tapContext = { pointer: pointerOf(event) };
-                // Check if click target is a segment element (Phase 2 multi-action regions)
-                // Walk up the DOM tree to check for data-lcards-segment attribute
-                let targetElement = event.target;
-                while (targetElement && targetElement !== element) {
-                    if (targetElement.hasAttribute && targetElement.hasAttribute('data-lcards-segment')) {
-                        lcardsLog.trace(`[LCARdSActionHandler] Skipping tap - clicked on segment "${targetElement.getAttribute('data-lcards-segment')}"`);
-                        return; // Let segment handler deal with it
-                    }
-                    targetElement = targetElement.parentElement;
-                }
-
-                // Now safe to stop propagation - we know we're handling this
-                event.stopPropagation();
-                event.preventDefault();
-
-                // Skip if we were holding
-                if (isHolding) {
-                    lcardsLog.debug(`[LCARdSActionHandler] Skipping tap - hold completed`);
-                    isHolding = false;
-                    return;
-                }
-
-                const now = Date.now();
-
-                // Handle double-tap detection if configured
-                if (actions.double_tap_action) {
-                    tapCount++;
-
-                    if (tapCount === 1) {
-                        lastTapTime = now;
-                        // Wait for potential second tap
-                        setTimeout(async () => {
-                            if (tapCount === 1 && actions.tap_action) {
-                                // Single tap confirmed
-                                lcardsLog.debug(`[LCARdSActionHandler] 🎯 Single tap action triggered`);
-
-                                // Ensure animations are registered (late-binding if needed)
-                                await ensureAnimationsRegistered();
-
-                                // Trigger animation if registration completed
-                                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                                if (currentAnimationManager && elementId) {
-                                    currentAnimationManager.triggerAnimations(elementId, 'on_tap', tapContext);
-                                }
-
-                                playActionSound(actions.tap_action, defaultEntity, 'card_tap');
-                                this._executeAction(actions.tap_action, liveHass(), element, defaultEntity);
-                            }
-                            tapCount = 0;
-                        }, 300);
-                    } else if (tapCount === 2) {
-                        // Double tap detected - execute immediately (dblclick is unreliable on touch devices)
-                        lcardsLog.debug(`[LCARdSActionHandler] 🎯 Double-tap action triggered`);
-                        tapCount = 0;
-
-                        // Ensure animations are registered (late-binding if needed)
-                        await ensureAnimationsRegistered();
-
-                        // Trigger animation if registration completed
-                        const dtAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                        if (dtAnimationManager && elementId) {
-                            dtAnimationManager.triggerAnimations(elementId, 'on_double_tap', tapContext);
-                        }
-
-                        playActionSound(actions.double_tap_action, defaultEntity, 'card_double_tap');
-                        this._executeAction(actions.double_tap_action, liveHass(), element, defaultEntity);
-                    }
-                } else {
-                    // No double-tap action configured, execute immediately
-                    lcardsLog.debug(`[LCARdSActionHandler] 🎯 Tap action triggered (immediate)`);
-
-                    // Ensure animations are registered (late-binding if needed)
-                    await ensureAnimationsRegistered();
-
-                    // Trigger animation if registration completed
-                    const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                    if (currentAnimationManager && elementId) {
-                        currentAnimationManager.triggerAnimations(elementId, 'on_tap', tapContext);
-                    }
-
-                    playActionSound(actions.tap_action, defaultEntity, 'card_tap');
-                    this._executeAction(actions.tap_action, liveHass(), element, defaultEntity);
-                }
-            };
-
-            // SVG elements in shadow DOM - use capture phase like MSD
-            element.addEventListener('click', tapHandler, { capture: true });
-            cleanupFunctions.push(() => element.removeEventListener('click', tapHandler, { capture: true }));
-        }
-
-        // Hold action handler
-        if (actions.hold_action) {
-            /** Is the event target inside a segment with its own handler? */
-            const insideSegment = (target) => {
-                for (let n = target; n && n !== element; n = n.parentElement) {
-                    if (n.hasAttribute?.('data-lcards-segment')) return true;
-                }
-                return false;
-            };
-            const holdStart = (event) => {
-                if (options.segmentsOwnHold && insideSegment(event.target)) return;
-                const holdContext = { pointer: pointerOf(event) };
-                event.stopPropagation();
-                event.preventDefault(); // Prevent click from firing
-                isHolding = false;
-
-                lcardsLog.debug(`[LCARdSActionHandler] 🔲 Hold timer started`);
-
-                holdTimer = setTimeout(async () => {
-                    isHolding = true;
-                    lcardsLog.debug(`[LCARdSActionHandler] 🎯 Hold action triggered`);
-
-                    // Ensure animations are registered (late-binding if needed)
-                    await ensureAnimationsRegistered();
-
-                    // Trigger animation if registration completed
-                    const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                    if (currentAnimationManager && elementId) {
-                        currentAnimationManager.triggerAnimations(elementId, 'on_hold', holdContext);
-                    }
-
-                    playActionSound(actions.hold_action, defaultEntity, 'card_hold');
-                    this._executeAction(actions.hold_action, liveHass(), element, defaultEntity);
-                }, 500);
-            };
-
-            const holdEnd = (event) => {
-                // A capture listener also gets the leave of every element inside (text,
-                // shapes): moving between them is not leaving the card
-                if (event.type === 'pointerleave' && event.target !== element) return;
-                if (holdTimer) {
-                    clearTimeout(holdTimer);
-                    holdTimer = null;
-                    lcardsLog.debug(`[LCARdSActionHandler] 🔲 Hold timer cleared (cancelled)`);
-                } else if (isHolding) {
-                    // Hold completed - prevent click event from firing
-                    event.preventDefault();
-                    event.stopPropagation();
-                    lcardsLog.debug(`[LCARdSActionHandler] 🔲 Hold completed, preventing click`);
-                    // Reset flag after a short delay to ensure click is blocked
-                    setTimeout(() => {
-                        isHolding = false;
-                    }, 100);
-                }
-            };
-
-            element.addEventListener('pointerdown', holdStart, { capture: true });
-            element.addEventListener('pointerup', holdEnd, { capture: true });
-            element.addEventListener('pointercancel', holdEnd, { capture: true });
-            element.addEventListener('pointerleave', holdEnd, { capture: true });
-
-            cleanupFunctions.push(() => {
-                element.removeEventListener('pointerdown', holdStart, { capture: true });
-                element.removeEventListener('pointerup', holdEnd, { capture: true });
-                element.removeEventListener('pointercancel', holdEnd, { capture: true });
-                element.removeEventListener('pointerleave', holdEnd, { capture: true });
-                if (holdTimer) clearTimeout(holdTimer);
-            });
-        }
-
-        // Note: double_tap_action is handled directly inside the click handler above
-        // (dblclick event is not used - it fires after tapCount is already reset, and
-        //  doesn't work on touch devices at all)
-
-        // Hover animation support (desktop only)
-        // Skipped when disableHover is set (non-interactive / decorative mode).
-        if (elementId && !options.disableHover) {
-            const isDesktop = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
-            if (isDesktop) {
-                // A capture listener also gets the enter and leave of every element inside
-                // (text, shapes): only the card's own count, or a hover loop started again
-                // per child and a leave stopped it with the pointer still on the card.
-                const hoverHandler = async (/** @type {Event} */ ev) => {
-                    if (ev.target !== element) return;
-                    lcardsLog.trace(`[LCARdSActionHandler] Mouseenter event on ${elementId}`);
-
-                    // Ensure animations are registered (late-binding if needed)
-                    await ensureAnimationsRegistered();
-
-                    // Trigger animation via AnimationManager
-                    const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                    if (currentAnimationManager && elementId) {
-                        lcardsLog.trace(`[LCARdSActionHandler] Hover animation triggered on ${elementId}`);
-                        currentAnimationManager.triggerAnimations(elementId, 'on_hover');
-                    }
-
-                    playSound('card_hover');
-                };
-
-                const leaveHandler = async (/** @type {Event} */ ev) => {
-                    if (ev.target !== element) return;
-                    // Ensure animations are registered (late-binding if needed)
-                    await ensureAnimationsRegistered();
-
-                    // Trigger animation via AnimationManager
-                    const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
-                    if (currentAnimationManager && elementId) {
-                        lcardsLog.trace(`[LCARdSActionHandler] Leave animation triggered on ${elementId}`);
-                        // Stop looping hover animations and trigger leave animations
-                        currentAnimationManager.stopAnimations?.(elementId, 'on_hover');
-                        currentAnimationManager.triggerAnimations(elementId, 'on_leave');
-                    }
-                };
-
-                element.addEventListener('mouseenter', hoverHandler, { capture: true });
-                element.addEventListener('mouseleave', leaveHandler, { capture: true });
-
-                cleanupFunctions.push(() => {
-                    element.removeEventListener('mouseenter', hoverHandler, { capture: true });
-                    element.removeEventListener('mouseleave', leaveHandler, { capture: true });
-                });
-
-                lcardsLog.trace(`[LCARdSActionHandler] Hover/leave handlers attached for ${elementId}`);
+        // Taps, holds and hover come from one gesture recogniser (src/base/gestures.js),
+        // listening in the capture phase (SVG in shadow DOM, like MSD).
+        /** Is the event target inside a segment with its own handler? */
+        const insideSegment = (target) => {
+            for (let n = target; n && n !== element; n = n.parentElement) {
+                if (n.hasAttribute?.('data-lcards-segment')) return true;
             }
+            return false;
+        };
+
+        /** Run the tap (or double tap) action with its animation and sound. */
+        const runTap = async (event, actionConfig, trigger, soundEvent) => {
+            // The tap point, for stagger `from: 'pointer'` (tap-ripple)
+            const tapContext = { pointer: pointerOf(event) };
+            // Ensure animations are registered (late-binding if needed)
+            await ensureAnimationsRegistered();
+            const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+            if (currentAnimationManager && elementId) {
+                currentAnimationManager.triggerAnimations(elementId, trigger, tapContext);
+            }
+            playActionSound(actionConfig, defaultEntity, soundEvent);
+            this._executeAction(actionConfig, liveHass(), element, defaultEntity);
+        };
+
+        /** @type {import('./gestures.js').GestureHandlers} */
+        const gestureHandlers = {};
+        if (actions.tap_action || actions.double_tap_action) {
+            // With a double_tap_action a single tap waits 300 ms for a second one (the
+            // module's double-tap window); a card without one taps at once.
+            gestureHandlers.onTap = ({ event }) => {
+                if (!actions.tap_action) return;
+                lcardsLog.debug(`[LCARdSActionHandler] 🎯 Tap action triggered`);
+                runTap(event, actions.tap_action, 'on_tap', 'card_tap');
+            };
+            if (actions.double_tap_action) {
+                gestureHandlers.onDoubleTap = ({ event }) => {
+                    lcardsLog.debug(`[LCARdSActionHandler] 🎯 Double-tap action triggered`);
+                    runTap(event, actions.double_tap_action, 'on_double_tap', 'card_double_tap');
+                };
+            }
+        }
+        if (actions.hold_action) {
+            gestureHandlers.onHold = async ({ event }) => {
+                const holdContext = { pointer: pointerOf(event) };
+                lcardsLog.debug(`[LCARdSActionHandler] 🎯 Hold action triggered`);
+                await ensureAnimationsRegistered();
+                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+                if (currentAnimationManager && elementId) {
+                    currentAnimationManager.triggerAnimations(elementId, 'on_hold', holdContext);
+                }
+                playActionSound(actions.hold_action, defaultEntity, 'card_hold');
+                this._executeAction(actions.hold_action, liveHass(), element, defaultEntity);
+            };
+        }
+
+        // Hover animations (skipped when disableHover is set: non-interactive /
+        // decorative mode). Only a pointer that hovers starts them, never a touch.
+        if (elementId && !options.disableHover) {
+            gestureHandlers.onHoverStart = async () => {
+                lcardsLog.trace(`[LCARdSActionHandler] Hover on ${elementId}`);
+                await ensureAnimationsRegistered();
+                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+                if (currentAnimationManager && elementId) {
+                    currentAnimationManager.triggerAnimations(elementId, 'on_hover');
+                }
+                playSound('card_hover');
+            };
+            gestureHandlers.onHoverEnd = async () => {
+                await ensureAnimationsRegistered();
+                const currentAnimationManager = options.getAnimationManager?.() || window.lcards?.core?.getAnimationManager?.();
+                if (currentAnimationManager && elementId) {
+                    // Stop looping hover animations and trigger leave animations
+                    currentAnimationManager.stopAnimations?.(elementId, 'on_hover');
+                    currentAnimationManager.triggerAnimations(elementId, 'on_leave');
+                }
+            };
+        }
+
+        if (Object.keys(gestureHandlers).length) {
+            cleanupFunctions.push(attachGestures(element, gestureHandlers, {
+                capture: true,
+                // Taps inside a segment are always the segment's; holds only when the
+                // card says its segments own them (an elbow segment with its own input)
+                ignore: (target, kind) => (kind === 'click' || !!options.segmentsOwnHold) && insideSegment(target)
+            }));
         }
 
         // Add visual indicator that handlers are attached
