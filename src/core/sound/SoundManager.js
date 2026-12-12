@@ -109,7 +109,7 @@ export const SOUND_EVENT_LABELS = {
  */
 export class SoundManager extends BaseService {
   /** The sounds a first tap, hold or toggle needs (see _warmInteractionSounds()) */
-  static WARM_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'toggle_on', 'toggle_off', 'slider_drag_start', 'slider_drag_end'];
+  static WARM_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'toggle_on', 'toggle_off', 'slider_drag_start', 'slider_change', 'slider_drag_end'];
   static WARM_INTERVAL_MS = 30000;
 
   constructor() {

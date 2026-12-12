@@ -21,10 +21,11 @@ const idle = () => new Promise((resolve) => setTimeout(resolve, 700));
 
 describe('SoundManager: interaction sounds are downloaded after the first play', () => {
     it('downloads the other mapped interaction sounds, not the one just played or silent ones', async () => {
-        const { sm, preloaded } = manager({ card_tap: 'tap', card_hold: 'hold', toggle_on: 'on', toggle_off: null, alert_red: 'red' });
+        const { sm, preloaded } = manager({ card_tap: 'tap', card_hold: 'hold', toggle_on: 'on', toggle_off: null, slider_change: 'tick', alert_red: 'red' });
         sm.play('card_tap');
         await idle();
-        assert.deepEqual(preloaded.sort(), ['hold', 'on']);
+        // slider_change plays on the first drag tick, so it is warmed too
+        assert.deepEqual(preloaded.sort(), ['hold', 'on', 'tick']);
     });
 
     it('downloads nothing while no sound plays (sounds off)', async () => {
