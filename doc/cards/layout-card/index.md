@@ -116,7 +116,8 @@ The layout card takes the same options as the Layout View:
 - [Layout properties](../layout-view/#layout-properties): `grid-template-*`, `grid-gap`, `height`, `padding`, `card_margin`, `mediaquery` and more.
 - [Placing cards](../layout-view/#placing-cards-view-layout): each child card's `view_layout` (`grid-area`, alignment, margin, overflow).
 - [Per-area settings](../layout-view/#per-area-settings): backgrounds and borders for an area itself.
-- [Entrance](../layout-view/#entrance): the card's cells come on one after another each time it is shown. In the Layout Studio the **Layout** tab has an **Entrance** section with a **Play** button.
+- [Areas as rule targets](../layout-view/#areas-as-rule-targets): an area with an `id` or `tags` that a rule animates as a whole.
+- [Entrance](../layout-view/#entrance): the card's cells come on one after another each time it is shown. In the Layout Studio the **Layout** tab has an **Entrance** section with a **Play** button and the **Entrance order** list to drag the areas and cards into order.
 
 | Option | Default | Notes |
 |--------|---------|-------|

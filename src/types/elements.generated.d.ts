@@ -49,6 +49,7 @@ declare global {
         'lcards-datasource-studio-dialog': import('../editor/dialogs/lcards-datasource-studio-dialog.js').LCARdSDataSourceStudioDialog;
         'lcards-elbow': import('../cards/lcards-elbow.js').LCARdSElbow;
         'lcards-elbow-editor': import('../editor/cards/lcards-elbow-editor.js').LCARdSElbowEditor;
+        'lcards-entrance-area-order': import('../views/lcards-entrance-area-order.js').LCARdSEntranceAreaOrder;
         'lcards-filter-editor': import('../editor/components/lcards-filter-editor.js').LCARdSFilterEditor;
         'lcards-font-selector': import('../editor/components/editors/lcards-font-selector.js').LCARdSFontSelector;
         'lcards-fonts-tab': import('../panels/components/lcards-fonts-tab.js').LCARdSFontsTab;

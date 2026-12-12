@@ -658,6 +658,9 @@ export class AnimationManager extends BaseService {
         element: element,
         // The card around the element, for target: background (see _resolveBackgroundTargets)
         cardHost: this._findBackgroundHost(element) ?? existingScope?.cardHost ?? null,
+        // The elements an animation with no target plays on, when the scope is more
+        // than its element (overlayConfig.targets: a layout area's surface and cards)
+        targets: typeof overlayConfig.targets === 'function' ? overlayConfig.targets : null,
         activeAnimations: new Set(),
         triggerManager: triggerManager,
         // Track running animation instances by trigger type for stopAnimations()
@@ -1318,6 +1321,9 @@ export class AnimationManager extends BaseService {
             lcardsLog.warn(`[AnimationManager] Target not found: "${selector}" for overlay ${overlayId}`);
           }
         }
+      } else if (typeof scopeData.targets === 'function') {
+        // A scope of several elements (a layout area: its surface and its cards)
+        targetElements.push(...scopeData.targets().filter(Boolean));
       } else {
         // No target specified - use overlay's smart default
         let el = null;

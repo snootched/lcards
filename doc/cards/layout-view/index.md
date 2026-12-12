@@ -81,7 +81,7 @@ views:
 
 **Layout mode shapes the grid itself: tracks, areas and their settings.** Column and row headers sit in a gutter above and left of the grid, showing each track's size, and each area is drawn as a coloured outline with its name, so the real cards stay visible.
 
-- Settings open in a side panel on the right (a sheet at the bottom on a phone); the grid narrows while it is open, so the panel never covers a card.
+- Settings open in a side panel on the right (a sheet at the bottom on a phone); the grid narrows while it is open, so the panel never covers a card. Drag the panel's left edge to make it wider or narrower (double-click the edge for the default width); the width is kept on this device, for the Layout Studio too.
 - Drag the line between two columns or rows to resize them, and drag a header to reorder. Click a header for its size presets (`1fr`, `auto`, `200px`, `50%`, ...), **Insert left/right** (or above/below) and **Delete**.
 - Click an empty cell (or drag across empty cells) to create an area, and click an area to select it: drag its edge grips to resize it or its name to move it. Red cells mean another area is in the way.
 
@@ -415,6 +415,71 @@ cards:
 | `layout.areas.<area>.margin` | string | - | Default space round the area's card |
 | `layout.areas.<area>.overflow` | string | - | Default overflow for the area's card |
 | `layout.areas.<area>.z-index` | number | - | Stacking order of the area's backing |
+| `layout.areas.<area>.id` | string | - | Names the area for [rules](#areas-as-rule-targets) |
+| `layout.areas.<area>.tags` | list | - | Tags for [rules](#areas-as-rule-targets) |
+
+## Areas as rule targets
+
+**Give an area an `id` or `tags` and a rule can animate the whole area: its background and every card in it flicker, pulse or power down together.** Home Assistant's own cards in the area take part too.
+
+- A rule's `apply.animations` item names the area like a card: `overlay: <id>`, or `tag: <tag>` for every area and card with that tag. The rule itself sits on any LCARdS card on the page.
+- The animation plays on the area as it is, any preset: `flicker`, `power-fluctuation`, `glitch`, `blink`, `pulse`. A looping one stops when the rule stops matching.
+- Areas take animations only; style changes (`apply.overlays`) are for cards.
+- While you edit the layout, areas are not targets. In the editor, an area's settings have a **Rules** section for its ID and tags.
+
+```yaml live controls
+# Switch the toggle on: the whole status area flickers until it goes off
+type: custom:lcards-layout-card
+layout:
+  height: 180px
+  grid-template-columns: 1fr 2fr
+  grid-template-rows: 1fr 1fr
+  grid-template-areas: |
+    "switch status"
+    "switch status"
+  grid-gap: 8px
+  areas:
+    status:
+      background: var(--lcards-blue-darkest)
+      border-radius: var(--ha-border-radius-lg)
+      id: status-area
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: input_boolean.lcards_test_toggle
+    tap_action:
+      action: toggle
+    text:
+      name:
+        content: ALERT
+        show: true
+    view_layout:
+      grid-area: switch
+    rules:
+      - id: docs-area-flicker
+        when:
+          entity: input_boolean.lcards_test_toggle
+          state: "on"
+        apply:
+          animations:
+            - overlay: status-area
+              preset: flicker
+              loop: true
+  - type: custom:lcards-button
+    preset: bar-label-left
+    text:
+      label:
+        content: DECK 4
+    view_layout:
+      grid-area: status
+      align-self: start
+```
+
+::: details More about area targets
+- **Tags only:** an area with `tags` and no `id` gets an id of its own, so `tag:` finds it; give it an `id` to name it on its own.
+- **Ids:** letters, digits, `_` and `-`, like a card's `id`. Use an id no card or other area on the page uses.
+- **The layout card** takes the same `layout.areas.<area>.id` and `tags`.
+:::
 
 ## Entrance
 
@@ -474,7 +539,7 @@ cards:
 ```
 
 ::: details More about the entrance
-- **Editing:** in layout mode, **Grid settings** has an **Entrance** section with the effect, order, step and a **Play** button to watch it; each area's settings have its order and **No entrance**.
+- **Editing:** in layout mode, **Grid settings** has an **Entrance** section with the effect, order, step and a **Play** button to watch it. Under the effect, **Effect options** (collapsed) sets its duration, easing and own settings, such as where a slide comes from or how bright the CRT line flares; it writes `params`, and **Reset to the defaults** clears them. Its **Entrance order** list shows every area, and every card outside an area (marked with a card icon), in the order they come on: drag one (or use its arrows) to set the order, the eye turns its entrance off so it is simply there, pointing at a row outlines it on the grid (the rest dim) and clicking its name makes it pulse; **Automatic order** goes back to the order above. An area's order is kept in its area settings, a card's in its `view_layout.entrance`.
 - **Effect options:** `params` takes the preset's own options, as in a card's [animations](/core/animations/preset-reference), such as `duration`, or `from` and `distance` for `slide`.
 - **Once only:** `when: first` plays it the first time the view opens after the page loads, not on every return to it.
 - **Cards' own animations:** a card with its own `on_show` animation plays it as usual, while its cell is still coming on.

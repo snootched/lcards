@@ -88,6 +88,16 @@ const areaSettingsSchema = {
         'overflow':            { type: 'string' },
         'z-index':             { type: ['string', 'number'] },
         entrance:              cellEntranceSchema,
+        id: {
+            type: 'string',
+            pattern: '^[a-zA-Z0-9_-]+$',
+            description: "A rule target id for this area: a rule's apply.animations item with overlay: <id> plays on the whole area, its surface and every card in it.",
+        },
+        tags: {
+            type: 'array',
+            items: { type: 'string', pattern: '^[a-zA-Z0-9_-]+$' },
+            description: "Tags for rules: a rule's apply.animations item with tag: <name> plays on every area (and card) with the tag.",
+        },
     },
 };
 

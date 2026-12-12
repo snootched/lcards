@@ -289,6 +289,19 @@ test('parseLayoutConfig keeps every area name when tracks use repeat()', () => {
     assert.deepEqual(auto.areas[0], ['a', 'b', 'c'], 'auto-fill tracks can\'t be counted, so the areas row sets the width');
 });
 
+test('parseLayoutConfig gives one entry per track: repeat(N, ...) is expanded', () => {
+    // Regression: the grid editor measured repeat(4, 1fr) as one column, so its area
+    // outlines past that column were hidden (the entrance area list could not show them).
+    const { columns, rows } = L.parseLayoutConfig({
+        'grid-template-columns': '100px repeat(4, minmax(0, 1fr)) 300px',
+        'grid-template-rows': '70px repeat(2, 1fr 2fr) 40px',
+    });
+    assert.deepEqual(columns, ['100px', 'minmax(0, 1fr)', 'minmax(0, 1fr)', 'minmax(0, 1fr)', 'minmax(0, 1fr)', '300px']);
+    assert.deepEqual(rows, ['70px', '1fr', '2fr', '1fr', '2fr', '40px']);
+    // the same grid once joined; uncountable repeats stay as they are
+    assert.deepEqual(L.parseLayoutConfig({ 'grid-template-columns': 'repeat(auto-fill, 100px)' }).columns, ['repeat(auto-fill, 100px)']);
+});
+
 // ── Cells a card can follow (buttons drop the preset's 56px floor there) ──
 
 test('cellHeightDefinite: fixed rows always, fr and % only in a grid of a set height', () => {

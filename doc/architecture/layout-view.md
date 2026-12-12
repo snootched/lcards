@@ -131,8 +131,27 @@ Cards are **always placed**; per-card visibility is not the view's concern. Home
 - **Groups:** the grid items (cards, and area surfaces, which carry `data-area`) are grouped by `grid-area`; a card without one is its own group. A group's own `entrance` (area settings, merged with a card's `view_layout.entrance`) gives it an explicit `order` or `skip`.
 - **Order:** `orderEntranceGroups()` is pure (`tests/layout/layout-entrance.test.js`): rows or columns with a 4 px tolerance, `outward` by distance from the grid centre or a named area, `random`; numbered groups first.
 - **Playing:** every group's elements are hidden with `visibility` and `opacity` synchronously (opacity because a descendant can set `visibility: visible`: Home Assistant's light card ring did) (before the next paint); the next frame measures each group's box once, then each group is shown and the next one scheduled `step` ms after it started (chained, so a busy main thread delays the sequence instead of bunching it); each group and plays the entrance preset through `window.lcards.anim.animateElement`. `ENTRANCE_PRESETS` maps each name to a card animation preset with entrance defaults (from hidden to shown, once); each anime.js instance is reverted when it ends, so the cell is left exactly as it was. Disconnect, edit mode or a new run cancels it and shows everything.
-- **Editing:** `renderEntranceSettings()` (`layout-entrance-settings.js`) is the one section for the grid edit overlay's Grid settings and the Layout Studio's Layout tab; Play sends `play-entrance` (view) or calls `playEntrance()` on the studio's preview card. Area settings have order and skip.
+- **Editing:** `renderEntranceSettings()` (`layout-entrance-settings.js`) is the one section for the grid edit overlay's Grid settings and the Layout Studio's Layout tab; its collapsed **Effect options** renders `ENTRANCE_OPTION_FIELDS[preset]` (a hand-picked subset of each preset's params: no loops, nothing that ends the cell hidden), showing the entrance default over the preset's schema default, saving only changed values in `params` (another effect clears them); Play sends `play-entrance` (view) or calls `playEntrance()` on the studio's preview card. Area settings have order and skip. The section's **Entrance order** list (`lcards-entrance-area-order.js`, lazy with both editors) lists every area and every card outside an area in play order (`entranceList()` in `layout-entrance-areas.js`, keys: the area's name, `#<card index>`): positions from the overlay's `entranceRects()` (area cells, the card elements' boxes from the host's `getCardElements()`, so auto-placed cards are read where they are drawn), else the grid template and a card's `grid-column` / `grid-row`; explicit orders first, `random` shown in reading order, skipped last. A drag or an arrow numbers every playing item 1..N (`withEntranceOrder()`: areas in `layout.areas`, cards in `view_layout.entrance`), the eye sets `skip`, **Automatic order** removes the numbers; `entrance-order-changed` carries layout and cards to one save (the view's `_onEntranceOrderChanged`, the Studio's `_commit`). Its `area-highlight` event (`{ key, pulse }`) reaches the overlay's `highlightArea()`: an area gets `highlighted` / `pulsed`, a card a `.card-spot` ring over its box, and the overlay's `spotlight` attribute dims the areas.
 - **Strategies:** the shell strategies copy their `entrance` config into the view's `layout`.
+
+---
+
+## The edit dock's width
+
+The dock (`.edit-dock`, `layout-edit-chrome.js`) is `var(--lcards-edit-dock-width, 340px)` wide, and the view (`:host([dock-open])`) and the Layout Studio's canvas (`.canvas.dock-open`) leave that much room. `followDockWidth(el)` keeps the variable on the view host and the studio canvas in step with `dockWidth()` (localStorage `lcards-edit-dock-width`, clamped 280 to 720 px and 60% of the window). `renderDockResizeHandle()` is the dock's left edge: while dragging only the dock's inline width changes; on release `setDockWidth()` saves it and fires a window event, so the grid reflows once. Double-click resets, arrow keys step 20 px; hidden in the phone sheet. Tests: `tests/browser/layout-edit-dock.spec.js`.
+
+---
+
+## Areas as rule targets
+
+`layout-area-targets.js` (main chunk, shared by the view and the layout card). After each placement outside edit mode (`_syncAreaTargets()`; the layout card also skips the picker, previews and the Studio), every area whose `layout.areas.<area>` has an `id` or `tags` (tags only: a generated `layout-N-area-<name>` id) is registered like a card:
+
+- `systemsManager.registerOverlay(id, { type: 'layout-area', tags, animationScope: id })`, so the rules engine's `overlay`, `tag` and `pattern` selectors find it.
+- `animationManager.onOverlayRendered(id, element, { animations: [], targets })`: the scope's element is the area surface (else its first card); `targets()` returns the area's surface and its cards, read live at play time. `playAnimation()` uses a scope's `targets` when an animation names no `target`, so one rule animation runs on every element of the area together.
+- Re-registered only when the surface element changes (a placement rebuilds surfaces; `onOverlayRendered` carries running loops over); dropped on disconnect, in edit mode and when the area loses its `id`/`tags` (`destroyOverlayScope`, `unregisterOverlay`).
+- Animations only: no card listens for `apply.overlays` patches on an area id.
+
+Tests: `tests/browser/layout-area-rule.spec.js`.
 
 ---
 

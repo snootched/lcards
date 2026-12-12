@@ -44,11 +44,12 @@ import {
     renderModeToggle,
     renderBarHint,
     renderPanelHeader,
+    renderDockResizeHandle,
 } from './layout-edit-chrome.js';
 // Side-effect imports: registers components used by the area settings panel.
 import '../editor/components/shared/lcards-color-picker.js';
 import '../editor/components/shared/lcards-form-section.js';
-import { renderEntranceSettings } from './layout-entrance-settings.js';
+import { renderEntranceSettings, entranceSettingsStyles } from './layout-entrance-settings.js';
 
 // ─── Per-area settings option lists ─────────────────────────────────────────
 const AREA_ALIGN_V_OPTIONS = [
@@ -165,11 +166,14 @@ export class LCARdSGridEditOverlay extends LitElement {
         measureRows:    { attribute: false }, // resolved px tracks for the ghost grid (optional)
         measureOffset:  { attribute: false }, // {top, left} px of the real grid's first cell (optional)
         cardConfigs: { attribute: false },
+        getCardElements: { attribute: false }, // () => the card elements, in cardConfigs order (entrance list: cards outside an area)
         layout:      { attribute: false }, // full layout object for settings panel
         hideCardMode: { attribute: false }, // hide the "Edit Cards" toolbar toggle (card editor uses a list instead)
         hideSettings: { attribute: false }, // hide the toolbar "grid settings" button (studio uses its Layout tab)
 
         _selectedArea:   { state: true },
+        _highlightedArea: { state: true }, // area pointed at from a list (the entrance's Area order) | null
+        _pulsedArea:     { state: true },   // area pulsing after a click on its name in a list | null
         _renaming:     { state: true }, // area name being renamed via in-bar input | null
         _trackPopover: { state: true }, // { axis, index } | null — track size popover
         _selStart:       { state: true },
@@ -192,6 +196,8 @@ export class LCARdSGridEditOverlay extends LitElement {
         this.areas          = Array(3).fill(null).map(() => Array(3).fill('.'));
         this.gap            = '5px';
         this.cardConfigs    = [];
+        /** @type {(() => HTMLElement[]) | null} */
+        this.getCardElements = null;
         this.layout         = {};
         this.measureColumns = undefined;
         this.measureRows    = undefined;
@@ -246,7 +252,7 @@ export class LCARdSGridEditOverlay extends LitElement {
     // Styles
     // ──────────────────────────────────────────────────────────────────────
 
-    static styles = [editBarStyles, editPanelStyles, editDockStyles, css`
+    static styles = [editBarStyles, editPanelStyles, editDockStyles, entranceSettingsStyles, css`
         :host {
             display: block;
             position: absolute;
@@ -376,6 +382,28 @@ export class LCARdSGridEditOverlay extends LitElement {
             background: color-mix(in srgb, var(--area-color) min(100%, calc(var(--area-tint, 60%) + 10%)), transparent);
         }
         .area-overlay.dragging { opacity: 0.4; }
+        /* Pointed at from a list outside the grid (the entrance's Area order) */
+        /* The others dim so the one pointed at stands out whatever its colours */
+        :host([spotlight]) .area-overlay:not(.highlighted):not(.pulsed) {
+            /* the card background (HA-LCARS's --primary-background-color does not resolve here) */
+            background: color-mix(in srgb, var(--card-background-color, var(--secondary-background-color)) 80%, transparent);
+            border-color: transparent;
+        }
+        .area-overlay.highlighted,
+        .area-overlay.pulsed {
+            border: var(--ha-border-width-lg) solid var(--primary-text-color);
+            box-shadow: 0 0 0 var(--ha-border-width-md) var(--primary-color), inset 0 0 0 var(--ha-border-width-md) var(--primary-color);
+            background: transparent;
+        }
+        .area-overlay.card-spot { display: block; pointer-events: none; }
+        .area-overlay.pulsed { animation: area-pulse 0.8s ease-in-out 3; }
+        @keyframes area-pulse {
+            0%, 100% { background: transparent; }
+            50% { background: color-mix(in srgb, var(--primary-text-color) 30%, transparent); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .area-overlay.pulsed { animation: none; }
+        }
         .area-label {
             position: absolute;
             top: 50%;
@@ -711,6 +739,7 @@ export class LCARdSGridEditOverlay extends LitElement {
 
     updated() {
         this.style.setProperty('--area-tint', `${this._areaTint}%`);
+        this.toggleAttribute('spotlight', !!(this._highlightedArea || this._pulsedArea));
         this._scheduleMeasure();
         // Tell the host when the dock opens or closes, so it can narrow the grid.
         const open = this._dockOpen;
@@ -818,6 +847,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             ${this._selStart && this._selEnd ? html`<div class="sel-rect" id="sel-rect"></div>` : nothing}
             ${this._showNameInput ? this._renderNamePopup() : nothing}
             ${this._renderAreaGrips()}
+            ${this._renderCardSpot()}
             ${this._areaDragPreview ? html`<div class="area-preview ${this._areaDragPreview.ok ? 'ok' : 'blocked'}" id="area-preview"></div>` : nothing}
             ${this._renderToolbar()}
             ${this._renderDock()}
@@ -933,6 +963,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             <aside class="edit-dock" id="dock" aria-label="${title}"
                 @click=${(e) => e.stopPropagation()}
                 @keydown=${(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>
+                ${renderDockResizeHandle()}
                 ${renderPanelHeader(title, () => this._openDock(null))}
                 <div class="edit-dock-body">${body}</div>
             </aside>
@@ -974,10 +1005,79 @@ export class LCARdSGridEditOverlay extends LitElement {
     }
 
     /** Grid settings, Entrance (layout.entrance): the shared section. */
+    /**
+     * Point at an area from outside the grid (the entrance's Area order list):
+     * outlined while `name` is set (null clears), or pulsing for 2.5 s with `pulse`.
+     * @param {string|null} name
+     * @param {{ pulse?: boolean }} [opts]
+     */
+    highlightArea(name, { pulse = false } = {}) {
+        if (!pulse) { this._highlightedArea = name; return; }
+        clearTimeout(this._pulseTimer);
+        // restart the animation when the same area is clicked again
+        this._pulsedArea = null;
+        requestAnimationFrame(() => {
+            this._pulsedArea = name;
+            this._pulseTimer = setTimeout(() => { this._pulsedArea = null; }, 2500);
+        });
+    }
+
+    /**
+     * Where each area and each card outside an area sits, in overlay px, keyed as the
+     * entrance list keys them (the area's name, '#<card index>'): the list orders by
+     * the grid as it is drawn, auto-placed cards included.
+     * @returns {Map<string, { x: number, y: number, width: number, height: number }>}
+     */
+    entranceRects() {
+        /** @type {Map<string, { x: number, y: number, width: number, height: number }>} */
+        const rects = new Map();
+        for (const name of getAreaNames(this.areas)) {
+            const b = getAreaBounds(this.areas, name);
+            const tl = b && this._cells[b.r1]?.[b.c1];
+            const br = b && this._cells[b.r2 - 1]?.[b.c2 - 1];
+            if (tl && br) rects.set(name, { x: tl.left, y: tl.top, width: br.right - tl.left, height: br.bottom - tl.top });
+        }
+        const els = this.getCardElements?.() ?? [];
+        (this.cardConfigs ?? []).forEach((c, i) => {
+            if (c?.view_layout?.['grid-area']) return;
+            const r = this._cardRect(els[i]);
+            if (r) rects.set(`#${i}`, r);
+        });
+        return rects;
+    }
+
+    /** A card element's box in overlay px, or null when it is not shown. @param {HTMLElement|undefined} el */
+    _cardRect(el) {
+        if (!el?.isConnected) return null;
+        const box = el.getBoundingClientRect();
+        if (!box.width && !box.height) return null;
+        const tl = this._toLocal(box.left, box.top);
+        const br = this._toLocal(box.right, box.bottom);
+        return { x: tl.x, y: tl.y, width: br.x - tl.x, height: br.y - tl.y };
+    }
+
+    /** The ring round a card outside an area pointed at from the entrance list. */
+    _renderCardSpot() {
+        const key = this._pulsedArea ?? this._highlightedArea;
+        if (!key?.startsWith('#')) return nothing;
+        const r = this._cardRect(this.getCardElements?.()?.[Number(key.slice(1))]);
+        if (!r) return nothing;
+        return html`<div class="area-overlay card-spot ${this._pulsedArea === key ? 'pulsed' : 'highlighted'}"
+            style="left:${r.x}px; top:${r.y}px; width:${r.width}px; height:${r.height}px;"></div>`;
+    }
+
     _renderEntranceSettings(layout) {
         return renderEntranceSettings({
             layout, hass: this.hass, areas: this.areas,
+            cards: this.cardConfigs ?? [],
+            rects: this._cells.length ? this.entranceRects() : null,
             onChange: (entrance) => this._emitLayoutProp('entrance', entrance),
+            onOrderChange: ({ areaSettings, cards }) => {
+                const layout = /** @type {Record<string, any>} */ ({ ...(this.layout ?? {}) });
+                if (areaSettings) layout.areas = areaSettings; else delete layout.areas;
+                this.dispatchEvent(new CustomEvent('entrance-order-changed', { detail: { layout, cards }, bubbles: false }));
+            },
+            onAreaHighlight: (key, pulse) => this.highlightArea(key, { pulse }),
             onPlay: () => this.dispatchEvent(new CustomEvent('play-entrance', { bubbles: false })),
         });
     }
@@ -1173,7 +1273,7 @@ export class LCARdSGridEditOverlay extends LitElement {
 
             return html`
                 <div
-                    class="area-overlay ${isSelected ? 'selected' : ''} ${isRenaming ? 'renaming' : ''} ${this._areaDrag?.name === name && this._areaDrag.moved ? 'dragging' : ''}"
+                    class="area-overlay ${isSelected ? 'selected' : ''} ${isRenaming ? 'renaming' : ''} ${this._areaDrag?.name === name && this._areaDrag.moved ? 'dragging' : ''} ${this._highlightedArea === name ? 'highlighted' : ''} ${this._pulsedArea === name ? 'pulsed' : ''}"
                     id="ao-${name}"
                     style="display:none; --area-color: ${bg};"
                     @click=${(e) => { e.stopPropagation(); if (this._consumeReorderClick()) return; this._selectArea(name); }}
@@ -2063,6 +2163,30 @@ export class LCARdSGridEditOverlay extends LitElement {
                             .checked=${s.entrance?.skip === true}
                             @change=${(e) => set('entrance', this._cellEntrance(s.entrance, { skip: e.target.checked || undefined }))}
                         >No entrance (always there)</ha-switch>
+                    </lcards-form-section>
+
+                    <lcards-form-section header="Rules" icon="mdi:script-text-outline" ?expanded=${false} ?outlined=${true}
+                        description="Name this area so a rule can animate it, surface and cards together">
+                        <ha-input
+                            label="ID"
+                            .value=${s.id ?? ''}
+                            hint="A rule animation with overlay: this id plays on the whole area (letters, digits, _ and -)"
+                            @change=${(e) => {
+                                const v = String(e.target.value ?? '').trim();
+                                set('id', /^[a-zA-Z0-9_-]+$/.test(v) ? v : undefined);
+                            }}
+                        ></ha-input>
+                        <ha-selector
+                            .hass=${this.hass}
+                            .label=${'Tags'}
+                            .helper=${'A rule animation with tag: one of these plays on every area and card with it'}
+                            .selector=${{ select: { multiple: true, custom_value: true, options: [] } }}
+                            .value=${Array.isArray(s.tags) ? s.tags : []}
+                            @value-changed=${(e) => {
+                                const tags = (e.detail.value ?? []).filter((t) => /^[a-zA-Z0-9_-]+$/.test(t));
+                                set('tags', tags.length ? tags : undefined);
+                            }}
+                        ></ha-selector>
                     </lcards-form-section>
                 </div>
         `;

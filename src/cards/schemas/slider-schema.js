@@ -9,59 +9,15 @@
  */
 
 import { PICARD_OPTIONS, DEMO_OPTIONS } from '../../core/packs/components/sliders/component-options.js';
+import { NAMED_EASE_OPTIONS } from './schema-options.js';
 import { dataSourcesSchema, simpleColorSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, actionSchema, animationSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
 
-// value_tween.ease options: every anime.js v4 named easing that takes no extra
-// params (same set offered in lcards-animation-editor.js), plus 'spring' — the
-// one parametrized option, which the card special-cases via anime.createSpring().
-// Deliberately excludes cubicBezier/steps/custom-linear-points/irregular/custom,
-// which require a params UI we're not building for this bespoke, single-card feature.
+// value_tween.ease options: every anime.js named easing (NAMED_EASE_OPTIONS) plus
+// 'spring', the one parametrized option, which the card special-cases via
+// anime.createSpring(). cubicBezier/steps/linear points/irregular/custom need a
+// params UI we're not building for this bespoke, single-card feature.
 const _valueTweenEaseOptions = [
-    { value: 'linear', label: 'Linear' },
-    { value: 'in', label: 'Power - In' },
-    { value: 'out', label: 'Power - Out' },
-    { value: 'inOut', label: 'Power - In/Out' },
-    { value: 'outIn', label: 'Power - Out/In' },
-    { value: 'inQuad', label: 'Quad - In' },
-    { value: 'outQuad', label: 'Quad - Out (default)' },
-    { value: 'inOutQuad', label: 'Quad - In/Out' },
-    { value: 'outInQuad', label: 'Quad - Out/In' },
-    { value: 'inCubic', label: 'Cubic - In' },
-    { value: 'outCubic', label: 'Cubic - Out' },
-    { value: 'inOutCubic', label: 'Cubic - In/Out' },
-    { value: 'outInCubic', label: 'Cubic - Out/In' },
-    { value: 'inQuart', label: 'Quart - In' },
-    { value: 'outQuart', label: 'Quart - Out' },
-    { value: 'inOutQuart', label: 'Quart - In/Out' },
-    { value: 'outInQuart', label: 'Quart - Out/In' },
-    { value: 'inQuint', label: 'Quint - In' },
-    { value: 'outQuint', label: 'Quint - Out' },
-    { value: 'inOutQuint', label: 'Quint - In/Out' },
-    { value: 'outInQuint', label: 'Quint - Out/In' },
-    { value: 'inSine', label: 'Sine - In' },
-    { value: 'outSine', label: 'Sine - Out' },
-    { value: 'inOutSine', label: 'Sine - In/Out' },
-    { value: 'outInSine', label: 'Sine - Out/In' },
-    { value: 'inExpo', label: 'Expo - In' },
-    { value: 'outExpo', label: 'Expo - Out' },
-    { value: 'inOutExpo', label: 'Expo - In/Out' },
-    { value: 'outInExpo', label: 'Expo - Out/In' },
-    { value: 'inCirc', label: 'Circ - In' },
-    { value: 'outCirc', label: 'Circ - Out' },
-    { value: 'inOutCirc', label: 'Circ - In/Out' },
-    { value: 'outInCirc', label: 'Circ - Out/In' },
-    { value: 'inBack', label: 'Back - In' },
-    { value: 'outBack', label: 'Back - Out' },
-    { value: 'inOutBack', label: 'Back - In/Out' },
-    { value: 'outInBack', label: 'Back - Out/In' },
-    { value: 'inElastic', label: 'Elastic - In' },
-    { value: 'outElastic', label: 'Elastic - Out' },
-    { value: 'inOutElastic', label: 'Elastic - In/Out' },
-    { value: 'outInElastic', label: 'Elastic - Out/In' },
-    { value: 'inBounce', label: 'Bounce - In' },
-    { value: 'outBounce', label: 'Bounce - Out' },
-    { value: 'inOutBounce', label: 'Bounce - In/Out' },
-    { value: 'outInBounce', label: 'Bounce - Out/In' },
+    ...NAMED_EASE_OPTIONS,
     { value: 'spring', label: 'Spring - Physics-based' }
 ];
 

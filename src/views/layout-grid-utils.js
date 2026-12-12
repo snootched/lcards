@@ -671,12 +671,20 @@ export function parseLayoutConfig(layout) {
     // Accept both grid-gap and gap (custom-layout uses grid-gap; CSS standard is gap)
     const gap = layout?.['grid-gap'] ?? layout?.gap ?? '5px';
 
+    // One entry per real track: a countable repeat(N, ...) is expanded, so the grid
+    // editor's headers, cells and area outlines see every column and row (it measured
+    // repeat(4, 1fr) as one column and hid the areas past it). Same CSS once joined;
+    // repeat(auto-fill / auto-fit, ...) can't be counted and stays one token.
+    const parseTracks = (/** @type {string} */ str) => {
+        const tracks = parseTrackList(str);
+        return expandTracks(tracks) ?? tracks;
+    };
     const columns = layout?.['grid-template-columns']
-        ? parseTrackList(layout['grid-template-columns'])
+        ? parseTracks(layout['grid-template-columns'])
         : ['1fr', '1fr', '1fr'];
 
     const rows = layout?.['grid-template-rows']
-        ? parseTrackList(layout['grid-template-rows'])
+        ? parseTracks(layout['grid-template-rows'])
         : ['1fr', '1fr', '1fr'];
 
     // If areas not provided, default to all-empty grid (no named areas)

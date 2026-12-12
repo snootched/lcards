@@ -28,8 +28,8 @@ import {
 } from '../../views/layout-grid-utils.js';
 import { showConfirmDeleteDialog, showInfoDialog } from '../../views/layout-edit-dialogs.js';
 import { measureGridFrame } from '../../views/layout-render.js';
-import { renderEntranceSettings } from '../../views/layout-entrance-settings.js';
-import { EDIT_DOCK_WIDTH, DOCK_SHEET_BREAKPOINT } from '../../views/layout-edit-chrome.js';
+import { renderEntranceSettings, entranceSettingsStyles } from '../../views/layout-entrance-settings.js';
+import { EDIT_DOCK_WIDTH, DOCK_SHEET_BREAKPOINT, followDockWidth } from '../../views/layout-edit-chrome.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-color-picker.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
@@ -117,6 +117,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._dockWidthUnsub?.();
+        this._dockWidthUnsub = this._dockWidthCanvas = null;
         this._realGridObserver?.disconnect();
         this._realGridObserver = null;
         this._previewEl?.remove();
@@ -151,6 +153,12 @@ export class LCARdSLayoutStudioDialog extends LitElement {
     _syncCanvas() {
         const canvas = this.renderRoot?.querySelector('#canvas');
         if (!canvas) return;
+        // The edit dock's width on this device (resizable by its edge)
+        if (this._dockWidthCanvas !== canvas) {
+            this._dockWidthUnsub?.();
+            this._dockWidthUnsub = followDockWidth(/** @type {HTMLElement} */ (canvas));
+            this._dockWidthCanvas = canvas;
+        }
 
         if (!this._previewEl) {
             this._previewEl = document.createElement('lcards-layout-card');
@@ -203,6 +211,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         o.areas       = areas;
         o.gap         = gap;
         o.cardConfigs = this.config?.cards ?? [];
+        o.getCardElements = () => /** @type {any} */ (this._previewEl)?._cardElements ?? [];
         o.layout      = this.config?.layout ?? {};
     }
 
@@ -418,6 +427,14 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 ${renderEntranceSettings({
                     layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
                     onChange: (entrance) => setLayout('entrance', entrance),
+                    cards: this.config?.cards ?? [],
+                    rects: /** @type {any} */ (this._overlayEl)?._cells?.length ? /** @type {any} */ (this._overlayEl).entranceRects() : null,
+                    onOrderChange: ({ areaSettings, cards }) => {
+                        const l = { ...layout };
+                        if (areaSettings) l.areas = areaSettings; else delete l.areas;
+                        this._commit({ ...this.config, layout: l, cards });
+                    },
+                    onAreaHighlight: (key, pulse) => /** @type {any} */ (this._overlayEl)?.highlightArea?.(key, { pulse }),
                     onPlay: () => /** @type {any} */ (this._previewEl)?.playEntrance?.(),
                 })}
             </div>
@@ -743,6 +760,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         return [
             editorStyles,
             studioDialogStyles,
+            entranceSettingsStyles,
             messageStyles,
             css`
                 :host { display: block; }
@@ -780,7 +798,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     overflow: hidden;
                 }
                 .canvas lcards-layout-card { display: block; width: 100%; height: 100%; }
-                .canvas.dock-open { padding-right: ${EDIT_DOCK_WIDTH}px; }
+                .canvas.dock-open { padding-right: var(--lcards-edit-dock-width, ${EDIT_DOCK_WIDTH}px); }
                 @media (max-width: ${DOCK_SHEET_BREAKPOINT}px) {
                     .canvas.dock-open { padding-right: 0; }
                 }
