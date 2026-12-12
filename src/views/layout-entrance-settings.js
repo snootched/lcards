@@ -11,10 +11,18 @@ import './lcards-entrance-area-order.js';
 const select = (options) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
 /**
- * @param {{ layout: any, hass: any, areas: string[][], onChange: (entrance: any) => void, onAreasChange: (areas: any) => void, onAreaHighlight?: (name: string|null, pulse: boolean) => void, onPlay: () => void, headerLevel?: string }} opts
+ * @param {{
+ *   layout: any, hass: any, areas: string[][],
+ *   cards?: any[],                                   // the layout's card configs (cards outside an area are listed too)
+ *   rects?: Map<string, any> | null,                 // where each area and card sits on the grid, measured by the editor
+ *   onChange: (entrance: any) => void,
+ *   onOrderChange: (next: { areaSettings: any, cards: any[] }) => void,
+ *   onAreaHighlight?: (key: string|null, pulse: boolean) => void,
+ *   onPlay: () => void, headerLevel?: string,
+ * }} opts
  * @returns {import('lit').TemplateResult}
  */
-export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasChange, onAreaHighlight, onPlay, headerLevel }) {
+export function renderEntranceSettings({ layout, hass, areas, cards = [], rects = null, onChange, onOrderChange, onAreaHighlight, onPlay, headerLevel }) {
     const e = layout?.entrance ?? null;
     const on = !!e && e.enabled !== false;
     const set = (/** @type {Record<string, any>} */ patch) => {
@@ -69,13 +77,15 @@ export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasC
                     .value=${e.when ?? 'always'}
                     @value-changed=${(/** @type {any} */ ev) => set({ when: ev.detail.value === 'always' ? undefined : ev.detail.value })}
                 ></ha-selector>
-                ${getAreaNames(areas).length ? html`
+                ${getAreaNames(areas).length || cards.some((c) => !c?.view_layout?.['grid-area']) ? html`
                     <lcards-entrance-area-order
+                        .cards=${cards}
+                        .rects=${rects}
                         .grid=${areas}
                         .areaSettings=${layout?.areas}
                         .entrance=${e}
-                        @areas-changed=${(/** @type {any} */ ev) => onAreasChange(ev.detail.areas)}
-                        @area-highlight=${(/** @type {any} */ ev) => onAreaHighlight?.(ev.detail.name, !!ev.detail.pulse)}
+                        @entrance-order-changed=${(/** @type {any} */ ev) => onOrderChange(ev.detail)}
+                        @area-highlight=${(/** @type {any} */ ev) => onAreaHighlight?.(ev.detail.key, !!ev.detail.pulse)}
                     ></lcards-entrance-area-order>` : nothing}
                 <div class="edit-panel-actions">
                     <ha-button appearance="plain" size="s" @click=${onPlay}>

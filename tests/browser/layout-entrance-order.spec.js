@@ -53,7 +53,7 @@ async function mountView(page) {
 /** The list's rows as "position name" (a skipped area: "- name"). */
 const rows = (page) => page.evaluate(() => {
     const list = window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay').shadowRoot.querySelector('lcards-entrance-area-order');
-    return [...list.shadowRoot.querySelectorAll('.row')].map(r => `${r.querySelector('.pos').textContent} ${r.dataset.area}`);
+    return [...list.shadowRoot.querySelectorAll('.row')].map(r => `${r.querySelector('.pos').textContent} ${r.dataset.key}`);
 });
 
 /** The last saved layout.areas. */
@@ -66,7 +66,7 @@ test('the list shows the automatic order, and a drag numbers every area', async 
     expect(await rows(page)).toEqual(['1 header', '2 left', '3 centre', '4 right', '5 footer']);
 
     // Drag footer onto header: footer first, the rest keep their order.
-    await list(page).locator('.row[data-area="footer"] .drag-handle').dragTo(list(page).locator('.row[data-area="header"]'));
+    await list(page).locator('.row[data-key="footer"] .drag-handle').dragTo(list(page).locator('.row[data-key="header"]'));
     await expect.poll(() => rows(page)).toEqual(['1 footer', '2 header', '3 left', '4 centre', '5 right']);
     expect(await savedAreas(page)).toEqual({
         footer: { entrance: { order: 1 } },
@@ -80,11 +80,11 @@ test('the list shows the automatic order, and a drag numbers every area', async 
 test('arrows move an area, the eye skips it, automatic order clears the numbers', async ({ page }) => {
     await mountView(page);
     // centre up one place
-    await list(page).locator('.row[data-area="centre"] ha-icon-button').nth(0).click();
+    await list(page).locator('.row[data-key="centre"] ha-icon-button').nth(0).click();
     await expect.poll(() => rows(page)).toEqual(['1 header', '2 centre', '3 left', '4 right', '5 footer']);
 
     // header: no entrance (always there); it moves to the end, unnumbered
-    await list(page).locator('.row[data-area="header"] ha-icon-button').nth(2).click();
+    await list(page).locator('.row[data-key="header"] ha-icon-button').nth(2).click();
     await expect.poll(() => rows(page)).toEqual(['1 centre', '2 left', '3 right', '4 footer', '- header']);
     expect((await savedAreas(page)).header).toEqual({ background: 'red', entrance: { skip: true } });
 
@@ -100,7 +100,7 @@ const areaClass = (page, name) => page.evaluate((n) => window.__view.shadowRoot.
 
 test('pointing at a row outlines its area on the grid; clicking its name pulses it', async ({ page }) => {
     await mountView(page);
-    const row = list(page).locator('.row[data-area="centre"]');
+    const row = list(page).locator('.row[data-key="centre"]');
     await row.hover();
     await expect.poll(() => areaClass(page, 'centre')).toContain('highlighted');
     expect(await areaClass(page, 'left')).not.toContain('highlighted');
@@ -109,7 +109,7 @@ test('pointing at a row outlines its area on the grid; clicking its name pulses 
     await expect.poll(() => areaClass(page, 'centre')).not.toContain('highlighted');
 
     // a click (or a tap) on the name: a pulse that ends by itself
-    await list(page).locator('.row[data-area="footer"] .name').click();
+    await list(page).locator('.row[data-key="footer"] .name').click();
     await expect.poll(() => areaClass(page, 'footer')).toContain('pulsed');
     await expect.poll(() => areaClass(page, 'footer'), { timeout: 4000 }).not.toContain('pulsed');
     // clicking a name changes nothing in the config
@@ -139,8 +139,103 @@ test('a layout with one area still lists it: its entrance can be switched off an
     }, one);
     await expect.poll(() => rows(page)).toEqual(['1 main']);
     // nothing to reorder: no drag handle, no arrows
-    await expect(list(page).locator('.row[data-area="main"] .drag-handle')).toHaveClass(/off/);
-    await expect(list(page).locator('.row[data-area="main"] ha-icon-button').nth(0)).toHaveAttribute('disabled', '');
-    await list(page).locator('.row[data-area="main"] ha-icon-button').nth(2).click();
+    await expect(list(page).locator('.row[data-key="main"] .drag-handle')).toHaveClass(/off/);
+    await expect(list(page).locator('.row[data-key="main"] ha-icon-button').nth(0)).toHaveAttribute('disabled', '');
+    await list(page).locator('.row[data-key="main"] ha-icon-button').nth(2).click();
     await expect.poll(() => savedAreas(page)).toEqual({ main: { entrance: { skip: true } } });
+});
+
+test('cards outside an area are listed too: reorder, skip and show them like areas', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await mountCase(page, 'button-lozenge');
+    const cfg = {
+        ...VIEW,
+        layout: { ...VIEW.layout, 'grid-template-columns': '1fr 1fr', 'grid-template-rows': '80px 1fr', 'grid-template-areas': '"head head" ". ."', areas: {} },
+        cards: [
+            { type: 'custom:test-card', view_layout: { 'grid-area': 'head' } },
+            { type: 'custom:test-card' },   // auto-placed: row 2, col 1
+            { type: 'custom:test-card', view_layout: { 'grid-column': '2', 'grid-row': '2' } },
+        ],
+    };
+    await page.evaluate(async (viewConfig) => {
+        if (!customElements.get('test-card')) {
+            customElements.define('test-card', class extends HTMLElement {
+                connectedCallback() { Object.assign(this.style, { display: 'block', height: '100%', background: '#345' }); }
+            });
+        }
+        document.getElementById('mount').innerHTML = '';
+        window.__saves = [];
+        const view = document.createElement('lcards-layout-view');
+        view.style.cssText = 'position:absolute;left:0;top:0;width:900px;';
+        view.path = ['views', 0];
+        view.setConfig(viewConfig);
+        view.cards = viewConfig.cards.map((config) => { const el = document.createElement('test-card'); el.config = config; return el; });
+        view.lovelace = { editMode: true, config: { views: [viewConfig] }, saveConfig: async (c) => { window.__saves.push(c); } };
+        window.__view = view;
+        document.body.appendChild(view);
+        await customElements.whenDefined('lcards-grid-edit-overlay');
+        await new Promise(r => setTimeout(r, 300));
+        const ov = view.shadowRoot.querySelector('lcards-grid-edit-overlay');
+        ov._openDock({ settings: true });
+        await ov.updateComplete;
+    }, cfg);
+    // the auto-placed card (#1) is read where it is drawn: bottom left, before #2
+    await expect.poll(() => rows(page)).toEqual(['1 head', '2 #1', '3 #2']);
+    await expect(list(page).locator('.row[data-key="#1"] .name')).toHaveText('test-card 2');
+
+    // move the right-hand card to the top: one save, areas and cards together
+    await list(page).locator('.row[data-key="#2"] ha-icon-button').nth(0).click();
+    await list(page).locator('.row[data-key="#2"] ha-icon-button').nth(0).click();
+    await expect.poll(() => rows(page)).toEqual(['1 #2', '2 head', '3 #1']);
+    const saved = await page.evaluate(() => window.__saves.at(-1).views[0]);
+    expect(saved.layout.areas).toEqual({ head: { entrance: { order: 2 } } });
+    expect(saved.cards[2].view_layout).toEqual({ 'grid-column': '2', 'grid-row': '2', entrance: { order: 1 } });
+    expect(saved.cards[1].view_layout).toEqual({ entrance: { order: 3 } });
+
+    // the eye: the card is just there
+    await list(page).locator('.row[data-key="#1"] ha-icon-button').nth(2).click();
+    await expect.poll(async () => (await page.evaluate(() => window.__saves.at(-1).views[0].cards[1].view_layout))).toEqual({ entrance: { skip: true } });
+
+    // pointing at a card row rings the card on the grid
+    await list(page).locator('.row[data-key="#2"]').hover();
+    const spot = await page.evaluate(() => {
+        const ov = window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay');
+        const s = ov.shadowRoot.querySelector('.card-spot');
+        const card = window.__view.cards[2].getBoundingClientRect();
+        const r = s?.getBoundingClientRect();
+        return r ? { dx: Math.abs(r.left - card.left), dw: Math.abs(r.width - card.width) } : null;
+    });
+    expect(spot).not.toBeNull();
+    expect(spot.dx).toBeLessThan(2);
+    expect(spot.dw).toBeLessThan(2);
+});
+
+test('Layout Studio: a layout card with no areas lists its cards in the order they sit, and saves an order', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.evaluate(async () => {
+        await customElements.get('lcards-layout-card').getConfigElement();
+        await customElements.whenDefined('lcards-layout-studio-dialog');
+        const btn = (label) => ({ type: 'custom:lcards-button', preset: 'lozenge', text: { name: { content: label, show: true } } });
+        const studio = /** @type {any} */ (document.createElement('lcards-layout-studio-dialog'));
+        studio.hass = /** @type {any} */ (document.querySelector('#mount > *')).hass;
+        studio.config = {
+            type: 'custom:lcards-layout-card',
+            layout: { height: '300px', 'grid-template-columns': '1fr 1fr', 'grid-template-rows': '1fr 1fr', entrance: { preset: 'fade' } },
+            cards: [btn('A'), btn('B'), btn('C')],
+        };
+        document.body.appendChild(studio);
+        await studio.updateComplete;
+        window.__studio = studio;
+    });
+    const studioRows = () => page.evaluate(() => {
+        const l = window.__studio.renderRoot.querySelector('lcards-entrance-area-order');
+        return l ? [...l.shadowRoot.querySelectorAll('.row')].map((r) => `${r.querySelector('.pos').textContent} ${r.dataset.key}`) : null;
+    });
+    // auto-placed in reading order: A, B on the first row, C below
+    await expect.poll(studioRows, { timeout: 10_000 }).toEqual(['1 #0', '2 #1', '3 #2']);
+    await page.locator('lcards-layout-studio-dialog lcards-entrance-area-order .row[data-key="#2"] ha-icon-button').nth(0).click();
+    await expect.poll(studioRows).toEqual(['1 #0', '2 #2', '3 #1']);
+    const cards = await page.evaluate(() => window.__studio._workingConfig.cards.map((c) => c.view_layout?.entrance?.order));
+    expect(cards).toEqual([1, 3, 2]);
 });

@@ -387,6 +387,7 @@ export class LCARdSLayoutView extends LitElement {
             el.addEventListener('grid-state-changed',     (e) => this._onGridStateChanged(e));
             el.addEventListener('grid-preview-changed',   (e) => this._onGridPreviewChanged(e));
             el.addEventListener('area-cards-changed',     (e) => this._onAreaCardsChanged(e));
+            el.addEventListener('entrance-order-changed', (e) => this._onEntranceOrderChanged(e));
             el.addEventListener('add-card-to-area',       (e) => this._onAddCardToArea(e));
             el.addEventListener('layout-settings-changed',(e) => this._onLayoutSettingsChanged(e));
             el.addEventListener('area-settings-changed',  (e) => this._onAreaSettingsChanged(e));
@@ -415,6 +416,7 @@ export class LCARdSLayoutView extends LitElement {
         el.areas       = this._areas;
         el.gap         = this._gap;
         el.cardConfigs = this._config?.cards ?? [];
+        el.getCardElements = () => this._cardElements ?? [];
         el.layout      = this._config?.layout ?? {};
         this._syncMeasureTracks();
     }
@@ -1345,6 +1347,15 @@ export class LCARdSLayoutView extends LitElement {
         this._config = { ...this._config, cards };
         this._saveConfig();
         // HA will re-provide built card elements after config is saved
+    }
+
+    /** The entrance list's order: areas and cards together, in one save. */
+    _onEntranceOrderChanged(ev) {
+        ev.stopPropagation();
+        const { layout, cards } = ev.detail ?? {};
+        if (!layout || !cards) return;
+        this._config = { ...this._config, layout, cards };
+        this._saveConfig();
     }
 
     _onLayoutSettingsChanged(ev) {

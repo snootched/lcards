@@ -539,7 +539,7 @@ cards:
 ```
 
 ::: details More about the entrance
-- **Editing:** in layout mode, **Grid settings** has an **Entrance** section with the effect, order, step and a **Play** button to watch it. Its **Area order** list shows the areas in the order they come on: drag one (or use its arrows) to set the order, the eye turns an area's entrance off, pointing at a row outlines that area on the grid (the others dim) and clicking its name makes it pulse, and **Automatic order** goes back to the order above. Each area's own settings have the same order and **No entrance**.
+- **Editing:** in layout mode, **Grid settings** has an **Entrance** section with the effect, order, step and a **Play** button to watch it. Its **Entrance order** list shows every area, and every card outside an area (marked with a card icon), in the order they come on: drag one (or use its arrows) to set the order, the eye turns its entrance off so it is simply there, pointing at a row outlines it on the grid (the rest dim) and clicking its name makes it pulse; **Automatic order** goes back to the order above. An area's order is kept in its area settings, a card's in its `view_layout.entrance`.
 - **Effect options:** `params` takes the preset's own options, as in a card's [animations](/core/animations/preset-reference), such as `duration`, or `from` and `distance` for `slide`.
 - **Once only:** `when: first` plays it the first time the view opens after the page loads, not on every return to it.
 - **Cards' own animations:** a card with its own `on_show` animation plays it as usual, while its cell is still coming on.

@@ -211,6 +211,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         o.areas       = areas;
         o.gap         = gap;
         o.cardConfigs = this.config?.cards ?? [];
+        o.getCardElements = () => /** @type {any} */ (this._previewEl)?._cardElements ?? [];
         o.layout      = this.config?.layout ?? {};
     }
 
@@ -426,8 +427,14 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 ${renderEntranceSettings({
                     layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
                     onChange: (entrance) => setLayout('entrance', entrance),
-                    onAreasChange: (areas) => setLayout('areas', areas),
-                    onAreaHighlight: (name, pulse) => /** @type {any} */ (this._overlayEl)?.highlightArea?.(name, { pulse }),
+                    cards: this.config?.cards ?? [],
+                    rects: /** @type {any} */ (this._overlayEl)?._cells?.length ? /** @type {any} */ (this._overlayEl).entranceRects() : null,
+                    onOrderChange: ({ areaSettings, cards }) => {
+                        const l = { ...layout };
+                        if (areaSettings) l.areas = areaSettings; else delete l.areas;
+                        this._commit({ ...this.config, layout: l, cards });
+                    },
+                    onAreaHighlight: (key, pulse) => /** @type {any} */ (this._overlayEl)?.highlightArea?.(key, { pulse }),
                     onPlay: () => /** @type {any} */ (this._previewEl)?.playEntrance?.(),
                 })}
             </div>

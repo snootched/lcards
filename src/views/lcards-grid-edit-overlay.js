@@ -166,6 +166,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         measureRows:    { attribute: false }, // resolved px tracks for the ghost grid (optional)
         measureOffset:  { attribute: false }, // {top, left} px of the real grid's first cell (optional)
         cardConfigs: { attribute: false },
+        getCardElements: { attribute: false }, // () => the card elements, in cardConfigs order (entrance list: cards outside an area)
         layout:      { attribute: false }, // full layout object for settings panel
         hideCardMode: { attribute: false }, // hide the "Edit Cards" toolbar toggle (card editor uses a list instead)
         hideSettings: { attribute: false }, // hide the toolbar "grid settings" button (studio uses its Layout tab)
@@ -195,6 +196,8 @@ export class LCARdSGridEditOverlay extends LitElement {
         this.areas          = Array(3).fill(null).map(() => Array(3).fill('.'));
         this.gap            = '5px';
         this.cardConfigs    = [];
+        /** @type {(() => HTMLElement[]) | null} */
+        this.getCardElements = null;
         this.layout         = {};
         this.measureColumns = undefined;
         this.measureRows    = undefined;
@@ -392,6 +395,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             box-shadow: 0 0 0 var(--ha-border-width-md) var(--primary-color), inset 0 0 0 var(--ha-border-width-md) var(--primary-color);
             background: transparent;
         }
+        .area-overlay.card-spot { display: block; pointer-events: none; }
         .area-overlay.pulsed { animation: area-pulse 0.8s ease-in-out 3; }
         @keyframes area-pulse {
             0%, 100% { background: transparent; }
@@ -843,6 +847,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             ${this._selStart && this._selEnd ? html`<div class="sel-rect" id="sel-rect"></div>` : nothing}
             ${this._showNameInput ? this._renderNamePopup() : nothing}
             ${this._renderAreaGrips()}
+            ${this._renderCardSpot()}
             ${this._areaDragPreview ? html`<div class="area-preview ${this._areaDragPreview.ok ? 'ok' : 'blocked'}" id="area-preview"></div>` : nothing}
             ${this._renderToolbar()}
             ${this._renderDock()}
@@ -1017,12 +1022,62 @@ export class LCARdSGridEditOverlay extends LitElement {
         });
     }
 
+    /**
+     * Where each area and each card outside an area sits, in overlay px, keyed as the
+     * entrance list keys them (the area's name, '#<card index>'): the list orders by
+     * the grid as it is drawn, auto-placed cards included.
+     * @returns {Map<string, { x: number, y: number, width: number, height: number }>}
+     */
+    entranceRects() {
+        /** @type {Map<string, { x: number, y: number, width: number, height: number }>} */
+        const rects = new Map();
+        for (const name of getAreaNames(this.areas)) {
+            const b = getAreaBounds(this.areas, name);
+            const tl = b && this._cells[b.r1]?.[b.c1];
+            const br = b && this._cells[b.r2 - 1]?.[b.c2 - 1];
+            if (tl && br) rects.set(name, { x: tl.left, y: tl.top, width: br.right - tl.left, height: br.bottom - tl.top });
+        }
+        const els = this.getCardElements?.() ?? [];
+        (this.cardConfigs ?? []).forEach((c, i) => {
+            if (c?.view_layout?.['grid-area']) return;
+            const r = this._cardRect(els[i]);
+            if (r) rects.set(`#${i}`, r);
+        });
+        return rects;
+    }
+
+    /** A card element's box in overlay px, or null when it is not shown. @param {HTMLElement|undefined} el */
+    _cardRect(el) {
+        if (!el?.isConnected) return null;
+        const box = el.getBoundingClientRect();
+        if (!box.width && !box.height) return null;
+        const tl = this._toLocal(box.left, box.top);
+        const br = this._toLocal(box.right, box.bottom);
+        return { x: tl.x, y: tl.y, width: br.x - tl.x, height: br.y - tl.y };
+    }
+
+    /** The ring round a card outside an area pointed at from the entrance list. */
+    _renderCardSpot() {
+        const key = this._pulsedArea ?? this._highlightedArea;
+        if (!key?.startsWith('#')) return nothing;
+        const r = this._cardRect(this.getCardElements?.()?.[Number(key.slice(1))]);
+        if (!r) return nothing;
+        return html`<div class="area-overlay card-spot ${this._pulsedArea === key ? 'pulsed' : 'highlighted'}"
+            style="left:${r.x}px; top:${r.y}px; width:${r.width}px; height:${r.height}px;"></div>`;
+    }
+
     _renderEntranceSettings(layout) {
         return renderEntranceSettings({
             layout, hass: this.hass, areas: this.areas,
+            cards: this.cardConfigs ?? [],
+            rects: this._cells.length ? this.entranceRects() : null,
             onChange: (entrance) => this._emitLayoutProp('entrance', entrance),
-            onAreasChange: (areas) => this._emitLayoutProp('areas', areas),
-            onAreaHighlight: (name, pulse) => this.highlightArea(name, { pulse }),
+            onOrderChange: ({ areaSettings, cards }) => {
+                const layout = /** @type {Record<string, any>} */ ({ ...(this.layout ?? {}) });
+                if (areaSettings) layout.areas = areaSettings; else delete layout.areas;
+                this.dispatchEvent(new CustomEvent('entrance-order-changed', { detail: { layout, cards }, bubbles: false }));
+            },
+            onAreaHighlight: (key, pulse) => this.highlightArea(key, { pulse }),
             onPlay: () => this.dispatchEvent(new CustomEvent('play-entrance', { bubbles: false })),
         });
     }
