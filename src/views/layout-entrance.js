@@ -12,7 +12,7 @@
  *   `outward` (nearest first, from the centre or from an area), `random`. A group
  *   with `entrance.order: n` (area settings or a card's view_layout) goes first, in
  *   number order; `entrance.skip: true` is simply there.
- * - Each group waits hidden (visibility) until its turn, then plays an entrance
+ * - Each group waits hidden (visibility and opacity) until its turn, then plays an entrance
  *   preset: a card animation preset with entrance defaults (from hidden to shown,
  *   once). The anime.js instance is reverted when it ends, leaving the cell as it was.
  * - Reduced motion: no entrance. `when: first` plays once per page load.
@@ -188,7 +188,11 @@ export class LayoutEntrance {
             groups.set(key, g);
         });
         const shown = [...groups.values()].filter((g) => !g.skip).flatMap((g) => g.els);
-        for (const el of shown) el.style.visibility = 'hidden';
+        // visibility keeps taps off a hidden cell; opacity because a descendant can set
+        // `visibility: visible` and show through (Home Assistant's light card ring did)
+        const hide = (/** @type {HTMLElement} */ el) => { el.style.visibility = 'hidden'; el.style.opacity = '0'; };
+        const unhide = (/** @type {HTMLElement} */ el) => { el.style.removeProperty('visibility'); el.style.removeProperty('opacity'); };
+        for (const el of shown) hide(el);
 
         /** @type {ReturnType<typeof setTimeout>[]} */
         const timers = [];
@@ -202,7 +206,7 @@ export class LayoutEntrance {
             cancelAnimationFrame(raf);
             timers.forEach(clearTimeout);
             for (const inst of instances) { try { inst.revert?.(); } catch (_) { /* gone */ } }
-            for (const el of shown) el.style.removeProperty('visibility');
+            for (const el of shown) unhide(el);
         };
         this._cancel = finish;
 
@@ -228,7 +232,7 @@ export class LayoutEntrance {
             const startGroup = (i) => {
                 if (done || i >= order.length) return;
                 const els = /** @type {{ els: HTMLElement[] }} */ (groups.get(order[i])).els;
-                for (const el of els) el.style.removeProperty('visibility');
+                for (const el of els) unhide(el);
                 if (i + 1 < order.length) timers.push(setTimeout(() => startGroup(i + 1), cfg.step));
                 if (typeof animate !== 'function') { settle(); return; }
                 const { duration, ease, ...params } = cfg.params;

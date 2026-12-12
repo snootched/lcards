@@ -99,3 +99,24 @@ test('a card that measures itself while its cell is squashed (crt) still ends at
     expect(Math.abs(sizes.measured - sizes.real)).toBeLessThanOrEqual(2);
     await expectNoErrors(page);
 });
+
+test('a hidden cell stays hidden even when something inside it sets visibility: visible', async ({ page }) => {
+    // 2026-12-12: Home Assistant's light card ring showed before its cell's turn
+    const card = await mountCase(page, 'layout-card-entrance', { width: '500', height: '340' });
+    await page.waitForTimeout(1500);
+    const seen = await card.evaluate(async (el) => {
+        const c = /** @type {any} */ (el);
+        const b2 = c._cardElements[1];
+        const inner = document.createElement('div');
+        inner.style.cssText = 'visibility: visible; width: 20px; height: 20px; background: red';
+        b2.appendChild(inner);
+        c.playEntrance();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // b2 comes on third (300 ms steps): now it is hidden
+        const cellOpacity = Number(getComputedStyle(b2).opacity);
+        inner.remove();
+        return cellOpacity;
+    });
+    expect(seen).toBe(0);
+    await expectNoErrors(page);
+});
