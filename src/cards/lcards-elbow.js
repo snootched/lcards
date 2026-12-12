@@ -71,7 +71,7 @@ import { loadChunk } from '../utils/update-notice.js';
 import { isInteractive } from '../utils/button-interactive.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { isCssLengthString, measureCssLength } from '../utils/css-length-utils.js';
-import { concentricInnerCurve, parseFrameConfig, frameLengthValues, elbowContentInsets, translatePath, segmentActions, segmentOwnsInput, themeBindings, parseSegmentBar, SEGMENT_ACTION_KEYS } from './elbow-config.js';
+import { concentricInnerCurve, parseFrameConfig, frameLengthValues, elbowContentInsets, translatePath, segmentActions, segmentOwnsInput, segmentEntity, themeBindings, parseSegmentBar, SEGMENT_ACTION_KEYS } from './elbow-config.js';
 import { getElbowSchema } from './schemas/elbow-schema.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import {
@@ -247,7 +247,7 @@ export class LCARdSElbow extends LCARdSButton {
         // Initialize position-aware default colors
         this._initializeElbowDefaultColors();
 
-        // A segment's own entity_id (segmented style): re-render when it changes
+        // A segment's own entity (segmented style): re-render when it changes
         if (this._initialized) this._subscribeSegmentEntities();
 
         // Handle symbiont changes when the card is already initialized.
@@ -631,7 +631,7 @@ export class LCARdSElbow extends LCARdSButton {
         // Subscribe to theme input_number entities if configured to use them
         this._subscribeToThemeEntities();
 
-        // A segment's own entity_id (segmented style): re-render when it changes
+        // A segment's own entity (segmented style): re-render when it changes
         this._subscribeSegmentEntities();
 
         // Note: alert-mode subscription is handled by the inherited
@@ -687,7 +687,7 @@ export class LCARdSElbow extends LCARdSButton {
     }
 
     /**
-     * Subscribe to the entity_id of each segment of a segmented elbow, so a
+     * Subscribe to the entity of each segment of a segmented elbow, so a
      * segment's colour follows its own entity live (subscribeToEntity also makes
      * a change to it reach the core). The card's own entity already re-renders
      * the card.
@@ -699,7 +699,7 @@ export class LCARdSElbow extends LCARdSButton {
         this._elbowSegmentEntities.clear();
         if (this._elbowConfig?.style !== 'segmented' || !this._elbowConfig.segments) return;
         const { outer_segment, inner_segment } = this._elbowConfig.segments;
-        const ids = new Set([outer_segment?.entity_id, inner_segment?.entity_id].filter(Boolean));
+        const ids = new Set([outer_segment?.entity, inner_segment?.entity].filter(Boolean));
         ids.delete(this.config?.entity);
         for (const id of ids) {
             this._segmentEntityUnsubs.push(this.subscribeToEntity(id, (_id, newState) => {
@@ -710,7 +710,7 @@ export class LCARdSElbow extends LCARdSButton {
     }
 
     /**
-     * Segments with their own actions or entity_id own their holds; the card-level
+     * Segments with their own actions or entity own their holds; the card-level
      * handler leaves those to them (taps it always leaves to segments).
      * @override
      * @protected
@@ -720,7 +720,7 @@ export class LCARdSElbow extends LCARdSButton {
     }
 
     /**
-     * The segments of a segmented elbow that set their own actions or entity_id.
+     * The segments of a segmented elbow that set their own actions or entity.
      * @returns {Array<[string, string, any]>} [segment key, path selector, validated segment]
      * @private
      */
@@ -734,8 +734,8 @@ export class LCARdSElbow extends LCARdSButton {
 
     /**
      * Card actions on the elbow group, plus each segment's own: a segment that sets
-     * actions or an entity_id runs its own tap/hold/double-tap actions (the card's
-     * where it sets none) on its own entity_id (the card's entity when unset).
+     * actions or an entity runs its own tap/hold/double-tap actions (the card's
+     * where it sets none) on its own entity (the card's entity when unset).
      * @override
      */
     _setupButtonActions() {
@@ -1257,7 +1257,8 @@ export class LCARdSElbow extends LCARdSButton {
 
         } else {
             // Segmented style: outer and inner segments. Each keeps its own
-            // entity_id and actions (its colour and taps follow that entity).
+            // entity and actions (its colour and taps follow that entity; the
+            // deprecated entity_id is read as entity).
             const parseSegment = (seg) => {
                 if (!seg) return null;
                 const isCss = (v) => {
@@ -1274,7 +1275,7 @@ export class LCARdSElbow extends LCARdSButton {
                     diagonal_angle: (seg.diagonal_angle === 'theme' || seg.diagonal_angle === 'input_number.lcars_elbow_angle') ? 'theme'
                         : (seg.diagonal_angle !== undefined ? parseFloat(seg.diagonal_angle) : undefined),
                     color: seg.color,
-                    entity_id: seg.entity_id || undefined
+                    entity: segmentEntity(seg)
                 };
                 for (const key of SEGMENT_ACTION_KEYS) {
                     if (seg[key]) out[key] = seg[key];
@@ -2097,14 +2098,14 @@ export class LCARdSElbow extends LCARdSButton {
         const state = this._classifyEntityState();
 
         // Segmented mode: the segment's own colour (a state map follows the segment's
-        // entity_id when it sets one, else the card's entity)
+        // entity when it sets one, else the card's entity)
         if (segmentType && segmentConfig?.color) {
             let resolvedColor;
-            if (segmentConfig.entity_id) {
+            if (segmentConfig.entity) {
                 // ranges_attribute / state_attribute belong to the card's entity, so
                 // the segment's entity is matched on its own state
-                const segEntity = this._elbowSegmentEntities.get(segmentConfig.entity_id)
-                    ?? this.getEntityState(segmentConfig.entity_id);
+                const segEntity = this._elbowSegmentEntities.get(segmentConfig.entity)
+                    ?? this.getEntityState(segmentConfig.entity);
                 resolvedColor = this._resolveTemplateValue(resolveStateColor({
                     actualState: segEntity?.state,
                     classifiedState: this._classifyEntityState(segEntity || { state: 'unavailable' }),

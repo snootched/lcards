@@ -643,7 +643,7 @@ height: {
 - **The harness has no Home Assistant elements.** `ha-dialog`, `ha-selector` and friends are undefined there, so Layer A drives fields through `_setConfigValue()` or their `value-changed` events, and checks state rather than layout. Layout, sizing and Home Assistant controls are checked in Layer C.
 - **Add the studio to `STUDIOS` in `tests/ha/ha.spec.js`** (name, card tag, config, open method, dialog tag). The loop checks the one-height inset, `flexcontent` and the footer for every listed studio.
 - **The node guards scan all of `src/`:** footers and Cancel appearance, no native dialogs, no `<textarea>` or raw `<select>`, short `lcards-message` text, no emoji, a `.studio-layout` that sets columns also sets rows, and every `<lcards-*>` element the studio renders is imported by a module it imports.
-- **Look at it in real Home Assistant.** Tests check behaviour, not looks. Build, hard-refresh the dev Home Assistant (Ctrl+Shift+R), open the studio on a real dashboard, under the default theme and HA-LCARS, at full width and below 1024px, and look at every tab before calling it done. Add a view for the card to the `lcards-demo` board (`demo/views/`, `npm run demo:push`) so the change can be reviewed.
+- **Look at it in real Home Assistant.** Tests check behaviour, not looks. Build, hard-refresh the dev Home Assistant (Ctrl+Shift+R), open the studio on a real dashboard, under the default theme and HA-LCARS, at full width and below 1024px, and look at every tab before calling it done. Add a view for the card to the `lcards-demo` boards (`demo/views/`, `npm run demo:push`) so the change can be reviewed.
 
 ## Studio Checklist
 

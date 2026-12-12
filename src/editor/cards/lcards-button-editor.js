@@ -355,7 +355,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         tabs.push({ label: 'Effects', content: () => this._renderEffectsTab() });
 
         // Sound tab: per-card mute + event overrides
-        tabs.push({ label: 'Sound', content: () => this._renderSoundTab(['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'toggle_on', 'toggle_off']) });
+        tabs.push({ label: 'Sound', content: () => this._renderSoundTab(['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied', 'toggle_on', 'toggle_off']) });
 
         return [...tabs, ...this._getUtilityTabs()];
     }

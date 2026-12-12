@@ -149,7 +149,7 @@ test('a slider drag badge stays inside the demo panel while dragging', async ({ 
             const demo = sliders.nth(i);
             const slider = demo.locator('lcards-slider');
             if (!(await slider.evaluate(el => el.config?.drag_badge?.enabled === true))) continue;
-            const input = slider.locator('input[type="range"]');
+            const input = slider.locator('.slider-input-overlay');
             await input.scrollIntoViewIfNeeded();
             const box = await input.boundingBox();
             if (!box) continue;
@@ -208,8 +208,8 @@ test('a slider drag sets the sample light and the slider keeps the new value', a
     await page.goto('/cards/slider-card/');
     await waitForDemos(page, PAGES.find(([u]) => u === '/cards/slider-card/')[1].length);
     const slider = page.locator('.card-demo').first().locator('lcards-slider');
-    const input = slider.locator('input[type="range"]');
-    const value = () => input.inputValue();
+    const input = slider.locator('.slider-input-overlay');
+    const value = () => input.getAttribute('aria-valuenow');
     const brightness = () => page.evaluate(async () => (await globalThis.__lcardsDocsEnv).hass.states['light.bedroom'].attributes.brightness);
     const before = Number(await value());
 

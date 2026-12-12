@@ -46,6 +46,7 @@ import {
 } from '../views/layout-render.js';
 
 import { layoutCardSchema } from './schemas/layout-card-schema.js';
+import { LayoutEntrance } from '../views/layout-entrance.js';
 
 export class LCARdSLayoutCard extends LitElement {
 
@@ -82,6 +83,7 @@ export class LCARdSLayoutCard extends LitElement {
             cancelAnimationFrame(this._visibilityRaf);
             this._visibilityRaf = requestAnimationFrame(() => this._applyVisibilityTracks());
         };
+        this._entrance = new LayoutEntrance(this);
     }
 
     connectedCallback() {
@@ -92,6 +94,12 @@ export class LCARdSLayoutCard extends LitElement {
         this._setupMediaQueries();
 
         this.addEventListener('card-visibility-changed', this._onCardVisibilityChanged);
+        // Shown (a view switch reconnects its cards): the cells come on in turn
+        // (layout.entrance); not while a dashboard or the Layout Studio edits it
+        if (!this._inPicker && !this.preview && !this.editing) {
+            this._entrance.arm();
+            if (this.hasUpdated) this._runEntrance();
+        }
     }
 
     disconnectedCallback() {
@@ -99,6 +107,34 @@ export class LCARdSLayoutCard extends LitElement {
         this._teardownMediaQueries();
         this.removeEventListener('card-visibility-changed', this._onCardVisibilityChanged);
         cancelAnimationFrame(this._visibilityRaf);
+        this._entrance.cancel();
+    }
+
+    /**
+     * Play the entrance now (the Layout Studio's Play button), whatever `when` says
+     * it played already.
+     */
+    playEntrance() {
+        this._entrance.arm({ force: true });
+        this._runEntrance();
+    }
+
+    /**
+     * Play the entrance (layout.entrance) once every child is in the grid.
+     * @private
+     */
+    _runEntrance() {
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
+        const cards = this._cardElements ?? [];
+        if (!grid || !cards.length || cards.some((c) => c.parentElement !== grid)) return;
+        const items = [
+            ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area ?? null })),
+            ...cards.map((el, i) => {
+                const vl = this._config?.cards?.[i]?.view_layout ?? {};
+                return { el, area: vl['grid-area'] ?? null, entrance: vl.entrance };
+            }),
+        ];
+        this._entrance.run(this._config?.layout, items, grid);
     }
 
     /**
@@ -389,6 +425,8 @@ export class LCARdSLayoutCard extends LitElement {
         // cards already in place stay put (no disconnect and reconnect, #409)
         placeGridChildren(grid, this._cardElements ?? [], surfaces);
         this._applyVisibilityTracks();
+        if (this.preview || this.editing) this._entrance.cancel();
+        else this._runEntrance();
     }
 
     static styles = css`

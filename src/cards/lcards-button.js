@@ -54,7 +54,7 @@ import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { ensureFont } from '../utils/font-watch.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
-import { actionSoundEvent } from '../base/LCARdSActionHandler.js';
+import { actionSoundEvent, deniedBeforeRunning } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { isInteractive } from '../utils/button-interactive.js';
@@ -82,6 +82,7 @@ import { getButtonSchema } from './schemas/button-schema.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { buttonGridOptions, mergeSegmentLayers, spreadBorderShorthands } from './button-config.js';
 import { inFittedCell } from '../views/layout-render.js';
+import { attachGestures, gestureTiming } from '../base/gestures.js';
 
 
 /**
@@ -1861,142 +1862,95 @@ export class LCARdSButton extends LCARdSCard {
         const hasAnimations = segment.animations && segment.animations.length > 0;
 
         let isPressed = false;
+        // A pointer that hovers is over the segment (never a touch)
+        let isHovering = false;
+        const hasHoverStyle = Object.keys(hoverStyle).some(k => hoverStyle[k] !== initialStyle[k]);
+        const hasPressedStyle = Object.keys(pressedStyle).some(k => pressedStyle[k] !== initialStyle[k]);
 
-        // Hover handlers
-        const handleMouseEnter = (e) => {
-            if (!isPressed) {
-                // Apply hover style if defined, otherwise keep entity state style
-                const hasHoverStyle = Object.keys(hoverStyle).some(k => hoverStyle[k] !== initialStyle[k]);
-                if (hasHoverStyle) {
-                    this._applySegmentStyle(element, hoverStyle);
-                }
-
-                // Trigger hover animation
+        // Press, hold, tap and hover from the gesture module (src/base/gestures.js): a
+        // touch never hovers, a cancelled pointer (a scroll took it) or leaving the
+        // segment ends the press and its hold, and the click after a hold is no tap.
+        /** @type {import('../base/gestures.js').GestureHandlers} */
+        const handlers = {
+            onPress: ({ event }) => {
+                isPressed = true;
+                if (hasPressedStyle) this._applySegmentStyle(element, pressedStyle);
+                if (hasAnimations) this._triggerSegmentAnimation(segment.id, 'on_press');
+                event.stopPropagation(); // the button's own press handlers stay out of it
+            },
+            onRelease: () => {
+                isPressed = false;
+                // A looping on_press animation stops with the press, then on_release plays
                 if (hasAnimations) {
-                    this._triggerSegmentAnimation(segment.id, 'on_hover');
+                    this._stopSegmentAnimation(segment.id, 'on_press');
+                    this._triggerSegmentAnimation(segment.id, 'on_release');
                 }
-
-                this._playSound('card_hover');
+                // Back to the hover style while a pointer still hovers, else the entity state style
+                this._applySegmentStyle(element, hasHoverStyle && isHovering ? hoverStyle : initialStyle);
+            },
+            onTap: () => {
+                lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" clicked`);
+                if (hasAnimations) this._triggerSegmentAnimation(segment.id, 'on_tap');
+                const tapEntityId = segment.entity || this.config.entity;
+                const tapState = tapEntityId && this.hass?.states?.[tapEntityId]?.state;
+                const tapSoundEvent = actionSoundEvent(segment.tap_action, tapState, 'card_tap');
+                // No tap sound for an action denied before it is sent (card_denied follows)
+                if (tapSoundEvent && !deniedBeforeRunning(segment.tap_action, this.hass, tapEntityId)) this._playSound(tapSoundEvent);
+                if (segment.tap_action) this._executeSegmentAction(segment.tap_action, segment);
             }
-            e.stopPropagation(); // Prevent button-level hover
         };
-
-        const handleMouseLeave = (e) => {
-            if (!isPressed) {
-                // Return to entity state style
+        if (segment.hold_action) {
+            handlers.onHold = () => {
+                lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" held`);
+                if (hasAnimations) this._triggerSegmentAnimation(segment.id, 'on_hold');
+                const holdEntityId = segment.entity || this.config.entity;
+                const holdState = holdEntityId && this.hass?.states?.[holdEntityId]?.state;
+                const holdSoundEvent = actionSoundEvent(segment.hold_action, holdState, 'card_hold');
+                if (holdSoundEvent && !deniedBeforeRunning(segment.hold_action, this.hass, holdEntityId)) this._playSound(holdSoundEvent);
+                this._executeSegmentAction(segment.hold_action, segment);
+            };
+            // hold_action.repeat (a d-pad stepping a volume): the action again while
+            // held, its sound at most once per 150 ms; never with a confirmation
+            if (!segment.hold_action.confirmation) {
+                let lastRepeatSound = 0;
+                handlers.onHoldRepeat = () => {
+                    const now = Date.now();
+                    if (now - lastRepeatSound >= 150) {
+                        lastRepeatSound = now;
+                        const entityId = segment.entity || this.config.entity;
+                        const soundEvent = actionSoundEvent(segment.hold_action, entityId && this.hass?.states?.[entityId]?.state, 'card_hold');
+                        if (soundEvent) this._playSound(soundEvent);
+                    }
+                    this._executeSegmentAction(segment.hold_action, segment);
+                };
+            }
+        }
+        // Hover visuals only in interactive mode (decorative cards stay still)
+        if (isInteractive(this.config)) {
+            handlers.onHoverStart = () => {
+                isHovering = true;
+                if (isPressed) return;
+                if (hasHoverStyle) this._applySegmentStyle(element, hoverStyle);
+                if (hasAnimations) this._triggerSegmentAnimation(segment.id, 'on_hover');
+                this._playSound('card_hover');
+            };
+            handlers.onHoverEnd = () => {
+                isHovering = false;
+                if (isPressed) return;
                 this._applySegmentStyle(element, initialStyle);
-
-                // Stop hover animations and trigger leave animation
-                // Use requestAnimationFrame to ensure hover animations are fully stopped
-                // before starting leave animations
+                // Stop hover animations, then start the leave animation in the next
+                // frame so the hover ones are fully stopped first
                 if (hasAnimations) {
                     this._stopSegmentAnimation(segment.id, 'on_hover');
                     requestAnimationFrame(() => {
                         this._triggerSegmentAnimation(segment.id, 'on_leave');
                     });
                 }
-            }
-            e.stopPropagation();
-        };
-
-        // Hold action handler (long press)
-        let holdTimer = null;
-        const handleHoldStart = () => {
-            if (segment.hold_action) {
-                holdTimer = setTimeout(() => {
-                    lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" held`);
-
-                    // Trigger hold animation
-                    if (hasAnimations) {
-                        this._triggerSegmentAnimation(segment.id, 'on_hold');
-                    }
-
-                    const _holdEntityId = segment.entity || this.config.entity;
-                    const _holdState = _holdEntityId && this.hass?.states?.[_holdEntityId]?.state;
-                    const _holdSoundEvent = actionSoundEvent(segment.hold_action, _holdState, 'card_hold');
-                    if (_holdSoundEvent) this._playSound(_holdSoundEvent);
-                    this._executeSegmentAction(segment.hold_action, segment);
-                    holdTimer = null;
-                }, 500); // 500ms hold threshold
-            }
-        };
-
-        const handleHoldCancel = () => {
-            if (holdTimer) {
-                clearTimeout(holdTimer);
-                holdTimer = null;
-            }
-        };
-
-        // Pressed (mousedown) handlers
-        const handleMouseDown = (e) => {
-            isPressed = true;
-            // Apply pressed style if defined
-            const hasPressedStyle = Object.keys(pressedStyle).some(k => pressedStyle[k] !== initialStyle[k]);
-            if (hasPressedStyle) {
-                this._applySegmentStyle(element, pressedStyle);
-            }
-            handleHoldStart(); // Start hold timer
-            e.stopPropagation(); // Prevent button-level action
-        };
-
-        const handleMouseUp = (e) => {
-            isPressed = false;
-            handleHoldCancel(); // Cancel hold timer
-            // Return to hover style (mouse still over element)
-            const hasHoverStyle = Object.keys(hoverStyle).some(k => hoverStyle[k] !== initialStyle[k]);
-            if (hasHoverStyle) {
-                this._applySegmentStyle(element, hoverStyle);
-            } else {
-                this._applySegmentStyle(element, initialStyle);
-            }
-            e.stopPropagation();
-        };
-
-        // Tap action handler
-        const handleClick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" clicked`);
-
-            // Trigger tap animation
-            if (hasAnimations) {
-                this._triggerSegmentAnimation(segment.id, 'on_tap');
-            }
-
-            const _tapEntityId = segment.entity || this.config.entity;
-            const _tapState = _tapEntityId && this.hass?.states?.[_tapEntityId]?.state;
-            const _tapSoundEvent = actionSoundEvent(segment.tap_action, _tapState, 'card_tap');
-            if (_tapSoundEvent) this._playSound(_tapSoundEvent);
-            if (segment.tap_action) {
-                this._executeSegmentAction(segment.tap_action, segment);
-            }
-        };
-
-        // Handle mouse leave while pressed - cancel hold and reset style
-        const handleMouseLeaveWhilePressed = (e) => {
-            if (isPressed) {
-                handleHoldCancel();
-            }
-            handleMouseLeave(e);
-        };
-
-        // Attach listeners — skip hover visual listeners in non-interactive (decorative) mode
-        if (isInteractive(this.config)) {
-            element.addEventListener('mouseenter', handleMouseEnter);
-            element.addEventListener('mouseleave', handleMouseLeaveWhilePressed);
+            };
         }
-        element.addEventListener('mousedown', handleMouseDown);
-        element.addEventListener('mouseup', handleMouseUp);
-        element.addEventListener('click', handleClick);
-
-        // Touch support (named, so the cleanup can remove them)
-        const handleTouchStart = (/** @type {TouchEvent} */ e) => { handleMouseDown(e); };
-        const handleTouchEnd = (/** @type {TouchEvent} */ e) => { handleMouseUp(e); };
-        element.addEventListener('touchstart', handleTouchStart, { passive: true });
-        element.addEventListener('touchend', handleTouchEnd);
-        element.addEventListener('touchcancel', handleHoldCancel);
+        // The same element is set up again on every update when the SVG markup didn't
+        // change (Lit keeps it): the cleanup removes every listener (2026-11-17 leak)
+        const gestureCleanup = attachGestures(element, handlers, gestureTiming({ hold_action: segment.hold_action }));
 
         // Make element pointer-interactive
         element.style.pointerEvents = 'all';
@@ -2012,19 +1966,7 @@ export class LCARdSButton extends LCARdSCard {
         return () => {
             // Remove from tracking maps
             this._segmentElements.delete(segment.id);
-
-            element.removeEventListener('mouseenter', handleMouseEnter);
-            element.removeEventListener('mouseleave', handleMouseLeaveWhilePressed);
-            element.removeEventListener('mousedown', handleMouseDown);
-            element.removeEventListener('mouseup', handleMouseUp);
-            element.removeEventListener('click', handleClick);
-            // The same element is set up again on every update when the SVG markup
-            // didn't change (Lit keeps it), so every listener must go: leaving the
-            // touch ones leaked 3 listeners per segment per update (2026-11-17)
-            element.removeEventListener('touchstart', handleTouchStart);
-            element.removeEventListener('touchend', handleTouchEnd);
-            element.removeEventListener('touchcancel', handleHoldCancel);
-            if (holdTimer) clearTimeout(holdTimer);
+            gestureCleanup();
         };
     }
 
@@ -2152,7 +2094,12 @@ export class LCARdSButton extends LCARdSCard {
         }
 
         // The same action types as the card's own taps (perform-action, url, assist, ...)
-        this._actionHandler.runAction(config, this.hass, this, entityId);
+        const result = await this._actionHandler.runAction(config, this.hass, this, entityId);
+        // Denied (a toggle on an unavailable entity, or Home Assistant refused it)
+        if (result === false) {
+            this._playSound('card_denied');
+            if (segment.animations?.length) this._triggerSegmentAnimation(segment.id, 'on_denied');
+        }
     }
 
     /**

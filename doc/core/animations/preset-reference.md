@@ -802,6 +802,40 @@ animations:
 
 <AnimationPlayground preset="power-fluctuation" />
 
+### `crt`
+
+**The card switches on or off like an old picture tube.**
+
+- On: a bright dot spreads into a horizontal line, the line opens up into the card, and its glare fades.
+- Off: the reverse. The card collapses to a bright line, the line to a dot, and the dot goes out; the card stays hidden until something shows it again.
+- It plays once. It suits `on_load` and `on_show`, and the [layout entrance](../../cards/layout-view/#entrance).
+
+```yaml live
+type: custom:lcards-button
+preset: lozenge
+tap_action:
+  action: none
+text:
+  name:
+    content: MAIN VIEWER
+    show: true
+animations:
+  - trigger: on_tap
+    preset: crt
+    params:
+      mode: power_on
+      duration: 600
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `mode` | string | `power_on` | `power_on`: switches on from a dot and a line; `power_off`: collapses to a line and a dot |
+| `duration` | number | `450` | ms for the whole effect |
+| `line_width` | number | `0.02` | The dot, as a fraction of the width |
+| `glare` | number | `3` | Brightness of the line at its brightest (`1` is none, up to 10) |
+
+<AnimationPlayground preset="crt" />
+
 ### `cascade`
 
 **One property animated across several targets, each starting a little after the last.** Aim it at a group with `target`, such as a data grid's cells.

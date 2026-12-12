@@ -50,7 +50,7 @@ export class LCARdSCardSoundTab extends LitElement {
         /** @type {any} */
         this.hass = undefined;
     // Default event set covers any card that uses ActionHandler (taps/hold/hover)
-    this.events = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover'];
+    this.events = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied'];
     this._audioAssets = [];
   }
 

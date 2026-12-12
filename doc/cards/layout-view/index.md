@@ -416,6 +416,84 @@ cards:
 | `layout.areas.<area>.overflow` | string | - | Default overflow for the area's card |
 | `layout.areas.<area>.z-index` | number | - | Stacking order of the area's backing |
 
+## Entrance
+
+**`layout.entrance` makes the screen power up when it opens: its cells come on one after another instead of all at once.** It plays each time the view is shown, and works for any card in a cell, not only LCARdS cards.
+
+- Everything in one grid area comes on together: its area settings (background, border) and every card in it. A card placed without an area comes on by itself.
+- `order` decides the sequence: `reading` (rows, left to right), `columns` (columns, top to bottom), `outward` (nearest the centre first, or nearest the area named in `from`) or `random`.
+- An area can take its own turn: `layout.areas.<area>.entrance.order` puts it first (lowest number first), and `skip: true` leaves it out, so a frame is simply there while its content comes on. A card's `view_layout.entrance` does the same for that card.
+- `preset` is the effect: `fade`, `slide`, `scale`, `flicker`, `power-fluctuation`, `glitch`, or `crt`, an old picture tube switching on from a bright line. They are the card animation presets of the same names, made to start hidden and end shown.
+- When the device asks for reduced motion, and while you edit the layout, there is no entrance.
+
+```yaml live
+# Header first, then the panels outward from the centre, each like a picture tube switching on
+type: custom:lcards-layout-view
+layout:
+  grid-template-columns: 1fr 1fr 1fr
+  grid-template-rows: 48px 1fr
+  grid-template-areas: |
+    "header header header"
+    "left centre right"
+  grid-gap: 8px
+  areas:
+    header:
+      background: var(--lcards-orange)
+      border-radius: var(--ha-border-radius-lg)
+      entrance:
+        order: 1
+  entrance:
+    preset: crt
+    order: outward
+    step: 120
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    text:
+      name:
+        content: LEFT
+        show: true
+    view_layout:
+      grid-area: left
+  - type: custom:lcards-button
+    preset: lozenge
+    text:
+      name:
+        content: CENTRE
+        show: true
+    view_layout:
+      grid-area: centre
+  - type: custom:lcards-button
+    preset: lozenge
+    text:
+      name:
+        content: RIGHT
+        show: true
+    view_layout:
+      grid-area: right
+```
+
+::: details More about the entrance
+- **Editing:** in layout mode, **Grid settings** has an **Entrance** section with the effect, order, step and a **Play** button to watch it; each area's settings have its order and **No entrance**.
+- **Effect options:** `params` takes the preset's own options, as in a card's [animations](/core/animations/preset-reference), such as `duration`, or `from` and `distance` for `slide`.
+- **Once only:** `when: first` plays it the first time the view opens after the page loads, not on every return to it.
+- **Cards' own animations:** a card with its own `on_show` animation plays it as usual, while its cell is still coming on.
+- **Dashboard strategies:** the LCARS shell strategies take the same block as `entrance:` in their `strategy:` config.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `layout.entrance.preset` | string | `fade` | The effect: `fade`, `slide`, `scale`, `flicker`, `power-fluctuation`, `glitch` or `crt` |
+| `layout.entrance.params` | object | - | The preset's own options, over the entrance defaults |
+| `layout.entrance.order` | string | `reading` | `reading`, `columns`, `outward` or `random` |
+| `layout.entrance.from` | string | the centre | With `order: outward`, the area it spreads from |
+| `layout.entrance.step` | number | `60` | ms between one cell and the next (0 to 2000) |
+| `layout.entrance.when` | string | `always` | `always`: each time the view opens; `first`: once per page load |
+| `layout.entrance.enabled` | boolean | `true` | `false` turns it off and keeps its settings |
+| `layout.areas.<area>.entrance.order` | number | - | This area's turn: numbered areas come on first, lowest first |
+| `layout.areas.<area>.entrance.skip` | boolean | `false` | `true`: this area is there from the start |
+| `view_layout.entrance.order` / `skip` | number / boolean | - | The same for one card |
+
 ## Layout Card
 
 **The [Layout Card](/cards/layout-card/) (`custom:lcards-layout-card`) is the card version of the layout view: the same `layout`, `view_layout` and `areas`, in one card.** Use it for a grid inside one area of a layout view, or for a grid panel on any dashboard.

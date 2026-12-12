@@ -359,7 +359,7 @@ npm run build
 - **See it in Home Assistant.** In the devcontainer `custom_components/lcards/` is bind-mounted into Home Assistant, so hard-refresh the browser (Ctrl+Shift+R) after a build. The hard refresh is required: each build deletes the previous chunks, and a cached loader stub would ask for a main chunk that no longer exists. Python changes need a Home Assistant restart.
 - **Tests.** Every behaviour gets a test: pure logic in a node test under `tests/`, rendering in a browser fixture `tests/browser/fixtures/mycard-*.yaml` with an assertion in `tests/browser/*.spec.js`. See [Testing](testing.md).
 - **Docs.** A page under `doc/cards/mycard/` in the format of the other card pages (an overview plus topic pages, each section with a live example and a Key/Type/Default/Description table; `.claude/skills/lcards-docs-writer/SKILL.md` describes it). Its YAML examples must pass the strict check, which proves the schema accepts them.
-- **Demo.** A view in `demo/views/` for the `lcards-demo` dashboard (`npm run demo:push`).
+- **Demo.** A view in `demo/views/` for the `lcards-demo` dashboards (`npm run demo:push`).
 
 The commands and the order to run them in are in `COOKBOOK.md` ("Daily loop" and "Tests") in the repository root.
 

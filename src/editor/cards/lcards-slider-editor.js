@@ -474,7 +474,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
             // Sound tab: per-card mute + slider & action event overrides
             { label: 'Sound', content: () => this._renderSoundTab([
                 'slider_drag_start', 'slider_change', 'slider_drag_end',
-                'card_tap', 'card_hold', 'card_double_tap', 'toggle_on', 'toggle_off'
+                'card_tap', 'card_hold', 'card_double_tap', 'card_denied', 'toggle_on', 'toggle_off'
             ]) }
         );
 
@@ -643,6 +643,11 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         label: 'Live update',
                         helper: 'The entity follows the slider while you drag it. On for lights, off for everything else unless set',
                         value: this.config?.control?.live_update ?? String(this.config?.entity ?? '').startsWith('light.')
+                    })}
+
+                    ${trackType === 'ring' ? '' : FormField.renderField(this, 'control.drag', {
+                        label: 'Drag',
+                        helper: 'Jump: a press sets the value there. Handle: only the handle drags, so the page scrolls over the track. Relative: a drag moves the value; taps do nothing'
                     })}
                 </lcards-grid-layout>
 

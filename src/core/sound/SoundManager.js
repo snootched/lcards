@@ -25,6 +25,7 @@ import { BaseService } from '../BaseService.js';
 import { hassStatesLoaded } from '../../utils/hass-states.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
+import { BufferPlayer } from './BufferPlayer.js';
 import {
   STORAGE_KEY_SOUND_OVERRIDES,
   STORAGE_KEY_SOUND_VOLUME,
@@ -42,6 +43,7 @@ const EVENT_CATEGORY = {
   card_hold:         'cards',
   card_double_tap:   'cards',
   card_hover:        'cards',
+  card_denied:       'cards',
   toggle_on:         'cards',
   toggle_off:        'cards',
   slider_drag_start: 'cards',
@@ -76,6 +78,7 @@ export const SOUND_EVENT_LABELS = {
   card_hold:         'Card Hold',
   card_double_tap:   'Card Double-Tap',
   card_hover:        'Card Hover (Desktop)',
+  card_denied:       'Card Action Denied',
   toggle_on:         'Toggle → On',
   toggle_off:        'Toggle → Off',
   slider_drag_start: 'Slider Grab',
@@ -108,14 +111,32 @@ export const SOUND_EVENT_LABELS = {
  * Accessed via window.lcards.core.soundManager.
  */
 export class SoundManager extends BaseService {
+  /** The sounds a first tap, hold or toggle needs (see _warmInteractionSounds()) */
+  static WARM_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'toggle_on', 'toggle_off', 'slider_drag_start', 'slider_change', 'slider_drag_end'];
+  static WARM_INTERVAL_MS = 30000;
+
   constructor() {
     super();
+
+    /** @type {number|undefined} when the interaction sounds were last looked at for download */
+    this._lastWarmAt = undefined;
 
     /** @type {Map<string, Object>} Registered sound schemes by name */
     this._soundSchemes = new Map();
 
     /** @type {Map<string, HTMLAudioElement>} Cached Audio elements by asset key */
     this._audioCache = new Map();
+
+    /** @type {BufferPlayer|null|undefined} short sounds through Web Audio (_shortPlayer()); null when off */
+    this._bufferPlayer = undefined;
+    /** @type {((e: Event) => void)|null} resumes the Web Audio context on a gesture */
+    this._unlockHandler = null;
+    // ?lcards_sound=element, read at startup: Home Assistant may rewrite the address later
+    try {
+      this._elementOnlyParam = new URLSearchParams(globalThis.location?.search ?? '').get('lcards_sound') === 'element';
+    } catch (_) {
+      this._elementOnlyParam = false;
+    }
 
     /** @type {Function|null} Unsubscribe fn for persistent_notification/subscribe WebSocket subscription */
     this._notificationUnsubscribe = null;
@@ -377,8 +398,15 @@ export class SoundManager extends BaseService {
       this.play('menu_expand');
     };
 
-    // Page / view navigation handler — fires for all location changes including sidebar nav.
+    // Page / view navigation handler: fires for all location changes including sidebar nav.
+    // A sidebar click opens a dashboard and Home Assistant then redirects to its first
+    // view (a second location-changed, replace: true, within milliseconds): one sound
+    // per navigation, so a change within 500 ms of the last one stays silent.
+    let _lastNav = -Infinity;
     this._navHandler = () => {
+      const now = Date.now();
+      if (now - _lastNav < 500) return;
+      _lastNav = now;
       if (this._isCategoryEnabled('ui')) this.play('nav_page');
     };
 
@@ -542,6 +570,13 @@ export class SoundManager extends BaseService {
       this._notificationUnsubscribe = null;
     }
     this._audioCache.clear();
+    if (this._unlockHandler) {
+      window.removeEventListener('pointerdown', this._unlockHandler, { capture: true });
+      window.removeEventListener('keydown', this._unlockHandler, { capture: true });
+      this._unlockHandler = null;
+    }
+    this._bufferPlayer?.destroy();
+    this._bufferPlayer = undefined;
     lcardsLog.debug('[SoundManager] Destroyed');
   }
 
@@ -793,7 +828,42 @@ export class SoundManager extends BaseService {
    */
   play(eventType, context = {}) {
     const assetKey = this._resolveEventAsset(eventType, context);
-    if (assetKey) this._playAsset(assetKey);
+    if (!assetKey) return;
+    this._playAsset(assetKey, eventType);
+    this._warmInteractionSounds();
+  }
+
+  /**
+   * Once a sound has played (sounds are on and someone is using the page),
+   * download the other interaction sounds while the page is idle. A sound's
+   * first play otherwise waits for its download, so the first tap, hold or
+   * toggle of each kind beeped late. Looked at again at most every 30 s, which
+   * picks up a changed scheme or override; a sound already in the cache is
+   * not fetched again.
+   * @private
+   */
+  _warmInteractionSounds() {
+    const now = Date.now();
+    if (now - (this._lastWarmAt ?? -Infinity) < SoundManager.WARM_INTERVAL_MS) return;
+    this._lastWarmAt = now;
+    const warm = () => {
+      for (const eventType of SoundManager.WARM_EVENTS) {
+        const assetKey = this._resolveEventAsset(eventType);
+        if (!assetKey) continue;
+        // decoded for Web Audio where the event plays there, else an audio element
+        const shortUrl = this._shortSoundUrl(assetKey, eventType);
+        const player = shortUrl ? this._shortPlayer() : null;
+        if (player && shortUrl) {
+          if (!player.has(shortUrl)) player.load(shortUrl);
+          continue;
+        }
+        if (this._audioCache.has(assetKey)) continue;
+        this.preloadSource(assetKey).catch(() => { /* the play itself will fetch it */ });
+      }
+    };
+    const idle = /** @type {any} */ (globalThis).requestIdleCallback;
+    if (typeof idle === 'function') idle(warm, { timeout: 3000 });
+    else /** @type {any} */ (setTimeout(warm, 500)).unref?.();
   }
 
   /**
@@ -935,7 +1005,7 @@ export class SoundManager extends BaseService {
     if (!source || !this._isEnabled()) return;
     const category = eventType ? EVENT_CATEGORY[eventType] : undefined;
     if (category && !this._isCategoryEnabled(category)) return;
-    this._playAsset(source);
+    this._playAsset(source, eventType);
   }
 
   /**
@@ -1376,12 +1446,23 @@ export class SoundManager extends BaseService {
    * @param {string} assetKey - Asset key registered in AssetManager, a
    *   `media-source://…` content ID picked via the HA media library, or a URL
    *   (`/local/…`, `https://…`) to play as is.
+   * @param {string} [eventType] - the event it plays for: card and interface events
+   *   play through Web Audio when they can (_shortSoundUrl())
    * @private
    */
-  _playAsset(assetKey) {
+  _playAsset(assetKey, eventType) {
     if (typeof assetKey === 'string' && assetKey.startsWith('media-source://')) {
       this._playMediaSourceAsset(assetKey);
       return;
+    }
+
+    // a card or interface sound: through Web Audio once decoded and unlocked
+    const shortUrl = eventType ? this._shortSoundUrl(assetKey, eventType) : null;
+    const player = shortUrl ? this._shortPlayer() : null;
+    if (player && shortUrl) {
+      if (player.play(shortUrl, this._getVolume())) return;
+      // not yet: this play takes the element below, the next one the buffer
+      player.load(shortUrl);
     }
 
     // A URL plays as is; anything else is a registry key (read from its metadata, no async)
@@ -1405,6 +1486,59 @@ export class SoundManager extends BaseService {
     } catch (e) {
       lcardsLog.warn('[SoundManager] Audio playback error:', e);
     }
+  }
+
+  /**
+   * The URL of a short sound Web Audio should play: a card or interface event
+   * (categories cards and ui) whose sound is a file on this server (bundled, or
+   * under /local/). Alerts, Borg and media-source sounds stay on audio elements:
+   * long files, and signed URLs that expire.
+   * @param {string} assetKey
+   * @param {string} eventType
+   * @returns {string|null}
+   * @private
+   */
+  _shortSoundUrl(assetKey, eventType) {
+    const category = EVENT_CATEGORY[eventType];
+    if (category !== 'cards' && category !== 'ui') return null;
+    if (typeof assetKey !== 'string' || assetKey.startsWith('media-source://')) return null;
+    const url = this._assetUrl(assetKey);
+    if (!url) return null;
+    const full = bundleUrl(url);
+    try {
+      if (new URL(full, location.href).origin !== location.origin) return null;
+    } catch (_) {
+      return null;
+    }
+    return full;
+  }
+
+  /**
+   * The Web Audio player, created on first use with its unlock listener, or null
+   * when Web Audio is missing or switched off on this browser
+   * (`localStorage['lcards-sound-engine'] = 'element'`, or `?lcards_sound=element`).
+   * @returns {BufferPlayer|null}
+   * @private
+   */
+  _shortPlayer() {
+    if (this._bufferPlayer !== undefined) return this._bufferPlayer;
+    let off = false;
+    try {
+      off = this._elementOnlyParam || globalThis.localStorage?.getItem('lcards-sound-engine') === 'element';
+    } catch (_) { /* storage blocked: Web Audio stays on */ }
+    if (off || !BufferPlayer.available() || typeof window === 'undefined') {
+      this._bufferPlayer = null;
+      return null;
+    }
+    const player = new BufferPlayer();
+    this._bufferPlayer = player;
+    // A browser starts audio only after a gesture: the first press or key resumes it
+    this._unlockHandler = () => { player.unlock(); };
+    window.addEventListener('pointerdown', this._unlockHandler, { capture: true, passive: true });
+    window.addEventListener('keydown', this._unlockHandler, { capture: true, passive: true });
+    player.unlock();
+    lcardsLog.debug('[SoundManager] Short sounds through Web Audio');
+    return player;
   }
 
   /**
@@ -1452,6 +1586,7 @@ export class SoundManager extends BaseService {
       schemesCount: this._soundSchemes?.size || 0,
       schemeNames: this.getSchemeNames(),
       audioCacheSize: this._audioCache?.size || 0,
+      webAudio: this._bufferPlayer ? this._bufferPlayer.getDebugInfo() : (this._bufferPlayer === null ? 'off' : 'not started'),
 
       schemesOptionsSynced: this._schemesOptionsSynced || false,
       syncInProgress: this._syncInProgress || false,

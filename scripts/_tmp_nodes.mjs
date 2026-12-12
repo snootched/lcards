@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { launchChromium, newHAContext } from './lib/ha-browser.mjs';
+import { HA_URL } from '../tests/ha/ha-client.mjs';
+const b = await launchChromium();
+const ctx = await newHAContext(b, readFileSync('.ha-token', 'utf8').trim(), { width: 1920, height: 1080 });
+const page = await ctx.newPage();
+await page.goto(`${HA_URL}/lcards-demo-public/index`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.lcards?.core?.themeManager, null, { timeout: 60000 });
+await page.waitForTimeout(4000);
+const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
+const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+const nav = (p) => page.evaluate((p) => { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }, p);
+await nav('/lcards-demo-public/dashboard-bridge'); await page.waitForTimeout(8000);
+console.log(JSON.stringify(await page.evaluate(() => { const per = {}; let total = 0, inLcards = 0, listeners = 0;
+  const count = (root) => { let n = 0; for (const e of root.querySelectorAll('*')) { n++; if (e.shadowRoot) n += count(e.shadowRoot); } return n; };
+  const w = (root) => { for (const e of root.querySelectorAll('*')) { total++; if (/^lcards-/.test(e.localName) && e.shadowRoot) { const n = count(e.shadowRoot); (per[e.localName] ??= []).push(n); } if (e.shadowRoot) w(e.shadowRoot); } };
+  w(document); const out = { totalElements: total }; for (const [k, v] of Object.entries(per)) out[k] = { cards: v.length, nodesEach: Math.round(v.reduce((a, x) => a + x, 0) / v.length), max: Math.max(...v) }; return out; })));
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+for (let i = 0; i < 3; i++) { const m0 = await metrics(); await nav('/lcards-demo-public/index'); await page.waitForTimeout(4000); const m1 = await metrics(); console.log('leaving Bridge (4x): tasks', Math.round((m1.TaskDuration - m0.TaskDuration) * 1000), 'ms, script', Math.round((m1.ScriptDuration - m0.ScriptDuration) * 1000)); await nav('/lcards-demo-public/dashboard-bridge'); await page.waitForTimeout(5000); }
+await b.close();

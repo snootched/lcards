@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const [out, kind, theme, state] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+const p = await b.newPage({ viewport: { width: 1500, height: 1300 } });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+await p.goto('http://127.0.0.1:8765/preview/lab.html');
+await p.waitForTimeout(500);
+await p.evaluate(([kind, theme, state]) => { for (const [k, v] of Object.entries({ kind, theme, state })) { const el = document.getElementById(k); el.value = v; el.dispatchEvent(new Event('change')); } }, [kind, theme, state]);
+await p.waitForTimeout(2500);
+await p.screenshot({ path: out, fullPage: true });
+if (errs.length) console.log('ERR', [...new Set(errs)].join(' | '));
+await b.close();

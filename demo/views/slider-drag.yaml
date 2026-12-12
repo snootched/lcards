@@ -1,0 +1,99 @@
+# control.drag (touch plan phase 3, 2026-12-12): jump, handle and relative on
+# horizontal and vertical sliders, on a page tall enough to scroll on the tablet.
+title: Slider drag modes
+path: slider-drag
+type: sections
+max_columns: 4
+sections:
+  # 1: horizontal sliders, one per mode, each with a readout
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: pills-left-border
+        text: { name: { content: JUMP, show: true } }
+        grid_options: { columns: 40, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        interactive: false
+        text:
+          name: { content: VALUE, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: pills-left-border
+        text: { name: { content: HANDLE, show: true } }
+        control:
+          drag: handle
+        grid_options: { columns: 40, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_power
+        preset: lozenge
+        interactive: false
+        text:
+          name: { content: POWER, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: pills-left-border
+        text: { name: { content: RELATIVE, show: true } }
+        control:
+          drag: relative
+        grid_options: { columns: 40, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_shields
+        preset: lozenge
+        interactive: false
+        text:
+          name: { content: SHIELDS, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }
+  # 2: vertical sliders: try to scroll the page by swiping over each
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: picard-gauge-column
+        text: { name: { show: true, content: JUMP } }
+        grid_options: { columns: 6, rows: 8 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: picard-gauge-column
+        text: { name: { show: true, content: HANDLE } }
+        control:
+          drag: handle
+        grid_options: { columns: 6, rows: 8 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: picard-gauge-column
+        text: { name: { show: true, content: RELATIVE } }
+        control:
+          drag: relative
+        grid_options: { columns: 6, rows: 8 }
+  # 3: more room below, so the page scrolls on a tablet
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_warp_factor
+        preset: gauge-left-border
+        text: { name: { content: WARP (HANDLE), show: true } }
+        control:
+          drag: handle
+        style:
+          track:
+            orientation: vertical
+        grid_options: { columns: 12, rows: 8 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_warp_factor
+        preset: lozenge
+        interactive: false
+        text:
+          name: { content: WARP, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }

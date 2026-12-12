@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { launchChromium, newHAContext, openDashboardView, collectLcardsErrors } from './lib/ha-browser.mjs';
+const token = process.env.HA_TOKEN || readFileSync('.ha-token', 'utf8').trim();
+const b = await launchChromium();
+const ctx = await newHAContext(b, token, { width: 1600, height: 3400 });
+const page = await ctx.newPage();
+const errors = collectLcardsErrors(page);
+await openDashboardView(page, process.argv[2], process.argv[3], 5000);
+await page.screenshot({ path: process.argv[4] });
+console.log('errors:', errors.length ? errors : 'none');
+await b.close();

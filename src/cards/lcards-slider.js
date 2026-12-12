@@ -12,7 +12,7 @@
  * - Dynamic Generation: Pills/gauge elements are dynamically generated and
  *   injected into the correct zone at runtime
  * - Track System: Pills rendered using count/gap/shape parameters from config
- * - Control Overlay: HTML <input type="range"> overlayed as invisible control
+ * - Control Overlay: an invisible role="slider" element over the track (Pointer Events, keyboard)
  * - Preset System: Style presets define visual appearance (pills-basic, gauge-basic)
  *
  * Visual Styles:
@@ -103,13 +103,16 @@ import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
+import { attachGestures } from '../base/gestures.js';
+import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
 import {
     arcPath, fractionToAngle, pointToFraction, hitsRing, fractionToValue, snapValue, scaleValues, fitTickIntervals,
     estimateTextWidth, labelCentre, markerRadialSpan, ringMarkerSize, ringLayout, RING_MARKER_ALIGN, TICK_GAP
 } from './slider-ring-geometry.js';
 
 /** Animation triggers the border action handlers fire; every other trigger runs on the card scope. */
-const INTERACTIVE_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave']);
+// The triggers the border's gesture handling fires (TriggerManager's list)
+const INTERACTIVE_TRIGGERS = POINTER_TRIGGERS;
 
 
 /**
@@ -285,52 +288,33 @@ export class LCARdSSlider extends LCARdSButton {
                     outline-offset: 2px;
                 }
 
+                /* The track's pointer/keyboard overlay. Vertical: the drag is ours, not a
+                 * scroll. Horizontal: a vertical swipe still scrolls the page */
+                .vertical-slider-overlay {
+                    touch-action: none;
+                }
+                .horizontal-slider-overlay {
+                    touch-action: pan-y;
+                }
+                /* control.drag: handle. Only the handle keeps the touch; the rest of the
+                 * track scrolls the page, and a mouse press there does nothing */
+                .slider-input-overlay[data-drag='handle'] {
+                    touch-action: pan-y;
+                    cursor: default;
+                }
+                .slider-handle-hit {
+                    position: absolute;
+                    touch-action: none;
+                    cursor: grab;
+                }
+
                 .slider-input-overlay {
                     position: absolute;
-                    margin: 0;
-                    padding: 0;
-                    -webkit-appearance: none;
-                    appearance: none;
-                    background: transparent;
-                    border: none;
                     outline: none;
-                    opacity: 0;
                     cursor: pointer;
                     z-index: 10;
                     pointer-events: auto;
-                }
-
-                /* Slider track styling */
-                .slider-input-overlay::-webkit-slider-runnable-track {
-                    background: transparent;
-                    border: none;
-                    cursor: pointer;
-                    height: 100%;
-                }
-
-                .slider-input-overlay::-moz-range-track {
-                    background: transparent;
-                    border: none;
-                    cursor: pointer;
-                    height: 100%;
-                }
-
-                .slider-input-overlay::-webkit-slider-thumb {
-                    -webkit-appearance: none;
-                    appearance: none;
-                    width: 20px;
-                    height: 100%;
-                    background: transparent;
-                    cursor: pointer;
-                    border: none;
-                }
-
-                .slider-input-overlay::-moz-range-thumb {
-                    width: 20px;
-                    height: 100%;
-                    background: transparent;
-                    cursor: pointer;
-                    border: none;
+                    -webkit-tap-highlight-color: transparent;
                 }
 
                 .slider-loading {
@@ -458,18 +442,9 @@ export class LCARdSSlider extends LCARdSButton {
         // Entity domain for behavior
         this._domain = null;
 
-        // Bind event handlers
-        this._handleSliderInput = this._handleSliderInput.bind(this);
-        this._handleSliderChange = this._handleSliderChange.bind(this);
-        this._handleVerticalSliderMouseDown = this._handleVerticalSliderMouseDown.bind(this);
-        this._handleVerticalSliderMouseMove = this._handleVerticalSliderMouseMove.bind(this);
-        this._handleVerticalSliderMouseUp = this._handleVerticalSliderMouseUp.bind(this);
-        this._handleVerticalSliderTouchStart = this._handleVerticalSliderTouchStart.bind(this);
-        this._handleVerticalSliderTouchMove = this._handleVerticalSliderTouchMove.bind(this);
-        this._handleVerticalSliderTouchEnd = this._handleVerticalSliderTouchEnd.bind(this);
-
         this._isDragging = false;
-        this._isHorizontalDragging = false;
+        /** The value moved after the press: the release sound plays (_playReleaseSound()) */
+        this._dragMoved = false;
 
         // Live drag-value badge (style.drag_badge). _dragBadgeEl is a cached shadow-DOM
         // reference (queried lazily on first use) written to imperatively on every drag
@@ -651,7 +626,7 @@ export class LCARdSSlider extends LCARdSButton {
             // under the user's finger/pointer. See issue #392.
             // also while a live update is settling: a light's late state echo would
             // move the handle back to where it was two sends ago
-            const isDragging = this._isDragging || this._isHorizontalDragging || !!this._liveSender?.holding();
+            const isDragging = this._isDragging || !!this._liveSender?.holding();
 
             if (!isDragging) {
                 // Get new value and set it
@@ -1133,6 +1108,8 @@ export class LCARdSSlider extends LCARdSButton {
             invertValue: !!invertValue,
             // the entity follows the handle while it is dragged: lights by default
             liveUpdate: config.control?.live_update ?? this._domain === 'light',
+            // how a press on the track works (control.drag): jump, handle or relative
+            drag: ['handle', 'relative'].includes(config.control?.drag) ? config.control.drag : 'jump',
             attributeName: typeof attribute === 'string' ? attribute : null
         };
         // a new config or entity: start the live sender afresh
@@ -3804,241 +3781,296 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Handle slider input (while dragging)
+     * A value under the finger, drawn without a full render (touch plan phase 3): the
+     * fill, the needle, the pills or ring arc, the drag badge and ARIA are patched on
+     * the elements the last render built, and shouldUpdate() drops the render the
+     * value change would ask for. A move used to render the whole card. The card
+     * renders once when the drag ends (_endDragRender()); markers and ranges do not
+     * depend on the dragged value.
+     * @param {number} value
      * @private
      */
-    _handleSliderInput(event) {
-                if (!this._isHorizontalDragging) {
-            this._isHorizontalDragging = true;
+    _applyDragValue(value) {
+        // the finger owns the value: a glide still under way would pull the fill back
+        if (this._valueFollow || this._pendingTween) {
+            this._stopValueFollow();
+            this._pendingTween = false;
+            this._setPillTransitionsSuspended(false);
+        }
+        this._sliderValue = value;
+        // the fill and needle updaters draw _displayValue (the value tween's position)
+        this._displayValue = value;
+        this._updateDynamicElements();
+        this._updateFillGeometryFromValue();
+        this._updateValueIndicatorFromValue();
+        const shown = String(this._toEntityValue(value));
+        const root = this.shadowRoot;
+        root?.querySelector('.slider-input-overlay')?.setAttribute('aria-valuenow', shown);
+        root?.querySelector('.slider-handle-hit')?.setAttribute('style', this._handleHitStyle(value));
+        this._updateDragBadgePosition();
+        this._pushLiveValue();
+    }
+
+    /**
+     * A drag ended: one render brings everything the drag patched in place up to date.
+     * @private
+     */
+    _endDragRender() {
+        this.requestUpdate('_sliderValue', Number.NaN);
+    }
+
+    /**
+     * While a drag runs, the value change alone does not render: _applyDragValue()
+     * has drawn it.
+     * @param {Map<PropertyKey, unknown>} changed
+     * @returns {boolean}
+     */
+    shouldUpdate(changed) {
+        if (this._isDragging && changed.size > 0 && [...changed.keys()].every((k) => k === '_sliderValue')) {
+            return false;
+        }
+        return super.shouldUpdate(changed);
+    }
+
+    /**
+     * The release sound, only after a real drag: a tap that jumps the value plays the
+     * grab sound on press and nothing on release (two beeps for one tap, 2026-12-11).
+     * @private
+     */
+    _playReleaseSound() {
+        if (this._dragMoved) this._playSound('slider_drag_end');
+        this._dragMoved = false;
+    }
+
+    /**
+     * The slider's drag, on Pointer Events with capture (as the ring), both
+     * orientations: one path for mouse, touch and pen; the element keeps the pointer
+     * when it leaves the track. The vertical slider was a mouse path and a touch path
+     * with listeners on window (2026-12-11 review); the horizontal one a native range
+     * input, which cannot tell a scroll from a drag (touch plan phase 3).
+     * @param {PointerEvent} event
+     * @private
+     */
+    _handleTrackPointerDown(event) {
+        if (event.button !== 0) return;
+        const mode = this._controlConfig?.drag ?? 'jump';
+        // handle: a press off the handle is not the slider's (the page scrolls)
+        if (mode === 'handle' && !(/** @type {Element} */ (event.target))?.closest?.('.slider-handle-hit')) return;
+        const el = /** @type {HTMLElement} */ (event.currentTarget);
+        // a horizontal track lets a vertical swipe scroll the page (touch-action: pan-y),
+        // and so does a vertical one in handle mode off the handle: no preventDefault
+        // there, or the browser could not take the gesture
+        if (this._trackVertical() && mode !== 'handle') event.preventDefault();
+        el.focus?.({ preventScroll: true });
+        try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
+        this._isDragging = true;
+        // Measured once per drag: the track does not move under the finger
+        this._trackDrag = {
+            rect: el.getBoundingClientRect(), startValue: this._sliderValue,
+            x: event.clientX, y: event.clientY, mode,
+            // relative: the drag starts after 8 px along the track (a tap does nothing)
+            started: mode !== 'relative'
+        };
+        this._dragMoved = false;
+        if (!this._trackDrag.started) return;
+        this._playSound('slider_drag_start');
+        this._showDragBadge();
+        if (mode === 'jump') this._setValueFromPointer(event);
+    }
+
+    /**
+     * @param {PointerEvent} event
+     * @private
+     */
+    _handleTrackPointerMove(event) {
+        const drag = this._trackDrag;
+        if (!this._isDragging || !drag) return;
+        if (!drag.started) {
+            if (Math.abs(this._trackDelta(event)) < 8) return;
+            drag.started = true;
             this._playSound('slider_drag_start');
             this._showDragBadge();
-        } else {
+        }
+        event.preventDefault();
+        const before = this._sliderValue;
+        this._setValueFromPointer(event);
+        if (this._sliderValue !== before) {
+            this._dragMoved = true;
             this._playSound('slider_change');
         }
-
-        let value = parseFloat(event.target.value);
-        const rawValue = value;
-
-        // For sliders with inverted fill, flip the value
-        // Inverted fill means the slider physical movement is opposite to the visual fill
-        if (this._invertFill) {
-            const { min, max } = this._controlConfig;
-            value = max - value + min;
-        }
-
-        const isVertical = this._sliderStyle?.track?.orientation === 'vertical';
-        lcardsLog.debug(`[LCARdSSlider] Input event`, {
-            raw: rawValue,
-            processed: value,
-            current: this._sliderValue,
-            vertical: isVertical,
-            inverted: this._invertFill,
-            min: this._controlConfig.min,
-            max: this._controlConfig.max,
-            inputMin: event.target.min,
-            inputMax: event.target.max
-        });
-        this._sliderValue = value;
-
-        // Update visuals immediately
-        this._updateDynamicElements();
-        this._updateDragBadgePosition();
-        this._pushLiveValue();
     }
 
     /**
-     * Handle slider change (on release)
+     * Release: the drag ends and the value is set.
+     * @param {PointerEvent} event
      * @private
      */
-    async _handleSliderChange(event) {
-        this._playSound('slider_drag_end');
-        this._isHorizontalDragging = false;
-        this._hideDragBadge();
-
-        let value = parseFloat(event.target.value);
-        const rawValue = value;
-
-        // For sliders with inverted fill, flip the value
-        if (this._invertFill) {
-            const { min, max } = this._controlConfig;
-            value = max - value + min;
-        }
-
-        lcardsLog.debug(`[LCARdSSlider] Change event`, {
-            raw: rawValue,
-            processed: value,
-            domain: this._domain,
-            entity: this.config.entity
-        });
-
-        // Call appropriate service based on entity domain
-        await this._setEntityValue(value);
-    }
-
-    /**
-     * Handle vertical slider mouse down
-     * @private
-     */
-    _handleVerticalSliderMouseDown(event) {
-        event.preventDefault();
-        this._isDragging = true;
-        this._verticalSliderOverlay = event.currentTarget; // Store reference
-        this._playSound('slider_drag_start');
-        this._showDragBadge();
-        this._updateVerticalSliderValue(event);
-
-        // Add global listeners for drag
-        window.addEventListener('mousemove', this._handleVerticalSliderMouseMove);
-        window.addEventListener('mouseup', this._handleVerticalSliderMouseUp);
-    }
-
-    /**
-     * Handle vertical slider mouse move
-     * @private
-     */
-    _handleVerticalSliderMouseMove(event) {
-        if (!this._isDragging) return;
-        event.preventDefault();
-        this._playSound('slider_change');
-        this._updateVerticalSliderValue(event);
-    }
-
-    /**
-     * Handle vertical slider mouse up
-     * @private
-     */
-    async _handleVerticalSliderMouseUp(event) {
-        if (!this._isDragging) return;
+    async _handleTrackPointerUp(event) {
+        const drag = this._trackDrag;
+        if (!this._isDragging || !drag) return;
         this._isDragging = false;
-
-        // Remove global listeners
-        window.removeEventListener('mousemove', this._handleVerticalSliderMouseMove);
-        window.removeEventListener('mouseup', this._handleVerticalSliderMouseUp);
-
-        this._playSound('slider_drag_end');
+        this._trackDrag = null;
+        const el = /** @type {HTMLElement} */ (event.currentTarget);
+        try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
+        // relative: a tap (no drag started) sets nothing
+        if (!drag.started) return;
+        this._playReleaseSound();
         this._hideDragBadge();
-
-        // Call service to update entity
+        this._endDragRender();
         await this._setEntityValue(this._sliderValue);
     }
 
     /**
-     * Handle vertical slider touch start
+     * Cancel. On a horizontal track the browser cancels the pointer when it takes the
+     * gesture as a vertical scroll: the press was a scroll, so the value goes back to
+     * where it was and nothing is set. On a vertical track (touch-action: none) only
+     * the system cancels (a notification shade), and the value reached is set, as on
+     * the ring.
+     * @param {PointerEvent} event
      * @private
      */
-    _handleVerticalSliderTouchStart(event) {
-        event.preventDefault();
-        this._isDragging = true;
-        this._verticalSliderOverlay = event.currentTarget; // Store reference
-        this._playSound('slider_drag_start');
-        this._showDragBadge();
-        this._updateVerticalSliderValueFromTouch(event);
-
-        // Add global listeners for drag
-        window.addEventListener('touchmove', this._handleVerticalSliderTouchMove, { passive: false });
-        window.addEventListener('touchend', this._handleVerticalSliderTouchEnd);
-    }
-
-    /**
-     * Handle vertical slider touch move
-     * @private
-     */
-    _handleVerticalSliderTouchMove(event) {
-        if (!this._isDragging) return;
-        event.preventDefault();
-        this._playSound('slider_change');
-        this._updateVerticalSliderValueFromTouch(event);
-    }
-
-    /**
-     * Handle vertical slider touch end
-     * @private
-     */
-    async _handleVerticalSliderTouchEnd(event) {
-        if (!this._isDragging) return;
+    async _handleTrackPointerCancel(event) {
+        if (!this._isDragging || !this._trackDrag) return;
+        if (this._trackVertical()) {
+            await this._handleTrackPointerUp(event);
+            return;
+        }
+        const { startValue } = this._trackDrag;
         this._isDragging = false;
-
-        // Remove global listeners
-        window.removeEventListener('touchmove', this._handleVerticalSliderTouchMove);
-        window.removeEventListener('touchend', this._handleVerticalSliderTouchEnd);
-
-        this._playSound('slider_drag_end');
+        this._trackDrag = null;
+        this._dragMoved = false;
         this._hideDragBadge();
-
-        // Call service to update entity
-        await this._setEntityValue(this._sliderValue);
+        this._applyDragValue(startValue);
+        this._endDragRender();
     }
 
     /**
-     * Update vertical slider value from mouse event
+     * Keyboard on the slider, as on the ring: arrows one step, Page Up/Down ten,
+     * Home/End the ends; a burst of presses commits once.
+     * @param {KeyboardEvent} event
      * @private
      */
-    _updateVerticalSliderValue(event) {
-        if (!this._verticalSliderOverlay) return;
-        const rect = this._verticalSliderOverlay.getBoundingClientRect();
-
-        // Calculate relative position (0 = top, 1 = bottom)
-        const relativeY = (event.clientY - rect.top) / rect.height;
-
-        // The overlay div is constrained to the control-range band of the track,
-        // so relativeY 0→1 maps directly to ctrlMax→ctrlMin (no display range math needed).
-        const controlMin = this._controlConfig.min;
-        const controlMax = this._controlConfig.max;
-        let value = this._invertFill
-            ? controlMin + (relativeY * (controlMax - controlMin))
-            : controlMax - (relativeY * (controlMax - controlMin));
-
-        // Step snap and safety clamp
-        const step = this._controlConfig.step || 1;
-        value = Math.max(controlMin, Math.min(controlMax, Math.round(value / step) * step));
-
-        lcardsLog.debug(`[LCARdSSlider] Vertical slider input`, {
-            mouseY: event.clientY,
-            rectTop: rect.top,
-            rectHeight: rect.height,
-            relativeY,
-            value,
-            controlMin,
-            controlMax
-        });
-
+    _handleTrackKeyDown(event) {
+        const value = this._keyboardValue(event);
+        if (value === null) return;
+        event.preventDefault();
+        if (value === this._sliderValue) return;
+        this._playSound('slider_change');
         this._sliderValue = value;
         this._updateDynamicElements();
-        this._updateDragBadgePosition();
-        this._pushLiveValue();
-        this.requestUpdate();
+        this._scheduleKeyCommit();
     }
 
     /**
-     * Update vertical slider value from touch event
+     * The handle's hit area (control.drag: handle): the one part of the track that
+     * keeps a touch for the slider (touch-action: none). A browser decides whether a
+     * touch scrolls before any script runs, so this is an element of its own.
      * @private
      */
-    _updateVerticalSliderValueFromTouch(event) {
-        if (!event.touches || event.touches.length === 0) return;
-        if (!this._verticalSliderOverlay) return;
-        const rect = this._verticalSliderOverlay.getBoundingClientRect();
-        const touch = event.touches[0];
+    _renderHandleHit() {
+        if (this._controlConfig.drag !== 'handle') return '';
+        return html`<div class="slider-handle-hit" style="${this._handleHitStyle(this._sliderValue)}"></div>`;
+    }
 
-        // Calculate relative position (0 = top, 1 = bottom)
-        const relativeY = (touch.clientY - rect.top) / rect.height;
+    /** @returns {boolean} @private */
+    _trackVertical() {
+        return this._sliderStyle?.track?.orientation === 'vertical';
+    }
 
-        // The overlay div is constrained to the control-range band of the track,
-        // so relativeY 0→1 maps directly to ctrlMax→ctrlMin (no display range math needed).
-        const controlMin = this._controlConfig.min;
-        const controlMax = this._controlConfig.max;
-        let value = this._invertFill
-            ? controlMin + (relativeY * (controlMax - controlMin))
-            : controlMax - (relativeY * (controlMax - controlMin));
-
-        // Step snap and safety clamp
+    /**
+     * The value a key press asks for, or null for a key the slider does not use.
+     * @param {KeyboardEvent} event
+     * @returns {number|null}
+     * @private
+     */
+    _keyboardValue(event) {
+        const { min, max } = this._controlConfig;
         const step = this._controlConfig.step || 1;
-        value = Math.max(controlMin, Math.min(controlMax, Math.round(value / step) * step));
+        const current = Number.isFinite(this._sliderValue) ? this._sliderValue : min;
+        let next;
+        switch (event.key) {
+            case 'ArrowUp':
+            case 'ArrowRight': next = current + step; break;
+            case 'ArrowDown':
+            case 'ArrowLeft': next = current - step; break;
+            case 'PageUp': next = current + step * 10; break;
+            case 'PageDown': next = current - step * 10; break;
+            case 'Home': next = min; break;
+            case 'End': next = max; break;
+            default: return null;
+        }
+        return snapValue(next, min, max, step);
+    }
 
-        this._sliderValue = value;
-        this._updateDynamicElements();
-        this._updateDragBadgePosition();
-        this._pushLiveValue();
-        this.requestUpdate();
+    /**
+     * Set the entity shortly after the last key press of a burst.
+     * @private
+     */
+    _scheduleKeyCommit() {
+        if (this._ringKeyCommitTimer) clearTimeout(this._ringKeyCommitTimer);
+        this._ringKeyCommitTimer = setTimeout(() => {
+            this._ringKeyCommitTimer = null;
+            this._setEntityValue(this._sliderValue);
+        }, 400);
+    }
+
+    /**
+     * The slider's value from the pointer's place on the track. The overlay covers the
+     * control range of the track: along the track it maps straight to the control
+     * range (with invert_fill, from the other end).
+     * @param {PointerEvent} event
+     * @private
+     */
+    _setValueFromPointer(event) {
+        const rect = this._trackDrag?.rect;
+        if (!rect) return;
+        const vertical = this._trackVertical();
+        const length = vertical ? rect.height : rect.width;
+        if (!length) return;
+        const { min, max } = this._controlConfig;
+        const step = this._controlConfig.step || 1;
+        // jump: where the pointer is; handle and relative: from where the value was, by
+        // the distance moved (a handle grabbed off its centre does not jump)
+        const drag = this._trackDrag;
+        if (drag && drag.mode !== 'jump') {
+            const moved = this._trackDelta(event) / length * (max - min);
+            this._applyDragValue(snapValue(drag.startValue + moved, min, max, step));
+            return;
+        }
+        // 0 at the low end of the track (bottom, or left), 1 at the high end
+        const along = vertical ? 1 - (event.clientY - rect.top) / length : (event.clientX - rect.left) / length;
+        const fraction = Math.max(0, Math.min(1, this._invertFill ? 1 - along : along));
+        this._applyDragValue(snapValue(min + fraction * (max - min), min, max, step));
+    }
+
+    /**
+     * How far the pointer moved along the track since the press, in px, positive
+     * towards the high end (up or right; the other way with invert_fill).
+     * @param {PointerEvent} event
+     * @returns {number}
+     * @private
+     */
+    _trackDelta(event) {
+        const drag = this._trackDrag;
+        if (!drag) return 0;
+        const d = this._trackVertical() ? drag.y - event.clientY : event.clientX - drag.x;
+        return this._invertFill ? -d : d;
+    }
+
+    /**
+     * Where the handle (control.drag: handle) sits along the overlay, 0 to 1 from the
+     * low end, and its style for that place.
+     * @param {number} value
+     * @returns {string}
+     * @private
+     */
+    _handleHitStyle(value) {
+        const { min, max } = this._controlConfig;
+        const f0 = max > min ? (value - min) / (max - min) : 0;
+        const f = Math.max(0, Math.min(1, this._invertFill ? 1 - f0 : f0));
+        return this._trackVertical()
+            ? `top: calc(${(1 - f) * 100}% - 24px); left: 0; width: 100%; height: 48px;`
+            : `left: calc(${f * 100}% - 24px); top: 0; height: 100%; width: 48px;`;
     }
 
     /**
@@ -4417,8 +4449,8 @@ export class LCARdSSlider extends LCARdSButton {
         }
         this._ringLayout = null;
 
-        // For vertical sliders, use a div overlay with mouse events instead of <input type="range">
-        // because writing-mode breaks mouse coordinate mapping in browsers
+        // Both orientations: a role="slider" element over the track, on Pointer Events
+        // (_handleTrackPointerDown()) with the keyboard handler
         if (isVertical) {
             // Vertical: y=0 is top = visual max; y=zoneHeight is bottom = visual min.
             // Overlay top aligns with ctrlMax, overlay bottom aligns with ctrlMin.
@@ -4437,59 +4469,66 @@ export class LCARdSSlider extends LCARdSButton {
                     ${!this._controlConfig.locked ? html`
                         <div
                             class="slider-input-overlay vertical-slider-overlay"
-                            @mousedown="${this._handleVerticalSliderMouseDown}"
-                            @touchstart="${this._handleVerticalSliderTouchStart}"
+                            role="slider"
+                            tabindex="0"
+                            aria-orientation="vertical"
+                            aria-label="${this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider'}"
+                            aria-valuemin="${ctrlMin}"
+                            aria-valuemax="${ctrlMax}"
+                            aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                            @pointerdown="${this._handleTrackPointerDown}"
+                            @pointermove="${this._handleTrackPointerMove}"
+                            @pointerup="${this._handleTrackPointerUp}"
+                            @pointercancel="${this._handleTrackPointerCancel}"
+                            @keydown="${this._handleTrackKeyDown}"
+                            data-drag="${this._controlConfig.drag}"
                             style="
                                 left: ${hitLeft}px;
                                 top: ${overlayTop}px;
                                 width: ${hitWidth}px;
                                 height: ${overlayHeight}px;
-                                cursor: pointer;
                             "
-                        ></div>
+                        >${this._renderHandleHit()}</div>
                     ` : ''}
                     ${!this._controlConfig.locked ? this._renderDragBadge() : ''}
                 </div>
             `;
         }
 
-        // Horizontal sliders work fine with <input type="range">
-        // Constrain the input to the control-range pixel footprint within the display range
-        // so the native thumb position stays in sync with the fill bar.
-        // When invert_fill is true, mirror the input value so the thumb visually aligns with
-        // the fill end.  Using a CSS scaleX(-1) transform is unreliable because browsers
-        // calculate the reported value from the pre-transform coordinate space, causing the
-        // thumb and the fill to move in opposite directions during drag.  Feeding the mirrored
-        // value (max - value + min) is the reliable equivalent: the event handlers already
-        // invert the raw value back to the actual entity value.
+        // Horizontal: the overlay covers the control-range footprint of the track within
+        // the display range, at least 44 px tall (a finger) and kept inside the card.
         const inputLeft  = controlZone.x + ctrlStartFrac * controlZone.width;
         const inputWidth = (ctrlEndFrac - ctrlStartFrac) * controlZone.width;
-        const inputDisplayValue = this._invertFill
-            ? String(ctrlMax - this._sliderValue + ctrlMin)
-            : String(this._sliderValue);
+        const cardHeight = Number(this._containerSize?.height) || (controlZone.y + controlZone.height);
+        const hitHeight = Math.min(Math.max(controlZone.height, 44), cardHeight);
+        const hitTop = Math.max(0, Math.min(cardHeight - hitHeight, controlZone.y - (hitHeight - controlZone.height) / 2));
 
         return html`
             <div class="slider-container" style="${containerStyle}">
                 ${morphMarkup(/* trusted-markup: generated slider SVG; text escaped, user SVG through sanitizeSvg() */ finalSvg, this._morphOptions)}
                 ${!this._controlConfig.locked ? html`
-                    <input
-                        type="range"
-                        class="slider-input-overlay"
-                        .value="${inputDisplayValue}"
-                        aria-valuetext="${String(this._toEntityValue(this._sliderValue))}"
-                        .min="${String(ctrlMin)}"
-                        .max="${String(ctrlMax)}"
-                        .step="${String(this._controlConfig.step || 1)}"
-                        ?disabled="${this._controlConfig.locked}"
-                        @input="${this._handleSliderInput}"
-                        @change="${this._handleSliderChange}"
+                    <div
+                        class="slider-input-overlay horizontal-slider-overlay"
+                        role="slider"
+                        tabindex="0"
+                        aria-orientation="horizontal"
+                        aria-label="${this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider'}"
+                        aria-valuemin="${ctrlMin}"
+                        aria-valuemax="${ctrlMax}"
+                        aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                        @pointerdown="${this._handleTrackPointerDown}"
+                        @pointermove="${this._handleTrackPointerMove}"
+                        @pointerup="${this._handleTrackPointerUp}"
+                        @pointercancel="${this._handleTrackPointerCancel}"
+                        @keydown="${this._handleTrackKeyDown}"
+                        data-drag="${this._controlConfig.drag}"
                         style="
                             left: ${inputLeft}px;
-                            top: ${controlZone.y}px;
+                            top: ${hitTop}px;
                             width: ${inputWidth}px;
-                            height: ${controlZone.height}px;
+                            height: ${hitHeight}px;
                         "
-                    />
+                    >${this._renderHandleHit()}</div>
                 ` : ''}
                 ${!this._controlConfig.locked ? this._renderDragBadge() : ''}
             </div>
@@ -5203,6 +5242,7 @@ export class LCARdSSlider extends LCARdSButton {
         try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
         this._isDragging = true;
         this._ringDragFraction = null;
+        this._dragMoved = false;
         this._playSound('slider_drag_start');
         this._showDragBadge();
         this._setRingValueFromPoint(pt);
@@ -5219,7 +5259,10 @@ export class LCARdSSlider extends LCARdSButton {
         event.preventDefault();
         const before = this._sliderValue;
         this._setRingValueFromPoint(pt);
-        if (this._sliderValue !== before) this._playSound('slider_change');
+        if (this._sliderValue !== before) {
+            this._dragMoved = true;
+            this._playSound('slider_change');
+        }
     }
 
     /**
@@ -5232,8 +5275,9 @@ export class LCARdSSlider extends LCARdSButton {
         this._ringDragFraction = null;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
-        this._playSound('slider_drag_end');
+        this._playReleaseSound();
         this._hideDragBadge();
+        this._endDragRender();
         await this._setEntityValue(this._sliderValue);
     }
 
@@ -5245,31 +5289,13 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     _handleRingKeyDown(event) {
-        const { min, max } = this._controlConfig;
-        const step = this._controlConfig.step || 1;
-        const current = Number.isFinite(this._sliderValue) ? this._sliderValue : min;
-        let next;
-        switch (event.key) {
-            case 'ArrowUp':
-            case 'ArrowRight': next = current + step; break;
-            case 'ArrowDown':
-            case 'ArrowLeft': next = current - step; break;
-            case 'PageUp': next = current + step * 10; break;
-            case 'PageDown': next = current - step * 10; break;
-            case 'Home': next = min; break;
-            case 'End': next = max; break;
-            default: return;
-        }
+        const value = this._keyboardValue(event);
+        if (value === null) return;
         event.preventDefault();
-        const value = snapValue(next, min, max, step);
         if (value === this._sliderValue) return;
         this._playSound('slider_change');
         this._setRingValue(value);
-        if (this._ringKeyCommitTimer) clearTimeout(this._ringKeyCommitTimer);
-        this._ringKeyCommitTimer = setTimeout(() => {
-            this._ringKeyCommitTimer = null;
-            this._setEntityValue(this._sliderValue);
-        }, 400);
+        this._scheduleKeyCommit();
     }
 
     /**
@@ -5834,79 +5860,54 @@ export class LCARdSSlider extends LCARdSButton {
 
             let isPressed = false;
 
-            const handleMouseEnter = (e) => {
-                // Cancel any pending restore timer (mouse moved to another border)
-                if (this._borderHoverRestoreTimer) {
-                    clearTimeout(this._borderHoverRestoreTimer);
-                    this._borderHoverRestoreTimer = null;
-                }
-
-                // Set shared hover state and apply to all borders
-                if (!isPressed && !this._allBordersHovering) {
-                    this._allBordersHovering = true;
-                    applyHoverToAllBorders();
-                    lcardsLog.trace(`[LCARdSSlider] Unified border hover activated via ${side}`);
-                }
-                e.stopPropagation();
-            };
-
-            const handleMouseLeave = (e) => {
-                // Debounce the restore to allow transition between borders
-                // If mouse enters another border within 30ms, the timer is cancelled
-                if (this._borderHoverRestoreTimer) {
-                    clearTimeout(this._borderHoverRestoreTimer);
-                }
-
-                this._borderHoverRestoreTimer = setTimeout(() => {
-                    if (!isPressed) {
-                        this._allBordersHovering = false;
-                        restoreAllBorders();
-                        lcardsLog.trace(`[LCARdSSlider] Unified border hover deactivated`);
+            // Hover and press from the gesture module (src/base/gestures.js): a touch
+            // never hovers; a cancelled pointer or leaving the border ends the press.
+            this._borderInteractivityCleanups[side] = attachGestures(element, {
+                onHoverStart: () => {
+                    // Cancel any pending restore timer (pointer moved to another border)
+                    if (this._borderHoverRestoreTimer) {
+                        clearTimeout(this._borderHoverRestoreTimer);
+                        this._borderHoverRestoreTimer = null;
                     }
-                    this._borderHoverRestoreTimer = null;
-                }, 30); // 30ms debounce for smooth border transitions
-
-                e.stopPropagation();
-            };
-
-            const handleMouseDown = (e) => {
-                if (pressedColor) {
-                    isPressed = true;
-                    applyPressedToAllBorders();
+                    // Set shared hover state and apply to all borders
+                    if (!isPressed && !this._allBordersHovering) {
+                        this._allBordersHovering = true;
+                        applyHoverToAllBorders();
+                        lcardsLog.trace(`[LCARdSSlider] Unified border hover activated via ${side}`);
+                    }
+                },
+                onHoverEnd: () => {
+                    // Debounce the restore to allow moving between borders: entering
+                    // another border within 30 ms cancels it
+                    if (this._borderHoverRestoreTimer) {
+                        clearTimeout(this._borderHoverRestoreTimer);
+                    }
+                    this._borderHoverRestoreTimer = setTimeout(() => {
+                        if (!isPressed) {
+                            this._allBordersHovering = false;
+                            restoreAllBorders();
+                            lcardsLog.trace(`[LCARdSSlider] Unified border hover deactivated`);
+                        }
+                        this._borderHoverRestoreTimer = null;
+                    }, 30);
+                },
+                onPress: ({ event }) => {
+                    if (pressedColor) {
+                        isPressed = true;
+                        applyPressedToAllBorders();
+                    }
+                    event.stopPropagation();
+                },
+                onRelease: () => {
+                    isPressed = false;
+                    // Return to hover state or restore
+                    if (this._allBordersHovering) {
+                        applyHoverToAllBorders();
+                    } else {
+                        restoreAllBorders();
+                    }
                 }
-                e.stopPropagation();
-            };
-
-            const handleMouseUp = (e) => {
-                isPressed = false;
-                // Return to hover state or restore
-                if (this._allBordersHovering) {
-                    applyHoverToAllBorders();
-                } else {
-                    restoreAllBorders();
-                }
-                e.stopPropagation();
-            };
-
-            // Attach listeners
-            element.addEventListener('mouseenter', handleMouseEnter);
-            element.addEventListener('mouseleave', handleMouseLeave);
-            element.addEventListener('mousedown', handleMouseDown);
-            element.addEventListener('mouseup', handleMouseUp);
-
-            // Touch support
-            element.addEventListener('touchstart', handleMouseDown, { passive: true });
-            element.addEventListener('touchend', handleMouseUp);
-
-            // Store cleanup function
-            this._borderInteractivityCleanups[side] = () => {
-                element.removeEventListener('mouseenter', handleMouseEnter);
-                element.removeEventListener('mouseleave', handleMouseLeave);
-                element.removeEventListener('mousedown', handleMouseDown);
-                element.removeEventListener('mouseup', handleMouseUp);
-                element.removeEventListener('touchstart', handleMouseDown);
-                element.removeEventListener('touchend', handleMouseUp);
-            };
+            });
 
             lcardsLog.trace(`[LCARdSSlider] Setup ${side} border unified interactivity`, {
                 hover: hoverColor,
@@ -6044,6 +6045,7 @@ export class LCARdSSlider extends LCARdSButton {
             this._ringKeyCommitTimer = null;
         }
         this._isDragging = false;
+        this._trackDrag = null;
         this._liveSender?.stop();
         this._liveSender = null;
 

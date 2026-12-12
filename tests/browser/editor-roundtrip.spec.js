@@ -26,6 +26,9 @@ const EQUIVALENT = [
     // one padding for every side, spelled out per side
     (d) => /padding$/.test(d.path) && typeof d.from === 'number'
         && d.to && typeof d.to === 'object' && ['top', 'right', 'bottom', 'left'].every((s) => d.to[s] === d.from),
+    // a deprecated key moved to its new name (an elbow segment's entity_id becomes entity)
+    (d, cfg, r) => d.kind === 'lost' && /^elbow\.segments\.(outer|inner)_segment\.entity_id$/.test(d.path)
+        && r.added.some((/** @type {any} */ a) => (a.path ?? a) === d.path.replace(/entity_id$/, 'entity')),
 ];
 
 for (const name of FIXTURES) {
@@ -35,7 +38,7 @@ for (const name of FIXTURES) {
         const config = yaml.load(readFileSync(new URL(`./fixtures/${name}.yaml`, import.meta.url), 'utf8'));
         const r = await page.evaluate(sweepEditor, config);
         const real = [...r.lost.map((l) => ({ ...l, kind: 'lost' })), ...r.changed.map((c) => ({ ...c, kind: 'changed' }))]
-            .filter((d) => !EQUIVALENT.some((ok) => ok(d, config)));
+            .filter((d) => !EQUIVALENT.some((ok) => ok(d, config, r)));
         expect(real, `${r.tag}: ${r.controls} controls on ${r.tabs.join(', ')}`).toEqual([]);
         expect(r.errors).toEqual([]);
     });

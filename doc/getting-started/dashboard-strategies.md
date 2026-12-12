@@ -113,3 +113,4 @@ strategy:
 | `page_selector_entity` | string | - | An `input_select` or `select` whose options become the page menu. Empty shows a hint in the sidebar |
 | `top_bar_entity` | string | - | An `input_boolean` that shows or hides the top bar. Empty leaves the top bar out |
 | `right_sidebar_entity` | string | - | An `input_boolean` that shows or hides the right sidebar. Empty keeps the sidebar shown |
+| `entrance` | object | - | The screen powers up when it opens: the view's [entrance](../cards/layout-view/#entrance) (`preset`, `order`, `step`, ...). Edit it in YAML |

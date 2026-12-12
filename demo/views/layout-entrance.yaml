@@ -1,0 +1,123 @@
+# The layout entrance (touch plan phase 6, 2026-12-12): open this view (or come back
+# to it) and the panels come on one after another, outward from the centre, each like
+# a picture tube switching on. The header is skipped (always there); the nested layout
+# card on the right flickers its own cells in, in columns.
+title: Layout entrance
+path: layout-entrance
+type: custom:lcards-layout-view
+layout:
+  height: calc(100dvh - var(--header-height, 56px))
+  min-height: 720px
+  padding: 12px
+  grid-gap: 8px
+  grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 260px
+  grid-template-rows: 80px minmax(0, 1fr) minmax(0, 1fr) 44px
+  grid-template-areas: '"head head head head head" "arm a b c side" "arm d e f side" "foot foot foot foot foot"'
+  areas:
+    head:
+      entrance:
+        skip: true
+    foot:
+      entrance:
+        order: 1
+  entrance:
+    preset: crt
+    order: outward
+    step: 110
+cards:
+  - type: custom:lcards-elbow
+    view_layout:
+      grid-area: head
+    elbow:
+      type: header-left
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: 47-2201, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.primary}}}
+    view_layout:
+      grid-area: arm
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: input_boolean.lcards_test_lights
+    text:
+      name: {content: MAIN POWER, show: true}
+      state: {content: "{entity.state}", show: true}
+    view_layout:
+      grid-area: a
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: input_boolean.lcards_test_toggle
+    text:
+      name: {content: AUX POWER, show: true}
+      state: {content: "{entity.state}", show: true}
+    view_layout:
+      grid-area: b
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: input_number.lcards_test_shields
+    interactive: false
+    text:
+      name: {content: SHIELDS, show: true}
+      state: {content: "{entity.state}", show: true}
+    view_layout:
+      grid-area: c
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: 03-118, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.secondary}}}
+    view_layout:
+      grid-area: d
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: 21-947, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.tertiary}}}
+    view_layout:
+      grid-area: e
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: 88-301, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.primary}}}
+    view_layout:
+      grid-area: f
+  # the card version: a layout card with its own entrance
+  - type: custom:lcards-layout-card
+    view_layout:
+      grid-area: side
+    layout:
+      grid-gap: 6px
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-rows: repeat(4, minmax(0, 1fr))
+      entrance:
+        preset: flicker
+        order: columns
+        step: 90
+    cards:
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '01', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '02', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '03', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '04', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '05', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '06', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '07', position: bottom-right}}}
+      - {type: custom:lcards-button, preset: panel-light, min_height: 0, interactive: false, text: {label: {content: '08', position: bottom-right}}}
+  - type: custom:lcards-elbow
+    view_layout:
+      grid-area: foot
+    elbow:
+      type: footer-left

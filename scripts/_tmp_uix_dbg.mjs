@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { launchChromium, newHAContext } from './lib/ha-browser.mjs';
+import { HA_URL } from '../tests/ha/ha-client.mjs';
+const b = await launchChromium();
+const ctx = await newHAContext(b, readFileSync('.ha-token', 'utf8').trim(), { width: 1920, height: 1080 });
+const page = await ctx.newPage();
+await page.goto(`${HA_URL}/lcards-demo-public/index`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.lcards?.core?.themeManager, null, { timeout: 60000 });
+await page.waitForTimeout(3000);
+await page.evaluate(() => { const C = customElements.get('lcards-button'); const up = C.prototype.createRenderRoot; C.prototype.createRenderRoot = function () { const sr = up.call(this); window.__optSheet ??= (() => { const sh = new CSSStyleSheet(); sh.replaceSync(':host { --uix-theme: lcards-no-uix-theme; }'); return sh; })(); queueMicrotask(() => { if (!sr.adoptedStyleSheets.includes(window.__optSheet)) sr.adoptedStyleSheets = [...sr.adoptedStyleSheets, window.__optSheet]; }); sr.__opt = 1; return sr; }; });
+await page.evaluate(() => { history.pushState(null, '', '/lcards-demo-public/dashboard-bridge'); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); });
+await page.waitForTimeout(9000);
+console.log(JSON.stringify(await page.evaluate(() => {
+  let card = null; const w = (r) => { for (const e of r.querySelectorAll('*')) { if (!card && e.tagName === 'LCARDS-BUTTON') card = e; if (e.shadowRoot) w(e.shadowRoot); } }; w(document);
+  const cs = getComputedStyle(card); const node = card.shadowRoot.querySelector('uix-node');
+  const styles = [...(node?.shadowRoot?.querySelectorAll('style') || []), ...(node?.querySelectorAll('style') || [])];
+  const hass = document.querySelector('home-assistant').hass;
+  return { sheets: card.shadowRoot.adoptedStyleSheets.length, opt: card.shadowRoot.__opt, inline: card.getAttribute('style'), uixTheme: cs.getPropertyValue('--uix-theme'), cardModTheme: cs.getPropertyValue('--card-mod-theme'), nodeType: node?.type, nodeTheme: node?.theme, nodeClasses: node?.classes, nodeKeys: node ? Object.keys(node).slice(0, 30) : null, styleCount: styles.length, cssLen: styles.map((s) => s.textContent.length), head: styles[0]?.textContent.slice(0, 200), haTheme: hass.themes.theme, selected: hass.selectedTheme, themeNames: Object.keys(hass.themes.themes).slice(0, 12), parentChain: (() => { const out = []; let e = card; for (let i = 0; i < 6 && e; i++) { out.push(e.tagName); e = e.parentElement || e.getRootNode()?.host; } return out; })() };
+}), null, 1));
+await b.close();

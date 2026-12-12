@@ -1,4 +1,4 @@
-# Segmented elbow: each segment's colour follows its own entity_id, and its taps run its own actions on that entity
+# Segmented elbow: each segment's colour follows its own entity, and its taps run its own actions on that entity
 type: custom:lcards-elbow
 entity: light.demo
 tap_action:
@@ -19,7 +19,7 @@ elbow:
     inner_segment:
       bar_width: 30
       bar_height: 10
-      entity_id: switch.demo_switch
+      entity: switch.demo_switch
       color:
         active: "#ff9900"
         inactive: "#3366cc"

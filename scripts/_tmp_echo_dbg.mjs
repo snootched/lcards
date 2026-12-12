@@ -1,0 +1,12 @@
+import { spawn } from 'node:child_process';
+import { chromium } from '@playwright/test';
+const server = spawn('node', ['tests/browser/serve.mjs', '4886'], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800));
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+await page.goto('http://127.0.0.1:4886/harness.html?case=button-lozenge&width=400&height=120');
+await page.waitForFunction(() => window.__ready !== false);
+await page.evaluate(() => window.__setState('input_select.lcards_alert_mode', { state: 'green_alert', attributes: { options: ['green_alert', 'red_alert', 'yellow_alert'] } }));
+await page.waitForTimeout(600);
+console.log(JSON.stringify(await page.evaluate(async () => { const before = window.__hass.serviceCalls.length; await window.lcards.setAlertMode('yellow_alert'); await new Promise((r) => setTimeout(r, 400));
+  return { inCurrentHass: window.lcards.core._currentHass?.states?.['input_select.lcards_alert_mode']?.state ?? null, inHarnessHass: window.__hass.states['input_select.lcards_alert_mode']?.state, helperCache: window.lcards.core.helperManager?.getHelperValue?.('alert_mode') ?? null, mode: window.lcards.getAlertMode(), newCalls: window.__hass.serviceCalls.slice(before), sameHass: window.lcards.core._currentHass === window.__hass }; })));
+await browser.close(); server.kill();

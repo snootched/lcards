@@ -1,0 +1,10 @@
+import { launchChromium } from './lib/ha-browser.mjs';
+const b = await launchChromium();
+const page = await b.newPage();
+await page.goto('http://127.0.0.1:4899/harness.html?case=slider-light-gradient&width=400&height=60');
+await page.waitForFunction(() => window.__ready === true);
+const colours = () => page.evaluate(() => { const r = window.__card.shadowRoot; const html = r.innerHTML; return [...new Set([...html.matchAll(/(fill|stop-color)="([^"]+)"/g)].map(m => m[2]))].slice(0, 12).join(' '); });
+const set = (v) => page.evaluate((v) => window.__setState('light.demo', v), v);
+await set({ state: 'on', attributes: { rgb_color: [255, 0, 0], brightness: 200 } }); await page.waitForTimeout(300); console.log('red ', await colours());
+await set({ attributes: { rgb_color: [0, 0, 255] } }); await page.waitForTimeout(300); console.log('blue', await colours());
+await b.close();

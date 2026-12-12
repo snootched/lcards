@@ -1,5 +1,5 @@
 ---
-description: "Slider card control: what each entity domain controls, min, max and step, read-only sliders, live update while dragging, value easing (value_tween) and the drag value badge."
+description: "Slider card control: what each entity domain controls, min, max and step, read-only sliders, live update while dragging, drag modes for scrolling dashboards, value easing (value_tween) and the drag value badge."
 ---
 
 # Control and Motion
@@ -38,6 +38,7 @@ control:
 | `locked` | boolean | `false` when it can set its attribute, else `true` | `true`: only show the value |
 | `invert_value` | boolean | `false` | Swap the ends: the minimum at the right (or top), so dragging right lowers the value. The drag badge, the scale, ranges and value markers still use the entity's own values |
 | `live_update` | boolean | `true` for a light, else `false` | The entity follows the handle while it is dragged. See [Live update](#live-update) |
+| `drag` | string | `jump` | How a press on the track works: `jump`, `handle` or `relative`. See [Dragging and scrolling](#dragging-and-scrolling) |
 
 ### Automatic domain behaviour
 
@@ -111,6 +112,35 @@ control:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `control.live_update` | boolean | `true` for a light, else `false` | The entity follows the handle while it is dragged: one change at a time, at most five a second, the last value always sent on release |
+
+## Dragging and scrolling
+
+**`control.drag` decides what a press on the track does, so a slider on a scrolling dashboard doesn't change when you only meant to scroll.** By default a press anywhere on the track sets the value there.
+
+- `jump` (the default): a tap or press anywhere on the track sets the value there, and you can drag from it.
+- `handle`: only a press on the handle (about 48 px round the value) drags it. A touch anywhere else on the track scrolls the page, on vertical sliders too, and a tap there does nothing.
+- `relative`: the value moves by the distance you drag, from where it was, wherever you start. A tap does nothing.
+- A vertical swipe over a horizontal slider scrolls the page in every mode; the value goes back to where it was.
+
+```yaml live
+type: custom:lcards-slider
+entity: light.living_room
+preset: pills-left-border
+control:
+  drag: handle # only the handle drags; a swipe over the rest of the track scrolls
+```
+
+::: details More about dragging
+- **Which to pick:** `handle` suits sliders on a dashboard you scroll on a phone or tablet, vertical sliders most of all. `relative` suits sliders you nudge, such as a volume, where a stray tap should never jump the value.
+- **A vertical slider with `relative`:** a vertical swipe over it still moves the value (by the distance swiped), it doesn't scroll the page. Use `handle` where the page must scroll over a vertical slider.
+- **The handle:** it is not drawn; it is the part of the track round the current value. Grabbing it a little off centre doesn't move the value until you drag.
+- **The keyboard** works the same in every mode: the arrow keys step the value.
+- **The ring** keeps its own drag: a press on the ring's band sets the value there.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `control.drag` | string | `jump` | `jump`: a press anywhere sets the value there. `handle`: only the handle drags; the rest of the track scrolls the page. `relative`: a drag moves the value by the distance dragged; a tap does nothing. Pills, gauge and shaped tracks, not the ring |
 
 ## Value tween
 

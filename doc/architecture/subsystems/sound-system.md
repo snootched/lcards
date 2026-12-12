@@ -36,6 +36,9 @@ SoundManager (BaseService singleton)
     ├─ Scheme Registry (Map<name, eventMap>)
     │   └─ Registered via PackManager.registerPack() → registerSchemes()
     │
+    ├─ BufferPlayer (Web Audio: card and ui sounds, decoded once, one AudioContext)
+    │   └─ unlocked by the first pointerdown/keydown; until then the element plays
+    │
     ├─ Audio Cache (Map<assetKey, HTMLAudioElement>)
     │   └─ URL resolved from AssetManager registry (no async preload needed)
     │
@@ -49,6 +52,7 @@ SoundManager (BaseService singleton)
 | File | Purpose |
 |------|---------|
 | `src/core/sound/SoundManager.js` | Core singleton: all playback, listeners, scheme management |
+| `src/core/sound/BufferPlayer.js` | Web Audio player for the short card and interface sounds |
 | `src/core/packs/lcards-default-sound-scheme.js` | `lcards_default` scheme + asset definitions |
 | `src/core/helpers/lcards-helper-registry.js` | Helper definitions for 6 sound config helpers |
 | `src/editor/components/sound/lcards-sound-source-selector.js` | Shared per-event source picker (scheme default / mute / bundled asset / Home Assistant media) used by all override tables |
@@ -69,6 +73,7 @@ Event types are grouped into three categories, each controlled by an independent
 | `card_hold` | Hold action |
 | `card_double_tap` | Double-tap action |
 | `card_hover` | Hover (desktop pointer) |
+| `card_denied` | An action that could not run: a toggle on an unavailable entity (instead of the tap sound), or a refused call (`_executeAction()` resolves `false`). Unmapped in the default scheme for now |
 | `toggle_on` / `toggle_off` | Toggle state change |
 | `slider_drag_start` / `slider_drag_end` | Slider grab / release |
 | `slider_change` | Per-tick slider value change (silenced in default scheme) |
@@ -216,12 +221,27 @@ const url = registry?.assets?.get(assetKey)?.url;
 
 So a scheme value, an override, `lcards.play_sound`'s `asset_key` and the Borg `sound` option all accept any of the three. `playSource(source, eventType)` plays one of them directly under an event's category switch (used by the Borg `sound` option).
 
+### Short sounds through Web Audio
+
+An `<audio>` element goes through the browser's media pipeline, which on Android adds a long output buffer. Measured on the Galaxy Tab A9+ (Chrome over adb, a real touch to the sound reaching the tablet's own microphone, 2026-12-12): through the real LCARdS a tap's sound took 502 ms on an element and 259 ms through Web Audio (medians of 10, microphone delay included in both).
+
+So `_playAsset(key, eventType)` sends a sound to `BufferPlayer` (`src/core/sound/BufferPlayer.js`) when `_shortSoundUrl()` allows it:
+
+- The event's category is `cards` or `ui`. Alerts and Borg (`alerts`) stay on elements: long files.
+- The sound is a file on this server: a bundled `/lcards/...` file or a `/local/...` URL. `media-source://` ids (signed URLs that expire) and other servers stay on elements.
+
+`BufferPlayer` keeps one `AudioContext` (created on first use, `latencyHint: 'interactive'`), a gain node for the volume (which also works on iPad, where `audio.volume` is ignored) and the decoded `AudioBuffer` of each sound. `play(url, volume)` returns false when the sound is not decoded yet or the context is not running; the element then plays it, and `load(url)` decodes it for next time. A browser starts the context suspended until a user gesture: the first `pointerdown` or `keydown` on the page resumes it (a capture listener `_shortPlayer()` adds). One voice per sound: playing a sound again stops its previous play, as rewinding the element did, so a slider's fast ticks don't pile up; different sounds overlap.
+
+The switch: `localStorage['lcards-sound-engine'] = 'element'` (or `?lcards_sound=element` in the URL) keeps every sound on elements in that browser, for a device whose WebView handles Web Audio badly. `getDebugInfo().webAudio` shows the player's state (`running`, the decoded count) or `off`.
+
+### Audio elements
+
 `Audio` elements are created once per asset key and cached in `_audioCache`. On each play:
 1. `audio.volume` is set from `_getVolume()`
 2. `audio.currentTime = 0` (allows rapid re-trigger)
 3. `audio.play()`: `.catch(() => {})` suppresses `AbortError` from fast replays
 
-Normally nothing is preloaded: the browser fetches the URL on first play. The connection overlay plays its sounds when Home Assistant may be unreachable, so its [warm-up](connection-overlay.md#warm-up) calls `preloadEvent(eventType)`: `_resolveEventAsset()` (the lookup `play()` uses, so both pick the same sound and a silent event loads nothing), then `preloadSource(source)`, which puts a `preload = 'auto'` element in `_audioCache` and waits for `canplaythrough` (a failed one is dropped).
+Once a sound has played, `_warmInteractionSounds()` downloads the other interaction sounds (`WARM_EVENTS`: tap, hold, double tap, toggles, slider) while the page is idle, at most every 30 s: decoded into `BufferPlayer` where they play through Web Audio, else as `preload = 'auto'` elements. Anything else is fetched on its first play. The connection overlay plays its sounds when Home Assistant may be unreachable, so its [warm-up](connection-overlay.md#warm-up) calls `preloadEvent(eventType)`: `_resolveEventAsset()` (the lookup `play()` uses, so both pick the same sound and a silent event loads nothing), then `preloadSource(source)`, which puts a `preload = 'auto'` element in `_audioCache` and waits for `canplaythrough` (a failed one is dropped).
 
 ### Home Assistant Media Library Sounds
 
@@ -451,6 +471,7 @@ window.lcards.debug.singleton('soundManager')
 //   schemesCount: 3,
 //   schemeNames: ['none', 'lcards_default', 'custom:bridge-ops'],
 //   audioCacheSize: 12,
+//   webAudio: { state: 'running', decoded: 8, baseLatency: 0.004 },
 //   schemesOptionsSynced: true,
 //   syncInProgress: false,
 //   syncScheduled: false

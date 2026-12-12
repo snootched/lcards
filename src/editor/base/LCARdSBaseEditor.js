@@ -1550,7 +1550,7 @@ export class LCARdSBaseEditor extends LitElement {
      * @returns {TemplateResult}
      * @protected
      */
-    _renderSoundTab(events = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover']) {
+    _renderSoundTab(events = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied']) {
         return html`
             <lcards-card-sound-tab
                 .editor=${this}

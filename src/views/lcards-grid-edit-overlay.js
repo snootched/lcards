@@ -48,6 +48,7 @@ import {
 // Side-effect imports: registers components used by the area settings panel.
 import '../editor/components/shared/lcards-color-picker.js';
 import '../editor/components/shared/lcards-form-section.js';
+import { renderEntranceSettings } from './layout-entrance-settings.js';
 
 // ─── Per-area settings option lists ─────────────────────────────────────────
 const AREA_ALIGN_V_OPTIONS = [
@@ -968,7 +969,17 @@ export class LCARdSGridEditOverlay extends LitElement {
                 title="Inner padding of the grid container"
                 @change=${(e) => this._emitLayoutProp('padding', e.target.value || undefined)}
             ></ha-input>
+            ${this._renderEntranceSettings(layout)}
         `;
+    }
+
+    /** Grid settings, Entrance (layout.entrance): the shared section. */
+    _renderEntranceSettings(layout) {
+        return renderEntranceSettings({
+            layout, hass: this.hass, areas: this.areas,
+            onChange: (entrance) => this._emitLayoutProp('entrance', entrance),
+            onPlay: () => this.dispatchEvent(new CustomEvent('play-entrance', { bubbles: false })),
+        });
     }
 
     /** A track in the dock: size presets, custom size, insert before/after, delete. */
@@ -2035,8 +2046,38 @@ export class LCARdSGridEditOverlay extends LitElement {
                             ></ha-input>
                         </div>
                     </lcards-form-section>
+
+                    <lcards-form-section header="Entrance" icon="mdi:television-play" ?expanded=${false} ?outlined=${true}
+                        description="This area's turn when the layout comes on (Grid settings, Entrance)">
+                        <div class="ap-field">
+                            <label>Order</label>
+                            <ha-input
+                                type="number"
+                                .value=${s.entrance?.order ?? ''}
+                                placeholder="automatic"
+                                title="Areas with a number come on first, lowest first; the rest follow the automatic order"
+                                @change=${(e) => set('entrance', this._cellEntrance(s.entrance, { order: e.target.value === '' ? undefined : Number(e.target.value) }))}
+                            ></ha-input>
+                        </div>
+                        <ha-switch
+                            .checked=${s.entrance?.skip === true}
+                            @change=${(e) => set('entrance', this._cellEntrance(s.entrance, { skip: e.target.checked || undefined }))}
+                        >No entrance (always there)</ha-switch>
+                    </lcards-form-section>
                 </div>
         `;
+    }
+
+    /**
+     * An area's entrance settings with a change, or undefined when nothing is left.
+     * @param {any} current
+     * @param {Record<string, any>} patch
+     * @returns {Record<string, any>|undefined}
+     */
+    _cellEntrance(current, patch) {
+        const next = { ...(current ?? {}), ...patch };
+        for (const k of Object.keys(next)) if (next[k] === undefined || Number.isNaN(next[k])) delete next[k];
+        return Object.keys(next).length ? next : undefined;
     }
 
     _addCardToArea(areaName) {

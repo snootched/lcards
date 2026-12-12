@@ -22,6 +22,54 @@ const spacing = (what) => ({
     oneOf: [{ type: 'string' }, { type: 'number', enum: [0] }],
 });
 
+// The layout entrance (src/views/layout-entrance.js): the grid cells come on in turn
+// when the view opens. Names here must match ENTRANCE_PRESETS / ENTRANCE_ORDERS
+// (tests/layout/layout-entrance.test.js checks).
+export const entranceSchema = {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Entrance: when the view opens (or the layout card is shown) its grid cells come on one after another, any card in them included. Everything in one grid area enters together. Off under reduced motion and while editing.',
+    properties: {
+        preset: {
+            type: 'string',
+            enum: ['fade', 'slide', 'scale', 'flicker', 'power-fluctuation', 'glitch', 'crt'],
+            default: 'fade',
+            description: 'How each cell comes on: the card animation preset of that name, from hidden to shown and once (fade, slide, scale, flicker, power-fluctuation, glitch, crt).',
+        },
+        params: {
+            type: 'object',
+            additionalProperties: true,
+            description: "The preset's own options (as in a card's animations), over the entrance defaults, e.g. duration or slide's from and distance.",
+        },
+        order: {
+            type: 'string',
+            enum: ['reading', 'columns', 'outward', 'random'],
+            default: 'reading',
+            description: 'The order the cells come on in: reading (rows, left to right), columns (columns, top to bottom), outward (nearest first, from the centre or from `from`), random. Cells with their own entrance.order go first.',
+        },
+        from: { type: 'string', description: 'With order: outward, the grid area the entrance spreads from (default: the centre of the grid).' },
+        step: { type: 'number', minimum: 0, maximum: 2000, default: 60, description: 'Milliseconds between one cell coming on and the next.' },
+        when: {
+            type: 'string',
+            enum: ['always', 'first'],
+            default: 'always',
+            description: 'always: each time the view opens; first: once per page load.',
+        },
+        enabled: { type: 'boolean', default: true, description: 'false turns the entrance off and keeps its settings.' },
+    },
+};
+
+// A cell's place in the entrance: an area's (layout.areas.<name>.entrance) or a card's (view_layout.entrance)
+const cellEntranceSchema = {
+    type: 'object',
+    additionalProperties: false,
+    description: "This cell's place in the layout entrance: order puts it first (lowest number first), skip leaves it out (it is simply there).",
+    properties: {
+        order: { type: 'number', description: 'Its place: cells with an order come on first, lowest number first, then the rest in the automatic order.' },
+        skip: { type: 'boolean', description: 'true: no entrance for this cell; it is there from the start.' },
+    },
+};
+
 const areaSettingsSchema = {
     type: 'object',
     additionalProperties: true,
@@ -39,6 +87,7 @@ const areaSettingsSchema = {
         'margin':              { type: 'string' },
         'overflow':            { type: 'string' },
         'z-index':             { type: ['string', 'number'] },
+        entrance:              cellEntranceSchema,
     },
 };
 
@@ -55,6 +104,7 @@ const viewLayoutSchema = {
         'margin':       { type: 'string' },
         'overflow':     { type: 'string' },
         'z-index':      { type: ['string', 'number'] },
+        entrance:       cellEntranceSchema,
     },
 };
 
@@ -78,6 +128,7 @@ const layoutSchema = {
         'grid-auto-rows':        trackString,
         'grid-auto-columns':     trackString,
         'mediaquery':            { type: 'object', additionalProperties: true },
+        entrance:                entranceSchema,
         'areas': {
             type: 'object',
             additionalProperties: areaSettingsSchema,

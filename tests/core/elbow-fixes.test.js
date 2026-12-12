@@ -9,7 +9,7 @@ import { getElbowSchema } from '../../src/cards/schemas/elbow-schema.js';
 import { elbowComponents as ELBOW_COMPONENTS } from '../../src/core/packs/components/elbows/index.js';
 import {
     concentricInnerCurve, parseFrameConfig, frameLengthValues, elbowContentInsets, translatePath,
-    segmentActions, segmentOwnsInput, themeBindings, parseSegmentBar,
+    segmentActions, segmentOwnsInput, segmentEntity, themeBindings, parseSegmentBar,
 } from '../../src/cards/elbow-config.js';
 
 const layoutOf = (type) => ({ type, ...ELBOW_COMPONENTS[type].layout });
@@ -66,14 +66,18 @@ test('translatePath moves absolute coordinates (arc end points, not radii)', () 
 
 test('segment actions: the segment\'s own, else the card\'s; on the segment\'s entity, else the card\'s', () => {
     const card = { entity: 'light.card', tap_action: { action: 'toggle' }, hold_action: { action: 'more-info' } };
-    assert.deepEqual(segmentActions({ entity_id: 'switch.seg', double_tap_action: { action: 'none' } }, card), {
+    assert.deepEqual(segmentActions({ entity: 'switch.seg', double_tap_action: { action: 'none' } }, card), {
         actions: { tap_action: { action: 'toggle' }, hold_action: { action: 'more-info' }, double_tap_action: { action: 'none' } },
         entity: 'switch.seg',
     });
     assert.deepEqual(segmentActions({ tap_action: { action: 'more-info' } }, { entity: 'light.card' }, { action: 'none' }).actions.tap_action, { action: 'more-info' });
     assert.deepEqual(segmentActions({}, {}, { action: 'none' }), { actions: { tap_action: { action: 'none' }, hold_action: undefined, double_tap_action: undefined }, entity: undefined });
     assert.equal(segmentOwnsInput({ bar_width: 10 }), false);
-    assert.equal(segmentOwnsInput({ entity_id: 'switch.x' }), true);
+    assert.equal(segmentOwnsInput({ entity: 'switch.x' }), true);
+    // the old name (released): still read, entity wins
+    assert.equal(segmentEntity({ entity_id: 'switch.old' }), 'switch.old');
+    assert.equal(segmentEntity({ entity_id: 'switch.old', entity: 'switch.new' }), 'switch.new');
+    assert.equal(segmentEntity({}), undefined);
     assert.equal(segmentOwnsInput({ hold_action: { action: 'none' } }), true);
 });
 
@@ -96,10 +100,14 @@ test('schema: segments declare what the card reads; segment and symbiont default
     const elbow = getElbowSchema().properties.elbow.properties;
     for (const key of ['outer_segment', 'inner_segment']) {
         const props = elbow.segments.properties[key].properties;
-        for (const k of ['entity_id', 'outer_curve_clamp', 'diagonal_angle', 'color', 'tap_action', 'hold_action', 'double_tap_action']) {
+        for (const k of ['entity', 'outer_curve_clamp', 'diagonal_angle', 'color', 'tap_action', 'hold_action', 'double_tap_action']) {
             assert.ok(props[k], `${key}.${k}`);
             assert.ok(props[k].description, `${key}.${k} has a description`);
         }
+    }
+    for (const key of ['outer_segment', 'inner_segment']) {
+        const old = elbow.segments.properties[key].properties.entity_id;
+        assert.deepEqual([old.deprecated, old['x-replacement']], [true, 'entity'], `${key}.entity_id is deprecated`);
     }
     // bar_height defaults to bar_width (no fixed 20 anywhere), bar_width to 90
     assert.deepEqual(elbow.segment.default, { bar_width: 90, outer_curve: 'auto' });

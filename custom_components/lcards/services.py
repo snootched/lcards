@@ -76,7 +76,7 @@ _ALERT_MODES = [
 # src/core/sound/SoundManager.js. Validated here so a typo in an automation
 # surfaces as a clear HA-side error instead of a silent no-op in the browser.
 _SOUND_EVENT_TYPES = [
-    "card_tap", "card_hold", "card_double_tap", "card_hover",
+    "card_tap", "card_hold", "card_double_tap", "card_hover", "card_denied",
     "toggle_on", "toggle_off",
     "slider_drag_start", "slider_drag_end", "slider_change",
     "more_info_open",

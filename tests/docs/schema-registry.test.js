@@ -45,7 +45,10 @@ test('the shell strategy form is derived from its schema, in order, with every c
     }
     const strategySrc = readFileSync(join(ROOT, 'src/strategies/lcards-shell-strategy.js'), 'utf8');
     const read = [...strategySrc.matchAll(/config\?\.([a-z_]+)/g)].map(m => m[1]);
-    assert.deepEqual([...new Set(read)].sort(), form.map(f => f.name).sort());
+    // YAML-only keys: in the schema, not in the form (ha-form keeps them on save)
+    const yamlOnly = ['entrance'];
+    for (const k of yamlOnly) assert.ok(shellStrategySchema.properties[k]?.description, `${k} is in the schema`);
+    assert.deepEqual([...new Set(read)].sort(), [...form.map(f => f.name), ...yamlOnly].sort());
 });
 
 test('published option lists match what the real preset and component managers give the cards at runtime', async () => {

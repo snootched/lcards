@@ -5,8 +5,10 @@
  * here, from LCARdS cards only, so the Home Assistant boards and the docs site's live
  * demo render the same chrome.
  *
- * Boards: `dev` (lcards-demo, every view) and `public` (lcards-demo-public, the
- * public views). scripts/demo-push.mjs pushes them, doc/.vitepress/theme/demo.data.js
+ * Boards: `dev` (lcards-demo) and `dev2` (lcards-demo-2) share every view between
+ * them by topic, and `public` (lcards-demo-public) has the public views. The dev views
+ * are split over two boards because Home Assistant takes at most 4 MiB in one
+ * WebSocket message, and a board is saved in one message (MAX_BOARD_BYTES). scripts/demo-push.mjs pushes them, doc/.vitepress/theme/demo.data.js
  * gives the docs one release of the public board, tests/docs/demo-dashboard.test.js
  * checks it all offline.
  */
@@ -19,10 +21,29 @@ export const DEMO_DIR = fileURLToPath(new URL('../../demo', import.meta.url));
 /** The dashboard gallery (doc/gallery/dashboards/): `file: gallery/<name>` in order.yaml shows one as a demo view */
 export const GALLERY_DIR = fileURLToPath(new URL('../../doc/gallery/dashboards', import.meta.url));
 export const GALLERY_PREFIX = 'gallery/';
+/**
+ * The boards. A dev board (`dev: true`) shows session codes, checks and benchmarks;
+ * `topics` keeps the views of those topics, `otherTopics` every topic the other
+ * boards with `topics` don't take (so a new topic lands on `dev`).
+ * @type {Record<string, { urlPath: string, title: string, label: string, icon: string, dev: boolean, topics?: string[], otherTopics?: boolean }>}
+ */
 export const BOARDS = {
-    dev: { urlPath: 'lcards-demo', title: 'LCARdS Demo (dev)' },
-    public: { urlPath: 'lcards-demo-public', title: 'LCARdS Demo' },
+    dev: { urlPath: 'lcards-demo', title: 'LCARdS Demo (dev)', label: 'Main', icon: 'mdi:flask', dev: true, otherTopics: true },
+    dev2: { urlPath: 'lcards-demo-2', title: 'LCARdS Demo (dev): graphics', label: 'Graphics', icon: 'mdi:flask-outline', dev: true, topics: ['astrometrics', 'msd', 'backgrounds'] },
+    public: { urlPath: 'lcards-demo-public', title: 'LCARdS Demo', label: 'Public', icon: 'mdi:rocket-launch', dev: false },
 };
+/** Home Assistant's WebSocket takes at most 4 MiB a message (aiohttp's max_msg_size); keep each board well under it */
+export const MAX_BOARD_BYTES = 3.5 * 1024 * 1024;
+const isDevBoard = (board) => BOARDS[board].dev;
+
+/** Whether a view belongs on a board (by its topic on the dev boards, by `public` on the public one). */
+export function onBoard(view, board) {
+    const b = BOARDS[board];
+    if (!b.dev) return view.public;
+    if (b.topics) return b.topics.includes(view.topic);
+    const taken = Object.values(BOARDS).flatMap(o => (o.dev && o.topics) || []);
+    return !taken.includes(view.topic);
+}
 /** The docs channel the Home Assistant boards link to (their features are documented there first). */
 export const DOCS_SITE = 'https://lcards.unimatrix01.ca/dev';
 const ENTRY_KEYS = new Set(['file', 'title', 'summary', 'description', 'session', 'docs', 'public', 'heavy', 'max_width']);
@@ -397,7 +418,7 @@ function lozenge(content, tapAction, columns = 8) {
 
 /** The note in a view's header bar: the release, and on the dev board the session. */
 export function headerNote(view, { board = 'dev', release = '' } = {}) {
-    return [release, board === 'dev' ? view.session : ''].filter(Boolean).join(' · ');
+    return [release, isDevBoard(board) ? view.session : ''].filter(Boolean).join(' · ');
 }
 
 /**
@@ -445,8 +466,9 @@ export function topicGroups(releases, topics) {
 export function indexView(releases, { board = 'dev', topics = [] } = {}) {
     const { urlPath, title } = BOARDS[board];
     const navigate = (v) => ({ action: 'navigate', navigation_path: `/${urlPath}/${v.path}` });
-    const intro = board === 'dev'
-        ? 'Every feature since the last release, one view each, plus checks and benchmarks. The views live in demo/views/ in the LCARdS repo; npm run demo:push rebuilds this board and the public one.'
+    const others = Object.entries(BOARDS).filter(([k, b]) => k !== board && b.dev === BOARDS[board].dev);
+    const intro = isDevBoard(board)
+        ? `Every feature since the last release, one view each, plus checks and benchmarks, over ${others.length + 1} boards by topic (Home Assistant saves a board in one message of at most 4 MiB). The views live in demo/views/ in the LCARdS repo; npm run demo:push rebuilds these boards and the public one.`
         : 'What is new in LCARdS, one view per feature, with the cards running live. Open a view, change things, and follow the Docs button for the config.';
     const count = releases.reduce((n, r) => n + r.views.length, 0);
     return {
@@ -455,7 +477,13 @@ export function indexView(releases, { board = 'dev', topics = [] } = {}) {
             {
                 type: 'grid',
                 column_span: 4,
-                cards: [frameHeader(title, [{ label: 'Index', weight: 1 }, { label: releases.map(r => r.version).join(' · '), weight: 3 }, { label: views(count), weight: 1 }]), textBlock(intro)],
+                cards: [frameHeader(title, [
+                    { label: 'Index', weight: 1 },
+                    { label: releases.map(r => r.version).join(' · '), weight: 3 },
+                    { label: views(count), weight: 1 },
+                    // the other dev boards, by title
+                    ...others.map(([, b]) => ({ label: b.label, weight: 1, action: { action: 'navigate', navigation_path: `/${b.urlPath}/index` } })),
+                ]), textBlock(intro)],
             },
             // each topic in an LCARS frame like a view's sections: its title, a button per view, the table
             ...topicGroups(releases, topics).map((topic, i) => ({
@@ -515,7 +543,7 @@ export function viewWithHeader(view, opts = {}) {
 export function boardReleases(demo, { board = 'dev', release = null } = {}) {
     return demo.releases
         .filter(r => !release || r.version === release)
-        .map(r => ({ ...r, views: r.views.filter(v => board === 'dev' || v.public) }))
+        .map(r => ({ ...r, views: r.views.filter(v => onBoard(v, board)) }))
         .filter(r => r.views.length);
 }
 

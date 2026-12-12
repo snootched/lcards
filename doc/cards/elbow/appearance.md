@@ -10,7 +10,7 @@ How an elbow looks once its shape is set: the fill colour, text on its bars, a t
 
 **`color` paints the elbow: one colour, or a state map that changes with the card's `entity`.** Set it on `elbow.segment` for a simple elbow or a frame, and on each segment of a segmented elbow.
 
-- On a segmented elbow a segment with its own [`entity_id`](./bars#elbow-segments) matches its state map against that entity instead.
+- On a segmented elbow a segment with its own [`entity`](./bars#elbow-segments) matches its state map against that entity instead.
 
 - Without a colour the elbow takes the theme's header colour, or its footer colour on the footer types.
 - A single colour is used in every state and doesn't change on hover. A state map keeps the theme's colours for the states it leaves out, including `hover` and `pressed`.
@@ -41,8 +41,8 @@ tap_action:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `elbow.segment.color` | colour / state map | the theme's header or footer colour | Fill of a simple elbow, or the outer ring of a frame |
-| `elbow.segments.outer_segment.color` | colour / state map | the theme's header or footer colour | Fill of the outer elbow of a segmented elbow; a state map follows the segment's `entity_id`, else the card's `entity` |
-| `elbow.segments.inner_segment.color` | colour / state map | the theme's header or footer colour | Fill of the inner elbow; a state map follows the segment's `entity_id`, else the card's `entity` |
+| `elbow.segments.outer_segment.color` | colour / state map | the theme's header or footer colour | Fill of the outer elbow of a segmented elbow; a state map follows the segment's `entity`, else the card's `entity` |
+| `elbow.segments.inner_segment.color` | colour / state map | the theme's header or footer colour | Fill of the inner elbow; a state map follows the segment's `entity`, else the card's `entity` |
 | `interactive` | boolean | `true` with an action or a switchable entity, else `false` | `false` turns off the hover and pressed colours |
 
 ## Text labels

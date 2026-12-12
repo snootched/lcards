@@ -1,0 +1,596 @@
+# E6 dev scenes (astro.html?ref=<name>): scene effects on the real runtime.
+nebula:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      side: { target: [0, 0, 0], yaw: 110, tilt: 8, distance: 260 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3 }
+    - { type: glow, at: core, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+# the same nebula raymarched (render: volume), seen from outside and from inside
+nebvol:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      side: { target: [0, 0, 0], yaw: 110, tilt: 8, distance: 260 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3 }
+    - { type: glow, at: core, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nebvolin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      side: { target: [0, 0, 0], yaw: 110, tilt: 8, distance: 260 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3 }
+    - { type: glow, at: core, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nonebula:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      side: { target: [0, 0, 0], yaw: 110, tilt: 8, distance: 260 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: glow, at: core, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+scan:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 10, 0], yaw: 20, tilt: 25, distance: 260 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, scan: { period: 6, color: var(--lcars-yellow) } }
+    - { type: sphere, at: [-50, 25, 0], radius: 22, scan: { period: 5 }, color: var(--lcars-blue) }
+    - { type: volume, shape: sector, radius: [55, 95], angle: [100, 170], height: [0, 30], scan: { period: 4 }, color: var(--lcars-green) }
+    - { type: grid, shape: cylinder, at: [40, 20, -50], radius: 12, height: 40, line_spacing_deg: 20, scan: { period: 3 } }
+
+flow:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 40, distance: 240 }
+  points:
+    - { id: a, polar: [70, 30], marker: dot, label: ALPHA, style: minor }
+    - { id: b, polar: [60, 150], marker: dot, label: BETA, style: minor }
+    - { id: c, polar: [80, 260], marker: dot, label: GAMMA, style: minor }
+    - { id: d, xyz: [0, 0, 0], marker: diamond, label: HUB, style: major }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 20, spoke_count: 12, opacity: 0.5 }
+    - { type: path, from: d, to: a, arc: 10, color: var(--lcars-orange), pulse: true }
+    - { type: path, from: d, to: b, arc: 10, color: var(--lcars-orange), dash: { pattern: [8, 6], speed: 30 } }
+    - { type: path, from: d, to: c, arc: 10, color: var(--lcars-blue), width: 2, glow: true, pulse: { length: 24, gap: 120, color: var(--lcars-yellow) } }
+    - { type: ring, radius: 100, width: 2, dash: { pattern: [12, 8], speed: 20 }, color: var(--lcars-ui-secondary) }
+    - { type: beam, from: [-140, 0, 0], to: [140, 0, 0], color: var(--lcars-ui-primary), pulse: { length: 30, gap: 200 } }
+
+fills:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 10, 0], yaw: 15, tilt: 30, distance: 230 }
+  objects:
+    - { type: grid, shape: plane, size: [220, 140], line_spacing: 20, opacity: 0.6, fill: { effect: { type: contour, colors: [var(--lcars-blue), var(--lcars-green), var(--lcars-yellow), var(--lcars-orange)], num_bands: 6, fill_level: 0.3, opacity: 0.5 } } }
+    - { type: sphere, id: star, at: [-60, 30, 0], radius: 24, line_spacing_deg: 30, opacity: 0.4, fill: { effect: { type: plasma, color_a: var(--lcars-orange), color_b: var(--lcars-yellow), speed: 2 } } }
+    - { type: sphere, id: giant, at: [10, 30, -10], radius: 20, opacity: 0.3, fill: { effect: { type: contour, colors: [var(--lcars-orange), var(--lcars-ui-secondary), var(--lcars-red)], num_bands: 8 } }, rotation: [0, 0, 10] }
+    - { type: sphere, id: ocean, at: [70, 25, 10], radius: 18, color: var(--lcars-blue), fill: { effect: { type: fluid, color: var(--lcars-blue) } } }
+
+warp:
+  camera:
+    view: far
+    fly_duration: 2400
+    views:
+      far: { target: [0, 0, 0], yaw: 20, tilt: 20, distance: 600 }
+      near: { target: [40, 5, 30], yaw: 30, tilt: 10, distance: 25, warp: true }
+  backdrop:
+    stars: { count: 4000, max_radius: 1.4, spectrum: true }
+    dust: { count: 600 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, opacity: 0.6 }
+    - { type: glow, at: core, size: 50, color: var(--lcars-yellow) }
+
+rm:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+
+# E4 part 2-3: the demo ship as a hologram, points on its parts
+ship:
+  camera:
+    view: three
+    views:
+      three: { target: [0, 0, 0], yaw: 145, tilt: 22, distance: 120 }
+      side: { target: [0, 0, 0], yaw: 90, tilt: 4, distance: 110 }
+      top: { target: [0, 0, 0], tilt: 88, distance: 120 }
+  backdrop:
+    stars: { count: 1500 }
+  points:
+    - { id: bridge, object: ship, part: bridge, label: BRIDGE, marker: dot, style: major }
+    - { id: port, object: ship, part: nacelle_port, label: PORT NACELLE, marker: dot }
+    - { id: deflector, object: ship, part: deflector, label: DEFLECTOR, marker: dot }
+    - { id: collector, object: ship, part: bussard_starboard, xyz: [0, 0, 6], label: COLLECTOR, marker: diamond }
+  objects:
+    - { type: grid, shape: disc, radius: 60, pattern: polar, line_spacing: 10, spoke_count: 24, alt: -25, at: [0, -25, 0] }
+    - { type: model, id: ship, src: /models/constitution.glb, size: 70, scan: { period: 5 }, animation: all }
+
+shiporig:
+  camera:
+    views:
+      three: { target: [0, 0, 0], yaw: 210, tilt: 18, distance: 90 }
+  points:
+    - { id: bridge, object: ship, part: bridge, label: BRIDGE, marker: dot }
+  objects:
+    - { type: model, id: ship, src: /models/constitution.glb, size: 60, material: original }
+
+
+# E10: the same dive faked the E9 way (not to scale; distance ranges and a far marker), astro.html?ref=fakedive
+fakedive:
+  camera:
+    view: galaxy
+    fly_duration: 3000
+    limits: { distance: [1, 8000], target: false }
+    views:
+      galaxy: { target: core, yaw: 20, tilt: 55, distance: 2600 }
+      sector: { target: sol, yaw: 30, tilt: 25, distance: 160 }
+      system: { target: sol, yaw: 40, tilt: 35, distance: 60 }
+      earth: { target: earth, yaw: 225, tilt: 12, distance: 8 }
+      station: { target: ds9, yaw: 235, tilt: 14, distance: 3 }
+  backdrop:
+    stars: { count: 2500 }
+  points:
+    - { id: core, xyz: [0, 0, 0], label: GALACTIC CORE, style: title, min_distance: 300 }
+    - { id: sol, xyz: [0, 0.4, 520], label: SOL, style: major }
+    - { id: acen, at: sol, offset: [-1.6, -1.4, 3.8], marker: dot, label: ALPHA CENTAURI, style: minor, max_distance: 900, min_distance: 40 }
+    - { id: vulcan, at: sol, offset: [7.2, -6.1, 13.4], marker: dot, label: VULCAN, style: minor, max_distance: 900, min_distance: 40 }
+    - { id: bajor, at: sol, offset: [-38, 4, 35], marker: dot, label: BAJOR, style: minor, max_distance: 900, min_distance: 40 }
+    - { id: mercury, at: sol, offset: [-4.7, 0, -1.7], marker: dot, label: MERCURY, style: tiny, max_distance: 300 }
+    - { id: venus, at: sol, offset: [-3.5, 0, 6.1], marker: dot, label: VENUS, style: tiny, max_distance: 300 }
+    - { id: earth, at: sol, offset: [8.66, 0, 5], marker: dot, label: EARTH, style: minor, max_distance: 300 }
+    - { id: mars, at: sol, offset: [9.96, 0, -8.4], marker: dot, label: MARS, style: tiny, max_distance: 300 }
+    - { id: jupiter, at: sol, offset: [5.4, 0, 20.3], marker: dot, label: JUPITER, style: tiny, max_distance: 300 }
+    - { id: ds9, at: earth, offset: [-1.8, 0, -1.04], label: DEEP SPACE 9, style: minor, max_distance: 40 }
+    - { id: ds9far, at: ds9, marker: starbase, min_distance: 12, max_distance: 40 }
+  objects:
+    - { type: grid, shape: disc, radius: 1000, pattern: polar, line_spacing: 100, spoke_count: 36, major: { row_interval: 3 }, max_distance: 4000, min_distance: 200 }
+    - { type: glow, at: core, size: 600, color: var(--lcars-yellow) }
+    - { type: glow, at: sol, size: 6, color: var(--lcars-yellow) }
+    - { type: sphere, at: sol, radius: 1, fill: { color: var(--lcars-yellow) }, color: var(--lcars-orange), max_distance: 300 }
+    - { type: ring, at: sol, radius: 5, width: 1, opacity: 0.5, max_distance: 300 }
+    - { type: ring, at: sol, radius: 7, width: 1, opacity: 0.5, max_distance: 300 }
+    - { type: ring, at: sol, radius: 10, width: 1, opacity: 0.5, max_distance: 300 }
+    - { type: ring, at: sol, radius: 13, width: 1, opacity: 0.5, max_distance: 300 }
+    - { type: ring, at: sol, radius: 21, width: 1, opacity: 0.5, max_distance: 300 }
+    - { type: sphere, at: earth, radius: 0.9, image: /@fs/home/jweyermars/code/lcards/src/assets/images/nasa-blue-marble-earth-2048.webp, max_distance: 300 }
+    - { type: sphere, at: jupiter, radius: 1.6, image: /@fs/home/jweyermars/code/lcards/src/assets/images/nasa-cassini-jupiter-2048.webp, max_distance: 300 }
+    - { type: sphere, at: mars, radius: 0.5, image: /@fs/home/jweyermars/code/lcards/src/assets/images/usgs-viking-mars-2048.webp, max_distance: 300 }
+    - { type: model, id: station, src: /@fs/home/jweyermars/code/lcards/custom_components/lcards/models/deep-space-nine.glb, at: ds9, size: 1, material: original, max_distance: 12 }
+
+# NB1 spike: the volume nebula with each new setting (bench)
+nbstretch:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, stretch: 0.8 }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbstretchin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, stretch: 0.8 }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbcore:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, core: { color: var(--lcars-ice) } }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbcorein:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, core: { color: var(--lcars-ice) } }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbshell:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: shell }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbshellin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: shell }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbbipolar:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: bipolar }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbbipolarin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: bipolar }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbfil:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: filaments }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbfilin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: filaments }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbcavity:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: cavity }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbcavityin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, shape: cavity }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbdust:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, dust: { count: 4 } }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+nbdustin:
+  camera:
+    view: inside
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 25, distance: 320 }
+      inside: { target: [20, 0, 10], yaw: 200, tilt: 5, distance: 30 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: grid, shape: disc, radius: 100, pattern: polar, line_spacing: 10, spoke_count: 36, major: { row_interval: 3 } }
+    - { type: nebula, render: volume, size: [220, 50, 220], count: 8, colors: [var(--lcars-violet), var(--lcars-blue), var(--lcars-red)], seed: 5, drift: 3, dust: { count: 4 } }
+    - { type: glow, size: 50, color: var(--lcars-yellow) }
+    - { type: sphere, id: planet, at: [60, 10, 30], radius: 9, color: var(--lcars-blue) }
+
+# NB2c S1: the Badlands layers and band (spike: keys not in the schema yet)
+nbbad:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 20, tilt: 18, distance: 520 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 4, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], band: { brightness: 1.2, colors: [var(--lcards-moonlight)] } }
+
+nbbadin:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 30, tilt: 2, distance: 60 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 4, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], band: { brightness: 1.2, colors: [var(--lcards-moonlight)] } }
+    - { type: model, src: builtin:deep_space_nine, at: [40, 10, -30], size: 10 }
+
+nbvoy:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 200, tilt: 4, distance: 70 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, size: [500, 160, 500], count: 4, colors: [var(--lcars-violet-creme), var(--lcars-violet), var(--lcars-blue)], seed: 8, drift: [3, 0], band: { brightness: 0.8, colors: [var(--lcars-violet-creme)] } }
+
+# NB2c S2: columns (fire, vortex) in the density field
+nbfire:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 30, tilt: 4, distance: 150 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 6, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], band: { brightness: 1.0, colors: [var(--lcards-moonlight)] }, columns: { count: 6, kind: fire, colors: [var(--lcars-butter)] } }
+
+nbvortex:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 200, tilt: 4, distance: 150 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, size: [500, 160, 500], count: 6, colors: [var(--lcars-violet-creme), var(--lcars-violet), var(--lcars-blue)], seed: 8, drift: [3, 0], band: { brightness: 0.8, colors: [var(--lcars-violet-creme)] }, columns: { count: 6, kind: vortex, colors: [var(--lcars-violet-creme)] } }
+
+nbfirewide:
+  camera:
+    view: wide
+    views:
+      wide: { target: [0, 0, 0], yaw: 30, tilt: 30, distance: 650 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 6, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], density: 0.4, band: { brightness: 1.0, colors: [var(--lcards-moonlight)] }, columns: { count: 6, kind: fire, colors: [var(--lcars-butter)] } }
+
+# NB2c S3: lightning (its own object type; lights the volume nebula it strikes in)
+nbbolt:
+  camera:
+    view: side
+    views:
+      side: { target: [0, 0, 0], yaw: 0, tilt: 0, distance: 260 }
+  backdrop:
+    stars: { count: 1500 }
+  objects:
+    - { type: lightning, size: [300, 160, 60], rate: 3, colors: [var(--lcars-space-white), var(--lcars-lavender)], width: 2, branches: 4, seed: 2 }
+
+nbstorm:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 30, tilt: 6, distance: 170 }
+      wide: { target: [0, 0, 0], yaw: 30, tilt: 25, distance: 650 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, id: storm, render: volume, size: [500, 260, 500], count: 10, colors: [var(--lcars-orange), var(--lcars-amber), var(--lcars-red)], seed: 5, drift: [3, 1], turbulence: 0.6, density: 1.6, max_radius: 200 }
+    - { type: lightning, size: [320, 200, 320], rate: 2.5, colors: [var(--lcars-space-white), var(--lcars-lavender)], width: 2.2, branches: 4, seed: 4 }
+
+nbvoystorm:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 200, tilt: 4, distance: 90 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, size: [500, 160, 500], count: 4, colors: [var(--lcars-violet-creme), var(--lcars-violet), var(--lcars-blue)], seed: 8, drift: [3, 0], band: { brightness: 0.8, colors: [var(--lcars-violet-creme)] } }
+    - { type: lightning, size: [460, 120, 460], rate: 2, colors: [var(--lcars-space-white), var(--lcars-magenta)], width: 2, branches: 3, seed: 6 }
+
+nblcols:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 200, tilt: 3, distance: 160 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, size: [500, 160, 500], count: 4, colors: [var(--lcars-peach), var(--lcars-mauve), var(--lcars-black-cherry)], seed: 8, drift: [3, 0], band: { brightness: 1.0, colors: [var(--lcars-butter)] }, columns: { count: 7, kind: lightning, colors: [var(--lcars-roseblush), var(--lcars-magenta)] } }
+
+# NB2c review round 1: band drawn, gap, column width range, vortex waist
+nbband:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 30, tilt: 2, distance: 60 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 4, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], gap: 0.4, band: { brightness: 1.5, width: 0.1, colors: [var(--lcars-orange)] } }
+
+nbfirethick:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 30, tilt: 4, distance: 150 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, veins: 0.8, size: [500, 140, 500], count: 6, colors: [var(--lcars-yellow), var(--lcars-orange), var(--lcars-red)], seed: 3, drift: [4, 1], band: { brightness: 1.0, colors: [var(--lcars-orange)] }, columns: { count: 6, kind: fire, width: [1, 3], colors: [var(--lcars-butter)] } }
+
+nbvortexjoin:
+  camera:
+    view: inside
+    views:
+      inside: { target: [0, 0, 0], yaw: 200, tilt: 4, distance: 150 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, render: volume, shape: layers, size: [500, 160, 500], count: 6, colors: [var(--lcars-violet-creme), var(--lcars-violet), var(--lcars-blue)], seed: 8, drift: [3, 0], band: { brightness: 0.8, colors: [var(--lcars-violet-creme)] }, columns: { count: 6, kind: vortex, waist: 0.7, width: 1.5, colors: [var(--lcars-violet-creme)] } }
+
+# NB3 (the Nexus) spike
+nxfar:
+  camera:
+    view: far
+    views:
+      far: { target: [0, 0, 0], yaw: 10, tilt: 4, distance: 2700 }
+  backdrop:
+    stars: { count: 4000 }
+  objects:
+    - { type: nebula, id: nexus, preset: nexus }
+
+nxside:
+  camera:
+    view: side
+    views:
+      side: { target: [-200, -60, 0], yaw: 5, tilt: 2, distance: 900 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, id: nexus, preset: nexus }
+
+nxunder:
+  camera:
+    view: under
+    views:
+      under: { target: [0, -100, 0], yaw: 20, tilt: -28, distance: 420 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, id: nexus, preset: nexus }
+    - { type: model, src: builtin:constitution, at: [80, -300, 120], size: 30 }
+
+nxclose:
+  camera:
+    view: close
+    views:
+      close: { target: [100, -120, 0], yaw: 8, tilt: 6, distance: 420 }
+  backdrop:
+    stars: { count: 2500 }
+  objects:
+    - { type: nebula, id: nexus, preset: nexus }
+
+nxtravel:
+  camera:
+    view: far
+    views:
+      far: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: 8000 }
+  backdrop:
+    stars: { count: 4000 }
+  points:
+    - { id: nx, polar: [3000, 0], object: track }
+  objects:
+    - { type: ring, id: track, radius: 3000, spin: 3, width: 0.5, opacity: 0.2 }
+    - { type: nebula, id: nexus, preset: nexus, at: nx, face: motion, rotation: [-90, 0, 0] }

@@ -1,0 +1,39 @@
+# The layout entrance with crt (2026-12-12): the elbow in main comes on first, squashed
+# by the crt at the moment it first measures (tests/browser/layout-entrance.spec.js)
+type: custom:lcards-layout-card
+layout:
+  height: 320px
+  grid-gap: 6px
+  grid-template-columns: 180px minmax(0, 1fr)
+  grid-template-rows: 1fr 1fr 1fr
+  grid-template-areas: |
+    "b1 main"
+    "b2 main"
+    "b3 main"
+  areas:
+    main:
+      border-width: 2px
+      border-style: solid
+      border-color: var(--lcards-orange)
+      entrance:
+        order: 1
+  entrance:
+    preset: crt
+    step: 300
+    params:
+      duration: 600
+cards:
+  - type: custom:lcards-button
+    preset: panel-light
+    text: { label: { content: 13-650 } }
+    view_layout: { grid-area: b1 }
+  - type: custom:lcards-button
+    preset: toggle-tab
+    entity: input_boolean.demo_toggle
+    view_layout: { grid-area: b2 }
+  - type: custom:lcards-button
+    preset: lozenge
+    view_layout: { grid-area: b3, entrance: { skip: true } }
+  - type: custom:lcards-elbow
+    elbow: { type: header-left }
+    view_layout: { grid-area: main }

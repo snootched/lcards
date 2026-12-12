@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>E2a: astrometrics runtime</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@100;400;700&display=swap">
+<style>
+/* A few HA-LCARS theme colours, as the theme would set them */
+:root { --lcars-font: Antonio; --lcars-blue: #4455ff; --lcars-green: #33cc99; --lcars-red: #cc4444; --lcars-yellow: #ffcc66;
+  --lcars-orange: #ff9966; --lcars-violet: #9966cc; --lcars-space-white: #f5f6fa; --lcars-lavender: #cc88ff; --lcars-amber: #ffbb33; --lcars-magenta: #cc4499; --lcars-peach: #ff8866; --lcars-mauve: #774477; --lcars-black-cherry: #8c6d7c; --lcars-butter: #ffeecc; --lcars-roseblush: #cc6666; --lcars-violet-creme: #ddbbff; --lcars-ui-primary: #9999ff; --lcars-ui-secondary: #f2d5a0; --lcars-ui-tertiary: #cc6633; }
+html, body { margin: 0; background: #000; color: #ccc; font: 12px monospace; height: 100%; }
+#card { position: relative; width: 100vw; height: calc(100vh - 34px); }
+#bar { height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 8px; font-family: Antonio; }
+#bar button { background: #9c9cff; border: 0; border-radius: 14px; padding: 4px 14px; font: 15px Antonio; cursor: pointer; }
+#bar a { color: #ff9966; font: 15px Antonio; margin-left: 12px; }
+#hud { position: absolute; right: 8px; top: 8px; background: #000a; padding: 6px 8px; white-space: pre; pointer-events: none; color: #8f8; z-index: 2; }
+</style>
+<div id="card"><div id="hud"></div></div>
+<div id="bar"></div>
+<script type="module" src="./astro.js"></script>

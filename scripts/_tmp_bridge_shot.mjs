@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { launchChromium, newHAContext } from './lib/ha-browser.mjs';
+import { HA_URL } from '../tests/ha/ha-client.mjs';
+const token = readFileSync('.ha-token', 'utf8').trim();
+const b = await launchChromium();
+const ctx = await newHAContext(b, token, { width: 1920, height: 1080 });
+const page = await ctx.newPage();
+await page.goto(`${HA_URL}/lcards-demo-public/dashboard-bridge`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(9000);
+await page.screenshot({ path: process.argv[2] });
+await b.close();

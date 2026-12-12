@@ -123,6 +123,19 @@ Cards are **always placed**; per-card visibility is not the view's concern. Home
 
 ---
 
+## Entrance
+
+`layout.entrance` (`src/views/layout-entrance.js`, shared by the view and the layout card) plays the grid cells' entrance when the layout is shown.
+
+- **When:** `connectedCallback()` arms a `LayoutEntrance` (a view switch disconnects and reconnects the view, and a card with it); the next placement runs it. The view runs only once every configured card is in the grid (Home Assistant hands cards over in steps, #409), so a late card can't pop in. Edit mode, a card in a dashboard edit preview and reduced motion play nothing; `when: first` plays once per host element per page load.
+- **Groups:** the grid items (cards, and area surfaces, which carry `data-area`) are grouped by `grid-area`; a card without one is its own group. A group's own `entrance` (area settings, merged with a card's `view_layout.entrance`) gives it an explicit `order` or `skip`.
+- **Order:** `orderEntranceGroups()` is pure (`tests/layout/layout-entrance.test.js`): rows or columns with a 4 px tolerance, `outward` by distance from the grid centre or a named area, `random`; numbered groups first.
+- **Playing:** every group's elements are hidden with `visibility` and `opacity` synchronously (opacity because a descendant can set `visibility: visible`: Home Assistant's light card ring did) (before the next paint); the next frame measures each group's box once, then each group is shown and the next one scheduled `step` ms after it started (chained, so a busy main thread delays the sequence instead of bunching it); each group and plays the entrance preset through `window.lcards.anim.animateElement`. `ENTRANCE_PRESETS` maps each name to a card animation preset with entrance defaults (from hidden to shown, once); each anime.js instance is reverted when it ends, so the cell is left exactly as it was. Disconnect, edit mode or a new run cancels it and shows everything.
+- **Editing:** `renderEntranceSettings()` (`layout-entrance-settings.js`) is the one section for the grid edit overlay's Grid settings and the Layout Studio's Layout tab; Play sends `play-entrance` (view) or calls `playEntrance()` on the studio's preview card. Area settings have order and skip.
+- **Strategies:** the shell strategies copy their `entrance` config into the view's `layout`.
+
+---
+
 ## Collapsing rows and columns
 
 An LCARS screen keeps its size and only changes shape inside it: a card hidden by its Visibility condition collapses its row or column to `0px` and the `fr` tracks take the space. CSS does the sizing; the view only rewrites the tracks of hidden cards (`reports/shell-collapse-plan.md`, 2026-11-15).

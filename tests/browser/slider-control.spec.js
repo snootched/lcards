@@ -10,21 +10,21 @@ const calls = (page) => page.evaluate(() => window.__hass.serviceCalls);
 
 test('control.attribute color_temp_kelvin sets the colour temperature', async ({ page }) => {
     const card = await mountCase(page, 'slider-color-temp', { width: '400', height: '60' });
-    const input = card.locator('input.slider-input-overlay');
-    await expect(input).toHaveCount(1);
+    const track = card.locator('.horizontal-slider-overlay');
+    await expect(track).toHaveCount(1);
     // the range is the light's colour temperature, in kelvin
-    expect(Number(await input.evaluate(el => el.min))).toBeGreaterThanOrEqual(1000);
-    expect(Number(await input.evaluate(el => el.max))).toBeGreaterThan(4000);
-    await input.evaluate(el => {
-        el.value = '4000';
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    const min = Number(await track.getAttribute('aria-valuemin'));
+    const max = Number(await track.getAttribute('aria-valuemax'));
+    expect(min).toBeGreaterThanOrEqual(1000);
+    expect(max).toBeGreaterThan(4000);
+    // End sets the top of the range; a burst of keys commits once
+    await track.focus();
+    await page.keyboard.press('End');
     await expect.poll(() => calls(page)).toHaveLength(1);
     const [call] = await calls(page);
     expect(call.domain).toBe('light');
     expect(call.service).toBe('turn_on');
-    expect(call.data).toEqual({ entity_id: 'light.demo', color_temp_kelvin: 4000 });
+    expect(call.data).toEqual({ entity_id: 'light.demo', color_temp_kelvin: max });
     await expectNoErrors(page);
 });
 
@@ -38,7 +38,7 @@ test('a sensor stays read-only with locked: false', async ({ page }) => {
 
 test('style.track.margin as one number insets every side', async ({ page }) => {
     const card = await mountCase(page, 'slider-pills', { width: '400', height: '80' });
-    const width = () => card.locator('input.slider-input-overlay').evaluate(el => el.getBoundingClientRect().width);
+    const width = () => card.locator('.slider-input-overlay').evaluate(el => el.getBoundingClientRect().width);
     const withMargin = (margin) => page.evaluate((m) => window.__reconfigure({
         type: 'custom:lcards-slider', entity: 'light.demo', preset: 'pills-left-border',
         control: { attribute: 'brightness' }, style: { track: { margin: m } },

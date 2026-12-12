@@ -1,0 +1,18 @@
+# A button with a hold action shows its pressed colour on a mouse press: the
+# action handler's hold stopped the press before the background saw it
+# (tests/browser/button-fixes.spec.js, 2026-12-11).
+type: custom:lcards-button
+entity: light.demo
+preset: lozenge
+tap_action:
+  action: none
+hold_action:
+  action: more-info
+style:
+  card:
+    color:
+      background:
+        active: "#ff9900"
+        inactive: "#666666"
+        hover: "#3366ff"
+        pressed: "#00cc66"

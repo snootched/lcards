@@ -1,0 +1,114 @@
+# Touch plan phase 2 (2026-12-11): press and release animations, hold to repeat with
+# its own hold time, a double-tap window, and denied actions.
+title: Press feedback
+path: press-feedback
+type: sections
+max_columns: 4
+sections:
+  # 1: on_press glows while the finger is down, on_release pulses as it lifts
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text:
+          name: { content: PRESS ME, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: toggle }
+        animations:
+          - trigger: on_press
+            preset: glow
+            loop: true
+            params: { color: var(--lcars-orange), blur_max: 12 }
+          - trigger: on_release
+            preset: pulse
+            loop: 1
+            duration: 200
+        grid_options: { columns: 8, rows: 1 }
+  # 2: hold to repeat: VALUE + and VALUE - step once on a tap, and keep stepping while held
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: VALUE -, show: true }
+        tap_action: { action: perform-action, perform_action: input_number.decrement, target: { entity_id: input_number.lcards_test_value } }
+        hold_action: { action: perform-action, perform_action: input_number.decrement, target: { entity_id: input_number.lcards_test_value }, hold_time: 400, repeat: 250 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: VALUE + 10 MAX, show: true }
+        tap_action: { action: perform-action, perform_action: input_number.increment, target: { entity_id: input_number.lcards_test_value } }
+        hold_action: { action: perform-action, perform_action: input_number.increment, target: { entity_id: input_number.lcards_test_value }, hold_time: 400, repeat: 250, repeat_limit: 10 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        component: dpad
+        entity: input_boolean.lcards_test_lights
+        dpad:
+          segments:
+            up:
+              tap_action: { action: perform-action, perform_action: input_number.increment, target: { entity_id: input_number.lcards_test_value } }
+              hold_action: { action: perform-action, perform_action: input_number.increment, target: { entity_id: input_number.lcards_test_value }, repeat: 150 }
+            down:
+              tap_action: { action: perform-action, perform_action: input_number.decrement, target: { entity_id: input_number.lcards_test_value } }
+              hold_action: { action: perform-action, perform_action: input_number.decrement, target: { entity_id: input_number.lcards_test_value }, repeat: 150 }
+        grid_options: { columns: 8, rows: 4 }
+  # 3: a slow double tap: the doors on a double tap within 600 ms, the lights on a single tap
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text:
+          name: { content: SLOW DOUBLE TAP, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: toggle }
+        double_tap_action: { action: toggle, entity: input_boolean.lcards_test_doors, window: 600 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_doors
+        preset: lozenge
+        text:
+          name: { content: DOORS, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 1 }
+  # 4: denied: Home Assistant refuses both (a number has no toggle; 9999 is past its maximum): they shake
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text:
+          name: { content: CANNOT TOGGLE, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: toggle }
+        animations:
+          - trigger: on_denied
+            preset: shake
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: REFUSED, show: true }
+        tap_action:
+          action: perform-action
+          perform_action: input_number.set_value
+          target: { entity_id: input_number.lcards_test_value }
+          data: { value: 9999 }
+        animations:
+          - trigger: on_denied
+            preset: shake
+        grid_options: { columns: 8, rows: 1 }

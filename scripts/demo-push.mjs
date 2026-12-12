@@ -31,7 +31,7 @@ import { mkdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { relative } from 'node:path';
 import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
-import { loadDemo, loadPackage, viewTexts, buildDashboard, BOARDS } from './lib/demo-dashboard.js';
+import { loadDemo, loadPackage, viewTexts, buildDashboard, BOARDS, MAX_BOARD_BYTES } from './lib/demo-dashboard.js';
 import { validateTexts } from './lcards-validate.mjs';
 import { launchChromium, newHAContext, openDashboardView, collectLcardsErrors } from './lib/ha-browser.mjs';
 
@@ -59,7 +59,14 @@ if (errors && !opt('force')) {
     process.exit(1);
 }
 
-for (const b of boardNames) console.log(`${BOARDS[b].urlPath}: ${configs[b].views.length} views: ${configs[b].views.map(v => v.path).join(', ')}`);
+for (const b of boardNames) {
+    const bytes = Buffer.byteLength(JSON.stringify(configs[b]));
+    console.log(`${BOARDS[b].urlPath}: ${(bytes / 1048576).toFixed(2)} MiB, ${configs[b].views.length} views: ${configs[b].views.map(v => v.path).join(', ')}`);
+    if (bytes > MAX_BOARD_BYTES) {
+        console.error(`${BOARDS[b].urlPath} is over ${MAX_BOARD_BYTES / 1048576} MiB: move a topic to another board (BOARDS in scripts/lib/demo-dashboard.js)`);
+        process.exit(1);
+    }
+}
 if (opt('dry-run')) process.exit(0);
 
 const token = readToken();
@@ -78,11 +85,11 @@ for (const cfg of extras.automation) await client.saveConfig('automation', cfg.i
 const dashboards = await client.call({ type: 'lovelace/dashboards/list' });
 const viewPath = typeof opt('view') === 'string' ? opt('view') : 'index';
 for (const b of boardNames) {
-    const { urlPath, title } = BOARDS[b];
+    const { urlPath, title, icon } = BOARDS[b];
     if (!dashboards.some(d => d.url_path === urlPath)) {
         await client.call({
             type: 'lovelace/dashboards/create', url_path: urlPath, title,
-            icon: b === 'dev' ? 'mdi:flask' : 'mdi:rocket-launch', mode: 'storage', require_admin: false, show_in_sidebar: true,
+            icon, mode: 'storage', require_admin: false, show_in_sidebar: true,
         });
     }
     await client.call({ type: 'lovelace/config/save', url_path: urlPath, config: configs[b] });

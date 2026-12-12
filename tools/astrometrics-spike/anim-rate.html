@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import { animate, engine } from 'animejs';
+const o = { x: 0 }; let n = 0, raf = 0;
+const t0 = performance.now(); let r = 0; const tick = () => { r++; if (performance.now() - t0 < 1000) requestAnimationFrame(tick); }; tick();
+await animate(o, { x: 1, duration: 1000, onUpdate: () => n++ });
+window.__results = { onUpdate: n, rafPerSec: r, fps: engine.fps, defaults: engine.defaults?.frameRate };
+</script>

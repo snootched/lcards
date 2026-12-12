@@ -1,0 +1,283 @@
+# Entrance lab (2026-12-12): the layout entrance with LCARdS and Home Assistant cards
+# side by side (tiles, a light card, a gauge, a history graph, entities, glance,
+# markdown), to judge how smooth it is on the tablet. The Home Assistant cards take
+# HA-LCARS classes (uix: class, the theme's opt-in looks); a card without one gets the
+# theme's plain card. A history graph fills its cell only with grid_options.rows set
+# (Home Assistant's own rule), else it keeps its natural height and spills over.
+# A dev-only dashboard (npm run lab:push), not a demo board: demo views hold LCARdS
+# cards only. Entities: the lcards_test_* helpers, lamps and power sensors that
+# lab:push creates (tests/ha/ha-client.mjs).
+title: LCARdS Entrance Lab
+views:
+  # 1: CRT, outward from the centre
+  - title: CRT outward
+    path: crt
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance: { skip: true }
+      entrance:
+        preset: crt
+        order: outward
+        step: 90
+    cards: &cards
+      # LCARdS frame
+      - type: custom:lcards-elbow
+        elbow: { type: header-left }
+        text:
+          title: { content: ENTRANCE LAB, zone: horizontal_bar, position: right, font_size: 34, color: "var(--lcars-black)" }
+        view_layout: { grid-area: head }
+      - type: custom:lcards-layout-card
+        view_layout: { grid-area: arm }
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: 1fr 1fr 4fr 1fr
+        cards:
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            interactive: false
+            text: { label: { content: 21-650, position: bottom-right } }
+            style: { card: { color: { background: { default: theme:colors.ui.primary } } } }
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            entity: input_boolean.lcards_test_lights
+            text: { label: { content: LIGHTS, position: bottom-right } }
+          - type: custom:lcards-slider
+            entity: light.lcards_test_lamp
+            preset: picard-gauge-column
+            text: { name: { show: true, content: LAMP } }
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            interactive: false
+            text: { label: { content: 04-118, position: bottom-right } }
+            style: { card: { color: { background: { default: theme:colors.ui.secondary } } } }
+      - type: custom:lcards-elbow
+        elbow: { type: footer-left }
+        view_layout: { grid-area: foot }
+      # Home Assistant cards
+      - type: tile
+        entity: light.lcards_test_lamp
+        features: [{ type: light-brightness }]
+        uix: { class: middle-contained }
+        view_layout: { grid-area: t1 }
+      - type: button
+        entity: light.lcards_test_lamp_2
+        uix: { class: button-lozenge-left }
+        view_layout: { grid-area: t2 }
+      - type: button
+        entity: input_boolean.lcards_test_doors
+        uix: { class: button-capped-right }
+        view_layout: { grid-area: t3 }
+      - type: gauge
+        entity: sensor.lcards_test_solar_power
+        min: 0
+        max: 800
+        name: Solar
+        uix: { class: middle-blank }
+        view_layout: { grid-area: gauge }
+      - type: light
+        entity: light.lcards_test_lamp
+        uix: { class: middle-left }
+        view_layout: { grid-area: light }
+      - type: history-graph
+        title: Power
+        hours_to_show: 2
+        entities:
+          - sensor.lcards_test_bridge_console_power
+          - sensor.lcards_test_cargo_transporter_power
+          - sensor.lcards_test_solar_power
+        grid_options: { rows: 6 }
+        uix: { class: middle-contained }
+        view_layout: { grid-area: hist }
+      - type: markdown
+        content: |
+          # Entrance lab
+          Home Assistant cards and LCARdS cards come on together.
+        uix: { class: header-contained }
+        view_layout: { grid-area: md }
+      - type: glance
+        entities:
+          - input_boolean.lcards_test_lights
+          - input_boolean.lcards_test_doors
+          - input_boolean.lcards_test_toggle
+        uix: { class: middle-right }
+        view_layout: { grid-area: glance }
+      # HA-LCARS themes each row through the row's own uix class (entity-<shape>-<side>)
+      - type: entities
+        title: Systems
+        entities:
+          - entity: sensor.lcards_test_grid_power
+            uix: { class: entity-lozenge-left }
+          - entity: sensor.lcards_test_bridge_lighting_power
+            uix: { class: entity-capped-left }
+          - entity: sensor.lcards_test_cargo_climate_power
+            uix: { class: entity-bullet-left }
+          - entity: sensor.lcards_test_solar_power
+            uix: { class: entity-barrel-left no-cap }
+          - entity: input_number.lcards_test_shields
+          - entity: input_select.lcards_test_mode
+        uix: { class: middle-blank }
+        view_layout: { grid-area: side }
+      # LCARdS chart beside the history graph
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+        style:
+          colors: { series: ["var(--lcars-orange)", "var(--lcars-blue)"] }
+          legend: { show: true, position: top }
+        view_layout: { grid-area: chart }
+
+  # 2: the same cards, a quick fade in reading order
+  - title: Fade reading
+    path: fade
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance: { skip: true }
+      entrance:
+        preset: fade
+        order: reading
+        step: 40
+    cards: *cards
+
+  # 3: a Home Assistant sections view; each section a layout card with its own entrance
+  - title: Sections
+    path: sections
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: custom:lcards-layout-card
+            grid_options: { columns: full, rows: 12 }
+            layout:
+              height: 100%
+              grid-gap: 6px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: 56px repeat(3, minmax(0, 1fr))
+              entrance: { preset: slide, order: reading, step: 70 }
+            cards:
+              - type: custom:lcards-button
+                preset: lozenge
+                entity: input_boolean.lcards_test_lights
+                text: { name: { content: LIGHTS, show: true } }
+                view_layout: { grid-column: 1 / -1 }
+              - type: tile
+                entity: light.lcards_test_lamp
+                uix: { class: middle-contained }
+              - type: tile
+                entity: light.lcards_test_lamp_2
+                uix: { class: middle-contained }
+              - type: button
+                entity: input_boolean.lcards_test_doors
+                uix: { class: button-bullet-left }
+              - type: button
+                entity: input_boolean.lcards_test_toggle
+                uix: { class: button-barrel-right }
+              - type: gauge
+                entity: sensor.lcards_test_grid_power
+                min: 0
+                max: 1500
+                uix: { class: middle-blank }
+              - type: custom:lcards-slider
+                entity: light.lcards_test_lamp_2
+                preset: pills-left-border
+                text: { name: { content: LAMP 2, show: true } }
+      - type: grid
+        cards:
+          - type: custom:lcards-layout-card
+            grid_options: { columns: full, rows: 12 }
+            layout:
+              height: 100%
+              grid-gap: 6px
+              grid-template-columns: minmax(0, 1fr)
+              grid-template-rows: minmax(0, 2fr) minmax(0, 1fr) 56px
+              entrance: { preset: crt, order: reading, step: 120 }
+            cards:
+              - type: history-graph
+                hours_to_show: 2
+                entities:
+                  - sensor.lcards_test_solar_power
+                  - sensor.lcards_test_grid_power
+                grid_options: { rows: 4 }
+                uix: { class: middle-contained }
+              - type: entities
+                entities:
+                  - entity: sensor.lcards_test_bridge_console_power
+                    uix: { class: entity-capped-right }
+                  - entity: sensor.lcards_test_cargo_transporter_power
+                    uix: { class: entity-lozenge-right }
+                uix: { class: middle-blank }
+              - type: custom:lcards-button
+                preset: bar-label-right
+                text: { label: { content: POWER GRID } }
+      - type: grid
+        cards:
+          - type: custom:lcards-layout-card
+            grid_options: { columns: full, rows: 12 }
+            layout:
+              height: 100%
+              grid-gap: 6px
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+              grid-template-rows: repeat(3, minmax(0, 1fr))
+              entrance: { preset: power-fluctuation, order: columns, step: 80 }
+            cards:
+              - type: light
+                entity: light.lcards_test_lamp_2
+                uix: { class: middle-blank }
+              - type: glance
+                entities: [input_boolean.lcards_test_lights, input_boolean.lcards_test_doors]
+                uix: { class: middle-right }
+              - type: markdown
+                content: "# Power surge"
+                uix: { class: header-contained }
+              - type: custom:lcards-button
+                preset: panel-light
+                min_height: 0
+                interactive: false
+                text: { label: { content: 55-301, position: bottom-right } }
+              - type: custom:lcards-button
+                preset: panel-light
+                min_height: 0
+                entity: input_boolean.lcards_test_toggle
+                text: { label: { content: AUX, position: bottom-right } }
+              - type: custom:lcards-button
+                preset: panel-light
+                min_height: 0
+                interactive: false
+                text: { label: { content: 12-947, position: bottom-right } }

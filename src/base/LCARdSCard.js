@@ -43,6 +43,7 @@ import {
 import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
+import { attachGestures } from './gestures.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -165,6 +166,23 @@ function firstMeasureTick() {
     else firstMeasureTicking = false;
 }
 /** @param {FirstMeasureJob} job */
+/**
+ * An element's layout size: what the ResizeObserver reports (its content box), not
+ * its size on screen. getBoundingClientRect() includes CSS transforms, so a card
+ * first measured while a parent was scaled (the layout entrance's crt or scale, a
+ * studio preview) kept the squashed size: the ResizeObserver, blind to transforms,
+ * never corrected it (2026-12-12, an elbow in a layout entrance stayed narrow). The
+ * size reference is an inset-0 div with no padding or border, so its offset size is
+ * its content box. Not an HTMLElement (no offset size): the bounding box.
+ * @param {Element} el
+ * @returns {{ width: number, height: number }}
+ */
+function layoutSize(el) {
+    const h = /** @type {HTMLElement} */ (el);
+    if (typeof h.offsetWidth === 'number') return { width: h.offsetWidth, height: h.offsetHeight };
+    return el.getBoundingClientRect();
+}
+
 function scheduleFirstMeasure(job) {
     firstMeasureLater.push(job);
     if (!firstMeasureTicking) {
@@ -1437,7 +1455,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // propagated a dynamically-injected <style> block.
                 // The measurement runs in the shared pass (scheduleFirstMeasure()).
                 let marginV = 0;
-                /** @type {DOMRect|null} */
+                /** @type {{ width: number, height: number }|null} */
                 let cr = null;
                 let connected = false;
                 scheduleFirstMeasure({
@@ -1491,9 +1509,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     },
                     readSize: () => {
                         if (!connected) return;
-                        // Re-read size after the margin write (getBCR brings layout up to date).
+                        // Re-read size after the margin write (reading it brings layout up to date).
                         const freshRef = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
-                        cr = freshRef ? freshRef.getBoundingClientRect() : null;
+                        cr = freshRef ? layoutSize(freshRef) : null;
                     },
                     commit: () => {
                         firstMeasureQueued = false;
@@ -1562,7 +1580,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // measuring the host to a tenth of a pixel here made every card with a
                 // fractional size render once more after each real resize (2026-12-09).
                 const ref = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
-                const rect = ref.getBoundingClientRect();
+                const rect = layoutSize(ref);
                 // Skip if element has no size yet (hidden / not yet painted)
                 if (!rect || (rect.width === 0 && rect.height === 0)) return;
 
@@ -3702,7 +3720,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
     /**
      * Setup interaction state listeners (hover/pressed/leave)
-     * Attaches mouse/touch event listeners to element for visual feedback
+     * Recognises hover and presses with attachGestures() (src/base/gestures.js) for visual feedback
      *
      * Returns cleanup function to remove all listeners
      *
@@ -3827,8 +3845,11 @@ export class LCARdSCard extends LCARdSNativeCard {
             lcardsLog.trace('[LCARdSCard] Applied border interaction color', { color });
         };
 
-        // Event handlers
-        const handleMouseEnter = (e) => {
+        // Gesture handlers (src/base/gestures.js): hover only from a pointer that hovers,
+        // never a touch (the mouseenter a browser makes up after a tap left the hover
+        // colour on); a press ends on release, on a cancelled pointer (a scroll took it)
+        // or when the pointer leaves the element.
+        const hoverStart = () => {
             if (!isPressed) {
                 isHovering = true;
                 if (hoverStyle) {
@@ -3841,10 +3862,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(borderHoverStyle.borderColor, true);
                 }
             }
-            e.stopPropagation(); // Prevent button-level hover interference
         };
 
-        const handleMouseLeave = (e) => {
+        const hoverEnd = () => {
             isHovering = false;
             if (!isPressed) {
                 // Restore to current entity state color (recalculate dynamically)
@@ -3857,10 +3877,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(getRestoreBorderColor?.() ?? null);
                 }
             }
-            e.stopPropagation();
         };
 
-        const handleMouseDown = (e) => {
+        const press = () => {
             if (pressedStyle) {
                 isPressed = true;
                 applyColor(pressedStyle.backgroundColor, true);
@@ -3870,10 +3889,9 @@ export class LCARdSCard extends LCARdSNativeCard {
             if (borderPressedStyle) {
                 applyBorderColor(borderPressedStyle.borderColor, true);
             }
-            e.stopPropagation();
         };
 
-        const handleMouseUp = (e) => {
+        const release = () => {
             isPressed = false;
             // Return to hover or entity state
             if (isHovering && hoverStyle) {
@@ -3889,7 +3907,6 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(getRestoreBorderColor?.() ?? null);
                 }
             }
-            e.stopPropagation();
         };
 
         // Collect all elements that should receive pointer listeners.
@@ -3900,15 +3917,13 @@ export class LCARdSCard extends LCARdSNativeCard {
             ...borderElements
         ];
 
-        // Attach listeners to all targets
-        for (const el of listenerTargets) {
-            el.addEventListener('mouseenter', handleMouseEnter);
-            el.addEventListener('mouseleave', handleMouseLeave);
-            el.addEventListener('mousedown', handleMouseDown);
-            el.addEventListener('mouseup', handleMouseUp);
-            el.addEventListener('touchstart', handleMouseDown, { passive: true });
-            el.addEventListener('touchend', handleMouseUp);
-        }
+        // One gesture recogniser per target; the hover and press state is shared
+        const gestureCleanups = listenerTargets.map(el => attachGestures(el, {
+            onHoverStart: hoverStart,
+            onHoverEnd: hoverEnd,
+            onPress: press,
+            onRelease: release
+        }));
 
         // This setup runs again after every render. When the pointer is still over the
         // card (a state change while hovering), carry the hover over: otherwise the
@@ -3968,14 +3983,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Return cleanup function
         return () => {
-            for (const el of listenerTargets) {
-                el.removeEventListener('mouseenter', handleMouseEnter);
-                el.removeEventListener('mouseleave', handleMouseLeave);
-                el.removeEventListener('mousedown', handleMouseDown);
-                el.removeEventListener('mouseup', handleMouseUp);
-                el.removeEventListener('touchstart', handleMouseDown);
-                el.removeEventListener('touchend', handleMouseUp);
-            }
+            gestureCleanups.forEach(cleanup => cleanup());
 
             lcardsLog.trace('[LCARdSCard] Interaction listeners removed');
         };
@@ -4143,7 +4151,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _cardSoundOverride() {
         const sounds = this.config?.sounds ?? {};
-        const CARD_SOUND_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'toggle_on', 'toggle_off'];
+        const CARD_SOUND_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'card_hover', 'card_denied', 'toggle_on', 'toggle_off'];
         /** @type {Record<string, any>} */
         const soundOverride = {};
         if (sounds.enabled === false) {

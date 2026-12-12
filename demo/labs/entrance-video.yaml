@@ -1,0 +1,558 @@
+# Entrance video lab (2026-12-12): one view per entrance effect, each with another
+# order, over the same mix of LCARdS and Home Assistant cards (HA-LCARS classes) as
+# entrance-mixed.yaml, plus a quiet start view. For the A9+ video: cold (each view the
+# first time after a cache clear), primed (each again), then back and forth.
+# Generated from entrance-mixed.yaml's first view (the header names the effect).
+title: LCARdS Entrance Video
+views:
+  - title: Start
+    path: start
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px minmax(0, 1fr)
+      grid-template-rows: 70px minmax(0, 1fr) 40px
+      grid-template-areas: '"head head" "arm main" "foot foot"'
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: LCARDS LAYOUT ENTRANCE
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - type: custom:lcards-button
+        preset: panel-light
+        min_height: 0
+        interactive: false
+        text:
+          label:
+            content: 01-1701
+            position: bottom-right
+        view_layout:
+          grid-area: arm
+      - type: custom:lcards-button
+        preset: text-only
+        interactive: false
+        text:
+          label:
+            content: STANDBY
+            show: true
+            position: center
+            font_size: 64
+            color: theme:colors.ui.tertiary
+        view_layout:
+          grid-area: main
+      - type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+        view_layout:
+          grid-area: foot
+  - title: Crt
+    path: crt
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: crt
+        order: outward
+        step: 90
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: CRT · OUTWARD
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - &ref_0
+        type: custom:lcards-layout-card
+        view_layout:
+          grid-area: arm
+        layout:
+          grid-gap: 6px
+          grid-template-columns: minmax(0, 1fr)
+          grid-template-rows: 1fr 1fr 4fr 1fr
+        cards:
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            interactive: false
+            text:
+              label:
+                content: 21-650
+                position: bottom-right
+            style:
+              card:
+                color:
+                  background:
+                    default: theme:colors.ui.primary
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            entity: input_boolean.lcards_test_lights
+            text:
+              label:
+                content: LIGHTS
+                position: bottom-right
+          - type: custom:lcards-slider
+            entity: light.lcards_test_lamp
+            preset: picard-gauge-column
+            text:
+              name:
+                show: true
+                content: LAMP
+          - type: custom:lcards-button
+            preset: panel-light
+            min_height: 0
+            interactive: false
+            text:
+              label:
+                content: 04-118
+                position: bottom-right
+            style:
+              card:
+                color:
+                  background:
+                    default: theme:colors.ui.secondary
+      - &ref_1
+        type: custom:lcards-elbow
+        elbow:
+          type: footer-left
+        view_layout:
+          grid-area: foot
+      - &ref_2
+        type: tile
+        entity: light.lcards_test_lamp
+        features:
+          - type: light-brightness
+        uix:
+          class: middle-contained
+        view_layout:
+          grid-area: t1
+      - &ref_3
+        type: button
+        entity: light.lcards_test_lamp_2
+        uix:
+          class: button-lozenge-left
+        view_layout:
+          grid-area: t2
+      - &ref_4
+        type: button
+        entity: input_boolean.lcards_test_doors
+        uix:
+          class: button-capped-right
+        view_layout:
+          grid-area: t3
+      - &ref_5
+        type: gauge
+        entity: sensor.lcards_test_solar_power
+        min: 0
+        max: 800
+        name: Solar
+        uix:
+          class: middle-blank
+        view_layout:
+          grid-area: gauge
+      - &ref_6
+        type: light
+        entity: light.lcards_test_lamp
+        uix:
+          class: middle-left
+        view_layout:
+          grid-area: light
+      - &ref_7
+        type: history-graph
+        title: Power
+        hours_to_show: 2
+        entities:
+          - sensor.lcards_test_bridge_console_power
+          - sensor.lcards_test_cargo_transporter_power
+          - sensor.lcards_test_solar_power
+        grid_options:
+          rows: 6
+        uix:
+          class: middle-contained
+        view_layout:
+          grid-area: hist
+      - &ref_8
+        type: markdown
+        content: |
+          # Entrance lab
+          Home Assistant cards and LCARdS cards come on together.
+        uix:
+          class: header-contained
+        view_layout:
+          grid-area: md
+      - &ref_9
+        type: glance
+        entities:
+          - input_boolean.lcards_test_lights
+          - input_boolean.lcards_test_doors
+          - input_boolean.lcards_test_toggle
+        uix:
+          class: middle-right
+        view_layout:
+          grid-area: glance
+      - &ref_10
+        type: entities
+        title: Systems
+        entities:
+          - entity: sensor.lcards_test_grid_power
+            uix:
+              class: entity-lozenge-left
+          - entity: sensor.lcards_test_bridge_lighting_power
+            uix:
+              class: entity-capped-left
+          - entity: sensor.lcards_test_cargo_climate_power
+            uix:
+              class: entity-bullet-left
+          - entity: sensor.lcards_test_solar_power
+            uix:
+              class: entity-barrel-left no-cap
+          - entity: input_number.lcards_test_shields
+          - entity: input_select.lcards_test_mode
+        uix:
+          class: middle-blank
+        view_layout:
+          grid-area: side
+      - &ref_11
+        type: custom:lcards-chart
+        chart_type: line
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+        style:
+          colors:
+            series:
+              - var(--lcars-orange)
+              - var(--lcars-blue)
+          legend:
+            show: true
+            position: top
+        view_layout:
+          grid-area: chart
+  - title: Fade
+    path: fade
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: fade
+        order: reading
+        step: 45
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: FADE · READING
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11
+  - title: Slide
+    path: slide
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: slide
+        order: columns
+        step: 60
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: SLIDE · COLUMNS
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11
+  - title: Grow
+    path: scale
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: scale
+        order: outward
+        step: 70
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: GROW · OUTWARD
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11
+  - title: Flicker
+    path: flicker
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: flicker
+        order: random
+        step: 60
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: FLICKER · RANDOM
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11
+  - title: Power Surge
+    path: power-fluctuation
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: power-fluctuation
+        order: reading
+        step: 55
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: POWER SURGE · READING
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11
+  - title: Glitch
+    path: glitch
+    type: custom:lcards-layout-view
+    layout:
+      height: calc(100dvh - var(--header-height, 56px))
+      min-height: 900px
+      padding: 12px
+      grid-gap: 8px
+      grid-template-columns: 100px repeat(4, minmax(0, 1fr)) 300px
+      grid-template-rows: 70px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 40px
+      grid-template-areas: |
+        "head  head  head   head   head   head"
+        "arm   t1    t2     t3     gauge  side"
+        "arm   light hist   hist   hist   side"
+        "arm   md    glance chart  chart  side"
+        "foot  foot  foot   foot   foot   foot"
+      areas:
+        head:
+          entrance:
+            skip: true
+      entrance:
+        preset: glitch
+        order: columns
+        step: 60
+    cards:
+      - type: custom:lcards-elbow
+        elbow:
+          type: header-left
+        text:
+          title:
+            content: GLITCH · COLUMNS
+            zone: horizontal_bar
+            position: right
+            font_size: 34
+            color: var(--lcars-black)
+        view_layout:
+          grid-area: head
+      - *ref_0
+      - *ref_1
+      - *ref_2
+      - *ref_3
+      - *ref_4
+      - *ref_5
+      - *ref_6
+      - *ref_7
+      - *ref_8
+      - *ref_9
+      - *ref_10
+      - *ref_11

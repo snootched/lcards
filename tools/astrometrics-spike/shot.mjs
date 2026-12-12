@@ -1,0 +1,11 @@
+import { chromium } from '@playwright/test';
+const [query = "", out = "ship", page = "ship"] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan'] });
+const p = await b.newPage({ viewport: { width: 1284, height: process.env.H ? +process.env.H : 1270 } });
+p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 300)); });
+p.on('pageerror', (e) => console.log('pageerror', e.message));
+await p.goto(`http://localhost:4890/${page}.html?${query}`);
+await p.waitForFunction(() => window.__results !== undefined, null, { timeout: 60000 });
+console.log(JSON.stringify(await p.evaluate(() => window.__results)));
+await p.screenshot({ path: `/tmp/claude-1000/-home-jweyermars-code-lcards/cb5e016a-7a83-4696-9c02-04216189ed61/scratchpad/${out}.png` });
+await b.close();
