@@ -287,3 +287,13 @@ test('Effect options: the chosen effect\'s settings, defaults unsaved, cleared o
     await change('Order', undefined);
     await expect.poll(saved).toEqual({});
 });
+
+test('the Play button beside the effect plays the entrance, like the one at the bottom', async ({ page }) => {
+    await mountView(page);
+    await page.evaluate(() => {
+        window.__plays = 0;
+        window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay').addEventListener('play-entrance', () => { window.__plays++; });
+    });
+    await page.locator('lcards-layout-view lcards-grid-edit-overlay .entrance-effect ha-icon-button').click();
+    await expect.poll(() => page.evaluate(() => window.__plays)).toBe(1);
+});

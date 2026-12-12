@@ -18,6 +18,14 @@ export const entranceSettingsStyles = css`
         gap: var(--ha-space-3);
     }
     .entrance-fields ha-switch { padding: var(--ha-space-1) 0; }
+    /* the effect with a Play button beside it, to watch a change without scrolling */
+    .entrance-effect {
+        display: flex;
+        align-items: center;
+        gap: var(--ha-space-1);
+    }
+    .entrance-effect ha-selector { flex: 1; min-width: 0; }
+    .entrance-effect ha-icon-button { flex: none; color: var(--primary-color); }
     .entrance-fields .entrance-play {
         display: flex;
         justify-content: flex-end;
@@ -156,6 +164,7 @@ export function renderEntranceSettings({ layout, hass, areas, cards = [], rects 
                 @change=${(/** @type {any} */ ev) => (ev.target.checked ? set({ enabled: undefined }) : (e ? set({ enabled: false }) : null))}
             >Play an entrance</ha-switch>
             ${on ? html`
+                <div class="entrance-effect">
                 <ha-selector
                     .required=${false}
                     .hass=${hass}
@@ -168,6 +177,10 @@ export function renderEntranceSettings({ layout, hass, areas, cards = [], rects 
                         if (preset !== e.preset) set({ preset, params: undefined });
                     }}
                 ></ha-selector>
+                <ha-icon-button class="entrance-play-quick" .label=${'Play the entrance'} title="Play the entrance" @click=${onPlay}>
+                    <ha-icon icon="mdi:play"></ha-icon>
+                </ha-icon-button>
+                </div>
                 ${renderEffectOptions(hass, e, set)}
                 <ha-selector
                     .required=${false}
