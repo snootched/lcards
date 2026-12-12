@@ -166,6 +166,23 @@ function firstMeasureTick() {
     else firstMeasureTicking = false;
 }
 /** @param {FirstMeasureJob} job */
+/**
+ * An element's layout size: what the ResizeObserver reports (its content box), not
+ * its size on screen. getBoundingClientRect() includes CSS transforms, so a card
+ * first measured while a parent was scaled (the layout entrance's crt or scale, a
+ * studio preview) kept the squashed size: the ResizeObserver, blind to transforms,
+ * never corrected it (2026-12-12, an elbow in a layout entrance stayed narrow). The
+ * size reference is an inset-0 div with no padding or border, so its offset size is
+ * its content box. Not an HTMLElement (no offset size): the bounding box.
+ * @param {Element} el
+ * @returns {{ width: number, height: number }}
+ */
+function layoutSize(el) {
+    const h = /** @type {HTMLElement} */ (el);
+    if (typeof h.offsetWidth === 'number') return { width: h.offsetWidth, height: h.offsetHeight };
+    return el.getBoundingClientRect();
+}
+
 function scheduleFirstMeasure(job) {
     firstMeasureLater.push(job);
     if (!firstMeasureTicking) {
@@ -1438,7 +1455,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // propagated a dynamically-injected <style> block.
                 // The measurement runs in the shared pass (scheduleFirstMeasure()).
                 let marginV = 0;
-                /** @type {DOMRect|null} */
+                /** @type {{ width: number, height: number }|null} */
                 let cr = null;
                 let connected = false;
                 scheduleFirstMeasure({
@@ -1492,9 +1509,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     },
                     readSize: () => {
                         if (!connected) return;
-                        // Re-read size after the margin write (getBCR brings layout up to date).
+                        // Re-read size after the margin write (reading it brings layout up to date).
                         const freshRef = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
-                        cr = freshRef ? freshRef.getBoundingClientRect() : null;
+                        cr = freshRef ? layoutSize(freshRef) : null;
                     },
                     commit: () => {
                         firstMeasureQueued = false;
@@ -1563,7 +1580,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // measuring the host to a tenth of a pixel here made every card with a
                 // fractional size render once more after each real resize (2026-12-09).
                 const ref = this.shadowRoot?.querySelector('.lcards-size-ref') ?? this;
-                const rect = ref.getBoundingClientRect();
+                const rect = layoutSize(ref);
                 // Skip if element has no size yet (hidden / not yet painted)
                 if (!rect || (rect.width === 0 && rect.height === 0)) return;
 

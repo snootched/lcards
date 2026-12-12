@@ -86,3 +86,16 @@ test('the crt preset plays on the cells and leaves them as they were', async ({ 
     expect(left).toEqual([]);
     await expectNoErrors(page);
 });
+
+test('a card that measures itself while its cell is squashed (crt) still ends at its full size', async ({ page }) => {
+    // 2026-12-12: the footer elbow of the demo stayed narrow. Its first measurement read
+    // the scaled on-screen box; the ResizeObserver, blind to transforms, never fixed it.
+    const card = await mountCase(page, 'layout-card-entrance-crt', { width: '500', height: '340' });
+    await page.waitForTimeout(1500);
+    const sizes = await card.evaluate((el) => {
+        const elbow = /** @type {any} */ (el)._cardElements.find((c) => c.tagName === 'LCARDS-ELBOW');
+        return { measured: elbow._containerSize?.width, real: elbow.offsetWidth };
+    });
+    expect(Math.abs(sizes.measured - sizes.real)).toBeLessThanOrEqual(2);
+    await expectNoErrors(page);
+});
