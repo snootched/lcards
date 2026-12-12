@@ -239,3 +239,51 @@ test('Layout Studio: a layout card with no areas lists its cards in the order th
     const cards = await page.evaluate(() => window.__studio._workingConfig.cards.map((c) => c.view_layout?.entrance?.order));
     expect(cards).toEqual([1, 3, 2]);
 });
+
+test('Effect options: the chosen effect\'s settings, defaults unsaved, cleared on another effect and by Reset', async ({ page }) => {
+    await mountView(page);
+    /** The Effect options fields: label and shown value. */
+    const fields = () => page.evaluate(() => {
+        const ov = window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay');
+        const sec = [...ov.shadowRoot.querySelectorAll('lcards-form-section')].find((s) => s.getAttribute('header') === 'Effect options');
+        return sec ? [...sec.querySelectorAll('ha-selector')].map((s) => `${s.label}=${s.value}`) : null;
+    });
+    /** Fire a field's (or the Effect dropdown's) value-changed, as ha-selector does. */
+    const change = (label, value) => page.evaluate(([label, value]) => {
+        const ov = window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay');
+        const sel = [...ov.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === label);
+        sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+    }, [label, value]);
+    const saved = () => page.evaluate(() => window.__saves.at(-1)?.views?.[0]?.layout?.entrance);
+
+    // fade: duration and easing, at the entrance defaults
+    expect(await fields()).toEqual(['Duration=300', 'Easing=outQuad']);
+    await change('Duration', 600);
+    await expect.poll(saved).toEqual({ preset: 'fade', params: { duration: 600 } });
+    // back to the default: nothing saved
+    await change('Duration', 300);
+    await expect.poll(saved).toEqual({ preset: 'fade' });
+
+    // slide: its own options; switching effect drops the old ones
+    await change('Duration', 900);
+    await change('Effect', 'slide');
+    await expect.poll(saved).toEqual({ preset: 'slide' });
+    await expect.poll(fields).toEqual(['Duration=350', 'Easing=outCubic', 'From=bottom', 'Distance=24']);
+    await change('From', 'left');
+    await expect.poll(saved).toEqual({ preset: 'slide', params: { from: 'left' } });
+
+    // power surge: a preset default shows where the entrance sets none; Reset clears all
+    await change('Effect', 'power-fluctuation');
+    await expect.poll(fields).toEqual(['Duration=600', 'Surges=8', 'Unevenness=1', 'Pattern=1701']);
+    await change('Surges', 12);
+    await expect.poll(saved).toEqual({ preset: 'power-fluctuation', params: { steps: 12 } });
+    await page.locator('lcards-layout-view lcards-grid-edit-overlay lcards-form-section[header="Effect options"] ha-button').click();
+    await expect.poll(saved).toEqual({ preset: 'power-fluctuation' });
+
+    // a cleared dropdown (its × button) goes back to the default
+    await change('Effect', '');
+    await expect.poll(saved).toEqual({});
+    await change('Order', 'columns');
+    await change('Order', undefined);
+    await expect.poll(saved).toEqual({});
+});
