@@ -286,6 +286,12 @@ export class LCARdSSlider extends LCARdSButton {
                     outline-offset: 2px;
                 }
 
+                /* The vertical slider's pointer/keyboard overlay: the drag is ours, not a scroll */
+                .vertical-slider-overlay {
+                    touch-action: none;
+                    -webkit-tap-highlight-color: transparent;
+                }
+
                 .slider-input-overlay {
                     position: absolute;
                     margin: 0;
@@ -462,12 +468,6 @@ export class LCARdSSlider extends LCARdSButton {
         // Bind event handlers
         this._handleSliderInput = this._handleSliderInput.bind(this);
         this._handleSliderChange = this._handleSliderChange.bind(this);
-        this._handleVerticalSliderMouseDown = this._handleVerticalSliderMouseDown.bind(this);
-        this._handleVerticalSliderMouseMove = this._handleVerticalSliderMouseMove.bind(this);
-        this._handleVerticalSliderMouseUp = this._handleVerticalSliderMouseUp.bind(this);
-        this._handleVerticalSliderTouchStart = this._handleVerticalSliderTouchStart.bind(this);
-        this._handleVerticalSliderTouchMove = this._handleVerticalSliderTouchMove.bind(this);
-        this._handleVerticalSliderTouchEnd = this._handleVerticalSliderTouchEnd.bind(this);
 
         this._isDragging = false;
         this._isHorizontalDragging = false;
@@ -3877,154 +3877,122 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
-     * Handle vertical slider mouse down
+     * The vertical slider's drag, on Pointer Events with capture (as the ring): one
+     * path for mouse, touch and pen, the element keeps the pointer when it leaves
+     * the track, and a cancelled pointer (a system gesture) ends the drag. It was a
+     * mouse path and a touch path with listeners on window and no cancel handling:
+     * a touch the system took left the drag open (2026-12-11 review).
+     * @param {PointerEvent} event
      * @private
      */
-    _handleVerticalSliderMouseDown(event) {
+    _handleVerticalPointerDown(event) {
+        if (event.button !== 0) return;
+        const el = /** @type {HTMLElement} */ (event.currentTarget);
         event.preventDefault();
+        el.focus?.({ preventScroll: true });
+        try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
         this._isDragging = true;
-        this._verticalSliderOverlay = event.currentTarget; // Store reference
+        // Measured once per drag: the track does not move under the finger
+        this._verticalDragRect = el.getBoundingClientRect();
         this._playSound('slider_drag_start');
         this._showDragBadge();
-        this._updateVerticalSliderValue(event);
-
-        // Add global listeners for drag
-        window.addEventListener('mousemove', this._handleVerticalSliderMouseMove);
-        window.addEventListener('mouseup', this._handleVerticalSliderMouseUp);
+        this._setVerticalValueFromPointer(event);
     }
 
     /**
-     * Handle vertical slider mouse move
+     * @param {PointerEvent} event
      * @private
      */
-    _handleVerticalSliderMouseMove(event) {
-        if (!this._isDragging) return;
+    _handleVerticalPointerMove(event) {
+        if (!this._isDragging || !this._verticalDragRect) return;
         event.preventDefault();
-        this._playSound('slider_change');
-        this._updateVerticalSliderValue(event);
+        const before = this._sliderValue;
+        this._setVerticalValueFromPointer(event);
+        if (this._sliderValue !== before) this._playSound('slider_change');
     }
 
     /**
-     * Handle vertical slider mouse up
+     * Release or cancel: the drag ends and the value is set.
+     * @param {PointerEvent} event
      * @private
      */
-    async _handleVerticalSliderMouseUp(event) {
-        if (!this._isDragging) return;
+    async _handleVerticalPointerUp(event) {
+        if (!this._isDragging || !this._verticalDragRect) return;
         this._isDragging = false;
-
-        // Remove global listeners
-        window.removeEventListener('mousemove', this._handleVerticalSliderMouseMove);
-        window.removeEventListener('mouseup', this._handleVerticalSliderMouseUp);
-
+        this._verticalDragRect = null;
+        const el = /** @type {HTMLElement} */ (event.currentTarget);
+        try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
         this._playSound('slider_drag_end');
         this._hideDragBadge();
-
-        // Call service to update entity
         await this._setEntityValue(this._sliderValue);
     }
 
     /**
-     * Handle vertical slider touch start
+     * Keyboard on the vertical slider, as on the ring: arrows one step, Page Up/Down
+     * ten, Home/End the ends; a burst of presses commits once.
+     * @param {KeyboardEvent} event
      * @private
      */
-    _handleVerticalSliderTouchStart(event) {
+    _handleVerticalKeyDown(event) {
+        const value = this._keyboardValue(event);
+        if (value === null) return;
         event.preventDefault();
-        this._isDragging = true;
-        this._verticalSliderOverlay = event.currentTarget; // Store reference
-        this._playSound('slider_drag_start');
-        this._showDragBadge();
-        this._updateVerticalSliderValueFromTouch(event);
-
-        // Add global listeners for drag
-        window.addEventListener('touchmove', this._handleVerticalSliderTouchMove, { passive: false });
-        window.addEventListener('touchend', this._handleVerticalSliderTouchEnd);
-    }
-
-    /**
-     * Handle vertical slider touch move
-     * @private
-     */
-    _handleVerticalSliderTouchMove(event) {
-        if (!this._isDragging) return;
-        event.preventDefault();
+        if (value === this._sliderValue) return;
         this._playSound('slider_change');
-        this._updateVerticalSliderValueFromTouch(event);
-    }
-
-    /**
-     * Handle vertical slider touch end
-     * @private
-     */
-    async _handleVerticalSliderTouchEnd(event) {
-        if (!this._isDragging) return;
-        this._isDragging = false;
-
-        // Remove global listeners
-        window.removeEventListener('touchmove', this._handleVerticalSliderTouchMove);
-        window.removeEventListener('touchend', this._handleVerticalSliderTouchEnd);
-
-        this._playSound('slider_drag_end');
-        this._hideDragBadge();
-
-        // Call service to update entity
-        await this._setEntityValue(this._sliderValue);
-    }
-
-    /**
-     * Update vertical slider value from mouse event
-     * @private
-     */
-    _updateVerticalSliderValue(event) {
-        if (!this._verticalSliderOverlay) return;
-        const rect = this._verticalSliderOverlay.getBoundingClientRect();
-
-        // Calculate relative position (0 = top, 1 = bottom)
-        const relativeY = (event.clientY - rect.top) / rect.height;
-
-        // The overlay div is constrained to the control-range band of the track,
-        // so relativeY 0→1 maps directly to ctrlMax→ctrlMin (no display range math needed).
-        const controlMin = this._controlConfig.min;
-        const controlMax = this._controlConfig.max;
-        let value = this._invertFill
-            ? controlMin + (relativeY * (controlMax - controlMin))
-            : controlMax - (relativeY * (controlMax - controlMin));
-
-        // Step snap and safety clamp
-        const step = this._controlConfig.step || 1;
-        value = Math.max(controlMin, Math.min(controlMax, Math.round(value / step) * step));
-
-        lcardsLog.debug(`[LCARdSSlider] Vertical slider input`, {
-            mouseY: event.clientY,
-            rectTop: rect.top,
-            rectHeight: rect.height,
-            relativeY,
-            value,
-            controlMin,
-            controlMax
-        });
-
         this._sliderValue = value;
         this._updateDynamicElements();
-        this._updateDragBadgePosition();
-        this._pushLiveValue();
-        this.requestUpdate();
+        this._scheduleKeyCommit();
     }
 
     /**
-     * Update vertical slider value from touch event
+     * The value a key press asks for, or null for a key the slider does not use.
+     * @param {KeyboardEvent} event
+     * @returns {number|null}
      * @private
      */
-    _updateVerticalSliderValueFromTouch(event) {
-        if (!event.touches || event.touches.length === 0) return;
-        if (!this._verticalSliderOverlay) return;
-        const rect = this._verticalSliderOverlay.getBoundingClientRect();
-        const touch = event.touches[0];
+    _keyboardValue(event) {
+        const { min, max } = this._controlConfig;
+        const step = this._controlConfig.step || 1;
+        const current = Number.isFinite(this._sliderValue) ? this._sliderValue : min;
+        let next;
+        switch (event.key) {
+            case 'ArrowUp':
+            case 'ArrowRight': next = current + step; break;
+            case 'ArrowDown':
+            case 'ArrowLeft': next = current - step; break;
+            case 'PageUp': next = current + step * 10; break;
+            case 'PageDown': next = current - step * 10; break;
+            case 'Home': next = min; break;
+            case 'End': next = max; break;
+            default: return null;
+        }
+        return snapValue(next, min, max, step);
+    }
 
-        // Calculate relative position (0 = top, 1 = bottom)
-        const relativeY = (touch.clientY - rect.top) / rect.height;
+    /**
+     * Set the entity shortly after the last key press of a burst.
+     * @private
+     */
+    _scheduleKeyCommit() {
+        if (this._ringKeyCommitTimer) clearTimeout(this._ringKeyCommitTimer);
+        this._ringKeyCommitTimer = setTimeout(() => {
+            this._ringKeyCommitTimer = null;
+            this._setEntityValue(this._sliderValue);
+        }, 400);
+    }
 
-        // The overlay div is constrained to the control-range band of the track,
-        // so relativeY 0→1 maps directly to ctrlMax→ctrlMin (no display range math needed).
+    /**
+     * The vertical slider's value from the pointer's height on the track.
+     * @param {PointerEvent} event
+     * @private
+     */
+    _setVerticalValueFromPointer(event) {
+        const rect = this._verticalDragRect;
+        if (!rect || !rect.height) return;
+
+        // Relative position (0 = top, 1 = bottom). The overlay covers the control-range
+        // band of the track, so 0→1 maps directly to ctrlMax→ctrlMin.
+        const relativeY = (event.clientY - rect.top) / rect.height;
         const controlMin = this._controlConfig.min;
         const controlMax = this._controlConfig.max;
         let value = this._invertFill
@@ -4438,8 +4406,18 @@ export class LCARdSSlider extends LCARdSButton {
                     ${!this._controlConfig.locked ? html`
                         <div
                             class="slider-input-overlay vertical-slider-overlay"
-                            @mousedown="${this._handleVerticalSliderMouseDown}"
-                            @touchstart="${this._handleVerticalSliderTouchStart}"
+                            role="slider"
+                            tabindex="0"
+                            aria-orientation="vertical"
+                            aria-label="${this.config?.name || this._entity?.attributes?.friendly_name || this.config?.entity || 'Slider'}"
+                            aria-valuemin="${this._toEntityValue(ctrlMin)}"
+                            aria-valuemax="${this._toEntityValue(ctrlMax)}"
+                            aria-valuenow="${this._toEntityValue(this._sliderValue)}"
+                            @pointerdown="${this._handleVerticalPointerDown}"
+                            @pointermove="${this._handleVerticalPointerMove}"
+                            @pointerup="${this._handleVerticalPointerUp}"
+                            @pointercancel="${this._handleVerticalPointerUp}"
+                            @keydown="${this._handleVerticalKeyDown}"
                             style="
                                 left: ${hitLeft}px;
                                 top: ${overlayTop}px;
@@ -5246,31 +5224,13 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     _handleRingKeyDown(event) {
-        const { min, max } = this._controlConfig;
-        const step = this._controlConfig.step || 1;
-        const current = Number.isFinite(this._sliderValue) ? this._sliderValue : min;
-        let next;
-        switch (event.key) {
-            case 'ArrowUp':
-            case 'ArrowRight': next = current + step; break;
-            case 'ArrowDown':
-            case 'ArrowLeft': next = current - step; break;
-            case 'PageUp': next = current + step * 10; break;
-            case 'PageDown': next = current - step * 10; break;
-            case 'Home': next = min; break;
-            case 'End': next = max; break;
-            default: return;
-        }
+        const value = this._keyboardValue(event);
+        if (value === null) return;
         event.preventDefault();
-        const value = snapValue(next, min, max, step);
         if (value === this._sliderValue) return;
         this._playSound('slider_change');
         this._setRingValue(value);
-        if (this._ringKeyCommitTimer) clearTimeout(this._ringKeyCommitTimer);
-        this._ringKeyCommitTimer = setTimeout(() => {
-            this._ringKeyCommitTimer = null;
-            this._setEntityValue(this._sliderValue);
-        }, 400);
+        this._scheduleKeyCommit();
     }
 
     /**
@@ -6052,6 +6012,7 @@ export class LCARdSSlider extends LCARdSButton {
             this._ringKeyCommitTimer = null;
         }
         this._isDragging = false;
+        this._verticalDragRect = null;
         this._liveSender?.stop();
         this._liveSender = null;
 
