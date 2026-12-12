@@ -196,7 +196,7 @@ double_tap_action:
 
 **A hold action can take its own hold time and repeat while the press lasts; a double-tap action its own window.** Hold to repeat steps a volume, a temperature or a d-pad without tapping again and again.
 
-- `repeat` runs the hold action again every so many milliseconds after the first hold, until the finger lifts or leaves the card. `repeat_limit` stops it after that many repeats.
+- `repeat` runs the hold action again every so many milliseconds after the first hold, until the finger lifts or leaves the card. `repeat_limit` is the most times one press runs the hold action, the first hold included.
 - A hold action with a `confirmation` never repeats: each repeat would ask again.
 - The repeat's sound plays at most every 150 ms, so a fast repeat does not stack beeps.
 - `window` is how long a single tap waits for a second one: a longer window makes double taps easier and single taps slower.
@@ -233,7 +233,7 @@ hold_action:
 |---|---|---|---|
 | `hold_action.hold_time` | number | `500` | How long a press is held before the hold action runs, in ms (100 to 5000) |
 | `hold_action.repeat` | number | - | Run the hold action again every this many ms while the press lasts (at least 100); no repeat when left out |
-| `hold_action.repeat_limit` | integer | - | The most repeats of one press; no limit when left out |
+| `hold_action.repeat_limit` | integer | - | The most times one press runs the hold action, the first hold included; no limit when left out |
 | `double_tap_action.window` | number | `300` | How long after a tap a second tap counts as a double tap, in ms (100 to 1000) |
 
 ## Hover and cursor

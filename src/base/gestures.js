@@ -39,7 +39,7 @@ const HOLD_CLICK_WINDOW_MS = 400;
  * @property {(info: { event: MouseEvent }) => void} [onDoubleTap]
  * @property {(info: { event: PointerEvent }) => void} [onHold] - once per press, after holdMs (the event is the press's pointerdown)
  * @property {(info: { event: PointerEvent, count: number }) => void} [onHoldRepeat] - with `repeatMs`: again every
- *   repeatMs while the press lasts after the hold (count 1, 2, ...), at most `repeatLimit` times
+ *   repeatMs while the press lasts after the hold (count 1, 2, ...), until the hold and its repeats reach `repeatLimit`
  * @property {(info: { event: PointerEvent }) => void} [onHoverStart]
  * @property {(info: { event: PointerEvent }) => void} [onHoverEnd]
  */
@@ -55,7 +55,7 @@ const HOLD_CLICK_WINDOW_MS = 400;
  *   untouched. `kind` lets a caller leave only taps, or only holds, to the target
  * @property {boolean} [capture=false] - listen in the capture phase
  * @property {number} [repeatMs=0] - with onHoldRepeat: the interval of the repeats after a hold (0: none)
- * @property {number} [repeatLimit=0] - the most repeats per press (0: no limit)
+ * @property {number} [repeatLimit=0] - the most runs per press, the hold included (0: no limit)
  */
 
 /**
@@ -116,7 +116,8 @@ export function attachGestures(element, handlers, options = {}) {
     /** Run the next repeat after repeatMs, until the press ends or the limit is reached. */
     const scheduleRepeat = (/** @type {PointerEvent} */ event, /** @type {number} */ count) => {
         if (!onHoldRepeat || !(repeatMs > 0)) return;
-        if (repeatLimit > 0 && count > repeatLimit) return;
+        // the hold was the first run: repeat `count` is run count + 1
+        if (repeatLimit > 0 && count >= repeatLimit) return;
         repeatTimer = setTimeout(() => {
             repeatTimer = null;
             onHoldRepeat({ event, count });

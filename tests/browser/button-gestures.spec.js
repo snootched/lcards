@@ -58,7 +58,7 @@ test('a press that leaves the card ends with on_release too', async ({ page }) =
     await expectNoErrors(page);
 });
 
-test('hold_time, repeat and repeat_limit: the hold, then three repeats, no tap', async ({ page }) => {
+test('hold_time, repeat and repeat_limit: four runs in all (the hold and three repeats), no tap', async ({ page }) => {
     await mountCase(page, 'button-hold-repeat', { width: '400', height: '120' });
     await page.waitForTimeout(400);
     const [x, y] = await centre(page);

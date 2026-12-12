@@ -237,14 +237,14 @@ test('hold to repeat: again every repeatMs while held, stopped by the release', 
     assert.deepEqual(calls, ['hold', 'repeat 1', 'repeat 2']);
 });
 
-test('hold to repeat: repeatLimit caps the repeats of one press', () => {
+test('hold to repeat: repeatLimit caps the runs of one press, the hold included', () => {
     const { el } = fakeElement();
     /** @type {string[]} */
     const calls = [];
     attachGestures(el, {
         onHold: () => calls.push('hold'),
         onHoldRepeat: ({ count }) => calls.push(`repeat ${count}`)
-    }, { holdMs: 500, repeatMs: 100, repeatLimit: 2 });
+    }, { holdMs: 500, repeatMs: 100, repeatLimit: 3 });
     el.dispatchEvent(pointer('pointerdown'));
     for (let i = 0; i < 20; i++) mock.timers.tick(100);
     assert.deepEqual(calls, ['hold', 'repeat 1', 'repeat 2']);

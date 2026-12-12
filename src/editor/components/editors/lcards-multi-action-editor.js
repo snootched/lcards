@@ -21,7 +21,7 @@ const TIMING_FIELDS = {
     hold_action: [
         { key: 'hold_time', label: 'Hold time', helper: 'How long to press before the hold action runs (default 500 ms)', min: 100, max: 5000, step: 50, unit: 'ms' },
         { key: 'repeat', label: 'Repeat every', helper: 'Run the hold action again at this interval while held (empty: no repeat)', min: 100, max: 5000, step: 50, unit: 'ms' },
-        { key: 'repeat_limit', label: 'Repeat limit', helper: 'The most repeats of one press (empty: no limit)', min: 1, max: 1000, step: 1 }
+        { key: 'repeat_limit', label: 'Repeat limit', helper: 'The most times one press runs the action, the first hold included (empty: no limit)', min: 1, max: 1000, step: 1 }
     ],
     double_tap_action: [
         { key: 'window', label: 'Double-tap window', helper: 'How long after a tap a second tap counts (default 300 ms); a single tap waits this long', min: 100, max: 1000, step: 10, unit: 'ms' }

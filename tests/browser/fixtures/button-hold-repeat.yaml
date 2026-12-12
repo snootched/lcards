@@ -1,5 +1,5 @@
 # hold_action.repeat / repeat_limit and hold_time (touch plan phase 2): a long press
-# runs the hold action, then again every 200 ms, at most 3 times
+# runs the hold action, then again every 200 ms, at most 4 runs in all
 # (tests/browser/button-gestures.spec.js)
 type: custom:lcards-button
 preset: lozenge
@@ -15,4 +15,4 @@ hold_action:
   perform_action: script.stepped
   hold_time: 300
   repeat: 200
-  repeat_limit: 3
+  repeat_limit: 4

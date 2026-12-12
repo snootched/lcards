@@ -424,7 +424,7 @@ export const actionSchema = {
         repeat_limit: {
             type: 'integer',
             minimum: 1,
-            description: 'hold_action only, with repeat: the most repeats of one press (no limit when left out).'
+            description: 'hold_action only, with repeat: the most times the hold action runs in one press, the first hold included (no limit when left out).'
         },
         window: {
             type: 'number',
