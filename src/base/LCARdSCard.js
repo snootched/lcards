@@ -43,7 +43,7 @@ import {
 import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
-import { followsTouch } from '../utils/touch-mouse.js';
+import { attachGestures } from './gestures.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -3703,7 +3703,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
     /**
      * Setup interaction state listeners (hover/pressed/leave)
-     * Attaches mouse/touch event listeners to element for visual feedback
+     * Recognises hover and presses with attachGestures() (src/base/gestures.js) for visual feedback
      *
      * Returns cleanup function to remove all listeners
      *
@@ -3828,14 +3828,11 @@ export class LCARdSCard extends LCARdSNativeCard {
             lcardsLog.trace('[LCARdSCard] Applied border interaction color', { color });
         };
 
-        // Event handlers
-        const handleMouseEnter = (e) => {
-            // The mouseenter a browser makes up after a tap has no mouseleave behind it:
-            // the hover colour would stay until the next tap elsewhere
-            if (followsTouch(e)) {
-                e.stopPropagation();
-                return;
-            }
+        // Gesture handlers (src/base/gestures.js): hover only from a pointer that hovers,
+        // never a touch (the mouseenter a browser makes up after a tap left the hover
+        // colour on); a press ends on release, on a cancelled pointer (a scroll took it)
+        // or when the pointer leaves the element.
+        const hoverStart = () => {
             if (!isPressed) {
                 isHovering = true;
                 if (hoverStyle) {
@@ -3848,10 +3845,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(borderHoverStyle.borderColor, true);
                 }
             }
-            e.stopPropagation(); // Prevent button-level hover interference
         };
 
-        const handleMouseLeave = (e) => {
+        const hoverEnd = () => {
             isHovering = false;
             if (!isPressed) {
                 // Restore to current entity state color (recalculate dynamically)
@@ -3864,10 +3860,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(getRestoreBorderColor?.() ?? null);
                 }
             }
-            e.stopPropagation();
         };
 
-        const handleMouseDown = (e) => {
+        const press = () => {
             if (pressedStyle) {
                 isPressed = true;
                 applyColor(pressedStyle.backgroundColor, true);
@@ -3877,10 +3872,9 @@ export class LCARdSCard extends LCARdSNativeCard {
             if (borderPressedStyle) {
                 applyBorderColor(borderPressedStyle.borderColor, true);
             }
-            e.stopPropagation();
         };
 
-        const handleMouseUp = (e) => {
+        const release = () => {
             isPressed = false;
             // Return to hover or entity state
             if (isHovering && hoverStyle) {
@@ -3896,7 +3890,6 @@ export class LCARdSCard extends LCARdSNativeCard {
                     applyBorderColor(getRestoreBorderColor?.() ?? null);
                 }
             }
-            e.stopPropagation();
         };
 
         // Collect all elements that should receive pointer listeners.
@@ -3907,17 +3900,13 @@ export class LCARdSCard extends LCARdSNativeCard {
             ...borderElements
         ];
 
-        // Attach listeners to all targets
-        for (const el of listenerTargets) {
-            el.addEventListener('mouseenter', handleMouseEnter);
-            el.addEventListener('mouseleave', handleMouseLeave);
-            el.addEventListener('mousedown', handleMouseDown);
-            el.addEventListener('mouseup', handleMouseUp);
-            el.addEventListener('touchstart', handleMouseDown, { passive: true });
-            el.addEventListener('touchend', handleMouseUp);
-            // A touch the system took over (a scroll, a gesture) ends the press too
-            el.addEventListener('touchcancel', handleMouseUp);
-        }
+        // One gesture recogniser per target; the hover and press state is shared
+        const gestureCleanups = listenerTargets.map(el => attachGestures(el, {
+            onHoverStart: hoverStart,
+            onHoverEnd: hoverEnd,
+            onPress: press,
+            onRelease: release
+        }));
 
         // This setup runs again after every render. When the pointer is still over the
         // card (a state change while hovering), carry the hover over: otherwise the
@@ -3977,15 +3966,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Return cleanup function
         return () => {
-            for (const el of listenerTargets) {
-                el.removeEventListener('mouseenter', handleMouseEnter);
-                el.removeEventListener('mouseleave', handleMouseLeave);
-                el.removeEventListener('mousedown', handleMouseDown);
-                el.removeEventListener('mouseup', handleMouseUp);
-                el.removeEventListener('touchstart', handleMouseDown);
-                el.removeEventListener('touchend', handleMouseUp);
-                el.removeEventListener('touchcancel', handleMouseUp);
-            }
+            gestureCleanups.forEach(cleanup => cleanup());
 
             lcardsLog.trace('[LCARdSCard] Interaction listeners removed');
         };
