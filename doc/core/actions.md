@@ -164,9 +164,10 @@ tap_action:
 
 **When each of the three actions runs.** A hold is a press of half a second; a double tap is two taps close together.
 
-- A hold runs `hold_action` after 500 ms, and the tap that would follow when you let go is skipped.
+- A hold runs `hold_action` after 500 ms, and the tap that would follow when you let go is skipped. The segments of a d-pad button work the same way.
 - When a card has a `double_tap_action`, a single tap waits 300 ms for a second tap before it runs `tap_action`. A card without one runs its tap at once.
 - Each action can name its own `entity`, so one card can control several things.
+- In the Home Assistant Companion apps, with vibration on, the phone vibrates lightly when a `toggle` or `perform-action` runs, as with Home Assistant's own cards. An action that cannot run (a `toggle` with no entity) vibrates with the failure pattern; when Home Assistant refuses an action, it shows its own message and vibrates.
 
 ```yaml live
 type: custom:lcards-button
@@ -193,6 +194,8 @@ double_tap_action:
 ## Hover and cursor
 
 **The button and elbow cards change colour and can animate when the mouse pointer is over them, and show a hand cursor.** Two card-level keys (not keys of an action) turn that off or change the cursor.
+
+- On a touchscreen a tap shows no hover colour: the colour is for a pointer that hovers.
 
 ### interactive
 
