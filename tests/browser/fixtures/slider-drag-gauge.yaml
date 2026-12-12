@@ -1,0 +1,7 @@
+# A horizontal gauge on a light (touch plan phase 3): the drag moves the fill and
+# the needle without a full render (tests/browser/slider-drag-renders.spec.js)
+type: custom:lcards-slider
+entity: light.demo
+preset: gauge-basic
+control:
+  attribute: brightness

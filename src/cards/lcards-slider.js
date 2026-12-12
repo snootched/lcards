@@ -3813,7 +3813,7 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     _handleSliderInput(event) {
-                if (!this._isHorizontalDragging) {
+        if (!this._isHorizontalDragging) {
             this._isHorizontalDragging = true;
             this._dragMoved = false;
             this._playSound('slider_drag_start');
@@ -3824,7 +3824,6 @@ export class LCARdSSlider extends LCARdSButton {
         }
 
         let value = parseFloat(event.target.value);
-        const rawValue = value;
 
         // For sliders with inverted fill, flip the value
         // Inverted fill means the slider physical movement is opposite to the visual fill
@@ -3833,24 +3832,59 @@ export class LCARdSSlider extends LCARdSButton {
             value = max - value + min;
         }
 
-        const isVertical = this._sliderStyle?.track?.orientation === 'vertical';
-        lcardsLog.debug(`[LCARdSSlider] Input event`, {
-            raw: rawValue,
-            processed: value,
-            current: this._sliderValue,
-            vertical: isVertical,
-            inverted: this._invertFill,
-            min: this._controlConfig.min,
-            max: this._controlConfig.max,
-            inputMin: event.target.min,
-            inputMax: event.target.max
-        });
-        this._sliderValue = value;
+        this._applyDragValue(value);
+    }
 
-        // Update visuals immediately
+    /**
+     * A value under the finger, drawn without a full render (touch plan phase 3): the
+     * fill, the needle, the pills or ring arc, the drag badge and ARIA are patched on
+     * the elements the last render built, and shouldUpdate() drops the render the
+     * value change would ask for. A move used to render the whole card. The card
+     * renders once when the drag ends (_endDragRender()); markers and ranges do not
+     * depend on the dragged value.
+     * @param {number} value
+     * @private
+     */
+    _applyDragValue(value) {
+        // the finger owns the value: a glide still under way would pull the fill back
+        if (this._valueFollow || this._pendingTween) {
+            this._stopValueFollow();
+            this._pendingTween = false;
+            this._setPillTransitionsSuspended(false);
+        }
+        this._sliderValue = value;
+        // the fill and needle updaters draw _displayValue (the value tween's position)
+        this._displayValue = value;
         this._updateDynamicElements();
+        this._updateFillGeometryFromValue();
+        this._updateValueIndicatorFromValue();
+        const shown = String(this._toEntityValue(value));
+        const root = this.shadowRoot;
+        root?.querySelector('.vertical-slider-overlay')?.setAttribute('aria-valuenow', shown);
+        root?.querySelector('input.slider-input-overlay')?.setAttribute('aria-valuetext', shown);
         this._updateDragBadgePosition();
         this._pushLiveValue();
+    }
+
+    /**
+     * A drag ended: one render brings everything the drag patched in place up to date.
+     * @private
+     */
+    _endDragRender() {
+        this.requestUpdate('_sliderValue', Number.NaN);
+    }
+
+    /**
+     * While a drag runs, the value change alone does not render: _applyDragValue()
+     * has drawn it.
+     * @param {Map<PropertyKey, unknown>} changed
+     * @returns {boolean}
+     */
+    shouldUpdate(changed) {
+        if ((this._isDragging || this._isHorizontalDragging) && changed.size > 0 && [...changed.keys()].every((k) => k === '_sliderValue')) {
+            return false;
+        }
+        return super.shouldUpdate(changed);
     }
 
     /**
@@ -3871,6 +3905,7 @@ export class LCARdSSlider extends LCARdSButton {
         this._playReleaseSound();
         this._isHorizontalDragging = false;
         this._hideDragBadge();
+        this._endDragRender();
 
         let value = parseFloat(event.target.value);
         const rawValue = value;
@@ -3944,6 +3979,7 @@ export class LCARdSSlider extends LCARdSButton {
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
         this._playReleaseSound();
         this._hideDragBadge();
+        this._endDragRender();
         await this._setEntityValue(this._sliderValue);
     }
 
@@ -4023,11 +4059,7 @@ export class LCARdSSlider extends LCARdSButton {
         const step = this._controlConfig.step || 1;
         value = Math.max(controlMin, Math.min(controlMax, Math.round(value / step) * step));
 
-        this._sliderValue = value;
-        this._updateDynamicElements();
-        this._updateDragBadgePosition();
-        this._pushLiveValue();
-        this.requestUpdate();
+        this._applyDragValue(value);
     }
 
     /**
@@ -5237,6 +5269,7 @@ export class LCARdSSlider extends LCARdSButton {
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
         this._playReleaseSound();
         this._hideDragBadge();
+        this._endDragRender();
         await this._setEntityValue(this._sliderValue);
     }
 
