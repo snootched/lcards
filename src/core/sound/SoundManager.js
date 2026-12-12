@@ -384,8 +384,15 @@ export class SoundManager extends BaseService {
       this.play('menu_expand');
     };
 
-    // Page / view navigation handler — fires for all location changes including sidebar nav.
+    // Page / view navigation handler: fires for all location changes including sidebar nav.
+    // A sidebar click opens a dashboard and Home Assistant then redirects to its first
+    // view (a second location-changed, replace: true, within milliseconds): one sound
+    // per navigation, so a change within 500 ms of the last one stays silent.
+    let _lastNav = -Infinity;
     this._navHandler = () => {
+      const now = Date.now();
+      if (now - _lastNav < 500) return;
+      _lastNav = now;
       if (this._isCategoryEnabled('ui')) this.play('nav_page');
     };
 
