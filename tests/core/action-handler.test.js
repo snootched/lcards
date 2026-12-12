@@ -258,3 +258,32 @@ test('confirmation: asks first, runs only when confirmed; an exempt user is not 
     assert.equal(asked.length, 0);
     assert.equal(hass.serviceCalls.length, 2);
 });
+
+// 2026-12-11 review: haptics as Home Assistant's own action handling fires them, and
+// a refused call is caught (it was an unhandled promise rejection).
+const haptics = () => windowEvents.filter((e) => e.type === 'haptic').map((e) => e.detail);
+
+test('toggle and perform-action fire the light haptic', async () => {
+    handler.runAction({ action: 'toggle', entity: 'light.desk' }, hass, fakeElement());
+    handler.runAction({ action: 'perform-action', perform_action: 'script.hello' }, hass, fakeElement());
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(haptics(), ['light', 'light']);
+});
+
+test('a refused call is caught and answered with the failure haptic', async () => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    hass.callService = async () => { throw new Error('not allowed'); };
+    handler.runAction({ action: 'toggle', entity: 'light.desk' }, hass, fakeElement());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.off('unhandledRejection', onUnhandled);
+    assert.deepEqual(haptics(), ['light', 'failure']);
+    assert.deepEqual(unhandled, []);
+});
+
+test('a toggle with no entity fires the failure haptic and calls nothing', () => {
+    handler._handleToggle(hass, undefined);
+    assert.deepEqual(haptics(), ['failure']);
+    assert.equal(hass.serviceCalls.length, 0);
+});

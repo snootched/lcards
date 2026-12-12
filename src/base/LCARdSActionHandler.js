@@ -128,6 +128,40 @@ export async function confirmationText(actionConfig, hass) {
 }
 
 /**
+ * Fire Home Assistant's haptic event (the Companion apps vibrate), as its own
+ * action handling does: `light` for a toggle or a performed action, `warning`
+ * before a confirmation, `failure` when an action cannot run or is refused.
+ * @param {'light'|'warning'|'failure'|'success'|'medium'|'heavy'|'selection'} type
+ */
+export function forwardHaptic(type) {
+    window.dispatchEvent(new CustomEvent('haptic', { detail: type }));
+}
+
+/**
+ * Call a Home Assistant action for a gesture: the `light` haptic at once, and a
+ * refused or failed call (Home Assistant shows its own message) is logged and
+ * answered with the `failure` haptic instead of being left as an unhandled
+ * promise rejection.
+ * @param {any} hass
+ * @param {string} domain
+ * @param {string} service
+ * @param {Record<string, any>} [data]
+ * @param {any} [target]
+ * @returns {Promise<boolean>} whether Home Assistant accepted the call
+ */
+export async function callServiceForGesture(hass, domain, service, data, target) {
+    forwardHaptic('light');
+    try {
+        await hass.callService(domain, service, data, target);
+        return true;
+    } catch (err) {
+        lcardsLog.warn(`[LCARdSActionHandler] ${domain}.${service} failed`, err);
+        forwardHaptic('failure');
+        return false;
+    }
+}
+
+/**
  * Action handler for LCARdS cards
  *
  * Provides unified action handling across all card types:
@@ -653,8 +687,7 @@ export class LCARdSActionHandler {
      */
     async _confirmThenRun(actionConfig, hass, element, defaultEntity = null) {
         const confirmation = typeof actionConfig.confirmation === 'object' ? actionConfig.confirmation : {};
-        // Home Assistant's warning haptic (the companion apps vibrate)
-        window.dispatchEvent(new CustomEvent('haptic', { detail: 'warning' }));
+        forwardHaptic('warning');
         const confirmed = await this.confirmDialog({
             title: confirmation.title,
             message: await confirmationText(actionConfig, hass),
@@ -824,12 +857,13 @@ export class LCARdSActionHandler {
     _handleToggle(hass, entityId) {
         if (!entityId) {
             lcardsLog.warn(`[LCARdSActionHandler] Toggle action requires entity`);
+            forwardHaptic('failure');
             return;
         }
 
         const { domain, service } = toggleService(entityId, hass.states?.[entityId]?.state);
         lcardsLog.debug(`[LCARdSActionHandler] Toggling ${entityId}: ${domain}.${service}`);
-        hass.callService(domain, service, { entity_id: entityId });
+        callServiceForGesture(hass, domain, service, { entity_id: entityId });
     }
 
     /**
@@ -869,6 +903,7 @@ export class LCARdSActionHandler {
         const service = actionConfig.perform_action ?? actionConfig.service;
         if (!service) {
             lcardsLog.warn(`[LCARdSActionHandler] Call service action requires service or perform_action`);
+            forwardHaptic('failure');
             return;
         }
         if (actionConfig.action === 'call-service' || actionConfig.service !== undefined || actionConfig.service_data !== undefined) {
@@ -882,7 +917,7 @@ export class LCARdSActionHandler {
         const target = actionConfig.target;
 
         lcardsLog.debug(`[LCARdSActionHandler] Calling service ${service}`, { data: serviceData, target });
-        hass.callService(domain, serviceAction, serviceData, target);
+        callServiceForGesture(hass, domain, serviceAction, serviceData, target);
     }
 
     /**
