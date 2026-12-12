@@ -43,6 +43,7 @@ import {
 import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
+import { followsTouch } from '../utils/touch-mouse.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -3829,6 +3830,12 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Event handlers
         const handleMouseEnter = (e) => {
+            // The mouseenter a browser makes up after a tap has no mouseleave behind it:
+            // the hover colour would stay until the next tap elsewhere
+            if (followsTouch(e)) {
+                e.stopPropagation();
+                return;
+            }
             if (!isPressed) {
                 isHovering = true;
                 if (hoverStyle) {
@@ -3908,6 +3915,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             el.addEventListener('mouseup', handleMouseUp);
             el.addEventListener('touchstart', handleMouseDown, { passive: true });
             el.addEventListener('touchend', handleMouseUp);
+            // A touch the system took over (a scroll, a gesture) ends the press too
+            el.addEventListener('touchcancel', handleMouseUp);
         }
 
         // This setup runs again after every render. When the pointer is still over the
@@ -3975,6 +3984,7 @@ export class LCARdSCard extends LCARdSNativeCard {
                 el.removeEventListener('mouseup', handleMouseUp);
                 el.removeEventListener('touchstart', handleMouseDown);
                 el.removeEventListener('touchend', handleMouseUp);
+                el.removeEventListener('touchcancel', handleMouseUp);
             }
 
             lcardsLog.trace('[LCARdSCard] Interaction listeners removed');

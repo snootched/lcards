@@ -103,6 +103,7 @@ import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
+import { followsTouch } from '../utils/touch-mouse.js';
 import {
     arcPath, fractionToAngle, pointToFraction, hitsRing, fractionToValue, snapValue, scaleValues, fitTickIntervals,
     estimateTextWidth, labelCentre, markerRadialSpan, ringMarkerSize, ringLayout, RING_MARKER_ALIGN, TICK_GAP
@@ -5835,6 +5836,11 @@ export class LCARdSSlider extends LCARdSButton {
             let isPressed = false;
 
             const handleMouseEnter = (e) => {
+                // Not a hover: the mouseenter a browser makes up after a tap (no mouseleave follows)
+                if (followsTouch(e)) {
+                    e.stopPropagation();
+                    return;
+                }
                 // Cancel any pending restore timer (mouse moved to another border)
                 if (this._borderHoverRestoreTimer) {
                     clearTimeout(this._borderHoverRestoreTimer);
@@ -5897,6 +5903,7 @@ export class LCARdSSlider extends LCARdSButton {
             // Touch support
             element.addEventListener('touchstart', handleMouseDown, { passive: true });
             element.addEventListener('touchend', handleMouseUp);
+            element.addEventListener('touchcancel', handleMouseUp);
 
             // Store cleanup function
             this._borderInteractivityCleanups[side] = () => {
@@ -5906,6 +5913,7 @@ export class LCARdSSlider extends LCARdSButton {
                 element.removeEventListener('mouseup', handleMouseUp);
                 element.removeEventListener('touchstart', handleMouseDown);
                 element.removeEventListener('touchend', handleMouseUp);
+                element.removeEventListener('touchcancel', handleMouseUp);
             };
 
             lcardsLog.trace(`[LCARdSSlider] Setup ${side} border unified interactivity`, {

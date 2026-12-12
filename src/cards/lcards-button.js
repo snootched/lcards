@@ -82,6 +82,7 @@ import { getButtonSchema } from './schemas/button-schema.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { buttonGridOptions, mergeSegmentLayers, spreadBorderShorthands } from './button-config.js';
 import { inFittedCell } from '../views/layout-render.js';
+import { followsTouch } from '../utils/touch-mouse.js';
 
 
 /**
@@ -1861,9 +1862,18 @@ export class LCARdSButton extends LCARdSCard {
         const hasAnimations = segment.animations && segment.animations.length > 0;
 
         let isPressed = false;
+        // A real pointer is over the segment (never set by a touch: see followsTouch())
+        let isHovering = false;
+        // The hold action ran for this press: the click that ends the press is not a tap
+        let holdFired = false;
 
         // Hover handlers
         const handleMouseEnter = (e) => {
+            if (followsTouch(e)) {
+                e.stopPropagation();
+                return;
+            }
+            isHovering = true;
             if (!isPressed) {
                 // Apply hover style if defined, otherwise keep entity state style
                 const hasHoverStyle = Object.keys(hoverStyle).some(k => hoverStyle[k] !== initialStyle[k]);
@@ -1882,6 +1892,7 @@ export class LCARdSButton extends LCARdSCard {
         };
 
         const handleMouseLeave = (e) => {
+            isHovering = false;
             if (!isPressed) {
                 // Return to entity state style
                 this._applySegmentStyle(element, initialStyle);
@@ -1902,9 +1913,12 @@ export class LCARdSButton extends LCARdSCard {
         // Hold action handler (long press)
         let holdTimer = null;
         const handleHoldStart = () => {
+            holdFired = false;
             if (segment.hold_action) {
+                if (holdTimer) clearTimeout(holdTimer);
                 holdTimer = setTimeout(() => {
                     lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" held`);
+                    holdFired = true;
 
                     // Trigger hold animation
                     if (hasAnimations) {
@@ -1930,6 +1944,12 @@ export class LCARdSButton extends LCARdSCard {
 
         // Pressed (mousedown) handlers
         const handleMouseDown = (e) => {
+            // A touch has already started (and ended) this press through touchstart and
+            // touchend: the mousedown the browser makes up afterwards is not a second one
+            if (e.type === 'mousedown' && followsTouch(e)) {
+                e.stopPropagation();
+                return;
+            }
             isPressed = true;
             // Apply pressed style if defined
             const hasPressedStyle = Object.keys(pressedStyle).some(k => pressedStyle[k] !== initialStyle[k]);
@@ -1941,11 +1961,16 @@ export class LCARdSButton extends LCARdSCard {
         };
 
         const handleMouseUp = (e) => {
+            if (e.type === 'mouseup' && followsTouch(e)) {
+                e.stopPropagation();
+                return;
+            }
             isPressed = false;
             handleHoldCancel(); // Cancel hold timer
-            // Return to hover style (mouse still over element)
+            // Return to hover style when a mouse is still over the element; after a
+            // touch nothing hovers, so the entity state style comes back
             const hasHoverStyle = Object.keys(hoverStyle).some(k => hoverStyle[k] !== initialStyle[k]);
-            if (hasHoverStyle) {
+            if (hasHoverStyle && isHovering) {
                 this._applySegmentStyle(element, hoverStyle);
             } else {
                 this._applySegmentStyle(element, initialStyle);
@@ -1957,6 +1982,13 @@ export class LCARdSButton extends LCARdSCard {
         const handleClick = (e) => {
             e.preventDefault();
             e.stopPropagation();
+
+            // The press that ends here already ran the hold action: not a tap as well
+            if (holdFired) {
+                holdFired = false;
+                lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" click after a hold: ignored`);
+                return;
+            }
 
             lcardsLog.debug(`[LCARdSButton] Segment "${segment.id}" clicked`);
 
@@ -1996,7 +2028,8 @@ export class LCARdSButton extends LCARdSCard {
         const handleTouchEnd = (/** @type {TouchEvent} */ e) => { handleMouseUp(e); };
         element.addEventListener('touchstart', handleTouchStart, { passive: true });
         element.addEventListener('touchend', handleTouchEnd);
-        element.addEventListener('touchcancel', handleHoldCancel);
+        // A touch the system took over (a scroll, a gesture): the press is over
+        element.addEventListener('touchcancel', handleTouchEnd);
 
         // Make element pointer-interactive
         element.style.pointerEvents = 'all';
@@ -2023,7 +2056,7 @@ export class LCARdSButton extends LCARdSCard {
             // touch ones leaked 3 listeners per segment per update (2026-11-17)
             element.removeEventListener('touchstart', handleTouchStart);
             element.removeEventListener('touchend', handleTouchEnd);
-            element.removeEventListener('touchcancel', handleHoldCancel);
+            element.removeEventListener('touchcancel', handleTouchEnd);
             if (holdTimer) clearTimeout(holdTimer);
         };
     }

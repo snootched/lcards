@@ -1,0 +1,14 @@
+# A dpad segment with a tap and a hold action: a long press runs the hold action only,
+# and a touch never leaves the hover colour behind (tests/browser/button-fixes.spec.js)
+type: custom:lcards-button
+component: dpad
+entity: light.demo
+dpad:
+  segments:
+    up:
+      tap_action:
+        action: perform-action
+        perform_action: script.tap_fired
+      hold_action:
+        action: perform-action
+        perform_action: script.hold_fired

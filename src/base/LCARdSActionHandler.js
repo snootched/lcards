@@ -497,6 +497,9 @@ export class LCARdSActionHandler {
             };
 
             const holdEnd = (event) => {
+                // A capture listener also gets the leave of every element inside (text,
+                // shapes): moving between them is not leaving the card
+                if (event.type === 'pointerleave' && event.target !== element) return;
                 if (holdTimer) {
                     clearTimeout(holdTimer);
                     holdTimer = null;

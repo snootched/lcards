@@ -213,6 +213,7 @@ test('a dpad with its own fill map still lightens on hover and press, and keeps 
 /** The button's background fill, and the light flipped (light.demo starts on). */
 const bgFill = (page) => page.evaluate(() => /** @type {any} */ (window).__card.shadowRoot.querySelector('.button-bg').getAttribute('fill'));
 // the hover handler writes the resolved colour as rgb()
+const bgColour = (page) => page.evaluate(() => getComputedStyle(/** @type {any} */ (window).__card.shadowRoot.querySelector('.button-bg')).fill);
 const HOVER = 'rgb(51, 102, 255)';
 const OFF = 'rgb(102, 102, 102)';
 const flipLight = (page, state) => page.evaluate((s) => window.__setState('light.demo', s), state);
@@ -242,7 +243,59 @@ test.describe('touchscreen', () => {
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
         await flipLight(page, 'off');
         await page.waitForTimeout(600);
-        expect(await bgFill(page)).toBe(OFF);
+        // the computed colour: with no hover to take off, the rendered `#666666` stays as written
+        expect(await bgColour(page)).toBe(OFF);
         await expectNoErrors(page);
     });
+
+    // 2026-12-11: the mouseenter a browser makes up after a tap applied the hover colour,
+    // and with no state change (more-info, a script, navigation) nothing took it off
+    // until the next tap elsewhere.
+    test('hover: a tapped button whose state does not change does not keep the hover colour', async ({ page }) => {
+        await mountCase(page, 'button-hover-state-change', { width: '400', height: '120' });
+        await page.waitForTimeout(600);
+        expect(await bgColour(page)).toBe('rgb(255, 153, 0)');   // the light is on: its active colour
+        const box = await page.locator('#mount > *').first().boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(400);
+        expect(await bgColour(page)).toBe('rgb(255, 153, 0)');
+        await expectNoErrors(page);
+    });
+
+    test('a tapped dpad segment runs its tap action once and does not keep the hover colour', async ({ page }) => {
+        await mountCase(page, 'button-dpad-tap-hold', { width: '400', height: '400' });
+        await page.waitForTimeout(400);
+        const before = await segment(page, 'up');
+        await page.touchscreen.tap(before.x, before.y);
+        await page.waitForTimeout(400);
+        expect(await scriptCalls(page)).toEqual(['tap_fired']);
+        expect((await segment(page, 'up')).fill).toBe(before.fill);
+        await expectNoErrors(page);
+    });
+});
+
+const segment = (page, id) => page.evaluate((id) => {
+    const el = /** @type {any} */ (window).__card.shadowRoot.querySelector(`[data-lcards-segment="${id}"]`);
+    const r = el.getBoundingClientRect();
+    return { fill: getComputedStyle(el).fill, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}, id);
+const scriptCalls = (page) => page.evaluate(() => /** @type {any} */ (window).__hass.serviceCalls
+    .filter((/** @type {any} */ c) => c.domain === 'script').map((/** @type {any} */ c) => c.service));
+
+// 2026-12-11: the segment's hold timer ran the hold action and the click that ended
+// the press ran the tap action as well.
+test('a long press on a dpad segment runs the hold action only; a click runs the tap action', async ({ page }) => {
+    await mountCase(page, 'button-dpad-tap-hold', { width: '400', height: '400' });
+    await page.waitForTimeout(400);
+    const up = await segment(page, 'up');
+    await page.mouse.move(up.x, up.y);
+    await page.mouse.down();
+    await page.waitForTimeout(800);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect(await scriptCalls(page)).toEqual(['hold_fired']);
+    await page.mouse.click(up.x, up.y);
+    await page.waitForTimeout(300);
+    expect(await scriptCalls(page)).toEqual(['hold_fired', 'tap_fired']);
+    await expectNoErrors(page);
 });
