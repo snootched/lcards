@@ -427,6 +427,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     layout, hass: this.hass, areas: parseLayoutConfig(layout).areas, headerLevel: '4',
                     onChange: (entrance) => setLayout('entrance', entrance),
                     onAreasChange: (areas) => setLayout('areas', areas),
+                    onAreaHighlight: (name, pulse) => /** @type {any} */ (this._overlayEl)?.highlightArea?.(name, { pulse }),
                     onPlay: () => /** @type {any} */ (this._previewEl)?.playEntrance?.(),
                 })}
             </div>

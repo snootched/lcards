@@ -8,6 +8,9 @@
  * loads with the grid edit overlay and the Layout Studio, never the main chunk.
  *
  * @fires areas-changed - detail: { areas } (the new `layout.areas`, or undefined)
+ * @fires area-highlight - detail: { name, pulse }: the pointer is over a row (name),
+ *   left it (null), or the area's name was clicked (pulse: true), so the editor can
+ *   show which area it is on the grid
  */
 import { LitElement, html, css, nothing } from 'lit';
 import { areaEntranceList, withAreaOrder, withAreaEntrance } from './layout-entrance-areas.js';
@@ -68,7 +71,16 @@ export class LCARdSEntranceAreaOrder extends LitElement {
             color: var(--secondary-text-color);
             font-variant-numeric: tabular-nums;
         }
-        .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+        .name {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            line-height: 1.25;
+            cursor: pointer;
+            border-radius: var(--ha-border-radius-sm);
+        }
+        .name:hover { color: var(--primary-color); }
+        .name:focus-visible { outline: var(--ha-border-width-md) solid var(--primary-color); outline-offset: 2px; }
         .drag-handle {
             display: inline-flex;
             align-items: center;
@@ -93,6 +105,16 @@ export class LCARdSEntranceAreaOrder extends LitElement {
         .hint { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
         .footer ha-button { flex: none; white-space: nowrap; margin-inline-start: auto; }
     `;
+
+    /** @param {string|null} name @param {boolean} [pulse] */
+    _highlight(name, pulse = false) {
+        this.dispatchEvent(new CustomEvent('area-highlight', { detail: { name, pulse } }));
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this._highlight(null);
+    }
 
     /** @param {Record<string, any>|undefined} areas */
     _emit(areas) {
@@ -131,6 +153,8 @@ export class LCARdSEntranceAreaOrder extends LitElement {
                 return html`
                     <div class="row ${a.skip ? 'skipped' : ''} ${this._dragFrom === index ? 'dragging' : ''} ${this._dragOver === index && this._dragFrom !== index ? 'drag-over' : ''}"
                         data-area=${a.name}
+                        @pointerenter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._highlight(a.name); }}
+                        @pointerleave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._highlight(null); }}
                         @dragover=${(/** @type {DragEvent} */ e) => {
                             if (this._dragFrom === null || a.skip) return;
                             e.preventDefault();
@@ -154,7 +178,13 @@ export class LCARdSEntranceAreaOrder extends LitElement {
                             @dragend=${() => { this._dragFrom = null; this._dragOver = null; }}
                         ><ha-icon icon="mdi:drag"></ha-icon></span>
                         <span class="pos">${a.skip ? '-' : i + 1}</span>
-                        <span class="name">${a.name}</span>
+                        <span class="name" role="button" tabindex="0" title="Show this area on the grid"
+                            @click=${() => this._highlight(a.name, true)}
+                            @keydown=${(/** @type {KeyboardEvent} */ e) => {
+                                if (e.key !== 'Enter' && e.key !== ' ') return;
+                                e.preventDefault();
+                                this._highlight(a.name, true);
+                            }}>${a.name}</span>
                         <ha-icon-button .label=${'Move up'} ?disabled=${!movable || index === 0}
                             @click=${() => this._reorder(playing, index, index - 1)}>
                             <ha-icon icon="mdi:arrow-up"></ha-icon>

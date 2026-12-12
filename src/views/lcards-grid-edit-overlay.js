@@ -171,6 +171,8 @@ export class LCARdSGridEditOverlay extends LitElement {
         hideSettings: { attribute: false }, // hide the toolbar "grid settings" button (studio uses its Layout tab)
 
         _selectedArea:   { state: true },
+        _highlightedArea: { state: true }, // area pointed at from a list (the entrance's Area order) | null
+        _pulsedArea:     { state: true },   // area pulsing after a click on its name in a list | null
         _renaming:     { state: true }, // area name being renamed via in-bar input | null
         _trackPopover: { state: true }, // { axis, index } | null — track size popover
         _selStart:       { state: true },
@@ -377,6 +379,27 @@ export class LCARdSGridEditOverlay extends LitElement {
             background: color-mix(in srgb, var(--area-color) min(100%, calc(var(--area-tint, 60%) + 10%)), transparent);
         }
         .area-overlay.dragging { opacity: 0.4; }
+        /* Pointed at from a list outside the grid (the entrance's Area order) */
+        /* The others dim so the one pointed at stands out whatever its colours */
+        :host([spotlight]) .area-overlay:not(.highlighted):not(.pulsed) {
+            /* the card background (HA-LCARS's --primary-background-color does not resolve here) */
+            background: color-mix(in srgb, var(--card-background-color, var(--secondary-background-color)) 80%, transparent);
+            border-color: transparent;
+        }
+        .area-overlay.highlighted,
+        .area-overlay.pulsed {
+            border: var(--ha-border-width-lg) solid var(--primary-text-color);
+            box-shadow: 0 0 0 var(--ha-border-width-md) var(--primary-color), inset 0 0 0 var(--ha-border-width-md) var(--primary-color);
+            background: transparent;
+        }
+        .area-overlay.pulsed { animation: area-pulse 0.8s ease-in-out 3; }
+        @keyframes area-pulse {
+            0%, 100% { background: transparent; }
+            50% { background: color-mix(in srgb, var(--primary-text-color) 30%, transparent); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .area-overlay.pulsed { animation: none; }
+        }
         .area-label {
             position: absolute;
             top: 50%;
@@ -712,6 +735,7 @@ export class LCARdSGridEditOverlay extends LitElement {
 
     updated() {
         this.style.setProperty('--area-tint', `${this._areaTint}%`);
+        this.toggleAttribute('spotlight', !!(this._highlightedArea || this._pulsedArea));
         this._scheduleMeasure();
         // Tell the host when the dock opens or closes, so it can narrow the grid.
         const open = this._dockOpen;
@@ -976,11 +1000,29 @@ export class LCARdSGridEditOverlay extends LitElement {
     }
 
     /** Grid settings, Entrance (layout.entrance): the shared section. */
+    /**
+     * Point at an area from outside the grid (the entrance's Area order list):
+     * outlined while `name` is set (null clears), or pulsing for 2.5 s with `pulse`.
+     * @param {string|null} name
+     * @param {{ pulse?: boolean }} [opts]
+     */
+    highlightArea(name, { pulse = false } = {}) {
+        if (!pulse) { this._highlightedArea = name; return; }
+        clearTimeout(this._pulseTimer);
+        // restart the animation when the same area is clicked again
+        this._pulsedArea = null;
+        requestAnimationFrame(() => {
+            this._pulsedArea = name;
+            this._pulseTimer = setTimeout(() => { this._pulsedArea = null; }, 2500);
+        });
+    }
+
     _renderEntranceSettings(layout) {
         return renderEntranceSettings({
             layout, hass: this.hass, areas: this.areas,
             onChange: (entrance) => this._emitLayoutProp('entrance', entrance),
             onAreasChange: (areas) => this._emitLayoutProp('areas', areas),
+            onAreaHighlight: (name, pulse) => this.highlightArea(name, { pulse }),
             onPlay: () => this.dispatchEvent(new CustomEvent('play-entrance', { bubbles: false })),
         });
     }
@@ -1176,7 +1218,7 @@ export class LCARdSGridEditOverlay extends LitElement {
 
             return html`
                 <div
-                    class="area-overlay ${isSelected ? 'selected' : ''} ${isRenaming ? 'renaming' : ''} ${this._areaDrag?.name === name && this._areaDrag.moved ? 'dragging' : ''}"
+                    class="area-overlay ${isSelected ? 'selected' : ''} ${isRenaming ? 'renaming' : ''} ${this._areaDrag?.name === name && this._areaDrag.moved ? 'dragging' : ''} ${this._highlightedArea === name ? 'highlighted' : ''} ${this._pulsedArea === name ? 'pulsed' : ''}"
                     id="ao-${name}"
                     style="display:none; --area-color: ${bg};"
                     @click=${(e) => { e.stopPropagation(); if (this._consumeReorderClick()) return; this._selectArea(name); }}

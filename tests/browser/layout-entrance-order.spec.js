@@ -93,3 +93,25 @@ test('arrows move an area, the eye skips it, automatic order clears the numbers'
     await expect.poll(() => savedAreas(page)).toEqual({ header: { background: 'red', entrance: { skip: true } } });
     expect(await rows(page)).toEqual(['1 left', '2 centre', '3 right', '4 footer', '- header']);
 });
+
+/** The grid overlay's classes for an area's outline. */
+const areaClass = (page, name) => page.evaluate((n) => window.__view.shadowRoot.querySelector('lcards-grid-edit-overlay')
+    .shadowRoot.querySelector(`#ao-${n}`).className, name);
+
+test('pointing at a row outlines its area on the grid; clicking its name pulses it', async ({ page }) => {
+    await mountView(page);
+    const row = list(page).locator('.row[data-area="centre"]');
+    await row.hover();
+    await expect.poll(() => areaClass(page, 'centre')).toContain('highlighted');
+    expect(await areaClass(page, 'left')).not.toContain('highlighted');
+    // off the list: the outline goes
+    await page.mouse.move(5, 5);
+    await expect.poll(() => areaClass(page, 'centre')).not.toContain('highlighted');
+
+    // a click (or a tap) on the name: a pulse that ends by itself
+    await list(page).locator('.row[data-area="footer"] .name').click();
+    await expect.poll(() => areaClass(page, 'footer')).toContain('pulsed');
+    await expect.poll(() => areaClass(page, 'footer'), { timeout: 4000 }).not.toContain('pulsed');
+    // clicking a name changes nothing in the config
+    expect(await page.evaluate(() => window.__saves.length)).toBe(0);
+});

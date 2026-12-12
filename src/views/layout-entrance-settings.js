@@ -11,10 +11,10 @@ import './lcards-entrance-area-order.js';
 const select = (options) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
 /**
- * @param {{ layout: any, hass: any, areas: string[][], onChange: (entrance: any) => void, onAreasChange: (areas: any) => void, onPlay: () => void, headerLevel?: string }} opts
+ * @param {{ layout: any, hass: any, areas: string[][], onChange: (entrance: any) => void, onAreasChange: (areas: any) => void, onAreaHighlight?: (name: string|null, pulse: boolean) => void, onPlay: () => void, headerLevel?: string }} opts
  * @returns {import('lit').TemplateResult}
  */
-export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasChange, onPlay, headerLevel }) {
+export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasChange, onAreaHighlight, onPlay, headerLevel }) {
     const e = layout?.entrance ?? null;
     const on = !!e && e.enabled !== false;
     const set = (/** @type {Record<string, any>} */ patch) => {
@@ -75,6 +75,7 @@ export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasC
                         .areaSettings=${layout?.areas}
                         .entrance=${e}
                         @areas-changed=${(/** @type {any} */ ev) => onAreasChange(ev.detail.areas)}
+                        @area-highlight=${(/** @type {any} */ ev) => onAreaHighlight?.(ev.detail.name, !!ev.detail.pulse)}
                     ></lcards-entrance-area-order>` : nothing}
                 <div class="edit-panel-actions">
                     <ha-button appearance="plain" size="s" @click=${onPlay}>
