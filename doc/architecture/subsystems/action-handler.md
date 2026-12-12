@@ -25,6 +25,8 @@ There is no page-wide handler. A core singleton (`window.lcards.core.actionHandl
 | `SPECIAL_TOGGLE_ACTIONS` | Domains whose toggle is not `turn_on` / `turn_off` (Home Assistant's `SPECIAL_TOGGLE_ACTIONS`): `button` and `input_button` press, `cover` opens/closes, `lock` unlocks/locks, `valve` opens/closes, `scene` turns on both ways, and so on |
 | `toggleService(entityId, state)` | `{ domain, service }` a toggle calls, chosen from the state and domain like Home Assistant's own toggle; a `group` goes through the `homeassistant` domain; with no known state, the domain's `toggle` service |
 | `actionSoundEvent(actionConfig, state, fallback)` | The sound event for a gesture: `toggle_on` / `toggle_off` for a toggle with a known state, `fallback` (e.g. `card_tap`) for other actions, `null` for no action or `action: none`. Used by the button card's segments |
+| `forwardHaptic(type)` | Fires Home Assistant's `haptic` window event (`light`, `warning`, `failure`, ...); the Companion apps vibrate |
+| `callServiceForGesture(hass, domain, service, data?, target?)` | `light` haptic, then `hass.callService()`; resolves `false` and logs when the call is refused, with no second `failure` haptic (Home Assistant fires one) |
 | `pointerOf(event)` | `{ clientX, clientY }` of a mouse, pointer or touch event (first touch, or first changed touch), or `null` for a keyboard activation (a click at 0,0 with `detail === 0`) or a non-finite position. Also used by the data grid |
 
 ---
@@ -57,13 +59,22 @@ Without an `animationManager` but with `animations`, the setup is kept as pendin
 
 ### Gestures
 
-| Gesture | Listener | Behaviour |
+Every gesture comes from the gesture module, `attachGestures(element, handlers, options)` in `src/base/gestures.js`, called once per `setupActions()` in the capture phase. The same module drives the base hover and pressed colours (`LCARdSCard._setupBaseInteractivity()`), the button's segments (`_attachSegmentListeners()`) and the slider's border colours (`_setupUnifiedBorderInteractivity()`), so all of them share one set of rules:
+
+- It is built on Pointer Events: one event per press with its `pointerType`, so a touch is never taken for a mouse (the mouse events a browser makes up after a tap used to leave a hover colour on).
+- A tap is the `click` event; the module only drops the click that ends a press whose hold fired (within 400 ms of the release, so a hold that gets no click, as on Android, does not swallow a later tap).
+- A press ends on `pointerup`, on `pointercancel` (a scroll or a system gesture took the pointer) or when the pointer leaves the element itself; the leave of a shape inside it does not count.
+- Hover is `pointerenter` / `pointerleave` of the element itself, from a mouse or pen only.
+- Nothing is stopped on a press. The old hold listener stopped `pointerdown` in the capture phase, so a button with a `hold_action` never showed its pressed colour with a mouse.
+- `ignore(target, kind)` leaves a press (`kind: 'press'`) or a click (`kind: 'click'`) to a child with its own handlers.
+
+| Gesture | Event | Behaviour |
 |---|---|---|
-| Tap | `click` (capture) | Ignored when the click came from inside a `[data-lcards-segment]` child (the segment handles it) or right after a completed hold. Otherwise `stopPropagation()` and `preventDefault()`. With no `double_tap_action`, runs at once |
-| Double tap | same `click` listener | With a `double_tap_action`, the first click waits 300 ms: a second click inside that window runs the double tap at once; otherwise the single tap runs (only if there is a `tap_action`). `dblclick` is not used: it is unreliable on touch devices |
-| Hold | `pointerdown` (capture), ended by `pointerup`, `pointercancel`, `pointerleave` | Runs after 500 ms held; releasing earlier cancels it. A completed hold blocks the click that follows |
-| Hover | `mouseenter` (capture) | Desktop only (`(hover: hover) and (pointer: fine)`), needs an `elementId`, not with `disableHover` |
-| Leave | `mouseleave` (capture) | Same conditions; stops running `on_hover` animations, then fires `on_leave` |
+| Tap | `click` | Ignored when the click came from inside a `[data-lcards-segment]` child (the segment handles it) or ends a press whose hold fired. Otherwise `stopPropagation()` and `preventDefault()`. With no `double_tap_action`, runs at once |
+| Double tap | same `click` | With a `double_tap_action`, the first click waits 300 ms: a second click inside that window runs the double tap at once; otherwise the single tap runs (only if there is a `tap_action`). `dblclick` is not used: it is unreliable on touch devices |
+| Hold | `pointerdown` (primary button), ended by `pointerup`, `pointercancel`, leaving the element, or moving more than 10 px | Runs after 500 ms held. A press inside a segment is left to the segment only with `segmentsOwnHold` |
+| Hover | `pointerenter` of the element, mouse or pen | Needs an `elementId`, not with `disableHover`; plays `card_hover` and fires `on_hover` |
+| Leave | `pointerleave` of the element, mouse or pen | Same conditions; stops running `on_hover` animations, then fires `on_leave` |
 
 When there is at least one action and `disableHover` is not set, the element gets `cursor: pointer`. The element also gets `data-lcards-actions-attached="true"` and `data-lcards-handler-count`; cleanup removes them.
 
@@ -77,7 +88,7 @@ sequenceDiagram
     participant SM as SoundManager
     participant HA as Home Assistant
 
-    U->>AH: click / held 500 ms / mouseenter
+    U->>AH: click / held 500 ms / pointerenter
     AH->>AH: ensureAnimationsRegistered() (late binding, once)
     AH->>AM: triggerAnimations(elementId, trigger, pointer context)
     AH->>SM: play(soundEvent, cardOverride if set)
@@ -117,9 +128,9 @@ Tap, double tap and hold capture `{ pointer: pointerOf(event) }` from the trigge
 
 | `action` | What happens |
 |---|---|
-| `toggle` | `toggleService(entityId, state)`, then `hass.callService(domain, service, { entity_id })`. Needs an entity |
+| `toggle` | `toggleService(entityId, state)`, then `callServiceForGesture()`: Home Assistant's `light` haptic and `hass.callService(domain, service, { entity_id })`, a refused call logged (Home Assistant fires `failure` and shows its message itself). Needs an entity: without one, the `failure` haptic |
 | `more-info` | Dispatches `hass-more-info` (`{ entityId }`, bubbling and composed) from the element, or the document. Needs an entity |
-| `call-service`, `perform-action` | Service from `perform_action`, else the older `service` (`domain.service`); data from `data`, else `service_data`; `hass.callService(domain, service, data, target)`, the target passed separately as Home Assistant's `handle-action` does. The older names log at debug level |
+| `call-service`, `perform-action` | Service from `perform_action`, else the older `service` (`domain.service`); data from `data`, else `service_data`; `callServiceForGesture(hass, domain, service, data, target)` (the `light` haptic, a refused call logged), the target passed separately as Home Assistant's `handle-action` does; no service: the `failure` haptic. The older names log at debug level |
 | `fire-dom-event` | Dispatches `ll-custom` (the action config as `detail`, bubbling and composed) from the element, as Home Assistant does; browser_mod listens for it |
 | `navigate` | `history.pushState(null, '', navigation_path)` and a `location-changed` window event |
 | `url` | `window.open(url_path, '_blank')` |
