@@ -30,7 +30,7 @@ topics:
       - title: Docs audit fixes
         views: [d2-batch1-fixes, d2-batch4-msd-fixes, d2-batch5-core-fixes, b1-banners-red, b1-banners-blue]
       - title: Checks
-        views: [perf-regression, perf-update-path, touch-feedback, press-feedback]
+        views: [perf-regression, perf-update-path, touch-feedback, press-feedback, slider-drag]
   - id: msd
     title: MSD
     views: [msd-basics, msd-routing, msd-routing-lab, msd-shapes, msd-leader-lines, msd-lineart]
@@ -97,12 +97,21 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: slider-drag
+        summary: "Slider drag modes (control.drag): jump, handle and relative, and a horizontal slider that lets the page scroll"
+        description:
+          - "Phase 3 of the touch plan. Best on the tablet: the page is taller than the screen."
+          - "1: JUMP: a tap anywhere sets the value. HANDLE: only the handle (round the value) drags; a tap elsewhere does nothing. RELATIVE: a tap does nothing; a drag moves the value by the distance dragged. Swipe up or down over any of them: the page scrolls and the value stays."
+          - "2 and 3: the same on vertical sliders. Swipe over JUMP or RELATIVE: the value moves (the swipe is a drag). Swipe over HANDLE or WARP away from the handle: the page scrolls."
+          - "Every slider now draws in place while dragged (no full render per move); the horizontal ones are on Pointer Events with the keyboard (Tab, arrows)."
+        session: "Touch and feedback phase 3, 2026-12-12"
+        public: false
       - file: press-feedback
         summary: "Press feedback: on_press and on_release animations, hold to repeat, a slow double tap, denied actions"
         description:
           - "Phase 2 of the touch plan. Turn sounds on in LCARdS Config to hear the denied cases (Card Action Denied has no default sound yet: set one under the card's Sound tab to hear it)."
           - "1: press and hold PRESS ME: it glows while the finger is down and pulses as it lifts; drag off it: the glow stops."
-          - "2: tap VALUE - or VALUE + 10 MAX: one step. Hold one: one step after 0.4 s, then four a second; VALUE + 10 MAX stops after 10 repeats. Hold the d-pad's up or down: it keeps stepping."
+          - "2: tap VALUE - or VALUE + 10 MAX: one step. Hold one: one step after 0.4 s, then four a second; VALUE + 10 MAX stops after 10 steps. Hold the d-pad's up or down: it keeps stepping."
           - "3: SLOW DOUBLE TAP: a single tap toggles the lights after 0.6 s; two taps within 0.6 s toggle DOORS instead."
           - "4: CANNOT TOGGLE and REFUSED: Home Assistant refuses both and shows its message; the button shakes."
         session: "Touch and feedback phase 2, 2026-12-11"

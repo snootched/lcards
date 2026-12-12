@@ -644,6 +644,11 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         helper: 'The entity follows the slider while you drag it. On for lights, off for everything else unless set',
                         value: this.config?.control?.live_update ?? String(this.config?.entity ?? '').startsWith('light.')
                     })}
+
+                    ${trackType === 'ring' ? '' : FormField.renderField(this, 'control.drag', {
+                        label: 'Drag',
+                        helper: 'Jump: a press sets the value there. Handle: only the handle drags, so the page scrolls over the track. Relative: a drag moves the value; taps do nothing'
+                    })}
                 </lcards-grid-layout>
 
                 <lcards-slider-range-visualizer

@@ -296,6 +296,17 @@ export class LCARdSSlider extends LCARdSButton {
                 .horizontal-slider-overlay {
                     touch-action: pan-y;
                 }
+                /* control.drag: handle. Only the handle keeps the touch; the rest of the
+                 * track scrolls the page, and a mouse press there does nothing */
+                .slider-input-overlay[data-drag='handle'] {
+                    touch-action: pan-y;
+                    cursor: default;
+                }
+                .slider-handle-hit {
+                    position: absolute;
+                    touch-action: none;
+                    cursor: grab;
+                }
 
                 .slider-input-overlay {
                     position: absolute;
@@ -1097,6 +1108,8 @@ export class LCARdSSlider extends LCARdSButton {
             invertValue: !!invertValue,
             // the entity follows the handle while it is dragged: lights by default
             liveUpdate: config.control?.live_update ?? this._domain === 'light',
+            // how a press on the track works (control.drag): jump, handle or relative
+            drag: ['handle', 'relative'].includes(config.control?.drag) ? config.control.drag : 'jump',
             attributeName: typeof attribute === 'string' ? attribute : null
         };
         // a new config or entity: start the live sender afresh
@@ -3793,6 +3806,7 @@ export class LCARdSSlider extends LCARdSButton {
         const shown = String(this._toEntityValue(value));
         const root = this.shadowRoot;
         root?.querySelector('.slider-input-overlay')?.setAttribute('aria-valuenow', shown);
+        root?.querySelector('.slider-handle-hit')?.setAttribute('style', this._handleHitStyle(value));
         this._updateDragBadgePosition();
         this._pushLiveValue();
     }
@@ -3839,19 +3853,29 @@ export class LCARdSSlider extends LCARdSButton {
      */
     _handleTrackPointerDown(event) {
         if (event.button !== 0) return;
+        const mode = this._controlConfig?.drag ?? 'jump';
+        // handle: a press off the handle is not the slider's (the page scrolls)
+        if (mode === 'handle' && !(/** @type {Element} */ (event.target))?.closest?.('.slider-handle-hit')) return;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
-        // a horizontal track lets a vertical swipe scroll the page (touch-action: pan-y):
-        // no preventDefault here, or the browser could not take the gesture
-        if (this._trackVertical()) event.preventDefault();
+        // a horizontal track lets a vertical swipe scroll the page (touch-action: pan-y),
+        // and so does a vertical one in handle mode off the handle: no preventDefault
+        // there, or the browser could not take the gesture
+        if (this._trackVertical() && mode !== 'handle') event.preventDefault();
         el.focus?.({ preventScroll: true });
         try { el.setPointerCapture?.(event.pointerId); } catch (_) { /* capture is optional */ }
         this._isDragging = true;
         // Measured once per drag: the track does not move under the finger
-        this._trackDrag = { rect: el.getBoundingClientRect(), startValue: this._sliderValue };
+        this._trackDrag = {
+            rect: el.getBoundingClientRect(), startValue: this._sliderValue,
+            x: event.clientX, y: event.clientY, mode,
+            // relative: the drag starts after 8 px along the track (a tap does nothing)
+            started: mode !== 'relative'
+        };
         this._dragMoved = false;
+        if (!this._trackDrag.started) return;
         this._playSound('slider_drag_start');
         this._showDragBadge();
-        this._setValueFromPointer(event);
+        if (mode === 'jump') this._setValueFromPointer(event);
     }
 
     /**
@@ -3859,7 +3883,14 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     _handleTrackPointerMove(event) {
-        if (!this._isDragging || !this._trackDrag) return;
+        const drag = this._trackDrag;
+        if (!this._isDragging || !drag) return;
+        if (!drag.started) {
+            if (Math.abs(this._trackDelta(event)) < 8) return;
+            drag.started = true;
+            this._playSound('slider_drag_start');
+            this._showDragBadge();
+        }
         event.preventDefault();
         const before = this._sliderValue;
         this._setValueFromPointer(event);
@@ -3875,11 +3906,14 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     async _handleTrackPointerUp(event) {
-        if (!this._isDragging || !this._trackDrag) return;
+        const drag = this._trackDrag;
+        if (!this._isDragging || !drag) return;
         this._isDragging = false;
         this._trackDrag = null;
         const el = /** @type {HTMLElement} */ (event.currentTarget);
         try { el.releasePointerCapture?.(event.pointerId); } catch (_) { /* not captured */ }
+        // relative: a tap (no drag started) sets nothing
+        if (!drag.started) return;
         this._playReleaseSound();
         this._hideDragBadge();
         this._endDragRender();
@@ -3925,6 +3959,17 @@ export class LCARdSSlider extends LCARdSButton {
         this._sliderValue = value;
         this._updateDynamicElements();
         this._scheduleKeyCommit();
+    }
+
+    /**
+     * The handle's hit area (control.drag: handle): the one part of the track that
+     * keeps a touch for the slider (touch-action: none). A browser decides whether a
+     * touch scrolls before any script runs, so this is an element of its own.
+     * @private
+     */
+    _renderHandleHit() {
+        if (this._controlConfig.drag !== 'handle') return '';
+        return html`<div class="slider-handle-hit" style="${this._handleHitStyle(this._sliderValue)}"></div>`;
     }
 
     /** @returns {boolean} @private */
@@ -3982,12 +4027,50 @@ export class LCARdSSlider extends LCARdSButton {
         const vertical = this._trackVertical();
         const length = vertical ? rect.height : rect.width;
         if (!length) return;
+        const { min, max } = this._controlConfig;
+        const step = this._controlConfig.step || 1;
+        // jump: where the pointer is; handle and relative: from where the value was, by
+        // the distance moved (a handle grabbed off its centre does not jump)
+        const drag = this._trackDrag;
+        if (drag && drag.mode !== 'jump') {
+            const moved = this._trackDelta(event) / length * (max - min);
+            this._applyDragValue(snapValue(drag.startValue + moved, min, max, step));
+            return;
+        }
         // 0 at the low end of the track (bottom, or left), 1 at the high end
         const along = vertical ? 1 - (event.clientY - rect.top) / length : (event.clientX - rect.left) / length;
         const fraction = Math.max(0, Math.min(1, this._invertFill ? 1 - along : along));
-        const { min, max } = this._controlConfig;
-        const step = this._controlConfig.step || 1;
         this._applyDragValue(snapValue(min + fraction * (max - min), min, max, step));
+    }
+
+    /**
+     * How far the pointer moved along the track since the press, in px, positive
+     * towards the high end (up or right; the other way with invert_fill).
+     * @param {PointerEvent} event
+     * @returns {number}
+     * @private
+     */
+    _trackDelta(event) {
+        const drag = this._trackDrag;
+        if (!drag) return 0;
+        const d = this._trackVertical() ? drag.y - event.clientY : event.clientX - drag.x;
+        return this._invertFill ? -d : d;
+    }
+
+    /**
+     * Where the handle (control.drag: handle) sits along the overlay, 0 to 1 from the
+     * low end, and its style for that place.
+     * @param {number} value
+     * @returns {string}
+     * @private
+     */
+    _handleHitStyle(value) {
+        const { min, max } = this._controlConfig;
+        const f0 = max > min ? (value - min) / (max - min) : 0;
+        const f = Math.max(0, Math.min(1, this._invertFill ? 1 - f0 : f0));
+        return this._trackVertical()
+            ? `top: calc(${(1 - f) * 100}% - 24px); left: 0; width: 100%; height: 48px;`
+            : `left: calc(${f * 100}% - 24px); top: 0; height: 100%; width: 48px;`;
     }
 
     /**
@@ -4398,14 +4481,14 @@ export class LCARdSSlider extends LCARdSButton {
                             @pointerup="${this._handleTrackPointerUp}"
                             @pointercancel="${this._handleTrackPointerCancel}"
                             @keydown="${this._handleTrackKeyDown}"
+                            data-drag="${this._controlConfig.drag}"
                             style="
                                 left: ${hitLeft}px;
                                 top: ${overlayTop}px;
                                 width: ${hitWidth}px;
                                 height: ${overlayHeight}px;
-                                cursor: pointer;
                             "
-                        ></div>
+                        >${this._renderHandleHit()}</div>
                     ` : ''}
                     ${!this._controlConfig.locked ? this._renderDragBadge() : ''}
                 </div>
@@ -4438,13 +4521,14 @@ export class LCARdSSlider extends LCARdSButton {
                         @pointerup="${this._handleTrackPointerUp}"
                         @pointercancel="${this._handleTrackPointerCancel}"
                         @keydown="${this._handleTrackKeyDown}"
+                        data-drag="${this._controlConfig.drag}"
                         style="
                             left: ${inputLeft}px;
                             top: ${hitTop}px;
                             width: ${inputWidth}px;
                             height: ${hitHeight}px;
                         "
-                    ></div>
+                    >${this._renderHandleHit()}</div>
                 ` : ''}
                 ${!this._controlConfig.locked ? this._renderDragBadge() : ''}
             </div>

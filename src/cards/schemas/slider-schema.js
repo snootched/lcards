@@ -297,6 +297,27 @@ export function getSliderSchema(options = {}) {
                             helper: 'The entity follows the slider while you drag it (lights by default)'
                         }
                     },
+                    drag: {
+                        type: 'string',
+                        enum: ['jump', 'handle', 'relative'],
+                        default: 'jump',
+                        description: 'How a press on the track works (pills, gauge and shaped tracks; not the ring). jump: a press anywhere sets the value there and drags from it. handle: only a press on the handle (about 48 px round the value) drags; elsewhere the track ignores the touch, so the page scrolls, vertical sliders included. relative: a drag moves the value by the distance moved, from where it was; a tap does nothing. A vertical swipe over a horizontal track always scrolls the page.',
+                        enumDescriptions: {
+                            jump: 'A press anywhere on the track sets the value there',
+                            handle: 'Only the handle drags; the rest of the track scrolls the page',
+                            relative: 'A drag moves the value by the distance moved; a tap does nothing'
+                        },
+                        examples: ['jump', 'handle', 'relative'],
+                        'x-ui-hints': {
+                            label: 'Drag',
+                            helper: 'How a press on the track works',
+                            selector: { select: { mode: 'dropdown', options: [
+                                { value: 'jump', label: 'Jump to the press (default)' },
+                                { value: 'handle', label: 'Handle only (the track scrolls)' },
+                                { value: 'relative', label: 'Relative (taps do nothing)' }
+                            ]}}
+                        }
+                    },
                     invert_value: {
                         type: 'boolean',
                         default: false,
