@@ -27,7 +27,7 @@ User docs pages are written with the `lcards-docs-writer` project skill; release
 
 ## Demo boards
 
-- `lcards-demo` (development) and `lcards-demo-public` (users) are built from `demo/views/*.yaml` (one view per feature, LCARdS cards only) and `demo/order.yaml` (release groups, each view's header text and `public` flag) by `npm run demo:push`; headers and the index come from `scripts/lib/demo-dashboard.js`.
+- `lcards-demo` and `lcards-demo-2` (development, split by topic in `BOARDS`: Home Assistant saves a board in one WebSocket message of at most 4 MiB) and `lcards-demo-public` (users) are built from `demo/views/*.yaml` (one view per feature, LCARdS cards only) and `demo/order.yaml` (release groups, each view's header text and `public` flag) by `npm run demo:push`; headers and the index come from `scripts/lib/demo-dashboard.js`.
 - Views are kept, never overwritten; `tests/docs/demo-dashboard.test.js` validates them offline. They use only `lcards_test_*` helpers and `sensor.desk_sensor_temperature`.
 - The docs page `getting-started/live-demo` (`DemoBoard.vue`) shows every release's public views by topic. `order.yaml` entries `file: gallery/<name>` put a gallery dashboard on both boards and the page without copies.
 

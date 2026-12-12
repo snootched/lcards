@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateTexts } from '../../scripts/lcards-validate.mjs';
-import { loadDemo, demoViews, viewTexts, buildDashboard, headerNote, topicGroups, BOARDS, GALLERY_PREFIX, packGrid, cardSpan, frameGroups, GRID_STEPS } from '../../scripts/lib/demo-dashboard.js';
+import { loadDemo, demoViews, viewTexts, buildDashboard, headerNote, topicGroups, BOARDS, MAX_BOARD_BYTES, onBoard, GALLERY_PREFIX, packGrid, cardSpan, frameGroups, GRID_STEPS } from '../../scripts/lib/demo-dashboard.js';
 import { disallowedEntities } from '../helpers/allowed-entities.js';
 import { TEST_ROOMS } from '../ha/ha-client.mjs';
 import yaml from 'js-yaml';
@@ -24,6 +24,9 @@ const ALLOWED = [
 
 const demo = loadDemo();
 const views = demoViews(demo);
+const DEV_BOARDS = Object.keys(BOARDS).filter(b => BOARDS[b].dev);
+/** Every view as pushed to the dev boards (each dev board's views, without its index) */
+const devBoardViews = () => DEV_BOARDS.flatMap(b => buildDashboard(demo, { board: b }).views.slice(1));
 
 test('order.yaml and demo/views/ agree', () => {
     assert.deepEqual(demo.missing, [], 'listed in order.yaml, no file');
@@ -73,11 +76,14 @@ for (const board of Object.keys(BOARDS)) {
     test(`${board} board: index first, every view once, headers and index valid`, async () => {
         const config = buildDashboard(demo, { board });
         // in the topic tree's order, like the index
-        const expected = views.filter(v => board === 'dev' || v.public).sort((a, b) => a.rank - b.rank).map(v => v.path);
+        const expected = views.filter(v => onBoard(v, board)).sort((a, b) => a.rank - b.rank).map(v => v.path);
         assert.equal(config.views[0].path, 'index');
         assert.deepEqual(config.views.slice(1).map(v => v.path), expected);
         const targets = [...new Set((JSON.stringify(config.views[0]).match(/"navigation_path":"[^"]+"/g) ?? []).map(t => t.split('/').pop().slice(0, -1)))];
-        assert.deepEqual([...targets].sort(), [...expected].sort(), 'the index links every view');
+        const own = [...new Set((JSON.stringify(config.views[0]).match(new RegExp(`"navigation_path":"/${BOARDS[board].urlPath}/[^"]+"`, 'g')) ?? []).map(t => t.split('/').pop().slice(0, -1)))];
+        assert.deepEqual(own.sort(), [...expected].sort(), 'the index links every view');
+        assert.deepEqual(targets.filter(t => !own.includes(t)), BOARDS[board].dev ? ['index'] : [], 'besides its own views, only the other dev board\'s index');
+        assert.ok(JSON.stringify(config).length < MAX_BOARD_BYTES, `${board}: under the WebSocket message limit`);
         assert.ok(JSON.stringify(config.views[0]).includes(`"/${BOARDS[board].urlPath}/`), 'links stay on this board');
         const issues = (await validateTexts([{ name: board, text: yaml.dump(config) }])).filter((i) => i.severity !== 'info');
         assert.deepEqual(issues.map(i => `${i.severity} ${i.path}: ${i.message}`), []);
@@ -86,6 +92,11 @@ for (const board of Object.keys(BOARDS)) {
 
 /** A view laid out as an lcards-layout-view (its own frame, no sections) */
 const isLayoutView = (config) => config?.type === 'custom:lcards-layout-view';
+
+test('the dev boards share every view between them, each view on one board', () => {
+    const paths = devBoardViews().map(v => v.path);
+    assert.deepEqual([...paths].sort(), views.map(v => v.path).sort());
+});
 
 test('public board: no benchmarks or checks; the dev board has them', () => {
     const pub = buildDashboard(demo, { board: 'public' }).views.map(v => v.path);
@@ -123,19 +134,23 @@ test('topics: every view sits in one group of the topic tree; the index has a bl
         const tree = demo.topics.find(t => t.id === g.id).groups.flatMap(x => x.views);
         assert.deepEqual(g.views.map(v => v.file), tree);
     }
-    const index = buildDashboard(demo, { board: 'dev' }).views[0];
-    assert.equal(index.sections.length, 1 + groups.length);
+    for (const board of DEV_BOARDS) {
+    const index = buildDashboard(demo, { board }).views[0];
+    const boardGroups = groups.filter(g => g.views.every(v => onBoard(v, board)));
+    assert.equal(index.sections.length, 1 + boardGroups.length, board);
     // each topic in a numbered frame: its title (not a button), a lozenge per view, the table
-    index.sections.slice(1).forEach((sec, i) => {
+    index.sections.slice(1).forEach((sec, i, all) => {
+        const groupsHere = boardGroups;
         assert.equal(sec.cards.length, 1);
         const [top, bar, content, foot] = sec.cards[0].cards;
         assert.deepEqual([top.elbow.type, bar.text.label.content, foot.elbow.type], ['header-left', String(i + 1).padStart(2, '0'), 'footer-left']);
         const [title, ...rest] = content.cards;
-        assert.ok(title.text.label.content.startsWith(groups[i].title.toUpperCase()), title.text.label.content);
+        assert.ok(title.text.label.content.startsWith(groupsHere[i].title.toUpperCase()), title.text.label.content);
         assert.equal(title.interactive, false);
-        assert.equal(rest.filter(c => c.preset === 'lozenge').length, groups[i].views.length);
+        assert.equal(rest.filter(c => c.preset === 'lozenge').length, groupsHere[i].views.length);
         assert.equal(rest.at(-1).type, 'custom:lcards-data-grid');
     });
+    }
 });
 
 test('the docs site\'s headers have no Index link (it has its own picker)', () => {
@@ -210,9 +225,8 @@ const framesOf = (view) => {
 };
 
 test('every view: its cards sit in numbered LCARS frames (sweep, bar, content, footer), placed at every width', () => {
-    const board = buildDashboard(demo, { board: 'dev' });
     // a layout view is its own frame
-    for (const view of board.views.slice(1).filter(v => !isLayoutView(v))) {
+    for (const view of devBoardViews().filter(v => !isLayoutView(v))) {
         const source = views.find(v => v.path === view.path);
         const own = (source.config.sections ?? []).filter(sec => sec.demo_frame !== false).flatMap(sec => sec.cards ?? []).filter(c => c.type !== 'custom:lcards-alert-overlay');
         const frames = framesOf(view);
@@ -240,14 +254,14 @@ test('every view: its cards sit in numbered LCARS frames (sweep, bar, content, f
 });
 
 test('demo_frame: false leaves a section unframed and the key out of the pushed view', () => {
-    const view = buildDashboard(demo, { board: 'dev' }).views.find(v => v.path === 'section-bracket-ratios');
+    const view = devBoardViews().find(v => v.path === 'section-bracket-ratios');
     assert.ok(view.sections.slice(1).every(sec => !('demo_frame' in sec)));
     assert.equal(framesOf(view).length, 0);
     assert.equal(view.sections[1].cards[0].cards[0].elbow.type, 'header-left', 'the section keeps its own cards (the bracket, not a demo frame)');
 });
 
 test('every scene has a frame of its own (cards never run together)', () => {
-    for (const view of buildDashboard(demo, { board: 'dev' }).views.slice(1).filter(v => !isLayoutView(v))) {
+    for (const view of devBoardViews().filter(v => !isLayoutView(v))) {
         for (const f of framesOf(view)) {
             const scenes = f.cards[2].cards.filter(c => cardSpan(c, 48).columns === 48 && cardSpan(c, 48).rows >= 6);
             assert.ok(scenes.length <= 1, `${view.path}: ${scenes.length} scenes in one frame`);
@@ -256,10 +270,9 @@ test('every scene has a frame of its own (cards never run together)', () => {
 });
 
 test('headers: the title and plain segments are not buttons; Index and Docs are; the sweeps are rounded', () => {
-    const board = buildDashboard(demo, { board: 'dev' });
     // a gallery dashboard is a whole screen with its own LCARS frame: no generated header
     const gallery = new Set(views.filter(v => v.file.startsWith(GALLERY_PREFIX)).map(v => v.path));
-    for (const view of board.views.filter(v => !gallery.has(v.path))) {
+    for (const view of DEV_BOARDS.flatMap(b => buildDashboard(demo, { board: b }).views).filter(v => !gallery.has(v.path))) {
         // header bars at any depth (a view's sits inside the frame round its description)
         const headers = [];
         (function find(cards) {
@@ -296,7 +309,7 @@ test('every lozenge on a view is 8 grid columns wide (narrower ones turn round)'
 });
 
 test('a view\'s description sits in a frame headed by the view\'s header bar', () => {
-    for (const view of buildDashboard(demo, { board: 'dev' }).views.slice(1).filter(v => !isLayoutView(v))) {
+    for (const view of devBoardViews().filter(v => !isLayoutView(v))) {
         const source = views.find(v => v.path === view.path);
         const [head] = view.sections[0].cards;
         if (!source.description.length) continue;
