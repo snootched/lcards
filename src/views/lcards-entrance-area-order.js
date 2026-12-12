@@ -37,12 +37,23 @@ export class LCARdSEntranceAreaOrder extends LitElement {
 
     static styles = css`
         :host { display: block; }
-        .row {
+        .title {
             display: flex;
             align-items: center;
             gap: var(--ha-space-2);
-            padding: var(--ha-space-1) var(--ha-space-2);
+            margin: var(--ha-space-2) 0 var(--ha-space-1);
+            font-weight: var(--ha-font-weight-medium);
+        }
+        .title ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+        .rows {
+            border: var(--ha-border-width-sm) solid var(--divider-color);
             border-radius: var(--ha-border-radius-md);
+        }
+        .row {
+            display: flex;
+            align-items: center;
+            gap: var(--ha-space-1);
+            padding: 2px var(--ha-space-1) 2px 0;
         }
         .row + .row { border-top: var(--ha-border-width-sm) solid var(--divider-color); }
         .row.dragging { opacity: 0.5; }
@@ -52,33 +63,35 @@ export class LCARdSEntranceAreaOrder extends LitElement {
         }
         .row.skipped .name { color: var(--secondary-text-color); text-decoration: line-through; }
         .pos {
-            min-width: 1.5em;
+            min-width: 1.4em;
             text-align: end;
             color: var(--secondary-text-color);
             font-variant-numeric: tabular-nums;
         }
-        .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
         .drag-handle {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            flex: none;
             width: 24px;
-            height: 24px;
+            align-self: stretch;
             cursor: grab;
             color: var(--secondary-text-color);
         }
         .drag-handle:active { cursor: grabbing; }
         .drag-handle.off { visibility: hidden; }
-        ha-icon-button { --ha-icon-button-size: 32px; color: var(--secondary-text-color); }
+        ha-icon-button { flex: none; --ha-icon-button-size: 28px; --mdc-icon-size: 18px; color: var(--secondary-text-color); }
         .footer {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: var(--ha-space-2);
-            margin-top: var(--ha-space-2);
+            flex-wrap: wrap;
+            gap: var(--ha-space-1) var(--ha-space-2);
+            margin-top: var(--ha-space-1);
         }
         .hint { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
-        .footer ha-button { flex: none; white-space: nowrap; }
+        .footer ha-button { flex: none; white-space: nowrap; margin-inline-start: auto; }
     `;
 
     /** @param {Record<string, any>|undefined} areas */
@@ -110,6 +123,8 @@ export class LCARdSEntranceAreaOrder extends LitElement {
         const custom = list.some((a) => a.order != null);
         const random = this.entrance?.order === 'random';
         return html`
+            <div class="title"><ha-icon icon="mdi:sort"></ha-icon>Area order</div>
+            <div class="rows">
             ${list.map((a, i) => {
                 const index = a.skip ? -1 : i;
                 const movable = !a.skip && playing.length > 1;
@@ -154,10 +169,11 @@ export class LCARdSEntranceAreaOrder extends LitElement {
                         </ha-icon-button>
                     </div>`;
             })}
+            </div>
             <div class="footer">
                 <span class="hint">${custom
-                    ? 'Cards outside an area follow after these.'
-                    : random ? 'Random order: drag to fix an order instead.' : 'Automatic order: drag to change it.'}</span>
+                    ? 'Cards outside an area come after these.'
+                    : random ? 'Random order: drag to fix one instead.' : 'Drag the areas into the order they come on.'}</span>
                 ${custom ? html`
                     <ha-button appearance="plain" size="s" @click=${() => this._emit(withAreaOrder(this.areaSettings, null))}>
                         <ha-icon slot="start" icon="mdi:restore"></ha-icon>

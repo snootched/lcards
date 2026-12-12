@@ -81,7 +81,7 @@ views:
 
 **Layout mode shapes the grid itself: tracks, areas and their settings.** Column and row headers sit in a gutter above and left of the grid, showing each track's size, and each area is drawn as a coloured outline with its name, so the real cards stay visible.
 
-- Settings open in a side panel on the right (a sheet at the bottom on a phone); the grid narrows while it is open, so the panel never covers a card.
+- Settings open in a side panel on the right (a sheet at the bottom on a phone); the grid narrows while it is open, so the panel never covers a card. Drag the panel's left edge to make it wider or narrower (double-click the edge for the default width); the width is kept on this device, for the Layout Studio too.
 - Drag the line between two columns or rows to resize them, and drag a header to reorder. Click a header for its size presets (`1fr`, `auto`, `200px`, `50%`, ...), **Insert left/right** (or above/below) and **Delete**.
 - Click an empty cell (or drag across empty cells) to create an area, and click an area to select it: drag its edge grips to resize it or its name to move it. Red cells mean another area is in the way.
 

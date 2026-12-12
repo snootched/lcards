@@ -196,6 +196,98 @@ export const editPanelStyles = css`
  */
 export const EDIT_DOCK_WIDTH = 340;
 export const DOCK_SHEET_BREAKPOINT = 600;
+export const DOCK_MIN_WIDTH = 280;
+export const DOCK_MAX_WIDTH = 720;
+
+const DOCK_WIDTH_KEY = 'lcards-edit-dock-width';
+const DOCK_WIDTH_EVENT = 'lcards-edit-dock-width';
+
+/** A dock width kept to its limits (at most 60% of the window). @param {number} w */
+export function clampDockWidth(w) {
+    const max = Math.min(DOCK_MAX_WIDTH, Math.round((window.innerWidth || 1200) * 0.6));
+    return Math.round(Math.max(DOCK_MIN_WIDTH, Math.min(max, Number(w) || EDIT_DOCK_WIDTH)));
+}
+
+/** The edit dock's width on this device (resized by its left edge). */
+export function dockWidth() {
+    let stored = NaN;
+    try { stored = Number(localStorage.getItem(DOCK_WIDTH_KEY)); } catch { /* storage off */ }
+    return Number.isFinite(stored) && stored > 0 ? clampDockWidth(stored) : EDIT_DOCK_WIDTH;
+}
+
+/** Save the dock width on this device and tell every open layout editor. @param {number} w */
+export function setDockWidth(w) {
+    const width = clampDockWidth(w);
+    try {
+        if (width === EDIT_DOCK_WIDTH) localStorage.removeItem(DOCK_WIDTH_KEY);
+        else localStorage.setItem(DOCK_WIDTH_KEY, String(width));
+    } catch { /* storage off */ }
+    window.dispatchEvent(new CustomEvent(DOCK_WIDTH_EVENT, { detail: { width } }));
+}
+
+/**
+ * Keep `--lcards-edit-dock-width` on an element (the view host, the studio canvas)
+ * in step with the saved width; the dock and the space the grid leaves for it
+ * read it. Returns the unsubscribe.
+ * @param {HTMLElement} el
+ * @returns {() => void}
+ */
+export function followDockWidth(el) {
+    const apply = () => el.style.setProperty('--lcards-edit-dock-width', `${dockWidth()}px`);
+    apply();
+    window.addEventListener(DOCK_WIDTH_EVENT, apply);
+    return () => window.removeEventListener(DOCK_WIDTH_EVENT, apply);
+}
+
+/**
+ * The dock's left edge, dragged to resize it. While dragging only the dock moves
+ * (its inline width); the saved width, and with it the grid beside the dock, change
+ * once on release. Double-click resets; arrow keys step by 20 px.
+ * @returns {import('lit').TemplateResult}
+ */
+export function renderDockResizeHandle() {
+    /** @param {Event} e */
+    const dockOf = (e) => /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.currentTarget).closest('.edit-dock'));
+    return html`
+        <div class="edit-dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize the panel" tabindex="0"
+            title="Drag to resize (double-click: default width)"
+            @pointerdown=${(/** @type {PointerEvent} */ e) => {
+                const handle = /** @type {HTMLElement} */ (e.currentTarget);
+                const dock = dockOf(e);
+                if (!dock || e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                handle.setPointerCapture(e.pointerId);
+                const startX = e.clientX;
+                const startW = dock.getBoundingClientRect().width;
+                let width = startW;
+                handle.classList.add('active');
+                const move = (/** @type {PointerEvent} */ ev) => {
+                    width = clampDockWidth(startW + (startX - ev.clientX));
+                    dock.style.width = `${width}px`;
+                };
+                const end = () => {
+                    handle.removeEventListener('pointermove', move);
+                    handle.removeEventListener('pointerup', end);
+                    handle.removeEventListener('pointercancel', end);
+                    handle.classList.remove('active');
+                    dock.style.removeProperty('width');
+                    if (Math.round(width) !== Math.round(startW)) setDockWidth(width);
+                };
+                handle.addEventListener('pointermove', move);
+                handle.addEventListener('pointerup', end);
+                handle.addEventListener('pointercancel', end);
+            }}
+            @click=${(/** @type {Event} */ e) => e.stopPropagation()}
+            @dblclick=${(/** @type {Event} */ e) => { e.stopPropagation(); setDockWidth(EDIT_DOCK_WIDTH); }}
+            @keydown=${(/** @type {KeyboardEvent} */ e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.preventDefault();
+                e.stopPropagation();
+                setDockWidth(dockWidth() + (e.key === 'ArrowLeft' ? 20 : -20));
+            }}
+        ></div>`;
+}
 
 /**
  * The docked inspector (`.edit-dock`): one panel on the right edge whose content
@@ -208,7 +300,7 @@ export const editDockStyles = css`
         top: ${EDIT_BAR_HEIGHT}px;
         right: 0;
         bottom: 0;
-        width: ${EDIT_DOCK_WIDTH}px;
+        width: var(--lcards-edit-dock-width, ${EDIT_DOCK_WIDTH}px);
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
@@ -218,6 +310,30 @@ export const editDockStyles = css`
         border-left: var(--ha-border-width-sm) solid var(--divider-color);
         font-family: var(--ha-font-family-body);
     }
+    .edit-dock-resize {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -5px;
+        width: 10px;
+        cursor: col-resize;
+        touch-action: none;
+        z-index: 1;
+    }
+    .edit-dock-resize::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 4px;
+        width: var(--ha-border-width-md);
+        background: transparent;
+        transition: background var(--ha-animation-duration-fast, 0.15s);
+    }
+    .edit-dock-resize:hover::after,
+    .edit-dock-resize:focus-visible::after,
+    .edit-dock-resize.active::after { background: var(--primary-color); }
+    .edit-dock-resize:focus-visible { outline: none; }
     .edit-dock-body {
         flex: 1;
         min-height: 0;
@@ -238,6 +354,7 @@ export const editDockStyles = css`
             border-radius: var(--ha-border-radius-lg) var(--ha-border-radius-lg) 0 0;
             box-shadow: var(--ha-box-shadow-l);
         }
+        .edit-dock-resize { display: none; }
     }
 `;
 

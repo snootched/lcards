@@ -198,6 +198,7 @@ const LCARDS_COMPONENT_VARS = new Set([
   'lcards-grid-edit-handle-size',
   'lcards-grid-edit-area-opacity',
   'lcards-grid-edit-selection-color',
+  'lcards-edit-dock-width',   // the edit dock's width (layout-edit-chrome.js dockWidth, resizable, per device)
   'lcards-header-opacity',
   // a theme's UIX theme name, for themes that style LCARdS cards through their card YAML (utils/uix-theme.js)
   'lcards-uix-theme',

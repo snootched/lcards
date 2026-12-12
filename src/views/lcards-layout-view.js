@@ -81,6 +81,8 @@ import {
     renderModeToggle,
     renderBarHint,
     renderPanelHeader,
+    renderDockResizeHandle,
+    followDockWidth,
 } from './layout-edit-chrome.js';
 
 // Alignment option lists for the per-card Placement editor.
@@ -172,6 +174,9 @@ export class LCARdSLayoutView extends LitElement {
             if (this.hasUpdated) this._runEntrance();
         }
         if (this.hasUpdated) this._syncAreaTargets();
+        // The edit dock's width on this device (resizable by its edge)
+        this._dockWidthUnsub?.();
+        this._dockWidthUnsub = followDockWidth(this);
         document.addEventListener('pointerdown', this._boundDocPointerDown, true);
         this.addEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
         // disconnectedCallback removed the edit overlay; a re-attached view (moved
@@ -322,6 +327,8 @@ export class LCARdSLayoutView extends LitElement {
         super.disconnectedCallback();
         this._entrance.cancel();
         this._areaTargets.clear();
+        this._dockWidthUnsub?.();
+        this._dockWidthUnsub = null;
         this._teardownMediaQueries();
         document.removeEventListener('pointerdown', this._boundDocPointerDown, true);
         this.removeEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
@@ -639,7 +646,7 @@ export class LCARdSLayoutView extends LitElement {
 
         /* Per-card placement / spacing panel (card mode) */
         .placement-panel { z-index: 130; }
-        :host([dock-open]) { padding-right: ${EDIT_DOCK_WIDTH}px; }
+        :host([dock-open]) { padding-right: var(--lcards-edit-dock-width, ${EDIT_DOCK_WIDTH}px); }
         @media (max-width: ${DOCK_SHEET_BREAKPOINT}px) {
             :host([dock-open]) { padding-right: 0; }
         }
@@ -1068,6 +1075,7 @@ export class LCARdSLayoutView extends LitElement {
 
         return html`
             <aside class="edit-dock placement-panel" aria-label="Placement: ${label}">
+                ${renderDockResizeHandle()}
                 ${renderPanelHeader(`Placement: ${label}`, () => { this._placementEditCard = null; })}
                 <div class="edit-dock-body">
                 <div class="placement-field">

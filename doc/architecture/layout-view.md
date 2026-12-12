@@ -136,6 +136,12 @@ Cards are **always placed**; per-card visibility is not the view's concern. Home
 
 ---
 
+## The edit dock's width
+
+The dock (`.edit-dock`, `layout-edit-chrome.js`) is `var(--lcards-edit-dock-width, 340px)` wide, and the view (`:host([dock-open])`) and the Layout Studio's canvas (`.canvas.dock-open`) leave that much room. `followDockWidth(el)` keeps the variable on the view host and the studio canvas in step with `dockWidth()` (localStorage `lcards-edit-dock-width`, clamped 280 to 720 px and 60% of the window). `renderDockResizeHandle()` is the dock's left edge: while dragging only the dock's inline width changes; on release `setDockWidth()` saves it and fires a window event, so the grid reflows once. Double-click resets, arrow keys step 20 px; hidden in the phone sheet. Tests: `tests/browser/layout-edit-dock.spec.js`.
+
+---
+
 ## Areas as rule targets
 
 `layout-area-targets.js` (main chunk, shared by the view and the layout card). After each placement outside edit mode (`_syncAreaTargets()`; the layout card also skips the picker, previews and the Studio), every area whose `layout.areas.<area>` has an `id` or `tags` (tags only: a generated `layout-N-area-<name>` id) is registered like a card:

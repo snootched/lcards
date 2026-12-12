@@ -44,6 +44,7 @@ import {
     renderModeToggle,
     renderBarHint,
     renderPanelHeader,
+    renderDockResizeHandle,
 } from './layout-edit-chrome.js';
 // Side-effect imports: registers components used by the area settings panel.
 import '../editor/components/shared/lcards-color-picker.js';
@@ -933,6 +934,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             <aside class="edit-dock" id="dock" aria-label="${title}"
                 @click=${(e) => e.stopPropagation()}
                 @keydown=${(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>
+                ${renderDockResizeHandle()}
                 ${renderPanelHeader(title, () => this._openDock(null))}
                 <div class="edit-dock-body">${body}</div>
             </aside>
