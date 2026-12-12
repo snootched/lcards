@@ -415,6 +415,71 @@ cards:
 | `layout.areas.<area>.margin` | string | - | Default space round the area's card |
 | `layout.areas.<area>.overflow` | string | - | Default overflow for the area's card |
 | `layout.areas.<area>.z-index` | number | - | Stacking order of the area's backing |
+| `layout.areas.<area>.id` | string | - | Names the area for [rules](#areas-as-rule-targets) |
+| `layout.areas.<area>.tags` | list | - | Tags for [rules](#areas-as-rule-targets) |
+
+## Areas as rule targets
+
+**Give an area an `id` or `tags` and a rule can animate the whole area: its background and every card in it flicker, pulse or power down together.** Home Assistant's own cards in the area take part too.
+
+- A rule's `apply.animations` item names the area like a card: `overlay: <id>`, or `tag: <tag>` for every area and card with that tag. The rule itself sits on any LCARdS card on the page.
+- The animation plays on the area as it is, any preset: `flicker`, `power-fluctuation`, `glitch`, `blink`, `pulse`. A looping one stops when the rule stops matching.
+- Areas take animations only; style changes (`apply.overlays`) are for cards.
+- While you edit the layout, areas are not targets. In the editor, an area's settings have a **Rules** section for its ID and tags.
+
+```yaml live controls
+# Switch the toggle on: the whole status area flickers until it goes off
+type: custom:lcards-layout-card
+layout:
+  height: 180px
+  grid-template-columns: 1fr 2fr
+  grid-template-rows: 1fr 1fr
+  grid-template-areas: |
+    "switch status"
+    "switch status"
+  grid-gap: 8px
+  areas:
+    status:
+      background: var(--lcards-blue-darkest)
+      border-radius: var(--ha-border-radius-lg)
+      id: status-area
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: input_boolean.lcards_test_toggle
+    tap_action:
+      action: toggle
+    text:
+      name:
+        content: ALERT
+        show: true
+    view_layout:
+      grid-area: switch
+    rules:
+      - id: docs-area-flicker
+        when:
+          entity: input_boolean.lcards_test_toggle
+          state: "on"
+        apply:
+          animations:
+            - overlay: status-area
+              preset: flicker
+              loop: true
+  - type: custom:lcards-button
+    preset: bar-label-left
+    text:
+      label:
+        content: DECK 4
+    view_layout:
+      grid-area: status
+      align-self: start
+```
+
+::: details More about area targets
+- **Tags only:** an area with `tags` and no `id` gets an id of its own, so `tag:` finds it; give it an `id` to name it on its own.
+- **Ids:** letters, digits, `_` and `-`, like a card's `id`. Use an id no card or other area on the page uses.
+- **The layout card** takes the same `layout.areas.<area>.id` and `tags`.
+:::
 
 ## Entrance
 

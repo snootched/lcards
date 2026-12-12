@@ -13,6 +13,7 @@ description: "What a rule changes (apply): naming cards with id and tags, select
 - `id` and `tags` are [card-level options](/cards/common#id-and-tags) every LCARdS card takes. A card without an `id` gets a generated one, so only a card with an `id` can be named.
 - On an MSD, lines, shapes and controls take `id` and `tags` too. A control's card takes the control's `id` and `tags`, so a rule names the control to change the card inside it.
 - Astrometrics points and objects are targets in the same way: see [Astrometrics rules](/cards/astrometrics/data#rules).
+- A layout view's or layout card's areas are animation targets when they have an `id` or `tags`: the animation plays on the area's background and every card in it. See [Areas as rule targets](/cards/layout-view/#areas-as-rule-targets).
 
 ```yaml live controls
 type: custom:lcards-layout-card
@@ -283,7 +284,7 @@ rules:
 
 ## apply.animations
 
-**`apply.animations` plays animations on cards while the rule matches, such as a blink on alert.** Each item names its target (`overlay`, `tag`, `ha_label`, `type` or `pattern`) and a `preset`.
+**`apply.animations` plays animations on cards (and [layout areas](/cards/layout-view/#areas-as-rule-targets)) while the rule matches, such as a blink on alert.** Each item names its target (`overlay`, `tag`, `ha_label`, `type` or `pattern`) and a `preset`.
 
 - An animation starts when the rule begins to match, not again while it keeps matching. A looping one stops when the rule stops matching; a one-shot plays to its end.
 - Targets are list items here (`- tag: alert`), not map keys as in `apply.overlays` (`tag:alert:`).

@@ -47,6 +47,7 @@ import {
 
 import { layoutCardSchema } from './schemas/layout-card-schema.js';
 import { LayoutEntrance } from '../views/layout-entrance.js';
+import { LayoutAreaTargets } from '../views/layout-area-targets.js';
 
 export class LCARdSLayoutCard extends LitElement {
 
@@ -84,6 +85,7 @@ export class LCARdSLayoutCard extends LitElement {
             this._visibilityRaf = requestAnimationFrame(() => this._applyVisibilityTracks());
         };
         this._entrance = new LayoutEntrance(this);
+        this._areaTargets = new LayoutAreaTargets();
     }
 
     connectedCallback() {
@@ -100,6 +102,7 @@ export class LCARdSLayoutCard extends LitElement {
             this._entrance.arm();
             if (this.hasUpdated) this._runEntrance();
         }
+        if (this.hasUpdated) this._syncAreaTargets();
     }
 
     disconnectedCallback() {
@@ -108,6 +111,19 @@ export class LCARdSLayoutCard extends LitElement {
         this.removeEventListener('card-visibility-changed', this._onCardVisibilityChanged);
         cancelAnimationFrame(this._visibilityRaf);
         this._entrance.cancel();
+        this._areaTargets.clear();
+    }
+
+    /**
+     * Areas with an `id` or `tags` as rule targets (layout-area-targets.js); none in
+     * the card picker, a preview or the Layout Studio.
+     * @private
+     */
+    _syncAreaTargets() {
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
+        if (!grid || this._inPicker || this.preview || this.editing || !this.isConnected) { this._areaTargets.clear(); return; }
+        this._areaTargets.sync(this._config?.layout, grid,
+            () => (this._cardElements ?? []).map((el, i) => ({ el, area: this._config?.cards?.[i]?.view_layout?.['grid-area'] ?? null })));
     }
 
     /**
@@ -427,6 +443,7 @@ export class LCARdSLayoutCard extends LitElement {
         this._applyVisibilityTracks();
         if (this.preview || this.editing) this._entrance.cancel();
         else this._runEntrance();
+        this._syncAreaTargets();
     }
 
     static styles = css`

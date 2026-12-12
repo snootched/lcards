@@ -1,0 +1,51 @@
+# A layout area as a rule target (tests/browser/layout-area-rule.spec.js): while
+# switch.demo_switch is on, a rule on the left button flickers area "status",
+# its surface and both cards in it; area "side" (tag only) and "other" are left alone.
+type: custom:lcards-layout-card
+layout:
+  height: 240px
+  grid-gap: 6px
+  grid-template-columns: 1fr 1fr
+  grid-template-rows: 1fr 1fr
+  grid-template-areas: |
+    "side status"
+    "side other"
+  areas:
+    status:
+      background: var(--lcards-gray)
+      id: area-status
+      tags: [warning]
+    side:
+      border-width: 2px
+      border-style: solid
+      border-color: var(--lcards-orange)
+      tags: [quiet]
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    entity: switch.demo_switch
+    view_layout: { grid-area: side }
+    rules:
+      - id: layout-area-rule
+        when:
+          entity: switch.demo_switch
+          state: "on"
+        apply:
+          animations:
+            - overlay: area-status
+              preset: fade
+              loop: true
+              alternate: true
+              duration: 400
+              params:
+                from: 1
+                to: 0.2
+  - type: custom:lcards-button
+    preset: lozenge
+    view_layout: { grid-area: status }
+  - type: custom:lcards-button
+    preset: lozenge
+    view_layout: { grid-area: status, align-self: end }
+  - type: custom:lcards-button
+    preset: lozenge
+    view_layout: { grid-area: other }

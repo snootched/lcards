@@ -1,0 +1,134 @@
+# Layout areas as rule targets (2026-12-12): an area with an id or tags is animated
+# by a rule as a whole, its surface and every card in it together. The buttons on
+# the left switch three rules on and off.
+title: Area rules
+path: layout-area-rules
+type: custom:lcards-layout-view
+layout:
+  height: calc(100dvh - var(--header-height, 56px))
+  min-height: 640px
+  padding: 12px
+  grid-gap: 8px
+  grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr)
+  grid-template-rows: 80px minmax(0, 1fr) minmax(0, 1fr) 44px
+  grid-template-areas: '"head head head" "controls hull port" "controls hull starboard" "foot foot foot"'
+  areas:
+    hull:
+      background: color-mix(in srgb, var(--lcards-blue-darkest) 60%, transparent)
+      border-radius: var(--ha-border-radius-lg)
+      id: area-hull
+    port:
+      border-width: 2px
+      border-style: solid
+      border-color: theme:colors.ui.secondary
+      border-radius: var(--ha-border-radius-lg)
+      tags: [nacelles]
+    starboard:
+      border-width: 2px
+      border-style: solid
+      border-color: theme:colors.ui.secondary
+      border-radius: var(--ha-border-radius-lg)
+      tags: [nacelles]
+cards:
+  - type: custom:lcards-elbow
+    view_layout:
+      grid-area: head
+    elbow:
+      type: header-left
+  # the switches: each drives one rule
+  - type: custom:lcards-layout-card
+    view_layout:
+      grid-area: controls
+    layout:
+      grid-gap: 8px
+      grid-template-columns: minmax(0, 1fr)
+      grid-template-rows: repeat(3, 64px) minmax(0, 1fr)
+    cards:
+      - type: custom:lcards-button
+        preset: lozenge
+        entity: input_boolean.lcards_test_toggle
+        tap_action: {action: toggle}
+        text:
+          name: {content: HULL ALERT, show: true}
+          state: {content: "{entity.state}", show: true}
+        rules:
+          - id: demo-area-hull-flicker
+            when: {entity: input_boolean.lcards_test_toggle, state: "on"}
+            apply:
+              animations:
+                - overlay: area-hull
+                  preset: flicker
+                  loop: true
+      - type: custom:lcards-button
+        preset: lozenge
+        entity: input_boolean.lcards_test_warp
+        tap_action: {action: toggle}
+        text:
+          name: {content: NACELLE SURGE, show: true}
+          state: {content: "{entity.state}", show: true}
+        rules:
+          - id: demo-area-nacelle-surge
+            when: {entity: input_boolean.lcards_test_warp, state: "on"}
+            apply:
+              animations:
+                - tag: nacelles
+                  preset: power-fluctuation
+                  loop: true
+      - type: custom:lcards-button
+        preset: lozenge
+        entity: input_boolean.lcards_test_doors
+        tap_action: {action: toggle}
+        text:
+          name: {content: HULL GLITCH, show: true}
+          state: {content: "{entity.state}", show: true}
+        rules:
+          - id: demo-area-hull-glitch
+            when: {entity: input_boolean.lcards_test_doors, state: "on"}
+            apply:
+              animations:
+                - overlay: area-hull
+                  preset: glitch
+  # the hull: several cards in one area, animated together
+  - type: custom:lcards-button
+    preset: bar-label-left
+    text:
+      label: {content: PRIMARY HULL}
+    view_layout:
+      grid-area: hull
+      align-self: start
+      margin: 12px
+  - type: custom:lcards-slider
+    entity: input_number.lcards_test_shields
+    preset: pills-basic
+    height: 72
+    view_layout:
+      grid-area: hull
+      align-self: end
+      margin: 12px
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: PORT 21-947, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.tertiary}}}
+    view_layout:
+      grid-area: port
+      margin: 8px
+  - type: custom:lcards-button
+    preset: panel-light
+    min_height: 0
+    interactive: false
+    text:
+      label: {content: STARBOARD 88-301, position: bottom-right}
+    style:
+      card: {color: {background: {default: theme:colors.ui.tertiary}}}
+    view_layout:
+      grid-area: starboard
+      margin: 8px
+  - type: custom:lcards-elbow
+    view_layout:
+      grid-area: foot
+    elbow:
+      type: footer-left

@@ -2065,6 +2065,30 @@ export class LCARdSGridEditOverlay extends LitElement {
                             @change=${(e) => set('entrance', this._cellEntrance(s.entrance, { skip: e.target.checked || undefined }))}
                         >No entrance (always there)</ha-switch>
                     </lcards-form-section>
+
+                    <lcards-form-section header="Rules" icon="mdi:script-text-outline" ?expanded=${false} ?outlined=${true}
+                        description="Name this area so a rule can animate it, surface and cards together">
+                        <ha-input
+                            label="ID"
+                            .value=${s.id ?? ''}
+                            hint="A rule animation with overlay: this id plays on the whole area (letters, digits, _ and -)"
+                            @change=${(e) => {
+                                const v = String(e.target.value ?? '').trim();
+                                set('id', /^[a-zA-Z0-9_-]+$/.test(v) ? v : undefined);
+                            }}
+                        ></ha-input>
+                        <ha-selector
+                            .hass=${this.hass}
+                            .label=${'Tags'}
+                            .helper=${'A rule animation with tag: one of these plays on every area and card with it'}
+                            .selector=${{ select: { multiple: true, custom_value: true, options: [] } }}
+                            .value=${Array.isArray(s.tags) ? s.tags : []}
+                            @value-changed=${(e) => {
+                                const tags = (e.detail.value ?? []).filter((t) => /^[a-zA-Z0-9_-]+$/.test(t));
+                                set('tags', tags.length ? tags : undefined);
+                            }}
+                        ></ha-selector>
+                    </lcards-form-section>
                 </div>
         `;
     }

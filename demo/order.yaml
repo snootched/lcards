@@ -72,7 +72,7 @@ topics:
       - title: Select menu
         views: [select-menu]
       - title: Layouts
-        views: [layouts, layout-entrance]
+        views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
         views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas]
       - title: Data grid
@@ -104,6 +104,15 @@ releases:
           - "The right panel is a layout card with its own entrance (flicker, in columns). Any card in a cell comes on, not only LCARdS cards."
           - "Edit the view: Grid settings has an Entrance section with Play; each area's settings have its order and No entrance."
         session: "Touch and feedback phase 6, 2026-12-12"
+        public: false
+      - file: layout-area-rules
+        summary: "Layout areas as rule targets: a rule flickers, surges or glitches a whole area, its background and every card in it"
+        description:
+          - "HULL ALERT: while on, the hull area (its background, the label and the slider) flickers; it stops when you switch it off."
+          - "NACELLE SURGE: both nacelle areas share a tag, so one rule on tag: nacelles surges them together."
+          - "HULL GLITCH: one glitch on the hull each time it turns on."
+          - "Edit the view: each area's settings have a Rules section with its ID and tags. Grid settings, Entrance, Area order: drag the areas into the order they come on."
+        session: "Touch and feedback follow-up, 2026-12-12"
         public: false
       - file: slider-drag
         summary: "Slider drag modes (control.drag): jump, handle and relative, and a horizontal slider that lets the page scroll"

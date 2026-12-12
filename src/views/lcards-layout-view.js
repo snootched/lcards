@@ -70,6 +70,7 @@ import {
     placeGridChildren,
 } from './layout-render.js';
 import { LayoutEntrance } from './layout-entrance.js';
+import { LayoutAreaTargets } from './layout-area-targets.js';
 import {
     ICON,
     editBarStyles,
@@ -159,6 +160,7 @@ export class LCARdSLayoutView extends LitElement {
         // hides/shows itself (same signal hui-section listens to).
         this._boundCardVisibilityChanged = () => this._scheduleTrackUpdate();
         this._entrance = new LayoutEntrance(this);
+        this._areaTargets = new LayoutAreaTargets();
     }
 
     connectedCallback() {
@@ -169,6 +171,7 @@ export class LCARdSLayoutView extends LitElement {
             this._entrance.arm();
             if (this.hasUpdated) this._runEntrance();
         }
+        if (this.hasUpdated) this._syncAreaTargets();
         document.addEventListener('pointerdown', this._boundDocPointerDown, true);
         this.addEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
         // disconnectedCallback removed the edit overlay; a re-attached view (moved
@@ -318,6 +321,7 @@ export class LCARdSLayoutView extends LitElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         this._entrance.cancel();
+        this._areaTargets.clear();
         this._teardownMediaQueries();
         document.removeEventListener('pointerdown', this._boundDocPointerDown, true);
         this.removeEventListener('card-visibility-changed', this._boundCardVisibilityChanged);
@@ -729,6 +733,18 @@ export class LCARdSLayoutView extends LitElement {
     }
 
     /**
+     * Areas with an `id` or `tags` as rule targets (layout-area-targets.js); none
+     * while editing.
+     * @private
+     */
+    _syncAreaTargets() {
+        const grid = this._qh('#grid-root');
+        if (!grid || this._editMode || !this.isConnected) { this._areaTargets.clear(); return; }
+        this._areaTargets.sync(this._config?.layout, grid,
+            () => (this._cardElements ?? []).map((el) => ({ el, area: el.config?.view_layout?.['grid-area'] ?? null })));
+    }
+
+    /**
      * Place HA-provided card elements into the grid.
      * Applies view_layout CSS properties directly to each card element.
      * Called whenever cards or layout changes.
@@ -815,6 +831,7 @@ export class LCARdSLayoutView extends LitElement {
         if (!cardMode) placeGridChildren(grid, this._cardElements ?? [], surfaces);
         if (!this._editMode) this._runEntrance();
         else this._entrance.cancel();
+        this._syncAreaTargets();
 
         for (const [area, list] of stacks) {
             const picker = document.createElement('div');

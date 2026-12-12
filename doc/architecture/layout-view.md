@@ -136,6 +136,19 @@ Cards are **always placed**; per-card visibility is not the view's concern. Home
 
 ---
 
+## Areas as rule targets
+
+`layout-area-targets.js` (main chunk, shared by the view and the layout card). After each placement outside edit mode (`_syncAreaTargets()`; the layout card also skips the picker, previews and the Studio), every area whose `layout.areas.<area>` has an `id` or `tags` (tags only: a generated `layout-N-area-<name>` id) is registered like a card:
+
+- `systemsManager.registerOverlay(id, { type: 'layout-area', tags, animationScope: id })`, so the rules engine's `overlay`, `tag` and `pattern` selectors find it.
+- `animationManager.onOverlayRendered(id, element, { animations: [], targets })`: the scope's element is the area surface (else its first card); `targets()` returns the area's surface and its cards, read live at play time. `playAnimation()` uses a scope's `targets` when an animation names no `target`, so one rule animation runs on every element of the area together.
+- Re-registered only when the surface element changes (a placement rebuilds surfaces; `onOverlayRendered` carries running loops over); dropped on disconnect, in edit mode and when the area loses its `id`/`tags` (`destroyOverlayScope`, `unregisterOverlay`).
+- Animations only: no card listens for `apply.overlays` patches on an area id.
+
+Tests: `tests/browser/layout-area-rule.spec.js`.
+
+---
+
 ## Collapsing rows and columns
 
 An LCARS screen keeps its size and only changes shape inside it: a card hidden by its Visibility condition collapses its row or column to `0px` and the `fr` tracks take the space. CSS does the sizing; the view only rewrites the tracks of hidden cards (`reports/shell-collapse-plan.md`, 2026-11-15).
