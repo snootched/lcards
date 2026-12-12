@@ -69,7 +69,7 @@ export function renderEntranceSettings({ layout, hass, areas, onChange, onAreasC
                     .value=${e.when ?? 'always'}
                     @value-changed=${(/** @type {any} */ ev) => set({ when: ev.detail.value === 'always' ? undefined : ev.detail.value })}
                 ></ha-selector>
-                ${getAreaNames(areas).length > 1 ? html`
+                ${getAreaNames(areas).length ? html`
                     <lcards-entrance-area-order
                         .grid=${areas}
                         .areaSettings=${layout?.areas}

@@ -140,7 +140,7 @@ export class LCARdSEntranceAreaOrder extends LitElement {
 
     render() {
         const list = areaEntranceList(this.grid ?? [], this.areaSettings, this.entrance);
-        if (list.length < 2) return nothing;
+        if (!list.length) return nothing;
         const playing = list.filter((a) => !a.skip).map((a) => a.name);
         const custom = list.some((a) => a.order != null);
         const random = this.entrance?.order === 'random';

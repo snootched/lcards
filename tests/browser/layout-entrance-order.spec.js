@@ -115,3 +115,32 @@ test('pointing at a row outlines its area on the grid; clicking its name pulses 
     // clicking a name changes nothing in the config
     expect(await page.evaluate(() => window.__saves.length)).toBe(0);
 });
+
+test('a layout with one area still lists it: its entrance can be switched off and it can be shown', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await mountCase(page, 'button-lozenge');
+    const one = { ...VIEW, layout: { ...VIEW.layout, 'grid-template-columns': '1fr 1fr', 'grid-template-rows': '1fr', 'grid-template-areas': '"main ."', areas: {} } };
+    await page.evaluate(async (viewConfig) => {
+        document.getElementById('mount').innerHTML = '';
+        window.__saves = [];
+        const view = document.createElement('lcards-layout-view');
+        view.style.cssText = 'position:absolute;left:0;top:0;width:900px;';
+        view.path = ['views', 0];
+        view.setConfig(viewConfig);
+        view.cards = [];
+        view.lovelace = { editMode: true, config: { views: [viewConfig] }, saveConfig: async (cfg) => { window.__saves.push(cfg); } };
+        window.__view = view;
+        document.body.appendChild(view);
+        await customElements.whenDefined('lcards-grid-edit-overlay');
+        await new Promise(r => setTimeout(r, 300));
+        const ov = view.shadowRoot.querySelector('lcards-grid-edit-overlay');
+        ov._openDock({ settings: true });
+        await ov.updateComplete;
+    }, one);
+    await expect.poll(() => rows(page)).toEqual(['1 main']);
+    // nothing to reorder: no drag handle, no arrows
+    await expect(list(page).locator('.row[data-area="main"] .drag-handle')).toHaveClass(/off/);
+    await expect(list(page).locator('.row[data-area="main"] ha-icon-button').nth(0)).toHaveAttribute('disabled', '');
+    await list(page).locator('.row[data-area="main"] ha-icon-button').nth(2).click();
+    await expect.poll(() => savedAreas(page)).toEqual({ main: { entrance: { skip: true } } });
+});
