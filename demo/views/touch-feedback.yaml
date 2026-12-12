@@ -1,0 +1,123 @@
+# Touch and feedback fixes (branch touch-feedback, 2026-12-11): taps that leave no
+# hover colour, a d-pad segment whose long press runs hold only, haptics as
+# Home Assistant fires them, and the vertical slider on Pointer Events.
+title: Touch and feedback
+path: touch-feedback
+type: sections
+max_columns: 4
+sections:
+  # 1: taps that change no state: no hover colour stays behind on a touchscreen
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text:
+          name: { content: MORE INFO, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: more-info }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text:
+          name: { content: VALUE INFO, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: more-info }
+        grid_options: { columns: 8, rows: 1 }
+  # 2: the d-pad: a tap steps VALUE, a long press sets an end (hold only, no step after it)
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 24, rows: 1 }
+      - type: custom:lcards-button
+        component: dpad
+        entity: input_boolean.lcards_test_lights
+        dpad:
+          segments:
+            up:
+              tap_action: { action: perform-action, perform_action: input_number.increment, target: { entity_id: input_number.lcards_test_value } }
+              hold_action: { action: perform-action, perform_action: input_number.set_value, target: { entity_id: input_number.lcards_test_value }, data: { value: 100 } }
+            down:
+              tap_action: { action: perform-action, perform_action: input_number.decrement, target: { entity_id: input_number.lcards_test_value } }
+              hold_action: { action: perform-action, perform_action: input_number.set_value, target: { entity_id: input_number.lcards_test_value }, data: { value: 0 } }
+        grid_options: { columns: 12, rows: 5 }
+  # 3: haptics: a light vibration per toggle or action, one failure vibration when refused
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name: { content: TOGGLE, show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+      # 9999 is past the helper's maximum (100): Home Assistant refuses the call
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: REFUSED, show: true }
+        tap_action:
+          action: perform-action
+          perform_action: input_number.set_value
+          target: { entity_id: input_number.lcards_test_value }
+          data: { value: 9999 }
+        grid_options: { columns: 8, rows: 1 }
+      # a toggle with no entity cannot run: one failure vibration, nothing sent
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name: { content: NO ENTITY, show: true }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }
+  # 4: vertical sliders on Pointer Events, with the keyboard
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: picard-gauge-column
+        text: { name: { show: true, content: POWER } }
+        grid_options: { columns: 6, rows: 6 }
+      # control.invert_value: the screen reader range stays 0 to 100
+      - type: custom:lcards-slider
+        preset: gauge-left-border
+        entity: input_number.lcards_test_shields
+        text: { name: { content: SHIELDS, show: true } }
+        control:
+          invert_value: true
+        style:
+          track:
+            orientation: vertical
+            invert_fill: true
+          gauge:
+            scale:
+              labels:
+                enabled: true
+        drag_badge:
+          enabled: true
+        grid_options: { columns: 6, rows: 6 }
+      # the values the sliders set, as Home Assistant has them
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_power
+        preset: lozenge
+        text:
+          name: { content: POWER, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_shields
+        preset: lozenge
+        text:
+          name: { content: SHIELDS, show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }

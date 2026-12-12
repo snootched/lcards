@@ -30,7 +30,7 @@ topics:
       - title: Docs audit fixes
         views: [d2-batch1-fixes, d2-batch4-msd-fixes, d2-batch5-core-fixes, b1-banners-red, b1-banners-blue]
       - title: Checks
-        views: [perf-regression, perf-update-path]
+        views: [perf-regression, perf-update-path, touch-feedback]
   - id: msd
     title: MSD
     views: [msd-basics, msd-routing, msd-routing-lab, msd-shapes, msd-leader-lines, msd-lineart]
@@ -97,6 +97,17 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: touch-feedback
+        summary: "Touch and feedback: no hover colour after a tap, d-pad hold only, haptics, the vertical slider on Pointer Events"
+        description:
+          - "Best on the tablet or a phone with the Companion app (vibration on in its settings); turn sounds on in LCARdS Config."
+          - "1: tap MORE INFO and VALUE INFO, close the dialog: neither keeps its hover colour."
+          - "2: tap the d-pad's up and down: VALUE steps by one. Hold one: VALUE goes to 100 or 0, and does not step once more on release."
+          - "3: TOGGLE vibrates lightly. REFUSED asks for 9999: Home Assistant shows its error and vibrates once. NO ENTITY vibrates once and sends nothing."
+          - "4: drag POWER and slide off the track sideways: it keeps following; pull the notification shade mid-drag: the drag ends. With a keyboard, Tab to a slider and use the arrows, Page Up/Down, Home and End."
+          - "Sounds: after the first tap, the first hold, toggle and slider drag of each kind beep on time."
+        session: "Touch and feedback 2026-12-11"
+        public: false
       - file: perf-update-path
         summary: "Perf update path: cards keep their nodes across renders (morphMarkup), light colours on the card"
         description:
