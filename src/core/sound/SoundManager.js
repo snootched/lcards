@@ -108,8 +108,15 @@ export const SOUND_EVENT_LABELS = {
  * Accessed via window.lcards.core.soundManager.
  */
 export class SoundManager extends BaseService {
+  /** The sounds a first tap, hold or toggle needs (see _warmInteractionSounds()) */
+  static WARM_EVENTS = ['card_tap', 'card_hold', 'card_double_tap', 'toggle_on', 'toggle_off', 'slider_drag_start', 'slider_drag_end'];
+  static WARM_INTERVAL_MS = 30000;
+
   constructor() {
     super();
+
+    /** @type {number|undefined} when the interaction sounds were last looked at for download */
+    this._lastWarmAt = undefined;
 
     /** @type {Map<string, Object>} Registered sound schemes by name */
     this._soundSchemes = new Map();
@@ -793,7 +800,34 @@ export class SoundManager extends BaseService {
    */
   play(eventType, context = {}) {
     const assetKey = this._resolveEventAsset(eventType, context);
-    if (assetKey) this._playAsset(assetKey);
+    if (!assetKey) return;
+    this._playAsset(assetKey);
+    this._warmInteractionSounds();
+  }
+
+  /**
+   * Once a sound has played (sounds are on and someone is using the page),
+   * download the other interaction sounds while the page is idle. A sound's
+   * first play otherwise waits for its download, so the first tap, hold or
+   * toggle of each kind beeped late. Looked at again at most every 30 s, which
+   * picks up a changed scheme or override; a sound already in the cache is
+   * not fetched again.
+   * @private
+   */
+  _warmInteractionSounds() {
+    const now = Date.now();
+    if (now - (this._lastWarmAt ?? -Infinity) < SoundManager.WARM_INTERVAL_MS) return;
+    this._lastWarmAt = now;
+    const warm = () => {
+      for (const eventType of SoundManager.WARM_EVENTS) {
+        const assetKey = this._resolveEventAsset(eventType);
+        if (!assetKey || this._audioCache.has(assetKey)) continue;
+        this.preloadSource(assetKey).catch(() => { /* the play itself will fetch it */ });
+      }
+    };
+    const idle = /** @type {any} */ (globalThis).requestIdleCallback;
+    if (typeof idle === 'function') idle(warm, { timeout: 3000 });
+    else /** @type {any} */ (setTimeout(warm, 500)).unref?.();
   }
 
   /**
