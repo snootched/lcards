@@ -305,10 +305,14 @@ test('studio: starters: a part round a card point (it orbits), clashes refused, 
     // the planet goes round: the orbit ring spins and the point stands on it
     await expect.poll(() => page.evaluate(() => window.__studio._previewCard._scene.debug().world?.list.length)).toBe(7);
     const at = () => page.evaluate(() => window.__studio._previewCard._scene.pointPositions().mars_body);
+    // wait for the move rather than a fixed time: on a slow runner (SwiftShader) each
+    // frame is long and the scene caps how far one frame may step, so 0.8 s of wall
+    // clock moved it only 0.42 (CI, 2026-12-12)
     const p0 = await at();
-    await page.waitForTimeout(800);
-    const p1 = await at();
-    expect(Math.hypot(p1[0] - p0[0], p1[2] - p0[2])).toBeGreaterThan(0.5);
+    await expect.poll(async () => {
+        const p1 = await at();
+        return Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    }, { timeout: 10_000 }).toBeGreaterThan(0.5);
 
     // the same prefix again is refused, naming the clash
     await button('planet', 'Add to the scene').click();
