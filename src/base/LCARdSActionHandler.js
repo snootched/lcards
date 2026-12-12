@@ -130,7 +130,8 @@ export async function confirmationText(actionConfig, hass) {
 /**
  * Fire Home Assistant's haptic event (the Companion apps vibrate), as its own
  * action handling does: `light` for a toggle or a performed action, `warning`
- * before a confirmation, `failure` when an action cannot run or is refused.
+ * before a confirmation, `failure` when an action cannot run (Home Assistant
+ * fires it itself for a refused call).
  * @param {'light'|'warning'|'failure'|'success'|'medium'|'heavy'|'selection'} type
  */
 export function forwardHaptic(type) {
@@ -139,9 +140,10 @@ export function forwardHaptic(type) {
 
 /**
  * Call a Home Assistant action for a gesture: the `light` haptic at once, and a
- * refused or failed call (Home Assistant shows its own message) is logged and
- * answered with the `failure` haptic instead of being left as an unhandled
- * promise rejection.
+ * refused or failed call is logged instead of being left as an unhandled
+ * promise rejection. No `failure` haptic here: Home Assistant's own
+ * `hass.callService` already fires it and shows its message
+ * (frontend `src/state/connection-mixin.ts`), so a second one vibrated twice.
  * @param {any} hass
  * @param {string} domain
  * @param {string} service
@@ -156,7 +158,6 @@ export async function callServiceForGesture(hass, domain, service, data, target)
         return true;
     } catch (err) {
         lcardsLog.warn(`[LCARdSActionHandler] ${domain}.${service} failed`, err);
-        forwardHaptic('failure');
         return false;
     }
 }

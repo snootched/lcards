@@ -270,7 +270,9 @@ test('toggle and perform-action fire the light haptic', async () => {
     assert.deepEqual(haptics(), ['light', 'light']);
 });
 
-test('a refused call is caught and answered with the failure haptic', async () => {
+// Home Assistant's own hass.callService fires `failure` for a refused call: LCARdS
+// adds none, or the Companion app vibrated twice.
+test('a refused call is caught and fires no second failure haptic', async () => {
     const unhandled = [];
     const onUnhandled = (reason) => unhandled.push(reason);
     process.on('unhandledRejection', onUnhandled);
@@ -278,7 +280,7 @@ test('a refused call is caught and answered with the failure haptic', async () =
     handler.runAction({ action: 'toggle', entity: 'light.desk' }, hass, fakeElement());
     await new Promise((resolve) => setTimeout(resolve, 20));
     process.off('unhandledRejection', onUnhandled);
-    assert.deepEqual(haptics(), ['light', 'failure']);
+    assert.deepEqual(haptics(), ['light']);
     assert.deepEqual(unhandled, []);
 });
 
