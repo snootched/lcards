@@ -124,7 +124,7 @@ releases:
           - "2: tap the d-pad's up and down: VALUE steps by one. Hold one: VALUE goes to 100 or 0, and does not step once more on release."
           - "3: TOGGLE vibrates lightly. REFUSED asks for 9999: Home Assistant shows its error and vibrates once. NO ENTITY vibrates once and sends nothing."
           - "4: drag POWER and slide off the track sideways: it keeps following; pull the notification shade mid-drag: the drag ends. With a keyboard, Tab to a slider and use the arrows, Page Up/Down, Home and End."
-          - "Sounds: after the first tap, the first hold, toggle and slider drag of each kind beep on time."
+          - "Sounds: after the first tap, the first hold, toggle and slider drag of each kind beep on time. Since phase 4 card and interface sounds play through Web Audio: on the tablet a tap's sound comes about 0.25 s sooner (502 to 259 ms, measured). Add ?lcards_sound=element to the address to hear the old path."
         session: "Touch and feedback 2026-12-11"
         public: false
       - file: perf-update-path

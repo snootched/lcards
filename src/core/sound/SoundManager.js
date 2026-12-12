@@ -25,6 +25,7 @@ import { BaseService } from '../BaseService.js';
 import { hassStatesLoaded } from '../../utils/hass-states.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
+import { BufferPlayer } from './BufferPlayer.js';
 import {
   STORAGE_KEY_SOUND_OVERRIDES,
   STORAGE_KEY_SOUND_VOLUME,
@@ -125,6 +126,17 @@ export class SoundManager extends BaseService {
 
     /** @type {Map<string, HTMLAudioElement>} Cached Audio elements by asset key */
     this._audioCache = new Map();
+
+    /** @type {BufferPlayer|null|undefined} short sounds through Web Audio (_shortPlayer()); null when off */
+    this._bufferPlayer = undefined;
+    /** @type {((e: Event) => void)|null} resumes the Web Audio context on a gesture */
+    this._unlockHandler = null;
+    // ?lcards_sound=element, read at startup: Home Assistant may rewrite the address later
+    try {
+      this._elementOnlyParam = new URLSearchParams(globalThis.location?.search ?? '').get('lcards_sound') === 'element';
+    } catch (_) {
+      this._elementOnlyParam = false;
+    }
 
     /** @type {Function|null} Unsubscribe fn for persistent_notification/subscribe WebSocket subscription */
     this._notificationUnsubscribe = null;
@@ -558,6 +570,13 @@ export class SoundManager extends BaseService {
       this._notificationUnsubscribe = null;
     }
     this._audioCache.clear();
+    if (this._unlockHandler) {
+      window.removeEventListener('pointerdown', this._unlockHandler, { capture: true });
+      window.removeEventListener('keydown', this._unlockHandler, { capture: true });
+      this._unlockHandler = null;
+    }
+    this._bufferPlayer?.destroy();
+    this._bufferPlayer = undefined;
     lcardsLog.debug('[SoundManager] Destroyed');
   }
 
@@ -810,7 +829,7 @@ export class SoundManager extends BaseService {
   play(eventType, context = {}) {
     const assetKey = this._resolveEventAsset(eventType, context);
     if (!assetKey) return;
-    this._playAsset(assetKey);
+    this._playAsset(assetKey, eventType);
     this._warmInteractionSounds();
   }
 
@@ -830,7 +849,15 @@ export class SoundManager extends BaseService {
     const warm = () => {
       for (const eventType of SoundManager.WARM_EVENTS) {
         const assetKey = this._resolveEventAsset(eventType);
-        if (!assetKey || this._audioCache.has(assetKey)) continue;
+        if (!assetKey) continue;
+        // decoded for Web Audio where the event plays there, else an audio element
+        const shortUrl = this._shortSoundUrl(assetKey, eventType);
+        const player = shortUrl ? this._shortPlayer() : null;
+        if (player && shortUrl) {
+          if (!player.has(shortUrl)) player.load(shortUrl);
+          continue;
+        }
+        if (this._audioCache.has(assetKey)) continue;
         this.preloadSource(assetKey).catch(() => { /* the play itself will fetch it */ });
       }
     };
@@ -978,7 +1005,7 @@ export class SoundManager extends BaseService {
     if (!source || !this._isEnabled()) return;
     const category = eventType ? EVENT_CATEGORY[eventType] : undefined;
     if (category && !this._isCategoryEnabled(category)) return;
-    this._playAsset(source);
+    this._playAsset(source, eventType);
   }
 
   /**
@@ -1419,12 +1446,23 @@ export class SoundManager extends BaseService {
    * @param {string} assetKey - Asset key registered in AssetManager, a
    *   `media-source://…` content ID picked via the HA media library, or a URL
    *   (`/local/…`, `https://…`) to play as is.
+   * @param {string} [eventType] - the event it plays for: card and interface events
+   *   play through Web Audio when they can (_shortSoundUrl())
    * @private
    */
-  _playAsset(assetKey) {
+  _playAsset(assetKey, eventType) {
     if (typeof assetKey === 'string' && assetKey.startsWith('media-source://')) {
       this._playMediaSourceAsset(assetKey);
       return;
+    }
+
+    // a card or interface sound: through Web Audio once decoded and unlocked
+    const shortUrl = eventType ? this._shortSoundUrl(assetKey, eventType) : null;
+    const player = shortUrl ? this._shortPlayer() : null;
+    if (player && shortUrl) {
+      if (player.play(shortUrl, this._getVolume())) return;
+      // not yet: this play takes the element below, the next one the buffer
+      player.load(shortUrl);
     }
 
     // A URL plays as is; anything else is a registry key (read from its metadata, no async)
@@ -1448,6 +1486,59 @@ export class SoundManager extends BaseService {
     } catch (e) {
       lcardsLog.warn('[SoundManager] Audio playback error:', e);
     }
+  }
+
+  /**
+   * The URL of a short sound Web Audio should play: a card or interface event
+   * (categories cards and ui) whose sound is a file on this server (bundled, or
+   * under /local/). Alerts, Borg and media-source sounds stay on audio elements:
+   * long files, and signed URLs that expire.
+   * @param {string} assetKey
+   * @param {string} eventType
+   * @returns {string|null}
+   * @private
+   */
+  _shortSoundUrl(assetKey, eventType) {
+    const category = EVENT_CATEGORY[eventType];
+    if (category !== 'cards' && category !== 'ui') return null;
+    if (typeof assetKey !== 'string' || assetKey.startsWith('media-source://')) return null;
+    const url = this._assetUrl(assetKey);
+    if (!url) return null;
+    const full = bundleUrl(url);
+    try {
+      if (new URL(full, location.href).origin !== location.origin) return null;
+    } catch (_) {
+      return null;
+    }
+    return full;
+  }
+
+  /**
+   * The Web Audio player, created on first use with its unlock listener, or null
+   * when Web Audio is missing or switched off on this browser
+   * (`localStorage['lcards-sound-engine'] = 'element'`, or `?lcards_sound=element`).
+   * @returns {BufferPlayer|null}
+   * @private
+   */
+  _shortPlayer() {
+    if (this._bufferPlayer !== undefined) return this._bufferPlayer;
+    let off = false;
+    try {
+      off = this._elementOnlyParam || globalThis.localStorage?.getItem('lcards-sound-engine') === 'element';
+    } catch (_) { /* storage blocked: Web Audio stays on */ }
+    if (off || !BufferPlayer.available() || typeof window === 'undefined') {
+      this._bufferPlayer = null;
+      return null;
+    }
+    const player = new BufferPlayer();
+    this._bufferPlayer = player;
+    // A browser starts audio only after a gesture: the first press or key resumes it
+    this._unlockHandler = () => { player.unlock(); };
+    window.addEventListener('pointerdown', this._unlockHandler, { capture: true, passive: true });
+    window.addEventListener('keydown', this._unlockHandler, { capture: true, passive: true });
+    player.unlock();
+    lcardsLog.debug('[SoundManager] Short sounds through Web Audio');
+    return player;
   }
 
   /**
@@ -1495,6 +1586,7 @@ export class SoundManager extends BaseService {
       schemesCount: this._soundSchemes?.size || 0,
       schemeNames: this.getSchemeNames(),
       audioCacheSize: this._audioCache?.size || 0,
+      webAudio: this._bufferPlayer ? this._bufferPlayer.getDebugInfo() : (this._bufferPlayer === null ? 'off' : 'not started'),
 
       schemesOptionsSynced: this._schemesOptionsSynced || false,
       syncInProgress: this._syncInProgress || false,

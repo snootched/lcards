@@ -180,3 +180,10 @@ Or, when Firefox shows the autoplay-blocked icon in the address bar, click it an
 ::: tip
 If you don't use the System Ready sound, no browser change is needed.
 :::
+
+::: details How card sounds play quickly
+- **Card and interface sounds** (taps, holds, toggles, sliders, navigation, dialogs) play through the browser's Web Audio, which starts a sound sooner than an audio element. On a tablet a tap's sound comes about a quarter of a second sooner.
+- **The first sound of a kind** plays the slower way while it is prepared; every later one plays the fast way.
+- **Alerts, the Borg effect and sounds from your Home Assistant media library** play as before.
+- **If card sounds misbehave on one device** (silent, or cut short in a kiosk app), turn the fast path off for that browser: add `?lcards_sound=element` to the dashboard address once to try it, or run `localStorage.setItem('lcards-sound-engine', 'element')` in the browser console and reload to keep it.
+:::
