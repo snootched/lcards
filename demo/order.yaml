@@ -30,7 +30,7 @@ topics:
       - title: Docs audit fixes
         views: [d2-batch1-fixes, d2-batch4-msd-fixes, d2-batch5-core-fixes, b1-banners-red, b1-banners-blue]
       - title: Checks
-        views: [perf-regression, perf-update-path, touch-feedback]
+        views: [perf-regression, perf-update-path, touch-feedback, press-feedback]
   - id: msd
     title: MSD
     views: [msd-basics, msd-routing, msd-routing-lab, msd-shapes, msd-leader-lines, msd-lineart]
@@ -97,6 +97,16 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: press-feedback
+        summary: "Press feedback: on_press and on_release animations, hold to repeat, a slow double tap, denied actions"
+        description:
+          - "Phase 2 of the touch plan. Turn sounds on in LCARdS Config to hear the denied cases (Card Action Denied has no default sound yet: set one under the card's Sound tab to hear it)."
+          - "1: press and hold PRESS ME: it glows while the finger is down and pulses as it lifts; drag off it: the glow stops."
+          - "2: tap VALUE - or VALUE + 10 MAX: one step. Hold one: one step after 0.4 s, then four a second; VALUE + 10 MAX stops after 10 repeats. Hold the d-pad's up or down: it keeps stepping."
+          - "3: SLOW DOUBLE TAP: a single tap toggles the lights after 0.6 s; two taps within 0.6 s toggle DOORS instead."
+          - "4: CANNOT TOGGLE and REFUSED: Home Assistant refuses both and shows its message; the button shakes."
+        session: "Touch and feedback phase 2, 2026-12-11"
+        public: false
       - file: touch-feedback
         summary: "Touch and feedback: no hover colour after a tap, d-pad hold only, haptics, the vertical slider on Pointer Events"
         description:
