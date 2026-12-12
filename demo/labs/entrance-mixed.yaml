@@ -119,15 +119,21 @@ views:
           - input_boolean.lcards_test_toggle
         uix: { class: middle-right }
         view_layout: { grid-area: glance }
+      # HA-LCARS themes each row through the row's own uix class (entity-<shape>-<side>)
       - type: entities
         title: Systems
         entities:
-          - sensor.lcards_test_grid_power
-          - sensor.lcards_test_bridge_lighting_power
-          - sensor.lcards_test_cargo_climate_power
-          - input_number.lcards_test_shields
-          - input_select.lcards_test_mode
-        uix: { class: list-lozenge-left }
+          - entity: sensor.lcards_test_grid_power
+            uix: { class: entity-lozenge-left }
+          - entity: sensor.lcards_test_bridge_lighting_power
+            uix: { class: entity-capped-left }
+          - entity: sensor.lcards_test_cargo_climate_power
+            uix: { class: entity-bullet-left }
+          - entity: sensor.lcards_test_solar_power
+            uix: { class: entity-barrel-left no-cap }
+          - entity: input_number.lcards_test_shields
+          - entity: input_select.lcards_test_mode
+        uix: { class: middle-blank }
         view_layout: { grid-area: side }
       # LCARdS chart beside the history graph
       - type: custom:lcards-chart
@@ -232,9 +238,11 @@ views:
                 uix: { class: middle-contained }
               - type: entities
                 entities:
-                  - sensor.lcards_test_bridge_console_power
-                  - sensor.lcards_test_cargo_transporter_power
-                uix: { class: list-capped-right }
+                  - entity: sensor.lcards_test_bridge_console_power
+                    uix: { class: entity-capped-right }
+                  - entity: sensor.lcards_test_cargo_transporter_power
+                    uix: { class: entity-lozenge-right }
+                uix: { class: middle-blank }
               - type: custom:lcards-button
                 preset: bar-label-right
                 text: { label: { content: POWER GRID } }
