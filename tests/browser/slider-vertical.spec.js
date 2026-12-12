@@ -61,6 +61,18 @@ test('keyboard: arrows step the value and a burst commits once', async ({ page }
     await expectNoErrors(page);
 });
 
+// With control.invert_value the slider works in a flipped space; aria-valuemin and
+// -max are the range's ends, not flipped (they were min 100, max 0).
+test('aria-valuemin/max stay in order with control.invert_value', async ({ page }) => {
+    const card = await mountCase(page, 'slider-invert-blind', { width: '200', height: '400' });
+    const range = await overlay(card).evaluate((el) => [Number(el.getAttribute('aria-valuemin')), Number(el.getAttribute('aria-valuemax'))]);
+    expect(range[0]).toBeLessThan(range[1]);
+    const value = await now(card);
+    expect(value).toBeGreaterThanOrEqual(range[0]);
+    expect(value).toBeLessThanOrEqual(range[1]);
+    await expectNoErrors(page);
+});
+
 test.describe('touchscreen', () => {
     test.use({ hasTouch: true, isMobile: true });
     test('a finger drags the slider', async ({ page, context }) => {
