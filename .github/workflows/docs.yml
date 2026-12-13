@@ -129,20 +129,30 @@ jobs:
           fi
 
       # Whether the docs site tests run (the site-tests job): on the release pull
-      # request (dev into main), on a manual run of a branch, and on a push that
-      # changes the docs site itself (its theme and components, its tests, the demo
-      # environment). A card change shows on /dev/ and is tested on the release PR.
+      # request (dev into main) and a manual run of a branch always; on any other pull
+      # request or push when it changes what the live demos run or show: the card code
+      # (src/), the docs pages (their live examples), the site's theme and components,
+      # its tests, or the demo environment. Until 2026-12-13 a card change alone
+      # skipped them ("tested on the release PR"), and an MSD change broke four docs
+      # pages unseen for two days (#442).
       - name: Site tests needed?
         id: site
         run: |
           RUN=false
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" = "main" ]; then RUN=true; fi
+          WATCH='^(src/|doc/|tests/docs-site/|playwright\.docs\.config\.js$|vite\.config\.js$|tests/helpers/(card-env|demo-states|ha-jinja)\.js$)'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -z "${{ inputs.archive_tag }}" ]; then RUN=true; fi
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "${{ github.base_ref }}" = "main" ]; then
+              RUN=true
+            elif git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD | grep -Eq "$WATCH"; then
+              RUN=true
+            fi
+          fi
           if [ "${{ github.event_name }}" = "push" ]; then
             BEFORE="${{ github.event.before }}"
             if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
               RUN=true
-            elif git diff --name-only "$BEFORE" HEAD | grep -Eq '^(doc/\.vitepress/|tests/docs-site/|playwright\.docs\.config\.js$|tests/helpers/(card-env|demo-states|ha-jinja)\.js$)'; then
+            elif git diff --name-only "$BEFORE" HEAD | grep -Eq "$WATCH"; then
               RUN=true
             fi
           fi
