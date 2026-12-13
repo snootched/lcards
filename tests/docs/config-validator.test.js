@@ -634,3 +634,12 @@ test('chart_variant: a variant the chart type does not have is a warning, not a 
     assert.equal(variantIssues({ type: 'custom:lcards-chart', chart_type: 'sankey', chart_variant: 'chord', sources }).length, 0);
     assert.equal(check({ type: 'custom:lcards-chart', chart_type: 'polarBar', chart_variant: 'chord', sources }).filter((i) => i.severity === 'error').length, 0);
 });
+
+test('style.bar.segments on stacked bars is a warning: they stay plain', () => {
+    const segIssues = (config) => check(config).filter((i) => i.code === 'chart-segments');
+    const style = { bar: { segments: { size: 6, gap: 2 } } };
+    assert.equal(segIssues({ type: 'custom:lcards-chart', chart_type: 'column', style, sources: [{ entity: 'sensor.a', stack: 'total' }, { entity: 'sensor.b', stack: 'total' }] }).length, 1);
+    assert.equal(segIssues({ type: 'custom:lcards-chart', chart_type: 'column', style, sources: [{ entity: 'sensor.a' }, { entity: 'sensor.b' }] }).length, 0);
+    // a stacked line on a column chart doesn't stop the bars
+    assert.equal(segIssues({ type: 'custom:lcards-chart', chart_type: 'column', style, sources: [{ entity: 'sensor.a' }, { entity: 'sensor.b', type: 'line', stack: 'x' }] }).length, 0);
+});

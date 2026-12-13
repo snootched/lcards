@@ -937,6 +937,16 @@ opacityTo: {
                             defaultCollapsed: true
                         },
                         properties: {
+                            live: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'A rippling point on each line, area and scatter series\' newest value, so the chart reads as live (a plain dot with reduced motion). The ripple redraws the chart every frame while it is on screen. Default: off',
+                                'x-ui-hints': {
+                                    label: 'Live point',
+                                    helper: 'A rippling point on the newest value of each line, area and scatter series',
+                                    selector: { boolean: {} }
+                                }
+                            },
                             size: {
                                 type: 'number',
                                 minimum: 0,
@@ -1167,6 +1177,15 @@ opacityTo: {
                                     selector: {
                                         boolean: {}
                                     }
+                                }
+                            },
+                            end: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'Write each line and area series\' name and newest value where its line ends, in the series\' colour (the plot leaves room on the right). Default: off',
+                                'x-ui-hints': {
+                                    label: 'Name and value at the end of each line',
+                                    selector: { boolean: {} }
                                 }
                             },
                             offsetY: {
@@ -1976,11 +1995,34 @@ opacityTo: {
                                 type: 'number',
                                 minimum: 0,
                                 maximum: 50,
-                                description: 'Corner radius of bars and columns in px (default 0)',
+                                description: 'Corner radius of bars and columns in px (default 0). With segments, any value above 0 rounds every block',
                                 'x-ui-hints': {
                                     label: 'Corner radius',
                                     selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } }
                                 }
+                            },
+                            segments: {
+                                type: 'object',
+                                description: 'Draw bars and columns as a row of blocks, the last one cut at the value. The blocks line up from bar to bar. Not when a bar series stacks (those keep plain bars). Left out: plain bars',
+                                properties: {
+                                    size: {
+                                        type: 'number',
+                                        minimum: 1,
+                                        maximum: 100,
+                                        default: 6,
+                                        description: 'Each block\'s length along the value, in px. Default: 6',
+                                        'x-ui-hints': { label: 'Block size', selector: { number: { mode: 'slider', min: 1, max: 40, step: 1, unit_of_measurement: 'px' } } }
+                                    },
+                                    gap: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 100,
+                                        default: 2,
+                                        description: 'The space between blocks, in px (ECharts evens it out so the blocks fill the axis). Default: 2',
+                                        'x-ui-hints': { label: 'Gap', selector: { number: { mode: 'slider', min: 0, max: 20, step: 1, unit_of_measurement: 'px' } } }
+                                    }
+                                },
+                                additionalProperties: false
                             }
                         },
                         additionalProperties: false

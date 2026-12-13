@@ -163,6 +163,20 @@ export class ChartHost {
     this._updateDragToZoom();
   }
 
+  /**
+   * Stop or start the chart's animations (off screen: the live point's ripple
+   * would repaint every frame for nobody).
+   * @param {boolean} paused
+   */
+  setPaused(paused) {
+    if (this.disposed) return;
+    const animation = this.chart.getZr()?.animation;
+    if (!animation || !!this._paused === paused) return;
+    this._paused = paused;
+    if (paused) animation.pause();
+    else animation.resume();
+  }
+
   /** Follow the container's size. */
   resize() {
     if (!this.disposed) this.chart.resize();

@@ -345,7 +345,8 @@ export function buildChartOptions({
     if (!isObject(s.echarts_options)) return;
     const own = resolveRawColors(s.echarts_options, ctx.color);
     for (const entry of option.series ?? []) {
-      if (entry.id === `s${i}` || String(entry.id).startsWith(`s${i}-`)) mergeEchartsOptions(entry, own);
+      // its own series (a range's two lines), not the live point (style.markers.live)
+      if (entry.id === `s${i}` || (String(entry.id).startsWith(`s${i}-`) && entry.id !== `s${i}-live`)) mergeEchartsOptions(entry, own);
     }
   });
   const raw = resolvedStyle.echarts_options;

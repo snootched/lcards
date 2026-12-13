@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants, chart-line-extras]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -217,6 +217,14 @@ releases:
           - "The wind sensors follow the clock: give them a few hours of history."
         session: "Chart variants 2026-12-13"
         docs: /cards/chart/types#wind-rose
+        public: false
+      - file: chart-line-extras
+        summary: "Line and bar extras: a live point and end labels on lines, segmented columns"
+        description:
+          - "style.markers.live ripples on each line's newest point (a plain dot with reduced motion); style.data_labels.end names each line where it ends."
+          - "style.bar.segments draws the columns as blocks lined up across the chart; the bottom chart mixes segmented columns with a live line."
+        session: "Chart variants phase 2 2026-12-13"
+        docs: /cards/chart/styling#style-bar-segments
         public: false
   - version: "2026.12.0"
     views:

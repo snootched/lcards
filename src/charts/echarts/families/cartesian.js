@@ -36,6 +36,9 @@ export function timeAxisLevels(amPm) {
   };
 }
 
+/** How far an end label stands from the line's end when the live point ripples there (its ring grows to about 15 px). */
+const LIVE_LABEL_DISTANCE = 16;
+
 /**
  * The drawing a series uses: its own `type`, else the chart's. Range, candle and
  * box charts draw every series their way (their values are arrays).
@@ -246,9 +249,40 @@ export function buildCartesian(ctx) {
   const fillOpacity = Number(style.fill?.opacity ?? (chartType === 'rangeArea' ? 0.35 : 0.7));
   // 0 to 20, as the field says (a bigger number covered the axis labels)
   const markerSize = Math.min(20, Math.max(0, Number(style.markers?.size ?? 0) || 0));
+  // style.markers.live: a ripple on each line, area and scatter series' newest point
+  const livePoint = style.markers?.live === true;
+  // style.data_labels.end: the series' name and value where its line ends
+  const endLabels = style.data_labels?.end === true;
+  /** End labels drawn, for the grid's right margin: [text, font size] */
+  const endLabelTexts = [];
+  // style.bar.segments: bars as blocks, unless a bar series stacks (the blocks of one
+  // bar would run into the next; the config checker says so)
+  const segmentsOption = style.bar?.segments;
+  const stackedBars = series.some((s) => drawType(chartType, s.type) === 'bar' && typeof s.stack === 'string' && s.stack);
+  const segments = segmentsOption && typeof segmentsOption === 'object' && !stackedBars
+    ? {
+        size: Math.min(100, Math.max(1, Number(segmentsOption.size ?? 6) || 6)),
+        gap: Math.min(100, Math.max(0, Number(segmentsOption.gap ?? 2) || 0))
+      }
+    : null;
   const upColor = color(style.colors?.candlestick?.up, color('theme:colors.status.success', 'var(--lcars-green, #99CC99)'));
   const downColor = color(style.colors?.candlestick?.down, color('theme:colors.status.error', 'var(--lcars-red, #CC6666)'));
   const ownCandleColors = style.colors?.candlestick?.up !== undefined || style.colors?.candlestick?.down !== undefined;
+
+  /**
+   * A series' newest point with a number, as its data holds it ([t, v], or [index, v]
+   * on a category axis), and the number.
+   * @param {number} i
+   * @returns {{coord: any, value: number}|null}
+   */
+  const newestPoint = (i) => {
+    const data = seriesData(i);
+    for (let n = data.length - 1; n >= 0; n--) {
+      const v = Array.isArray(data[n]) ? data[n][1] : data[n];
+      if (typeof v === 'number' && Number.isFinite(v)) return { coord: categories ? [n, v] : data[n], value: v };
+    }
+    return null;
+  };
 
   /** @type {Map<number, {pieces: Array<Record<string, any>>, fallback: string|undefined}>} series colour maps by value */
   const valueColors = new Map();
@@ -292,6 +326,42 @@ export function buildCartesian(ctx) {
           label: { ...pill, position: 'insideEndTop' }, data: [{ type: 'average', name: 'average' }] }
       })
     };
+  };
+
+  /**
+   * style.markers.live: one point on a series' newest value, rippling (a plain dot
+   * with reduced motion). Its own series, `s<i>-live`: silent, no tooltip row, and
+   * named as its series so the legend hides both.
+   * @param {number} i @param {string} c @param {string} kind
+   * @returns {Array<Record<string, any>>}
+   */
+  const liveSeries = (i, c, kind) => {
+    if (!livePoint || horizontal || !['line', 'area', 'scatter'].includes(kind)) return [];
+    const newest = newestPoint(i);
+    if (!newest) return [];
+    const s = series[i];
+    const size = Math.max(8, (kind === 'scatter' ? (markerSize || 6) : markerSize) * 2 + 2);
+    return [{
+      id: `s${i}-live`,
+      name: s.name,
+      type: ctx.reducedMotion ? 'scatter' : 'effectScatter',
+      yAxisIndex: axisIndexOf(s),
+      data: [newest.coord],
+      symbol: 'circle',
+      symbolSize: size,
+      itemStyle: { color: c },
+      ...(!ctx.reducedMotion && { showEffectOn: 'render', rippleEffect: { brushType: 'stroke', scale: 3, period: 3, number: 2 } }),
+      // a canvas layer of its own: the ripple repaints only this layer each frame, not the
+      // lines under it (measured on the laptop: the whole chart repainting cost about 29% of
+      // the main thread)
+      zlevel: 1,
+      z: 4,
+      silent: true,
+      legendHoverLink: false,
+      tooltip: { show: false },
+      label: { show: false },
+      animation: false
+    }];
   };
 
   const echartsSeries = series.flatMap((s, i) => {
@@ -340,6 +410,23 @@ export function buildCartesian(ctx) {
       animationDelay: anim.seriesDelay(i),
       emphasis: { focus: 'none' }
     };
+    if (kind === 'bar' && segments) {
+      const fill = fillStyle(ctx, fillBase, opacity);
+      // blocks of `size` px along the value, `gap` px apart, counted along the whole
+      // axis (so they line up from bar to bar) and the last one cut at the value
+      return {
+        ...base,
+        type: 'pictorialBar',
+        symbol: Number(style.bar?.border_radius ?? 0) > 0 ? 'roundRect' : 'rect',
+        symbolRepeat: true,
+        symbolClip: true,
+        symbolSize: horizontal ? [segments.size, '100%'] : ['100%', segments.size],
+        symbolMargin: segments.gap / 2,
+        barMaxWidth: 48,
+        barGap: '30%',
+        itemStyle: { color: fill.color, opacity: fill.opacity }
+      };
+    }
     if (kind === 'bar') {
       const fill = fillStyle(ctx, fillBase, opacity);
       return {
@@ -356,7 +443,7 @@ export function buildCartesian(ctx) {
       };
     }
     if (kind === 'scatter') {
-      return { ...base, type: 'scatter', ...markers };
+      return [{ ...base, type: 'scatter', ...markers }, ...liveSeries(i, c, kind)];
     }
     if (kind === 'candle') {
       // one series: rising and falling in the status colours; several: each in
@@ -416,7 +503,24 @@ export function buildCartesian(ctx) {
       // stacked areas fill down to the series below them
       line.areaStyle = { ...(!pieces && { color: fill.color }), opacity: pieces ? Math.min(fill.opacity, 0.35) : fill.opacity, ...(!stack && { origin: 'start' }), ...(fill.decal && { decal: fill.decal }) };
     }
-    return line;
+    if (endLabels && !horizontal) {
+      const fontSize = Number(style.data_labels?.font_size ?? text.fontSize);
+      const endText = (/** @type {any} */ v) => `${s.name ?? ''}  ${formatValue(hass, v, { decimals: seriesDecimals, unit: s.unit })}`;
+      const newest = newestPoint(i);
+      if (newest) endLabelTexts.push([endText(newest.value), fontSize]);
+      line.endLabel = {
+        show: true,
+        // clear of the live point's ripple when that is on
+        distance: livePoint ? LIVE_LABEL_DISTANCE : 6,
+        color: c,
+        fontFamily: text.fontFamily,
+        fontSize,
+        // the number counts to its new value on an update (not with reduced motion)
+        valueAnimation: !ctx.reducedMotion,
+        formatter: (/** @type {any} */ p) => endText(Array.isArray(p.value) ? p.value[1] : p.value)
+      };
+    }
+    return [line, ...liveSeries(i, c, kind)];
   });
 
   // value colours: one hidden visualMap per series that has them
@@ -476,9 +580,13 @@ export function buildCartesian(ctx) {
   const legend = legendOption(ctx, series.map((s) => s.name), series.length > 1);
   const room = legendRoom(ctx, legend);
   const labelsLeft = !horizontal && synced;
+  // end labels sit right of the plot: room for the longest, up to 40% of the width
+  const endRoom = endLabelTexts.length
+    ? Math.round(Math.min(Number(ctx.size?.[0] || 600) * 0.4, Math.max(...endLabelTexts.map(([t, size]) => t.length * size * 0.55)) + (livePoint ? LIVE_LABEL_DISTANCE : 6) + 6))
+    : 0;
   const grid = {
     left: labelsLeft ? Number(style.yaxis?.labels?.width ?? SYNC_GROUP_LABEL_WIDTH) + 8 : 8,
-    right: 16 + (sideCount.right > 1 ? (sideCount.right - 1) * (SYNC_GROUP_LABEL_WIDTH + 4) : 0),
+    right: 16 + endRoom + (sideCount.right > 1 ? (sideCount.right - 1) * (SYNC_GROUP_LABEL_WIDTH + 4) : 0),
     top: 12 + (room.top ?? 0),
     // a fixed grid (sync_group) leaves the x labels' room itself
     bottom: 8 + (room.bottom ?? 0) + (labelsLeft && (style.xaxis?.labels?.show ?? true) ? text.fontSize + 12 : 0),

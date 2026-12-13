@@ -814,3 +814,33 @@ test('the selected type\'s info is a row under its tile, and moves with the pick
     expect(treemap.gap).toBeLessThan(30);
     expect(treemap.text).toContain('Treemap');
 });
+
+// Line and bar extras (2026.12): the studio fields
+test('segmented bars: the switch adds style.bar.segments and shows its fields; live point and end labels have fields', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'column', sources: [{ entity: 'sensor.demo_power' }] }, 'appearance');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const labels = () => [...studio.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        studio.shadowRoot.querySelector('ha-selector.bar-segments').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { segments: studio._workingConfig.style?.bar?.segments, labels: labels() };
+        studio.shadowRoot.querySelector('ha-selector.bar-segments').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        const off = studio._workingConfig.style?.bar?.segments;
+        // a line chart: no segments; live point and end labels on the Elements tab
+        studio._updateConfig('chart_type', 'line');
+        await studio.updateComplete;
+        const lineAppearance = labels();
+        studio._activeTab = 'elements';
+        await studio.updateComplete;
+        return { before, on, off, line: labels(), lineAppearance };
+    });
+    expect(r.before).toContain('Segmented bars');
+    expect(r.before).not.toContain('Block size');
+    expect(r.on.segments).toEqual({ size: 6 });
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Block size', 'Gap']));
+    expect(r.off).toBeUndefined();
+    expect(r.line).toEqual(expect.arrayContaining(['Live point', 'Name and value at the end of each line']));
+    expect(r.lineAppearance).not.toContain('Segmented bars');
+});

@@ -136,6 +136,42 @@ style:
 | `style.fill.gradient.opacity_to` | number | `0.1` with `opacity_from` set, else the fill opacity × 0.15 | Opacity where the gradient ends, 0 to 1 |
 | `style.bar.border_radius` | number | `0` | Corner radius of columns and bars, px (0 to 50) |
 
+## style.bar.segments
+
+**`style.bar.segments` draws columns and bars as a row of blocks, like an LCARS level meter.** The blocks line up from bar to bar, and the last one is cut at the value.
+
+- Set it to turn it on; `size` and `gap` are the block and the space between blocks, in px. Left out, the bars are plain.
+- Bars that stack (a series `stack`) stay plain, because one bar's blocks would run into the next. The config checker warns about it.
+- On a chart that mixes columns with a line, the columns are blocks and the line is unchanged.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: column
+graph_span: 12h
+sources:
+  - entity: sensor.house_power
+    name: Power
+    group_by:
+      func: avg
+      duration: 1h
+style:
+  bar:
+    segments:
+      size: 6
+      gap: 2
+```
+
+::: details More about segmented bars
+- **Rounded blocks:** with `style.bar.border_radius` above 0, every block gets rounded corners.
+- **Even spacing:** the gap is evened out so the blocks fill the axis exactly, so it can be a fraction of a pixel off the number you set.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.bar.segments` | object | - | Draw columns and bars as blocks; left out, plain bars |
+| `style.bar.segments.size` | number | `6` | Each block's length along the value, px (1 to 100) |
+| `style.bar.segments.gap` | number | `2` | The space between blocks, px (0 to 100) |
+
 ## style.markers
 
 **`style.markers` draws a point on each value.** Points are off on line and area charts; they help on a grouped series with few values.
@@ -164,6 +200,30 @@ style:
 | `style.markers.size` | number | `0` (`6` on scatter) | Point size, px (0 to 20); `0` hides them |
 | `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `rhombus`, `triangle`, `star`, `cross`, `plus` or `line` |
 | `style.markers.stroke.width` | number | `2` (`0` on scatter) | Point outline width, px (0 to 10) |
+| `style.markers.live` | boolean | `false` | A rippling point on each series' newest value: see [Live point](#style-markers-live) |
+
+## style.markers.live
+
+**`style.markers.live` puts a rippling point on each line's newest value, so the chart reads as live.** It suits a chart that follows a sensor in real time, next to [end labels](./labels#style-data-labels-end).
+
+- It works on line, area and scatter series (also a line series on a column chart).
+- With reduced motion it is a plain dot.
+- The ripple redraws its own layer of the chart every frame while the chart is on screen, and stops off screen. Keep it for a chart or two on a dashboard, not every chart on a tablet.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+style:
+  markers:
+    live: true
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.markers.live` | boolean | `false` | A rippling point on each line, area and scatter series' newest value |
 
 ## style.grid
 

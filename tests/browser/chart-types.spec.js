@@ -123,6 +123,59 @@ test('a wind rose with one source says it needs two', async ({ page }) => {
     await expect(card.locator('.chart-error')).toContainText('needs two series');
 });
 
+// Line and bar extras (2026.12): their series types load on demand
+test('live point and end labels draw on a line chart', async ({ page }) => {
+    const card = await mountCase(page, 'chart-live-end', { width: '600', height: '360' });
+    await chartReady(card);
+    const o = await chartOption(card);
+    expect(o.series.filter((/** @type {any} */ s) => s.type === 'effectScatter').map((/** @type {any} */ s) => s.id)).toEqual(['s0-live', 's1-live']);
+    expect(o.series.find((/** @type {any} */ s) => s.id === 's0').endLabel.show).toBe(true);
+    await expectNoErrors(page);
+});
+
+test('segmented columns draw as blocks on a time axis', async ({ page }) => {
+    const card = await mountCase(page, 'chart-segments', { width: '600', height: '360' });
+    await chartReady(card);
+    const o = await chartOption(card);
+    expect(o.series[0].type).toBe('pictorialBar');
+    // blocks on the canvas: many more elements than one bar per hour
+    await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(60);
+    await expectNoErrors(page);
+});
+
+test('off screen the chart\'s animations stop (the live point\'s ripple), and start again when it shows', async ({ page }) => {
+    const card = await mountCase(page, 'chart-live-end', { width: '600', height: '360' });
+    await chartReady(card);
+    const paused = () => card.evaluate((el) => !!(/** @type {any} */ (el))._chart.chart.getZr().animation._paused);
+    expect(await paused()).toBe(false);
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = 'translateY(5000px)'; });
+    await expect.poll(paused).toBe(true);
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = ''; });
+    await expect.poll(paused).toBe(false);
+});
+
+// effectScatter and pictorialBar are in the base chunk: an ECharts instance builds its layouts
+// when it is made, so one loaded later (a rule turning the live point on) drew nothing
+test('turning the live point and segments on in an update draws them (a rule patch)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await chartReady(card);
+    const before = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length);
+    await card.evaluate((el) => {
+        const host = /** @type {any} */ (el)._chart;
+        const option = host.chart.getOption();
+        const first = option.series[0];
+        const last = first.data[first.data.length - 1];
+        host.setOption({ series: [
+            ...option.series,
+            { id: 'probe-live', type: 'effectScatter', data: [last], symbolSize: 8 },
+            { id: 'probe-blocks', type: 'pictorialBar', symbol: 'rect', symbolRepeat: true, symbolClip: true, symbolSize: ['100%', 6], data: first.data.slice(-3) }
+        ] });
+    });
+    // drawn: more elements on the canvas, no errors
+    await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(before + 3);
+    await expectNoErrors(page);
+});
+
 test('a three-spoke radar fills most of a wide card', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });

@@ -273,6 +273,8 @@ export class LCARdSChart extends LCARdSCard {
     this._drawObserver = new IntersectionObserver((entries) => {
       const entry = entries[entries.length - 1];
       this._onScreen = !!entry?.isIntersecting;
+      // nothing animates off screen (the live point's ripple runs every frame)
+      if (!this._isPreviewMode) this._chart?.setPaused(!this._onScreen);
       this._drawIfDue();
     });
     this._drawObserver.observe(this);
@@ -668,6 +670,7 @@ export class LCARdSChart extends LCARdSCard {
       });
       if (!chart) return;
       this._chart = chart;
+      if (!this._isPreviewMode && !this._onScreen) chart.setPaused(true);
       this._chartOptions = options;
       chart.setOption(options, { replace: true });
       this._observeChartSize(container);

@@ -45,9 +45,11 @@ import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
 /** Charts whose series can each be a line, area, column, bar or scatter. */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
 /** Options for lines (shown when a series draws a line or an area). */
-const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array']);
+const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array', 'style.data_labels.end']);
 /** Options for points (shown when a series draws a line, an area or dots). */
-const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke']);
+const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke', 'style.markers.live']);
+/** Options for bars (shown when a series draws columns or bars). */
+const BAR_OPTIONS = new Set(['style.bar.segments.size', 'style.bar.segments.gap']);
 
 /** The sankey guide's picture: supplies feed the house, which holds rooms that hold devices. */
 const SANKEY_DIAGRAM = svg`
@@ -1758,6 +1760,31 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Segmented bars: a switch that adds or removes style.bar.segments, then its
+     * block size and gap. Stacked bars stay plain, and the switch says so.
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSegmentFields() {
+        if (!this._applies('style.bar.segments.size')) return '';
+        const on = !!this._getConfigValue('style.bar.segments');
+        const kinds = ['bar', 'column'];
+        const type = this._workingConfig.chart_type ?? 'line';
+        const stacked = (this._workingConfig.sources ?? []).some((/** @type {any} */ s) => kinds.includes(s?.type ?? type) && typeof s?.stack === 'string' && s.stack);
+        return html`
+            <ha-selector class="bar-segments" .hass=${this.hass} .label=${'Segmented bars'}
+                .helper=${stacked ? 'A bar series stacks, so the bars stay plain: segments draw only unstacked bars' : 'Draw each bar as a row of blocks, the last one cut at the value'}
+                .selector=${{ boolean: {} }}
+                .value=${on}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.bar.segments', e.detail.value ? { ...(this._getConfigValue('style.bar.segments') ?? {}), size: this._getConfigValue('style.bar.segments.size') ?? 6 } : undefined)}></ha-selector>
+            ${on ? html`
+                ${this._field('style.bar.segments.size')}
+                ${this._field('style.bar.segments.gap')}
+            ` : ''}
+        `;
+    }
+
+    /**
      * The wind rose's settings. Directions is a number picked from a list (a select
      * gives its value back as text); the speed ranges are typed as a list of numbers
      * and saved when the field is left, so a half-typed "5," is not rewritten.
@@ -2399,6 +2426,7 @@ export class LCARdSChartStudioDialog extends LitElement {
         if (!MIXED_TYPES.has(type)) return true;
         if (LINE_OPTIONS.has(path)) return this._drawsAny(['line', 'area']);
         if (MARKER_OPTIONS.has(path)) return this._drawsAny(['line', 'area', 'scatter']);
+        if (BAR_OPTIONS.has(path)) return this._drawsAny(['bar', 'column']);
         return true;
     }
 
@@ -2701,6 +2729,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
                 ${fillType === 'image' ? this._field('style.fill.image') : ''}
                 ${this._field('style.bar.border_radius')}
+                ${this._renderSegmentFields()}
             </lcards-form-section>
             ` : ''}
 
@@ -2791,7 +2820,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-message>
 
             <!-- Markers Configuration -->
-            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width']) ? html`
+            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.markers.live']) ? html`
             <lcards-form-section
                 header="Markers Configuration"
                 description="Data point marker styling"
@@ -2812,6 +2841,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.markers.stroke.width', {
                     label: 'Marker Stroke Width',
                     helper: 'Border width around markers'
+                })}
+
+                ${this._field('style.markers.live', {
+                    label: 'Live point',
+                    helper: 'A rippling point on the newest value of each line, area and scatter series (a plain dot with reduced motion). It redraws the chart every frame while on screen'
                 })}
             </lcards-form-section>
             ` : ''}
@@ -2926,7 +2960,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             ` : ''}
 
             <!-- Data Labels Configuration -->
-            ${this._anyApplies(['style.data_labels.show']) ? html`
+            ${this._anyApplies(['style.data_labels.show', 'style.data_labels.end']) ? html`
             <lcards-form-section
                 header="Data Labels"
                 description="Labels displayed on data points"
@@ -2936,6 +2970,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.data_labels.show', {
                     label: 'Show Data Labels',
                     helper: 'Write each value on the chart (a slice\'s percentage on pies); can be cluttered with many points'
+                })}
+
+                ${this._field('style.data_labels.end', {
+                    label: 'Name and value at the end of each line',
+                    helper: 'Each line\'s name and newest value where it ends, in its colour'
                 })}
 
                 ${this._getConfigValue('style.data_labels.show') === true ? html`

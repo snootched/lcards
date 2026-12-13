@@ -947,6 +947,13 @@ export function createConfigValidator({ entries, registries = null }) {
       if (!variants) add('warning', 'chart-variant', 'chart_variant', `chart type "${type}" has no variants: chart_variant is ignored`);
       else if (!variants.includes(node.chart_variant)) add('warning', 'chart-variant', 'chart_variant', `"${node.chart_variant}" is not a variant of ${type} (one of ${variants.join(', ')}): the ${variants[0]} variant is drawn`);
     }
+    // style.bar.segments: a stacked bar series keeps plain bars (the blocks of one bar would run into the next)
+    if (tag === 'lcards-chart' && node.style?.bar?.segments && Array.isArray(node.sources)) {
+      const barTypes = ['bar', 'column'];
+      const chartBars = barTypes.includes(node.chart_type);
+      const stacked = node.sources.some((/** @type {any} */ s) => s && typeof s.stack === 'string' && s.stack && (s.type ? barTypes.includes(s.type) : chartBars));
+      if (stacked) add('warning', 'chart-segments', 'style.bar.segments', 'a bar series stacks (stack:), so the bars stay plain: segments draw only unstacked bars');
+    }
     if (migrator) {
       const { changed, notes } = migrator(node);
       if (changed) add('warning', 'legacy-format', '', `legacy ${tag === 'lcards-chart' ? 'chart' : 'data grid'} format (still works; ${notes.join('; ') || 'legacy keys'})`);
