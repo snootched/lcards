@@ -65,6 +65,11 @@ export const OPTION_CHART_TYPES = {
     'span.offset': ALL,
     sync_group: except(ALL, LATEST),
     yaxis: CART,
+    // split into a small chart per series (not horizontal bars)
+    'split.start': except(MIXED, ['bar']),
+    'split.chip': except(MIXED, ['bar']),
+    'split.columns': except(MIXED, ['bar']),
+    'split.same_scale': except(MIXED, ['bar']),
     state_bands: STATE_BANDS,
 
     // colours

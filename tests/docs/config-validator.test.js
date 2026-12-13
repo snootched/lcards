@@ -643,3 +643,15 @@ test('style.bar.segments on stacked bars is a warning: they stay plain', () => {
     // a stacked line on a column chart doesn't stop the bars
     assert.equal(segIssues({ type: 'custom:lcards-chart', chart_type: 'column', style, sources: [{ entity: 'sensor.a' }, { entity: 'sensor.b', type: 'line', stack: 'x' }] }).length, 0);
 });
+
+test('split: a chart type that can\'t split, several y axes or stacks get a warning', () => {
+    const splitIssues = (config) => check(config).filter((i) => i.code === 'chart-split');
+    const sources = [{ entity: 'sensor.a' }, { entity: 'sensor.b' }];
+    assert.equal(splitIssues({ type: 'custom:lcards-chart', chart_type: 'line', split: {}, sources }).length, 0);
+    assert.equal(splitIssues({ type: 'custom:lcards-chart', chart_type: 'pie', split: {}, sources }).length, 1);
+    assert.equal(splitIssues({ type: 'custom:lcards-chart', chart_type: 'line', split: {}, yaxis: [{ id: 'a' }, { id: 'b', opposite: true }], sources }).length, 1);
+    assert.equal(splitIssues({ type: 'custom:lcards-chart', chart_type: 'column', split: {}, sources: sources.map((x) => ({ ...x, stack: 't' })) }).length, 1);
+    // the action
+    assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart', card: 'deck', split: 'toggle' } }).filter((i) => i.severity === 'error').length, 0);
+    assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart' } }).filter((i) => i.message.includes('split-chart needs card')).length, 1);
+});

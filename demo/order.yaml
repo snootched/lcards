@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants, chart-line-extras]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants, chart-line-extras, chart-split]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -225,6 +225,14 @@ releases:
           - "style.bar.segments draws the columns as blocks lined up across the chart; the bottom chart mixes segmented columns with a live line."
         session: "Chart variants phase 2 2026-12-13"
         docs: /cards/chart/styling#style-bar-segments
+        public: false
+      - file: chart-split
+        summary: "Chart split and join: one chart splits into a small chart per series and joins back"
+        description:
+          - "Tap the Split chip on the chart, or the Split and Join buttons (split-chart action by the chart's id)."
+          - "The column chart below opens split with its own scales (same_scale: false)."
+        session: "Chart split 2026-12-13"
+        docs: /cards/chart/series#split
         public: false
   - version: "2026.12.0"
     views:

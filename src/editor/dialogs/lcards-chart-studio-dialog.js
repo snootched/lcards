@@ -1760,6 +1760,41 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * Split and join: a switch that adds or removes `split`, then its settings,
+     * and what the chart needs (two series or more, an id for actions).
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSplitSettings() {
+        if (!this._applies('split.start')) return '';
+        const on = !!this._workingConfig.split;
+        const count = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources.length : 0;
+        const id = this._workingConfig.id;
+        return html`
+            <lcards-form-section
+                header="Split"
+                description="Split into a small chart per series, in the same space, and join back"
+                icon="mdi:view-grid-outline"
+                ?expanded=${true}>
+                <ha-selector class="split-allow" .hass=${this.hass} .label=${'Can split'}
+                    .helper=${count < 2 ? 'Needs two series or more' : 'A Split chip on the chart; buttons and automations can split it too'}
+                    .selector=${{ boolean: {} }}
+                    .value=${on}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('split', e.detail.value ? { ...(this._workingConfig.split ?? {}) } : undefined)}></ha-selector>
+                ${on ? html`
+                    ${this._field('split.start')}
+                    ${this._field('split.chip')}
+                    ${this._field('split.columns')}
+                    ${this._field('split.same_scale')}
+                    <lcards-message type="info">${id
+                        ? `A button splits it with the split-chart action and card: ${id}; an automation with lcards.split_chart and card_id: ${id}.`
+                        : 'To split it from a button or an automation, give the chart an id (YAML: id) and use the split-chart action or lcards.split_chart.'}</lcards-message>
+                ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
      * Segmented bars: a switch that adds or removes style.bar.segments, then its
      * block size and gap. Stacked bars stay plain, and the switch says so.
      * @returns {TemplateResult|string}
@@ -2616,6 +2651,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             ` : ''}
 
             ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeySettings() : ''}
+            ${this._renderSplitSettings()}
             ${this._workingConfig.chart_type === 'polarBar' && chartVariantOf(this._workingConfig) === 'wind_rose' ? html`
                 <lcards-form-section
                     header="Wind rose"

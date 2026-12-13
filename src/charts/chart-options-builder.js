@@ -49,6 +49,7 @@ import { buildBar3D } from './echarts/families/bar3d.js';
 import { buildSurface } from './echarts/families/surface.js';
 import { buildScatter3D } from './echarts/families/scatter3d.js';
 import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/style.js';
+import { splitAllowed, applySplit } from './echarts/split.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
 export { LATEST_VALUE_CHART_TYPES, TIME_AXIS_CHART_TYPES, SYNC_WINDOW_STEP_MS };
@@ -257,6 +258,7 @@ function zoomAndToolbox(ctx) {
  * @property {Array<any>} [bands] - state bands (normalizeStateBands)
  * @property {Array<Array<{t: number, v: any}>|undefined>} [bandPoints]
  * @property {boolean} [reducedMotion]
+ * @property {boolean} [split] - a chart with `split`: drawn split now (the card's toggle), else joined
  */
 
 /**
@@ -266,7 +268,7 @@ function zoomAndToolbox(ctx) {
  */
 export function buildChartOptions({
   config, style, series, points, span = null, size = [400, 200], hass, resolveStyle,
-  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false
+  element = null, timeline, bands = [], bandPoints = [], reducedMotion = false, split = undefined
 }) {
   const chartType = chartTypeOf(config);
   const variant = chartVariantOf(config);
@@ -338,6 +340,19 @@ export function buildChartOptions({
     } else if (resolvedStyle.display?.toolbar) {
       option.toolbox = { show: true, right: 8, top: 0, feature: { saveAsImage: { title: 'Save as image', backgroundColor: 'transparent' } } };
     }
+  }
+
+  // split and join: every series on a grid of its own, laid over each other or in cells
+  if (splitAllowed(config, series.length)) {
+    applySplit(option, {
+      split: split ?? config.split?.start === true,
+      count: series.length,
+      size,
+      config,
+      series,
+      colors: series.map((_, i) => option.series?.find((/** @type {any} */ e) => e.id === `s${i}`)?.color),
+      text: textBasics(ctx)
+    });
   }
 
   // raw ECharts options: each source's own on its series, then the chart's

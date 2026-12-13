@@ -844,3 +844,25 @@ test('segmented bars: the switch adds style.bar.segments and shows its fields; l
     expect(r.line).toEqual(expect.arrayContaining(['Live point', 'Name and value at the end of each line']));
     expect(r.lineAppearance).not.toContain('Segmented bars');
 });
+
+test('split: the switch adds split and shows its settings and how to reach the chart by id', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', id: 'deck', chart_type: 'line', sources: [{ entity: 'sensor.demo_power' }, { entity: 'sensor.demo_humidity' }] }, 'appearance');
+    expect(await sectionHeaders(page)).toContain('Split');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = () => studio.shadowRoot.querySelector('lcards-form-section[header="Split"]');
+        const labels = () => [...section().querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        section().querySelector('ha-selector.split-allow').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { split: studio._workingConfig.split, labels: labels(), note: section().querySelector('lcards-message')?.textContent ?? '' };
+        section().querySelector('ha-selector.split-allow').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        return { before, on, off: studio._workingConfig.split };
+    });
+    expect(r.before).toEqual(['Can split']);
+    expect(r.on.split).toEqual({});
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Open split', 'Split chip on the chart', 'Columns', 'Same scale for every small chart']));
+    expect(r.on.note).toContain('card: deck');
+    expect(r.off).toBeUndefined();
+});

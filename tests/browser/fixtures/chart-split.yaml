@@ -1,0 +1,16 @@
+# A chart that splits into a small chart per series and joins back (split, chart-types.spec.js)
+type: custom:lcards-chart
+id: deck_temps
+chart_type: line
+graph_span: 12h
+sources:
+  - entity: sensor.demo_temperature
+    name: Inside
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+  - entity: sensor.demo_humidity
+    name: Humidity
+  - entity: sensor.demo_battery
+    name: Battery
+split:
+  columns: 2

@@ -14,6 +14,7 @@ Provides the lcards.* action namespace:
   lcards.trigger_effect   — fire a named screen effect on target devices/users
   lcards.play_sound       — play a sound effect on target devices/users
   lcards.fly_to           — fly an astrometrics card's camera to a view or point
+  lcards.split_chart      — split a chart card into a small chart per series, or join it back
   lcards.set_clock        — set an astrometrics card's scene date and rate
 
 All services accept four optional targeting fields (all may be combined):
@@ -207,6 +208,7 @@ SERVICE_BORG_ASSIMILATE   = "borg_assimilate"    # Easter egg
 SERVICE_BORG_DEASSIMILATE = "borg_deassimilate"  # Easter egg — restores normal state
 SERVICE_FLY_TO            = "fly_to"
 SERVICE_SET_CLOCK         = "set_clock"
+SERVICE_SPLIT_CHART       = "split_chart"
 
 _ALL_SERVICES = [
     SERVICE_SET_ALERT_MODE,
@@ -227,6 +229,7 @@ _ALL_SERVICES = [
     SERVICE_BORG_DEASSIMILATE,
     SERVICE_FLY_TO,
     SERVICE_SET_CLOCK,
+    SERVICE_SPLIT_CHART,
 ]
 
 
@@ -381,6 +384,18 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         _LOGGER.info("LCARdS service: fly_to %r", payload)
         device_ids, user_ids = await _async_resolve_targets(hass, call)
         _fire_targeted_event(hass, "fly_to", payload, device_ids, user_ids)
+
+    async def handle_split_chart(call: ServiceCall) -> None:
+        """Split a chart card into a small chart per series, join it, or toggle.
+
+        ``card_id`` is the chart's ``id``; ``split`` is ``toggle`` (default),
+        ``split`` or ``join``. Every open dashboard showing that chart follows
+        unless targeted. Not saved: a reload opens the chart as its config says.
+        """
+        payload: dict = {"card_id": call.data["card_id"], "split": call.data.get("split", "toggle")}
+        _LOGGER.info("LCARdS service: split_chart %r", payload)
+        device_ids, user_ids = await _async_resolve_targets(hass, call)
+        _fire_targeted_event(hass, "split_chart", payload, device_ids, user_ids)
 
     async def handle_set_clock(call: ServiceCall) -> None:
         """Set an astrometrics card's scene date and rate on target frontends.
@@ -625,6 +640,14 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                 msg="fly_to needs a view or a point",
             ),
         ),
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SPLIT_CHART, handle_split_chart,
+        schema=vol.Schema({
+            vol.Required("card_id"): vol.All(str, vol.Length(min=1)),
+            vol.Optional("split", default="toggle"): vol.In(["toggle", "split", "join"]),
+            **_TARGET_FIELDS,
+        }),
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SET_CLOCK, handle_set_clock,

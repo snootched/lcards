@@ -39,7 +39,7 @@ import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
-import { chartTypeOf, chartVariantOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
+import { chartTypeOf, chartVariantOf, splitAllowed, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
@@ -54,9 +54,13 @@ import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
 import { deepMerge } from '../utils/deepMerge.js';
 import { getChartSchema } from './schemas/chart-schema.js';
 import { liveUpdateAnimation } from '../charts/chart-live-updates.js';
+import { registerChartCard, unregisterChartCard } from './chart-registry.js';
 
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
+
+/** How long a split or join takes, ms. */
+const SPLIT_MORPH_MS = 600;
 
 /** @type {typeof import('../charts/chart-options-builder.js')|null} the option builders, loaded on first draw */
 let chartBuilder = null;
@@ -69,7 +73,9 @@ export class LCARdSChart extends LCARdSCard {
       ...super.properties,
       _chartReady: { type: Boolean, state: true },
       _dataArrived: { type: Boolean, state: true },
-      _zoomed: { type: Boolean, state: true }
+      _zoomed: { type: Boolean, state: true },
+      // config `split`: drawn as a small chart per series now (the chip, split-chart, lcards.split_chart)
+      _split: { type: Boolean, state: true }
     };
   }
 
@@ -153,11 +159,17 @@ export class LCARdSChart extends LCARdSCard {
         }
 
         /* Zoomed with the toolbar off: the way back to the whole window */
-        .reset-zoom {
+        /* the chips over the chart, top right: Reset zoom, Split / Join */
+        .chart-chips {
           position: absolute;
           top: var(--ha-space-1, 4px);
           right: var(--ha-space-1, 4px);
           z-index: 2;
+          display: flex;
+          gap: var(--ha-space-1, 4px);
+        }
+        .reset-zoom,
+        .split-toggle {
           padding: var(--ha-space-1, 4px) var(--ha-space-3, 12px);
           border: none;
           border-radius: var(--ha-border-radius-pill, 9999px);
@@ -168,7 +180,8 @@ export class LCARdSChart extends LCARdSCard {
           text-transform: uppercase;
           cursor: pointer;
         }
-        .reset-zoom:focus-visible {
+        .reset-zoom:focus-visible,
+        .split-toggle:focus-visible {
           outline: var(--ha-border-width-md) solid var(--primary-text-color);
           outline-offset: 2px;
         }
@@ -254,6 +267,8 @@ export class LCARdSChart extends LCARdSCard {
   async _onConnected() {
     // The base initialises singletons (DataSourceManager etc.) here.
     await super._onConnected();
+    // by its id for split-chart and lcards.split_chart (not the card picker's sample)
+    if (this.isConnected && !this._checkForAncestor(['hui-card-picker'])) registerChartCard(this);
     this._watchDrawVisibility();
     if (this._firstUpdateDone && !this._fetcher && this.isConnected) {
       await this._startLoading();
@@ -453,6 +468,16 @@ export class LCARdSChart extends LCARdSCard {
       const container = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart-container'));
       this._chartOptions = this._buildChartOptions(container?.offsetWidth || 400, container?.offsetHeight || 200);
       if (live) liveUpdateAnimation(this._chartOptions, this.config);
+      if (this._morphNext) {
+        // split or join: each line glides to its new place (at once with reduced motion)
+        this._morphNext = false;
+        const still = prefersReducedMotion();
+        const morph = { animationDuration: still ? 0 : SPLIT_MORPH_MS, animationDurationUpdate: still ? 0 : SPLIT_MORPH_MS, animationEasingUpdate: 'cubicInOut', animationDelay: 0, animationDelayUpdate: 0 };
+        Object.assign(this._chartOptions, { animation: !still, ...morph });
+        // every series moves together: ECharts replays a series' entrance (with the
+        // preset's stagger) when it moves to another grid
+        for (const entry of this._chartOptions.series ?? []) Object.assign(entry, morph);
+      }
       this._chart.setOption(this._chartOptions, { replace });
     } catch (error) {
       lcardsLog.error('[LCARdSChart] Error updating chart:', error);
@@ -753,6 +778,31 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
+   * Whether this chart can split (config `split`, a line, area, column or
+   * scatter chart with two series or more).
+   * @returns {boolean}
+   */
+  canSplit() {
+    return splitAllowed(this.config, this._series?.length ?? 0);
+  }
+
+  /**
+   * Split the chart into a small chart per series, join it back, or toggle,
+   * animated (the chip, `action: split-chart`, `lcards.split_chart`). Not saved.
+   * @param {'toggle'|'split'|'join'} [mode]
+   * @returns {boolean} false when the chart can't split or the mode is unknown
+   */
+  setSplit(mode = 'toggle') {
+    if (!this.canSplit() || !['toggle', 'split', 'join'].includes(mode)) return false;
+    const next = mode === 'toggle' ? !this._split : mode === 'split';
+    if (next === this._split) return true;
+    this._split = next;
+    this._morphNext = true;
+    this._draw();
+    return true;
+  }
+
+  /**
    * Follow the container's size (sidebar, edit mode, rotation). ECharts fills
    * its container; sizes fitted to the card (radar, half gauges) are built again.
    * @private
@@ -811,7 +861,8 @@ export class LCARdSChart extends LCARdSCard {
       timeline: this._timelineContext(),
       bands: this._bands,
       bandPoints: this._bandPoints,
-      reducedMotion: prefersReducedMotion()
+      reducedMotion: prefersReducedMotion(),
+      split: this._split
     });
   }
 
@@ -846,6 +897,8 @@ export class LCARdSChart extends LCARdSCard {
     // normalised where they are read, chart-sources.js); the editor writes the
     // conversion back when the user saves.
     super.setConfig(migrateChartStyle(config).config);
+    // a new config opens as it says (split.start); the toggle isn't saved
+    this._split = this.config?.split?.start === true;
 
     if (this._firstUpdateDone && this.isConnected) {
       this._startLoading();
@@ -892,9 +945,15 @@ export class LCARdSChart extends LCARdSCard {
     return html`
       <div class="lcards-card-container">
         <div class="chart-container"></div>
-        ${this._zoomed && !this.config.style?.display?.toolbar
-          ? html`<button class="reset-zoom" type="button" @click=${this._resetZoom}>Reset zoom</button>`
-          : ''}
+        <div class="chart-chips">
+          ${this._zoomed && !this.config.style?.display?.toolbar
+            ? html`<button class="reset-zoom" type="button" @click=${() => { this._playSound('card_tap'); this._resetZoom(); }}>Reset zoom</button>`
+            : ''}
+          ${this._chartReady && this.config.split?.chip !== false && this.canSplit()
+            ? html`<button class="split-toggle" type="button" aria-pressed=${this._split ? 'true' : 'false'}
+                @click=${() => { this._playSound('card_tap'); this.setSplit('toggle'); }}>${this._split ? 'Join' : 'Split'}</button>`
+            : ''}
+        </div>
         ${this._error || problems.length
           ? html`<div class="chart-overlay chart-error">${this._error ?? problems[0]}</div>`
           : !this._dataArrived
@@ -953,6 +1012,7 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onDisconnected() {
+    unregisterChartCard(this);
     this._stopWatchingDrawVisibility();
     this._leaveSyncGroup();
     this._stopLoading();

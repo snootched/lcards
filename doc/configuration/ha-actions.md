@@ -21,6 +21,7 @@ moved_anchors:
 | [Screen Effects](#screen-effect-actions) | `lcards.trigger_effect`, `lcards.clear_effect` |
 | [Sound](#sound-actions) | `lcards.play_sound` |
 | [Astrometrics](#astrometrics-actions) | `lcards.fly_to`, `lcards.set_clock` |
+| [Charts](#chart-actions) | `lcards.split_chart` |
 | [Portal Overlay](#portal-overlay-actions) | `lcards.show_portal_card`, `lcards.clear_portal_card` |
 | [Borg Assimilation](#borg-assimilation-actions) | `lcards.borg_assimilate`, `lcards.borg_deassimilate` |
 | [Frontend Control](#frontend-control-actions) | `lcards.reload`, `lcards.set_log_level` |
@@ -301,6 +302,34 @@ data:
 | `date` | string | keeps running | `now`, or an ISO date and time (`2026-10-30`, `2026-10-30T12:00:00Z`). A date and time helper's state works too (local time) |
 | `rate` | string / number | unchanged | Days per second (`1` a day a second, `0` holds it, negative runs back), `live` for real time, or with a unit as the time slider shows it: `1 h/s`, `30 d/s`, `1 y/s` (units `s`, `min`, `h`, `d`, `w`, `mo`, `y`) |
 | [Targeting](#targeting) | - | every browser | `target_device_ids`, `target_device_names`, `target_user_ids`, `target_user_names` |
+
+---
+
+## Chart Actions
+
+**Split a [chart card](/cards/chart/) into a small chart per series, or join it back, from an automation**, for example to show every room's temperature on its own when the heating comes on. The chart needs an `id` and [`split`](/cards/chart/series#split) in its config; every open dashboard showing that chart follows, unless you target devices or users.
+
+### lcards.split_chart
+
+**Splits the chart, joins it, or toggles between them.** The split is not saved: a reload opens the chart as its config says.
+
+- From another LCARdS card on the same dashboard, the `split-chart` card action does the same without a round trip: see [split](/cards/chart/series#split).
+
+```yaml
+# Every room on its own on the hall tablet while the heating runs
+action: lcards.split_chart
+data:
+  card_id: deck_temperatures
+  split: split
+  target_device_names:
+    - Hall Tablet
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `card_id` | string | required | The chart's `id` |
+| `split` | string | `toggle` | `split`, `join` or `toggle` |
+| [Targeting](#targeting) | | | Optional: only some devices or users |
 
 ---
 

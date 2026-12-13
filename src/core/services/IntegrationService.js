@@ -710,6 +710,11 @@ export class IntegrationService extends BaseService {
                 lcardsLog.info(`[IntegrationService] fly_to '${payload.card_id}': ${flown} card(s) here`);
                 break;
             }
+            case 'split_chart': {
+                const split = window.lcards?.cards?.chart?.split(payload.card_id, payload.split ?? 'toggle') ?? 0;
+                lcardsLog.info(`[IntegrationService] split_chart '${payload.card_id}': ${split} chart(s) here`);
+                break;
+            }
             case 'set_clock': {
                 const set = window.lcards?.cards?.astrometrics?.setClock(payload.card_id, { date: payload.date, rate: payload.rate }) ?? 0;
                 lcardsLog.info(`[IntegrationService] set_clock '${payload.card_id}': ${set} card(s) here`);

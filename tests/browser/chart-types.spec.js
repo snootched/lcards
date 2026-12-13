@@ -176,6 +176,77 @@ test('turning the live point and segments on in an update draws them (a rule pat
     await expectNoErrors(page);
 });
 
+// split (2026.12): a chart that splits into a small chart per series and joins back
+/** The chart's grid rectangles, rounded: '29,18 655x344' each. */
+const gridRects = (/** @type {import('@playwright/test').Locator} */ card) => card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getModel().findComponents({ mainType: 'grid' })
+    .map((/** @type {any} */ g) => { const r = g.coordinateSystem.getRect(); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`; }));
+
+test('split: the chip splits the chart into a cell per series and joins it back', async ({ page }) => {
+    const card = await mountCase(page, 'chart-split', { width: '700', height: '420' });
+    await chartReady(card);
+    const chip = card.locator('.split-toggle');
+    await expect(chip).toHaveText('Split');
+    // joined: every grid on one box
+    expect(new Set(await gridRects(card)).size).toBe(1);
+    await chip.click();
+    await expect(chip).toHaveText('Join');
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    // split: four cells, two columns
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    const titles = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getOption().graphic[0].elements
+        .filter((/** @type {any} */ g) => String(g.id).startsWith('lcards-split-title')).map((/** @type {any} */ g) => g.style.text));
+    expect(titles).toEqual(['Inside', 'Outside', 'Humidity', 'Battery']);
+    // the chip sounds like any LCARdS tap (the page-wide listener skips LCARdS cards)
+    await page.evaluate(() => {
+        const sm = /** @type {any} */ (window).lcards.core.soundManager;
+        /** @type {any} */ (window).__played = [];
+        sm.play = (/** @type {string} */ type) => { /** @type {any} */ (window).__played.push(type); };
+    });
+    await chip.click();
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(1);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__played)).toEqual(['card_tap']);
+    await expectNoErrors(page);
+});
+
+test('split: a button\'s split-chart action and lcards.split_chart reach the chart by its id', async ({ page }) => {
+    const card = await mountCase(page, 'chart-split', { width: '700', height: '420' });
+    await chartReady(card);
+    // a button on the same page with tap_action split-chart
+    await page.evaluate(async () => {
+        const chart = /** @type {any} */ (document.querySelector('#mount > *'));
+        const button = /** @type {any} */ (document.createElement('lcards-button'));
+        button.setConfig({ type: 'custom:lcards-button', id: 'split_button', preset: 'lozenge', text: { name: { content: 'Split', show: true } }, tap_action: { action: 'split-chart', card: 'deck_temps', split: 'split' } });
+        button.hass = chart.hass;
+        button.style.cssText = 'display:block;width:200px;height:60px';
+        document.body.appendChild(button);
+        await button.updateComplete;
+    });
+    await page.locator('lcards-button#split_button, body > lcards-button').first().click();
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    // lcards.split_chart: the event the integration fires to every open dashboard
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.integrationService._handleLcardsEvent({ action: 'split_chart', card_id: 'deck_temps', split: 'join' }));
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(1);
+    // targeted at another device: this tab doesn't follow
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.integrationService._handleLcardsEvent({ action: 'split_chart', card_id: 'deck_temps', split: 'split', target_device_ids: ['someone-else'] }));
+    await page.waitForTimeout(300);
+    expect(new Set(await gridRects(card)).size).toBe(1);
+    // the registry: a chart with another id is left alone
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.cards.chart.split('nope'))).toBe(0);
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.cards.chart.split('deck_temps', 'toggle'))).toBe(1);
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    await expectNoErrors(page);
+});
+
+test('split: no chip on a chart without split, or with one series', async ({ page }) => {
+    const card = await mountCase(page, 'chart-two-series', { width: '600', height: '300' });
+    await chartReady(card);
+    await expect(card.locator('.split-toggle')).toHaveCount(0);
+    const config = await card.evaluate((el) => /** @type {any} */ (el).config);
+    await page.evaluate((c) => window.__reconfigure({ ...c, split: {}, sources: c.sources.slice(0, 1) }), config);
+    await chartReady(card);
+    await expect(card.locator('.split-toggle')).toHaveCount(0);
+});
+
 test('a three-spoke radar fills most of a wide card', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });

@@ -453,6 +453,24 @@ test('chart (sections view) draws recorder history of the test helper', async ({
     expect(errors).toEqual([]);
 });
 
+test('lcards.split_chart splits the chart on the page and joins it back; the chip toggles it', async ({ page }) => {
+    const errors = await openDashboard(page, 'chart-sections');
+    const chart = page.locator('lcards-chart#lcards_test_split, lcards-chart').nth(1);
+    const cells = () => chart.evaluate((el) => {
+        const grids = /** @type {any} */ (el)._chart?.chart.getModel().findComponents({ mainType: 'grid' }) ?? [];
+        return new Set(grids.map((/** @type {any} */ g) => { const r = g.coordinateSystem.getRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; })).size;
+    });
+    await expect.poll(cells, { timeout: 20_000 }).toBe(1);
+    await client.callService('lcards', 'split_chart', { card_id: 'lcards_test_split', split: 'split' });
+    await expect.poll(cells, { timeout: 15_000 }).toBe(3);
+    await client.callService('lcards', 'split_chart', { card_id: 'lcards_test_split' });
+    await expect.poll(cells, { timeout: 15_000 }).toBe(1);
+    // the chip on the chart
+    await chart.locator('.split-toggle').click();
+    await expect.poll(cells, { timeout: 10_000 }).toBe(3);
+    expect(errors).toEqual([]);
+});
+
 // Known limitation: the chart sizes to 100% of its parent and masonry columns give it
 // no definite height, so it renders 0px tall. Masonry is not a supported target.
 test.fixme('chart (masonry view) gets a real height and draws', async ({ page }) => {

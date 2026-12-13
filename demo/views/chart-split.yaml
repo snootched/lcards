@@ -1,0 +1,83 @@
+# Split and join (2026-12-13): a chart that splits into a small chart per series in the
+# same space and joins back, animated. The chip on the chart toggles it; the buttons use
+# the split-chart action by the chart's id (lcards.split_chart does the same from an
+# automation). The power meters follow the clock (tests/ha/ha-client.mjs TEST_POWER).
+title: Chart split and join
+path: chart-split
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-chart
+        id: demo_ship_power
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_bridge_console_power
+            name: Console
+          - entity: sensor.lcards_test_bridge_lighting_power
+            name: Lighting
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+          - entity: sensor.lcards_test_cargo_climate_power
+            name: Climate
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+        split:
+          columns: 3
+        style:
+          markers:
+            live: true
+        grid_options:
+          columns: 24
+          rows: 7
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name:
+            content: Split
+            show: true
+        tap_action:
+          action: split-chart
+          card: demo_ship_power
+          split: split
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        preset: lozenge
+        text:
+          name:
+            content: Join
+            show: true
+        tap_action:
+          action: split-chart
+          card: demo_ship_power
+          split: join
+        grid_options:
+          columns: 8
+          rows: 1
+      # columns with their own scales, opening split
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+            group_by:
+              func: avg
+              duration: 5min
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+            group_by:
+              func: avg
+              duration: 5min
+        split:
+          start: true
+          same_scale: false
+        grid_options:
+          columns: 24
+          rows: 5

@@ -521,6 +521,40 @@ export function getChartSchema(options = {}) {
                 }
             },
 
+            split: {
+                type: 'object',
+                description: 'Let a line, area, column or scatter chart with two series or more split into a small chart per series, in the same space, and join back, animated: a Split chip on the chart, the split-chart action or the lcards.split_chart action. The split is not saved. Left out: the chart can\'t split',
+                properties: {
+                    start: {
+                        type: 'boolean',
+                        default: false,
+                        description: 'Open split (a small chart per series). Default: joined',
+                        'x-ui-hints': { label: 'Open split', selector: { boolean: {} } }
+                    },
+                    chip: {
+                        type: 'boolean',
+                        default: true,
+                        description: 'Show the Split / Join chip on the chart (off: only actions split it). Default: on',
+                        'x-ui-hints': { label: 'Split chip on the chart', selector: { boolean: {} } }
+                    },
+                    columns: {
+                        type: 'integer',
+                        minimum: 1,
+                        maximum: 6,
+                        default: 3,
+                        description: 'Small charts across, at most: a narrow card gets fewer (each at least 160 px wide). Default: 3',
+                        'x-ui-hints': { label: 'Columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'slider' } } }
+                    },
+                    same_scale: {
+                        type: 'boolean',
+                        default: true,
+                        description: 'One y scale for every small chart, so levels compare at a glance (off: each fits its own values). Default: on',
+                        'x-ui-hints': { label: 'Same scale for every small chart', selector: { boolean: {} } }
+                    }
+                },
+                additionalProperties: false
+            },
+
             chart_variant: {
                 type: 'string',
                 enum: [...new Set(Object.values(CHART_TYPE_VARIANTS).flat())],

@@ -864,6 +864,67 @@ set_clock:
         text:
           multiple: true
 
+split_chart:
+  name: Split chart
+  description: >
+    Split an LCARdS chart card into a small chart per series in the same
+    space, join it back, or toggle, on every open dashboard showing that chart
+    (or only the targeted devices and users). The chart needs split in its
+    config. Not saved: a reload opens the chart as its config says.
+  fields:
+    card_id:
+      name: Card ID
+      description: The `id` of the chart card.
+      required: true
+      example: deck_temperatures
+      selector:
+        text:
+    split:
+      name: Split
+      description: split, join, or toggle (the default) between them.
+      required: false
+      default: toggle
+      selector:
+        select:
+          options:
+            - toggle
+            - split
+            - join
+    target_device_ids:
+      name: Target Device IDs
+      description: >
+        Limit to specific browser/device UUIDs. Leave empty to broadcast to
+        all connected browsers.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_user_ids:
+      name: Target User IDs
+      description: >
+        Limit to sessions belonging to specific Home Assistant users. Leave empty for all.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_device_names:
+      name: Target Device Names
+      description: >
+        Limit to devices by their friendly display name. Resolved server-side.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_user_names:
+      name: Target User Names
+      description: >
+        Limit to Home Assistant users by their display name. Resolved server-side.
+        Case-insensitive.
+      required: false
+      selector:
+        text:
+          multiple: true
+
 show_portal_card:
   name: Show Portal Card
   description: >

@@ -577,6 +577,12 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                 else astro.setClock(data.card_id, { date: data.date, rate: data.rate });
                 return { context: { id: 'demo' } };
             }
+            // lcards.split_chart: the chart cards of this tab, as IntegrationService does
+            const charts = domain === 'lcards' && service === 'split_chart' ? globalThis.window?.lcards?.cards?.chart : null;
+            if (charts) {
+                charts.split(data.card_id, data.split ?? 'toggle');
+                return { context: { id: 'demo' } };
+            }
             // a script: script.<id>, or script.turn_on with its entity
             if (domain === 'script') {
                 const byEntity = ['turn_on', 'turn_off', 'toggle'].includes(service);

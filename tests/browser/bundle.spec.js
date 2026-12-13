@@ -97,7 +97,10 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // and the section strategy registration took it to 510.4 KB br.
     // 520,000 until 2026-11-29: the K4 kiosk fixes (WebGL restore, keyed entity scan,
     // backgrounds that degrade instead of stopping) took it to 520.3 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(530_000);
+    // 530,000 until 2026-12-13: the chart's card side for variants, line extras and split
+    // (schemas, the chart registry, the Split chip, the split-chart action) took it to
+    // 530.5 KB br; the builders stay lazy.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(540_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

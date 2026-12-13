@@ -49,6 +49,23 @@ export const X_AXIS_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'sca
 /** Chart types the cartesian builder draws (an x axis, one or more y axes). */
 export const CARTESIAN_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot']);
 
+/** Chart types that can split into a small chart per series (config `split`, echarts/split.js). */
+export const SPLIT_CHART_TYPES = new Set(['line', 'area', 'column', 'scatter']);
+
+/**
+ * Whether a chart can split: it has `split`, is a line, area, column or scatter
+ * chart with two series or more, and one y axis.
+ * @param {Record<string, any>} config
+ * @param {number} seriesCount
+ * @returns {boolean}
+ */
+export function splitAllowed(config, seriesCount) {
+  if (!config?.split || typeof config.split !== 'object') return false;
+  if (!SPLIT_CHART_TYPES.has(chartTypeOf(config))) return false;
+  if (Array.isArray(config.yaxis) && config.yaxis.length > 1) return false;
+  return seriesCount >= 2;
+}
+
 /** A valid chart type, or 'line'. */
 export function chartTypeOf(config) {
   const type = config?.chart_type || 'line';
