@@ -71,6 +71,58 @@ for (const [type, sources, drawn] of CASES) {
     });
 }
 
+// chart_variant (2026.12): a fixture each, the variant's own series type drawn
+for (const [fixture, drawn, check] of /** @type {Array<[string, string, (option: any) => void]>} */ ([
+    ['chart-wind-rose', 'bar', (o) => {
+        // a stacked bar per speed range round 16 directions, north centred at the top
+        expect(o.series.length).toBe(5);
+        expect(o.angleAxis[0].data.length).toBe(16);
+        expect(o.angleAxis[0].startAngle).toBeCloseTo(90 + 180 / 16);
+        expect(o.series.every((/** @type {any} */ s) => s.coordinateSystem === 'polar' && s.stack === 'speeds')).toBe(true);
+        const total = o.series.flatMap((/** @type {any} */ s) => s.data).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0);
+        expect(total).toBeGreaterThan(0.5);
+        expect(total).toBeLessThanOrEqual(1.0001);
+    }],
+    ['chart-chord', 'chord', (o) => {
+        expect(o.series[0].data.map((/** @type {any} */ d) => d.name)).toEqual(expect.arrayContaining(['Grid', 'Solar', 'House', 'Kitchen', 'Office']));
+        expect(o.series[0].links.length).toBeGreaterThan(3);
+    }]
+])) {
+    test(`${fixture}: draws`, async ({ page }) => {
+        const card = await mountCase(page, fixture, { width: '600', height: '360' });
+        await chartReady(card);
+        const option = await chartOption(card);
+        expect(option.series[0].type).toBe(drawn);
+        check(option);
+        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        await expectNoErrors(page);
+    });
+}
+
+test('switching the variant on a live card loads the new family and leaves one live chart', async ({ page }) => {
+    const card = await mountCase(page, 'chart-chord', { width: '600', height: '360' });
+    await chartReady(card);
+    const config = await card.evaluate(el => /** @type {any} */ (el).config);
+    const reconfigure = (/** @type {string|undefined} */ variant) => page.evaluate(([c, v]) => window.__reconfigure({ ...c, chart_variant: v }), [config, variant]);
+    await reconfigure('flow');
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('sankey');
+    await reconfigure('chord');
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('chord');
+    // one chart: one canvas (ECharts' tooltip box is a div beside it)
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBe(1);
+    await expectNoErrors(page);
+});
+
+test('a wind rose with one source says it needs two', async ({ page }) => {
+    const card = await mountCase(page, 'chart-wind-rose', { width: '600', height: '360' });
+    await chartReady(card);
+    const config = await card.evaluate(el => /** @type {any} */ (el).config);
+    await page.evaluate((c) => window.__reconfigure({ ...c, sources: c.sources.slice(0, 1) }), config);
+    await expect(card.locator('.chart-error')).toContainText('needs two series');
+});
+
 test('a three-spoke radar fills most of a wide card', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });

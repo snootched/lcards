@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -208,6 +208,15 @@ releases:
           - "Below, the same filtered target as lines, and a data grid row per power sensor."
         session: "Target filter 2026-12-05"
         docs: /cards/chart/series#entities-from-home-assistant
+        public: false
+      - file: chart-variants
+        summary: "Chart variants: wind roses from the test wind sensors, and the ship's power as a chord above the same sankey"
+        description:
+          - "chart_variant: wind_rose on polarBar: 16 directions with speed ranges and calm; 8 directions in shades of orange; the clock for comparison."
+          - "chart_variant: chord on sankey: the supplies feed the total (Ship), so it stays as an arc; the sankey below is the same config."
+          - "The wind sensors follow the clock: give them a few hours of history."
+        session: "Chart variants 2026-12-13"
+        docs: /cards/chart/types#wind-rose
         public: false
   - version: "2026.12.0"
     views:

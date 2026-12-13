@@ -218,7 +218,7 @@ function seriesPoints(series, config, span, now) {
 async function render() {
   if (!mods || !chartEl.value) return
   const { yaml, migrateChartConfig, normalizeChartSources, normalizeStateBands, arrayChartProblem, computeSpan,
-    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ChartHost, getToken } = mods
+    buildChartOptions, chartStyleDefaults, chartVariantOf, deepMerge, validator, schema, ChartHost, getToken } = mods
   const out = []
   fatal.value = ''
 
@@ -257,6 +257,8 @@ async function render() {
   if (JSON.stringify(canonical.style ?? {}).includes('theme:')) {
     out.push({ level: 'info', text: 'theme: tokens resolve on a real dashboard; the preview shows fallbacks.' })
   }
+  const variantProblem = mods.chartVariantProblem(series, canonical, (id) => mods.sampleHass.states[id])
+  if (variantProblem) out.push({ level: 'warning', text: variantProblem })
   for (const s of series) {
     const problem = arrayChartProblem(s, canonical.chart_type || 'line')
     if (problem) out.push({ level: 'warning', text: problem })
@@ -292,15 +294,16 @@ async function render() {
       element: chartEl.value
     })
     const chartType = canonical.chart_type || 'line'
+    const variant = chartVariantOf(canonical)
     const renderer = canonical.style?.renderer === 'svg' ? 'svg' : 'canvas'
     // A new chart type or renderer may need other ECharts modules: a new chart
-    if (!chart || chart.disposed || chartKey !== `${chartType}|${renderer}`) {
+    if (!chart || chart.disposed || chartKey !== `${chartType}|${variant}|${renderer}`) {
       chart?.dispose()
       chart = null
-      const host = await ChartHost.create(chartEl.value, { chartType, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
+      const host = await ChartHost.create(chartEl.value, { chartType, variant, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
       if (!host) return
       chart = host
-      chartKey = `${chartType}|${renderer}`
+      chartKey = `${chartType}|${variant}|${renderer}`
     }
     chart.setOption(options, { replace: true })
   } catch (error) {
@@ -352,10 +355,12 @@ onMounted(async () => {
     normalizeChartSources: sources.normalizeChartSources,
     normalizeStateBands: sources.normalizeStateBands,
     arrayChartProblem: sources.arrayChartProblem,
+    chartVariantProblem: sources.chartVariantProblem,
     computeSpan: span.computeSpan,
     parseDuration: span.parseDuration,
     buildChartOptions: builder.buildChartOptions,
     chartStyleDefaults: builder.chartStyleDefaults,
+    chartVariantOf: builder.chartVariantOf,
     windowPoints: fetcher.windowPoints,
     deepMerge: merge.deepMerge,
     getToken: tokenLookup(tokens.lcardsDefaultTokens),

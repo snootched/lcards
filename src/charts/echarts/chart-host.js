@@ -72,11 +72,12 @@ export class ChartHost {
    * The caller's `isCurrent()` is asked after the code loads: a caller that has
    * moved on (a newer config, a disconnect) gets null and no chart is made, so
    * a stale create never touches the element a newer chart now owns.
-   * @param {{chartType?: string, renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void, fontFamily?: string, isCurrent?: () => boolean}} [options]
+   * @param {{chartType?: string, variant?: string, renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void, fontFamily?: string, isCurrent?: () => boolean}} [options]
+   *   variant: the config's chart_variant (a variant can load other modules)
    * @returns {Promise<ChartHost|null>}
    */
-  static async create(el, { chartType, renderer = 'canvas', hass, onZoomChange, fontFamily, isCurrent } = {}) {
-    const [echarts] = await Promise.all([loadECharts(chartType, { renderer }), loadChartFont(fontFamily)]);
+  static async create(el, { chartType, variant, renderer = 'canvas', hass, onZoomChange, fontFamily, isCurrent } = {}) {
+    const [echarts] = await Promise.all([loadECharts(chartType, { renderer, variant }), loadChartFont(fontFamily)]);
     if (isCurrent && !isCurrent()) return null;
     return new ChartHost(echarts, el, { renderer, hass, onZoomChange });
   }

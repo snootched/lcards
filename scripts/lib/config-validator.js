@@ -25,6 +25,7 @@
 import Ajv from 'ajv';
 import { isTemplateString } from '../../src/utils/template-string.js';
 import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
+import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 import { migrateDataGridConfig } from '../../src/data-grid/data-grid-config-migration.js';
 import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
@@ -939,6 +940,13 @@ export function createConfigValidator({ entries, registries = null }) {
     }
 
     const migrator = { 'lcards-chart': migrateChartConfig, 'lcards-data-grid': migrateDataGridConfig }[tag];
+    // chart_variant: the variants depend on chart_type, so a mismatch is a warning, not a schema error
+    if (tag === 'lcards-chart' && node.chart_variant !== undefined) {
+      const type = node.chart_type || 'line';
+      const variants = CHART_TYPE_VARIANTS[type];
+      if (!variants) add('warning', 'chart-variant', 'chart_variant', `chart type "${type}" has no variants: chart_variant is ignored`);
+      else if (!variants.includes(node.chart_variant)) add('warning', 'chart-variant', 'chart_variant', `"${node.chart_variant}" is not a variant of ${type} (one of ${variants.join(', ')}): the ${variants[0]} variant is drawn`);
+    }
     if (migrator) {
       const { changed, notes } = migrator(node);
       if (changed) add('warning', 'legacy-format', '', `legacy ${tag === 'lcards-chart' ? 'chart' : 'data grid'} format (still works; ${notes.join('; ') || 'legacy keys'})`);

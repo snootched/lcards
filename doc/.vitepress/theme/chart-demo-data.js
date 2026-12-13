@@ -4,7 +4,8 @@
  * page load draws the same chart.
  *
  * Signals are picked from the entity id: temperature, humidity, power,
- * energy (meter), battery, on/off domains; anything else gets a generic wave.
+ * energy (meter), battery, wind direction (degrees) and speed, on/off domains;
+ * anything else gets a generic wave.
  */
 
 const MINUTE = 60_000;
@@ -40,6 +41,9 @@ export function describeEntity(entityId = '') {
   const name = object.replace(/^demo_/, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const domain = id.split('.')[0];
   if (['light', 'switch', 'binary_sensor', 'input_boolean', 'fan'].includes(domain)) return { kind: 'onoff', name };
+  // wind direction before speed: both say wind
+  if (/wind_(direction|bearing)|bearing/.test(id)) return { kind: 'wind_direction', name, unit: '°' };
+  if (/wind/.test(id)) return { kind: 'wind_speed', name, unit: 'km/h' };
   if (/temp/.test(id)) return { kind: 'temperature', name, unit: '°C' };
   if (/humid/.test(id)) return { kind: 'humidity', name, unit: '%' };
   if (/energy|kwh|consumption|meter/.test(id)) return { kind: 'energy', name, unit: 'kWh' };
@@ -57,6 +61,8 @@ export const SAMPLE_ENTITIES = [
   'sensor.demo_power',
   'sensor.demo_energy',
   'sensor.demo_battery',
+  'sensor.demo_wind_direction',
+  'sensor.demo_wind_speed',
   'light.demo'
 ];
 
@@ -93,6 +99,7 @@ export function samplePoints(entityId, start, end) {
   const amplitude = 0.7 + random() * 0.6;
   // Slow day-to-day "weather" drift (period of a few days)
   const drift = (t) => Math.sin(t / (3.3 * 24 * HOUR) + offset) * 3 + Math.sin(t / (1.7 * 24 * HOUR)) * 1.5;
+  if (kind === 'wind_direction' || kind === 'wind_speed') return sampleWind(entityId, kind, first, end, step);
   let meter = 1200 + random() * 50;
   let battery = 40 + random() * 60; // each battery starts at a different level
   for (let t = first; t <= end; t += step) {
@@ -130,6 +137,34 @@ export function samplePoints(entityId, start, end) {
         v = 50 + 25 * Math.sin(t / (3 * HOUR) + random() * 0.1) + noise * 4;
     }
     points.push({ t, v: Math.round(v * 100) / 100 });
+  }
+  return points;
+}
+
+/**
+ * Sample wind: mostly from the south-west, swinging round to the north-west
+ * now and then, with a daytime breeze from the south-east; stronger by day and
+ * from the west. Direction and speed share one seeded weather (the same for
+ * every direction and speed id pair), so a wind rose reads them as one wind.
+ * @param {string} entityId
+ * @param {'wind_direction'|'wind_speed'} kind
+ * @param {number} first
+ * @param {number} end
+ * @param {number} step
+ */
+function sampleWind(entityId, kind, first, end, step) {
+  const points = [];
+  for (let t = first; t <= end; t += step) {
+    // one weather per moment, the same for both sensors: seeded by the hour
+    const hourRandom = rng(`wind-${Math.floor(t / HOUR)}`);
+    const p = dayPhase(t);
+    const front = Math.sin(t / (0.55 * 24 * HOUR));
+    const breeze = Math.max(0, Math.sin((p - 0.3) * 2 * Math.PI));
+    const base = front > 0.4 ? 300 : 225;
+    const direction = (base - breeze * 90 * (front > 0.4 ? 0 : 1) + (hourRandom() - 0.5) * 70 + 360) % 360;
+    const westerly = Math.cos(((direction - 270) * Math.PI) / 180);
+    const speed = Math.max(0, 3 + 9 * breeze + 6 * westerly + 8 * Math.max(0, front) + (hourRandom() - 0.5) * 8 + (rng(`${entityId}${t}`)() - 0.5) * 3);
+    points.push({ t, v: Math.round((kind === 'wind_direction' ? direction : speed) * 10) / 10 });
   }
   return points;
 }

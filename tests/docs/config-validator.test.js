@@ -625,3 +625,12 @@ test('every chart type sample (the studio tile pictures) is a valid chart config
         assert.deepEqual(messages(check(chartTypeSampleConfig(type))).filter(m => m.startsWith('error')), [], type);
     }
 });
+
+test('chart_variant: a variant the chart type does not have is a warning, not a schema error', () => {
+    const variantIssues = (config) => check(config).filter((i) => i.code === 'chart-variant');
+    const sources = [{ entity: 'sensor.a' }];
+    assert.equal(variantIssues({ type: 'custom:lcards-chart', chart_type: 'polarBar', chart_variant: 'chord', sources }).length, 1);
+    assert.equal(variantIssues({ type: 'custom:lcards-chart', chart_type: 'line', chart_variant: 'chord', sources }).length, 1);
+    assert.equal(variantIssues({ type: 'custom:lcards-chart', chart_type: 'sankey', chart_variant: 'chord', sources }).length, 0);
+    assert.equal(check({ type: 'custom:lcards-chart', chart_type: 'polarBar', chart_variant: 'chord', sources }).filter((i) => i.severity === 'error').length, 0);
+});

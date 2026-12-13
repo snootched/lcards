@@ -22,6 +22,8 @@ import { chartTimeZone, toWallClock, pointsToWallClock } from './chart-time-labe
 import { buildBandRuns, defaultTimelineContext } from './chart-timeline.js';
 import {
   chartTypeOf,
+  chartVariantOf,
+  CHART_TYPE_VARIANTS,
   CARTESIAN_CHART_TYPES,
   LATEST_VALUE_CHART_TYPES,
   TIME_AXIS_CHART_TYPES,
@@ -37,9 +39,10 @@ import { buildHeatmap } from './echarts/families/heatmap.js';
 import { buildTreemap } from './echarts/families/treemap.js';
 import { buildCalendar } from './echarts/families/calendar.js';
 import { buildSankey } from './echarts/families/sankey.js';
+import { buildChord } from './echarts/families/chord.js';
 import { buildDial } from './echarts/families/dial.js';
 import { buildBarRace } from './echarts/families/bar-race.js';
-import { buildPolarBar } from './echarts/families/polar-bar.js';
+import { buildPolarBar, buildWindRose } from './echarts/families/polar-bar.js';
 import { buildSunburst } from './echarts/families/sunburst.js';
 import { buildThemeRiver } from './echarts/families/theme-river.js';
 import { buildBar3D } from './echarts/families/bar3d.js';
@@ -49,13 +52,18 @@ import { thresholdLines, bandAreas, marksSeries, textBasics } from './echarts/st
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 
 export { LATEST_VALUE_CHART_TYPES, TIME_AXIS_CHART_TYPES, SYNC_WINDOW_STEP_MS };
-export { CHART_CARD_DEFAULTS, chartStyleDefaults } from './chart-types.js';
+export { CHART_CARD_DEFAULTS, chartStyleDefaults, chartVariantOf } from './chart-types.js';
 export { SYNC_GROUP_LABEL_WIDTH } from './echarts/families/cartesian.js';
 
 /** What a colour that names an undefined CSS variable draws as. */
 const UNRESOLVED_COLOR = '#999999';
 
 /** Chart families and their builders (the chart types each draws). */
+/**
+ * Chart types and their builders. `variants` holds the builders of a type's
+ * other variants (CHART_TYPE_VARIANTS); the default variant is `build`.
+ * @type {Array<{types: Set<string>, build: (ctx: any) => Record<string, any>, variants?: Record<string, (ctx: any) => Record<string, any>>}>}
+ */
 const FAMILIES = [
   { types: CARTESIAN_CHART_TYPES, build: buildCartesian },
   { types: new Set(['rangeBar']), build: buildTimeline },
@@ -65,10 +73,10 @@ const FAMILIES = [
   { types: new Set(['radar']), build: buildRadar },
   { types: new Set(['treemap']), build: buildTreemap },
   { types: new Set(['calendar']), build: buildCalendar },
-  { types: new Set(['sankey']), build: buildSankey },
+  { types: new Set(['sankey']), build: buildSankey, variants: { chord: buildChord } },
   { types: new Set(['gauge']), build: buildDial },
   { types: new Set(['barRace']), build: buildBarRace },
-  { types: new Set(['polarBar']), build: buildPolarBar },
+  { types: new Set(['polarBar']), build: buildPolarBar, variants: { wind_rose: buildWindRose } },
   { types: new Set(['sunburst']), build: buildSunburst },
   { types: new Set(['themeRiver']), build: buildThemeRiver },
   { types: new Set(['bar3D']), build: buildBar3D },
@@ -97,11 +105,24 @@ function stretchToLines(option, lines) {
 }
 
 /**
- * Whether this build can draw a chart type yet.
+ * The builder for a chart type and variant, or undefined.
  * @param {string} chartType
+ * @param {string} [variant] - left out, or the type's default: the type's own builder
  */
-export function isChartTypeSupported(chartType) {
-  return FAMILIES.some((f) => f.types.has(chartType));
+function familyBuilder(chartType, variant) {
+  const family = FAMILIES.find((f) => f.types.has(chartType));
+  if (!family) return undefined;
+  if (!variant || variant === CHART_TYPE_VARIANTS[chartType]?.[0]) return family.build;
+  return family.variants?.[variant];
+}
+
+/**
+ * Whether this build can draw a chart type (and variant) yet.
+ * @param {string} chartType
+ * @param {string} [variant]
+ */
+export function isChartTypeSupported(chartType, variant) {
+  return !!familyBuilder(chartType, variant);
 }
 
 
@@ -248,8 +269,9 @@ export function buildChartOptions({
   element = null, timeline, bands = [], bandPoints = [], reducedMotion = false
 }) {
   const chartType = chartTypeOf(config);
-  const family = FAMILIES.find((f) => f.types.has(chartType));
-  if (!family) throw new Error(`Chart type '${chartType}' is not available in this build`);
+  const variant = chartVariantOf(config);
+  const build = familyBuilder(chartType, variant);
+  if (!build) throw new Error(`Chart type '${chartType}'${variant ? ` (${variant})` : ''} is not available in this build`);
 
   let resolvedStyle = resolveStyle ? resolveStyle(style ?? {}) : (style ?? {});
   const fontFamily = resolvedStyle.typography?.font_family;
@@ -260,6 +282,7 @@ export function buildChartOptions({
   /** @type {import('./echarts/style.js').BuildContext} */
   const ctx = {
     chartType,
+    variant,
     config,
     style: resolvedStyle,
     series,
@@ -289,7 +312,7 @@ export function buildChartOptions({
     bandPoints
   };
 
-  const option = family.build(ctx);
+  const option = build(ctx);
 
   if (X_AXIS_CHART_TYPES.has(chartType)) {
     // Thresholds, the zero line and state bands ride on one series of their own.

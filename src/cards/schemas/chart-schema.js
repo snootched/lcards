@@ -14,6 +14,7 @@
  */
 
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
+import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
 
 /**
  * Get complete chart card schema with nested structure
@@ -517,6 +518,16 @@ export function getChartSchema(options = {}) {
                         'Candlestick - Financial OHLC data',
                         'Box plot - Statistical distributions'
                     ]
+                }
+            },
+
+            chart_variant: {
+                type: 'string',
+                enum: [...new Set(Object.values(CHART_TYPE_VARIANTS).flat())],
+                description: 'How a chart type with variants draws. polarBar: clock (default, bars round a 24-hour clock) or wind_rose (direction and speed round a compass: the first series is the direction in degrees, the second the speed). sankey: flow (default, boxes and flows left to right) or chord (the same boxes as arcs round a ring, the flows as ribbons). Ignored on other chart types',
+                'x-ui-hints': {
+                    label: 'Variant',
+                    helper: 'How this chart type draws, where it has more than one way'
                 }
             },
 
@@ -1908,6 +1919,42 @@ opacityTo: {
                                             ]
                                         }
                                     }
+                                }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    wind_rose: {
+                        type: 'object',
+                        description: 'polarBar with chart_variant: wind_rose: the compass and the speed ranges',
+                        properties: {
+                            directions: {
+                                type: 'integer',
+                                enum: [8, 16, 32],
+                                default: 16,
+                                description: 'How many compass directions the rose has: 8, 16 or 32. Default: 16',
+                                'x-ui-hints': {
+                                    label: 'Directions',
+                                    selector: { select: { mode: 'dropdown', options: [{ value: 8, label: '8' }, { value: 16, label: '16' }, { value: 32, label: '32' }] } }
+                                }
+                            },
+                            speeds: {
+                                type: 'array',
+                                items: { type: 'number', exclusiveMinimum: 0 },
+                                description: 'Where each speed range starts, in the speed series\' unit (e.g. [5, 10, 20, 30] makes 0-5, 5-10, 10-20, 20-30 and over 30). Default: five even ranges up to the highest speed',
+                                'x-ui-hints': {
+                                    label: 'Speed ranges',
+                                    helper: 'Where each speed range starts, in the speed sensor\'s unit'
+                                }
+                            },
+                            calm: {
+                                type: 'number',
+                                minimum: 0,
+                                description: 'Speeds below this count as calm: left out of the directions and shown as a share in the middle. Default: no calm',
+                                'x-ui-hints': {
+                                    label: 'Calm below',
+                                    helper: 'Speeds below this count as calm and show in the middle',
+                                    selector: { number: { min: 0, step: 0.1, mode: 'box' } }
                                 }
                             }
                         },

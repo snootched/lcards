@@ -142,6 +142,33 @@ export function arrayChartProblem(series, chartType) {
 }
 
 /**
+ * What stops a chart variant from drawing its sources, or null. A wind rose
+ * needs a direction and a speed from entity history: a mean of compass
+ * degrees means nothing, so no statistics, data sources or group_by.
+ * @param {Array<Record<string, any>>} series - normalizeChartSources() output
+ * @param {Record<string, any>} config
+ * @param {(entityId: string) => any} [getState] - an entity's state object, to say a direction
+ *   given as text (NNW) can't be read
+ * @returns {string|null}
+ */
+export function chartVariantProblem(series, config, getState) {
+  if ((config?.chart_type || 'line') !== 'polarBar' || config?.chart_variant !== 'wind_rose') return null;
+  if (series.length < 2) return 'A wind rose needs two series: the wind direction first (in degrees), then the wind speed';
+  for (const [i, s] of series.slice(0, 2).entries()) {
+    const what = i === 0 ? 'direction' : 'speed';
+    if (s.kind !== 'history') return `A wind rose reads the wind ${what} as it was: use Entity history as its source, not statistics or a data source`;
+    if (s.group_by) return `A wind rose reads the wind ${what} as it was: set Group points by to (No grouping) (leave out group_by)`;
+  }
+  const direction = series[0];
+  const state = direction.entity && getState ? getState(direction.entity) : null;
+  const raw = direction.attribute ? state?.attributes?.[direction.attribute] : state?.state;
+  if (raw !== undefined && raw !== null && !['unavailable', 'unknown', ''].includes(String(raw)) && !Number.isFinite(Number(raw))) {
+    return `The wind direction is "${raw}": a wind rose needs it in degrees (0 is north). Use a sensor or attribute that gives degrees`;
+  }
+  return null;
+}
+
+/**
  * A chart's `state_bands` as history series the fetcher loads (text states),
  * after the plotted series. Bands draw their active runs unless `states` says
  * otherwise. None on chart types without a time x-axis.

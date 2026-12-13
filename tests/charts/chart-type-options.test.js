@@ -6,8 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getChartSchema } from '../../src/cards/schemas/chart-schema.js';
-import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
-import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, optionApplies, sourceOptionApplies } from '../../src/charts/chart-type-options.js';
+import { VALID_CHART_TYPES, CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
+
+/** A chart type, or `<type>:<variant>` for one of its variants. @param {string} t */
+const isKind = (t) => VALID_CHART_TYPES.includes(t) || (t.includes(':') && CHART_TYPE_VARIANTS[t.split(':')[0]]?.includes(t.split(':')[1]));
+import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, VARIANT_EXCLUDES, optionApplies, sourceOptionApplies } from '../../src/charts/chart-type-options.js';
 
 const schema = getChartSchema();
 
@@ -38,7 +41,7 @@ test('every row names an option in the schema and real chart types', () => {
     const card = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands']);
     for (const [path, types] of Object.entries(OPTION_CHART_TYPES)) {
         assert.ok(style.has(path) || card.has(path), `${path} is not a chart option`);
-        for (const t of types) assert.ok(VALID_CHART_TYPES.includes(t), `${path}: ${t} is not a chart type`);
+        for (const t of types) assert.ok(isKind(t), `${path}: ${t} is not a chart type or variant`);
     }
     for (const key of ['span.start', 'span.end', 'span.offset']) assert.ok(schema.properties.span.properties[key.slice(5)], key);
 });
@@ -51,7 +54,17 @@ test('every per-source option has a row, except where the data comes from', () =
     assert.deepEqual(missing, [], 'add these to SOURCE_OPTION_CHART_TYPES');
     for (const [key, types] of Object.entries(SOURCE_OPTION_CHART_TYPES)) {
         assert.ok(sourceKeys.has(key), `${key} is not a source option`);
-        for (const t of types) assert.ok(VALID_CHART_TYPES.includes(t), `${key}: ${t} is not a chart type`);
+        for (const t of types) assert.ok(isKind(t), `${key}: ${t} is not a chart type or variant`);
+    }
+});
+
+test('variant excludes name real variants and options their type has', () => {
+    const style = new Set(styleOptions());
+    for (const [kind, { style: paths = [], source = [] }] of Object.entries(VARIANT_EXCLUDES)) {
+        const [type, variant] = kind.split(':');
+        assert.ok(variant && CHART_TYPE_VARIANTS[type]?.slice(1).includes(variant), `${kind} is not a non-default variant`);
+        for (const p of paths) assert.ok(style.has(p) && OPTION_CHART_TYPES[p].includes(type), `${kind}: ${p} is not an option of ${type}`);
+        for (const k of source) assert.ok(SOURCE_OPTION_CHART_TYPES[k]?.includes(type), `${kind}: ${k} is not a source option of ${type}`);
     }
 });
 

@@ -35,6 +35,7 @@ export const VALID_CHART_TYPES = Object.freeze([
   'surface',      // the same grid as a 3D sheet
   'scatter3D'     // three sources as x, y and z
 ]);
+// variants of a type: CHART_TYPE_VARIANTS below
 
 /** Chart types that show each series' latest value instead of a history. */
 export const LATEST_VALUE_CHART_TYPES = new Set(['pie', 'donut', 'radialBar', 'polarArea']);
@@ -52,6 +53,43 @@ export const CARTESIAN_CHART_TYPES = new Set(['line', 'area', 'bar', 'column', '
 export function chartTypeOf(config) {
   const type = config?.chart_type || 'line';
   return VALID_CHART_TYPES.includes(type) ? type : 'line';
+}
+
+/**
+ * Chart types that draw in more than one way (`chart_variant`), and their
+ * variants, the default first. A variant changes what the data means (a wind
+ * rose reads direction and speed pairs), so it is a card key next to
+ * chart_type, not a style key a rule could patch.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+export const CHART_TYPE_VARIANTS = Object.freeze({
+  polarBar: Object.freeze(['clock', 'wind_rose']),
+  sankey: Object.freeze(['flow', 'chord'])
+});
+
+/**
+ * The config's variant when its chart type lists it, else the type's default,
+ * else undefined (a type without variants).
+ * @param {Record<string, any>|null|undefined} config
+ * @returns {string|undefined}
+ */
+export function chartVariantOf(config) {
+  const variants = CHART_TYPE_VARIANTS[chartTypeOf(config)];
+  if (!variants) return undefined;
+  const variant = config?.chart_variant;
+  return variants.includes(variant) ? variant : variants[0];
+}
+
+/**
+ * The chart type, with the variant when it is not the type's default:
+ * `polarBar`, `polarBar:wind_rose`. What the loader and the option tables key on.
+ * @param {Record<string, any>|null|undefined} config
+ * @returns {string}
+ */
+export function chartKindOf(config) {
+  const type = chartTypeOf(config);
+  const variant = chartVariantOf(config);
+  return variant && variant !== CHART_TYPE_VARIANTS[type]?.[0] ? `${type}:${variant}` : type;
 }
 
 /**

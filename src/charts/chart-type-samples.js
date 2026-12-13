@@ -8,6 +8,8 @@
  * @module charts/chart-type-samples
  */
 
+import { VALID_CHART_TYPES, CHART_TYPE_VARIANTS } from './chart-types.js';
+
 const temperatures = [
   { entity: 'sensor.demo_temperature', name: 'Inside' },
   { entity: 'sensor.demo_outdoor_temperature', name: 'Outside' }
@@ -86,16 +88,59 @@ export const CHART_TYPE_SAMPLES = {
 };
 
 /**
- * The full card config for a chart type's picture.
+ * Samples of the variants other than a type's default (CHART_TYPE_VARIANTS):
+ * what they change on the type's sample. Each has its own picture,
+ * `<type>--<variant>.webp`; the default variant keeps `<type>.webp`.
+ * @type {Record<string, Record<string, Record<string, any>>>}
+ */
+export const CHART_VARIANT_SAMPLES = {
+  polarBar: {
+    wind_rose: {
+      graph_span: '7d',
+      sources: [
+        { entity: 'sensor.demo_wind_direction', name: 'Direction' },
+        { entity: 'sensor.demo_wind_speed', name: 'Speed' }
+      ],
+      style: { wind_rose: { directions: 16, speeds: [5, 10, 15, 20] } }
+    }
+  },
+  sankey: { chord: {} }
+};
+
+/**
+ * The full card config for a chart type's picture (a variant's, when given and
+ * not the type's default).
  * @param {string} type
+ * @param {string} [variant]
  * @returns {Record<string, any>}
  */
-export function chartTypeSampleConfig(type) {
-  const sample = CHART_TYPE_SAMPLES[type] ?? {};
+export function chartTypeSampleConfig(type, variant) {
+  const base = CHART_TYPE_SAMPLES[type] ?? {};
+  const own = variant ? CHART_VARIANT_SAMPLES[type]?.[variant] : undefined;
+  const sample = own ? { ...base, ...own } : base;
   return {
     type: 'custom:lcards-chart',
     chart_type: type,
+    ...(own && { chart_variant: variant }),
     ...sample,
-    style: { ...SAMPLE_STYLE, ...(sample.style ?? {}) }
+    style: { ...SAMPLE_STYLE, ...(base.style ?? {}), ...(own?.style ?? {}) }
   };
+}
+
+/**
+ * The picture file of a chart type or one of its variants (no folder).
+ * @param {string} type
+ * @param {string} [variant] - left out, or the default: the type's own picture
+ */
+export function chartPictureName(type, variant) {
+  return variant && variant !== CHART_TYPE_VARIANTS[type]?.[0] ? `${type}--${variant}.webp` : `${type}.webp`;
+}
+
+/**
+ * Every picture the studio shows: each type, and each variant of a type that has them.
+ * @returns {Array<{type: string, variant?: string, file: string}>}
+ */
+export function chartPictures() {
+  return VALID_CHART_TYPES.flatMap((type) => (CHART_TYPE_VARIANTS[type] ?? [undefined])
+    .map((variant) => ({ type, ...(variant !== undefined && { variant }), file: chartPictureName(type, variant) })));
 }

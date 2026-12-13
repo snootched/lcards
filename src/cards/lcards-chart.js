@@ -39,11 +39,11 @@ import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
-import { chartTypeOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
+import { chartTypeOf, chartVariantOf, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
@@ -658,6 +658,7 @@ export class LCARdSChart extends LCARdSCard {
       const options = this._buildChartOptions(container.offsetWidth || 400, container.offsetHeight || 200);
       const chart = await ChartHost.create(container, {
         chartType,
+        variant: chartVariantOf(this.config),
         renderer: this.config.style?.renderer === 'svg' ? 'svg' : 'canvas',
         hass: this.hass,
         fontFamily: options.textStyle?.fontFamily,
@@ -881,9 +882,10 @@ export class LCARdSChart extends LCARdSCard {
 
     // Keep .chart-container mounted while the chart exists: ECharts owns its
     // children. Loading and error states are overlays.
-    const problems = this._series
-      .map(s => arrayChartProblem(s, this.config.chart_type || 'line'))
-      .filter(Boolean);
+    const problems = [
+      chartVariantProblem(this._series, this.config, (id) => this.getEntityState(id)),
+      ...this._series.map(s => arrayChartProblem(s, this.config.chart_type || 'line'))
+    ].filter(Boolean);
     return html`
       <div class="lcards-card-container">
         <div class="chart-container"></div>

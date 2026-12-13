@@ -1,0 +1,120 @@
+# Chart variants (2026-12-13): chart_variant on polarBar (clock, wind_rose) and sankey
+# (flow, chord). The wind sensors are template sensors that follow the clock
+# (tests/ha/ha-client.mjs TEST_WIND); a rose needs a few hours of their history to fill.
+# The chord and the sankey below it are the same config but for chart_variant.
+title: Chart variants
+path: chart-variants
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # a wind rose: 16 directions, set speed ranges, calm in the middle
+      - type: custom:lcards-chart
+        chart_type: polarBar
+        chart_variant: wind_rose
+        graph_span: 7d
+        sources:
+          - entity: sensor.lcards_test_wind_direction
+            name: Direction
+          - entity: sensor.lcards_test_wind_speed
+            name: Speed
+        style:
+          wind_rose:
+            directions: 16
+            speeds: [5, 10, 15]
+            calm: 4
+        grid_options:
+          columns: 12
+          rows: 8
+      # 8 directions, even speed ranges, shades of one colour
+      - type: custom:lcards-chart
+        chart_type: polarBar
+        chart_variant: wind_rose
+        graph_span: 24h
+        sources:
+          - entity: sensor.lcards_test_wind_direction
+            name: Direction
+          - entity: sensor.lcards_test_wind_speed
+            name: Speed
+        style:
+          wind_rose:
+            directions: 8
+          theme:
+            monochrome:
+              enabled: true
+              color: var(--lcars-orange)
+        grid_options:
+          columns: 6
+          rows: 4
+      # the same sensors as a 24-hour clock (the default variant)
+      - type: custom:lcards-chart
+        chart_type: polarBar
+        graph_span: 24h
+        sources:
+          - entity: sensor.lcards_test_wind_speed
+            name: Speed
+        grid_options:
+          columns: 6
+          rows: 4
+  - type: grid
+    column_span: 4
+    cards:
+      # a chord of the ship's power: supplies feed the total (Ship), so it stays as an arc
+      - type: custom:lcards-chart
+        chart_type: sankey
+        chart_variant: chord
+        sources:
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+            feeds: Ship
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+            feeds: Ship
+          - entity: sensor.lcards_test_bridge_console_power
+            name: Console
+            part_of: Bridge
+          - entity: sensor.lcards_test_bridge_lighting_power
+            name: Lighting
+            part_of: Bridge
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+            part_of: Cargo
+          - entity: sensor.lcards_test_cargo_climate_power
+            name: Climate
+            part_of: Cargo
+        style:
+          sankey:
+            total_name: Ship
+        grid_options:
+          columns: 12
+          rows: 8
+      # the same config as a sankey (chart_variant left out: flow)
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources:
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+            feeds: Ship
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+            feeds: Ship
+          - entity: sensor.lcards_test_bridge_console_power
+            name: Console
+            part_of: Bridge
+          - entity: sensor.lcards_test_bridge_lighting_power
+            name: Lighting
+            part_of: Bridge
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+            part_of: Cargo
+          - entity: sensor.lcards_test_cargo_climate_power
+            name: Climate
+            part_of: Cargo
+        style:
+          sankey:
+            total_name: Ship
+        grid_options:
+          columns: 12
+          rows: 8

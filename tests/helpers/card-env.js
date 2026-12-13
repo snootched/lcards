@@ -152,7 +152,7 @@ export async function fontsLoaded() {
     await document.fonts.ready;
 }
 
-const UNITS = [[/temp/, '°C'], [/humid|battery/, '%'], [/power/, 'W'], [/energy/, 'kWh']];
+const UNITS = [[/wind_(direction|bearing)|bearing/, '°'], [/wind/, 'km/h'], [/temp/, '°C'], [/humid|battery/, '%'], [/power/, 'W'], [/energy/, 'kWh']];
 const ON_OFF_DOMAINS = new Set(['switch', 'binary_sensor', 'input_boolean', 'fan', 'automation', 'siren', 'remote']);
 const ENTITY_ID = /^(light|switch|sensor|binary_sensor|input_boolean|input_number|input_select|input_text|select|number|climate|fan|cover|lock|media_player|person|device_tracker|sun|weather|automation|scene|script|button|siren|remote|vacuum|water_heater|humidifier|valve)\.[a-z0-9_]+$/;
 

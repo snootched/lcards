@@ -69,6 +69,8 @@ export const DOCS = Object.freeze({
   chartGaugeDial: '/cards/chart/types#needle-gauge',
   chartBarRace: '/cards/chart/types#bar-race',
   chartPolarBar: '/cards/chart/types#_24-hour-clock',
+  chartWindRose: '/cards/chart/types#wind-rose',
+  chartChord: '/cards/chart/types#chord',
   chartSunburst: '/cards/chart/types#sunburst',
   chartThemeRiver: '/cards/chart/types#theme-river',
   chartBar3D: '/cards/chart/types#_3d-skyline',
