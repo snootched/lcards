@@ -33,6 +33,7 @@
 import { renderPickerPicture, inCardPicker, fitPickerHost } from '../utils/picker-picture.js';
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { uixThemeOptOut, restoreUixTheme } from '../utils/uix-theme.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { visibilityPasses } from '../utils/visibility-conditions.js';
 import { parseLayoutConfig, cellHeightDefinite, gridHeightIsDefinite, resolveVisibilityTracks, isAutoPlaced } from '../views/layout-grid-utils.js';
@@ -412,6 +413,10 @@ export class LCARdSLayoutCard extends LitElement {
     _placeCards() {
         const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
         if (!grid) return;
+        // The card opts out of the theme's UIX card styles (utils/uix-theme.js); the
+        // cards it holds keep them. Before they are attached: UIX reads the variable
+        // when it styles a card.
+        restoreUixTheme(grid, this);
         const layout       = this._config?.layout ?? {};
         const cardMargin   = layout.card_margin ?? null;
         const cardOverflow = layout.card_overflow ?? 'visible';
@@ -446,7 +451,7 @@ export class LCARdSLayoutCard extends LitElement {
         this._syncAreaTargets();
     }
 
-    static styles = css`
+    static styles = [uixThemeOptOut, css`
         :host {
             display: block;
             position: relative;
@@ -465,5 +470,5 @@ export class LCARdSLayoutCard extends LitElement {
             pointer-events: none;
             z-index: 0;
         }
-    `;
+    `];
 }
