@@ -105,19 +105,19 @@ export const OPTION_CHART_TYPES = {
     'style.fill.gradient.opacity_from': FILL_TYPE,
     'style.fill.gradient.opacity_to': FILL_TYPE,
     'style.bar.border_radius': ['bar', 'column', 'barRace'],
-    // blocks on bars and columns (a mixed chart's bar series too)
-    'style.bar.segments.size': MIXED,
-    'style.bar.segments.gap': MIXED,
+    // blocks on bars and columns
+    'style.bar.segments.size': ['bar', 'column'],
+    'style.bar.segments.gap': ['bar', 'column'],
 
     // markers and grid
     'style.markers.size': [...MARKERS, 'radar', 'scatter3D'],
     // a ripple on each line, area and scatter series' newest point (not horizontal bars)
     'style.markers.live': except(MIXED, ['bar']),
     // a dot that runs along each line's recent stretch on a new value (line and area series)
-    'style.markers.tracer.length': except(MIXED, ['bar']),
-    'style.markers.tracer.duration': except(MIXED, ['bar']),
-    'style.markers.tracer.repeat': except(MIXED, ['bar']),
-    'style.markers.tracer.tail': except(MIXED, ['bar']),
+    'style.markers.tracer.length': ['line', 'area'],
+    'style.markers.tracer.duration': ['line', 'area'],
+    'style.markers.tracer.repeat': ['line', 'area'],
+    'style.markers.tracer.tail': ['line', 'area'],
     'style.markers.shape': [...MARKERS, 'scatter3D'],
     'style.markers.stroke.width': MARKERS,
     'style.grid.show': [...CART, 'rangeBar', 'barRace', 'polarBar', 'themeRiver'],
@@ -150,8 +150,8 @@ export const OPTION_CHART_TYPES = {
     'style.legend.font_size': LEGEND,
     'style.data_labels.show': DATA_LABELS,
     'style.data_labels.offset_y': CART,
-    // at the end of each line or area (a series type of line or area on these)
-    'style.data_labels.end': except(MIXED, ['bar']),
+    // at the end of each line or area
+    'style.data_labels.end': ['line', 'area'],
     'style.data_labels.font_size': [...DATA_LABELS, 'rangeBar'],
     'style.display.tooltip.show': ALL,
     'style.display.tooltip.theme': ALL,

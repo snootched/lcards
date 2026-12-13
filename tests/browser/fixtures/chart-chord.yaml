@@ -6,7 +6,9 @@ sources:
   - entity: sensor.demo_power
     name: Grid
     feeds: House
-  - entity: sensor.demo_solar_power
+  # not a solar sensor: the sample solar curve is 0 at night, and a box with nothing
+  # flowing is left out (CI runs at any hour)
+  - entity: sensor.demo_battery
     name: Solar
     feeds: House
   - entity: sensor.demo_power_kitchen
