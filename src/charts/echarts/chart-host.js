@@ -177,6 +177,25 @@ export class ChartHost {
     else animation.resume();
   }
 
+  /**
+   * A series' data points as pixels in the chart, on its own grid (a split chart's
+   * cell), and that grid's plot box (the tracer draws over the chart with them).
+   * @param {string} seriesId
+   * @param {Array<[number, number]>} coords - data values
+   * @returns {{pixels: Array<[number, number]>, clip: {x: number, y: number, width: number, height: number}|null}|null}
+   */
+  seriesPixels(seriesId, coords) {
+    if (this.disposed) return null;
+    try {
+      const pixels = /** @type {Array<[number, number]>} */ (coords.map((c) => this.chart.convertToPixel({ seriesId }, c)).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
+      const series = this.chart.getModel()?.getSeries?.().find((/** @type {any} */ m) => m.id === seriesId);
+      const rect = series?.coordinateSystem?.getArea?.() ?? null;
+      return { pixels, clip: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null };
+    } catch {
+      return null;
+    }
+  }
+
   /** Follow the container's size. */
   resize() {
     if (!this.disposed) this.chart.resize();

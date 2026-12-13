@@ -1,0 +1,12 @@
+# The tracer on a beat (style.markers.tracer.repeat): runs every 1.5 s without new values (chart-types.spec.js)
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.demo_temperature
+    name: Inside
+style:
+  markers:
+    tracer:
+      duration: 600
+      repeat: 1500
+      tail: 0.6

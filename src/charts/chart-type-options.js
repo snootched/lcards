@@ -113,6 +113,11 @@ export const OPTION_CHART_TYPES = {
     'style.markers.size': [...MARKERS, 'radar', 'scatter3D'],
     // a ripple on each line, area and scatter series' newest point (not horizontal bars)
     'style.markers.live': except(MIXED, ['bar']),
+    // a dot that runs along each line's recent stretch on a new value (line and area series)
+    'style.markers.tracer.length': except(MIXED, ['bar']),
+    'style.markers.tracer.duration': except(MIXED, ['bar']),
+    'style.markers.tracer.repeat': except(MIXED, ['bar']),
+    'style.markers.tracer.tail': except(MIXED, ['bar']),
     'style.markers.shape': [...MARKERS, 'scatter3D'],
     'style.markers.stroke.width': MARKERS,
     'style.grid.show': [...CART, 'rangeBar', 'barRace', 'polarBar', 'themeRiver'],

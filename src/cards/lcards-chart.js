@@ -55,6 +55,7 @@ import { deepMerge } from '../utils/deepMerge.js';
 import { getChartSchema } from './schemas/chart-schema.js';
 import { liveUpdateAnimation } from '../charts/chart-live-updates.js';
 import { registerChartCard, unregisterChartCard } from './chart-registry.js';
+import { TracerLayer } from '../charts/chart-tracer.js';
 
 /** How long the first draw waits for every series' initial data (ms). */
 const FIRST_DATA_WAIT_MS = 2500;
@@ -159,6 +160,16 @@ export class LCARdSChart extends LCARdSCard {
         }
 
         /* Zoomed with the toolbar off: the way back to the whole window */
+        /* the tracer's dot, drawn over the chart (src/charts/chart-tracer.js) */
+        .tracer-layer {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+          z-index: 1;
+        }
+
         /* the chips over the chart, top right: Reset zoom, Split / Join */
         .chart-chips {
           position: absolute;
@@ -467,6 +478,7 @@ export class LCARdSChart extends LCARdSCard {
     try {
       const container = /** @type {HTMLElement|null} */ (this.renderRoot.querySelector('.chart-container'));
       this._chartOptions = this._buildChartOptions(container?.offsetWidth || 400, container?.offsetHeight || 200);
+      const tracers = this._takeTracers(this._chartOptions);
       if (live) liveUpdateAnimation(this._chartOptions, this.config);
       if (this._morphNext) {
         // split or join: each line glides to its new place (at once with reduced motion)
@@ -479,6 +491,7 @@ export class LCARdSChart extends LCARdSCard {
         for (const entry of this._chartOptions.series ?? []) Object.assign(entry, morph);
       }
       this._chart.setOption(this._chartOptions, { replace });
+      this._tracersDrawn(tracers, false);
     } catch (error) {
       lcardsLog.error('[LCARdSChart] Error updating chart:', error);
     }
@@ -567,6 +580,84 @@ export class LCARdSChart extends LCARdSCard {
    */
   _onRulePatchesChanged() {
     this._draw({ replace: true });
+    // a rule can change the tracer's repeat
+    if (this._chartReady) this._startTracerBeat();
+  }
+
+  /**
+   * The tracer plans the builder put on the option (style.markers.tracer), taken
+   * off it: they're not ECharts', the card draws them (src/charts/chart-tracer.js).
+   * @private
+   * @param {Record<string, any>} options
+   * @returns {Array<Record<string, any>>}
+   */
+  _takeTracers(options) {
+    const plans = Array.isArray(options?.lcardsTracers) ? options.lcardsTracers : [];
+    if (options) delete options.lcardsTracers;
+    return plans;
+  }
+
+  /**
+   * After a draw: a line whose last change is new runs its tracer. The first draw
+   * only notes them (the lines draw in then); a redraw with no new value (the
+   * minute tick, a resize, an alert) runs nothing.
+   * @private
+   * @param {Array<Record<string, any>>} plans
+   * @param {boolean} first
+   */
+  _tracersDrawn(plans, first) {
+    this._tracerPlans = plans;
+    const seen = first || !this._tracerSeen ? new Map() : this._tracerSeen;
+    const fresh = plans.filter((p) => seen.get(p.index) !== p.changed);
+    for (const p of plans) seen.set(p.index, p.changed);
+    this._tracerSeen = seen;
+    if (!first && fresh.length) this._runTracers(fresh);
+  }
+
+  /**
+   * Run the tracer along these lines once, on the canvas over the chart. Not off
+   * screen, in a hidden tab or with reduced motion.
+   * @private
+   * @param {Array<Record<string, any>>} plans
+   */
+  _runTracers(plans) {
+    if (!this._chart || !plans.length || prefersReducedMotion() || !this._drawVisible()) return;
+    const canvas = /** @type {HTMLCanvasElement|null} */ (this.renderRoot.querySelector('canvas.tracer-layer'));
+    if (!canvas) return;
+    if (this._tracerLayer?.canvas !== canvas) {
+      this._tracerLayer?.stop();
+      this._tracerLayer = new TracerLayer(canvas);
+    }
+    const paths = plans.map((p) => {
+      const at = this._chart?.seriesPixels(`s${p.index}`, p.coords);
+      return at ? { pixels: at.pixels, clip: at.clip, color: p.color, duration: p.duration, tail: p.tail } : null;
+    }).filter((p) => p !== null);
+    this._tracerLayer.run(/** @type {any[]} */ (paths));
+  }
+
+  /**
+   * style.markers.tracer.repeat: run the tracers again every so many ms as well
+   * as on new values. A beat only runs the dot (no chart update); none off screen
+   * or with reduced motion.
+   * @private
+   */
+  _startTracerBeat() {
+    this._stopTracerBeat();
+    const tracer = this._getMergedStyleWithRules(this.config?.style || {})?.markers?.tracer;
+    const repeat = tracer && typeof tracer === 'object' ? Number(tracer.repeat) : NaN;
+    if (!(repeat >= 1000) || prefersReducedMotion()) return;
+    this._tracerTimer = setInterval(() => {
+      if (!this._chartReady || !this._drawVisible()) return;
+      this._tracerBeats = (this._tracerBeats ?? 0) + 1;
+      this._runTracers(this._tracerPlans ?? []);
+    }, Math.min(600000, repeat));
+  }
+
+  /** @private */
+  _stopTracerBeat() {
+    if (this._tracerTimer) clearInterval(this._tracerTimer);
+    this._tracerTimer = null;
+    this._tracerLayer?.stop();
   }
 
   /**
@@ -683,6 +774,7 @@ export class LCARdSChart extends LCARdSCard {
       chartBuilder ??= await import('../charts/chart-options-builder.js');
       if (generation !== this._chartGeneration || !container.isConnected) return;
       const options = this._buildChartOptions(container.offsetWidth || 400, container.offsetHeight || 200);
+      const tracers = this._takeTracers(options);
       const chart = await ChartHost.create(container, {
         chartType,
         variant: chartVariantOf(this.config),
@@ -698,7 +790,10 @@ export class LCARdSChart extends LCARdSCard {
       if (!this._isPreviewMode && !this._onScreen) chart.setPaused(true);
       this._chartOptions = options;
       chart.setOption(options, { replace: true });
+      // the first draw: the lines draw in; a tracer runs on the next new value
+      this._tracersDrawn(tracers, true);
       this._observeChartSize(container);
+      this._startTracerBeat();
       this._joinSyncGroup();
       this._chartReady = true;
       this._error = null;
@@ -911,6 +1006,8 @@ export class LCARdSChart extends LCARdSCard {
    * @private
    */
   _destroyChart() {
+    this._stopTracerBeat();
+    this._tracerSeen = null;
     this._leaveSyncGroup();
     this._resizeObserverChart?.disconnect();
     this._resizeObserverChart = null;
@@ -945,6 +1042,7 @@ export class LCARdSChart extends LCARdSCard {
     return html`
       <div class="lcards-card-container">
         <div class="chart-container"></div>
+        ${this.config?.style?.markers?.tracer ? html`<canvas class="tracer-layer" aria-hidden="true"></canvas>` : ''}
         <div class="chart-chips">
           ${this._zoomed && !this.config.style?.display?.toolbar
             ? html`<button class="reset-zoom" type="button" @click=${() => { this._playSound('card_tap'); this._resetZoom(); }}>Reset zoom</button>`
@@ -1013,6 +1111,7 @@ export class LCARdSChart extends LCARdSCard {
    */
   _onDisconnected() {
     unregisterChartCard(this);
+    this._stopTracerBeat();
     this._stopWatchingDrawVisibility();
     this._leaveSyncGroup();
     this._stopLoading();

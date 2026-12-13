@@ -1,0 +1,11 @@
+# The heart-monitor tracer (style.markers.tracer): a dot runs along the line's recent stretch on a new value (chart-types.spec.js)
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.demo_temperature
+    name: Inside
+style:
+  markers:
+    tracer:
+      length: 0.25
+      duration: 1000

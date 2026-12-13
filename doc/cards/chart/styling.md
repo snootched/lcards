@@ -201,6 +201,7 @@ style:
 | `style.markers.shape` | string | `circle` | `circle`, `square`, `rect`, `diamond`, `rhombus`, `triangle`, `star`, `cross`, `plus` or `line` |
 | `style.markers.stroke.width` | number | `2` (`0` on scatter) | Point outline width, px (0 to 10) |
 | `style.markers.live` | boolean | `false` | A rippling point on each series' newest value: see [Live point](#style-markers-live) |
+| `style.markers.tracer` | boolean / object | - | A dot that runs along the end of each line on a new value: see [Tracer](#style-markers-tracer) |
 
 ## style.markers.live
 
@@ -224,6 +225,38 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.markers.live` | boolean | `false` | A rippling point on each line, area and scatter series' newest value |
+
+## style.markers.tracer
+
+**`style.markers.tracer` runs a dot with a fading tail along the end of each line when a new value arrives, like a heart monitor.** It says "a reading just came in" without anything running the rest of the time.
+
+- It runs once per new value, along the last quarter of the time window back from the newest point (`length`). The chart's first draw, a resize or the chart moving on with the clock don't run it.
+- `repeat` runs it on a beat as well, like a monitor. A beat only runs the dot (the chart isn't redrawn), and there are no beats while the chart is off screen.
+- It works on line and area series (also a line series on a column chart). With reduced motion it doesn't run.
+- The dot is a lighter shade of its line's colour. It is drawn over the chart on a small layer of its own, so a run costs little and nothing runs at rest.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+style:
+  markers:
+    tracer:
+      length: 0.25
+      duration: 1500
+      tail: 0.4
+      repeat: 5000
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.markers.tracer` | boolean / object | - | `true` for the defaults, or the keys below; left out: off |
+| `style.markers.tracer.length` | number | `0.25` | How much of the line the dot runs along, back from the newest point, as a share of the window (0.02 to 1) |
+| `style.markers.tracer.duration` | number | `1500` | How long one run takes, ms (200 to 10000) |
+| `style.markers.tracer.tail` | number | `0.3` | The fading tail behind the dot, as a share of the run: `0` a bare dot, `1` as long as the run |
+| `style.markers.tracer.repeat` | number | - | Run again every this many ms as well as on new values (1000 to 600000); left out, only on new values |
 
 ## style.grid
 

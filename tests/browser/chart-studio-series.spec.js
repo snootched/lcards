@@ -866,3 +866,27 @@ test('split: the switch adds split and shows its settings and how to reach the c
     expect(r.on.note).toContain('card: deck');
     expect(r.off).toBeUndefined();
 });
+
+test('tracer: the switch sets style.markers.tracer; length and run time make it an object', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_power' }] }, 'elements');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const labels = () => [...studio.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        studio.shadowRoot.querySelector('ha-selector.tracer-toggle').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { tracer: studio._workingConfig.style?.markers?.tracer, labels: labels() };
+        studio._updateConfig('style.markers.tracer.length', 0.5);
+        await studio.updateComplete;
+        const tuned = studio._workingConfig.style.markers.tracer;
+        studio.shadowRoot.querySelector('ha-selector.tracer-toggle').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        return { before, on, tuned, off: studio._workingConfig.style?.markers?.tracer };
+    });
+    expect(r.before).toContain('Tracer');
+    expect(r.before).not.toContain('Tracer length');
+    expect(r.on.tracer).toBe(true);
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Tracer length', 'Tracer run time']));
+    expect(r.tuned).toEqual({ length: 0.5 });
+    expect(r.off).toBeUndefined();
+});

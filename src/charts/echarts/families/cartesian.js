@@ -251,6 +251,17 @@ export function buildCartesian(ctx) {
   const markerSize = Math.min(20, Math.max(0, Number(style.markers?.size ?? 0) || 0));
   // style.markers.live: a ripple on each line, area and scatter series' newest point
   const livePoint = style.markers?.live === true;
+  // style.markers.tracer: a dot with a fading tail runs along each line's recent stretch
+  // when a new value arrives (true, or { length, duration }); none with reduced motion
+  const tracerOption = style.markers?.tracer;
+  const tracer = (tracerOption === true || (tracerOption && typeof tracerOption === 'object')) && !ctx.reducedMotion
+    ? {
+        length: Math.min(1, Math.max(0.02, Number(tracerOption?.length ?? 0.25) || 0.25)),
+        duration: Math.min(10000, Math.max(200, Number(tracerOption?.duration ?? 1500) || 1500)),
+        tail: Math.min(1, Math.max(0, Number(tracerOption?.tail ?? 0.3))),
+        repeat: Number(tracerOption?.repeat) >= 1000 ? Math.min(600000, Number(tracerOption.repeat)) : null
+      }
+    : null;
   // style.data_labels.end: the series' name and value where its line ends
   const endLabels = style.data_labels?.end === true;
   /** End labels drawn, for the grid's right margin: [text, font size] */
@@ -362,6 +373,48 @@ export function buildCartesian(ctx) {
       label: { show: false },
       animation: false
     }];
+  };
+
+  /**
+   * style.markers.tracer: the stretch a dot runs along when a new value arrives (the
+   * last `length` of the window, to the newest point), for the card to draw over the
+   * chart (src/charts/chart-tracer.js; ECharts' own line effect cost about six times
+   * as much). `changed` is the time of the line's last change: the newest point whose
+   * value differs from the one before (the fetcher carries the last value to now on
+   * every tick, which is no new value); the card runs the tracer when it changes.
+   * @type {Array<{index: number, changed: number, coords: Array<[number, number]>, color: string, duration: number, tail: number, repeat: number|null}>}
+   */
+  const tracerPlans = [];
+  const planTracer = (/** @type {number} */ i, /** @type {string} */ c, /** @type {string} */ kind) => {
+    if (!tracer || horizontal || !['line', 'area'].includes(kind)) return;
+    const data = seriesData(i);
+    const newest = newestPoint(i);
+    if (!newest) return;
+    const xOf = (/** @type {any} */ d, /** @type {number} */ n) => (categories ? n : Array.isArray(d) ? d[0] : n);
+    const lastX = xOf(newest.coord, newest.coord[0]);
+    const firstX = categories ? 0 : (typeof axis.min === 'number' ? axis.min : xOf(data[0], 0));
+    const from = lastX - (lastX - firstX) * tracer.length;
+    /** @type {Array<[number, number]>} */
+    const coords = [];
+    data.forEach((d, n) => {
+      const x = xOf(d, n);
+      const v = Array.isArray(d) ? d[1] : d;
+      if (typeof v === 'number' && Number.isFinite(v) && x >= from && x <= lastX) coords.push([x, v]);
+    });
+    if (coords.length < 2) return;
+    const raw = (points[i] ?? []).filter((p) => typeof p.v === 'number' && Number.isFinite(p.v));
+    let k = raw.length - 1;
+    while (k > 0 && raw[k].v === raw[k - 1].v) k--;
+    tracerPlans.push({
+      index: i,
+      changed: raw[k]?.t ?? lastX,
+      coords,
+      // a lighter shade of the line's colour, so the dot shows on the line it runs along
+      color: ColorUtils.lighten(c, 0.6),
+      duration: tracer.duration,
+      tail: tracer.tail,
+      repeat: tracer.repeat
+    });
   };
 
   const echartsSeries = series.flatMap((s, i) => {
@@ -520,6 +573,7 @@ export function buildCartesian(ctx) {
         formatter: (/** @type {any} */ p) => endText(Array.isArray(p.value) ? p.value[1] : p.value)
       };
     }
+    planTracer(i, c, kind);
     return [line, ...liveSeries(i, c, kind)];
   });
 
@@ -607,6 +661,8 @@ export function buildCartesian(ctx) {
     xAxis: horizontal ? valueAxes : xAxis,
     yAxis: horizontal ? { ...xAxis, inverse: true } : valueAxes,
     ...(visualMap.length && { visualMap }),
-    series: echartsSeries
+    series: echartsSeries,
+    // not ECharts': the card draws these (and takes them off before setOption)
+    ...(tracerPlans.length && { lcardsTracers: tracerPlans })
   };
 }

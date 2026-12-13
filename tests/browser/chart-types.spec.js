@@ -247,6 +247,59 @@ test('split: no chip on a chart without split, or with one series', async ({ pag
     await expect(card.locator('.split-toggle')).toHaveCount(0);
 });
 
+// the heart-monitor tracer (2026-12-13): a run per new value, none on the first draw,
+// a plain redraw or the minute tick (the last value carried to now is no new value)
+/** How many tracer runs the card has started, and whether one is running now. */
+const tracerState = (/** @type {import('@playwright/test').Locator} */ card) => card.evaluate((el) => ({ runs: /** @type {any} */ (el)._tracerLayer?.runs ?? 0, running: !!(/** @type {any} */ (el))._tracerLayer?.running }));
+
+test('tracer: runs when a new value arrives, not on load, a redraw or the minute tick', async ({ page }) => {
+    const card = await mountCase(page, 'chart-tracer', { width: '640', height: '360' });
+    await chartReady(card);
+    await page.waitForTimeout(800);
+    expect((await tracerState(card)).runs).toBe(0);
+    await card.evaluate((el) => /** @type {any} */ (el)._draw());
+    await card.evaluate((el) => /** @type {any} */ (el)._fetcher.refreshSpan());
+    await page.waitForTimeout(1500);
+    expect((await tracerState(card)).runs).toBe(0);
+    // a new value: one run, drawn over the chart, and it ends
+    await page.evaluate(() => window.__setState('sensor.demo_temperature', '23.4'));
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 4000 }).toBe(1);
+    // something is drawn on the canvas while it runs
+    const painted = await card.evaluate((el) => {
+        const canvas = /** @type {HTMLCanvasElement} */ (el.shadowRoot.querySelector('canvas.tracer-layer'));
+        const data = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height).data;
+        let n = 0; for (let k = 3; k < data.length; k += 4) if (data[k] > 0) n++;
+        return n;
+    });
+    expect(painted).toBeGreaterThan(10);
+    await expect.poll(async () => (await tracerState(card)).running, { timeout: 4000 }).toBe(false);
+    expect((await tracerState(card)).runs).toBe(1);
+    await expectNoErrors(page);
+});
+
+test('tracer: repeat runs it on a beat with no new values (no chart update), and not off screen', async ({ page }) => {
+    const card = await mountCase(page, 'chart-tracer-repeat', { width: '640', height: '360' });
+    await chartReady(card);
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 5000 }).toBeGreaterThan(0);
+    // a beat runs the dot only: no chart update
+    await card.evaluate((el) => {
+        const host = /** @type {any} */ (el)._chart;
+        /** @type {any} */ (window).__setOptions = 0;
+        const original = host.setOption.bind(host);
+        host.setOption = (/** @type {any[]} */ ...args) => { /** @type {any} */ (window).__setOptions++; return original(...args); };
+    });
+    const before = (await tracerState(card)).runs;
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 5000 }).toBeGreaterThan(before);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__setOptions)).toBe(0);
+    // off screen: no runs
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = 'translateY(5000px)'; });
+    await page.waitForTimeout(400);
+    const held = (await tracerState(card)).runs;
+    await page.waitForTimeout(3500);
+    expect((await tracerState(card)).runs).toBe(held);
+    await expectNoErrors(page);
+});
+
 test('a three-spoke radar fills most of a wide card', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });

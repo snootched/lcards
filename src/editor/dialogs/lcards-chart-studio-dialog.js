@@ -45,7 +45,7 @@ import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
 /** Charts whose series can each be a line, area, column, bar or scatter. */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
 /** Options for lines (shown when a series draws a line or an area). */
-const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array', 'style.data_labels.end']);
+const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array', 'style.data_labels.end', 'style.markers.tracer.length', 'style.markers.tracer.duration', 'style.markers.tracer.repeat', 'style.markers.tracer.tail']);
 /** Options for points (shown when a series draws a line, an area or dots). */
 const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke', 'style.markers.live']);
 /** Options for bars (shown when a series draws columns or bars). */
@@ -1795,6 +1795,31 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * The heart-monitor tracer: a switch for style.markers.tracer (true), then its
+     * length and run time (which make it an object).
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderTracerFields() {
+        if (!this._applies('style.markers.tracer.length')) return '';
+        const value = this._getConfigValue('style.markers.tracer');
+        const on = value === true || (!!value && typeof value === 'object');
+        return html`
+            <ha-selector class="tracer-toggle" .hass=${this.hass} .label=${'Tracer'}
+                .helper=${'A dot runs along the end of each line when a new value arrives, like a heart monitor (not with reduced motion)'}
+                .selector=${{ boolean: {} }}
+                .value=${on}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.markers.tracer', e.detail.value ? (value && typeof value === 'object' ? value : true) : undefined)}></ha-selector>
+            ${on ? html`
+                ${this._field('style.markers.tracer.length')}
+                ${this._field('style.markers.tracer.duration')}
+                ${this._field('style.markers.tracer.tail')}
+                ${this._field('style.markers.tracer.repeat')}
+            ` : ''}
+        `;
+    }
+
+    /**
      * Segmented bars: a switch that adds or removes style.bar.segments, then its
      * block size and gap. Stacked bars stay plain, and the switch says so.
      * @returns {TemplateResult|string}
@@ -2856,7 +2881,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-message>
 
             <!-- Markers Configuration -->
-            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.markers.live']) ? html`
+            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.markers.live', 'style.markers.tracer.length']) ? html`
             <lcards-form-section
                 header="Markers Configuration"
                 description="Data point marker styling"
@@ -2883,6 +2908,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Live point',
                     helper: 'A rippling point on the newest value of each line, area and scatter series (a plain dot with reduced motion). It redraws the chart every frame while on screen'
                 })}
+                ${this._renderTracerFields()}
             </lcards-form-section>
             ` : ''}
 

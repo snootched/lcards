@@ -102,3 +102,52 @@ test('segments: a stacked bar series keeps the chart\'s bars plain; lines are un
     const mixed = build('column', { bar: { segments: {} } }, { series: [{ name: 'A' }, { name: 'B', type: 'line' }] });
     assert.deepEqual(mixed.series.map((s) => s.type), ['pictorialBar', 'line']);
 });
+
+// style.markers.tracer (2026-12-13): the stretch a dot runs along on a new value, drawn by the
+// card over the chart (src/charts/chart-tracer.js), handed over as option.lcardsTracers
+const { pathLengths, pointAlong } = await import('../../src/charts/chart-tracer.js');
+const plans = (o) => o.lcardsTracers ?? [];
+
+test('tracer: off by default; true plans each line\'s last quarter, not an ECharts series', () => {
+    assert.deepEqual(plans(build('line')), []);
+    const span = { start: 0, end: 4 * H };
+    const long = [[0, 1, 2, 3, 4].map((n) => ({ t: n * H, v: 10 + n })), [0, 1, 2, 3, 4].map((n) => ({ t: n * H, v: 20 + n }))];
+    const o = buildChartOptions({ config: { chart_type: 'line' }, style: { markers: { tracer: true } }, series: two, points: long, size: [600, 300], span });
+    const p = plans(o);
+    assert.equal(p.length, 2);
+    assert.deepEqual(p[0].coords.map((c) => c[0]), [3 * H, 4 * H]);
+    assert.equal(p[0].duration, 1500);
+    assert.equal(p[0].tail, 0.3);
+    assert.equal(p[0].repeat, null);
+    // a lighter shade of its line's colour
+    assert.notEqual(p[1].color, o.series.find((s) => s.id === 's1').color);
+    assert.ok(o.series.every((s) => s.type !== 'lines'));
+});
+
+test('tracer: changed is the line\'s last change (the value carried to now is no new value)', () => {
+    const style = { markers: { tracer: { length: 1, duration: 800, tail: 0.7, repeat: 4000 } } };
+    const a = plans(build('line', style));
+    assert.equal(a[0].changed, 2 * H);
+    assert.equal(a[0].tail, 0.7);
+    assert.equal(a[0].repeat, 4000);
+    const more = [[...pts[0], { t: 3 * H, v: 23 }], pts[1]];
+    assert.equal(plans(build('line', style, { points: more }))[0].changed, 3 * H);
+    const carried = [[...pts[0], { t: 5 * H, v: pts[0].at(-1).v }], pts[1]];
+    assert.equal(plans(build('line', style, { points: carried }))[0].changed, 2 * H);
+});
+
+test('tracer: none with reduced motion, on columns or with fewer than two points in the stretch', () => {
+    assert.deepEqual(plans(build('line', { markers: { tracer: true } }, { reducedMotion: true })), []);
+    assert.deepEqual(plans(build('column', { markers: { tracer: true } })), []);
+    assert.deepEqual(plans(build('line', { markers: { tracer: true } }, { points: [[{ t: 0, v: 1 }], [{ t: 0, v: 2 }]] })), []);
+});
+
+test('tracer: path maths: distances along the stretch, the point at a distance', () => {
+    const px = /** @type {Array<[number, number]>} */ ([[0, 0], [30, 40], [30, 100]]);
+    const lengths = pathLengths(px);
+    assert.deepEqual(lengths, [0, 50, 110]);
+    assert.deepEqual(pointAlong(px, lengths, 25), [15, 20]);
+    assert.deepEqual(pointAlong(px, lengths, 80), [30, 70]);
+    assert.deepEqual(pointAlong(px, lengths, -5), [0, 0]);
+    assert.deepEqual(pointAlong(px, lengths, 500), [30, 100]);
+});

@@ -971,6 +971,44 @@ opacityTo: {
                             defaultCollapsed: true
                         },
                         properties: {
+                            tracer: {
+                                type: ['boolean', 'object'],
+                                description: 'A dot with a fading tail that runs along each line and area series\' recent stretch when a new value arrives, like a heart monitor (none with reduced motion). Drawn over the chart, so a run costs little and nothing runs at rest. true for the defaults, or { length, duration, tail, repeat }. Default: off',
+                                properties: {
+                                    length: {
+                                        type: 'number',
+                                        minimum: 0.02,
+                                        maximum: 1,
+                                        default: 0.25,
+                                        description: 'How much of the line the dot runs along, back from the newest point, as a share of the time window (0.25: the last quarter). Default: 0.25',
+                                        'x-ui-hints': { label: 'Tracer length', selector: { number: { min: 0.05, max: 1, step: 0.05, mode: 'slider' } } }
+                                    },
+                                    duration: {
+                                        type: 'number',
+                                        minimum: 200,
+                                        maximum: 10000,
+                                        default: 1500,
+                                        description: 'How long one run takes, in ms. Default: 1500',
+                                        'x-ui-hints': { label: 'Tracer run time', selector: { number: { min: 200, max: 10000, step: 100, mode: 'box', unit_of_measurement: 'ms' } } }
+                                    },
+                                    repeat: {
+                                        type: 'number',
+                                        minimum: 1000,
+                                        maximum: 600000,
+                                        description: 'Run again every this many ms as well as on new values, like a monitor\'s beat; none while the chart is off screen. Left out: only on new values',
+                                        'x-ui-hints': { label: 'Tracer repeat', helper: 'ms between runs; empty: only on new values', selector: { number: { min: 1000, max: 60000, step: 500, mode: 'box', unit_of_measurement: 'ms' } } }
+                                    },
+                                    tail: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 1,
+                                        default: 0.3,
+                                        description: 'The fading tail behind the dot, as a share of the run: 0 is a bare dot, 1 a tail as long as the run. Default: 0.3',
+                                        'x-ui-hints': { label: 'Tracer tail', selector: { number: { min: 0, max: 1, step: 0.05, mode: 'slider' } } }
+                                    }
+                                },
+                                additionalProperties: false
+                            },
                             live: {
                                 type: 'boolean',
                                 default: false,
