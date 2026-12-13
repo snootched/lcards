@@ -18,6 +18,7 @@
 import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { onStateChanged } from '../state-change-hub.js';
+import { fontScaleFromState, haLcarsThemeActive, applyRootFontScale } from './root-font-scale.js';
 import {
   HELPER_REGISTRY,
   getAllHelpers,
@@ -93,6 +94,7 @@ export class LCARdSHelperManager extends BaseService {
       lcardsLog.debug('[HelperManager] HASS instance set, manager ready');
       this._setupStateListeners();
       this._setupAlertModeAutoSwitch();
+      this._setupRootFontScale();
       this._autoSwitchInitialized = true;
       // The helpers' values as of this first snapshot. Without this the cache only
       // filled on the next, different hass object, so a page that got none for a
@@ -102,6 +104,36 @@ export class LCARdSHelperManager extends BaseService {
       // Update value cache with new state
       this._updateValueCache();
     }
+    // A theme change arrives as a new hass (themes or the user's choice): the text
+    // size applies only under an HA-LCARS theme
+    if (hass && (hass.themes !== this._fontScaleThemes || hass.selectedTheme !== this._fontScaleSelected)) {
+      this._fontScaleThemes = hass.themes;
+      this._fontScaleSelected = hass.selectedTheme;
+      // after Home Assistant has written the theme's variables to the page
+      setTimeout(() => this._applyRootFontScale(), 0);
+    }
+  }
+
+  /**
+   * The HA-LCARS text size (LCARS Font Scale helper) on the page's root element:
+   * see root-font-scale.js.
+   * @private
+   */
+  _setupRootFontScale() {
+    this.subscribeToHelper('lcars_font_scale', () => this._applyRootFontScale());
+    this._applyRootFontScale();
+  }
+
+  /** @private */
+  _applyRootFontScale() {
+    const entity = this.hass?.states?.['input_number.lcars_font_scale'];
+    // the cache has the newest value on a state change (hass.states may lag one event)
+    const state = entity ? (this._valueCache.get('lcars_font_scale') ?? entity.state) : null;
+    const scale = haLcarsThemeActive() ? fontScaleFromState(state) : 1;
+    if (scale === this._rootFontScale) return;
+    this._rootFontScale = scale;
+    applyRootFontScale(scale);
+    lcardsLog.debug('[HelperManager] Root font scale applied', { scale });
   }
 
   /**

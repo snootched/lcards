@@ -1048,11 +1048,13 @@ export const HELPER_REGISTRY = {
       step: 1,
       mode: 'slider'
     },
-    default_value: 40,
+    // HA-LCARS's own fallback when the helper is missing (src/preamble.yaml): creating
+    // the helper must not change how the theme looks
+    default_value: 35,
     yaml_config: `input_number:
   lcars_vertical:
     name: LCARS Vertical
-    initial: 40
+    initial: 35
     min: 26
     max: 60
     step: 1
@@ -1073,11 +1075,11 @@ export const HELPER_REGISTRY = {
       step: 1,
       mode: 'slider'
     },
-    default_value: 30,
+    default_value: 10,   // HA-LCARS's fallback (see lcars_vertical)
     yaml_config: `input_number:
   lcars_horizontal:
     name: LCARS Horizontal
-    initial: 30
+    initial: 10
     min: 6
     max: 60
     step: 1
@@ -1093,23 +1095,49 @@ export const HELPER_REGISTRY = {
     icon: 'mdi:format-font-size-increase',
     category: 'ha_lcars_theme',
     ws_create_params: {
-      min: 8,
-      max: 24,
+      // the range the HA-LCARS README suggests
+      min: 10,
+      max: 40,
       step: 1,
       mode: 'slider',
       unit_of_measurement: 'px'
     },
-    default_value: 14,
+    default_value: 24,   // HA-LCARS's fallback (see lcars_vertical)
     yaml_config: `input_number:
   lcars_menu_font:
     name: LCARS Menu Font
-    initial: 14
-    min: 8
-    max: 24
+    initial: 24
+    min: 10
+    max: 40
     step: 1
     mode: slider
     unit_of_measurement: "px"
     icon: mdi:format-font-size-increase`
+  },
+
+  lcars_font_scale: {
+    entity_id: 'input_number.lcars_font_scale',
+    domain: 'input_number',
+    name: 'LCARS Font Scale',
+    description: 'Scales the text of the whole interface under an HA-LCARS theme: 1 is the normal size, 1.3 is 30% larger',
+    icon: 'mdi:format-size',
+    category: 'ha_lcars_theme',
+    ws_create_params: {
+      min: 0.75,
+      max: 1.5,
+      step: 0.05,
+      mode: 'slider'
+    },
+    default_value: 1,   // HA-LCARS's fallback: no change
+    yaml_config: `input_number:
+  lcars_font_scale:
+    name: LCARS Font Scale
+    initial: 1
+    min: 0.75
+    max: 1.5
+    step: 0.05
+    mode: slider
+    icon: mdi:format-size`
   },
 
   lcars_header: {
