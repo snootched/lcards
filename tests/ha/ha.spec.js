@@ -1966,7 +1966,7 @@ test('storage/delete_many removes the given keys with one call and leaves the re
     await client.call({ type: 'lcards/storage/delete', key: 'lcards_test_bulk_keep' });
 });
 
-test('UIX theme styles: LCARdS leaf cards opt out, other cards keep them (in an elbow and a layout card too), a card\'s own uix block applies', async ({ page }) => {
+test('UIX theme styles: LCARdS cards opt out (the layout card too), other cards keep them (in an elbow and a layout card too), a card\'s own uix block applies', async ({ page }) => {
     const errors = await openDashboard(page, 'uix');
     await settle(page, 4000);
     /** Per card title or id: the length of the CSS UIX put in the card's shadow root, and where the card sits. */
@@ -1982,6 +1982,7 @@ test('UIX theme styles: LCARdS leaf cards opt out, other cards keep them (in an 
                 if (el.localName === 'hui-entities-card') out[`stock ${inside}`] = cssOf(el);
                 if (el.localName === 'lcards-button' && el.config?.id) out[el.config.id] = { css: cssOf(el), outline: getComputedStyle(el).outlineColor };
                 if (el.localName === 'lcards-elbow') out.elbow = cssOf(el);
+                if (el.localName === 'lcards-layout-card') out.layout = cssOf(el);
                 if (el.shadowRoot) walk(el.shadowRoot, el.localName === 'lcards-elbow' ? 'in elbow' : el.localName === 'lcards-layout-card' ? 'in layout card' : inside);
             }
         };
@@ -1999,6 +2000,7 @@ test('UIX theme styles: LCARdS leaf cards opt out, other cards keep them (in an 
     // LCARdS leaf cards carry none of them
     expect(css.uix_plain.css).toBe(0);
     expect(css.elbow).toBe(0);
+    expect(css.layout).toBe(0);
     // ...but a card's own uix: block is applied
     expect(css.uix_own.css).toBeGreaterThan(0);
     expect(css.uix_own.css).toBeLessThan(200);

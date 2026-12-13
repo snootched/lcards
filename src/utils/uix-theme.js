@@ -21,9 +21,10 @@
  * - a theme that does style LCARdS cards through its card YAML sets
  *   `lcards-uix-theme` to its UIX theme name, and they follow it again.
  *
- * Only leaf cards use this (button, elbow, slider, chart, data grid, select menu,
- * astrometrics). The layout card and view and the MSD hold other cards and leave
- * the variable alone.
+ * Leaf cards use this (button, elbow, slider, chart, data grid, select menu,
+ * astrometrics), and so does the layout card, which gives the cards in its grid the
+ * outer value back with restoreUixTheme(). The layout view and the MSD leave the
+ * variable alone.
  *
  * @module utils/uix-theme
  */

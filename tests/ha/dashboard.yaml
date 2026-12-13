@@ -810,7 +810,7 @@ views:
           label:
             content: "MODE {{ states.input_select.lcards_test_mode.state | upper }}"
             show: true
-  # UIX theme styles (reports/perf-open, O0): LCARdS leaf cards opt out of the theme's
+  # UIX theme styles (reports/perf-open, O0): LCARdS cards (the layout card too) opt out of the theme's
   # card styles (src/utils/uix-theme.js); other people's cards keep them, also inside an
   # elbow (symbiont) and a layout card; a card's own uix: block still applies.
   - title: UIX
