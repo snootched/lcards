@@ -114,16 +114,19 @@ for (const [url, tags] of PAGES) {
             return texts.flatMap(t => {
                 let r = t.getBoundingClientRect();
                 if (!r.width || !r.height) return [];
-                // Text outside its SVG's viewport is clipped, not drawn (an MSD blueprint's own
-                // labels where a view_box crops it): only text the viewport shows counts.
-                let svg = t.ownerSVGElement;
-                while (svg?.ownerSVGElement) svg = svg.ownerSVGElement;
-                if (svg && getComputedStyle(svg).overflow !== 'visible') {
-                    const v = svg.getBoundingClientRect();
+                // Text clipped on the way to its card is not drawn there: an SVG viewport, or a
+                // container with hidden overflow (an MSD blueprint's own labels where a view_box
+                // crops it; since #435 the MSD's root svg is fitted with a CSS transform and
+                // overflows, and the card's mount div clips it). Only the part every clipping
+                // element between the text and its card shows counts.
+                for (let n = t.parentNode; n && n !== el; n = n instanceof ShadowRoot ? n.host : n.parentNode) {
+                    if (n.nodeType !== 1) continue;
+                    const style = getComputedStyle(/** @type {Element} */ (n));
+                    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+                    const v = /** @type {Element} */ (n).getBoundingClientRect();
                     const left = Math.max(r.left, v.left), right = Math.min(r.right, v.right);
                     const top = Math.max(r.top, v.top), bottom = Math.min(r.bottom, v.bottom);
                     if (right <= left || bottom <= top) return [];
-                    // measure only the part the viewport shows
                     r = { left, right, top, bottom, width: right - left, height: bottom - top };
                 }
                 // A text box includes the font's full ascent and descent, so a large label
@@ -183,6 +186,8 @@ test('a toggle tap switches the sample entity and the card follows', async ({ pa
     await bg.click();
     await expect.poll(fill).not.toBe(before);
     await bg.click();
+    // off the button: a hovered button keeps its hover colour through a state change (2026.12.3)
+    await page.mouse.move(0, 0);
     await expect.poll(fill).toBe(before);
 });
 

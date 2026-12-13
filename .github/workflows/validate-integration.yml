@@ -211,14 +211,54 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      # every component spec but the astrometrics ones (their own job below)
       - name: Browser component tests (${{ needs.changes.outputs.browser }})
         env:
           GREP: ${{ needs.changes.outputs.grep }}
+          BROWSER_SET: main
         run: |
           if [ "${{ needs.changes.outputs.browser }}" = "all" ]; then
             npx playwright test --project=component --shard=${{ matrix.shard }}/4 --pass-with-no-tests
           else
             npx playwright test --project=component --grep "$GREP" --shard=${{ matrix.shard }}/4 --pass-with-no-tests
+          fi
+
+  # The astrometrics specs (WebGL, software rendering on a runner) on one worker: in a
+  # shared 2-worker shard they failed even with retries (2026-12-13, astro-well-morph),
+  # and locally they always run on their own (.claude/rules/testing.md).
+  browser-astro:
+    name: Browser tests (astrometrics)
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.browser != 'none'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build bundle for browser tests
+        run: npm run build:integration
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Astrometrics browser tests (${{ needs.changes.outputs.browser }})
+        env:
+          GREP: ${{ needs.changes.outputs.grep }}
+          BROWSER_SET: astro
+        run: |
+          if [ "${{ needs.changes.outputs.browser }}" = "all" ]; then
+            npx playwright test --project=component --workers=1 --pass-with-no-tests
+          else
+            npx playwright test --project=component --workers=1 --grep "$GREP" --pass-with-no-tests
           fi
 
   # The tests tagged @webkit (layout and paint that engines can disagree on, #435),

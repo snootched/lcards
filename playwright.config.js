@@ -22,7 +22,8 @@ export default defineConfig({
     // CI runners are slower than a laptop: a test that fails once and then passes is
     // reported as flaky instead of failing the run. Locally a failure is a failure.
     retries: process.env.CI ? 2 : 0,
-    reporter: process.env.CI ? 'line' : 'list',
+    // on CI also the flaky tests (passed on a retry) in the job summary
+    reporter: process.env.CI ? [['line'], ['./tests/browser/flaky-reporter.mjs']] : 'list',
     use: {
         baseURL: `http://127.0.0.1:${PORT}`,
         viewport: { width: 800, height: 600 },
@@ -35,7 +36,14 @@ export default defineConfig({
         reuseExistingServer: !process.env.CI,
     },
     projects: [
-        { name: 'component', testIgnore: /visual\.spec\.js/ },
+        // BROWSER_SET on CI: `main` leaves out the astrometrics (WebGL) specs, `astro` runs
+        // only them, in a job of their own with one worker: in a shared 2-worker shard they
+        // failed even with retries (the same rule as locally, .claude/rules/testing.md).
+        {
+            name: 'component',
+            testIgnore: [/visual\.spec\.js/, ...(process.env.BROWSER_SET === 'main' ? [/\/astro[^/]*\.spec\.js$/] : [])],
+            ...(process.env.BROWSER_SET === 'astro' && { testMatch: /\/astro[^/]*\.spec\.js$/ }),
+        },
         {
             // Safari / iOS / the Companion app's WKWebView engine (#435). Playwright's WebKit
             // build, not Safari itself: same engine, Linux port. Runs the tests tagged

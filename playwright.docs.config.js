@@ -27,7 +27,8 @@ export default defineConfig({
     workers: process.env.CI ? 2 : 4,
     // A test that fails once on a slow CI runner and then passes is reported as flaky.
     retries: process.env.CI ? 2 : 0,
-    reporter: process.env.CI ? 'line' : 'list',
+    // on CI also the flaky tests (passed on a retry) in the job summary
+    reporter: process.env.CI ? [['line'], ['./tests/browser/flaky-reporter.mjs']] : 'list',
     // CI skips the pages of many WebGL cards (support.js gpuTag): no GPU there. All run locally.
     grepInvert: process.env.CI ? /@gpu/ : undefined,
     use: {
