@@ -49,10 +49,10 @@ Open **LCARdS Config > Helpers** and click **Create All**: every missing helper 
 
 | Helper | Type | Default | Description |
 |--------|------|---------|-------------|
-| `input_number.lcars_horizontal` | `input_number` | `30` | Width of the horizontal borders, `6` to `60` |
-| `input_number.lcars_vertical` | `input_number` | `40` | Width of the vertical borders, `26` to `60` |
+| `input_number.lcars_horizontal` | `input_number` | `10` | Width of the horizontal borders, `6` to `60` |
+| `input_number.lcars_vertical` | `input_number` | `35` | Width of the vertical borders, `26` to `60` |
 | `input_number.lcars_elbow_angle` | `input_number` | `45` | The diagonal cut angle of elbow corners, `1` to `89` degrees. Elbow segments set to **Theme Binding** follow it live |
-| `input_number.lcars_menu_font` | `input_number` | `14` | Sidebar menu font size, `8` to `24` px |
+| `input_number.lcars_menu_font` | `input_number` | `24` | Sidebar menu font size, `10` to `40` px |
 | `input_boolean.lcars_sound` | `input_boolean` | off | HA-LCARS's own button and tap sounds |
 | `input_boolean.lcars_texture` | `input_boolean` | off | HA-LCARS's grain pattern and backlight effect |
 | `sensor.lcars_header` | template sensor | - | Text in the clock area of the HA-LCARS header. Can't be created from the panel: add the template sensor below to `configuration.yaml` |
@@ -159,8 +159,8 @@ input_number:
     icon: mdi:arrow-expand-horizontal
   lcars_menu_font:
     name: LCARS Menu Font
-    min: 8
-    max: 24
+    min: 10
+    max: 40
     step: 1
     mode: slider
     unit_of_measurement: "px"
