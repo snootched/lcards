@@ -1115,6 +1115,31 @@ export const HELPER_REGISTRY = {
     icon: mdi:format-font-size-increase`
   },
 
+  lcars_font_scale: {
+    entity_id: 'input_number.lcars_font_scale',
+    domain: 'input_number',
+    name: 'LCARS Font Scale',
+    description: 'Scales the text of the whole interface under an HA-LCARS theme: 1 is the normal size, 1.3 is 30% larger',
+    icon: 'mdi:format-size',
+    category: 'ha_lcars_theme',
+    ws_create_params: {
+      min: 0.75,
+      max: 1.5,
+      step: 0.05,
+      mode: 'slider'
+    },
+    default_value: 1,   // HA-LCARS's fallback: no change
+    yaml_config: `input_number:
+  lcars_font_scale:
+    name: LCARS Font Scale
+    initial: 1
+    min: 0.75
+    max: 1.5
+    step: 0.05
+    mode: slider
+    icon: mdi:format-size`
+  },
+
   lcars_header: {
     entity_id: 'sensor.lcars_header',
     domain: 'sensor',
