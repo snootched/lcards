@@ -1,0 +1,118 @@
+# Pictures for doc/releases/2026.12.3.md: node scripts/release-shots.mjs 2026.12.3 [name] --gif
+# Only lcards_test entities: the test power meters and wind sensors are template sensors that
+# follow the clock (tests/ha/ha-client.mjs TEST_POWER, TEST_WIND). performance.webp and
+# layout-entrance.webm were made by hand.
+
+# Six power lines split into a small chart per series with the chip, then join back.
+- name: chart-split
+  kind: video
+  card:
+    type: custom:lcards-chart
+    graph_span: 1h
+    height: 400
+    sources:
+      - { entity: sensor.lcards_test_bridge_console_power, name: Console }
+      - { entity: sensor.lcards_test_bridge_lighting_power, name: Lighting }
+      - { entity: sensor.lcards_test_cargo_transporter_power, name: Transporter }
+      - { entity: sensor.lcards_test_cargo_climate_power, name: Climate }
+      - { entity: sensor.lcards_test_solar_power, name: Solar }
+      - { entity: sensor.lcards_test_grid_power, name: Grid }
+    split:
+      columns: 3
+  size: [900, 400]
+  viewport: [1100, 560]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - wait: 2500
+  video_steps:
+    - wait: 1200
+    - click: '.split-toggle'
+    - wait: 2600
+    - click: '.split-toggle'
+    - wait: 1600
+  duration: 600
+
+# The tracer running along two lines on a beat, with names at the line ends and a live point,
+# beside columns drawn as blocks.
+- name: chart-live
+  kind: video
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 340px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr)
+      grid-template-areas: '"lines bars"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: lines }
+        height: 340
+        graph_span: 1h
+        sources:
+          - { entity: sensor.lcards_test_cargo_transporter_power, name: Transporter }
+          - { entity: sensor.lcards_test_solar_power, name: Solar }
+        style:
+          markers:
+            live: true
+            tracer: { length: 0.35, duration: 1200, tail: 0.5, repeat: 2000 }
+          data_labels: { end: true }
+          legend: { show: false }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: bars }
+        chart_type: column
+        height: 340
+        graph_span: 2h
+        sources:
+          - { entity: sensor.lcards_test_cargo_climate_power, name: Climate, group_by: { func: avg, duration: 10min } }
+        style:
+          bar: { segments: { size: 7, gap: 3 } }
+  size: [1000, 340]
+  viewport: [1200, 500]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - wait: 3000
+  duration: 4500
+
+# A wind rose of the test wind sensors beside a chord of the ship's power.
+- name: chart-shapes
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 380px
+      grid-gap: 16px
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-areas: '"rose chord"'
+    cards:
+      - type: custom:lcards-chart
+        view_layout: { grid-area: rose }
+        chart_type: polarBar
+        chart_variant: wind_rose
+        height: 380
+        graph_span: 7d
+        sources:
+          - { entity: sensor.lcards_test_wind_direction, name: Direction }
+          - { entity: sensor.lcards_test_wind_speed, name: Speed }
+        style:
+          wind_rose: { directions: 16, speeds: [5, 10, 15], calm: 4 }
+      - type: custom:lcards-chart
+        view_layout: { grid-area: chord }
+        chart_type: sankey
+        chart_variant: chord
+        height: 380
+        sources:
+          - { entity: sensor.lcards_test_grid_power, name: Grid, feeds: Ship }
+          - { entity: sensor.lcards_test_solar_power, name: Solar, feeds: Ship }
+          - { entity: sensor.lcards_test_bridge_console_power, name: Console, part_of: Bridge }
+          - { entity: sensor.lcards_test_bridge_lighting_power, name: Lighting, part_of: Bridge }
+          - { entity: sensor.lcards_test_cargo_transporter_power, name: Transporter, part_of: Cargo }
+          - { entity: sensor.lcards_test_cargo_climate_power, name: Climate, part_of: Cargo }
+        style:
+          sankey: { total_name: Ship }
+  size: [1000, 380]
+  viewport: [1200, 540]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - wait: 3500
