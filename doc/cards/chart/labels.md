@@ -111,6 +111,40 @@ style:
 | `style.data_labels.show` | boolean | `false` (`true` on `treemap`, `sankey` and `sunburst`) | Show value labels (a slice's percentage on pies) |
 | `style.data_labels.offset_y` | number | `0` | Move the labels down (or up, negative), px (-50 to 50) |
 | `style.data_labels.font_size` | number | the base font size | Label font size, px (8 to 24) |
+| `style.data_labels.end` | boolean | `false` | Each line's name and newest value where it ends: see [End labels](#style-data-labels-end) |
+
+## style.data_labels.end
+
+**`style.data_labels.end` writes each line's name and newest value where the line ends, in the line's colour.** It names the lines without a legend and shows the current reading at a glance.
+
+- It works on line and area series (also a line series on a column chart).
+- The plot leaves room on the right for the longest label, at most 40% of the chart's width.
+- With [`style.markers.live`](./styling#style-markers-live) on, the label stands clear of the ripple.
+
+```yaml live
+type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.living_room_temperature
+    name: Inside
+  - entity: sensor.outdoor_temperature
+    name: Outside
+style:
+  data_labels:
+    end: true
+  legend:
+    show: false
+```
+
+::: details More about end labels
+- **Font:** the size is `style.data_labels.font_size`, else the base font size.
+- **Decimals:** a series' `float_precision`, else `style.yaxis.decimals`, rounds the value.
+- **Updates:** the number counts to its new value as the line moves (not with reduced motion).
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `style.data_labels.end` | boolean | `false` | Each line and area series' name and newest value where it ends |
 
 ## style.xaxis and style.yaxis
 

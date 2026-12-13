@@ -514,7 +514,24 @@ export const TEST_POWER = {
 };
 
 /**
- * Create the TEST_POWER sensors when missing and put each in its TEST_ROOMS area.
+ * Wind for the wind rose (chart_variant: wind_rose, 2026-12-13): template sensors that
+ * follow the clock, a direction in degrees (mostly south-west, swinging between
+ * south-east and north-north-west) and a speed in km/h. Made with the TEST_POWER
+ * sensors (ensureTestPower).
+ */
+export const TEST_WIND = {
+    'sensor.lcards_test_wind_direction': {
+        name: 'LCARdS Test Wind Direction', area: null, unit_of_measurement: '°',
+        state: `{{ ((225 + 70 * sin(${PHASE}) + 50 * sin(3 * ${PHASE} + 2)) % 360) | round(0) }}`,
+    },
+    'sensor.lcards_test_wind_speed': {
+        name: 'LCARdS Test Wind Speed', area: null, device_class: 'wind_speed', unit_of_measurement: 'km/h',
+        state: `{{ (11 + 6 * sin(2 * ${PHASE} + 1) + 3 * cos(5 * ${PHASE})) | round(1) }}`,
+    },
+};
+
+/**
+ * Create the TEST_POWER (and TEST_WIND) sensors when missing and put each in its TEST_ROOMS area.
  * @param {HAClient} client
  */
 export async function ensureTestPower(client) {
@@ -528,12 +545,19 @@ export async function ensureTestPower(client) {
         return res.json();
     };
     const existing = new Set((await client.call({ type: 'get_states' })).map((/** @type {any} */ s) => s.entity_id));
-    for (const [entityId, sensor] of Object.entries(TEST_POWER)) {
+    /** @type {Record<string, {name: string, area: string|null, state: string, device_class?: string, unit_of_measurement?: string}>} */
+    const sensors = { ...TEST_POWER, ...TEST_WIND };
+    for (const [entityId, sensor] of Object.entries(sensors)) {
         if (!existing.has(entityId)) {
             const flow = await rest('/api/config/config_entries/flow', { handler: 'template', show_advanced_options: false });
             const step = await rest(`/api/config/config_entries/flow/${flow.flow_id}`, { next_step_id: 'sensor' });
+            const power = entityId in TEST_POWER;
             await rest(`/api/config/config_entries/flow/${step.flow_id}`, {
-                name: sensor.name, state: sensor.state, device_class: 'power', state_class: 'measurement', unit_of_measurement: 'W',
+                name: sensor.name, state: sensor.state, state_class: 'measurement',
+                ...(power ? { device_class: 'power', unit_of_measurement: 'W' } : {
+                    ...(sensor.device_class && { device_class: sensor.device_class }),
+                    unit_of_measurement: sensor.unit_of_measurement,
+                }),
             });
         }
         await client.call({ type: 'config/entity_registry/update', entity_id: entityId, area_id: sensor.area ? areaIds[/** @type {'bridge'|'cargo'} */ (sensor.area)] : null });

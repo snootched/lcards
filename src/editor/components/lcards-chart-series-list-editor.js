@@ -21,6 +21,7 @@ import { editorStyles } from '../base/editor-styles.js';
 import { arrayChartProblem, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
+import { chartVariantOf } from '../../charts/chart-types.js';
 import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-color-picker.js';
@@ -886,7 +887,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const yaxisIds = (this.config?.yaxis ?? []).map(a => a.id).filter(Boolean);
     const groupBy = series.group_by ?? {};
     /** Whether a per-source option does anything on this chart type */
-    const on = (/** @type {string} */ key) => sourceOptionApplies(key, this.config?.chart_type, index);
+    const on = (/** @type {string} */ key) => sourceOptionApplies(key, this.config?.chart_type, index, chartVariantOf(this.config));
 
     return html`
       <lcards-form-section

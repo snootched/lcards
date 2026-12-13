@@ -14,6 +14,7 @@
  */
 
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
+import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
 
 /**
  * Get complete chart card schema with nested structure
@@ -520,6 +521,50 @@ export function getChartSchema(options = {}) {
                 }
             },
 
+            split: {
+                type: 'object',
+                description: 'Let a line, area, column or scatter chart with two series or more split into a small chart per series, in the same space, and join back, animated: a Split chip on the chart, the split-chart action or the lcards.split_chart action. The split is not saved. Left out: the chart can\'t split',
+                properties: {
+                    start: {
+                        type: 'boolean',
+                        default: false,
+                        description: 'Open split (a small chart per series). Default: joined',
+                        'x-ui-hints': { label: 'Open split', selector: { boolean: {} } }
+                    },
+                    chip: {
+                        type: 'boolean',
+                        default: true,
+                        description: 'Show the Split / Join chip on the chart (off: only actions split it). Default: on',
+                        'x-ui-hints': { label: 'Split chip on the chart', selector: { boolean: {} } }
+                    },
+                    columns: {
+                        type: 'integer',
+                        minimum: 1,
+                        maximum: 6,
+                        default: 3,
+                        description: 'Small charts across, at most: a narrow card gets fewer (each at least 160 px wide). Default: 3',
+                        'x-ui-hints': { label: 'Columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'slider' } } }
+                    },
+                    same_scale: {
+                        type: 'boolean',
+                        default: true,
+                        description: 'One y scale for every small chart, so levels compare at a glance (off: each fits its own values). Default: on',
+                        'x-ui-hints': { label: 'Same scale for every small chart', selector: { boolean: {} } }
+                    }
+                },
+                additionalProperties: false
+            },
+
+            chart_variant: {
+                type: 'string',
+                enum: [...new Set(Object.values(CHART_TYPE_VARIANTS).flat())],
+                description: 'How a chart type with variants draws. polarBar: clock (default, bars round a 24-hour clock) or wind_rose (direction and speed round a compass: the first series is the direction in degrees, the second the speed). sankey: flow (default, boxes and flows left to right) or chord (the same boxes as arcs round a ring, the flows as ribbons). Ignored on other chart types',
+                'x-ui-hints': {
+                    label: 'Variant',
+                    helper: 'How this chart type draws, where it has more than one way'
+                }
+            },
+
             height: cardHeightSchema,
 
             width: cardWidthSchema,
@@ -926,6 +971,54 @@ opacityTo: {
                             defaultCollapsed: true
                         },
                         properties: {
+                            tracer: {
+                                type: ['boolean', 'object'],
+                                description: 'A dot with a fading tail that runs along each line and area series\' recent stretch when a new value arrives, like a heart monitor (none with reduced motion). Drawn over the chart, so a run costs little and nothing runs at rest. true for the defaults, or { length, duration, tail, repeat }. Default: off',
+                                properties: {
+                                    length: {
+                                        type: 'number',
+                                        minimum: 0.02,
+                                        maximum: 1,
+                                        default: 0.25,
+                                        description: 'How much of the line the dot runs along, back from the newest point, as a share of the time window (0.25: the last quarter). Default: 0.25',
+                                        'x-ui-hints': { label: 'Tracer length', selector: { number: { min: 0.05, max: 1, step: 0.05, mode: 'slider' } } }
+                                    },
+                                    duration: {
+                                        type: 'number',
+                                        minimum: 200,
+                                        maximum: 10000,
+                                        default: 1500,
+                                        description: 'How long one run takes, in ms. Default: 1500',
+                                        'x-ui-hints': { label: 'Tracer run time', selector: { number: { min: 200, max: 10000, step: 100, mode: 'box', unit_of_measurement: 'ms' } } }
+                                    },
+                                    repeat: {
+                                        type: 'number',
+                                        minimum: 1000,
+                                        maximum: 600000,
+                                        description: 'Run again every this many ms as well as on new values, like a monitor\'s beat; none while the chart is off screen. Left out: only on new values',
+                                        'x-ui-hints': { label: 'Tracer repeat', helper: 'ms between runs; empty: only on new values', selector: { number: { min: 1000, max: 60000, step: 500, mode: 'box', unit_of_measurement: 'ms' } } }
+                                    },
+                                    tail: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 1,
+                                        default: 0.3,
+                                        description: 'The fading tail behind the dot, as a share of the run: 0 is a bare dot, 1 a tail as long as the run. Default: 0.3',
+                                        'x-ui-hints': { label: 'Tracer tail', selector: { number: { min: 0, max: 1, step: 0.05, mode: 'slider' } } }
+                                    }
+                                },
+                                additionalProperties: false
+                            },
+                            live: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'A rippling point on each line, area and scatter series\' newest value, so the chart reads as live (a plain dot with reduced motion). The ripple redraws the chart every frame while it is on screen. Default: off',
+                                'x-ui-hints': {
+                                    label: 'Live point',
+                                    helper: 'A rippling point on the newest value of each line, area and scatter series',
+                                    selector: { boolean: {} }
+                                }
+                            },
                             size: {
                                 type: 'number',
                                 minimum: 0,
@@ -1156,6 +1249,15 @@ opacityTo: {
                                     selector: {
                                         boolean: {}
                                     }
+                                }
+                            },
+                            end: {
+                                type: 'boolean',
+                                default: false,
+                                description: 'Write each line and area series\' name and newest value where its line ends, in the series\' colour (the plot leaves room on the right). Default: off',
+                                'x-ui-hints': {
+                                    label: 'Name and value at the end of each line',
+                                    selector: { boolean: {} }
                                 }
                             },
                             offsetY: {
@@ -1913,6 +2015,42 @@ opacityTo: {
                         },
                         additionalProperties: false
                     },
+                    wind_rose: {
+                        type: 'object',
+                        description: 'polarBar with chart_variant: wind_rose: the compass and the speed ranges',
+                        properties: {
+                            directions: {
+                                type: 'integer',
+                                enum: [8, 16, 32],
+                                default: 16,
+                                description: 'How many compass directions the rose has: 8, 16 or 32. Default: 16',
+                                'x-ui-hints': {
+                                    label: 'Directions',
+                                    selector: { select: { mode: 'dropdown', options: [{ value: 8, label: '8' }, { value: 16, label: '16' }, { value: 32, label: '32' }] } }
+                                }
+                            },
+                            speeds: {
+                                type: 'array',
+                                items: { type: 'number', exclusiveMinimum: 0 },
+                                description: 'Where each speed range starts, in the speed series\' unit (e.g. [5, 10, 20, 30] makes 0-5, 5-10, 10-20, 20-30 and over 30). Default: five even ranges up to the highest speed',
+                                'x-ui-hints': {
+                                    label: 'Speed ranges',
+                                    helper: 'Where each speed range starts, in the speed sensor\'s unit'
+                                }
+                            },
+                            calm: {
+                                type: 'number',
+                                minimum: 0,
+                                description: 'Speeds below this count as calm: left out of the directions and shown as a share in the middle. Default: no calm',
+                                'x-ui-hints': {
+                                    label: 'Calm below',
+                                    helper: 'Speeds below this count as calm and show in the middle',
+                                    selector: { number: { min: 0, step: 0.1, mode: 'box' } }
+                                }
+                            }
+                        },
+                        additionalProperties: false
+                    },
                     surface: {
                         type: 'object',
                         description: 'surface: the 3D sheet',
@@ -1929,11 +2067,34 @@ opacityTo: {
                                 type: 'number',
                                 minimum: 0,
                                 maximum: 50,
-                                description: 'Corner radius of bars and columns in px (default 0)',
+                                description: 'Corner radius of bars and columns in px (default 0). With segments, any value above 0 rounds every block',
                                 'x-ui-hints': {
                                     label: 'Corner radius',
                                     selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } }
                                 }
+                            },
+                            segments: {
+                                type: 'object',
+                                description: 'Draw bars and columns as a row of blocks, the last one cut at the value. The blocks line up from bar to bar. Not when a bar series stacks (those keep plain bars). Left out: plain bars',
+                                properties: {
+                                    size: {
+                                        type: 'number',
+                                        minimum: 1,
+                                        maximum: 100,
+                                        default: 6,
+                                        description: 'Each block\'s length along the value, in px. Default: 6',
+                                        'x-ui-hints': { label: 'Block size', selector: { number: { mode: 'slider', min: 1, max: 40, step: 1, unit_of_measurement: 'px' } } }
+                                    },
+                                    gap: {
+                                        type: 'number',
+                                        minimum: 0,
+                                        maximum: 100,
+                                        default: 2,
+                                        description: 'The space between blocks, in px (ECharts evens it out so the blocks fill the axis). Default: 2',
+                                        'x-ui-hints': { label: 'Gap', selector: { number: { mode: 'slider', min: 0, max: 20, step: 1, unit_of_measurement: 'px' } } }
+                                    }
+                                },
+                                additionalProperties: false
                             }
                         },
                         additionalProperties: false

@@ -91,6 +91,21 @@ views:
             grid_options:
               columns: 12
               rows: 4
+          # split: lcards.split_chart reaches it by its id (2026-12-13)
+          - type: custom:lcards-chart
+            id: lcards_test_split
+            sources:
+              - entity: input_number.lcards_test_temperature
+                name: Temperature
+              - entity: input_number.lcards_test_humidity
+                name: Humidity
+              - entity: input_number.lcards_test_power
+                name: Power
+            split:
+              columns: 3
+            grid_options:
+              columns: 12
+              rows: 5
 
   # Alert mode on themed scopes: Home Assistant writes the view's theme on its
   # hui-view-container and the second section's own theme on that hui-section.

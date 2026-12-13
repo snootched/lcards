@@ -25,6 +25,7 @@
 import Ajv from 'ajv';
 import { isTemplateString } from '../../src/utils/template-string.js';
 import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
+import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 import { migrateDataGridConfig } from '../../src/data-grid/data-grid-config-migration.js';
 import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
@@ -368,6 +369,11 @@ export function flyToIssues(node, tag) {
     if (!inAstro && typeof value.card !== 'string') out.push({ path, message: 'fly-to needs card: the id of the astrometrics card to fly' });
     else if ((!inAstro || value.card !== undefined) && !value.view && !value.point) out.push({ path, message: 'fly-to to another card needs a view or a point' });
     if (value.point_card !== undefined && !value.point) out.push({ path, message: 'point_card opens a point\'s card: give fly-to a point' });
+  });
+  // split-chart: the chart's id
+  walk(node, '', (value, path) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || value.action !== 'split-chart') return;
+    if (typeof value.card !== 'string' || !value.card) out.push({ path, message: 'split-chart needs card: the id of the chart card to split or join' });
   });
   // point-card: the card (outside it) and the point (except on the astrometrics card's own point)
   walk(node, '', (value, path) => {
@@ -939,6 +945,27 @@ export function createConfigValidator({ entries, registries = null }) {
     }
 
     const migrator = { 'lcards-chart': migrateChartConfig, 'lcards-data-grid': migrateDataGridConfig }[tag];
+    // chart_variant: the variants depend on chart_type, so a mismatch is a warning, not a schema error
+    if (tag === 'lcards-chart' && node.chart_variant !== undefined) {
+      const type = node.chart_type || 'line';
+      const variants = CHART_TYPE_VARIANTS[type];
+      if (!variants) add('warning', 'chart-variant', 'chart_variant', `chart type "${type}" has no variants: chart_variant is ignored`);
+      else if (!variants.includes(node.chart_variant)) add('warning', 'chart-variant', 'chart_variant', `"${node.chart_variant}" is not a variant of ${type} (one of ${variants.join(', ')}): the ${variants[0]} variant is drawn`);
+    }
+    // split: only line, area, column and scatter charts with one y axis split
+    if (tag === 'lcards-chart' && node.split && typeof node.split === 'object') {
+      const type = node.chart_type || 'line';
+      if (!['line', 'area', 'column', 'scatter'].includes(type)) add('warning', 'chart-split', 'split', `a ${type} chart doesn't split: split works on line, area, column and scatter charts`);
+      else if (Array.isArray(node.yaxis) && node.yaxis.length > 1) add('warning', 'chart-split', 'split', 'a chart with several y axes doesn\'t split: leave out yaxis, or split')
+      else if (Array.isArray(node.sources) && node.sources.some((/** @type {any} */ s) => s && typeof s.stack === 'string' && s.stack)) add('warning', 'chart-split', 'split', 'stacked series stack only while joined: split draws each series in its own small chart');
+    }
+    // style.bar.segments: a stacked bar series keeps plain bars (the blocks of one bar would run into the next)
+    if (tag === 'lcards-chart' && node.style?.bar?.segments && Array.isArray(node.sources)) {
+      const barTypes = ['bar', 'column'];
+      const chartBars = barTypes.includes(node.chart_type);
+      const stacked = node.sources.some((/** @type {any} */ s) => s && typeof s.stack === 'string' && s.stack && (s.type ? barTypes.includes(s.type) : chartBars));
+      if (stacked) add('warning', 'chart-segments', 'style.bar.segments', 'a bar series stacks (stack:), so the bars stay plain: segments draw only unstacked bars');
+    }
     if (migrator) {
       const { changed, notes } = migrator(node);
       if (changed) add('warning', 'legacy-format', '', `legacy ${tag === 'lcards-chart' ? 'chart' : 'data grid'} format (still works; ${notes.join('; ') || 'legacy keys'})`);

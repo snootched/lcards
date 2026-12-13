@@ -85,6 +85,7 @@ sources:
 
 - A series can override the chart type with its own `type`, so one chart can show columns and a line together: see [Mixing chart types](./types#mixing-chart-types).
 - Every type is shown with an example on [Chart Types](./types).
+- A few types draw in more than one way, picked with `chart_variant`: the 24-hour clock can be a [wind rose](./types#wind-rose), the sankey a [chord](./types#chord).
 
 ```yaml live
 type: custom:lcards-chart
@@ -114,10 +115,10 @@ sources:
 | `candlestick` | Open, high, low and close per time bucket | See [Range charts](./types#range-charts) |
 | `rangeBar` | A timeline: a row per entity, a bar for each stretch of one state | Entity history, see [Timelines](./types#timelines) |
 | `calendar` | A month grid, a cell per day shaded by value | Daily [statistics](./series#long-term-statistics) over the window, see [Calendar](./types#calendar) |
-| `sankey` | Where power or energy goes: boxes joined by flows | The latest value of each series, or the window's total with statistics, see [Sankey](./types#sankey) |
+| `sankey` | Where power or energy goes: boxes joined by flows (or, as `chart_variant: chord`, arcs round a ring) | The latest value of each series, or the window's total with statistics, see [Sankey](./types#sankey) and [Chord](./types#chord) |
 | `gauge` | A needle on a dial, banded by value | The latest value of one series, see [Needle gauge](./types#needle-gauge) |
 | `barRace` | Bars sorted by value, re-sorting as values change | The latest value of each series, see [Bar race](./types#bar-race) |
-| `polarBar` | A 24-hour clock, one bar per hour | Over the window, by hour of day, see [24-hour clock](./types#_24-hour-clock) |
+| `polarBar` | A 24-hour clock, one bar per hour (or, as `chart_variant: wind_rose`, a wind rose) | Over the window, by hour of day, see [24-hour clock](./types#_24-hour-clock); by direction and speed, see [Wind rose](./types#wind-rose) |
 | `sunburst` | Rings of places and their parts | The latest value of each series, see [Sunburst](./types#sunburst) |
 | `themeRiver` | Stacked flowing bands over time | Over the window, see [Theme river](./types#theme-river) |
 | `bar3D`, `surface` | A day-by-hour grid as 3D bars or a surface | Over the window (a week or more), see [3D skyline](./types#_3d-skyline) |
@@ -148,6 +149,7 @@ sources:
 | `type` | string | required | `custom:lcards-chart` |
 | `sources` | list | - | The series: see [Series and Time](./series#where-the-data-comes-from) and [Series options](./series#series-options) |
 | `chart_type` | string | `line` | How the series are drawn: see [Chart types](#chart-types) |
+| `chart_variant` | string | the type's first | How a type with variants draws: `clock` or `wind_rose` on `polarBar`, `flow` or `chord` on `sankey`; ignored on other types |
 | `state_bands` | list | - | An entity's states shaded behind the series: see [State bands](./series#state-bands) |
 | `sync_group` | string | - | Charts that move together when you hover or zoom one: see [Linked charts](./series#linked-charts) |
 | `graph_span` | string | `24h` | How much time the chart shows: see [Time window](./series#time-window) |

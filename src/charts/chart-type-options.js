@@ -9,10 +9,14 @@
  * of those (a series `type`), so options for lines, areas, bars and markers
  * apply to all five.
  *
+ * A row may name a variant of a type (`polarBar:wind_rose`, chart-types.js
+ * CHART_TYPE_VARIANTS): it then applies to that variant only. A type's row
+ * covers all its variants, except the options VARIANT_EXCLUDES takes away.
+ *
  * @module charts/chart-type-options
  */
 
-import { VALID_CHART_TYPES } from './chart-types.js';
+import { VALID_CHART_TYPES, CHART_TYPE_VARIANTS } from './chart-types.js';
 
 const ALL = VALID_CHART_TYPES;
 /** Charts whose series can each be a line, area, column, bar or scatter. */
@@ -61,6 +65,11 @@ export const OPTION_CHART_TYPES = {
     'span.offset': ALL,
     sync_group: except(ALL, LATEST),
     yaxis: CART,
+    // split into a small chart per series (not horizontal bars)
+    'split.start': except(MIXED, ['bar']),
+    'split.chip': except(MIXED, ['bar']),
+    'split.columns': except(MIXED, ['bar']),
+    'split.same_scale': except(MIXED, ['bar']),
     state_bands: STATE_BANDS,
 
     // colours
@@ -96,9 +105,19 @@ export const OPTION_CHART_TYPES = {
     'style.fill.gradient.opacity_from': FILL_TYPE,
     'style.fill.gradient.opacity_to': FILL_TYPE,
     'style.bar.border_radius': ['bar', 'column', 'barRace'],
+    // blocks on bars and columns
+    'style.bar.segments.size': ['bar', 'column'],
+    'style.bar.segments.gap': ['bar', 'column'],
 
     // markers and grid
     'style.markers.size': [...MARKERS, 'radar', 'scatter3D'],
+    // a ripple on each line, area and scatter series' newest point (not horizontal bars)
+    'style.markers.live': except(MIXED, ['bar']),
+    // a dot that runs along each line's recent stretch on a new value (line and area series)
+    'style.markers.tracer.length': ['line', 'area'],
+    'style.markers.tracer.duration': ['line', 'area'],
+    'style.markers.tracer.repeat': ['line', 'area'],
+    'style.markers.tracer.tail': ['line', 'area'],
     'style.markers.shape': [...MARKERS, 'scatter3D'],
     'style.markers.stroke.width': MARKERS,
     'style.grid.show': [...CART, 'rangeBar', 'barRace', 'polarBar', 'themeRiver'],
@@ -131,6 +150,8 @@ export const OPTION_CHART_TYPES = {
     'style.legend.font_size': LEGEND,
     'style.data_labels.show': DATA_LABELS,
     'style.data_labels.offset_y': CART,
+    // at the end of each line or area
+    'style.data_labels.end': ['line', 'area'],
     'style.data_labels.font_size': [...DATA_LABELS, 'rangeBar'],
     'style.display.tooltip.show': ALL,
     'style.display.tooltip.theme': ALL,
@@ -177,8 +198,47 @@ export const OPTION_CHART_TYPES = {
     'style.bar_race.max_items': ['barRace'],
     'style.grid3d.rotate': THREE_D,
     'style.grid3d.rows': ['bar3D', 'surface'],
-    'style.surface.wireframe': ['surface']
+    'style.surface.wireframe': ['surface'],
+
+    // one variant each
+    'style.wind_rose.directions': ['polarBar:wind_rose'],
+    'style.wind_rose.speeds': ['polarBar:wind_rose'],
+    'style.wind_rose.calm': ['polarBar:wind_rose']
 };
+
+/**
+ * Options a variant does not use although its chart type's row lists them.
+ * @type {Record<string, {style?: readonly string[], source?: readonly string[]}>}
+ */
+export const VARIANT_EXCLUDES = {
+    // colours by speed range, shares in percent; a mean of compass degrees means nothing
+    'polarBar:wind_rose': {
+        style: ['style.yaxis.decimals'],
+        source: ['group_by', 'color', 'opacity']
+    },
+    // no total box on a ring
+    'sankey:chord': {
+        style: ['style.sankey.total_name']
+    }
+};
+
+/**
+ * The key a chart type and variant go by in the tables: the type, or
+ * `<type>:<variant>` for a variant other than the default.
+ * @param {string} type
+ * @param {string|undefined} variant
+ */
+function kindOf(type, variant) {
+    return variant && variant !== CHART_TYPE_VARIANTS[type]?.[0] && CHART_TYPE_VARIANTS[type]?.includes(variant) ? `${type}:${variant}` : type;
+}
+
+/**
+ * Whether a table row applies to a type and variant.
+ * @param {readonly string[]} types
+ * @param {string} type
+ * @param {string} kind
+ */
+const rowApplies = (types, type, kind) => types.includes(kind) || types.includes(type);
 
 /**
  * Per-source options (sources[] keys) and the chart types they apply to.
@@ -211,11 +271,15 @@ export const SOURCE_OPTION_CHART_TYPES = {
  * Whether an option does anything on a chart type.
  * @param {string} path - a key of OPTION_CHART_TYPES (style.* path or card key)
  * @param {string|undefined} chartType - default line
+ * @param {string} [variant] - the config's chart_variant
  * @returns {boolean} true for an option the table doesn't know (shown rather than hidden)
  */
-export function optionApplies(path, chartType) {
+export function optionApplies(path, chartType, variant) {
+    const type = chartType ?? 'line';
+    const kind = kindOf(type, variant);
+    if (VARIANT_EXCLUDES[kind]?.style?.includes(path)) return false;
     const types = OPTION_CHART_TYPES[path];
-    return !types || types.includes(chartType ?? 'line');
+    return !types || rowApplies(types, type, kind);
 }
 
 /**
@@ -223,13 +287,16 @@ export function optionApplies(path, chartType) {
  * @param {string} key - a key of SOURCE_OPTION_CHART_TYPES
  * @param {string|undefined} chartType - default line
  * @param {number} [index] - the source's place: per-source raw options on a one-series chart apply to the first only
+ * @param {string} [variant] - the config's chart_variant
  * @returns {boolean}
  */
-export function sourceOptionApplies(key, chartType, index = 0) {
+export function sourceOptionApplies(key, chartType, index = 0, variant = undefined) {
     const type = chartType ?? 'line';
+    const kind = kindOf(type, variant);
     if (key === 'echarts_options' && SINGLE_SERIES_TYPES.has(type) && index > 0) return false;
+    if (VARIANT_EXCLUDES[kind]?.source?.includes(key)) return false;
     const types = SOURCE_OPTION_CHART_TYPES[key];
-    return !types || types.includes(type);
+    return !types || rowApplies(types, type, kind);
 }
 
 /**
@@ -237,7 +304,7 @@ export function sourceOptionApplies(key, chartType, index = 0) {
  * one default (the studio shows this, so a field shows what is drawn). Read from
  * the families' code; undefined when the schema default is right.
  * @param {string} path
- * @param {{chart_type?: string, sources?: any[], style?: Record<string, any>}} config
+ * @param {{chart_type?: string, chart_variant?: string, sources?: any[], style?: Record<string, any>}} config
  * @returns {any}
  */
 export function optionDefault(path, config) {
@@ -245,6 +312,8 @@ export function optionDefault(path, config) {
     const several = (config?.sources?.length ?? 0) > 1;
     switch (path) {
         case 'style.legend.show':
+            // the speed ranges
+            if (type === 'polarBar' && config?.chart_variant === 'wind_rose') return true;
             if (['pie', 'donut', 'polarArea', 'themeRiver', 'calendar'].includes(type)) return true;
             if (['radialBar', 'gauge', 'polarBar', 'bar3D', 'line', 'area', 'bar', 'column', 'scatter', 'rangeArea', 'candlestick', 'boxPlot'].includes(type)) return several;
             return false;

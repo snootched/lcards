@@ -12,7 +12,9 @@ import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
 import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, LATEST_VALUE_TYPES } from '../../src/charts/chart-type-options.js';
 
 /** Switches that reveal the fields under them */
-const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true, animation: { value_tween: { enabled: true } } };
+const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true, animation: { value_tween: { enabled: true } },
+    // switches that add their key (2026-12-13)
+    bar: { segments: {} }, markers: { tracer: true } };
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
@@ -77,7 +79,8 @@ for (const type of VALID_CHART_TYPES) {
     test(`${type}: the studio shows the options that apply and no others`, async ({ page }) => {
         await mountCase(page, 'chart-line', { height: '300' });
         const sources = [{ entity: 'sensor.demo_temperature', name: 'A' }, { entity: 'sensor.demo_humidity', name: 'B' }];
-        const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, style: REVEAL });
+        // split: {} reveals the split settings (the Can split switch adds it)
+        const r = await page.evaluate(record, { type: 'custom:lcards-chart', chart_type: type, sources, split: {}, style: REVEAL });
         // on line, area, column, bar and scatter charts, line and marker options show when a series
         // draws lines (or points); here every series draws as the chart type
         const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);

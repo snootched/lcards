@@ -14,7 +14,11 @@ import { loadChunk } from '../../utils/update-notice.js';
 /** @type {Promise<any>|null} */
 let basePromise = null;
 
-/** Series modules beyond the base, by chart type. */
+/**
+ * Series modules beyond the base, by chart type, or `<type>:<variant>` for a
+ * variant that draws with other modules (looked up first: a chord loads the
+ * chord module and not the sankey's).
+ */
 const TYPE_MODULES = /** @type {Record<string, () => Promise<unknown>>} */ ({
   pie: () => import('./modules/pie.js'),
   donut: () => import('./modules/pie.js'),
@@ -28,6 +32,7 @@ const TYPE_MODULES = /** @type {Record<string, () => Promise<unknown>>} */ ({
   sunburst: () => import('./modules/sunburst.js'),
   themeRiver: () => import('./modules/themeRiver.js'),
   polarBar: () => import('./modules/polarBar.js'),
+  'sankey:chord': () => import('./modules/chord.js'),
   gauge: () => Promise.all([import('./modules/gauge.js'), import('./modules/pie.js')]),
   bar3D: () => import('./modules/bar3D.js'),
   surface: () => import('./modules/surface.js'),
@@ -64,17 +69,30 @@ function loadModule(key, load) {
 }
 
 /**
+ * The module key a chart type (and variant) loads, or undefined for the base alone.
+ * @param {string} [chartType]
+ * @param {string} [variant]
+ * @returns {string|undefined}
+ */
+export function chartModuleKey(chartType, variant) {
+  if (!chartType) return undefined;
+  if (variant && TYPE_MODULES[`${chartType}:${variant}`]) return `${chartType}:${variant}`;
+  if (!TYPE_MODULES[chartType]) return undefined;
+  return chartType === 'donut' || chartType === 'polarArea' ? 'pie' : chartType;
+}
+
+/**
  * The ECharts namespace (echarts/core) with everything a chart type needs registered.
  * @param {string} [chartType]
- * @param {{ renderer?: 'canvas'|'svg' }} [options]
+ * @param {{ renderer?: 'canvas'|'svg', variant?: string }} [options] - variant: the config's chart_variant
  * @returns {Promise<any>}
  */
-export async function loadECharts(chartType, { renderer = 'canvas' } = {}) {
+export async function loadECharts(chartType, { renderer = 'canvas', variant } = {}) {
   basePromise ??= uncachedOnFailure(import('./modules/base.js').then((m) => m.echarts), () => { basePromise = null; });
   const echarts = await basePromise;
   const extra = [];
-  const typeModule = chartType ? TYPE_MODULES[chartType] : undefined;
-  if (chartType && typeModule) extra.push(loadModule(chartType === 'donut' || chartType === 'polarArea' ? 'pie' : chartType, typeModule));
+  const key = chartModuleKey(chartType, variant);
+  if (key) extra.push(loadModule(key, TYPE_MODULES[key]));
   if (renderer === 'svg') extra.push(loadModule('svg', () => import('./modules/svg.js')));
   await Promise.all(extra);
   return echarts;

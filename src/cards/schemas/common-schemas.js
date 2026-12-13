@@ -315,10 +315,10 @@ export const actionSchema = {
     properties: {
         action: {
             type: 'string',
-            enum: ['toggle', 'call-service', 'perform-action', 'navigate', 'url', 'more-info', 'assist', 'fire-dom-event', 'fly-to', 'set-clock', 'set-model-scale', 'point-card', 'none'],
+            enum: ['toggle', 'call-service', 'perform-action', 'navigate', 'url', 'more-info', 'assist', 'fire-dom-event', 'fly-to', 'set-clock', 'set-model-scale', 'point-card', 'split-chart', 'none'],
             // Home Assistant's older names: still run, but not written or published (the checker suggests the current one)
             'x-legacy-values': { 'call-service': 'perform-action' },
-            description: 'Type of action to perform (no default: an action without it does nothing). fire-dom-event: fire Home Assistant\'s ll-custom event with this action (browser_mod listens for it). fly-to: fly the camera of the astrometrics card named in card to its view or point. set-clock: set the scene date and or rate of the astrometrics card named in card. set-model-scale: draw its models at their real size, or larger to stay visible (model_scale). point-card: open, close or toggle the card pinned to one of its points (point, point_card).',
+            description: 'Type of action to perform (no default: an action without it does nothing). fire-dom-event: fire Home Assistant\'s ll-custom event with this action (browser_mod listens for it). fly-to: fly the camera of the astrometrics card named in card to its view or point. set-clock: set the scene date and or rate of the astrometrics card named in card. set-model-scale: draw its models at their real size, or larger to stay visible (model_scale). point-card: open, close or toggle the card pinned to one of its points (point, point_card). split-chart: split the chart card named in card into a small chart per series, join it back, or toggle (split).',
             enumDescriptions: [
                 'Toggle entity on/off',
                 'Call a Home Assistant service (older name of perform-action)',
@@ -332,6 +332,7 @@ export const actionSchema = {
                 'Set an astrometrics card\'s scene date and rate',
                 'Change an astrometrics card\'s model scale',
                 'Open or close the card on an astrometrics point',
+                'Split a chart into a small chart per series, or join it',
                 'No action (disabled)'
             ]
         },
@@ -456,7 +457,7 @@ export const actionSchema = {
         },
         card: {
             type: 'string',
-            description: 'fly-to, set-clock, set-model-scale and point-card: the id of the astrometrics card to act on (any card on the same dashboard or open in the same browser). On the astrometrics card\'s own points and objects, leave it out for that card.'
+            description: 'fly-to, set-clock, set-model-scale and point-card: the id of the astrometrics card to act on (any card on the same dashboard or open in the same browser). On the astrometrics card\'s own points and objects, leave it out for that card. split-chart: the id of the chart card to split or join.'
         },
         view: {
             type: 'string',
@@ -495,6 +496,12 @@ export const actionSchema = {
             type: 'string',
             enum: ['open', 'close', 'toggle'],
             description: 'point-card: open, close or toggle (the default) the point\'s card (a card with show: tap; one is open at a time). fly-to with a point: open (or close, toggle) its card as the camera flies there.'
+        },
+        split: {
+            type: 'string',
+            enum: ['toggle', 'split', 'join'],
+            default: 'toggle',
+            description: 'split-chart only: split the chart into a small chart per series, join it back, or toggle (the default) between them. Not saved.'
         }
     }
 };

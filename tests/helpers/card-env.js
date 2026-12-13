@@ -152,7 +152,7 @@ export async function fontsLoaded() {
     await document.fonts.ready;
 }
 
-const UNITS = [[/temp/, '°C'], [/humid|battery/, '%'], [/power/, 'W'], [/energy/, 'kWh']];
+const UNITS = [[/wind_(direction|bearing)|bearing/, '°'], [/wind/, 'km/h'], [/temp/, '°C'], [/humid|battery/, '%'], [/power/, 'W'], [/energy/, 'kWh']];
 const ON_OFF_DOMAINS = new Set(['switch', 'binary_sensor', 'input_boolean', 'fan', 'automation', 'siren', 'remote']);
 const ENTITY_ID = /^(light|switch|sensor|binary_sensor|input_boolean|input_number|input_select|input_text|select|number|climate|fan|cover|lock|media_player|person|device_tracker|sun|weather|automation|scene|script|button|siren|remote|vacuum|water_heater|humidifier|valve)\.[a-z0-9_]+$/;
 
@@ -575,6 +575,12 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
             if (astro) {
                 if (service === 'fly_to') astro.flyTo(data.card_id, data.point ? { point: data.point } : { view: data.view }, { duration: data.duration, warp: data.warp });
                 else astro.setClock(data.card_id, { date: data.date, rate: data.rate });
+                return { context: { id: 'demo' } };
+            }
+            // lcards.split_chart: the chart cards of this tab, as IntegrationService does
+            const charts = domain === 'lcards' && service === 'split_chart' ? globalThis.window?.lcards?.cards?.chart : null;
+            if (charts) {
+                charts.split(data.card_id, data.split ?? 'toggle');
                 return { context: { id: 'demo' } };
             }
             // a script: script.<id>, or script.turn_on with its entity

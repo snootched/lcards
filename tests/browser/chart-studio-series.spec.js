@@ -481,7 +481,8 @@ test('series: drag a series by its handle to another place', async ({ page }) =>
 
 // Batch E: the sankey board, boxes dragged into boxes (part of) and onto Fed by (feeds)
 test('sankey board: drag series into a box and onto its Fed by', async ({ page }) => {
-    await page.setViewportSize({ width: 1200, height: 3600 });
+    // the whole studio in the viewport (the drags use page coordinates); the tiles grew 2026-12-13
+    await page.setViewportSize({ width: 1200, height: 5200 });
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
         { entity: 'sensor.demo_power', name: 'Outlet' }, { entity: 'sensor.demo_humidity', name: 'Solar' }
     ], style: { sankey: { boxes: [{ name: 'Living room' }, { name: 'House' }] } } }, 'data');
@@ -589,7 +590,8 @@ test('a target series: the filter fields write filter and the count follows', as
 // way to say solar feeds everything. The board shows a target's entities (as the chart
 // draws them); Top level's Fed by writes feeds: Total; Group by area sets the levels.
 test('sankey board: a target\'s entities show; a supply on Top level feeds everything', async ({ page }) => {
-    await page.setViewportSize({ width: 1200, height: 3600 });
+    // the whole studio in the viewport (the drags use page coordinates); the tiles grew 2026-12-13
+    await page.setViewportSize({ width: 1200, height: 5200 });
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
         { target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } },
         { entity: 'sensor.demo_power', name: 'Solar' }
@@ -653,7 +655,8 @@ test('a colour picker set to (None) removes the colour instead of saving an empt
 // meter dropped there went inside the first; meters in a box are chips now, and the
 // flow list repeated the tree once per supply; the Feeds list started empty
 test('sankey board: a second part dropped into a box joins the box; flows list once; Feeds offers the total', async ({ page }) => {
-    await page.setViewportSize({ width: 1200, height: 3600 });
+    // the whole studio in the viewport (the drags use page coordinates); the tiles grew 2026-12-13
+    await page.setViewportSize({ width: 1200, height: 5200 });
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
         { entity: 'sensor.demo_power', name: 'Console' }, { entity: 'sensor.demo_humidity', name: 'Lighting' },
         { entity: 'sensor.demo_energy', name: 'Grid', feeds: 'Total' }, { entity: 'sensor.demo_battery', name: 'Solar', feeds: 'Total' },
@@ -683,4 +686,207 @@ test('sankey board: a second part dropped into a box joins the box; flows list o
     expect(options?.[0]).toBe('Total');
     expect(options).toContain('Bridge');
     expect(options).not.toContain('Solar');
+});
+
+// chart_variant (2026.12): a type with variants cycles its pictures on hover, with a dot each
+test('variant tiles: dots, hover steps through the pictures, the picker writes chart_variant', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'data');
+    const tile = page.locator('.chart-type-card[data-type="polarBar"]');
+    const current = () => tile.evaluate((t) => t.querySelector('.chart-type-picture.current')?.getAttribute('data-variant'));
+    expect(await tile.locator('.variant-dots span').count()).toBe(2);
+    expect(await page.locator('.chart-type-card[data-type="line"] .variant-dots').count()).toBe(0);
+    expect(await tile.getAttribute('title')).toContain('2 variants');
+    expect(await current()).toBe('clock');
+    await tile.hover();
+    await expect.poll(current, { timeout: 4000 }).toBe('wind_rose');
+    await expect.poll(() => tile.evaluate((t) => [...t.querySelectorAll('.variant-dots span')].findIndex((d) => d.classList.contains('current')))).toBe(1);
+    // leaving goes back to the chosen variant (the default)
+    await page.mouse.move(0, 0);
+    await expect.poll(current).toBe('clock');
+
+    // the dots sit under the picture, at its left edge (not over the chart)
+    const dots = await tile.evaluate((t) => {
+        const pic = /** @type {HTMLElement} */ (t.querySelector('.chart-type-stack')).getBoundingClientRect();
+        const row = /** @type {HTMLElement} */ (t.querySelector('.variant-dots')).getBoundingClientRect();
+        const first = /** @type {HTMLElement} */ (t.querySelector('.variant-dots span')).getBoundingClientRect();
+        return { below: row.top >= pic.bottom, left: Math.abs(first.left - pic.left) };
+    });
+    expect(dots.below).toBe(true);
+    expect(dots.left).toBeLessThan(2);
+
+    // clicking the tile picks the type on its default variant; the picker picks the variant
+    await tile.click();
+    await page.mouse.move(0, 0);
+    // the type's info and its picker: a full-width row right under the selected tile's row
+    const placed = await page.evaluate(() => {
+        const root = /** @type {any} */ (window).__studio.shadowRoot;
+        const picker = root.querySelector('.type-info').getBoundingClientRect();
+        const tileBox = root.querySelector('.chart-type-card[data-type="polarBar"]').getBoundingClientRect();
+        const grid = root.querySelector('.type-info').parentElement.getBoundingClientRect();
+        if (!root.querySelector('.type-info .variant-picker')) return { gap: -1, width: 0 };
+        return { gap: picker.top - tileBox.bottom, width: picker.width / grid.width };
+    });
+    expect(placed.gap).toBeGreaterThanOrEqual(0);
+    expect(placed.gap).toBeLessThan(30);
+    expect(placed.width).toBeGreaterThan(0.95);
+    const picked = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        await studio.updateComplete;
+        const before = studio._workingConfig.chart_variant;
+        const button = studio.shadowRoot.querySelector('.variant-picker ha-button[data-variant="wind_rose"]');
+        button.click();
+        await studio.updateComplete;
+        const after = studio._workingConfig.chart_variant;
+        const info = studio.shadowRoot.querySelector('lcards-form-section[header="Chart Type"]').textContent;
+        // another type drops the variant
+        [...studio.shadowRoot.querySelectorAll('.chart-type-card')].find((t) => t.dataset.type === 'sankey').click();
+        await studio.updateComplete;
+        return { before, after, info, dropped: !('chart_variant' in studio._workingConfig), type: studio._workingConfig.chart_type };
+    });
+    expect(picked.before).toBeUndefined();
+    expect(picked.after).toBe('wind_rose');
+    expect(picked.info).toContain('Wind rose');
+    expect(picked.info).toContain('needs 2');
+    expect(picked.dropped).toBe(true);
+    expect(picked.type).toBe('sankey');
+});
+
+test('variant tiles: no cycling with reduced motion (the dots still show)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'data');
+    const tile = page.locator('.chart-type-card[data-type="sankey"]');
+    await tile.hover();
+    await page.waitForTimeout(1800);
+    expect(await tile.evaluate((t) => t.querySelector('.chart-type-picture.current')?.getAttribute('data-variant'))).toBe('flow');
+    expect(await tile.locator('.variant-dots span').count()).toBe(2);
+});
+
+test('wind rose: its own section; directions save as a number, speed ranges as a sorted list when the field is left', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'polarBar', chart_variant: 'wind_rose', sources: [
+        { entity: 'sensor.demo_wind_direction' }, { entity: 'sensor.demo_wind_speed' }
+    ] }, 'appearance');
+    expect(await sectionHeaders(page)).toContain('Wind rose');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const directions = studio.shadowRoot.querySelector('ha-selector.wind-rose-directions');
+        directions.dispatchEvent(new CustomEvent('value-changed', { detail: { value: '32' } }));
+        const speeds = studio.shadowRoot.querySelector('ha-selector.wind-rose-speeds');
+        speeds.dispatchEvent(new CustomEvent('value-changed', { detail: { value: '20, 5,' } }));
+        await studio.updateComplete;
+        const whileTyping = studio._workingConfig.style?.wind_rose?.speeds;
+        speeds.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+        await studio.updateComplete;
+        return { whileTyping, wind: studio._workingConfig.style.wind_rose };
+    });
+    expect(r.whileTyping).toBeUndefined();
+    expect(r.wind).toEqual({ directions: 32, speeds: [5, 20] });
+    // the clock has no wind rose section
+    await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio._updateConfig('chart_variant', undefined);
+        await studio.updateComplete;
+    });
+    expect(await sectionHeaders(page)).not.toContain('Wind rose');
+});
+
+// The type's info shows where the type was picked (the user, 2026-12-13): a full-width row
+// right under the selected tile's row, not above the tiles where it needed a scroll back up
+test('the selected type\'s info is a row under its tile, and moves with the pick', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_temperature' }] }, 'data');
+    const where = (/** @type {string} */ type) => page.evaluate((t) => {
+        const root = /** @type {any} */ (window).__studio.shadowRoot;
+        const rows = root.querySelectorAll('.type-info');
+        const info = rows[0];
+        const tile = root.querySelector(`.chart-type-card[data-type="${t}"]`).getBoundingClientRect();
+        const box = info.getBoundingClientRect();
+        return { count: rows.length, gap: box.top - tile.bottom, picker: !!info.querySelector('.variant-picker'), text: info.textContent };
+    }, type);
+    const line = await where('line');
+    expect(line.count).toBe(1);
+    expect(line.gap).toBeGreaterThanOrEqual(0);
+    expect(line.gap).toBeLessThan(30);
+    expect(line.picker).toBe(false);
+    expect(line.text).toContain('Line chart docs');
+    await page.locator('.chart-type-card[data-type="treemap"]').click();
+    const treemap = await where('treemap');
+    expect(treemap.count).toBe(1);
+    expect(treemap.gap).toBeGreaterThanOrEqual(0);
+    expect(treemap.gap).toBeLessThan(30);
+    expect(treemap.text).toContain('Treemap');
+});
+
+// Line and bar extras (2026.12): the studio fields
+test('segmented bars: the switch adds style.bar.segments and shows its fields; live point and end labels have fields', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'column', sources: [{ entity: 'sensor.demo_power' }] }, 'appearance');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const labels = () => [...studio.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        studio.shadowRoot.querySelector('ha-selector.bar-segments').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { segments: studio._workingConfig.style?.bar?.segments, labels: labels() };
+        studio.shadowRoot.querySelector('ha-selector.bar-segments').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        const off = studio._workingConfig.style?.bar?.segments;
+        // a line chart: no segments; live point and end labels on the Elements tab
+        studio._updateConfig('chart_type', 'line');
+        await studio.updateComplete;
+        const lineAppearance = labels();
+        studio._activeTab = 'elements';
+        await studio.updateComplete;
+        return { before, on, off, line: labels(), lineAppearance };
+    });
+    expect(r.before).toContain('Segmented bars');
+    expect(r.before).not.toContain('Block size');
+    expect(r.on.segments).toEqual({ size: 6 });
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Block size', 'Gap']));
+    expect(r.off).toBeUndefined();
+    expect(r.line).toEqual(expect.arrayContaining(['Live point', 'Name and value at the end of each line']));
+    expect(r.lineAppearance).not.toContain('Segmented bars');
+});
+
+test('split: the switch adds split and shows its settings and how to reach the chart by id', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', id: 'deck', chart_type: 'line', sources: [{ entity: 'sensor.demo_power' }, { entity: 'sensor.demo_humidity' }] }, 'appearance');
+    expect(await sectionHeaders(page)).toContain('Split');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const section = () => studio.shadowRoot.querySelector('lcards-form-section[header="Split"]');
+        const labels = () => [...section().querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        section().querySelector('ha-selector.split-allow').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { split: studio._workingConfig.split, labels: labels(), note: section().querySelector('lcards-message')?.textContent ?? '' };
+        section().querySelector('ha-selector.split-allow').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        return { before, on, off: studio._workingConfig.split };
+    });
+    expect(r.before).toEqual(['Can split']);
+    expect(r.on.split).toEqual({});
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Open split', 'Split chip on the chart', 'Columns', 'Same scale for every small chart']));
+    expect(r.on.note).toContain('card: deck');
+    expect(r.off).toBeUndefined();
+});
+
+test('tracer: the switch sets style.markers.tracer; length and run time make it an object', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_power' }] }, 'elements');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        const labels = () => [...studio.shadowRoot.querySelectorAll('ha-selector')].map((s) => s.label);
+        const before = labels();
+        studio.shadowRoot.querySelector('ha-selector.tracer-toggle').dispatchEvent(new CustomEvent('value-changed', { detail: { value: true } }));
+        await studio.updateComplete;
+        const on = { tracer: studio._workingConfig.style?.markers?.tracer, labels: labels() };
+        studio._updateConfig('style.markers.tracer.length', 0.5);
+        await studio.updateComplete;
+        const tuned = studio._workingConfig.style.markers.tracer;
+        studio.shadowRoot.querySelector('ha-selector.tracer-toggle').dispatchEvent(new CustomEvent('value-changed', { detail: { value: false } }));
+        await studio.updateComplete;
+        return { before, on, tuned, off: studio._workingConfig.style?.markers?.tracer };
+    });
+    expect(r.before).toContain('Tracer');
+    expect(r.before).not.toContain('Tracer length');
+    expect(r.on.tracer).toBe(true);
+    expect(r.on.labels).toEqual(expect.arrayContaining(['Tracer length', 'Tracer run time']));
+    expect(r.tuned).toEqual({ length: 0.5 });
+    expect(r.off).toBeUndefined();
 });

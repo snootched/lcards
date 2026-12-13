@@ -1,0 +1,94 @@
+# Line and bar extras (2026-12-13): style.markers.live (a ripple on each line's newest
+# point), style.markers.tracer (a dot along the line's end on a new value), style.data_labels.end (name and value where a line ends) and style.bar.segments
+# (bars as blocks). The power meters are template sensors that follow the clock
+# (tests/ha/ha-client.mjs TEST_POWER).
+title: Chart line and bar extras
+path: chart-line-extras
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # live point and end labels on two lines; no legend, the labels name the lines
+      - type: custom:lcards-chart
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_cargo_climate_power
+            name: Climate
+          - entity: sensor.lcards_test_bridge_console_power
+            name: Console
+        style:
+          markers:
+            live: true
+          data_labels:
+            end: true
+          legend:
+            show: false
+        grid_options:
+          columns: 12
+          rows: 6
+      # the heart-monitor tracer: a dot runs along the end of each line when a new value
+      # arrives (these meters change about once a minute)
+      - type: custom:lcards-chart
+        graph_span: 1h
+        sources:
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+        style:
+          markers:
+            # a beat every 5 s as well as on new values
+            tracer:
+              length: 0.3
+              duration: 1500
+              tail: 0.5
+              repeat: 5000
+        grid_options:
+          columns: 12
+          rows: 6
+      # segmented columns, averaged per 10 minutes
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 2h
+        sources:
+          - entity: sensor.lcards_test_cargo_transporter_power
+            name: Transporter
+            group_by:
+              func: avg
+              duration: 10min
+        style:
+          bar:
+            segments:
+              size: 6
+              gap: 2
+        grid_options:
+          columns: 12
+          rows: 6
+      # segmented columns with a live line over them, rounded blocks
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 2h
+        sources:
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+            group_by:
+              func: avg
+              duration: 10min
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+            type: line
+        style:
+          bar:
+            border_radius: 2
+            segments:
+              size: 10
+              gap: 3
+          markers:
+            live: true
+          data_labels:
+            end: true
+        grid_options:
+          columns: 24
+          rows: 6

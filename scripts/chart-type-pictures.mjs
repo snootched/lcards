@@ -3,13 +3,14 @@
  * chart-type-pictures.mjs - render the Chart Studio's chart type pictures: one small
  * chart per type, drawn from its sample (src/charts/chart-type-samples.js).
  *
- *   npm run chart:pictures [type ...] [-- --headed]
+ *   npm run chart:pictures [type | type--variant ...] [-- --headed]
  *
  * Each sample is mounted on the browser harness (tests/browser/serve.mjs, the built
  * bundle and its sample history: run `npm run build` first) as the chart fixture at
  * 356 x 200 (the card's least height) at 1.5x,
  * in the LCARS TNG theme's colours (the committed HA-LCARS snapshot), with a pinned seed and reduced motion (no draw-in animation), and screenshotted. The
- * sample history follows the clock, so a re-run draws slightly different lines. Output: src/assets/images/chart-types/<type>.webp (320 x 180; the build
+ * sample history follows the clock, so a re-run draws slightly different lines. Output: src/assets/images/chart-types/<type>.webp, and <type>--<variant>.webp for a
+ * variant other than the type's default (chart_variant) (320 x 180; the build
  * copies it to custom_components/lcards/images/, served at /lcards/images/chart-types/;
  * written there too so no rebuild is needed). The studio's type tiles show them;
  * tests/editor/chart-type-pictures.test.js fails when one is missing.
@@ -19,7 +20,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
-import { CHART_TYPE_SAMPLES, chartTypeSampleConfig } from '../src/charts/chart-type-samples.js';
+import { chartPictures, chartTypeSampleConfig } from '../src/charts/chart-type-samples.js';
 import { themeVars } from './lib/picture-render.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +50,8 @@ async function main() {
     if (!existsSync(join(ROOT, 'custom_components/lcards/lcards.js'))) throw new Error('no bundle: run npm run build first');
     mkdirSync(OUT, { recursive: true });
     mkdirSync(SERVED, { recursive: true });
-    const types = Object.keys(CHART_TYPE_SAMPLES).filter((t) => !only.length || only.includes(t));
+    // a type name picks the type and its variants; type--variant picks one
+    const pictures = chartPictures().filter((p) => !only.length || only.includes(p.type) || only.includes(p.file.replace(/\.webp$/, '')));
     const server = spawn(process.execPath, [join(ROOT, 'tests/browser/serve.mjs'), String(PORT)], { stdio: 'ignore' });
     const base = `http://127.0.0.1:${PORT}`;
     try {
@@ -61,7 +63,7 @@ async function main() {
         });
         const page = await browser.newPage({ viewport: { width: WIDTH + 40, height: HEIGHT + 80 }, deviceScaleFactor: SCALE });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        for (const type of types) {
+        for (const { type, variant, file } of pictures) {
             // the chart fixture at the picture's size, given the sample's config (the sample
             // history follows the clock: the chart's window ends now)
             await page.goto(`${base}/harness.html?${new URLSearchParams({ case: 'chart-line', seed: '7', freeze: '1', width: String(WIDTH), height: String(HEIGHT) })}`);
@@ -73,7 +75,7 @@ async function main() {
                 // the LCARS TNG theme's colours, as on the card picker's chart picture
                 for (const [name, value] of Object.entries(vars)) mount.style.setProperty(`--${name}`, value);
                 window.__reconfigure(config);
-            }, { config: chartTypeSampleConfig(type), vars: THEME });
+            }, { config: chartTypeSampleConfig(type, variant), vars: THEME });
             await page.waitForTimeout(300);
             // drawn: the card has its data and ECharts has something on screen
             await page.waitForFunction(() => {
@@ -94,10 +96,10 @@ async function main() {
                 ctx.drawImage(img, 0, 0, w, h);
                 return canvas.toDataURL('image/webp', 0.82).split(',')[1];
             }, { b64: png.toString('base64'), w: OUT_W, h: OUT_H });
-            writeFileSync(join(OUT, `${type}.webp`), Buffer.from(webp, 'base64'));
-            writeFileSync(join(SERVED, `${type}.webp`), Buffer.from(webp, 'base64'));
+            writeFileSync(join(OUT, file), Buffer.from(webp, 'base64'));
+            writeFileSync(join(SERVED, file), Buffer.from(webp, 'base64'));
             const errors = (await page.evaluate(() => window.__errors)).filter((e) => !/favicon|SoundManager/.test(e));
-            console.log(`${type}: ${Math.round(Buffer.from(webp, 'base64').length / 1024)} KB${errors.length ? `  errors: ${errors.join(' | ')}` : ''}`);
+            console.log(`${file}: ${Math.round(Buffer.from(webp, 'base64').length / 1024)} KB${errors.length ? `  errors: ${errors.join(' | ')}` : ''}`);
         }
         await browser.close();
     } finally {

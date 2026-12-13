@@ -626,6 +626,63 @@ sources:
 |-----|------|---------|-------------|
 | `sync_group` | string | - | A name shared by the charts that move together |
 
+## split
+
+**`split` lets a chart break into a small chart per series, in the same space, and join back, animated.** Several lines tangle in one chart; split, each gets its own small chart, and a tap brings them back together.
+
+- A **Split** chip on the chart toggles it. A button's [`split-chart` action](/core/actions#action-types) and the [`lcards.split_chart`](/configuration/ha-actions#chart-actions) action from an automation do the same; they find the chart by its `id`.
+- It works on line, area, column and scatter charts with two series or more and one y axis. Series that stack draw on top of each other only while joined.
+- Every small chart shares one y scale, so levels compare at a glance; `same_scale: false` lets each fit its own values (different units, say).
+- The split is not saved: a reload opens the chart as `start` says.
+
+```yaml live
+type: custom:lcards-chart
+id: deck_temperatures
+graph_span: 12h
+sources:
+  - entity: sensor.living_room_temperature
+    name: Living room
+  - entity: sensor.outdoor_temperature
+    name: Outside
+  - entity: sensor.kitchen_temperature
+    name: Kitchen
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+# opens split here (the chip that toggles it shows on a dashboard)
+split:
+  start: true
+  columns: 2
+```
+
+::: details More about split charts
+- **Narrow cards** get fewer columns than `columns`: each small chart is at least 160 px wide.
+- **Hover and zoom** work across the small charts: the moment shows on every one, and a zoom applies to all of them.
+- **Thresholds and state bands** show in every small chart. Each small chart is titled with its series' name; the legend is hidden while split.
+- **Reduced motion:** the chart switches at once, without the animation.
+- **A button that splits it:**
+
+  ```yaml
+  type: custom:lcards-button
+  preset: lozenge
+  text:
+    name:
+      content: Split
+      show: true
+  tap_action:
+    action: split-chart
+    card: deck_temperatures
+    split: toggle
+  ```
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `split` | object | - | Let the chart split; left out, it can't |
+| `split.start` | boolean | `false` | Open split |
+| `split.chip` | boolean | `true` | Show the Split / Join chip on the chart (off: only actions split it) |
+| `split.columns` | number | `3` | Small charts across, at most (1 to 6); fewer on a narrow card |
+| `split.same_scale` | boolean | `true` | One y scale for every small chart; `false`: each fits its own values |
+
 ## Y axes
 
 **`yaxis` gives series their own Y axes, for series with very different ranges such as temperature and humidity.** Without it all series share one axis that scales itself.

@@ -63,6 +63,7 @@ tap_action:
 | `assist` | Open Home Assistant's Assist dialog |
 | `fire-dom-event` | Fire Home Assistant's `ll-custom` event with the whole action, for integrations that listen for it such as [browser_mod](/configuration/browser-mod) or Local Conditional Card. Add whatever keys the integration reads (`browser_mod:`, `local_conditional_card:`) |
 | `fly-to`, `set-clock`, `set-model-scale`, `point-card` | Move the camera, the scene date or the model size of an astrometrics card, or open a card on one of its points: see [Scene actions](/cards/astrometrics/points#scene-actions) and [Opening cards from other cards](/cards/astrometrics/points#opening-cards-from-other-cards) |
+| `split-chart` | Split the chart card named in `card` into a small chart per series, join it back, or toggle (`split`): see [split](/cards/chart/series#split) |
 | `none` | Do nothing, in place of the card's default |
 
 ::: details More about toggle
@@ -118,6 +119,7 @@ hold_action:
 | `start_listening` | boolean | `true` | `assist`: start listening as soon as the dialog opens |
 | `confirmation` | boolean / object | - | Ask before running: see [Confirmation](#confirmation) |
 | [Scene action keys](/cards/astrometrics/points#scene-actions) | | | `card`, `view`, `point`, `duration`, `warp`, `date`, `rate` and `model_scale` for the astrometrics actions |
+| `split` | string | `toggle` | `split-chart`: `split`, `join` or `toggle`; `card` names the chart by its `id` |
 
 ## Confirmation
 

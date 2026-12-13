@@ -1,0 +1,15 @@
+# A wind rose (chart_type: polarBar, chart_variant: wind_rose): direction then speed (chart-types.spec.js)
+type: custom:lcards-chart
+chart_type: polarBar
+chart_variant: wind_rose
+graph_span: 7d
+sources:
+  - entity: sensor.demo_wind_direction
+    name: Direction
+  - entity: sensor.demo_wind_speed
+    name: Speed
+style:
+  wind_rose:
+    directions: 16
+    speeds: [5, 10, 15, 20]
+    calm: 2

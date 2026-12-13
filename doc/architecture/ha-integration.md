@@ -441,6 +441,7 @@ The `lcards.set_log_level` action changes both at runtime without saving the opt
 | `lcards.clear_effect` | `slot?` (`backdrop`, `canvas`, `color`; empty = all) | `clear_effect` event | same, targeted |
 | `lcards.play_sound` | `event_type` or `asset_key` (one is required) | `play_sound` event | same, targeted |
 | `lcards.fly_to` | `card_id`, `view` or `point`, `duration?`, `warp?` | `fly_to` event | same, targeted |
+| `lcards.split_chart` | `card_id`, `split?` (`toggle`, `split`, `join`) | `split_chart` event | same, targeted |
 | `lcards.set_clock` | `card_id`, `date` and/or `rate` | `set_clock` event | same, targeted |
 | `lcards.show_portal_card` | `content`, `layers?`, `position?`, `width?`, `height?`, `duration?`, `dismiss?` | `show_portal_card` event | same, targeted |
 | `lcards.clear_portal_card` | none | `clear_portal_card` event | same, targeted |
@@ -470,7 +471,7 @@ The alert actions write `input_select.lcards_alert_mode` only without targeting:
 
 ## Python to JS Push Channel
 
-Eleven actions (`reload`, `set_log_level`, `trigger_effect`, `clear_effect`, `play_sound`, `fly_to`, `set_clock`, `show_portal_card`, `clear_portal_card`, `borg_assimilate`, `borg_deassimilate`) always reach the browsers through `_fire_targeted_event()` (`services.py:171-188`). The seven alert actions use it only when targeting is given. `lcards/fire_event` puts browser-originated events on the same channel. A device write that changes a stored palette fires `palette_changed` (`device_name`) on it too, for native Kiosk Satellite apps; dashboards ignore it ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)).
+Twelve actions (`reload`, `set_log_level`, `trigger_effect`, `clear_effect`, `play_sound`, `fly_to`, `set_clock`, `split_chart`, `show_portal_card`, `clear_portal_card`, `borg_assimilate`, `borg_deassimilate`) always reach the browsers through `_fire_targeted_event()` (`services.py:171-188`). The seven alert actions use it only when targeting is given. `lcards/fire_event` puts browser-originated events on the same channel. A device write that changes a stored palette fires `palette_changed` (`device_name`) on it too, for native Kiosk Satellite apps; dashboards ignore it ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)).
 
 ```mermaid
 sequenceDiagram
@@ -500,6 +501,7 @@ Transport is always a broadcast to every subscription; the targeting is enforced
 | `clear_effect` | `lcards.clear_effect` | `slot?` (left out for all slots) |
 | `play_sound` | `lcards.play_sound` | `event_type` or `asset_key` |
 | `fly_to` | `lcards.fly_to` | `card_id`, `view?`, `point?`, `duration?`, `warp?` |
+| `split_chart` | `lcards.split_chart` | `card_id`, `split` |
 | `set_clock` | `lcards.set_clock` | `card_id`, `date?`, `rate?` |
 | `show_portal_card` | `lcards.show_portal_card` | `content`, `layers`, `position`, `width`, `height`, `duration`, `dismiss` (always all keys; `null` when not given) |
 | `clear_portal_card` | `lcards.clear_portal_card` | none |

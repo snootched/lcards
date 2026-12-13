@@ -1,0 +1,14 @@
+# Live point and end labels (style.markers.live, style.data_labels.end) on two lines (chart-types.spec.js)
+type: custom:lcards-chart
+chart_type: line
+graph_span: 6h
+sources:
+  - entity: sensor.demo_temperature
+    name: Inside
+  - entity: sensor.demo_outdoor_temperature
+    name: Outside
+style:
+  markers:
+    live: true
+  data_labels:
+    end: true

@@ -32,6 +32,7 @@ const DEFAULT_FONT = 'Antonio, Helvetica Neue, sans-serif';
 /**
  * @typedef {Object} BuildContext
  * @property {string} chartType
+ * @property {string} [variant] - chart_variant on a type with variants (chart-types.js CHART_TYPE_VARIANTS), its default when unset
  * @property {Record<string, any>} config - card config
  * @property {Record<string, any>} style - style with theme tokens resolved
  * @property {Array<Record<string, any>>} series - display series (name, unit, color, ...)

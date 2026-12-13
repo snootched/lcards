@@ -13,6 +13,7 @@
 
       <div class="chart-demo-panel">
         <div ref="chartEl" class="chart-demo-chart" :style="{ height: `${height}px` }"></div>
+        <canvas ref="tracerEl" class="chart-demo-tracer" :style="{ height: `${height}px` }" aria-hidden="true"></canvas>
         <div v-if="!ready" class="chart-demo-overlay">Loading chart...</div>
         <div v-else-if="fatal" class="chart-demo-overlay is-error">{{ fatal }}</div>
       </div>
@@ -83,6 +84,21 @@ sources:
     group_by:
       func: max
       duration: 1h
+` },
+  { key: 'tracer', label: 'Heart-monitor tracer', yaml: `type: custom:lcards-chart
+graph_span: 6h
+sources:
+  - entity: sensor.outdoor_temperature
+    name: Outside
+  - entity: sensor.living_room_temperature
+    name: Inside
+style:
+  markers:
+    tracer:
+      length: 0.25     # share of the window, 0.02 to 1 (1: the whole line)
+      duration: 1500   # ms per run, 200 to 10000 (lower is faster)
+      tail: 0.3        # 0 a bare dot, 1 as long as the run
+      repeat: 3000     # ms between runs, 1000 or more (leave out: once)
 ` },
   { key: 'axes', label: 'Two Y axes and reference lines', yaml: `type: custom:lcards-chart
 yaxis:
@@ -179,6 +195,32 @@ let mods = null
 const schemaRef = shallowRef(null)
 let chart = null
 let chartKey = ''
+// style.markers.tracer: drawn over the chart as the card does (src/charts/chart-tracer.js);
+// the demo has no new values, so it runs once after each render (and on its repeat beat)
+const tracerEl = ref(null)
+let tracerLayer = null
+let tracerTimers = []
+function runDemoTracers(plans) {
+  if (!plans?.length || !tracerEl.value || !chart || chart.disposed) return
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  tracerLayer ??= new mods.TracerLayer(tracerEl.value)
+  const paths = plans.map((p) => {
+    const at = chart.seriesPixels(`s${p.index}`, p.coords)
+    return at && { pixels: at.pixels, clip: at.clip, color: p.color, duration: p.duration, tail: p.tail }
+  }).filter(Boolean)
+  tracerLayer.run(paths)
+}
+function scheduleDemoTracers(plans) {
+  tracerTimers.forEach(clearTimeout)
+  tracerTimers.forEach(clearInterval)
+  tracerTimers = []
+  tracerLayer?.stop()
+  if (!plans?.length) return
+  // after the lines have drawn in
+  tracerTimers.push(setTimeout(() => runDemoTracers(plans), 1000))
+  const repeat = plans[0].repeat
+  if (repeat) tracerTimers.push(setInterval(() => runDemoTracers(plans), repeat))
+}
 let resizeObserver = null
 let renderTimer = null
 let renderCount = 0
@@ -218,7 +260,7 @@ function seriesPoints(series, config, span, now) {
 async function render() {
   if (!mods || !chartEl.value) return
   const { yaml, migrateChartConfig, normalizeChartSources, normalizeStateBands, arrayChartProblem, computeSpan,
-    buildChartOptions, chartStyleDefaults, deepMerge, validator, schema, ChartHost, getToken } = mods
+    buildChartOptions, chartStyleDefaults, chartVariantOf, deepMerge, validator, schema, ChartHost, getToken } = mods
   const out = []
   fatal.value = ''
 
@@ -257,6 +299,8 @@ async function render() {
   if (JSON.stringify(canonical.style ?? {}).includes('theme:')) {
     out.push({ level: 'info', text: 'theme: tokens resolve on a real dashboard; the preview shows fallbacks.' })
   }
+  const variantProblem = mods.chartVariantProblem(series, canonical, (id) => mods.sampleHass.states[id])
+  if (variantProblem) out.push({ level: 'warning', text: variantProblem })
   for (const s of series) {
     const problem = arrayChartProblem(s, canonical.chart_type || 'line')
     if (problem) out.push({ level: 'warning', text: problem })
@@ -292,17 +336,21 @@ async function render() {
       element: chartEl.value
     })
     const chartType = canonical.chart_type || 'line'
+    const variant = chartVariantOf(canonical)
     const renderer = canonical.style?.renderer === 'svg' ? 'svg' : 'canvas'
     // A new chart type or renderer may need other ECharts modules: a new chart
-    if (!chart || chart.disposed || chartKey !== `${chartType}|${renderer}`) {
+    if (!chart || chart.disposed || chartKey !== `${chartType}|${variant}|${renderer}`) {
       chart?.dispose()
       chart = null
-      const host = await ChartHost.create(chartEl.value, { chartType, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
+      const host = await ChartHost.create(chartEl.value, { chartType, variant, renderer, fontFamily: options.textStyle?.fontFamily, isCurrent: () => thisRender === renderCount && !!chartEl.value })
       if (!host) return
       chart = host
-      chartKey = `${chartType}|${renderer}`
+      chartKey = `${chartType}|${variant}|${renderer}`
     }
+    const tracers = options.lcardsTracers
+    delete options.lcardsTracers
     chart.setOption(options, { replace: true })
+    scheduleDemoTracers(tracers)
   } catch (error) {
     if (thisRender === renderCount) fatal.value = `Chart error: ${error.message}`
   }
@@ -316,7 +364,7 @@ watch(yamlText, () => {
 
 onMounted(async () => {
   globalThis.__LCARDS_VERSION__ ??= 'docs'
-  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema, targets, cardEnv, demoStates] =
+  const [host, yamlMod, migration, sources, span, builder, fetcher, merge, palette, tokens, validation, chartSchema, targets, cardEnv, demoStates, tracer] =
     await Promise.all([
       import('../../../src/charts/echarts/chart-host.js'),
       import('js-yaml'),
@@ -332,7 +380,8 @@ onMounted(async () => {
       import('../../../src/cards/schemas/chart-schema.js'),
       import('../../../src/utils/ha-targets.js'),
       import('../../../tests/helpers/card-env.js'),
-      import('../../../tests/helpers/demo-states.js')
+      import('../../../tests/helpers/demo-states.js'),
+      import('../../../src/charts/chart-tracer.js')
     ])
 
   // The default LCARS palette the card gets on a dashboard (once per page).
@@ -347,15 +396,18 @@ onMounted(async () => {
 
   mods = {
     ChartHost: host.ChartHost,
+    TracerLayer: tracer.TracerLayer,
     yaml: yamlMod.default ?? yamlMod,
     migrateChartConfig: migration.migrateChartConfig,
     normalizeChartSources: sources.normalizeChartSources,
     normalizeStateBands: sources.normalizeStateBands,
     arrayChartProblem: sources.arrayChartProblem,
+    chartVariantProblem: sources.chartVariantProblem,
     computeSpan: span.computeSpan,
     parseDuration: span.parseDuration,
     buildChartOptions: builder.buildChartOptions,
     chartStyleDefaults: builder.chartStyleDefaults,
+    chartVariantOf: builder.chartVariantOf,
     windowPoints: fetcher.windowPoints,
     deepMerge: merge.deepMerge,
     getToken: tokenLookup(tokens.lcardsDefaultTokens),
@@ -380,6 +432,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  scheduleDemoTracers(null)
   clearTimeout(renderTimer)
   resizeObserver?.disconnect()
   chart?.dispose()
@@ -443,6 +496,13 @@ onUnmounted(() => {
   padding: 8px;
   border-radius: 8px;
   background: #000;
+}
+.chart-demo-tracer {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: calc(100% - 16px);
+  pointer-events: none;
 }
 .chart-demo-overlay {
   position: absolute;

@@ -7,19 +7,33 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { VALID_CHART_TYPES } from '../../src/charts/chart-types.js';
-import { CHART_TYPE_SAMPLES, chartTypeSampleConfig } from '../../src/charts/chart-type-samples.js';
+import { CHART_TYPE_SAMPLES, CHART_VARIANT_SAMPLES, chartTypeSampleConfig, chartPictures, chartPictureName } from '../../src/charts/chart-type-samples.js';
+import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 
 const DIR = new URL('../../src/assets/images/chart-types/', import.meta.url);
 
 test('every chart type has a sample and a picture (npm run chart:pictures), and nothing is left over', () => {
     assert.deepEqual(Object.keys(CHART_TYPE_SAMPLES).sort(), [...VALID_CHART_TYPES].sort());
-    for (const type of VALID_CHART_TYPES) {
-        const file = new URL(`${type}.webp`, DIR);
-        assert.ok(existsSync(file), `${type}.webp is missing: run npm run chart:pictures ${type}`);
-        assert.ok(statSync(file).size > 500, `${type}.webp is nearly empty`);
+    const pictures = chartPictures();
+    for (const { file } of pictures) {
+        assert.ok(existsSync(new URL(file, DIR)), `${file} is missing: run npm run chart:pictures ${file.replace(/\.webp$/, '')}`);
+        assert.ok(statSync(new URL(file, DIR)).size > 500, `${file} is nearly empty`);
     }
-    const extra = readdirSync(DIR).filter((f) => !VALID_CHART_TYPES.includes(f.replace(/\.webp$/, '')));
-    assert.deepEqual(extra, []);
+    const names = new Set(pictures.map((p) => p.file));
+    assert.deepEqual(readdirSync(DIR).filter((f) => !names.has(f)), []);
+});
+
+test('every variant has a sample and its own picture; the default keeps the type\'s', () => {
+    for (const [type, variants] of Object.entries(CHART_TYPE_VARIANTS)) {
+        assert.equal(chartPictureName(type, variants[0]), `${type}.webp`);
+        for (const variant of variants.slice(1)) {
+            assert.ok(CHART_VARIANT_SAMPLES[type]?.[variant], `${type}:${variant} has no sample`);
+            assert.equal(chartPictureName(type, variant), `${type}--${variant}.webp`);
+            assert.equal(chartTypeSampleConfig(type, variant).chart_variant, variant);
+        }
+    }
+    assert.equal(chartTypeSampleConfig('polarBar').chart_variant, undefined);
+    assert.equal(chartTypeSampleConfig('polarBar', 'wind_rose').sources[0].entity, 'sensor.demo_wind_direction');
 });
 
 test('a sample config is a whole chart card of its type, with nothing to read at tile size', () => {

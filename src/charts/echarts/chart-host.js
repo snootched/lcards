@@ -72,11 +72,12 @@ export class ChartHost {
    * The caller's `isCurrent()` is asked after the code loads: a caller that has
    * moved on (a newer config, a disconnect) gets null and no chart is made, so
    * a stale create never touches the element a newer chart now owns.
-   * @param {{chartType?: string, renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void, fontFamily?: string, isCurrent?: () => boolean}} [options]
+   * @param {{chartType?: string, variant?: string, renderer?: 'canvas'|'svg', hass?: any, onZoomChange?: (zoomed: boolean) => void, fontFamily?: string, isCurrent?: () => boolean}} [options]
+   *   variant: the config's chart_variant (a variant can load other modules)
    * @returns {Promise<ChartHost|null>}
    */
-  static async create(el, { chartType, renderer = 'canvas', hass, onZoomChange, fontFamily, isCurrent } = {}) {
-    const [echarts] = await Promise.all([loadECharts(chartType, { renderer }), loadChartFont(fontFamily)]);
+  static async create(el, { chartType, variant, renderer = 'canvas', hass, onZoomChange, fontFamily, isCurrent } = {}) {
+    const [echarts] = await Promise.all([loadECharts(chartType, { renderer, variant }), loadChartFont(fontFamily)]);
     if (isCurrent && !isCurrent()) return null;
     return new ChartHost(echarts, el, { renderer, hass, onZoomChange });
   }
@@ -160,6 +161,39 @@ export class ChartHost {
       }
     });
     this._updateDragToZoom();
+  }
+
+  /**
+   * Stop or start the chart's animations (off screen: the live point's ripple
+   * would repaint every frame for nobody).
+   * @param {boolean} paused
+   */
+  setPaused(paused) {
+    if (this.disposed) return;
+    const animation = this.chart.getZr()?.animation;
+    if (!animation || !!this._paused === paused) return;
+    this._paused = paused;
+    if (paused) animation.pause();
+    else animation.resume();
+  }
+
+  /**
+   * A series' data points as pixels in the chart, on its own grid (a split chart's
+   * cell), and that grid's plot box (the tracer draws over the chart with them).
+   * @param {string} seriesId
+   * @param {Array<[number, number]>} coords - data values
+   * @returns {{pixels: Array<[number, number]>, clip: {x: number, y: number, width: number, height: number}|null}|null}
+   */
+  seriesPixels(seriesId, coords) {
+    if (this.disposed) return null;
+    try {
+      const pixels = /** @type {Array<[number, number]>} */ (coords.map((c) => this.chart.convertToPixel({ seriesId }, c)).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])));
+      const series = this.chart.getModel()?.getSeries?.().find((/** @type {any} */ m) => m.id === seriesId);
+      const rect = series?.coordinateSystem?.getArea?.() ?? null;
+      return { pixels, clip: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null };
+    } catch {
+      return null;
+    }
   }
 
   /** Follow the container's size. */

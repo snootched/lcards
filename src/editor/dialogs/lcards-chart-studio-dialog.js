@@ -45,9 +45,11 @@ import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
 /** Charts whose series can each be a line, area, column, bar or scatter. */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
 /** Options for lines (shown when a series draws a line or an area). */
-const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array']);
+const LINE_OPTIONS = new Set(['style.stroke.curve', 'style.stroke.dash_array', 'style.data_labels.end', 'style.markers.tracer.length', 'style.markers.tracer.duration', 'style.markers.tracer.repeat', 'style.markers.tracer.tail']);
 /** Options for points (shown when a series draws a line, an area or dots). */
-const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke']);
+const MARKER_OPTIONS = new Set(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.colors.marker.fill', 'style.colors.marker.stroke', 'style.markers.live']);
+/** Options for bars (shown when a series draws columns or bars). */
+const BAR_OPTIONS = new Set(['style.bar.segments.size', 'style.bar.segments.gap']);
 
 /** The sankey guide's picture: supplies feed the house, which holds rooms that hold devices. */
 const SANKEY_DIAGRAM = svg`
@@ -93,14 +95,21 @@ import { bundleUrl } from '../../utils/bundle-url.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
+import { CHART_TYPE_VARIANTS, chartVariantOf } from '../../charts/chart-types.js';
+import { chartPictureName } from '../../charts/chart-type-samples.js';
+import { prefersReducedMotion } from '../../utils/reduced-motion.js';
+
+/** How long a hovered tile shows each variant's picture, in ms. */
+const VARIANT_CYCLE_MS = 1400;
 
 /**
  * A chart type's picture in the type tiles (scripts/chart-type-pictures.mjs renders them
  * into src/assets/images/chart-types/, served at /lcards/images/chart-types/).
  * @param {string} type
+ * @param {string} [variant] - a variant other than the type's default has its own picture
  */
-export function chartTypePicture(type) {
-    return bundleUrl(`/lcards/images/chart-types/${type}.webp`);
+export function chartTypePicture(type, variant) {
+    return bundleUrl(`/lcards/images/chart-types/${chartPictureName(type, variant)}`);
 }
 
 export class LCARdSChartStudioDialog extends LitElement {
@@ -112,7 +121,9 @@ export class LCARdSChartStudioDialog extends LitElement {
             _activeTab: { type: String, state: true },
             _showDataSourceEditor: { type: Boolean, state: true }, // DataSource editor overlay
             _previewEmpty: { type: Boolean, state: true },
-            _previewError: { type: String, state: true }
+            _previewError: { type: String, state: true },
+            // the type tile being hovered and the variant picture it shows
+            _tileHover: { type: Object, state: true }
         };
     }
 
@@ -283,6 +294,7 @@ export class LCARdSChartStudioDialog extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._stopTileCycle();
         if (this._previewUpdateTimer) {
             clearTimeout(this._previewUpdateTimer);
         }
@@ -304,15 +316,175 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: block;
             }
 
+            /* the chart type tiles, in the Astrometrics studio's starter style (the user,
+               2026-12-13): outlined, the picture edge to edge on top, text left-aligned */
+            .chart-type-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: var(--ha-space-3);
+            }
+            .chart-type-card {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ha-space-1);
+                padding: 0 0 var(--ha-space-2);
+                text-align: start;
+                cursor: pointer;
+                font: inherit;
+                color: inherit;
+                background: none;
+                overflow: hidden;
+                border: var(--ha-border-width-sm) solid var(--divider-color);
+                border-radius: var(--ha-border-radius-lg);
+            }
+            .chart-type-card:hover,
+            .chart-type-card:focus-visible {
+                border-color: var(--primary-color);
+                outline: none;
+            }
+            /* picked: stays in the studio, so it keeps a stronger primary outline */
+            .chart-type-card.selected {
+                border: var(--ha-border-width-md) solid var(--primary-color);
+            }
+            .chart-type-title,
+            .chart-type-summary,
+            .chart-type-needs,
+            .chart-type-card .variant-dots {
+                padding: 0 var(--ha-space-2);
+            }
+            .chart-type-title {
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
+            }
+            .chart-type-card.selected .chart-type-title {
+                color: var(--primary-color);
+            }
+            .chart-type-summary,
+            .chart-type-needs {
+                font-size: var(--ha-font-size-s);
+                color: var(--secondary-text-color);
+            }
+            .chart-type-needs.short {
+                color: var(--warning-color);
+            }
+
             /* a chart type tile's picture (the icon when it can't load) */
             .chart-type-picture {
                 display: block;
                 width: 100%;
                 aspect-ratio: 16 / 9;
                 object-fit: cover;
-                border-radius: var(--ha-border-radius-sm);
-                margin-bottom: var(--ha-space-2);
-                background: #000;
+                background: black;
+            }
+            .chart-type-card > ha-icon {
+                --mdc-icon-size: 32px;
+                align-self: center;
+                aspect-ratio: 16 / 9;
+                color: var(--secondary-text-color);
+            }
+
+            /* a type with variants: one picture per variant, the current one shown, dots over them */
+            .chart-type-pictures {
+                display: flex;
+                flex-direction: column;
+            }
+            .chart-type-stack {
+                position: relative;
+            }
+            .chart-type-pictures .chart-type-picture {
+                margin-bottom: 0;
+                transition: opacity var(--ha-animation-duration-slow, 0.3s) ease;
+            }
+            .chart-type-pictures .chart-type-picture + .chart-type-picture {
+                position: absolute;
+                inset: 0;
+            }
+            .chart-type-pictures .chart-type-picture:not(.current) {
+                opacity: 0;
+            }
+            /* under the picture, lined up with its left corner */
+            .variant-dots {
+                display: flex;
+                justify-content: flex-start;
+                gap: var(--ha-space-1);
+                margin-top: var(--ha-space-2);
+                color: var(--secondary-text-color);
+                pointer-events: none;
+            }
+            .variant-dots span {
+                width: 8px;
+                height: 8px;
+                border-radius: var(--ha-border-radius-circle);
+                border: var(--ha-border-width-sm) solid currentColor;
+                box-sizing: border-box;
+                opacity: 0.6;
+            }
+            .variant-dots span.current {
+                color: var(--primary-color);
+                background: currentColor;
+                opacity: 1;
+            }
+
+            /* the variant picker: a pill toggle group */
+            /* the selected type's info: under its row of tiles, across the grid */
+            .type-info {
+                grid-column: 1 / -1;
+                padding: var(--ha-space-3);
+                border: var(--ha-border-width-md) solid var(--primary-color);
+                border-radius: var(--ha-border-radius-lg);
+                font-size: var(--ha-font-size-m);
+                line-height: 1.5;
+            }
+            .type-info.needs {
+                border-color: var(--warning-color);
+            }
+            .type-info-head {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: var(--ha-space-2);
+                margin-bottom: var(--ha-space-1);
+            }
+            .type-info-head ha-icon {
+                --mdc-icon-size: 20px;
+                color: var(--primary-color);
+            }
+            .type-info.needs .type-info-head ha-icon {
+                color: var(--warning-color);
+            }
+            .type-info-label {
+                font-weight: var(--ha-font-weight-medium);
+                flex: 1;
+            }
+            .type-info-needs {
+                font-weight: var(--ha-font-weight-normal, 400);
+                font-size: var(--ha-font-size-s);
+                opacity: 0.8;
+            }
+            .type-info-text {
+                color: var(--secondary-text-color);
+            }
+            .type-info-next {
+                margin-top: var(--ha-space-1);
+            }
+            .type-info .info-guide-links {
+                margin-top: var(--ha-space-2);
+            }
+            .variant-picker {
+                display: flex;
+            }
+            .variant-picker wa-button-group ha-button:first-child::part(base) {
+                border-start-start-radius: var(--ha-border-radius-pill);
+                border-end-start-radius: var(--ha-border-radius-pill);
+                border-start-end-radius: 0;
+                border-end-end-radius: 0;
+                border-inline-end: none;
+            }
+            .variant-picker wa-button-group ha-button:last-child::part(base) {
+                border-start-start-radius: 0;
+                border-end-start-radius: 0;
+                border-start-end-radius: var(--ha-border-radius-pill);
+                border-end-end-radius: var(--ha-border-radius-pill);
             }
 
             /* Override studio layout for 40/60 split (more preview space for charts) */
@@ -374,7 +546,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 opacity: 0.5;
             }
             .preview-state-title {
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
             .preview-error ha-icon {
@@ -515,151 +687,6 @@ export class LCARdSChartStudioDialog extends LitElement {
                 display: flex;
                 justify-content: flex-end;
                 margin: var(--ha-space-2) 0 var(--ha-space-4);
-            }
-
-            /* Data Sources Tab Styles */
-            .level-selector {
-                display: flex;
-                gap: 12px;
-                margin-bottom: 24px;
-            }
-
-            .level-card {
-                flex: 1;
-                padding: 16px;
-                border: 2px solid var(--divider-color);
-                border-radius: 8px;
-                cursor: pointer;
-                transition: all 0.2s;
-                background: var(--card-background-color);
-            }
-
-            .level-card:hover {
-                border-color: var(--primary-color);
-                background: var(--secondary-background-color);
-            }
-
-            .level-card.active {
-                border-color: var(--primary-color);
-                border-width: 3px;
-                background: var(--primary-color);
-                color: white;
-            }
-
-            .level-card-title {
-                font-weight: 600;
-                font-size: 16px;
-                margin-bottom: 4px;
-            }
-
-            .level-card-description {
-                font-size: 12px;
-                opacity: 0.8;
-            }
-
-            .level-card.active .level-card-description {
-                opacity: 1;
-            }
-
-            .form-field {
-                margin-bottom: 12px;
-            }
-
-            .form-label {
-                display: block;
-                font-weight: 500;
-                margin-bottom: 8px;
-                font-size: 14px;
-            }
-
-            .entity-preview {
-                padding: 12px;
-                background: var(--secondary-background-color);
-                border-radius: 8px;
-                margin-top: 12px;
-            }
-
-            .entity-preview-header {
-                font-weight: 600;
-                margin-bottom: 8px;
-            }
-
-            .entity-preview-item {
-                display: flex;
-                gap: 8px;
-                margin-bottom: 4px;
-                font-size: 13px;
-            }
-
-            .entity-preview-label {
-                font-weight: 500;
-                min-width: 120px;
-            }
-
-            .entity-preview-value {
-                color: var(--secondary-text-color);
-            }
-
-            .series-list {
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-            }
-
-            .series-item {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                padding: 12px;
-                background: var(--card-background-color);
-                border: 1px solid var(--divider-color);
-                border-radius: 8px;
-            }
-
-            .series-controls {
-                display: flex;
-                gap: 4px;
-            }
-
-            .series-content {
-                flex: 1;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-            }
-
-            .add-button {
-                margin-top: 12px;
-            }
-
-            .datasource-list {
-                display: flex;
-                flex-direction: column;
-                gap: 12px;
-            }
-
-            .datasource-item {
-                padding: 12px;
-                background: var(--card-background-color);
-                border: 1px solid var(--divider-color);
-                border-radius: 8px;
-            }
-
-            .datasource-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                margin-bottom: 8px;
-            }
-
-            .datasource-name {
-                font-weight: 600;
-                font-size: 14px;
-            }
-
-            .datasource-entity {
-                font-size: 12px;
-                color: var(--secondary-text-color);
             }
 
             ha-entity-picker {
@@ -1113,7 +1140,9 @@ export class LCARdSChartStudioDialog extends LitElement {
 
     /** How many series this chart type needs. @private @returns {number} */
     _minSeries() {
-        return this._chartTypes().find((t) => t.value === (this._workingConfig?.chart_type || 'line'))?.minSeries ?? 1;
+        const type = this._chartTypes().find((t) => t.value === (this._workingConfig?.chart_type || 'line'));
+        const variant = type?.variants?.find((/** @type {any} */ v) => v.value === chartVariantOf(this._workingConfig));
+        return variant?.minSeries ?? type?.minSeries ?? 1;
     }
 
     /** How many more series this chart type needs (0 when it has enough). @private @returns {number} */
@@ -1149,7 +1178,153 @@ export class LCARdSChartStudioDialog extends LitElement {
         if (next.some((s, i) => s !== sources[i])) this._updateConfig('sources', next);
         const span = { bar3D: '7d', surface: '7d', polarBar: '7d', calendar: '90d' }[type];
         if (span && !this._workingConfig.graph_span) this._updateConfig('graph_span', span);
+        // another type's variant means nothing here: a new type starts on its default variant
+        if (type !== (this._workingConfig.chart_type || 'line') && this._workingConfig.chart_variant !== undefined) this._updateConfig('chart_variant', undefined);
         this._setConfigValue('chart_type', type);
+    }
+
+    /**
+     * Pick a variant of the current chart type; the default variant leaves the key out.
+     * @param {string} variant
+     * @private
+     */
+    _pickChartVariant(variant) {
+        const type = this._workingConfig.chart_type || 'line';
+        const variants = CHART_TYPE_VARIANTS[type];
+        if (!variants?.includes(variant)) return;
+        const span = { wind_rose: '7d' }[variant];
+        if (span && !this._workingConfig.graph_span) this._updateConfig('graph_span', span);
+        this._setConfigValue('chart_variant', variant === variants[0] ? undefined : variant);
+    }
+
+    /**
+     * The tile's variant pictures: on hover (a mouse or pen, not touch, and not with
+     * reduced motion), step through them.
+     * @param {PointerEvent} ev
+     * @param {string} type
+     * @private
+     */
+    _startTileCycle(ev, type) {
+        const variants = CHART_TYPE_VARIANTS[type];
+        if (!variants || ev.pointerType === 'touch' || prefersReducedMotion()) return;
+        this._stopTileCycle();
+        this._tileHover = { type, index: this._tileVariantIndex(type) };
+        this._tileTimer = setInterval(() => {
+            if (!this._tileHover) return;
+            this._tileHover = { type, index: (this._tileHover.index + 1) % variants.length };
+        }, VARIANT_CYCLE_MS);
+    }
+
+    /** @private */
+    _stopTileCycle() {
+        if (this._tileTimer) clearInterval(this._tileTimer);
+        this._tileTimer = null;
+        if (this._tileHover) this._tileHover = null;
+    }
+
+    /**
+     * The variant a tile shows when it is not hovered: the chosen one on the current type, else the default.
+     * @param {string} type
+     * @private
+     */
+    _tileVariantIndex(type) {
+        const variants = CHART_TYPE_VARIANTS[type] ?? [];
+        if (type !== (this._workingConfig.chart_type || 'line')) return 0;
+        return Math.max(0, variants.indexOf(chartVariantOf(this._workingConfig) ?? ''));
+    }
+
+    /**
+     * A tile's picture, or for a type with variants one picture per variant (the
+     * current one shown) with a dot per variant.
+     * @param {Record<string, any>} type - a _chartTypes() entry
+     * @private
+     */
+    _renderTilePicture(type) {
+        const fallback = (/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.target).replaceWith(Object.assign(document.createElement('ha-icon'), { icon: type.icon })); };
+        const variants = CHART_TYPE_VARIANTS[type.value];
+        if (!variants) {
+            return html`<img class="chart-type-picture" src=${chartTypePicture(type.value)} alt="" loading="lazy" decoding="async" @error=${fallback}>`;
+        }
+        const current = this._tileHover?.type === type.value ? this._tileHover.index : this._tileVariantIndex(type.value);
+        return html`
+            <div class="chart-type-pictures">
+                <div class="chart-type-stack">
+                    ${variants.map((variant, i) => html`
+                        <img class="chart-type-picture ${i === current ? 'current' : ''}" src=${chartTypePicture(type.value, variant)} alt="" loading="lazy" decoding="async"
+                            data-variant=${variant}>
+                    `)}
+                </div>
+                <div class="variant-dots" aria-hidden="true">
+                    ${variants.map((_, i) => html`<span class=${i === current ? 'current' : ''}></span>`)}
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * The selected type's info as a full-width row right under the row of tiles that
+     * holds it (three tiles a row), so what changes shows where the type was picked:
+     * its label (a variant's own label, text and docs over its type's), what it needs,
+     * how many series to add, the variant picker, and its docs link.
+     * @param {number} index - the tile just rendered
+     * @param {Array<Record<string, any>>} chartTypes
+     * @param {string} currentType
+     * @param {number} seriesCount
+     * @private
+     */
+    _typeInfoRowAfter(index, chartTypes, currentType, seriesCount) {
+        const selectedIndex = chartTypes.findIndex((t) => t.value === currentType);
+        const type = chartTypes[selectedIndex];
+        if (!type) return '';
+        const rowEnd = Math.min(chartTypes.length - 1, Math.floor(selectedIndex / 3) * 3 + 2);
+        if (index !== rowEnd) return '';
+        const variant = type.variants?.find((/** @type {any} */ v) => v.value === chartVariantOf(this._workingConfig));
+        const selected = variant ? { ...type, ...variant, value: type.value } : type;
+        const minSeries = selected.minSeries ?? 1;
+        return html`
+            <div class="type-info ${selected.needs ? 'needs' : ''}">
+                <div class="type-info-head">
+                    <ha-icon icon=${selected.needs ? 'mdi:alert-circle-outline' : 'mdi:information-outline'}></ha-icon>
+                    <span class="type-info-label">
+                        ${selected.label}
+                        ${selected.needs ? html`<span class="type-info-needs">(needs ${selected.needs})</span>` : ''}
+                    </span>
+                    ${type.variants ? this._renderVariantPicker(type) : ''}
+                </div>
+                <div class="type-info-text">${selected.infoText}</div>
+                ${seriesCount < minSeries ? html`
+                    <div class="type-info-next">
+                        ${seriesCount === 0 ? `Next, add ${minSeries > 1 ? `${minSeries} series` : 'a series'} below.` : `Add ${minSeries - seriesCount} more series below: this type needs ${minSeries}.`}
+                    </div>
+                ` : ''}
+                <div class="info-guide-links">
+                    <a href=${docsUrl(DOCS[selected.docs])} target="_blank" rel="noopener noreferrer">${selected.label} chart docs →</a>
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * The variant picker of the selected type.
+     * @param {Record<string, any>} selected - a _chartTypes() entry with variants
+     * @private
+     */
+    _renderVariantPicker(selected) {
+        const current = chartVariantOf(this._workingConfig);
+        return html`
+            <div class="variant-picker">
+                <wa-button-group childSelector="ha-button" label="Variant">
+                    ${selected.variants.map((/** @type {any} */ v) => html`
+                        <ha-button iconTag="ha-svg-icon" variant="brand" size="s"
+                            data-variant=${v.value}
+                            .appearance=${current === v.value ? 'accent' : 'filled'}
+                            @click=${() => this._pickChartVariant(v.value)}>
+                            ${v.label}
+                        </ha-button>
+                    `)}
+                </wa-button-group>
+            </div>
+        `;
     }
 
     /**
@@ -1249,7 +1424,14 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'sankey', label: 'Sankey', icon: 'mdi:source-branch', minSeries: 1,
                 desc: 'Where power goes', docs: 'chartSankey',
-                infoText: 'Where power or energy goes. Each series is a box as big as its value: in its Flow settings, put it inside another box (an outlet part of the living room; a new name makes a new box) or have it feed one (grid and solar feeding the house). Boxes left at the top stand side by side under a total. With statistics, a box is the total over the window.'
+                infoText: 'Where power or energy goes. Each series is a box as big as its value: in its Flow settings, put it inside another box (an outlet part of the living room; a new name makes a new box) or have it feed one (grid and solar feeding the house). Boxes left at the top stand side by side under a total. With statistics, a box is the total over the window.',
+                variants: [
+                    { value: 'flow', label: 'Flow' },
+                    {
+                        value: 'chord', label: 'Chord', docs: 'chartChord',
+                        infoText: 'The same boxes and flows as the sankey, drawn as arcs round a ring with ribbons between them: good for seeing which boxes exchange the most. Each arc is as big as what flows through it. The total box is left out unless a supply feeds it.'
+                    }
+                ]
             },
             {
                 value: 'gauge', label: 'Gauge (needle)', icon: 'mdi:gauge', minSeries: 1,
@@ -1264,7 +1446,14 @@ export class LCARdSChartStudioDialog extends LitElement {
             {
                 value: 'polarBar', label: '24-hour Clock', icon: 'mdi:clock-time-four-outline', minSeries: 1,
                 desc: 'Values by hour of day', docs: 'chartPolarBar',
-                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: each bar is the average of that hour\'s readings over the window (a Time span of 7d or more). The scale fits your values, so small differences show; the rings are labelled. Several series stack.'
+                infoText: 'Bars around a dial, one per hour of the day, midnight at the top: each bar is the average of that hour\'s readings over the window (a Time span of 7d or more). The scale fits your values, so small differences show; the rings are labelled. Several series stack.',
+                variants: [
+                    { value: 'clock', label: '24-hour clock' },
+                    {
+                        value: 'wind_rose', label: 'Wind rose', docs: 'chartWindRose', minSeries: 2,
+                        infoText: 'Where the wind comes from and how strong it is. Add the wind direction (in degrees, 0 is north) as the first series and the wind speed as the second, both from entity history. Each bar is the share of the window the wind blew from that direction, split into speed ranges; set the ranges and the calm speed under Wind rose in Style.'
+                    }
+                ]
             },
             {
                 value: 'sunburst', label: 'Sunburst', icon: 'mdi:chart-donut-variant', minSeries: 2,
@@ -1316,95 +1505,29 @@ export class LCARdSChartStudioDialog extends LitElement {
                 icon="mdi:chart-line-variant"
                 ?expanded=${true}>
 
-                <!-- Contextual info panel - shown ABOVE tiles so it's immediately visible -->
-                ${(() => {
-                    const selected = chartTypes.find(t => t.value === currentType);
-                    if (!selected) return '';
-                    return html`
-                        <div style="
-                            margin-bottom: 14px;
-                            padding: 12px 14px;
-                            border-radius: 8px;
-                            border-left: 3px solid ${selected.needs ? 'var(--warning-color, #f59e0b)' : 'var(--info-color, var(--primary-color))'} ;
-                            background: ${selected.needs ? 'rgba(245,158,11,0.08)' : 'rgba(var(--rgb-primary-color, 33,150,243), 0.07)'};
-                            display: flex;
-                            gap: 10px;
-                            align-items: flex-start;">
-                            <ha-icon
-                                icon="${selected.needs ? 'mdi:alert-circle-outline' : 'mdi:information-outline'}"
-                                style="
-                                    --mdc-icon-size: 20px;
-                                    color: ${selected.needs ? 'var(--warning-color, #f59e0b)' : 'var(--primary-color)'};
-                                    flex-shrink: 0;
-                                    margin-top: 1px;">
-                            </ha-icon>
-                            <div>
-                                <div style="font-weight: 600; font-size: 13px; margin-bottom: 4px;">
-                                    ${selected.label}
-                                    ${selected.needs ? html`<span style="font-size: 11px; font-weight: 400; opacity: 0.8;"> (needs ${selected.needs})</span>` : ''}
-                                </div>
-                                <div style="font-size: 13px; line-height: 1.5; color: var(--secondary-text-color);">
-                                    ${selected.infoText}
-                                </div>
-                                ${seriesCount < selected.minSeries ? html`
-                                    <div style="font-size: 13px; line-height: 1.5; margin-top: var(--ha-space-1);">
-                                        ${seriesCount === 0 ? `Next, add ${selected.minSeries > 1 ? `${selected.minSeries} series` : 'a series'} below.` : `Add ${selected.minSeries - seriesCount} more series below: this type needs ${selected.minSeries}.`}
-                                    </div>
-                                ` : ''}
-                                <div class="info-guide-links" style="margin-top: var(--ha-space-2); font-size: 13px;">
-                                    <a href=${docsUrl(DOCS[selected.docs])} target="_blank" rel="noopener noreferrer">${selected.label} chart docs →</a>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                })()}
-
-                <div style="
-                    display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-                    gap: 10px;">
-                    ${chartTypes.map(type => {
+                <div class="chart-type-grid">
+                    ${chartTypes.map((type, index) => {
                         const isCompatible = seriesCount >= type.minSeries;
                         const isSelected = currentType === type.value;
 
                         return html`
-                            <div
+                            <button
+                                type="button"
                                 class="chart-type-card ${isSelected ? 'selected' : ''}"
-                                style="
-                                    padding: 8px 8px 10px;
-                                    border: 2px solid ${isSelected ? 'var(--primary-color)' : 'var(--divider-color)'};
-                                    border-radius: 8px;
-                                    cursor: pointer;
-                                    transition: all 0.2s;
-                                    background: ${isSelected ? 'var(--primary-color)' : 'var(--card-background-color)'};
-                                    color: ${isSelected ? 'white' : 'var(--primary-text-color)'};
-                                    text-align: center;
-                                    position: relative;
-                                "
+                                aria-pressed=${isSelected ? 'true' : 'false'}
                                 @click=${() => this._pickChartType(type.value)}
-                                title="${type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc}">
-
-                                <img class="chart-type-picture" src=${chartTypePicture(type.value)} alt="" loading="lazy" decoding="async"
-                                    @error=${(/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.target).replaceWith(Object.assign(document.createElement('ha-icon'), { icon: type.icon })); }}>
-                                <div style="font-weight: 600; font-size: 13px; margin-bottom: 2px;">
-                                    ${type.label}
-                                </div>
-                                <div style="font-size: 11px; opacity: 0.8; margin-top: 2px;">
-                                    ${type.desc}
-                                </div>
+                                @pointerenter=${(/** @type {PointerEvent} */ e) => this._startTileCycle(e, type.value)}
+                                @pointerleave=${() => this._stopTileCycle()}
+                                data-type=${type.value}
+                                title="${(type.minSeries > 1 ? `${type.desc} (needs ${type.minSeries} or more series)` : type.desc) + (type.variants ? ` (${type.variants.length} variants)` : '')}">
+                                ${this._renderTilePicture(type)}
+                                <span class="chart-type-title">${type.label}</span>
+                                <span class="chart-type-summary">${type.desc}</span>
                                 ${type.minSeries > 1 ? html`
-                                    <div style="
-                                        font-size: 10px;
-                                        opacity: 0.8;
-                                        margin-top: 4px;
-                                        padding: 2px 6px;
-                                        background: ${isCompatible ? 'rgba(0,0,0,0.2)' : 'rgba(255,0,0,0.2)'};
-                                        border-radius: 4px;
-                                        display: inline-block;">
-                                        ${type.minSeries}+ series
-                                    </div>
+                                    <span class="chart-type-needs ${isCompatible ? '' : 'short'}">Needs ${type.minSeries}+ series</span>
                                 ` : ''}
-                            </div>
+                            </button>
+                            ${this._typeInfoRowAfter(index, chartTypes, currentType, seriesCount)}
                         `;
                     })}
                 </div>
@@ -1634,6 +1757,122 @@ export class LCARdSChartStudioDialog extends LitElement {
             .filter(Boolean))];
         if (units.length < 2) return '';
         return html`<lcards-message type="warning">These series are in different units (${units.join(', ')}): the chart sizes them by their numbers only. Set the same Unit on each, or chart like with like.</lcards-message>`;
+    }
+
+    /**
+     * Split and join: a switch that adds or removes `split`, then its settings,
+     * and what the chart needs (two series or more, an id for actions).
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSplitSettings() {
+        if (!this._applies('split.start')) return '';
+        const on = !!this._workingConfig.split;
+        const count = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources.length : 0;
+        const id = this._workingConfig.id;
+        return html`
+            <lcards-form-section
+                header="Split"
+                description="Split into a small chart per series, in the same space, and join back"
+                icon="mdi:view-grid-outline"
+                ?expanded=${true}>
+                <ha-selector class="split-allow" .hass=${this.hass} .label=${'Can split'}
+                    .helper=${count < 2 ? 'Needs two series or more' : 'A Split chip on the chart; buttons and automations can split it too'}
+                    .selector=${{ boolean: {} }}
+                    .value=${on}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('split', e.detail.value ? { ...(this._workingConfig.split ?? {}) } : undefined)}></ha-selector>
+                ${on ? html`
+                    ${this._field('split.start')}
+                    ${this._field('split.chip')}
+                    ${this._field('split.columns')}
+                    ${this._field('split.same_scale')}
+                    <lcards-message type="info">${id
+                        ? `A button splits it with the split-chart action and card: ${id}; an automation with lcards.split_chart and card_id: ${id}.`
+                        : 'To split it from a button or an automation, give the chart an id (YAML: id) and use the split-chart action or lcards.split_chart.'}</lcards-message>
+                ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * The heart-monitor tracer: a switch for style.markers.tracer (true), then its
+     * length and run time (which make it an object).
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderTracerFields() {
+        if (!this._applies('style.markers.tracer.length')) return '';
+        const value = this._getConfigValue('style.markers.tracer');
+        const on = value === true || (!!value && typeof value === 'object');
+        return html`
+            <ha-selector class="tracer-toggle" .hass=${this.hass} .label=${'Tracer'}
+                .helper=${'A dot runs along the end of each line when a new value arrives, like a heart monitor (not with reduced motion)'}
+                .selector=${{ boolean: {} }}
+                .value=${on}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.markers.tracer', e.detail.value ? (value && typeof value === 'object' ? value : true) : undefined)}></ha-selector>
+            ${on ? html`
+                ${this._field('style.markers.tracer.length')}
+                ${this._field('style.markers.tracer.duration')}
+                ${this._field('style.markers.tracer.tail')}
+                ${this._field('style.markers.tracer.repeat')}
+            ` : ''}
+        `;
+    }
+
+    /**
+     * Segmented bars: a switch that adds or removes style.bar.segments, then its
+     * block size and gap. Stacked bars stay plain, and the switch says so.
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSegmentFields() {
+        if (!this._applies('style.bar.segments.size')) return '';
+        const on = !!this._getConfigValue('style.bar.segments');
+        const kinds = ['bar', 'column'];
+        const type = this._workingConfig.chart_type ?? 'line';
+        const stacked = (this._workingConfig.sources ?? []).some((/** @type {any} */ s) => kinds.includes(s?.type ?? type) && typeof s?.stack === 'string' && s.stack);
+        return html`
+            <ha-selector class="bar-segments" .hass=${this.hass} .label=${'Segmented bars'}
+                .helper=${stacked ? 'A bar series stacks, so the bars stay plain: segments draw only unstacked bars' : 'Draw each bar as a row of blocks, the last one cut at the value'}
+                .selector=${{ boolean: {} }}
+                .value=${on}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.bar.segments', e.detail.value ? { ...(this._getConfigValue('style.bar.segments') ?? {}), size: this._getConfigValue('style.bar.segments.size') ?? 6 } : undefined)}></ha-selector>
+            ${on ? html`
+                ${this._field('style.bar.segments.size')}
+                ${this._field('style.bar.segments.gap')}
+            ` : ''}
+        `;
+    }
+
+    /**
+     * The wind rose's settings. Directions is a number picked from a list (a select
+     * gives its value back as text); the speed ranges are typed as a list of numbers
+     * and saved when the field is left, so a half-typed "5," is not rewritten.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderWindRoseFields() {
+        const speeds = this._getConfigValue('style.wind_rose.speeds');
+        const text = this._speedsDraft ?? (Array.isArray(speeds) ? speeds.join(', ') : '');
+        const commitSpeeds = () => {
+            if (this._speedsDraft === undefined) return;
+            const list = this._speedsDraft.split(/[\s,;]+/).map(Number).filter((v) => Number.isFinite(v) && v > 0);
+            this._speedsDraft = undefined;
+            this._updateConfig('style.wind_rose.speeds', list.length ? [...new Set(list)].sort((a, b) => a - b) : undefined);
+        };
+        return html`
+            <ha-selector class="wind-rose-directions" .hass=${this.hass} .label=${'Directions'} .helper=${'8, 16 or 32 compass directions (default 16)'}
+                .selector=${{ select: { mode: 'dropdown', options: ['8', '16', '32'].map((v) => ({ value: v, label: v })) } }}
+                .value=${String(this._getConfigValue('style.wind_rose.directions') ?? 16)}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.wind_rose.directions', Number(e.detail.value) === 16 ? undefined : Number(e.detail.value))}></ha-selector>
+            <ha-selector class="wind-rose-speeds" .hass=${this.hass} .label=${'Speed ranges'}
+                .helper=${'Where each speed range starts, in the speed sensor\'s unit (e.g. 5, 10, 20, 30). Left empty: five even ranges up to the highest speed'}
+                .selector=${{ text: {} }}
+                .value=${text}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { this._speedsDraft = String(e.detail.value ?? ''); }}
+                @focusout=${commitSpeeds}></ha-selector>
+            ${this._field('style.wind_rose.calm', { label: 'Calm below', helper: 'Speeds below this count as calm and show in the middle. Left empty: no calm' })}
+        `;
     }
 
     /**
@@ -2241,12 +2480,13 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @param {string} path
      */
     _applies(path) {
-        if (!optionApplies(path, this._workingConfig.chart_type)) return false;
+        if (!optionApplies(path, this._workingConfig.chart_type, chartVariantOf(this._workingConfig))) return false;
         // line, area, column, bar and scatter charts: line and marker options only when a series draws them
         const type = this._workingConfig.chart_type ?? 'line';
         if (!MIXED_TYPES.has(type)) return true;
         if (LINE_OPTIONS.has(path)) return this._drawsAny(['line', 'area']);
         if (MARKER_OPTIONS.has(path)) return this._drawsAny(['line', 'area', 'scatter']);
+        if (BAR_OPTIONS.has(path)) return this._drawsAny(['bar', 'column']);
         return true;
     }
 
@@ -2436,6 +2676,16 @@ export class LCARdSChartStudioDialog extends LitElement {
             ` : ''}
 
             ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeySettings() : ''}
+            ${this._renderSplitSettings()}
+            ${this._workingConfig.chart_type === 'polarBar' && chartVariantOf(this._workingConfig) === 'wind_rose' ? html`
+                <lcards-form-section
+                    header="Wind rose"
+                    description="The compass directions, the speed ranges and calm"
+                    icon="mdi:weather-windy"
+                    ?expanded=${true}>
+                    ${this._renderWindRoseFields()}
+                </lcards-form-section>
+            ` : ''}
 
             ${this._workingConfig.chart_type === 'radar' ? html`
                 <lcards-form-section
@@ -2540,6 +2790,7 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
                 ${fillType === 'image' ? this._field('style.fill.image') : ''}
                 ${this._field('style.bar.border_radius')}
+                ${this._renderSegmentFields()}
             </lcards-form-section>
             ` : ''}
 
@@ -2630,7 +2881,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             </lcards-message>
 
             <!-- Markers Configuration -->
-            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width']) ? html`
+            ${this._anyApplies(['style.markers.size', 'style.markers.shape', 'style.markers.stroke.width', 'style.markers.live', 'style.markers.tracer.length']) ? html`
             <lcards-form-section
                 header="Markers Configuration"
                 description="Data point marker styling"
@@ -2652,6 +2903,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                     label: 'Marker Stroke Width',
                     helper: 'Border width around markers'
                 })}
+
+                ${this._field('style.markers.live', {
+                    label: 'Live point',
+                    helper: 'A rippling point on the newest value of each line, area and scatter series (a plain dot with reduced motion). It redraws the chart every frame while on screen'
+                })}
+                ${this._renderTracerFields()}
             </lcards-form-section>
             ` : ''}
 
@@ -2765,7 +3022,7 @@ export class LCARdSChartStudioDialog extends LitElement {
             ` : ''}
 
             <!-- Data Labels Configuration -->
-            ${this._anyApplies(['style.data_labels.show']) ? html`
+            ${this._anyApplies(['style.data_labels.show', 'style.data_labels.end']) ? html`
             <lcards-form-section
                 header="Data Labels"
                 description="Labels displayed on data points"
@@ -2775,6 +3032,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.data_labels.show', {
                     label: 'Show Data Labels',
                     helper: 'Write each value on the chart (a slice\'s percentage on pies); can be cluttered with many points'
+                })}
+
+                ${this._field('style.data_labels.end', {
+                    label: 'Name and value at the end of each line',
+                    helper: 'Each line\'s name and newest value where it ends, in its colour'
                 })}
 
                 ${this._getConfigValue('style.data_labels.show') === true ? html`

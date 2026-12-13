@@ -1,0 +1,15 @@
+# Segmented columns (style.bar.segments) on a time axis, grouped by the hour (chart-types.spec.js)
+type: custom:lcards-chart
+chart_type: column
+graph_span: 12h
+sources:
+  - entity: sensor.demo_power
+    name: Power
+    group_by:
+      func: avg
+      duration: 1h
+style:
+  bar:
+    segments:
+      size: 6
+      gap: 2

@@ -677,6 +677,10 @@ export class LCARdSActionHandler {
                 // An astrometrics card's scene date and rate, by the card's id
                 /** @type {any} */ (window).lcards?.cards?.astrometrics?.setClock(actionConfig.card, { date: actionConfig.date, rate: actionConfig.rate });
                 break;
+            case 'split-chart':
+                // A chart card's small chart per series: split, join or toggle, by the card's id
+                /** @type {any} */ (window).lcards?.cards?.chart?.split(actionConfig.card, actionConfig.split ?? 'toggle');
+                break;
             case 'set-model-scale':
                 // An astrometrics card's models at their real size or larger, by the card's id
                 /** @type {any} */ (window).lcards?.cards?.astrometrics?.setModelScale(actionConfig.card, actionConfig.model_scale ?? 'toggle');
@@ -735,6 +739,9 @@ export class LCARdSActionHandler {
                 return typeof actionConfig.card === 'string' && (actionConfig.date !== undefined || actionConfig.rate !== undefined);
 
             case 'set-model-scale':
+                return typeof actionConfig.card === 'string';
+
+            case 'split-chart':
                 return typeof actionConfig.card === 'string';
 
             case 'point-card':

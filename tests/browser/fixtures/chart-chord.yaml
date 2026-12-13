@@ -1,0 +1,19 @@
+# A chord (chart_type: sankey, chart_variant: chord): the sankey's boxes round a ring (chart-types.spec.js)
+type: custom:lcards-chart
+chart_type: sankey
+chart_variant: chord
+sources:
+  - entity: sensor.demo_power
+    name: Grid
+    feeds: House
+  # not a solar sensor: the sample solar curve is 0 at night, and a box with nothing
+  # flowing is left out (CI runs at any hour)
+  - entity: sensor.demo_battery
+    name: Solar
+    feeds: House
+  - entity: sensor.demo_power_kitchen
+    name: Kitchen
+    part_of: House
+  - entity: sensor.demo_power_office
+    name: Office
+    part_of: House

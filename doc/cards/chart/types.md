@@ -1,5 +1,5 @@
 ---
-description: "Chart card types with examples: time charts (line, area, column, bar, scatter, heatmap), current-value charts (gauges, pie, donut, polar area, radar, treemap), timelines, range charts (range area, box plot, candlestick), the calendar, sankey, needle gauge, bar race, 24-hour clock, sunburst, theme river, 3D charts and mixed charts."
+description: "Chart card types with examples: time charts (line, area, column, bar, scatter, heatmap), current-value charts (gauges, pie, donut, polar area, radar, treemap), timelines, range charts (range area, box plot, candlestick), the calendar, sankey and chord, needle gauge, bar race, 24-hour clock and wind rose, sunburst, theme river, 3D charts and mixed charts."
 ---
 
 # Chart Types
@@ -315,6 +315,7 @@ sources:
 - A supply with `feeds: Total` (the total box's name) feeds everything at the top, so solar and grid can supply all your rooms without a House box.
 - A box with its own series (a house meter) shows what its parts don't account for as an untracked box.
 - With [long-term statistics](./series#long-term-statistics), a box is the total over the window (energy for the day, say); otherwise its latest value.
+- The same config draws as a ring of arcs with `chart_variant: chord`: see [Chord](#chord).
 
 ```yaml live
 type: custom:lcards-chart
@@ -387,6 +388,45 @@ style:
 | `style.sankey.untracked_name` | string | `Untracked` | The name of the untracked boxes |
 | `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
 
+## Chord
+
+**`chart_variant: chord` draws a sankey as a ring: each box is an arc as big as what flows through it, and each flow a ribbon between two arcs.** It suits power that goes many ways at once, where the sankey's columns get crowded.
+
+- Everything is the sankey's: the same sources, `part_of`, `feeds` and `style.sankey` keys, so switching `chart_variant` redraws the same flows. The colours match too.
+- The total box the sankey draws over several boxes at the top is left out, because it would fill half the ring. When a supply feeds it (`feeds: Total`), it stays: it is where the supplies go.
+- Point at an arc to bring forward the ribbons that touch it.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+chart_variant: chord
+sources:
+  # supplies
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: House
+  - entity: sensor.solar_power
+    name: Solar
+    feeds: House
+  # the house's parts
+  - entity: sensor.kitchen_power
+    name: Kitchen
+    part_of: House
+  - entity: sensor.office_power
+    name: Office
+    part_of: House
+  - entity: sensor.garage_power
+    name: Garage
+    part_of: House
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_variant` | string | `flow` | `chord` for the ring |
+| [Sankey keys](#sankey) | | | `part_of`, `feeds` and `style.sankey`, as on the sankey; `style.sankey.total_name` names a total only when a supply feeds it |
+| `style.data_labels.show` | boolean | `true` | The box names round the ring |
+| `style.fill.opacity` | number | `0.45` | How strongly the ribbons are coloured |
+
 ## Needle gauge
 
 **A `gauge` chart is a dial with ticks and a needle, the value large in the middle: the classic gauge for a level, a speed or a load.** One needle per series.
@@ -444,6 +484,7 @@ sources:
 - Use a window of several days (`graph_span: 7d`) so each hour is an average of many days. A series' `group_by.func` of `sum`, `max`, `min` or `last` changes how the hours are combined.
 - Hours are in your Home Assistant time zone; several series stack.
 - The scale fits the values, so small differences show (a temperature sits far from 0); the rings are labelled with their values.
+- For wind, the same chart type draws a wind rose: see [Wind rose](#wind-rose).
 
 ```yaml live
 type: custom:lcards-chart
@@ -458,6 +499,49 @@ sources:
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `polarBar` for a 24-hour clock |
 | `group_by.func` | string | `avg` | On a series: how an hour's values combine (`avg`, `sum`, `max`, `min`, `last`) |
+
+## Wind rose
+
+**`chart_variant: wind_rose` turns the `polarBar` chart into a wind rose: a bar for each compass direction, as long as the share of the time the wind blew from there, split into speed ranges.** It answers where the wind usually comes from and how strong it is from each side.
+
+- The first series is the wind direction in degrees (0 is north, 90 east), the second the wind speed. Both read [entity history](./series#where-the-data-comes-from) as it was recorded: no statistics, data sources or `group_by`.
+- Each reading counts for as long as it held, so a sensor that reports more often in gusts does not count twice.
+- Use a window of several days (`graph_span: 7d`) for a settled picture. North is at the top and the directions run clockwise.
+- A direction sensor that reports text (`NNW`) can't be read yet: the card says so. Use a sensor or attribute in degrees.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: polarBar
+chart_variant: wind_rose
+graph_span: 7d
+sources:
+  # first the direction (degrees), then the speed
+  - entity: sensor.wind_direction
+    name: Direction
+  - entity: sensor.wind_speed
+    name: Speed
+style:
+  wind_rose:
+    directions: 16
+    speeds: [5, 10, 15, 20]
+    calm: 2
+```
+
+::: details More about wind roses
+- **Speed ranges:** `speeds` lists where each range starts, in the speed sensor's unit; `[5, 10, 15, 20]` makes 0 to 5, 5 to 10, 10 to 15, 15 to 20 and over 20. Without it, the chart splits the highest speed into five even ranges.
+- **Calm:** speeds below `calm` are left out of the directions and shown as a share in the middle. With `calm` set, the first range starts at it.
+- **Colours:** each speed range takes a colour from `style.colors.series`, in order; `style.theme.monochrome` makes them shades of one colour, the slowest range at full colour.
+- **Tooltip:** a direction's total share, then each speed range in it.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `chart_variant` | string | `clock` | `wind_rose` for a wind rose |
+| `style.wind_rose.directions` | number | `16` | Compass directions: `8`, `16` or `32` |
+| `style.wind_rose.speeds` | list | five even ranges | Where each speed range starts, in the speed's unit |
+| `style.wind_rose.calm` | number | - | Speeds below this count as calm, shown in the middle |
+| `style.legend.show` | boolean | `true` | The speed ranges |
+| `style.fill.opacity` | number | `0.9` | How solid the bars are |
 
 ## Sunburst
 

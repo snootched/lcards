@@ -71,6 +71,235 @@ for (const [type, sources, drawn] of CASES) {
     });
 }
 
+// chart_variant (2026.12): a fixture each, the variant's own series type drawn
+for (const [fixture, drawn, check] of /** @type {Array<[string, string, (option: any) => void]>} */ ([
+    ['chart-wind-rose', 'bar', (o) => {
+        // a stacked bar per speed range round 16 directions, north centred at the top
+        expect(o.series.length).toBe(5);
+        expect(o.angleAxis[0].data.length).toBe(16);
+        expect(o.angleAxis[0].startAngle).toBeCloseTo(90 + 180 / 16);
+        expect(o.series.every((/** @type {any} */ s) => s.coordinateSystem === 'polar' && s.stack === 'speeds')).toBe(true);
+        const total = o.series.flatMap((/** @type {any} */ s) => s.data).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0);
+        expect(total).toBeGreaterThan(0.5);
+        expect(total).toBeLessThanOrEqual(1.0001);
+    }],
+    ['chart-chord', 'chord', (o) => {
+        expect(o.series[0].data.map((/** @type {any} */ d) => d.name)).toEqual(expect.arrayContaining(['Grid', 'Solar', 'House', 'Kitchen', 'Office']));
+        expect(o.series[0].links.length).toBeGreaterThan(3);
+    }]
+])) {
+    test(`${fixture}: draws`, async ({ page }) => {
+        const card = await mountCase(page, fixture, { width: '600', height: '360' });
+        await chartReady(card);
+        const option = await chartOption(card);
+        expect(option.series[0].type).toBe(drawn);
+        check(option);
+        await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(3);
+        await expectNoErrors(page);
+    });
+}
+
+test('switching the variant on a live card loads the new family and leaves one live chart', async ({ page }) => {
+    const card = await mountCase(page, 'chart-chord', { width: '600', height: '360' });
+    await chartReady(card);
+    const config = await card.evaluate(el => /** @type {any} */ (el).config);
+    const reconfigure = (/** @type {string|undefined} */ variant) => page.evaluate(([c, v]) => window.__reconfigure({ ...c, chart_variant: v }), [config, variant]);
+    await reconfigure('flow');
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('sankey');
+    await reconfigure('chord');
+    await chartReady(card);
+    await expect.poll(async () => (await chartOption(card)).series[0].type).toBe('chord');
+    // one chart: one canvas (ECharts' tooltip box is a div beside it)
+    expect(await card.evaluate(el => el.shadowRoot.querySelectorAll('.chart-container canvas').length)).toBe(1);
+    await expectNoErrors(page);
+});
+
+test('a wind rose with one source says it needs two', async ({ page }) => {
+    const card = await mountCase(page, 'chart-wind-rose', { width: '600', height: '360' });
+    await chartReady(card);
+    const config = await card.evaluate(el => /** @type {any} */ (el).config);
+    await page.evaluate((c) => window.__reconfigure({ ...c, sources: c.sources.slice(0, 1) }), config);
+    await expect(card.locator('.chart-error')).toContainText('needs two series');
+});
+
+// Line and bar extras (2026.12): their series types load on demand
+test('live point and end labels draw on a line chart', async ({ page }) => {
+    const card = await mountCase(page, 'chart-live-end', { width: '600', height: '360' });
+    await chartReady(card);
+    const o = await chartOption(card);
+    expect(o.series.filter((/** @type {any} */ s) => s.type === 'effectScatter').map((/** @type {any} */ s) => s.id)).toEqual(['s0-live', 's1-live']);
+    expect(o.series.find((/** @type {any} */ s) => s.id === 's0').endLabel.show).toBe(true);
+    await expectNoErrors(page);
+});
+
+test('segmented columns draw as blocks on a time axis', async ({ page }) => {
+    const card = await mountCase(page, 'chart-segments', { width: '600', height: '360' });
+    await chartReady(card);
+    const o = await chartOption(card);
+    expect(o.series[0].type).toBe('pictorialBar');
+    // blocks on the canvas: many more elements than one bar per hour
+    await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(60);
+    await expectNoErrors(page);
+});
+
+test('off screen the chart\'s animations stop (the live point\'s ripple), and start again when it shows', async ({ page }) => {
+    const card = await mountCase(page, 'chart-live-end', { width: '600', height: '360' });
+    await chartReady(card);
+    const paused = () => card.evaluate((el) => !!(/** @type {any} */ (el))._chart.chart.getZr().animation._paused);
+    expect(await paused()).toBe(false);
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = 'translateY(5000px)'; });
+    await expect.poll(paused).toBe(true);
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = ''; });
+    await expect.poll(paused).toBe(false);
+});
+
+// effectScatter and pictorialBar are in the base chunk: an ECharts instance builds its layouts
+// when it is made, so one loaded later (a rule turning the live point on) drew nothing
+test('turning the live point and segments on in an update draws them (a rule patch)', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { width: '600', height: '300' });
+    await chartReady(card);
+    const before = await card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length);
+    await card.evaluate((el) => {
+        const host = /** @type {any} */ (el)._chart;
+        const option = host.chart.getOption();
+        const first = option.series[0];
+        const last = first.data[first.data.length - 1];
+        host.setOption({ series: [
+            ...option.series,
+            { id: 'probe-live', type: 'effectScatter', data: [last], symbolSize: 8 },
+            { id: 'probe-blocks', type: 'pictorialBar', symbol: 'rect', symbolRepeat: true, symbolClip: true, symbolSize: ['100%', 6], data: first.data.slice(-3) }
+        ] });
+    });
+    // drawn: more elements on the canvas, no errors
+    await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(before + 3);
+    await expectNoErrors(page);
+});
+
+// split (2026.12): a chart that splits into a small chart per series and joins back
+/** The chart's grid rectangles, rounded: '29,18 655x344' each. */
+const gridRects = (/** @type {import('@playwright/test').Locator} */ card) => card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getModel().findComponents({ mainType: 'grid' })
+    .map((/** @type {any} */ g) => { const r = g.coordinateSystem.getRect(); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`; }));
+
+test('split: the chip splits the chart into a cell per series and joins it back', async ({ page }) => {
+    const card = await mountCase(page, 'chart-split', { width: '700', height: '420' });
+    await chartReady(card);
+    const chip = card.locator('.split-toggle');
+    await expect(chip).toHaveText('Split');
+    // joined: every grid on one box
+    expect(new Set(await gridRects(card)).size).toBe(1);
+    await chip.click();
+    await expect(chip).toHaveText('Join');
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    // split: four cells, two columns
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    const titles = await card.evaluate((el) => /** @type {any} */ (el)._chart.chart.getOption().graphic[0].elements
+        .filter((/** @type {any} */ g) => String(g.id).startsWith('lcards-split-title')).map((/** @type {any} */ g) => g.style.text));
+    expect(titles).toEqual(['Inside', 'Outside', 'Humidity', 'Battery']);
+    // the chip sounds like any LCARdS tap (the page-wide listener skips LCARdS cards)
+    await page.evaluate(() => {
+        const sm = /** @type {any} */ (window).lcards.core.soundManager;
+        /** @type {any} */ (window).__played = [];
+        sm.play = (/** @type {string} */ type) => { /** @type {any} */ (window).__played.push(type); };
+    });
+    await chip.click();
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(1);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__played)).toEqual(['card_tap']);
+    await expectNoErrors(page);
+});
+
+test('split: a button\'s split-chart action and lcards.split_chart reach the chart by its id', async ({ page }) => {
+    const card = await mountCase(page, 'chart-split', { width: '700', height: '420' });
+    await chartReady(card);
+    // a button on the same page with tap_action split-chart
+    await page.evaluate(async () => {
+        const chart = /** @type {any} */ (document.querySelector('#mount > *'));
+        const button = /** @type {any} */ (document.createElement('lcards-button'));
+        button.setConfig({ type: 'custom:lcards-button', id: 'split_button', preset: 'lozenge', text: { name: { content: 'Split', show: true } }, tap_action: { action: 'split-chart', card: 'deck_temps', split: 'split' } });
+        button.hass = chart.hass;
+        button.style.cssText = 'display:block;width:200px;height:60px';
+        document.body.appendChild(button);
+        await button.updateComplete;
+    });
+    await page.locator('lcards-button#split_button, body > lcards-button').first().click();
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    // lcards.split_chart: the event the integration fires to every open dashboard
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.integrationService._handleLcardsEvent({ action: 'split_chart', card_id: 'deck_temps', split: 'join' }));
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(1);
+    // targeted at another device: this tab doesn't follow
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.integrationService._handleLcardsEvent({ action: 'split_chart', card_id: 'deck_temps', split: 'split', target_device_ids: ['someone-else'] }));
+    await page.waitForTimeout(300);
+    expect(new Set(await gridRects(card)).size).toBe(1);
+    // the registry: a chart with another id is left alone
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.cards.chart.split('nope'))).toBe(0);
+    expect(await page.evaluate(() => /** @type {any} */ (window).lcards.cards.chart.split('deck_temps', 'toggle'))).toBe(1);
+    await expect.poll(async () => new Set(await gridRects(card)).size).toBe(4);
+    await expectNoErrors(page);
+});
+
+test('split: no chip on a chart without split, or with one series', async ({ page }) => {
+    const card = await mountCase(page, 'chart-two-series', { width: '600', height: '300' });
+    await chartReady(card);
+    await expect(card.locator('.split-toggle')).toHaveCount(0);
+    const config = await card.evaluate((el) => /** @type {any} */ (el).config);
+    await page.evaluate((c) => window.__reconfigure({ ...c, split: {}, sources: c.sources.slice(0, 1) }), config);
+    await chartReady(card);
+    await expect(card.locator('.split-toggle')).toHaveCount(0);
+});
+
+// the heart-monitor tracer (2026-12-13): a run per new value, none on the first draw,
+// a plain redraw or the minute tick (the last value carried to now is no new value)
+/** How many tracer runs the card has started, and whether one is running now. */
+const tracerState = (/** @type {import('@playwright/test').Locator} */ card) => card.evaluate((el) => ({ runs: /** @type {any} */ (el)._tracerLayer?.runs ?? 0, running: !!(/** @type {any} */ (el))._tracerLayer?.running }));
+
+test('tracer: runs when a new value arrives, not on load, a redraw or the minute tick', async ({ page }) => {
+    const card = await mountCase(page, 'chart-tracer', { width: '640', height: '360' });
+    await chartReady(card);
+    await page.waitForTimeout(800);
+    expect((await tracerState(card)).runs).toBe(0);
+    await card.evaluate((el) => /** @type {any} */ (el)._draw());
+    await card.evaluate((el) => /** @type {any} */ (el)._fetcher.refreshSpan());
+    await page.waitForTimeout(1500);
+    expect((await tracerState(card)).runs).toBe(0);
+    // a new value: one run, drawn over the chart, and it ends
+    await page.evaluate(() => window.__setState('sensor.demo_temperature', '23.4'));
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 4000 }).toBe(1);
+    // something is drawn on the canvas while it runs
+    const painted = await card.evaluate((el) => {
+        const canvas = /** @type {HTMLCanvasElement} */ (el.shadowRoot.querySelector('canvas.tracer-layer'));
+        const data = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height).data;
+        let n = 0; for (let k = 3; k < data.length; k += 4) if (data[k] > 0) n++;
+        return n;
+    });
+    expect(painted).toBeGreaterThan(10);
+    await expect.poll(async () => (await tracerState(card)).running, { timeout: 4000 }).toBe(false);
+    expect((await tracerState(card)).runs).toBe(1);
+    await expectNoErrors(page);
+});
+
+test('tracer: repeat runs it on a beat with no new values (no chart update), and not off screen', async ({ page }) => {
+    const card = await mountCase(page, 'chart-tracer-repeat', { width: '640', height: '360' });
+    await chartReady(card);
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 5000 }).toBeGreaterThan(0);
+    // a beat runs the dot only: no chart update
+    await card.evaluate((el) => {
+        const host = /** @type {any} */ (el)._chart;
+        /** @type {any} */ (window).__setOptions = 0;
+        const original = host.setOption.bind(host);
+        host.setOption = (/** @type {any[]} */ ...args) => { /** @type {any} */ (window).__setOptions++; return original(...args); };
+    });
+    const before = (await tracerState(card)).runs;
+    await expect.poll(async () => (await tracerState(card)).runs, { timeout: 5000 }).toBeGreaterThan(before);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__setOptions)).toBe(0);
+    // off screen: no runs
+    await card.evaluate((el) => { /** @type {HTMLElement} */ (el).style.transform = 'translateY(5000px)'; });
+    await page.waitForTimeout(400);
+    const held = (await tracerState(card)).runs;
+    await page.waitForTimeout(3500);
+    expect((await tracerState(card)).runs).toBe(held);
+    await expectNoErrors(page);
+});
+
 test('a three-spoke radar fills most of a wide card', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
     const card = await mountCase(page, 'chart-line', { width: '900', height: '312' });
