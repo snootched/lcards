@@ -7,6 +7,15 @@
     html, body { margin: 0; background: #000; color: #fff; font-family: sans-serif; }
     /* Colour fixtures (colours.spec.js) reference a CSS variable from first render */
     :root { --test-orange: #ff9900; }
+    /* Home Assistant's font scale (typography.globals.ts, doc/development/ha-css-vars.md):
+       studios and editors size text with these; undefined, text inherits the page
+       size and the studio toolbars grow over the preview */
+    :root {
+      --ha-font-size-xs: 10px; --ha-font-size-s: 12px; --ha-font-size-m: 14px;
+      --ha-font-size-l: 16px; --ha-font-size-xl: 20px; --ha-font-size-2xl: 24px;
+      --ha-font-weight-light: 300; --ha-font-weight-normal: 400;
+      --ha-font-weight-medium: 500; --ha-font-weight-bold: 700;
+    }
     #mount { width: 480px; padding: 16px; }
     /* Layer B: ?freeze=1 removes transitions. CSS animations are left running:
        toHaveScreenshot's animations: 'disabled' fast-forwards finite ones to their
