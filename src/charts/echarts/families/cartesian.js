@@ -475,6 +475,9 @@ export function buildCartesian(ctx) {
         symbolClip: true,
         symbolSize: horizontal ? [segments.size, '100%'] : ['100%', segments.size],
         symbolMargin: segments.gap / 2,
+        // pictorialBar does not clip by default (bar does): a bucket that slides
+        // past the start of the window would draw over the axis labels
+        clip: true,
         barMaxWidth: 48,
         barGap: '30%',
         itemStyle: { color: fill.color, opacity: fill.opacity }

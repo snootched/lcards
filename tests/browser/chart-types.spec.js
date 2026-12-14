@@ -140,6 +140,17 @@ test('segmented columns draw as blocks on a time axis', async ({ page }) => {
     expect(o.series[0].type).toBe('pictorialBar');
     // blocks on the canvas: many more elements than one bar per hour
     await expect.poll(() => card.evaluate(el => /** @type {any} */ (el)._chart.chart.getZr().storage.getDisplayList(true).length)).toBeGreaterThan(60);
+    // cut at the plot area like a plain bar: the oldest bucket starts before the
+    // window and slides further left as time passes, over the axis labels
+    const clipped = await card.evaluate((el) => {
+        const chart = /** @type {any} */ (el)._chart.chart;
+        const view = chart.getViewOfSeriesModel(chart.getModel().getSeriesByIndex(0));
+        const clip = view.group.getClipPath();
+        const grid = chart.getModel().getComponent('grid').coordinateSystem.getRect();
+        return clip ? { x: Math.round(clip.shape.x), left: Math.round(grid.x) } : null;
+    });
+    expect(clipped, 'the segmented series has a clip path').not.toBeNull();
+    expect(clipped.x).toBeGreaterThanOrEqual(clipped.left - 1);
     await expectNoErrors(page);
 });
 
