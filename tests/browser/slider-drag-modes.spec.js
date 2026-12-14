@@ -11,6 +11,23 @@ const overlay = (card) => card.locator('.slider-input-overlay');
 const calls = (page) => page.evaluate(() => window.__hass.serviceCalls.map((c) => Number(c.data.value)));
 const now = (card) => overlay(card).evaluate((el) => Number(el.getAttribute('aria-valuenow')));
 
+/**
+ * Waits until the page has held still for 300 ms (a touch swipe leaves a fling that
+ * runs on, longer on a slow machine) and returns scrollY.
+ * @param {import('@playwright/test').Page} page
+ */
+async function settleScroll(page) {
+    return page.evaluate(() => new Promise((resolve) => {
+        let last = window.scrollY, still = performance.now();
+        const tick = () => {
+            const y = window.scrollY, t = performance.now();
+            if (y !== last) { last = y; still = t; }
+            if (t - still >= 300) resolve(y); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    }));
+}
+
 /** A number slider (demo_level starts at 40, 0-100, step 1), horizontal or vertical. */
 async function mount(page, drag, vertical = false) {
     const card = await mountCase(page, 'slider-live-number', vertical ? { width: '160', height: '400' } : { width: '400', height: '80' });
@@ -91,13 +108,14 @@ test.describe('touchscreen', () => {
         await touch('touchStart', y0);
         for (let i = 1; i <= 8; i++) await touch('touchMove', y0 - 25 * i);
         await touch('touchEnd');
-        await page.waitForTimeout(400);
+        // the swipe flings; a scrollTo does not stop a fling, so wait for it to end
+        await settleScroll(page);
         expect(await page.evaluate(() => window.scrollY), 'the page scrolled').toBeGreaterThan(50);
         expect(await now(card)).toBe(40);
         expect(await calls(page)).toEqual([]);
         // the handle drags: up by a fifth of the track
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(200);
+        expect(await settleScroll(page), 'back at the top before the drag').toBe(0);
         const handle = await card.locator('.slider-handle-hit').boundingBox();
         const track = await overlay(card).boundingBox();
         const hy = handle.y + handle.height / 2;

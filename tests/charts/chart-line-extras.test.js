@@ -89,6 +89,9 @@ test('segments: unstacked columns and bars become blocks lined up along the axis
     assert.equal(s0.symbolClip, true);
     assert.deepEqual(s0.symbolSize, ['100%', 8]);
     assert.equal(s0.symbolMargin, 2);
+    // cut at the plot edge like a plain bar (pictorialBar does not clip by default):
+    // a bucket that slides past the start of the window must not draw over the axis
+    assert.equal(s0.clip, true);
     const bars = build('bar', { bar: { segments: {} } });
     assert.deepEqual(bars.series[0].symbolSize, [6, '100%']);
     assert.equal(bars.series[0].symbolMargin, 1);
