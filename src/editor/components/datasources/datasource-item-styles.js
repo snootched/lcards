@@ -32,7 +32,7 @@ export const datasourceItemStyles = css`
   }
 
   .info-row .label {
-    font-weight: 500;
+    font-weight: var(--ha-font-weight-medium);
     color: var(--secondary-text-color);
   }
 
@@ -44,7 +44,7 @@ export const datasourceItemStyles = css`
   }
 
   .info-row .value.name {
-    font-weight: 600;
+    font-weight: var(--ha-font-weight-medium);
     color: var(--primary-color);
   }
 
@@ -60,7 +60,7 @@ export const datasourceItemStyles = css`
     border-radius: var(--ha-border-radius-pill);
     background: color-mix(in srgb, var(--primary-color) 18%, transparent);
     color: var(--primary-text-color);
-    font-size: 12px;
+    font-size: var(--ha-font-size-s);
     font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
   }
 

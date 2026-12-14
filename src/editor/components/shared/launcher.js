@@ -32,13 +32,13 @@ export const launcherStyles = css`
   }
   .launcher-head h3 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 500;
+    font-size: var(--ha-font-size-xl);
+    font-weight: var(--ha-font-weight-medium);
     color: var(--primary-text-color);
   }
   .launcher-desc {
     margin: 0 0 var(--ha-space-3);
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
     line-height: 1.5;
     color: var(--secondary-text-color);
   }
@@ -47,11 +47,11 @@ export const launcherStyles = css`
     flex-wrap: wrap;
     gap: var(--ha-space-1) var(--ha-space-4);
     margin: 0 0 var(--ha-space-4);
-    font-size: 14px;
+    font-size: var(--ha-font-size-m);
     color: var(--primary-text-color);
   }
   .launcher-stats strong {
-    font-weight: 600;
+    font-weight: var(--ha-font-weight-medium);
   }
   .launcher-actions {
     display: flex;

@@ -90,7 +90,7 @@ export class LCARdSRuleEditorDialog extends LitElement {
 
             .error-text {
                 color: var(--error-color);
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 margin-top: calc(-1 * var(--ha-space-2));
                 margin-bottom: var(--ha-space-1);
             }

@@ -1145,8 +1145,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                     <div style="${sectionStyle}">
                         ${ranges.length === 0 ? html`
                             <div style="${emptyStyle}">
-                                <div style="font-weight: 600; margin-bottom: 4px;">No ranges defined</div>
-                                <div style="font-size: 12px;">Add a range to switch presets based on entity state</div>
+                                <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 4px;">No ranges defined</div>
+                                <div style="font-size: var(--ha-font-size-s);">Add a range to switch presets based on entity state</div>
                             </div>
                         ` : ranges.map((range, idx) => this._renderRangeRow(range, idx, presetOptions))}
                     </div>
@@ -1279,17 +1279,17 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                 ${this.config?.component === 'alert' ? html`
                     <!-- Row 3: Per-range color overrides (alert component only) -->
                     <details style="margin-top: 4px;" ?open=${!!(range.color?.shape || range.color?.bars)}>
-                        <summary style="cursor: pointer; font-size: 12px; color: var(--secondary-text-color); user-select: none; padding: 4px 0; list-style: none; display: flex; align-items: center; gap: 6px;">
+                        <summary style="cursor: pointer; font-size: var(--ha-font-size-s); color: var(--secondary-text-color); user-select: none; padding: 4px 0; list-style: none; display: flex; align-items: center; gap: 6px;">
                             <ha-icon icon="mdi:palette" style="--mdc-icon-size: 14px; opacity: 0.7;"></ha-icon>
                             Color override
-                            ${(range.color?.shape || range.color?.bars) ? html`<span style="color: var(--primary-color); font-size: 11px; font-weight: 600;">(active)</span>` : ''}
+                            ${(range.color?.shape || range.color?.bars) ? html`<span style="color: var(--primary-color); font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium);">(active)</span>` : ''}
                         </summary>
                         <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
                             <!-- Shape picker card -->
                             <div style="background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); overflow: hidden;">
                                 <div style="display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--secondary-background-color);">
                                     <ha-icon icon="mdi:shield-outline" style="color: var(--primary-color); --mdc-icon-size: 15px; flex-shrink: 0;"></ha-icon>
-                                    <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Shape fill</div>
+                                    <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Shape fill</div>
                                 </div>
                                 <div style="padding: 10px 14px; background: var(--primary-background-color);">
                                     <lcards-color-picker
@@ -1306,7 +1306,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                             <div style="background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); overflow: hidden;">
                                 <div style="display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--secondary-background-color);">
                                     <ha-icon icon="mdi:view-sequential" style="color: var(--primary-color); --mdc-icon-size: 15px; flex-shrink: 0;"></ha-icon>
-                                    <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Bars stroke</div>
+                                    <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Bars stroke</div>
                                 </div>
                                 <div style="padding: 10px 14px; background: var(--primary-background-color);">
                                     <lcards-color-picker
@@ -1356,8 +1356,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--secondary-background-color);">
                             <ha-icon icon="mdi:shield-outline" style="color: var(--primary-color); --mdc-icon-size: 18px; flex-shrink: 0;"></ha-icon>
                             <div>
-                                <div style="font-size: 13px; font-weight: 600; color: var(--primary-text-color);">Shape fill</div>
-                                <div style="font-size: 11px; color: var(--secondary-text-color);">Shield outline fill color</div>
+                                <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Shape fill</div>
+                                <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">Shield outline fill color</div>
                             </div>
                         </div>
                         <div style="padding: 12px 16px; background: var(--primary-background-color);">
@@ -1379,8 +1379,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--secondary-background-color);">
                             <ha-icon icon="mdi:view-sequential" style="color: var(--primary-color); --mdc-icon-size: 18px; flex-shrink: 0;"></ha-icon>
                             <div>
-                                <div style="font-size: 13px; font-weight: 600; color: var(--primary-text-color);">Bars stroke</div>
-                                <div style="font-size: 11px; color: var(--secondary-text-color);">Animated bar line color</div>
+                                <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Bars stroke</div>
+                                <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">Animated bar line color</div>
                             </div>
                         </div>
                         <div style="padding: 12px 16px; background: var(--primary-background-color);">
@@ -1458,8 +1458,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         style="color: var(--primary-color); --mdc-icon-size: 18px; flex-shrink: 0;">
                     </ha-icon>
                     <div style="flex: 1; min-width: 0;">
-                        <div style="font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${name}</div>
-                        <div style="font-size: 11px; color: var(--secondary-text-color);">
+                        <div style="font-weight: var(--ha-font-weight-medium); font-size: var(--ha-font-size-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${name}</div>
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                             ${isOverride ? 'Overrides built-in preset' : 'Custom preset'}
                         </div>
                     </div>
@@ -1480,7 +1480,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                     <div style="padding: 12px 16px; background: var(--primary-background-color); border-top: 1px solid var(--divider-color); display: flex; flex-direction: column; gap: 10px;">
                         <!-- Rename field -->
                         <div>
-                            <div style="font-size: 12px; font-weight: 500; margin-bottom: 6px; color: var(--primary-text-color);">Preset name</div>
+                            <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); margin-bottom: 6px; color: var(--primary-text-color);">Preset name</div>
                             <ha-input
                                 style="width: 100%;"
                                 .value=${name}
@@ -1488,7 +1488,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                                 @change=${(e) => this._renameCustomPreset(name, e.target.value.trim())}>
                             </ha-input>
                             ${isOverride ? html`
-                                <div style="font-size: 11px; color: var(--warning-color, orange); margin-top: 4px;">
+                                <div style="font-size: var(--ha-font-size-s); color: var(--warning-color, orange); margin-top: 4px;">
                                     Overrides built-in preset <strong>${name}</strong>
                                 </div>
                             ` : ''}
@@ -1497,7 +1497,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         <div style="background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); overflow: hidden;">
                             <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--secondary-background-color);">
                                 <ha-icon icon="mdi:shield-outline" style="color: var(--primary-color); --mdc-icon-size: 16px; flex-shrink: 0;"></ha-icon>
-                                <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Shape fill</div>
+                                <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Shape fill</div>
                             </div>
                             <div style="padding: 10px 14px; background: var(--primary-background-color);">
                                 <lcards-color-picker
@@ -1514,7 +1514,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         <div style="background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); overflow: hidden;">
                             <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--secondary-background-color);">
                                 <ha-icon icon="mdi:view-sequential" style="color: var(--primary-color); --mdc-icon-size: 16px; flex-shrink: 0;"></ha-icon>
-                                <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Bars stroke</div>
+                                <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Bars stroke</div>
                             </div>
                             <div style="padding: 10px 14px; background: var(--primary-background-color);">
                                 <lcards-color-picker
@@ -1532,8 +1532,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                             <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--secondary-background-color);">
                                 <ha-icon icon="mdi:format-color-text" style="color: var(--primary-color); --mdc-icon-size: 16px; flex-shrink: 0;"></ha-icon>
                                 <div>
-                                    <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Label color</div>
-                                    <div style="font-size: 11px; color: var(--secondary-text-color);">Main alert label (alert_text)</div>
+                                    <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Label color</div>
+                                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">Main alert label (alert_text)</div>
                                 </div>
                             </div>
                             <div style="padding: 10px 14px; background: var(--primary-background-color);">
@@ -1552,8 +1552,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                             <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--secondary-background-color);">
                                 <ha-icon icon="mdi:format-letter-case" style="color: var(--primary-color); --mdc-icon-size: 16px; flex-shrink: 0;"></ha-icon>
                                 <div>
-                                    <div style="font-size: 12px; font-weight: 600; color: var(--primary-text-color);">Sub-label color</div>
-                                    <div style="font-size: 11px; color: var(--secondary-text-color);">Secondary label (sub_text)</div>
+                                    <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">Sub-label color</div>
+                                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">Secondary label (sub_text)</div>
                                 </div>
                             </div>
                             <div style="padding: 10px 14px; background: var(--primary-background-color);">

@@ -371,16 +371,16 @@ export class LCARdSAnimationEditor extends LitElement {
       }
 
       .animation-id {
-        font-weight: 600;
-        font-size: 18px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-xl);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
 
       .animation-unnamed {
-        font-weight: 500;
-        font-size: 13px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         color: var(--warning-color, #ff9800);
         font-style: italic;
       }
@@ -424,8 +424,8 @@ export class LCARdSAnimationEditor extends LitElement {
       }
 
       .section-header {
-        font-size: 15px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         margin-bottom: 16px;
         padding-bottom: 8px;
@@ -478,25 +478,25 @@ export class LCARdSAnimationEditor extends LitElement {
       }
 
       .empty-state-title {
-        font-size: 16px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: 8px;
       }
 
       .empty-state-subtitle {
-        font-size: 14px;
+        font-size: var(--ha-font-size-m);
         opacity: 0.7;
       }
 
       .help-text {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         margin-top: 6px;
         line-height: 1.4;
       }
 
       .help-icon {
-        font-size: 16px;
+        font-size: var(--ha-font-size-l);
         color: var(--secondary-text-color);
         cursor: help;
       }
@@ -517,8 +517,8 @@ export class LCARdSAnimationEditor extends LitElement {
       }
 
       .toggle-label {
-        font-weight: 500;
-        font-size: 14px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -527,8 +527,8 @@ export class LCARdSAnimationEditor extends LitElement {
       .field-label {
         display: block;
         margin-bottom: 8px;
-        font-weight: 500;
-        font-size: 14px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
       }
 
@@ -541,7 +541,7 @@ export class LCARdSAnimationEditor extends LitElement {
         color: #fff;
         border-radius: 6px;
         margin-bottom: 16px;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         line-height: 1.4;
       }
 
@@ -610,9 +610,9 @@ export class LCARdSAnimationEditor extends LitElement {
 
       .confirm-delete-label {
         flex: 1;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--error-color, #f44336);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       @media (max-width: 600px) {
@@ -775,11 +775,11 @@ export class LCARdSAnimationEditor extends LitElement {
             </ha-selector>
             ${idError ? html`
               <lcards-message type="error">
-                <p style="margin:0;font-size:13px;line-height:1.4;">${idError}</p>
+                <p style="margin:0;font-size:var(--ha-font-size-m);line-height:1.4;">${idError}</p>
               </lcards-message>
             ` : !anim.id ? html`
               <lcards-message type="warning">
-                <p style="margin:0;font-size:13px;line-height:1.4;">
+                <p style="margin:0;font-size:var(--ha-font-size-m);line-height:1.4;">
                   Give this animation an <strong>ID</strong> so you can identify it in the list and reference it in YAML rules.
                 </p>
               </lcards-message>

@@ -476,7 +476,7 @@ export class LCARdSLayoutView extends LitElement {
         }
         .empty-state p {
             margin: 0;
-            font-size: 14px;
+            font-size: var(--ha-font-size-m);
             opacity: 0.7;
             text-align: center;
         }
@@ -505,7 +505,7 @@ export class LCARdSLayoutView extends LitElement {
             background: color-mix(in srgb, var(--primary-color) 6%, transparent);
             border: var(--ha-border-width-md) dashed var(--primary-color);
             border-radius: var(--ha-border-radius-lg);
-            font-size: 13px;
+            font-size: var(--ha-font-size-m);
             font-weight: var(--ha-font-weight-medium, 500);
             transition: background var(--ha-animation-duration-fast, 150ms);
         }
@@ -658,7 +658,7 @@ export class LCARdSLayoutView extends LitElement {
             gap: var(--ha-space-2);
         }
         .placement-field label {
-            font-size: 13px;
+            font-size: var(--ha-font-size-m);
             color: var(--primary-text-color);
             width: 72px;
             flex-shrink: 0;

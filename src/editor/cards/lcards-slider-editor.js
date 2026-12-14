@@ -887,7 +887,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     ${ranges.length === 0 ? html`
                         <div style="text-align: center; padding: 32px 16px; color: var(--secondary-text-color);">
                             <ha-icon icon="mdi:palette-outline" style="font-size: 48px; opacity: 0.3; display: block; margin: 0 auto 12px;"></ha-icon>
-                            <div style="font-weight: 600; margin-bottom: 4px;">No ranges defined</div>
+                            <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 4px;">No ranges defined</div>
                             <div>Add a band range or a value marker</div>
                         </div>
                     ` : html`
@@ -932,9 +932,9 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
         const iconColor = (typeof range.color === 'string' && range.color) || 'var(--primary-color)';
         const iconStyle = `color: ${iconColor}; --mdc-icon-size: 24px;`;
         const infoStyle = 'flex: 1; min-width: 0;';
-        const labelStyle = 'font-weight: 600; font-size: 14px;';
-        const valueStyle = 'font-size: 12px; color: var(--secondary-text-color); margin-top: 2px;';
-        const typeBadgeStyle = `font-size: 10px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 4px; background: ${isMarker ? 'var(--info-color, #4fc3f7)' : 'var(--success-color, #4caf50)'}22; color: ${isMarker ? 'var(--info-color, #4fc3f7)' : 'var(--success-color, #4caf50)'};`;
+        const labelStyle = 'font-weight: var(--ha-font-weight-medium); font-size: var(--ha-font-size-m);';
+        const valueStyle = 'font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-top: 2px;';
+        const typeBadgeStyle = `font-size: var(--ha-font-size-xs); font-weight: var(--ha-font-weight-bold); letter-spacing: 0.5px; padding: 2px 6px; border-radius: 4px; background: ${isMarker ? 'var(--info-color, #4fc3f7)' : 'var(--success-color, #4caf50)'}22; color: ${isMarker ? 'var(--info-color, #4fc3f7)' : 'var(--success-color, #4caf50)'};`;
         const actionsStyle = 'display: flex; gap: 4px; align-items: center;';
         const expandIconStyle = `transition: transform 0.2s;${isExpanded ? ' transform: rotate(180deg);' : ''}`;
         const contentStyle = 'padding: 16px; border-top: 1px solid var(--divider-color); display: flex; flex-direction: column; gap: 12px;';
@@ -2548,7 +2548,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
 
             return html`
                 <div style="margin-bottom: 8px;">
-                    <div style="font-size: 14px; font-weight: 500; color: var(--secondary-text-color); margin-bottom: 4px; padding: 0 8px;">
+                    <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); color: var(--secondary-text-color); margin-bottom: 4px; padding: 0 8px;">
                         ${label}
                     </div>
                     <lcards-color-picker
@@ -2560,7 +2560,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._handleComponentOptionChanged(key, e.detail.value)}>
                     </lcards-color-picker>
                     ${helper ? html`
-                        <div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">
                             ${helper}
                         </div>
                     ` : ''}
@@ -2668,18 +2668,18 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
 
         return html`
             <div style="margin-top: 12px; padding: 12px; background: var(--primary-background-color); border-radius: var(--ha-card-border-radius, 12px);">
-                <div style="font-weight: 600; margin-bottom: 8px; color: var(--primary-text-color); font-size: 15px;">
+                <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px; color: var(--primary-text-color); font-size: var(--ha-font-size-l);">
                     ${metadata.displayName || componentName}
                 </div>
                 ${metadata.description ? html`
-                    <div style="margin-bottom: 12px; font-size: 14px; color: var(--secondary-text-color);">
+                    <div style="margin-bottom: 12px; font-size: var(--ha-font-size-m); color: var(--secondary-text-color);">
                         ${metadata.description}
                     </div>
                 ` : ''}
 
                 <!-- Orientation Info -->
                 <div style="margin-bottom: 8px;">
-                    <div style="font-size: 13px; color: var(--secondary-text-color); margin-bottom: 6px;">
+                    <div style="font-size: var(--ha-font-size-m); color: var(--secondary-text-color); margin-bottom: 6px;">
                         Orientation:
                     </div>
                     <ha-chip-set>
@@ -2698,7 +2698,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 <!-- Features as chips -->
                 ${features.length > 0 ? html`
                     <div style="margin-bottom: 8px;">
-                        <div style="font-size: 13px; color: var(--secondary-text-color); margin-bottom: 6px;">
+                        <div style="font-size: var(--ha-font-size-m); color: var(--secondary-text-color); margin-bottom: 6px;">
                             Features:
                         </div>
                         <ha-chip-set>
@@ -2719,10 +2719,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
 
                 <!-- Configurable Options Info -->
                 ${configurableOptions.length > 0 ? html`
-                    <div style="font-size: 13px; color: var(--secondary-text-color);">
+                    <div style="font-size: var(--ha-font-size-m); color: var(--secondary-text-color);">
                         <ha-icon icon="mdi:tune" style="--mdc-icon-size: 16px; vertical-align: middle; margin-right: 4px;"></ha-icon>
                         <strong>${configurableOptions.length}</strong> configurable option${configurableOptions.length !== 1 ? 's' : ''} available
-                        <span style="color: var(--primary-color); font-weight: 500;"> → See "Component Options" tab</span>
+                        <span style="color: var(--primary-color); font-weight: var(--ha-font-weight-medium);"> → See "Component Options" tab</span>
                     </div>
                 ` : ''}
             </div>

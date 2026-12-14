@@ -148,12 +148,12 @@ export class LCARdSFilterEditor extends LitElement {
             }
 
             .filter-type {
-                font-weight: 600;
-                font-size: 18px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-xl);
             }
 
             .filter-value {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 font-family: monospace;
             }
@@ -207,7 +207,7 @@ export class LCARdSFilterEditor extends LitElement {
                 border-radius: var(--ha-card-border-radius, 12px);
                 padding: 12px;
                 margin-bottom: 12px;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
             }
 
             .filter-chain-info strong {
@@ -275,8 +275,8 @@ export class LCARdSFilterEditor extends LitElement {
         return html`
             <div class="empty-state">
                 <ha-icon icon="mdi:blur"></ha-icon>
-                <div style="font-weight: 500; margin-bottom: 8px;">No filters configured</div>
-                <div style="font-size: 13px;">
+                <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">No filters configured</div>
+                <div style="font-size: var(--ha-font-size-m);">
                     Click "Add Filter" to apply visual effects like blur, brightness, saturation, etc.
                 </div>
             </div>
@@ -935,8 +935,8 @@ export class LCARdSFilterEditor extends LitElement {
 
             ${value.operator === 'arithmetic' ? html`
                 <div style="margin-top: 16px; padding: 12px; background: var(--card-background-color); border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: 4px;">
-                    <div style="font-weight: 500; margin-bottom: 12px;">Arithmetic Coefficients</div>
-                    <div style="font-size: 12px; color: var(--secondary-text-color); margin-bottom: 12px;">
+                    <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 12px;">Arithmetic Coefficients</div>
+                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-bottom: 12px;">
                         result = k1*i1*i2 + k2*i1 + k3*i2 + k4
                     </div>
                     <div class="param-grid">

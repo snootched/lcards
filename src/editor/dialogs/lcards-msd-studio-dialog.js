@@ -1826,7 +1826,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         return html`
             <div class="grid-settings-popup">
                 <div class="grid-settings-header">
-                    <span style="font-weight: 600; font-size: 14px;">Grid Settings</span>
+                    <span style="font-weight: var(--ha-font-weight-medium); font-size: var(--ha-font-size-m);">Grid Settings</span>
                     <ha-icon-button
                         @click=${() => { this._showGridSettings = false; this.requestUpdate(); }}
                         style="--mdc-icon-size: 20px;">
@@ -1881,7 +1881,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                         <!-- Grid Color -->
                         <div style="margin-top: 12px;">
-                            <label style="display: block; margin-bottom: 4px; font-size: 13px;">
+                            <label style="display: block; margin-bottom: 4px; font-size: var(--ha-font-size-m);">
                                 Grid Color
                             </label>
                             <input
@@ -2038,11 +2038,11 @@ export class LCARdSMSDStudioDialog extends LitElement {
                         padding-bottom: 10px;
                     ">
                         <div style="flex: 1; min-width: 0;">
-                            <div style="font-size: 20px; font-weight: 700; letter-spacing: 1px; line-height: 1.2;">
+                            <div style="font-size: var(--ha-font-size-xl); font-weight: var(--ha-font-weight-bold); letter-spacing: 1px; line-height: 1.2;">
                                 ${metadata.ship || svgKey}
                             </div>
                             ${metadata.registry ? html`
-                                <div style="font-size: 16px; font-weight: 300; letter-spacing: 2px; opacity: 0.9; margin-top: 2px;">
+                                <div style="font-size: var(--ha-font-size-l); font-weight: var(--ha-font-weight-light); letter-spacing: 2px; opacity: 0.9; margin-top: 2px;">
                                     ${metadata.registry}
                                 </div>
                             ` : ''}
@@ -2052,8 +2052,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 background: rgba(255,255,255,0.2);
                                 padding: 4px 10px;
                                 border-radius: 4px;
-                                font-size: 11px;
-                                font-weight: 600;
+                                font-size: var(--ha-font-size-s);
+                                font-weight: var(--ha-font-weight-medium);
                                 letter-spacing: 0.5px;
                                 text-transform: uppercase;
                                 max-width: 100%;
@@ -2066,32 +2066,32 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     </div>
 
                     <!-- Ship Details Grid -->
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 12px; font-size: 13px; line-height: 1.5;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 12px; font-size: var(--ha-font-size-m); line-height: 1.5;">
                         ${metadata.class ? html`
                             <div>
-                                <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Class</div>
-                                <div style="font-weight: 500;">${metadata.class}</div>
+                                <div style="opacity: 0.8; font-size: var(--ha-font-size-xs); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Class</div>
+                                <div style="font-weight: var(--ha-font-weight-medium);">${metadata.class}</div>
                             </div>
                         ` : ''}
 
                         ${metadata.author ? html`
                             <div>
-                                <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Author</div>
-                                <div style="font-weight: 500;">${metadata.author}</div>
+                                <div style="opacity: 0.8; font-size: var(--ha-font-size-xs); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Author</div>
+                                <div style="font-weight: var(--ha-font-weight-medium);">${metadata.author}</div>
                             </div>
                         ` : ''}
 
                         ${metadata.source ? html`
                             <div>
-                                <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Source</div>
-                                <div style="font-weight: 500;">${/^https?:\/\//.test(metadata.source) ? html`<a href=${metadata.source} target="_blank" rel="noopener noreferrer">${metadata.source}</a>` : metadata.source}</div>
+                                <div style="opacity: 0.8; font-size: var(--ha-font-size-xs); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">Source</div>
+                                <div style="font-weight: var(--ha-font-weight-medium);">${/^https?:\/\//.test(metadata.source) ? html`<a href=${metadata.source} target="_blank" rel="noopener noreferrer">${metadata.source}</a>` : metadata.source}</div>
                             </div>
                         ` : ''}
 
                         ${metadata.license ? html`
                             <div>
-                                <div style="opacity: 0.8; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">License</div>
-                                <div style="font-weight: 500;">${/^https?:\/\//.test(metadata.license_url ?? '') ? html`<a href=${metadata.license_url} target="_blank" rel="noopener noreferrer">${metadata.license}</a>` : metadata.license}</div>
+                                <div style="opacity: 0.8; font-size: var(--ha-font-size-xs); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px;">License</div>
+                                <div style="font-weight: var(--ha-font-weight-medium);">${/^https?:\/\//.test(metadata.license_url ?? '') ? html`<a href=${metadata.license_url} target="_blank" rel="noopener noreferrer">${metadata.license}</a>` : metadata.license}</div>
                             </div>
                         ` : ''}
                     </div>
@@ -2099,7 +2099,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     <!-- Description -->
                     ${metadata.description ? html`
                         <div style="
-                            font-size: 12px;
+                            font-size: var(--ha-font-size-s);
                             line-height: 1.6;
                             opacity: 0.95;
                             font-style: italic;
@@ -2119,8 +2119,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             background: rgba(255,255,255,0.25);
                             padding: 4px 10px;
                             border-radius: 12px;
-                            font-size: 11px;
-                            font-weight: 600;
+                            font-size: var(--ha-font-size-s);
+                            font-weight: var(--ha-font-weight-medium);
                             letter-spacing: 0.5px;
                         ">
                             ${metadata.variant}
@@ -2142,30 +2142,30 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     background: var(--secondary-background-color);
                     border-left: 4px solid var(--info-color, #2196F3);
                     border-radius: 4px;
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     line-height: 1.6;
                 ">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
                         <ha-icon icon="mdi:file-document-outline" style="--mdc-icon-size: 20px; color: var(--info-color, #2196F3);"></ha-icon>
-                        <strong style="font-size: 14px;">External SVG File</strong>
+                        <strong style="font-size: var(--ha-font-size-m);">External SVG File</strong>
                     </div>
 
-                    <div style="display: grid; gap: 6px; font-size: 12px;">
+                    <div style="display: grid; gap: 6px; font-size: var(--ha-font-size-s);">
                         <div>
                             <span style="opacity: 0.7;">Filename:</span>
-                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: 11px;">${filename}</code>
+                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: var(--ha-font-size-s);">${filename}</code>
                         </div>
                         <div>
                             <span style="opacity: 0.7;">Path:</span>
-                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: 11px;">${path}/</code>
+                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: var(--ha-font-size-s);">${path}/</code>
                         </div>
                         <div>
                             <span style="opacity: 0.7;">Full URL:</span>
-                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: 11px;">${source}</code>
+                            <code style="background: var(--markdown-code-background-color, var(--primary-background-color)); padding: 2px 6px; border-radius: 3px; font-size: var(--ha-font-size-s);">${source}</code>
                         </div>
                     </div>
 
-                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color); font-size: 11px; opacity: 0.7;">
+                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color); font-size: var(--ha-font-size-s); opacity: 0.7;">
                         External SVGs don't have embedded metadata. The file will be loaded from the specified path when the card renders.
                     </div>
                 </div>
@@ -2916,11 +2916,11 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <ha-icon icon="mdi:image-marker" style="--mdc-icon-size: 32px; color: var(--info-color, #2196F3); flex-shrink: 0;"></ha-icon>
                     <div style="flex: 1; min-width: 140px;">
-                        <div style="font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             ${name}
-                            <span style="font-size: 11px; background: var(--info-color, #2196F3); color: white; padding: 2px 6px; border-radius: 4px;">BASE SVG</span>
+                            <span style="font-size: var(--ha-font-size-s); background: var(--info-color, #2196F3); color: white; padding: 2px 6px; border-radius: 4px;">BASE SVG</span>
                         </div>
-                        <div style="font-size: 12px; color: var(--secondary-text-color);">
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                             Position: [${x}, ${y}]
                         </div>
                     </div>
@@ -2956,8 +2956,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <ha-icon icon="mdi:map-marker" style="--mdc-icon-size: 32px; color: var(--primary-color); flex-shrink: 0;"></ha-icon>
                     <div style="flex: 1; min-width: 140px;">
-                        <div style="font-weight: 600; margin-bottom: 4px;">${name}</div>
-                        <div style="font-size: 12px; color: var(--secondary-text-color);">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 4px;">${name}</div>
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                             Position: [${x}, ${y}]
                         </div>
                     </div>
@@ -6463,8 +6463,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 2px 6px;
                     border-radius: 3px;
                     font-family: 'Courier New', monospace;
-                    font-size: 11px;
-                    font-weight: 600;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-medium);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-s);
                 ">
@@ -6493,8 +6493,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 2px 6px;
                     border-radius: 3px;
                     font-family: 'Courier New', monospace;
-                    font-size: 11px;
-                    font-weight: 600;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-medium);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-s);
                 ">
@@ -6511,8 +6511,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 4px 8px;
                     border-radius: 4px;
                     font-family: 'Courier New', monospace;
-                    font-size: 11px;
-                    font-weight: 600;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-medium);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-s);
                     pointer-events: none;
@@ -6700,8 +6700,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 4px 10px;
                     border-radius: 4px;
                     font-family: 'Courier New', monospace;
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-bold);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-m);
                 ">
@@ -6827,8 +6827,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 4px 10px;
                     border-radius: 4px;
                     font-family: 'Courier New', monospace;
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-bold);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-m);
                 ">
@@ -6993,8 +6993,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 4px 10px;
                     border-radius: 4px;
                     font-family: 'Courier New', monospace;
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-bold);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-m);
                 ">
@@ -7086,7 +7086,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
             padding: 2px 6px;
             border-radius: 3px;
             font-family: 'Courier New', monospace;
-            font-size: 10px;
+            font-size: var(--ha-font-size-xs);
             white-space: nowrap;
             opacity: ${boundaryOpacity};
             pointer-events: none;
@@ -7229,7 +7229,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 2px 6px;
                     border-radius: 3px;
                     font-family: 'Courier New', monospace;
-                    font-size: 10px;
+                    font-size: var(--ha-font-size-xs);
                     white-space: nowrap;
                     opacity: 0.9;
                 ">routing grid: ${res % 1 === 0 ? res : res.toFixed(2)}vb</div>
@@ -7348,7 +7348,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             padding: 1px 5px;
                             border-radius: 3px;
                             font-family: 'Courier New', monospace;
-                            font-size: 9px;
+                            font-size: var(--ha-font-size-xs);
                             white-space: nowrap;
                         ">${t.id} · ${t.members.length} line${t.members.length === 1 ? '' : 's'}</div>
                     `;
@@ -7463,7 +7463,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             padding: 2px 6px;
                             border-radius: 3px;
                             font-family: 'Courier New', monospace;
-                            font-size: 10px;
+                            font-size: var(--ha-font-size-xs);
                             white-space: nowrap;
                         ">
                             ${name}
@@ -7605,7 +7605,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 padding: 2px 6px;
                 border-radius: 3px;
                 font-family: 'Courier New', monospace;
-                font-size: 10px;
+                font-size: var(--ha-font-size-xs);
                 white-space: nowrap;
                 pointer-events: none;
             ">
@@ -7675,7 +7675,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 padding: 2px 6px;
                 border-radius: 3px;
                 font-family: 'Courier New', monospace;
-                font-size: 10px;
+                font-size: var(--ha-font-size-xs);
                 white-space: nowrap;
                 pointer-events: none;
             ">
@@ -7923,8 +7923,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 align-items: center;
                                 justify-content: center;
                                 font-family: 'Antonio', sans-serif;
-                                font-size: 12px;
-                                font-weight: 700;
+                                font-size: var(--ha-font-size-s);
+                                font-weight: var(--ha-font-weight-bold);
                                 color: #000;
                             "
                             @mousedown=${(e) => this._handleShapeVertexMouseDown(e, selectedShape.id, i)}
@@ -8412,8 +8412,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             padding: 2px 6px;
                             border-radius: 3px;
                             font-family: 'Courier New', monospace;
-                            font-size: 10px;
-                            font-weight: 700;
+                            font-size: var(--ha-font-size-xs);
+                            font-weight: var(--ha-font-weight-bold);
                             white-space: nowrap;
                             pointer-events: none;
                         ">
@@ -8712,8 +8712,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 align-items: center;
                                 justify-content: center;
                                 font-family: 'Antonio', sans-serif;
-                                font-size: 12px;
-                                font-weight: 700;
+                                font-size: var(--ha-font-size-s);
+                                font-weight: var(--ha-font-weight-bold);
                                 color: #000;
                             "
                             @mousedown=${(e) => this._handleWaypointMouseDown(e, selectedLine.id, wpIndex)}
@@ -9369,8 +9369,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     padding: 4px 10px;
                     border-radius: 4px;
                     font-family: 'Courier New', monospace;
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: var(--ha-font-size-s);
+                    font-weight: var(--ha-font-weight-bold);
                     white-space: nowrap;
                     box-shadow: var(--ha-box-shadow-m);
                 ">
@@ -9938,8 +9938,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 padding: 5px 10px;
                 border-radius: 4px;
                 font-family: 'Courier New', monospace;
-                font-size: 13px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 line-height: 1.4;
                 white-space: normal;
                 box-shadow: var(--ha-box-shadow-s);
@@ -10600,7 +10600,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     ${controlCount === 0 ? html`
                         <lcards-message type="info">
                             <strong>No control overlays defined yet.</strong>
-                            <p style="margin: 8px 0; font-size: 13px;">
+                            <p style="margin: 8px 0; font-size: var(--ha-font-size-m);">
                                 Control overlays are Home Assistant cards positioned on your MSD canvas.
                                 Click "Add Control" to place your first control.
                             </p>
@@ -10832,7 +10832,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     icon="mdi:vector-polyline"
                     ?expanded=${false}>
 
-                    <div style="padding: 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 4px; font-size: 13px; color: var(--secondary-text-color);">
+                    <div style="padding: 12px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 4px; font-size: var(--ha-font-size-m); color: var(--secondary-text-color);">
                         <ha-icon icon="mdi:information" style="vertical-align: middle; --mdc-icon-size: 18px;"></ha-icon>
                         No routing channels defined. Create channels in the Channels tab to enable channel-based routing.
                     </div>
@@ -10866,7 +10866,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 </ha-selector>
 
                 ${(this._lineFormData.route_channels && this._lineFormData.route_channels.length > 0) ? html`
-                    <div style="margin-top: 12px; padding: 8px; background: var(--secondary-background-color); border-radius: 4px; font-size: 12px; color: var(--secondary-text-color);">
+                    <div style="margin-top: 12px; padding: 8px; background: var(--secondary-background-color); border-radius: 4px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                         <ha-icon icon="mdi:information-outline" style="vertical-align: middle; --mdc-icon-size: 16px;"></ha-icon>
                         Channel behavior (mode: prefer/avoid/force) and line spacing are configured on the channel, not per-line.
                     </div>
@@ -10920,11 +10920,11 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <ha-icon icon="mdi:card-outline" style="--mdc-icon-size: 32px; color: var(--primary-color); flex-shrink: 0;"></ha-icon>
                     <div style="flex: 1; min-width: 140px;">
-                        <div style="font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
                             ${id}
                             ${isLocked ? html`<ha-icon icon="mdi:lock" style="--mdc-icon-size: 16px; color: var(--secondary-text-color);" title="Locked"></ha-icon>` : ''}
                         </div>
-                        <div style="font-size: 12px; color: var(--secondary-text-color); font-family: monospace; word-break: break-word;">
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace; word-break: break-word;">
                             ${cardType} @ ${positionStr}
                         </div>
                     </div>
@@ -11625,7 +11625,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 ${!cardType ? html`
                     <!-- Card Picker Button (opens in editor context) -->
                     <div style="padding: 16px; background: var(--card-background-color); border-radius: 8px; text-align: center;">
-                        <div style="margin-bottom: 12px; font-weight: 500;">Quick Add Card</div>
+                        <div style="margin-bottom: 12px; font-weight: var(--ha-font-weight-medium);">Quick Add Card</div>
                         <ha-button
                             @click=${async () => {
                                 try {
@@ -11643,12 +11643,12 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             <ha-icon icon="mdi:card-plus" slot="start"></ha-icon>
                             Open Card Picker
                         </ha-button>
-                        <div style="margin-top: 8px; font-size: 12px; color: var(--secondary-text-color);">
+                        <div style="margin-top: 8px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                             Opens card picker in a separate dialog
                         </div>
                     </div>
 
-                    <div style="text-align: center; color: var(--secondary-text-color); font-size: 12px; margin: -8px 0;">
+                    <div style="text-align: center; color: var(--secondary-text-color); font-size: var(--ha-font-size-s); margin: -8px 0;">
                         - OR -
                     </div>
 
@@ -11697,8 +11697,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                         <div style="display: flex; align-items: center; gap: 12px;">
                             <ha-icon icon="${this._getCardIcon(cardType)}" style="--mdc-icon-size: 28px; color: white;"></ha-icon>
                             <div>
-                                <div style="font-weight: 600; font-size: 15px;">${this._getCardTypeName(cardType)}</div>
-                                <div style="font-size: 12px; opacity: 0.9;">Selected card type</div>
+                                <div style="font-weight: var(--ha-font-weight-medium); font-size: var(--ha-font-size-l);">${this._getCardTypeName(cardType)}</div>
+                                <div style="font-size: var(--ha-font-size-s); opacity: 0.9;">Selected card type</div>
                             </div>
                         </div>
                         <ha-button
@@ -11724,7 +11724,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             ${this._cardConfigMode === 'yaml' ? html`
                                 <!-- YAML Editor with Show Code toggle -->
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                    <div style="font-weight: 500;">YAML Configuration</div>
+                                    <div style="font-weight: var(--ha-font-weight-medium);">YAML Configuration</div>
                                     <ha-button
                                         @click=${() => {
                                             this._cardConfigMode = 'graphical';
@@ -11870,7 +11870,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
             container.innerHTML = `<div style="padding: 20px; text-align: center; color: var(--error-color);">
                 <ha-icon icon="mdi:alert-circle" style="--mdc-icon-size: 32px; display: block; margin: 0 auto 8px;"></ha-icon>
                 <strong>Preview Error</strong><br/>
-                <span style="font-size: 12px;">${escapeHtml(error?.message)}</span>
+                <span style="font-size: var(--ha-font-size-s);">${escapeHtml(error?.message)}</span>
             </div>`;
         }
     }
@@ -12534,23 +12534,23 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
         return html`
             <div style="background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 8px; padding: 16px;">
-                <h3 style="margin: 0 0 16px 0; font-size: 16px; font-weight: 600;">Control Preview</h3>
+                <h3 style="margin: 0 0 16px 0; font-size: var(--ha-font-size-l); font-weight: var(--ha-font-weight-medium);">Control Preview</h3>
 
                 <!-- Preview Info -->
                 <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; font-size: var(--ha-font-size-m);">
                         <strong>Card Type:</strong>
                         <span style="color: var(--primary-color);">${cardType || 'Not selected'}</span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; font-size: var(--ha-font-size-m);">
                         <strong>Position:</strong>
                         <span>${positionDisplay}</span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; font-size: var(--ha-font-size-m);">
                         <strong>Size:</strong>
                         <span>${size[0]}px × ${size[1]}px</span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; font-size: var(--ha-font-size-m);">
                         <strong>Attachment:</strong>
                         <span>${attachment}</span>
                     </div>
@@ -12559,7 +12559,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <!-- Card Preview -->
                 ${cardType && cardType !== 'none' ? html`
                     <div style="padding: var(--ha-space-4); background: var(--card-background-color); border-radius: var(--ha-border-radius-md); border: var(--ha-border-width-sm) solid var(--divider-color);">
-                        <div style="font-size: 12px; font-weight: 500; margin-bottom: var(--ha-space-3); color: var(--secondary-text-color);">Card Preview</div>
+                        <div style="font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); margin-bottom: var(--ha-space-3); color: var(--secondary-text-color);">Card Preview</div>
                         <div class="card-editor-preview-surface" style="display: flex; justify-content: center; align-items: center; min-height: ${size[1] + 20}px;">
                             <div style="width: ${size[0]}px; height: ${size[1]}px; overflow: hidden; box-shadow: var(--ha-box-shadow-s);">
                                 ${this._renderControlCardPreview()}
@@ -12586,7 +12586,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         const cardConfig = { ...this._controlFormCard };
 
         if (!cardConfig.type) {
-            return html`<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--secondary-text-color); font-size: 12px;">No card type selected</div>`;
+            return html`<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--secondary-text-color); font-size: var(--ha-font-size-s);">No card type selected</div>`;
         }
 
         // Use a stable ID
@@ -12662,7 +12662,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
             } else {
                 lcardsLog.warn('[MSD Studio] Card element has no setConfig method:', normalizedType);
                 // trusted-markup: static message
-                container.innerHTML = '<div style="padding: 8px; color: var(--error-color); font-size: 11px;">Card does not support configuration</div>';
+                container.innerHTML = '<div style="padding: 8px; color: var(--error-color); font-size: var(--ha-font-size-s);">Card does not support configuration</div>';
                 return;
             }
 
@@ -12678,7 +12678,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         } catch (error) {
             lcardsLog.error('[MSD Studio] Failed to create card preview:', error);
             // trusted-markup: error text escaped with escapeHtml()
-            container.innerHTML = `<div style="padding: 8px; color: var(--error-color); font-size: 11px;">Error: ${escapeHtml(error?.message)}</div>`;
+            container.innerHTML = `<div style="padding: 8px; color: var(--error-color); font-size: var(--ha-font-size-s);">Error: ${escapeHtml(error?.message)}</div>`;
         }
     }
 
@@ -12739,13 +12739,13 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     ${lineCount === 0 ? html`
                         <lcards-message type="info">
                             <strong>No line overlays defined yet.</strong>
-                            <p style="margin: 8px 0; font-size: 13px;">
+                            <p style="margin: 8px 0; font-size: var(--ha-font-size-m);">
                                 Line overlays connect anchors and controls on your MSD canvas.
                                 Click "Add Line" to create your first connection.
                             </p>
                         </lcards-message>
                     ` : html`
-                        <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--secondary-text-color); cursor: pointer;">
+                        <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--ha-font-size-m); color: var(--secondary-text-color); cursor: pointer;">
                             <ha-checkbox
                                 .checked=${lineCount > 0 && this._selectedLineIds.size === lineCount}
                                 @change=${() => this._toggleSelectAllLines()}>
@@ -12856,13 +12856,13 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     ${shapeCount === 0 ? html`
                         <lcards-message type="info">
                             <strong>No shape overlays defined yet.</strong>
-                            <p style="margin: 8px 0; font-size: 13px;">
+                            <p style="margin: 8px 0; font-size: var(--ha-font-size-m);">
                                 Use the Draw Polyline/Rectangle/Circle buttons on the canvas
                                 toolbar, or click "Add Shape" to create one manually.
                             </p>
                         </lcards-message>
                     ` : html`
-                        <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--secondary-text-color); cursor: pointer;">
+                        <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--ha-font-size-m); color: var(--secondary-text-color); cursor: pointer;">
                             <ha-checkbox
                                 .checked=${shapeCount > 0 && this._selectedShapeIds.size === shapeCount}
                                 @change=${() => this._toggleSelectAllShapes()}>
@@ -13232,7 +13232,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     </ha-selector>
 
                     <div class="subform-field-stack" style="gap: var(--ha-space-1);">
-                        <label style="font-size: 14px; color: var(--primary-text-color);">
+                        <label style="font-size: var(--ha-font-size-m); color: var(--primary-text-color);">
                             Simplify tolerance: ${state.simplifyTolerance} (higher = fewer points)
                         </label>
                         <input
@@ -13248,7 +13248,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     </div>
 
                     <div class="subform-field-stack" style="gap: var(--ha-space-1);">
-                        <label style="font-size: 14px; color: var(--primary-text-color);">
+                        <label style="font-size: var(--ha-font-size-m); color: var(--primary-text-color);">
                             Roundness: ${Math.round(state.roundness * 100)}% (blend toward best-fit ellipse)
                         </label>
                         <input
@@ -13263,7 +13263,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             }}>
                     </div>
 
-                    <div style="font-size: 12px; color: var(--secondary-text-color); font-family: monospace;">
+                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace;">
                         ${state.points?.length || 0} points
                         ${sections ? html`
                             <br>${this._shieldSectionNames(state.sectionCount).map((name, i) => `${name}: ${sections[i]?.length || 0} pts`).join(' · ')}
@@ -13595,19 +13595,19 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Shape Info -->
                     <div style="flex: 1; min-width: 140px;">
-                        <div style="font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div style="font-weight: var(--ha-font-weight-medium); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             ${id}
                             <span style="
-                                font-size: 10px;
+                                font-size: var(--ha-font-size-xs);
                                 padding: 2px 6px;
                                 background: var(--primary-color);
                                 color: var(--text-primary-color);
                                 border-radius: 3px;
-                                font-weight: 500;
+                                font-weight: var(--ha-font-weight-medium);
                             ">${kind}</span>
                             ${isLocked ? html`<ha-icon icon="mdi:lock" style="--mdc-icon-size: 16px; color: var(--secondary-text-color);" title="Locked"></ha-icon>` : ''}
                         </div>
-                        <div style="font-size: 12px; color: var(--secondary-text-color); font-family: monospace;">
+                        <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace;">
                             ${geometryStr}
                         </div>
                     </div>
@@ -14080,18 +14080,18 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                 <!-- Line Info -->
                 <div style="flex: 1; min-width: 140px;">
-                    <div style="font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div style="font-weight: var(--ha-font-weight-medium); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         ${id}
                         <span style="
-                            font-size: 10px;
+                            font-size: var(--ha-font-size-xs);
                             padding: 2px 6px;
                             background: var(--primary-color);
                             color: var(--text-primary-color);
                             border-radius: 3px;
-                            font-weight: 500;
+                            font-weight: var(--ha-font-weight-medium);
                         ">${displayMode}</span>
                     </div>
-                    <div style="font-size: 12px; color: var(--secondary-text-color); font-family: monospace; word-break: break-word;">
+                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace; word-break: break-word;">
                         ${sourceStr} → ${targetStr}
                     </div>
                 </div>
@@ -14464,7 +14464,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Path Smoothing -->
                     <div style="margin-bottom: 16px;">
-                        <div style="font-weight: 500; margin-bottom: 8px;">Path Smoothing</div>
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">Path Smoothing</div>
                         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
                             <ha-selector
                                 .hass=${this.hass}
@@ -14497,9 +14497,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Smart Routing (renamed) -->
                     <div style="margin-bottom: 16px;">
-                        <div style="font-weight: 500; margin-bottom: 8px;">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">
                             Pathfinding Refinement
-                            <span style="font-weight: 400; font-size: 12px; color: var(--secondary-text-color); margin-left: 8px;">
+                            <span style="font-weight: var(--ha-font-weight-normal); font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-left: 8px;">
                                 (Runs whenever Proximity Band below is above 0, or Corner Room Weight (moved to Common Routing Options above, on by default) is above 0)
                             </span>
                         </div>
@@ -14549,9 +14549,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Channel Configuration -->
                     <div style="margin-bottom: 16px;">
-                        <div style="font-weight: 500; margin-bottom: 8px;">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">
                             Channel Routing
-                            <span style="font-weight: 400; font-size: 12px; color: var(--secondary-text-color); margin-left: 8px;">
+                            <span style="font-weight: var(--ha-font-weight-normal); font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-left: 8px;">
                                 (Only when route_channels defined)
                             </span>
                         </div>
@@ -14593,9 +14593,9 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Bundling & Crossing Internals -->
                     <div style="margin-bottom: 16px;">
-                        <div style="font-weight: 500; margin-bottom: 8px;">
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">
                             Bundling &amp; Crossing Internals
-                            <span style="font-weight: 400; font-size: 12px; color: var(--secondary-text-color); margin-left: 8px;">
+                            <span style="font-weight: var(--ha-font-weight-normal); font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-left: 8px;">
                                 (Common tunables are in the Trace Bundling &amp; Crossings section above)
                             </span>
                         </div>
@@ -14645,7 +14645,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
 
                     <!-- Cost Function Weights -->
                     <div>
-                        <div style="font-weight: 500; margin-bottom: 8px;">Cost Function Weights</div>
+                        <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">Cost Function Weights</div>
                         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;">
                             <ha-selector
                                 .hass=${this.hass}
@@ -14769,8 +14769,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     align-items: center;
                     justify-content: center;
                     color: #000;
-                    font-weight: bold;
-                    font-size: 10px;
+                    font-weight: var(--ha-font-weight-bold);
+                    font-size: var(--ha-font-size-xs);
                     text-align: center;
                     line-height: 1.2;
                     flex-shrink: 0;
@@ -14781,7 +14781,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                 <!-- Channel Info -->
                 <div style="flex: 1; min-width: 140px;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
-                        <div style="font-weight: 600;">${id}</div>
+                        <div style="font-weight: var(--ha-font-weight-medium);">${id}</div>
                         <!-- Mode Badge -->
                         <span style="
                             display: inline-flex;
@@ -14790,8 +14790,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             border-radius: 12px;
                             background: ${modeBadge.color};
                             color: white;
-                            font-size: 10px;
-                            font-weight: 600;
+                            font-size: var(--ha-font-size-xs);
+                            font-weight: var(--ha-font-weight-medium);
                             white-space: nowrap;
                         ">${modeBadge.label}</span>
                         <!-- Direction Badge -->
@@ -14802,8 +14802,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             border-radius: 12px;
                             background: var(--secondary-text-color);
                             color: var(--primary-background-color);
-                            font-size: 10px;
-                            font-weight: 600;
+                            font-size: var(--ha-font-size-xs);
+                            font-weight: var(--ha-font-weight-medium);
                             white-space: nowrap;
                         ">${dirBadge.icon} ${dirBadge.label}</span>
                         <!-- Discoverable Badge — only shown when explicitly scoped off,
@@ -14820,13 +14820,13 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                     border-radius: 12px;
                                     background: var(--secondary-text-color);
                                     color: var(--primary-background-color);
-                                    font-size: 10px;
-                                    font-weight: 600;
+                                    font-size: var(--ha-font-size-xs);
+                                    font-weight: var(--ha-font-weight-medium);
                                     white-space: nowrap;
                                 ">Scoped</span>
                         ` : ''}
                     </div>
-                    <div style="font-size: 12px; color: var(--secondary-text-color); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                    <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                         ${boundsStr}
                     </div>
                 </div>
@@ -15878,7 +15878,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             </lcards-message>
                         ` : (this._shapeFormData.points || []).map((pt, i) => html`
                             <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
-                                <span style="width: 20px; font-size: 12px; color: var(--secondary-text-color);">${i + 1}</span>
+                                <span style="width: 20px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">${i + 1}</span>
                                 <ha-selector
                                     .hass=${this.hass}
                                     .selector=${{ number: { mode: 'box' } }}
@@ -15996,7 +15996,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 }}>
                             </ha-selector>
                         </div>
-                        <div style="margin-top: 8px; font-size: 12px; color: var(--secondary-text-color);">
+                        <div style="margin-top: 8px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color);">
                             Corner rounding, smoothing, and stroke details are on the Style tab.
                         </div>
                     </lcards-form-section>
@@ -16330,7 +16330,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                             </ha-selector>
                                         ` : ''}
 
-                                        <div style="margin-top: 12px; font-size: 12px; color: var(--secondary-text-color); font-family: monospace;">
+                                        <div style="margin-top: 12px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace;">
                                             Pattern: ${dash2 > 0 ? `${dash1},${gap1},${dash2},${gap2}` : `${dash1},${gap1}`}
                                         </div>
                                     `;
@@ -16356,7 +16356,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 }}>
                             </ha-selector>
                         ` : html`
-                            <div style="font-size: 13px; color: var(--secondary-text-color); margin-bottom: 8px;">
+                            <div style="font-size: var(--ha-font-size-m); color: var(--secondary-text-color); margin-bottom: 8px;">
                                 ${kind === 'rect' ? 'Rectangle corners: sharp or rounded.' : 'Corner settings not applicable to circle/ellipse.'}
                             </div>
                             ${kind === 'rect' ? html`
@@ -17329,7 +17329,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                             <!-- Waypoint List -->
                             <div style="margin-bottom: 12px;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                    <span style="font-weight: 500;">Waypoints (${(this._lineFormData.waypoints || []).length})</span>
+                                    <span style="font-weight: var(--ha-font-weight-medium);">Waypoints (${(this._lineFormData.waypoints || []).length})</span>
                                     <ha-button
                                         @click=${() => {
                                             if (!this._lineFormData.waypoints) {
@@ -17388,8 +17388,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                                     display: flex;
                                                     align-items: center;
                                                     justify-content: center;
-                                                    font-weight: 600;
-                                                    font-size: 13px;
+                                                    font-weight: var(--ha-font-weight-medium);
+                                                    font-size: var(--ha-font-size-m);
                                                     color: white;
                                                     background: var(--primary-color);
                                                     border-radius: 50%;
@@ -17702,7 +17702,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
         return html`
             <div>
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                    <div style="font-size: 14px; font-weight: 500; color: var(--primary-text-color);">${label}</div>
+                    <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color);">${label}</div>
                     <ha-switch
                         .checked=${matchesLine}
                         @change=${(e) => {
@@ -18348,7 +18348,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                         ` : ''}
 
                                         <!-- Current Pattern Display -->
-                                        <div style="margin-top: 12px; font-size: 12px; color: var(--secondary-text-color); font-family: monospace;">
+                                        <div style="margin-top: 12px; font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-family: monospace;">
                                             Pattern: ${dash2 > 0 ? `${dash1},${gap1},${dash2},${gap2}` : `${dash1},${gap1}`}
                                         </div>
                                     `;
@@ -19126,7 +19126,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
             border-radius: 4px;
             box-shadow: var(--ha-box-shadow-m);
             z-index: 10000;
-            font-weight: 500;
+            font-weight: var(--ha-font-weight-medium);
         `;
         document.body.appendChild(toast);
         setTimeout(() => {

@@ -204,7 +204,7 @@ export class LCARdSColorPicker extends LitElement {
 
             .input-label {
                 font-size: var(--ha-font-size-s);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color, #727272);
                 padding: 0 var(--ha-space-2);
             }
@@ -609,7 +609,7 @@ export class LCARdSColorPicker extends LitElement {
 
             .builder-row label {
                 font-size: var(--ha-font-size-m);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 
@@ -666,7 +666,7 @@ export class LCARdSColorPicker extends LitElement {
 
             .preview-swatch-label {
                 font-size: var(--ha-font-size-m);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
                 opacity: 0.8;

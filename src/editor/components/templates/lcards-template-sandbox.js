@@ -137,8 +137,8 @@ export class LCARdSTemplateSandbox extends LitElement {
 
             .editor-head h3 {
                 margin: 0;
-                font-size: 15px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-l);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 
@@ -151,8 +151,8 @@ export class LCARdSTemplateSandbox extends LitElement {
             .kind {
                 padding: 2px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
-                font-size: 12px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 background: color-mix(in srgb, var(--primary-color) 18%, transparent);
                 color: var(--primary-text-color);
             }
@@ -194,8 +194,8 @@ export class LCARdSTemplateSandbox extends LitElement {
                 display: flex;
                 align-items: center;
                 gap: var(--ha-space-2);
-                font-weight: 600;
-                font-size: 13px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-m);
             }
 
             .status ha-icon {
@@ -208,13 +208,13 @@ export class LCARdSTemplateSandbox extends LitElement {
 
             .status .time {
                 margin-left: auto;
-                font-weight: 400;
+                font-weight: var(--ha-font-weight-normal);
                 color: var(--secondary-text-color);
             }
 
             .value {
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 20px;
+                font-size: var(--ha-font-size-xl);
                 line-height: 1.4;
                 color: var(--primary-text-color);
                 white-space: pre-wrap;
@@ -223,7 +223,7 @@ export class LCARdSTemplateSandbox extends LitElement {
             }
 
             .value.placeholder {
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 color: var(--secondary-text-color);
                 font-family: inherit;
             }
@@ -231,7 +231,7 @@ export class LCARdSTemplateSandbox extends LitElement {
             .gaps {
                 margin: 0;
                 padding-left: var(--ha-space-5);
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
             }
 
@@ -244,7 +244,7 @@ export class LCARdSTemplateSandbox extends LitElement {
             .used {
                 width: 100%;
                 border-collapse: collapse;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
             }
 
             .used td {
@@ -285,7 +285,7 @@ export class LCARdSTemplateSandbox extends LitElement {
             }
 
             .src {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 padding: 1px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
                 white-space: nowrap;
@@ -310,7 +310,7 @@ export class LCARdSTemplateSandbox extends LitElement {
                 gap: var(--ha-space-3);
                 padding: var(--ha-space-1) var(--ha-space-2);
                 border-radius: var(--ha-border-radius-sm);
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
             }
 
             .syntax button:hover,
@@ -329,7 +329,7 @@ export class LCARdSTemplateSandbox extends LitElement {
 
             .docs {
                 margin: var(--ha-space-2) 0 0;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
             }
 
             .docs a {

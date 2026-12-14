@@ -104,14 +104,14 @@ export const rendererStyles = css`
   }
 
   .preview-label {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--ha-font-size-m);
+    font-weight: var(--ha-font-weight-medium);
     margin-bottom: 8px;
     color: var(--primary-text-color);
   }
 
   .preview-note {
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
     color: var(--secondary-text-color);
     margin-bottom: 12px;
   }
@@ -127,7 +127,7 @@ export const rendererStyles = css`
   }
 
   .animation-details {
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
     line-height: 1.6;
   }
 

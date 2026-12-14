@@ -70,7 +70,7 @@ export class LCARdSTemplateEditor extends LitElement {
             .cm-editor {
                 min-height: 140px;
                 max-height: 40vh;
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
             }
             .cm-editor.cm-focused {
                 outline: none;
@@ -87,7 +87,7 @@ export class LCARdSTemplateEditor extends LitElement {
             }
             .tpl-js {
                 color: #dcdcaa;
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
             }
         `;
     }

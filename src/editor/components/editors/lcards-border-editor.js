@@ -57,15 +57,15 @@ export class LCARdSBorderEditor extends LitElement {
 
             .form-row label {
                 display: block;
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 margin-bottom: 8px;
                 padding: 2px 8px;
             }
 
             .form-row .helper-text {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 margin-top: 4px;
                 padding: 0 8px;

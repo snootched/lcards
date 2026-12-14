@@ -56,7 +56,7 @@ export class LCARdSShapeTextureEditor extends LitElement {
             .row { margin-bottom: 12px; }
 
             .blend-hint {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 margin-top: 4px;
                 padding: 6px 10px;
@@ -67,7 +67,7 @@ export class LCARdSShapeTextureEditor extends LitElement {
             }
 
             .disabled-hint {
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 color: var(--secondary-text-color);
                 padding: 8px 0;
             }
@@ -666,7 +666,7 @@ export class LCARdSShapeTextureEditor extends LitElement {
                     </lcards-form-section>
 
                     <lcards-form-section header="Secondary Wave" ?expanded=${false} .nested=${true}>
-                        <div class="row" style="font-size:12px;color:var(--secondary-text-color);padding-bottom:8px;line-height:1.5">
+                        <div class="row" style="font-size:var(--ha-font-size-s);color:var(--secondary-text-color);padding-bottom:8px;line-height:1.5">
                             Adds a second harmonic to the <em>same</em> fill surface: not a separate layer or colour.
                             Set Height to 0 to disable.
                         </div>

@@ -114,13 +114,13 @@ export class LCARdSFontSelector extends LitElement {
                 border: var(--ha-border-width-sm) solid var(--divider-color, #e0e0e0);
                 border-radius: var(--ha-card-border-radius, 12px);
                 background: var(--primary-background-color, #fff);
-                font-size: 16px;
+                font-size: var(--ha-font-size-l);
                 text-align: center;
             }
 
             .input-label {
                 font-size: var(--ha-font-size-s);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color, #727272);
                 padding: 0 8px;
                 margin-bottom: 4px;

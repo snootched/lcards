@@ -12,7 +12,7 @@ export const infoGuideStyles = css`
   /* The info guide's body (renderInfoGuide: an lcards-form-section variant="guide") */
   .info-guide-body {
     color: var(--primary-text-color);
-    font-size: 14px;
+    font-size: var(--ha-font-size-m);
     line-height: 1.6;
   }
 
@@ -41,7 +41,7 @@ export const infoGuideStyles = css`
     padding: 1px 6px;
     border-radius: var(--ha-border-radius-sm);
     font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
   }
 
   .info-guide-body a,
@@ -55,7 +55,7 @@ export const infoGuideStyles = css`
     padding: var(--ha-space-2) var(--ha-space-3);
     margin: 0 0 var(--ha-space-3);
     font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
     white-space: pre;
     overflow-x: auto;
   }
@@ -70,7 +70,7 @@ export const infoGuideStyles = css`
   .info-guide-note {
     margin: 0 0 var(--ha-space-3);
     color: var(--secondary-text-color);
-    font-size: 13px;
+    font-size: var(--ha-font-size-m);
   }
 
   .info-guide-links {

@@ -809,7 +809,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
 
                 .card-tab { display: flex; flex-direction: column; gap: 14px; }
                 .grid2 { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px 10px; }
-                .grid2 > label { font-size: 12px; color: var(--secondary-text-color); }
+                .grid2 > label { font-size: var(--ha-font-size-s); color: var(--secondary-text-color); }
                 .grid2 lcards-color-picker,
                 .grid2 ha-input,
                 .grid2 ha-selector { min-width: 0; }

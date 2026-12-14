@@ -58,7 +58,7 @@ export class LCARdSRuleApplyEditor extends LitElement {
 
             .yaml-error {
                 color: var(--error-color);
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 margin-top: var(--ha-space-1);
             }
 
@@ -70,14 +70,14 @@ export class LCARdSRuleApplyEditor extends LitElement {
                 min-width: 100%;
                 width: max-content;
                 border-collapse: collapse;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
             }
 
             .ref-table th {
                 padding: var(--ha-space-2) var(--ha-space-3);
                 text-align: left;
-                font-weight: 600;
-                font-size: 12px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 border-bottom: var(--ha-border-width-md) solid var(--divider-color);
                 white-space: nowrap;
@@ -100,7 +100,7 @@ export class LCARdSRuleApplyEditor extends LitElement {
 
             .ref-id {
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 

@@ -111,7 +111,7 @@ export class AlertModeColorWheel extends LitElement {
     }
 
     .wheel-label {
-      font-size: 8px;
+      font-size: var(--ha-font-size-xs);
       fill: var(--primary-text-color);
       text-anchor: middle;
       pointer-events: none;
@@ -122,7 +122,7 @@ export class AlertModeColorWheel extends LitElement {
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       gap: 8px 12px;
       margin-top: 16px;
-      font-size: 12px;
+      font-size: var(--ha-font-size-s);
     }
 
     .legend-item {
@@ -323,7 +323,7 @@ export class AlertModeColorWheel extends LitElement {
         x="0"
         y="-110"
         class="wheel-label"
-        style="font-weight: 600;">
+        style="font-weight: var(--ha-font-weight-medium);">
         Anchor Range
       </text>
     `;
@@ -353,7 +353,7 @@ export class AlertModeColorWheel extends LitElement {
         x="${x2 * 1.1}"
         y="${y2 * 1.1}"
         class="wheel-label"
-        style="font-weight: 600;">
+        style="font-weight: var(--ha-font-weight-medium);">
         Target Hue: ${this.hueShift}°
       </text>
     `;

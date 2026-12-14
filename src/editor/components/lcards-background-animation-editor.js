@@ -118,12 +118,12 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       }
 
       .effect-type {
-        font-weight: 600;
-        font-size: 18px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-xl);
       }
 
       .effect-details {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         font-family: monospace;
       }
@@ -172,13 +172,13 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       }
 
       .empty-state-title {
-        font-size: 16px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: 8px;
       }
 
       .empty-state-subtitle {
-        font-size: 14px;
+        font-size: var(--ha-font-size-m);
         opacity: 0.7;
       }
 
@@ -197,8 +197,8 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       }
 
       .zoom-title {
-        font-weight: 600;
-        font-size: 15px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-l);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -232,12 +232,12 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       }
 
       .layer-badge {
-        font-size: 11px;
+        font-size: var(--ha-font-size-s);
         padding: 2px 8px;
         background: var(--primary-color);
         color: var(--text-primary-color);
         border-radius: 12px;
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       @media (max-width: 600px) {
@@ -767,7 +767,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
   _renderColorSlot(slot, config, index) {
     return html`
       <div style="margin-bottom: 12px;">
-        <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
+        <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
         <lcards-color-picker
           .hass=${this.hass}
           .value=${config[slot.key] || ''}
@@ -775,7 +775,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           ?showPreview=${true}
           @value-changed=${(e) => this._updateEffectConfig(index, slot.key, e.detail.value)}>
         </lcards-color-picker>
-        ${slot.helper ? html`<div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">${slot.helper}</div>` : ''}
+        ${slot.helper ? html`<div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">${slot.helper}</div>` : ''}
       </div>
     `;
   }
@@ -1119,7 +1119,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           { key: 'end',   label: 'End Colour',            helper: 'Pale fade-out colour (~10% of cycle)',          def: 'var(--lcards-moonlight, #dfe1e8)' }
         ].map(slot => html`
           <div style="margin-bottom: 12px;">
-            <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
+            <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
             <lcards-color-picker
               .hass=${this.hass}
               .value=${config.colors?.[slot.key] ?? slot.def}
@@ -1130,7 +1130,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
                 this._updateEffectConfig(index, 'colors', updated);
               }}>
             </lcards-color-picker>
-            <div style="font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">${slot.helper}</div>
+            <div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">${slot.helper}</div>
           </div>
         `)}
       </lcards-form-section>
@@ -1180,7 +1180,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
 
       <lcards-form-section header="Colours" icon="mdi:palette" ?expanded=${true}>
         <div style="margin-bottom:12px;">
-          <div style="font-size:14px;font-weight:500;margin-bottom:8px;padding:2px 8px;">Primary Colour</div>
+          <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Primary Colour</div>
           <lcards-color-picker
             .hass=${this.hass}
             .value=${config.color_a ?? config.color ?? 'rgba(0,200,100,0.7)'}
@@ -1190,7 +1190,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           ></lcards-color-picker>
         </div>
         <div style="margin-bottom:12px;">
-          <div style="font-size:14px;font-weight:500;margin-bottom:8px;padding:2px 8px;">Secondary Colour (gradient, optional)</div>
+          <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Secondary Colour (gradient, optional)</div>
           <lcards-color-picker
             .hass=${this.hass}
             .value=${config.color_b ?? ''}
@@ -1239,7 +1239,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           ${this._renderField({ key: 'edge_glow_width', label: 'Glow Width (px)', type: 'number', min: 1, max: 30, step: 1, default: 6 }, config, index)}
         </div>
         <div style="margin-top:12px;">
-          <div style="font-size:14px;font-weight:500;margin-bottom:8px;padding:2px 8px;">Glow Colour</div>
+          <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Glow Colour</div>
           <lcards-color-picker
             .hass=${this.hass}
             .value=${config.edge_glow_color ?? 'rgba(255,255,255,0.7)'}
@@ -1310,7 +1310,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       <lcards-form-section header="Colour" icon="mdi:palette" ?expanded=${true}>
         ${isTwoColor ? html`
           <div style="margin-bottom:12px;">
-            <div style="font-size:14px;font-weight:500;margin-bottom:8px;padding:2px 8px;">Colour A</div>
+            <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Colour A</div>
             <lcards-color-picker
               .hass=${this.hass}
               .value=${config.color_a ?? 'rgba(80,0,255,0.9)'}
@@ -1320,7 +1320,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
             ></lcards-color-picker>
           </div>
           <div style="margin-bottom:12px;">
-            <div style="font-size:14px;font-weight:500;margin-bottom:8px;padding:2px 8px;">Colour B</div>
+            <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Colour B</div>
             <lcards-color-picker
               .hass=${this.hass}
               .value=${config.color_b ?? 'rgba(255,40,120,0.9)'}

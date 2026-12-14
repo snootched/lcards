@@ -1607,7 +1607,7 @@ export class LCARdSConnectivityTab extends LitElement {
 
             .field-label {
                 font-size: var(--ha-font-size-s);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color);
                 margin-bottom: 4px;
                 padding: 0 2px;

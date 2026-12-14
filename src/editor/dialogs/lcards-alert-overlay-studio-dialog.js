@@ -305,7 +305,7 @@ export class LCARdSAlertOverlayStudioDialog extends AlertStudioForms(LitElement)
                 .mode-pills ha-button:last-child::part(base) { border-start-end-radius: var(--ha-border-radius-pill); border-end-end-radius: var(--ha-border-radius-pill); }
                 .content-buttons { display: flex; flex-wrap: wrap; gap: var(--ha-space-2); margin-bottom: var(--ha-space-2); }
                 .card-editor-host { border-top: var(--ha-border-width-sm) solid var(--divider-color); padding-top: var(--ha-space-3); }
-                .field-caption { font-size: 12px; font-weight: 500; color: var(--secondary-text-color); margin: var(--ha-space-2) 0 var(--ha-space-1); padding: 0 2px; }
+                .field-caption { font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--secondary-text-color); margin: var(--ha-space-2) 0 var(--ha-space-1); padding: 0 2px; }
             `,
         ];
     }

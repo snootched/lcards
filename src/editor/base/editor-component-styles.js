@@ -52,8 +52,8 @@ export const editorComponentStyles = css`
 
     .info-card-content h3 {
         margin: 0 0 var(--ha-space-2) 0;
-        font-size: 18px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-xl);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
     }
 
@@ -73,7 +73,7 @@ export const editorComponentStyles = css`
     /* Section Headers */
     .section-header-standard {
         font-size: var(--ha-font-size-l);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: var(--ha-space-3);
         color: var(--primary-text-color);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
@@ -127,7 +127,7 @@ export const editorComponentStyles = css`
 
     .empty-state-title {
         font-size: var(--ha-font-size-l);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: var(--ha-space-2);
     }
 
@@ -163,7 +163,7 @@ export const editorComponentStyles = css`
         color: white;
         border-radius: var(--ha-border-radius-md);
         font-size: var(--ha-font-size-s);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
     }
 
     .badge.secondary {

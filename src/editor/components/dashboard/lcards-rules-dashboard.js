@@ -116,7 +116,7 @@ export class LCARdSRulesDashboard extends LitElement {
 
             .pending {
                 margin-top: 2px;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--warning-color);
             }
 
@@ -128,14 +128,14 @@ export class LCARdSRulesDashboard extends LitElement {
                 min-width: 100%;
                 width: max-content;
                 border-collapse: collapse;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
             }
 
             .rules-table th {
                 padding: var(--ha-space-2) var(--ha-space-3);
                 text-align: left;
-                font-weight: 600;
-                font-size: 12px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 border-bottom: var(--ha-border-width-md) solid var(--divider-color);
                 white-space: nowrap;
@@ -186,11 +186,11 @@ export class LCARdSRulesDashboard extends LitElement {
             }
 
             .rule-id {
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
             }
 
             .sub {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
             }
 
@@ -261,7 +261,7 @@ export class LCARdSRulesDashboard extends LitElement {
             }
 
             .info-row .label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color);
             }
 

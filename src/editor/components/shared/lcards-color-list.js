@@ -90,7 +90,7 @@ export class LCARdSColorList extends LitElement {
         border-radius: 50%;
         background: var(--primary-color);
         color: var(--text-primary-color);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-m);
         flex-shrink: 0;
       }
@@ -126,7 +126,7 @@ export class LCARdSColorList extends LitElement {
       }
 
       .color-value {
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
         overflow: hidden;

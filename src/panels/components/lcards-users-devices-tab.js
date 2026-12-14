@@ -739,7 +739,7 @@ export class LCARdsUsersDevicesTab extends LitElement {
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--secondary-text-color);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
       }
 
@@ -766,7 +766,7 @@ export class LCARdsUsersDevicesTab extends LitElement {
         gap: 2px;
       }
       .user-display-name {
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 

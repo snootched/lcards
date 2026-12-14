@@ -88,7 +88,7 @@ export class LCARdSProcessorTreeEditor extends LitElement {
         justify-content: space-between;
         gap: var(--ha-space-2);
         padding: var(--ha-space-1) var(--ha-space-1) var(--ha-space-2);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
       .node {
@@ -123,8 +123,8 @@ export class LCARdSProcessorTreeEditor extends LitElement {
         height: 20px;
         border-radius: var(--ha-border-radius-circle);
         background: color-mix(in srgb, var(--primary-color) 20%, transparent);
-        font-size: 11px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-s);
+        font-weight: var(--ha-font-weight-medium);
       }
       .node.selected .order {
         background: color-mix(in srgb, var(--text-primary-color) 25%, transparent);
@@ -134,17 +134,17 @@ export class LCARdSProcessorTreeEditor extends LitElement {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
       }
       .node-type {
         flex: none;
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         opacity: 0.8;
       }
       .empty {
         padding: var(--ha-space-4) var(--ha-space-2);
         color: var(--secondary-text-color);
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         text-align: center;
       }
       .add {
@@ -165,7 +165,7 @@ export class LCARdSProcessorTreeEditor extends LitElement {
         gap: var(--ha-space-2);
       }
       .add-help {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
       }
       .detail-empty {

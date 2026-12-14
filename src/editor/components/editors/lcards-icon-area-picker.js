@@ -48,9 +48,9 @@ export class LCARdSIconAreaPicker extends LitElement {
             }
 
             .label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 padding: 2px 8px;
             }
 
@@ -106,7 +106,7 @@ export class LCARdSIconAreaPicker extends LitElement {
                 content: '✓';
                 color: white;
                 font-size: 24px;
-                font-weight: bold;
+                font-weight: var(--ha-font-weight-bold);
             }
 
             .area-cell.center {
@@ -119,8 +119,8 @@ export class LCARdSIconAreaPicker extends LitElement {
             .area-cell.center::before {
                 content: 'Text';
                 color: var(--secondary-text-color, #757575);
-                font-size: 11px;
-                font-weight: 500;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
             }
 
             .area-cell.none-option {
@@ -143,8 +143,8 @@ export class LCARdSIconAreaPicker extends LitElement {
             .area-cell.none-option::before {
                 content: 'None (No Divider)';
                 color: white;
-                font-size: 13px;
-                font-weight: 500;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
             }
 
             .area-cell.none-option.selected::before {
@@ -157,9 +157,9 @@ export class LCARdSIconAreaPicker extends LitElement {
             }
 
             .selected-label {
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 color: var(--primary-text-color, #212121);
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 padding: 4px 8px;
                 background: var(--secondary-background-color, #fafafa);
                 border-radius: 4px;
@@ -168,7 +168,7 @@ export class LCARdSIconAreaPicker extends LitElement {
             }
 
             .helper {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #757575);
                 padding: 0 8px;
             }

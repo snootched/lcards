@@ -92,12 +92,12 @@ export class LCARdSProcessorPreview extends LitElement {
         margin-bottom: var(--ha-space-1);
       }
       .title {
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
       .meta {
         flex: 1;
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
       }
       .span {
@@ -125,7 +125,7 @@ export class LCARdSProcessorPreview extends LitElement {
         justify-content: center;
         gap: var(--ha-space-2);
         color: var(--secondary-text-color);
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
       }
       .messages {
         display: grid;
@@ -134,7 +134,7 @@ export class LCARdSProcessorPreview extends LitElement {
       }
       .caveat {
         margin-top: var(--ha-space-1);
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
       }
     `;

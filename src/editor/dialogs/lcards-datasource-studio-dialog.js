@@ -144,7 +144,7 @@ export class LCARdSDataSourceStudioDialog extends LitElement {
 
                 .chart-yaml summary {
                     cursor: pointer;
-                    font-weight: 600;
+                    font-weight: var(--ha-font-weight-medium);
                     color: var(--primary-text-color);
                 }
 

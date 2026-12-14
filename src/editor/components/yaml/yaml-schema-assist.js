@@ -128,14 +128,14 @@ export function schemaHover({ getSchema }) {
             create() {
                 const dom = document.createElement('div');
                 dom.className = 'cm-schema-hover';
-                dom.style.cssText = 'max-width: 420px; padding: 6px 8px; font-size: 12px; line-height: 1.4;';
+                dom.style.cssText = 'max-width: 420px; padding: 6px 8px; font-size: var(--ha-font-size-s); line-height: 1.4;';
                 const add = (tag, textContent, css = '') => {
                     const el = document.createElement(tag);
                     el.textContent = textContent;
                     if (css) el.style.cssText = css;
                     dom.appendChild(el);
                 };
-                add('div', span.key, 'font-weight: 600;');
+                add('div', span.key, 'font-weight: var(--ha-font-weight-medium);');
                 const type = typeLabel(node);
                 if (type) add('div', type, 'opacity: 0.75; font-family: monospace;');
                 if (node.deprecated) add('div', `Deprecated${node['x-replacement'] ? `: use ${node['x-replacement']}` : ''}`, 'color: #e5c07b;');

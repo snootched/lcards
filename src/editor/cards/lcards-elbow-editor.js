@@ -691,7 +691,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
             const innerLabel = isOpenCorner ? 'End cap inner (px)' : 'Inner curve (px)';
             return html`
                 <div style="display: flex; align-items: center; gap: 8px; padding: 2px 0;">
-                    <span style="flex: 0 0 130px; font-size: 13px; color: var(--secondary-text-color);">${label}</span>
+                    <span style="flex: 0 0 130px; font-size: var(--ha-font-size-m); color: var(--secondary-text-color);">${label}</span>
                     ${lengthField(`elbow.frame.corners.${ck}.outer_curve`, outerLabel, cornerOuter(ck), { mode: 'box', style: 'flex: 1;' })}
                     ${lengthField(`elbow.frame.corners.${ck}.inner_curve`, innerLabel, cornerInner(ck), {
                         mode: 'box', style: 'flex: 1;',
@@ -1744,7 +1744,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                         ${symbiont.card ? html`
                             <div style="display:flex; align-items:center; gap:8px; padding: 4px 0 8px;">
                                 <ha-icon icon="mdi:card-outline" style="color: var(--primary-color);"></ha-icon>
-                                <span style="font-weight:500;">${symbiont.card.type}</span>
+                                <span style="font-weight:var(--ha-font-weight-medium);">${symbiont.card.type}</span>
                             </div>
                         ` : html`
                             <lcards-message type="warning" message="No card selected. Use the button below to pick a card type.">
@@ -2014,7 +2014,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                     const numVal = typeof raw === 'number' ? raw : 0;
                                     return html`
                                         <div style="display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--divider-color); overflow:hidden;">
-                                            <span style="flex:0 0 90px; font-size:13px; color:var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${label}</span>
+                                            <span style="flex:0 0 90px; font-size:var(--ha-font-size-m); color:var(--secondary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${label}</span>
                                             <ha-selector
                                                 .hass=${this.hass}
                                                 .selector=${{ select: { mode: 'dropdown', options: [

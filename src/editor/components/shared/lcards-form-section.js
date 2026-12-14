@@ -147,7 +147,7 @@ export class LCARdSFormSection extends LitElement {
 
             :host([variant="guide"]) [slot="header"] {
                 color: var(--primary-color);
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
             }
 
             /* Icon spacing in headers */

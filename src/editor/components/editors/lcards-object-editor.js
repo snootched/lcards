@@ -112,8 +112,8 @@ export class LCARdSObjectEditor extends LitElement {
             }
 
             .property-label {
-                font-size: 12px;
-                font-weight: 500;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color, #727272);
                 padding: 0 8px;
             }
