@@ -114,6 +114,7 @@ grid_options:
 | `coalesce_ms` | number | 40% of `min_emit_ms`, at least `20` | How long to wait after the last of several rapid changes before sending the merged update, ms (at least 20) |
 | `max_delay_ms` | number | 3 x `coalesce_ms` | The longest an update may be held back while gathering, ms (at least `min_emit_ms`) |
 | `emit_on_same_value` | boolean | `true` | Send an update even when the value didn't change |
+| `periodic_update_interval` | number | `1000` | With a [`duration`](./processor-reference#duration) processor: how often, in ms, the elapsed time is refreshed while the entity doesn't change (at least 100) |
 | `history.enabled` | boolean | `true` | Preload history when the card loads |
 | `history.hours` | number | `6` | Hours of history to preload, 1 to 168 |
 | `history.days` | number | - | Days of history to preload, 1 to 7, instead of `hours`. `hours` wins when both are set |

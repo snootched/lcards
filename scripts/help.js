@@ -119,6 +119,7 @@ const CATEGORIES = [
       'docs:preview': { when: 'as needed', desc: 'Serves the already-built doc/ output, to sanity-check a production doc build locally.' },
       'docs:routing-diagrams': { when: 'as needed', desc: 'Regenerates the routing scenario diagrams embedded in the routing docs.' },
       'docs:astro-starters': { when: 'after changing a starter', desc: 'Regenerates the starter list on doc/cards/astrometrics/starters.md from src/core/astrometrics/starters/ (--check fails if stale; tests/docs/astro-starters-doc.test.js checks it too).' },
+      'docs:chart-options': { when: 'after changing a chart option or its docs', desc: 'Regenerates doc/cards/chart/options-by-type.md (which chart options work on which chart type) from src/charts/chart-type-options.js and the chart docs\' key tables (--check fails if stale; tests/docs/chart-options-doc.test.js checks it too).' },
     },
   },
   {

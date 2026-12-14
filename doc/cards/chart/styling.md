@@ -19,6 +19,8 @@ moved_anchors:
 
 Colours, lines, fills, markers, the grid, fonts and animation for the whole chart. Charts use your theme's colours and fonts without any `style` at all, so everything on this page is optional. The legend, axes, labels and reference lines are on [Axes and Labels](./labels).
 
+Some chart types have style keys of their own, described with the type on [Chart Types](./types): `style.sankey`, `style.gauge`, `style.timeline`, `style.radar`, `style.wind_rose` and more. [Options by Chart Type](./options-by-type) lists every type's own keys, and which of the options on this page each type takes.
+
 For one series' colour and line, the [series options](./series#line-styles) (`color`, `stroke_width`, `curve` ...) are usually simpler than the lists below. Colours accept every format in [Colours](../../core/colours): `var(--lcars-*)`, `theme:` tokens, computed colours like `alpha()`, hex and rgba.
 
 ## Colours
@@ -232,7 +234,7 @@ style:
 
 - It runs once per new value, along the last quarter of the time window back from the newest point (`length`). The chart's first draw, a resize or the chart moving on with the clock don't run it.
 - `repeat` runs it on a beat as well, like a monitor. A beat only runs the dot (the chart isn't redrawn), and there are no beats while the chart is off screen.
-- It works on line and area series (also a line series on a column chart). With reduced motion it doesn't run.
+- It works on line and area series (also a line series on a column or scatter chart). With reduced motion it doesn't run.
 - The dot is a lighter shade of its line's colour. It is drawn over the chart on a small layer of its own, so a run costs little and nothing runs at rest.
 
 ```yaml live
@@ -283,8 +285,8 @@ style:
 |-----|------|---------|-------------|
 | `style.grid.show` | boolean | `true` | Show the grid lines |
 | `style.grid.stroke_dash_array` | number | `4` | Dash length, px; `0` is solid (0 to 20) |
-| `style.grid.row_colors` | list | - | Background colours for alternate rows, repeated in turn |
-| `style.grid.column_colors` | list | - | Background colours for alternate columns, repeated in turn |
+| `style.grid.row_colors` | list | - | Background colours for alternate rows, repeated in turn (not on horizontal bars) |
+| `style.grid.column_colors` | list | - | Background colours for alternate columns, repeated in turn (not on horizontal bars) |
 
 ## style.typography
 

@@ -14,6 +14,7 @@ description: "Slider card ring gauge, shaped fills and Picard gauge: angles, thi
 | `ring` | `ring`, `picard-ring` | A thick arc round a large value: [Ring gauge](#ring-gauge) |
 | `shaped` | `shaped-vertical`, `shaped-horizontal` | A solid fill inside a shape: [Shaped component](#shaped-component) |
 | `picard` | `picard-gauge-vertical` | A framed upright gauge with scanning lights: [Picard component](#picard-component) |
+| `demo` | - | Every zone a component can draw, outlined: [Demo component](#demo-component) |
 
 ---
 
@@ -348,3 +349,32 @@ style:
 | `shape` | string | `console` | `console`: the wide console slider. `column`: the narrow Titan column with number caps |
 | `show_animation` | boolean | `true` | Show the scanning lights |
 | `animation_speed` | number | `2` | Seconds for one pulse of the lights, `0.1` to `10` |
+
+## Demo component
+
+**`component: demo` draws every zone a slider component can have (track, control, progress, range, text and border) with optional outlines, as a reference for anyone writing a component of their own.** It is a showcase rather than a dashboard look; use it to see where each zone sits on a slider before you build one.
+
+- It follows `style.track.orientation`, so it draws upright or across.
+- Its indicators pulse every `animation_speed` seconds, and stand still when the device asks for reduced motion.
+
+```yaml live
+type: custom:lcards-slider
+entity: sensor.temperature
+component: demo
+# outline the layout grid and every zone
+show_grid: true
+show_zone_markers: true
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `show_decorations` | boolean | `true` | Draw the decorative border elements |
+| `show_animation` | boolean | `true` | Pulse the animated indicators |
+| `show_grid` | boolean | `false` | Draw the layout grid lines |
+| `show_zone_markers` | boolean | `false` | Outline every zone |
+| `decoration_size` | number | `10` | Size of the decorative elements, px (5 to 30) |
+| `decoration_color` | colour | the theme's indicator colour | Colour of the decorative elements |
+| `border_thickness` | number | `5` | Border thickness, px (0 to 20) |
+| `animation_speed` | number | `2` | Seconds for one pulse of the indicators, `0.1` to `10` |
+| `style.border.radius` | number | `0` | Corner radius, px (0 to 50) |
+| `style.range.show_labels` | boolean | `true` | Write labels on the range indicators |

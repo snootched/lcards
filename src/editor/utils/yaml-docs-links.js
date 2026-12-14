@@ -30,6 +30,8 @@ export const ASTRO_STUDIO_DOCS = Object.freeze({
 });
 
 const SIZING = '/cards/common#sizing';
+/** The needle gauge's section: style.gauge on chart_type: gauge (docsFor). */
+const NEEDLE_GAUGE = '/cards/chart/types#needle-gauge';
 
 // A data source's processing pipeline: processor names are free-form map keys, so
 // any path through `processing` links to the processor reference (cards' data_sources,
@@ -52,9 +54,42 @@ const DETAILED = {
     graph_span: '/cards/chart/series#time-window',
     span: '/cards/chart/series#time-window',
     yaxis: '/cards/chart/series#y-axes',
+    chart_variant: '/cards/chart/#chart-types',
+    state_bands: '/cards/chart/series#state-bands',
+    sync_group: '/cards/chart/linked#linked-charts',
+    split: '/cards/chart/linked#split',
+    'sources.target': '/cards/chart/series#entities-from-home-assistant',
+    'sources.filter': '/cards/chart/series#entities-from-home-assistant',
+    'sources.sort': '/cards/chart/series#entities-from-home-assistant',
+    'sources.max_items': '/cards/chart/series#entities-from-home-assistant',
+    'sources.part_of': '/cards/chart/types#sankey',
+    'sources.feeds': '/cards/chart/types#sankey',
+    'sources.path': '/cards/chart/types#sunburst',
+    'sources.states': '/cards/chart/types#timelines',
+    'sources.min_duration': '/cards/chart/types#timelines',
     data_sources: '/core/datasources/',
     style: '/cards/chart/styling',
     'style.thresholds': '/cards/chart/labels#reference-lines',
+    'style.zero_line': '/cards/chart/labels#reference-lines',
+    'style.zero_line_color': '/cards/chart/labels#reference-lines',
+    // one chart type's own style (doc/cards/chart/options-by-type.md lists them all)
+    'style.sankey': '/cards/chart/types#sankey',
+    'style.gauge': '/cards/chart/types#gauges',
+    'style.timeline': '/cards/chart/types#timelines',
+    'style.box_plot': '/cards/chart/types#range-charts',
+    'style.colors.candlestick': '/cards/chart/types#range-charts',
+    'style.radar': '/cards/chart/types#current-value-charts',
+    'style.sunburst': '/cards/chart/types#sunburst',
+    'style.bar_race': '/cards/chart/types#bar-race',
+    'style.grid3d': '/cards/chart/types#_3d-skyline',
+    'style.surface': '/cards/chart/types#_3d-surface',
+    'style.wind_rose': '/cards/chart/types#wind-rose',
+    'style.bar': '/cards/chart/styling#style-fill',
+    'style.bar.segments': '/cards/chart/styling#style-bar-segments',
+    'style.markers.live': '/cards/chart/styling#style-markers-live',
+    'style.markers.tracer': '/cards/chart/styling#style-markers-tracer',
+    'style.data_labels.end': '/cards/chart/labels#style-data-labels-end',
+    'style.renderer': '/cards/chart/styling#style-renderer',
     'style.colors': '/cards/chart/styling#colours',
     'style.stroke': '/cards/chart/styling#style-stroke',
     'style.fill': '/cards/chart/styling#style-fill',
@@ -269,6 +304,8 @@ export function docsFor(cardType, path, config) {
   const at = path.lastIndexOf('processing');
   if (at >= 0 && at < path.length - 1) return processorDocs(path.slice(0, at + 2), config);
   if (keys[keys.length - 1] === 'processing' && keys.length > 1) return PROCESSORS;
+  // style.gauge is the ring gauges' (radialBar) and the needle gauge's: link the one drawn
+  if (type === 'chart' && keys[0] === 'style' && keys[1] === 'gauge' && config?.chart_type === 'gauge') return NEEDLE_GAUGE;
   for (let n = keys.length; n >= 1; n--) {
     const prefix = keys.slice(0, n).join('.');
     if (map[prefix]) return map[prefix];
@@ -360,6 +397,7 @@ export function listDocsLinks() {
     ...PANEL_TAB_DOCS,
     ...Object.values(ASTRO_STUDIO_DOCS),
     PROCESSORS,
+    NEEDLE_GAUGE,
     ...PROCESSOR_TYPES.map(t => processorDocs(['p'], { p: { type: t } })),
   ])];
 }
