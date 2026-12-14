@@ -172,7 +172,7 @@ export class LCARdSAlertOverlayEditor extends LCARdSBaseEditor {
         return [
             ...super.styles,
             css`
-                .alert-stats { display: flex; flex-wrap: wrap; gap: var(--ha-space-4); margin: var(--ha-space-2) 0 var(--ha-space-1); font-size: 13px; color: var(--primary-text-color); }
+                .alert-stats { display: flex; flex-wrap: wrap; gap: var(--ha-space-4); margin: var(--ha-space-2) 0 var(--ha-space-1); font-size: var(--ha-font-size-m); color: var(--primary-text-color); }
                 .alert-stats b { color: var(--lcars-ui-primary, var(--primary-color)); }
             `,
         ];

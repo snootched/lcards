@@ -85,14 +85,14 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
             }
 
             .section-label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 margin-bottom: 8px;
             }
 
             .section-description {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #727272);
                 margin-bottom: 12px;
             }
@@ -105,13 +105,13 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
             }
 
             .form-row label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
             }
 
             .helper-text {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #727272);
                 margin-top: 4px;
             }
@@ -313,7 +313,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                     ?expanded=${false}>
 
                     <lcards-message type="info">
-                        <p style="margin: 0; font-size: 13px; line-height: 1.4;">
+                        <p style="margin: 0; font-size: var(--ha-font-size-m); line-height: 1.4;">
                             These animations apply to <strong>all segments</strong> unless overridden. For card-wide animations, use the Effects tab.
                         </p>
                     </lcards-message>
@@ -533,7 +533,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                     </lcards-message>
                 ` : html`
                     <lcards-message type="info">
-                        <p style="margin: 0; font-size: 13px; line-height: 1.4;">
+                        <p style="margin: 0; font-size: var(--ha-font-size-m); line-height: 1.4;">
                             These animations trigger <strong>only for this segment</strong>. For card-wide animations, use the Effects tab.
                         </p>
                     </lcards-message>

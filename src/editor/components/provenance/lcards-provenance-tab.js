@@ -206,7 +206,7 @@ export class LCARdSProvenanceTab extends LitElement {
                 border-radius: var(--ha-border-radius-sm);
                 cursor: pointer;
                 color: var(--primary-text-color);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 user-select: none;
             }
 
@@ -243,8 +243,8 @@ export class LCARdSProvenanceTab extends LitElement {
 
             .badge {
                 flex: none;
-                font-size: 12px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 padding: 2px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
                 white-space: nowrap;
@@ -286,7 +286,7 @@ export class LCARdSProvenanceTab extends LitElement {
             }
 
             .chip {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 padding: 2px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
                 background: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
@@ -307,7 +307,7 @@ export class LCARdSProvenanceTab extends LitElement {
             .detail-title h3 {
                 margin: 0;
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 16px;
+                font-size: var(--ha-font-size-l);
                 color: var(--primary-text-color);
                 overflow-wrap: anywhere;
             }
@@ -326,7 +326,7 @@ export class LCARdSProvenanceTab extends LitElement {
             }
 
             .now .label {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
                 color: var(--secondary-text-color);
@@ -338,7 +338,7 @@ export class LCARdSProvenanceTab extends LitElement {
                 gap: var(--ha-space-2);
                 margin-top: var(--ha-space-1);
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 18px;
+                font-size: var(--ha-font-size-xl);
                 color: var(--primary-text-color);
                 overflow-wrap: anywhere;
             }
@@ -358,8 +358,8 @@ export class LCARdSProvenanceTab extends LitElement {
 
             .trail-title {
                 margin: var(--ha-space-2) 0 0;
-                font-size: 14px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 
@@ -398,13 +398,13 @@ export class LCARdSProvenanceTab extends LitElement {
             }
 
             .step .what {
-                font-size: 13px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 
             .step .what .tag {
-                font-weight: 400;
+                font-weight: var(--ha-font-weight-normal);
                 color: var(--secondary-text-color);
                 margin-left: var(--ha-space-1);
             }
@@ -415,7 +415,7 @@ export class LCARdSProvenanceTab extends LitElement {
                 gap: var(--ha-space-2);
                 margin-top: 2px;
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 color: var(--secondary-text-color);
                 overflow-wrap: anywhere;
             }
@@ -426,7 +426,7 @@ export class LCARdSProvenanceTab extends LitElement {
             }
 
             .step .sub {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 margin-top: 2px;
                 overflow-wrap: anywhere;
@@ -450,7 +450,7 @@ export class LCARdSProvenanceTab extends LitElement {
                 all: unset;
                 cursor: pointer;
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 padding: 2px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
                 background: color-mix(in srgb, var(--primary-color) 18%, transparent);

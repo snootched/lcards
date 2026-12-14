@@ -58,8 +58,8 @@ export const msdStudioStyles = css`
 
     /* Zoom Level Display in Canvas Toolbar */
     .zoom-level-display {
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
         color: white;
         padding: 0 8px;
         min-width: 52px;
@@ -278,7 +278,7 @@ export const msdStudioStyles = css`
     }
 
     .card-picker-button div {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
     }
 
     /* Mode Status Badge */
@@ -289,8 +289,8 @@ export const msdStudioStyles = css`
         padding: 6px 12px;
         background: var(--primary-background-color);
         border-radius: 12px;
-        font-size: 12px;
-        font-weight: 500;
+        font-size: var(--ha-font-size-s);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         margin-left: auto;
     }
@@ -334,8 +334,8 @@ export const msdStudioStyles = css`
         display: flex;
         align-items: center;
         gap: 8px;
-        font-weight: 600;
-        font-size: 14px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
         margin-bottom: 8px;
     }
@@ -346,7 +346,7 @@ export const msdStudioStyles = css`
     }
 
     .routing-info-description {
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--secondary-text-color);
         line-height: 1.5;
         margin-bottom: 12px;
@@ -465,8 +465,8 @@ export const msdStudioStyles = css`
         padding: 3px 8px;
         border-radius: 4px;
         font-family: 'Courier New', monospace;
-        font-size: 11px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-s);
+        font-weight: var(--ha-font-weight-medium);
         white-space: nowrap;
         pointer-events: none;
         box-shadow: var(--ha-box-shadow-s);
@@ -620,7 +620,7 @@ export const msdStudioStyles = css`
     .preview-footer {
         padding-top: 12px;
         border-top: 1px solid var(--divider-color);
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         text-align: center;
     }
@@ -649,13 +649,13 @@ export const msdStudioStyles = css`
     .channel-suggestion-title {
         margin: 0;
         color: #00FFAA;
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
     }
 
     .channel-suggestion-description {
         margin-bottom: 12px;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--secondary-text-color);
     }
 
@@ -671,7 +671,7 @@ export const msdStudioStyles = css`
 
     .channel-suggestion-affected-lines {
         margin-top: 8px;
-        font-size: 11px;
+        font-size: var(--ha-font-size-s);
         color: var(--disabled-text-color);
     }
 

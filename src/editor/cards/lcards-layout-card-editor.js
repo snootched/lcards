@@ -101,7 +101,7 @@ export class LCARdSLayoutCardEditor extends LCARdSBaseEditor {
         return [
             ...super.styles,
             css`
-                .lc-stats { display: flex; gap: 16px; margin: 8px 0 4px; font-size: 13px; color: var(--primary-text-color); }
+                .lc-stats { display: flex; gap: 16px; margin: 8px 0 4px; font-size: var(--ha-font-size-m); color: var(--primary-text-color); }
                 .lc-stats b { color: var(--lcars-ui-primary, var(--primary-color)); }
             `,
         ];

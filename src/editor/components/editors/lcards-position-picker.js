@@ -47,9 +47,9 @@ export class LCARdSPositionPicker extends LitElement {
             }
 
             .label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 padding: 2px 8px;
             }
 
@@ -101,7 +101,7 @@ export class LCARdSPositionPicker extends LitElement {
                 content: '✓';
                 color: white;
                 font-size: 24px;
-                font-weight: bold;
+                font-weight: var(--ha-font-weight-bold);
             }
 
             .position-cell.disabled {
@@ -110,7 +110,7 @@ export class LCARdSPositionPicker extends LitElement {
             }
 
             .position-label {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #727272);
                 min-width: 120px;
                 padding: 8px;
@@ -120,7 +120,7 @@ export class LCARdSPositionPicker extends LitElement {
             }
 
             .helper-text {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #727272);
                 line-height: 1.4;
                 padding: 0 8px;

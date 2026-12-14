@@ -119,7 +119,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                     border-radius: var(--ha-card-border-radius, 12px);
                     margin-bottom: 12px;
                     margin-top: 12px;
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     overflow: hidden;
                 }
 
@@ -131,7 +131,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                     cursor: pointer;
                     user-select: none;
                     color: var(--primary-color);
-                    font-weight: 500;
+                    font-weight: var(--ha-font-weight-medium);
                 }
 
                 .state-mapping-info-header:hover {
@@ -165,7 +165,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                     padding: 2px 6px;
                     border-radius: 3px;
                     font-family: monospace;
-                    font-size: 12px;
+                    font-size: var(--ha-font-size-s);
                 }
 
                 /* Color preview bar */
@@ -199,8 +199,8 @@ export class LCARdSColorSectionV2 extends LitElement {
                 }
 
                 .field-label {
-                    font-size: 14px;
-                    font-weight: 500;
+                    font-size: var(--ha-font-size-m);
+                    font-weight: var(--ha-font-weight-medium);
                     color: var(--primary-text-color);
                     margin-bottom: 8px;
                 }
@@ -216,7 +216,7 @@ export class LCARdSColorSectionV2 extends LitElement {
                 }
 
                 .no-suggested-states {
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     color: var(--secondary-text-color);
                     font-style: italic;
                     padding: 12px;
@@ -382,8 +382,8 @@ export class LCARdSColorSectionV2 extends LitElement {
         return html`
             <div class="empty-state">
                 <ha-icon icon=${this.valueKind === 'number' ? 'mdi:numeric' : 'mdi:palette'}></ha-icon>
-                <div style="font-weight: 500; margin-bottom: 8px;">${this.valueKind === 'number' ? 'No states yet' : 'No color states configured'}</div>
-                <div style="font-size: 13px;">
+                <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">${this.valueKind === 'number' ? 'No states yet' : 'No color states configured'}</div>
+                <div style="font-size: var(--ha-font-size-m);">
                     Add a suggested state or create a custom state below
                 </div>
             </div>

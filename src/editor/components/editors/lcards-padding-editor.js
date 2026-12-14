@@ -51,9 +51,9 @@ export class LCARdSPaddingEditor extends LitElement {
             }
 
             .label {
-                font-weight: 500;
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
+                font-size: var(--ha-font-size-m);
                 padding: 2px 8px;
             }
 
@@ -94,9 +94,9 @@ export class LCARdSPaddingEditor extends LitElement {
                 background: var(--primary-color, #f5f5f5);
                 border: var(--ha-border-width-md) solid var(--divider-color, #e0e0e0);
                 border-radius: 12px;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--text-primary-color, #757575);
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
             }
@@ -112,8 +112,8 @@ export class LCARdSPaddingEditor extends LitElement {
             }
 
             .padding-label {
-                font-size: 11px;
-                font-weight: 700;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-bold);
                 color: var(--secondary-text-color, #757575);
                 text-transform: uppercase;
                 letter-spacing: 1px;
@@ -128,8 +128,8 @@ export class LCARdSPaddingEditor extends LitElement {
                 border-radius: 4px;
                 background: var(--card-background-color, #fff);
                 color: var(--primary-text-color, #212121);
-                font-size: 14px;
-                font-weight: 500;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 text-align: center;
                 font-family: inherit;
                 transition: all 0.2s ease;
@@ -153,7 +153,7 @@ export class LCARdSPaddingEditor extends LitElement {
             }
 
             .helper {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color, #757575);
                 padding: 0 8px;
                 font-style: italic;

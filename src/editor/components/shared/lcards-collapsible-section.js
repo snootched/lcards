@@ -127,7 +127,7 @@ export class LCARdSCollapsibleSection extends LitElement {
 
       .section-title {
         font-size: var(--ha-font-size-m);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 

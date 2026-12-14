@@ -1615,7 +1615,7 @@ export class LCARdSSoundConfigTab extends LitElement {
       align-items: center;
       gap: 6px;
       font-size: 0.9em;
-      font-weight: 500;
+      font-weight: var(--ha-font-weight-medium);
       color: var(--warning-color, #ff9800);
     }
     .reset-overrides-btn,
@@ -1756,7 +1756,7 @@ export class LCARdSSoundConfigTab extends LitElement {
       margin-top: 8px;
       border-top: var(--ha-border-width-sm) solid var(--divider-color, rgba(255,255,255,0.08));
       font-size: 0.9rem;
-      font-weight: 500;
+      font-weight: var(--ha-font-weight-medium);
       color: var(--primary-text-color);
     }
     .scoped-overrides-header ha-icon {
@@ -1764,7 +1764,7 @@ export class LCARdSSoundConfigTab extends LitElement {
       --mdc-icon-size: 18px;
     }
     .scoped-overrides-header .hint {
-      font-weight: 400;
+      font-weight: var(--ha-font-weight-normal);
       font-size: 0.82rem;
       color: var(--secondary-text-color);
     }

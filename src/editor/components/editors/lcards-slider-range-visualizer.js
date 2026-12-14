@@ -62,8 +62,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
             }
 
             .section-header {
-                font-weight: 600;
-                font-size: 14px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-m);
                 margin-bottom: 12px;
                 color: var(--primary-text-color);
                 display: flex;
@@ -95,8 +95,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
                 position: absolute;
                 top: -20px;
                 left: 0;
-                font-size: 12px;
-                font-weight: 500;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color);
             }
 
@@ -107,7 +107,7 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
                 right: 0;
                 display: flex;
                 justify-content: space-between;
-                font-size: 11px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
             }
 
@@ -155,8 +155,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
                 color: white;
                 padding: 3px 10px;
                 border-radius: 4px;
-                font-size: 13px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 white-space: nowrap;
                 pointer-events: none;
                 opacity: 1; /* Always visible */
@@ -218,18 +218,18 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
 
             .direction-arrow {
                 font-size: 24px;
-                font-weight: bold;
+                font-weight: var(--ha-font-weight-bold);
                 line-height: 1;
             }
 
             .direction-label {
-                font-size: 10px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-xs);
+                font-weight: var(--ha-font-weight-medium);
                 text-align: center;
             }
 
             .direction-values {
-                font-size: 9px;
+                font-size: var(--ha-font-size-xs);
                 opacity: 0.7;
                 text-align: center;
             }
@@ -245,8 +245,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
             }
 
             .preview-label {
-                font-size: 14px;
-                font-weight: 700;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-bold);
                 margin-bottom: 12px;
                 color: var(--primary-text-color);
                 text-transform: uppercase;
@@ -285,8 +285,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
             .preview-value {
                 text-align: center;
                 margin-top: 8px;
-                font-size: 13px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
             }
 
@@ -305,8 +305,8 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
             }
 
             .input-label {
-                font-size: 11px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--secondary-text-color);
                 text-transform: uppercase;
             }
@@ -317,7 +317,7 @@ export class LCARdSSliderRangeVisualizer extends LitElement {
                 border-radius: 4px;
                 background: var(--card-background-color);
                 color: var(--primary-text-color);
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 width: 100%;
             }
 

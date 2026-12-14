@@ -141,7 +141,7 @@ export class LCARdSAstrometricsEditor extends LCARdSBaseEditor {
         return [
             ...super.styles,
             css`
-                .astro-stats { display: flex; gap: var(--ha-space-4); margin: var(--ha-space-2) 0 var(--ha-space-1); font-size: 13px; color: var(--primary-text-color); }
+                .astro-stats { display: flex; gap: var(--ha-space-4); margin: var(--ha-space-2) 0 var(--ha-space-1); font-size: var(--ha-font-size-m); color: var(--primary-text-color); }
                 .astro-stats b { color: var(--lcars-ui-primary, var(--primary-color)); }
                 .astro-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-2); }
             `

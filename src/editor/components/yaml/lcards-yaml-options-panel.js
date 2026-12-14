@@ -33,7 +33,7 @@ export class LCARdSYamlOptionsPanel extends LitElement {
         return css`
             :host {
                 display: block;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: #abb2bf;
                 background: #21252b;
                 border: var(--ha-border-width-sm) solid var(--divider-color, #181a1f);
@@ -47,13 +47,13 @@ export class LCARdSYamlOptionsPanel extends LitElement {
                 gap: var(--ha-space-2);
                 padding: 6px var(--ha-space-2);
                 border-bottom: var(--ha-border-width-sm) solid #181a1f;
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
                 color: #d7dae0;
             }
 
             .crumb {
                 font-family: 'Consolas', 'Monaco', monospace;
-                font-weight: 400;
+                font-weight: var(--ha-font-weight-normal);
                 color: #61afef;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -68,7 +68,7 @@ export class LCARdSYamlOptionsPanel extends LitElement {
                 border-radius: var(--ha-border-radius-sm);
                 background: #282c34;
                 color: #d7dae0;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
             }
 
             .body {
@@ -101,7 +101,7 @@ export class LCARdSYamlOptionsPanel extends LitElement {
 
             .key {
                 font-family: 'Consolas', 'Monaco', monospace;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 color: #e06c75;
             }
 
@@ -123,7 +123,7 @@ export class LCARdSYamlOptionsPanel extends LitElement {
                 border-radius: var(--ha-border-radius-sm);
                 background: #282c34;
                 color: #d7dae0;
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 cursor: pointer;
                 text-decoration: none;
             }

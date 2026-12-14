@@ -88,7 +88,7 @@ export const studioSubformDialogStyles = css`
 
     .subform-preview-label {
         font-size: var(--ha-font-size-m);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: var(--ha-space-3);
         color: var(--primary-text-color);
     }

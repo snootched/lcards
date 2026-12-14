@@ -56,7 +56,7 @@ export const editorStyles = css`
 
     .section-header {
         font-size: var(--ha-font-size-l);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         margin-bottom: var(--ha-space-3);
         color: var(--primary-text-color, #212121);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color, #e0e0e0);
@@ -89,7 +89,7 @@ export const editorStyles = css`
     }
 
     .form-row label {
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color, #212121);
         font-size: var(--ha-font-size-m);
         display: block;
@@ -159,8 +159,8 @@ export const editorStyles = css`
     .info-card h3 {
         margin: 0 0 var(--ha-space-3) 0;
         color: var(--primary-text-color);
-        font-size: 18px;
-        font-weight: 500;
+        font-size: var(--ha-font-size-xl);
+        font-weight: var(--ha-font-weight-medium);
     }
 
     .info-card p {
@@ -174,7 +174,7 @@ export const editorStyles = css`
         padding: 2px 6px;
         border-radius: 3px;
         font-family: 'Roboto Mono', monospace;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
     }
 
     .info-card-content {

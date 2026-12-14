@@ -85,8 +85,8 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                 }
 
                 .add-dialog-header {
-                    font-size: 16px;
-                    font-weight: 600;
+                    font-size: var(--ha-font-size-l);
+                    font-weight: var(--ha-font-weight-medium);
                     color: var(--primary-text-color);
                     margin-bottom: 12px;
                 }
@@ -134,7 +134,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                 }
 
                 .inherited-hint {
-                    font-size: 11px;
+                    font-size: var(--ha-font-size-s);
                     color: var(--secondary-text-color);
                     font-style: italic;
                     margin-top: 4px;
@@ -429,7 +429,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                     <!-- Component preset fields (shown only in component mode) -->
                     ${availableComponentFields.length > 0 ? html`
                         <div>
-                            <div class="field-label" style="color: var(--accent-color); font-size: 12px; font-weight: 600; margin-bottom: 6px;">
+                            <div class="field-label" style="color: var(--accent-color); font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); margin-bottom: 6px;">
                                 Component fields
                             </div>
                             <div class="quick-add-buttons">
@@ -447,7 +447,7 @@ export class LCARdSMultiTextEditorV2 extends LitElement {
                     <!-- Generic quick-add fields -->
                     ${availableCommonFields.length > 0 ? html`
                         <div>
-                            <div class="field-label" style="font-size: 12px; margin-bottom: 6px;">Quick Add</div>
+                            <div class="field-label" style="font-size: var(--ha-font-size-s); margin-bottom: 6px;">Quick Add</div>
                             <div class="quick-add-buttons">
                                 ${availableCommonFields.map(fieldName => html`
                                     <ha-button @click=${() => this._addField(fieldName)}>

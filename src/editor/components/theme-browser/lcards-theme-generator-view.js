@@ -467,7 +467,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
         .gen-field-row:nth-child(even), .gen-raw-row:nth-child(even) {
           background: color-mix(in srgb, var(--secondary-background-color) 35%, transparent);
         }
-        .gen-field-label { font-weight: 500; font-size: var(--ha-font-size-m); display: flex; flex-direction: column; gap: 2px; }
+        .gen-field-label { font-weight: var(--ha-font-weight-medium); font-size: var(--ha-font-size-m); display: flex; flex-direction: column; gap: 2px; }
         .gen-field-label-row { display: flex; align-items: center; gap: 4px; }
         .gen-field-info { position: relative; display: inline-flex; }
         .gen-field-info-btn { --ha-icon-button-size: 20px; --mdc-icon-size: 16px; color: var(--secondary-text-color); }
@@ -477,17 +477,17 @@ export class LCARdSThemeGeneratorView extends LitElement {
           background: var(--card-background-color); color: var(--primary-text-color);
           border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-md);
           box-shadow: var(--ha-box-shadow-m, 0 2px 8px rgba(0, 0, 0, 0.3));
-          font-size: var(--ha-font-size-s); line-height: 1.4; font-weight: normal;
+          font-size: var(--ha-font-size-s); line-height: 1.4; font-weight: var(--ha-font-weight-normal);
           opacity: 0; pointer-events: none; transition: opacity 0.15s ease;
         }
         .gen-field-info:hover .gen-field-info-popup, .gen-field-info:focus-within .gen-field-info-popup {
           opacity: 1; pointer-events: auto;
         }
-        .gen-field-varname { font-family: 'Fira Code','Consolas','Menlo',monospace; font-size: 11px; color: var(--secondary-text-color); opacity: 0.8; font-weight: normal; }
+        .gen-field-varname { font-family: 'Fira Code','Consolas','Menlo',monospace; font-size: var(--ha-font-size-s); color: var(--secondary-text-color); opacity: 0.8; font-weight: var(--ha-font-weight-normal); }
         .gen-revert-spacer { width: 40px; }
         .gen-row-header {
           display: grid; grid-template-columns: minmax(160px, 260px) 1fr auto 1fr auto; gap: var(--ha-space-3);
-          font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-weight: 600;
+          font-size: var(--ha-font-size-s); color: var(--secondary-text-color); font-weight: var(--ha-font-weight-medium);
           text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 var(--ha-space-2) 0;
         }
         .gen-search-container { display: flex; gap: var(--ha-space-3); align-items: center; margin-bottom: var(--ha-space-3); }
@@ -546,7 +546,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
           border: var(--ha-border-width-md) solid var(--primary-color);
           background: color-mix(in srgb, var(--primary-color) 8%, transparent);
         }
-        .gen-anchor-cell.gen-anchor-base label { color: var(--primary-color); font-weight: 600; font-style: normal; opacity: 1; }
+        .gen-anchor-cell.gen-anchor-base label { color: var(--primary-color); font-weight: var(--ha-font-weight-medium); font-style: normal; opacity: 1; }
         .gen-role-content { margin-bottom: var(--ha-space-4); }
         .gen-mode-columns {
           display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-4);
@@ -556,11 +556,11 @@ export class LCARdSThemeGeneratorView extends LitElement {
         }
         .gen-mode-column { min-width: 0; }
         .gen-mode-column-label {
-          font-size: var(--ha-font-size-s); font-weight: 600; text-transform: uppercase;
+          font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); text-transform: uppercase;
           letter-spacing: 0.04em; color: var(--secondary-text-color); margin-bottom: var(--ha-space-2);
         }
         .gen-scale-row { display: flex; align-items: center; gap: var(--ha-space-3); margin-bottom: var(--ha-space-2); }
-        .gen-scale-label { flex: 0 0 90px; font-size: var(--ha-font-size-s); font-weight: 500; }
+        .gen-scale-label { flex: 0 0 90px; font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); }
         .gen-scale-swatches { display: flex; gap: 2px; flex: 1; }
         /* Checkerboard base layer so a genuinely transparent value reads as transparent (checker
            shows through) rather than looking identical to an opaque colour that happens to match
@@ -588,7 +588,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
         .gen-swatch-fill { position: absolute; inset: 0; border-radius: inherit; }
         .gen-scale-swatch { flex: 1; height: 32px; border-radius: var(--ha-border-radius-sm); border: var(--ha-border-width-sm) solid var(--divider-color, #e0e0e0); }
         .gen-scale-swatch-tag {
-          position: absolute; right: 2px; bottom: 2px; font-size: 10px; line-height: 1.5;
+          position: absolute; right: 2px; bottom: 2px; font-size: var(--ha-font-size-xs); line-height: 1.5;
           font-family: 'Fira Code','Consolas','Menlo',monospace; padding: 0 3px; border-radius: 2px;
           background: rgba(255,255,255,0.8); color: #000; pointer-events: none; user-select: none;
         }
@@ -597,7 +597,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
            (positioned via the modifier below) and the plain inline legend/label chip
            (gen-tier-legend, and the Custom-mode tone labels) — same badge, two different placements. */
         .gen-tier-badge {
-          display: inline-block; font-size: 11px; line-height: 1.5; font-weight: 700;
+          display: inline-block; font-size: var(--ha-font-size-s); line-height: 1.5; font-weight: var(--ha-font-weight-bold);
           font-family: 'Fira Code','Consolas','Menlo',monospace; padding: 0 4px; border-radius: 3px;
           background: var(--primary-color); color: var(--text-primary-color, #fff);
         }
@@ -607,7 +607,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
         .gen-tier-legend-chip { display: inline-flex; align-items: center; gap: var(--ha-space-1); }
         .gen-scale-swatch-fallback { border: var(--ha-border-width-sm) dashed color-mix(in srgb, currentColor 40%, transparent); opacity: 0.85; }
         .gen-fallback-badge {
-          flex: 0 0 auto; font-size: var(--ha-font-size-s); font-weight: 600; text-transform: uppercase;
+          flex: 0 0 auto; font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); text-transform: uppercase;
           letter-spacing: 0.03em; padding: 2px var(--ha-space-2); border-radius: var(--ha-border-radius-pill);
           border: var(--ha-border-width-sm) dashed var(--secondary-text-color); color: var(--secondary-text-color);
           white-space: nowrap;
@@ -621,7 +621,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
            a cell that grows wider from its "HA default" fallback badge no longer pushes just its
            own row out of alignment with the others. */
         .gen-btn-grid { display: grid; grid-template-columns: 90px repeat(4, 1fr); gap: var(--ha-space-3); align-items: start; margin: var(--ha-space-3) 0; }
-        .gen-btn-variant-label { font-size: var(--ha-font-size-s); font-weight: 500; display: flex; align-items: center; }
+        .gen-btn-variant-label { font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); display: flex; align-items: center; }
         /* No fill — a solid-colour cell background here tends to land on/near the same neutral
            tones real card/button colours use, making the cell edges hard to tell from the content
            inside it. An outline groups the cell without competing with whatever colour is being
@@ -675,7 +675,7 @@ export class LCARdSThemeGeneratorView extends LitElement {
         .gen-varswatch-label { font-size: var(--ha-font-size-s); text-align: center; opacity: 0.85; line-height: 1.2; }
         .gen-cardmod-slot { min-height: 40px; }
         .gen-domain-demo-slot { min-height: 40px; }
-        .gen-mockup-caption { font-size: var(--ha-font-size-s); font-weight: 600; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: var(--ha-space-2); }
+        .gen-mockup-caption { font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: var(--ha-space-2); }
         .gen-preview-subheading { font-size: var(--ha-font-size-m); color: var(--secondary-text-color); margin: -4px 0 var(--ha-space-3) 0; }
         /* LCARS UI Chrome only — deliberately not a collapsible lcards-form-section, see the comment
            on that section's markup in _renderPreviewExportSection. */
@@ -688,17 +688,17 @@ export class LCARdSThemeGeneratorView extends LitElement {
            border (vs. the plain divider-coloured one every preview box uses) sets it apart as the
            final output, visually distinct from everything explanatory above it. */
         .gen-export-box { border: var(--ha-border-width-md) solid var(--primary-color); margin-top: var(--ha-space-5); }
-        .gen-preview-heading { font-size: var(--ha-font-size-l); font-weight: 600; margin-bottom: var(--ha-space-2); }
-        .gen-cardmod-group-title { font-size: var(--ha-font-size-m); font-weight: 600; margin: var(--ha-space-4) 0 var(--ha-space-2) 0; }
+        .gen-preview-heading { font-size: var(--ha-font-size-l); font-weight: var(--ha-font-weight-medium); margin-bottom: var(--ha-space-2); }
+        .gen-cardmod-group-title { font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); margin: var(--ha-space-4) 0 var(--ha-space-2) 0; }
         .gen-cardmod-group-title:first-child { margin-top: 0; }
         .gen-lcars-sidebar { border-radius: var(--ha-border-radius-md); padding: var(--ha-space-2); display: flex; flex-direction: column; gap: var(--ha-space-2); }
-        .gen-lcars-sidebar-heading { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 var(--ha-space-2); opacity: 0.85; }
-        .gen-lcars-sidebar-item { display: flex; align-items: center; gap: var(--ha-space-2); font-size: 12px; padding: var(--ha-space-1) var(--ha-space-2); }
+        .gen-lcars-sidebar-heading { font-size: var(--ha-font-size-xs); font-weight: var(--ha-font-weight-bold); text-transform: uppercase; letter-spacing: 0.05em; padding: 0 var(--ha-space-2); opacity: 0.85; }
+        .gen-lcars-sidebar-item { display: flex; align-items: center; gap: var(--ha-space-2); font-size: var(--ha-font-size-s); padding: var(--ha-space-1) var(--ha-space-2); }
         .gen-lcars-sidebar-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         .gen-lcars-sidebar-dot-glyph { position: absolute; inset: 2px; border-radius: 50%; }
-        .gen-lcars-sidebar-badge { margin-left: auto; font-size: 9px; border-radius: 999px; padding: 1px 6px; color: #000; }
-        .gen-lcars-header { display: flex; justify-content: space-between; padding: var(--ha-space-2) var(--ha-space-3); border-radius: var(--ha-border-radius-sm); font-size: 12px; font-weight: 600; margin-bottom: var(--ha-space-3); }
-        .gen-lcars-tooltip { display: inline-block; padding: var(--ha-space-1) var(--ha-space-2); border-radius: var(--ha-border-radius-sm); font-size: 11px; }
+        .gen-lcars-sidebar-badge { margin-left: auto; font-size: var(--ha-font-size-xs); border-radius: 999px; padding: 1px 6px; color: #000; }
+        .gen-lcars-header { display: flex; justify-content: space-between; padding: var(--ha-space-2) var(--ha-space-3); border-radius: var(--ha-border-radius-sm); font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); margin-bottom: var(--ha-space-3); }
+        .gen-lcars-tooltip { display: inline-block; padding: var(--ha-space-1) var(--ha-space-2); border-radius: var(--ha-border-radius-sm); font-size: var(--ha-font-size-s); }
         .gen-lcars-ripple-demo {
           display: inline-flex; align-items: center; gap: var(--ha-space-1); margin-top: var(--ha-space-2);
           border: none; border-radius: var(--ha-border-radius-pill); padding: var(--ha-space-1) var(--ha-space-3);
@@ -706,10 +706,10 @@ export class LCARdSThemeGeneratorView extends LitElement {
         }
         .gen-lcars-ripple-demo:hover, .gen-lcars-ripple-demo:focus-visible { background-color: color-mix(in srgb, var(--gen-ripple-color) 20%, transparent); }
         .gen-lcars-ripple-demo:active { background-color: color-mix(in srgb, var(--gen-ripple-color) 40%, transparent); }
-        .gen-lcars-settings-card { display: flex; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) var(--ha-space-3); border-radius: var(--ha-border-radius-sm); font-size: 12px; font-weight: 600; }
-        .gen-lcars-tier-heading { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; margin-bottom: var(--ha-space-2); }
+        .gen-lcars-settings-card { display: flex; align-items: center; gap: var(--ha-space-2); padding: var(--ha-space-2) var(--ha-space-3); border-radius: var(--ha-border-radius-sm); font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); }
+        .gen-lcars-tier-heading { font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-bold); letter-spacing: 0.03em; margin-bottom: var(--ha-space-2); }
         .gen-lcars-tier-stack { display: flex; flex-direction: column; gap: var(--ha-space-1); }
-        .gen-lcars-tier-bar { padding: var(--ha-space-1) var(--ha-space-3); border-radius: var(--ha-border-radius-pill); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; text-align: right; }
+        .gen-lcars-tier-bar { padding: var(--ha-space-1) var(--ha-space-3); border-radius: var(--ha-border-radius-pill); font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); text-transform: uppercase; letter-spacing: 0.04em; text-align: right; }
         .gen-lcars-tier-config { display: flex; align-items: center; gap: var(--ha-space-2); margin-top: var(--ha-space-2); }
         .gen-lcars-config-chip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; }
         .gen-lcars-config-chip ha-icon { --mdc-icon-size: 16px; }

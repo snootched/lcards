@@ -241,7 +241,7 @@ export class LCARdSYamlEditor extends LitElement {
                 padding: 4px 12px;
                 background: var(--card-background-color, #21252b);
                 border-top: var(--ha-border-width-sm) solid var(--divider-color, #181a1f);
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: #5c6370;
                 gap: 16px;
             }
@@ -301,8 +301,8 @@ export class LCARdSYamlEditor extends LitElement {
             }
 
             .help-title {
-                font-size: 18px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-xl);
+                font-weight: var(--ha-font-weight-medium);
                 color: #61afef;
             }
 
@@ -319,8 +319,8 @@ export class LCARdSYamlEditor extends LitElement {
             }
 
             .help-section-title {
-                font-size: 14px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 color: #e5c07b;
                 margin-bottom: 12px;
                 display: flex;
@@ -362,7 +362,7 @@ export class LCARdSYamlEditor extends LitElement {
                 border: var(--ha-border-width-sm) solid #4e545f;
                 border-radius: 4px;
                 font-family: 'Consolas', 'Monaco', monospace;
-                font-size: 11px;
+                font-size: var(--ha-font-size-s);
                 color: #98c379;
                 min-width: 24px;
                 text-align: center;

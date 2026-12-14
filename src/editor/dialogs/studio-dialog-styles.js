@@ -186,8 +186,8 @@ export const studioDialogStyles = css`
        shape never changes). Muted relative to the icons so it reads as a
        label, not another control. */
     .canvas-toolbar-group-label {
-        font-size: 10px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-xs);
+        font-weight: var(--ha-font-weight-medium);
         text-transform: uppercase;
         letter-spacing: 0.5px;
         color: white;
@@ -245,8 +245,8 @@ export const studioDialogStyles = css`
     }
 
     .zoom-level {
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
         color: white;
         min-width: 48px;
         text-align: center;
@@ -292,13 +292,13 @@ export const studioDialogStyles = css`
     }
 
     .placeholder-title {
-        font-size: 20px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-xl);
+        font-weight: var(--ha-font-weight-medium);
         margin: 0 0 12px 0;
     }
 
     .placeholder-description {
-        font-size: 14px;
+        font-size: var(--ha-font-size-m);
         margin: 0;
         max-width: 500px;
     }

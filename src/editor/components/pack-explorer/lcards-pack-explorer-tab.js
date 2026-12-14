@@ -102,7 +102,7 @@ export class LCARdSPackExplorerTab extends LitElement {
         padding: var(--ha-space-3) var(--ha-space-4);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
         flex-shrink: 0;
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
       }
@@ -304,7 +304,7 @@ export class LCARdSPackExplorerTab extends LitElement {
 
       .stat-value {
         font-size: var(--ha-font-size-2xl);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         line-height: 1;
       }
 

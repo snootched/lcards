@@ -417,7 +417,7 @@ export class LCARdSAboutTab extends LitElement {
       align-items: center;
       gap: 8px;
       font-size: 1em;
-      font-weight: 600;
+      font-weight: var(--ha-font-weight-medium);
       color: var(--primary-text-color);
       padding-bottom: 12px;
       border-bottom: var(--ha-border-width-sm) solid color-mix(in srgb, var(--divider-color) 60%, transparent);
@@ -458,7 +458,7 @@ export class LCARdSAboutTab extends LitElement {
       border-radius: 50%;
       background: var(--primary-color, #1b4f8a);
       color: white;
-      font-weight: 700;
+      font-weight: var(--ha-font-weight-bold);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -474,7 +474,7 @@ export class LCARdSAboutTab extends LitElement {
     }
 
     .step-title {
-      font-weight: 600;
+      font-weight: var(--ha-font-weight-medium);
       color: var(--primary-text-color);
     }
 
@@ -529,7 +529,7 @@ export class LCARdSAboutTab extends LitElement {
     }
 
     .tab-guide-title {
-      font-weight: 600;
+      font-weight: var(--ha-font-weight-medium);
     }
 
     .tab-guide-desc {
@@ -573,7 +573,7 @@ export class LCARdSAboutTab extends LitElement {
 
     .support-versions b {
       color: var(--primary-text-color);
-      font-weight: 500;
+      font-weight: var(--ha-font-weight-medium);
     }
 
     .support-checks {
@@ -690,7 +690,7 @@ export class LCARdSAboutTab extends LitElement {
     }
 
     .link-title {
-      font-weight: 500;
+      font-weight: var(--ha-font-weight-medium);
     }
 
     .link-url {

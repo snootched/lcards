@@ -79,12 +79,12 @@ export class LCARdSZoneListEditor extends LitElement {
                 }
 
                 .empty-state-title {
-                    font-weight: 500;
+                    font-weight: var(--ha-font-weight-medium);
                     margin-bottom: 8px;
                 }
 
                 .empty-state-desc {
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     line-height: 1.5;
                 }
 
@@ -96,8 +96,8 @@ export class LCARdSZoneListEditor extends LitElement {
                 }
 
                 .unit-row span {
-                    font-size: 13px;
-                    font-weight: 500;
+                    font-size: var(--ha-font-size-m);
+                    font-weight: var(--ha-font-weight-medium);
                     color: var(--secondary-text-color);
                     white-space: nowrap;
                 }
@@ -114,7 +114,7 @@ export class LCARdSZoneListEditor extends LitElement {
                 }
 
                 .help-text {
-                    font-size: 12px;
+                    font-size: var(--ha-font-size-s);
                     color: var(--secondary-text-color);
                     line-height: 1.5;
                     padding: 10px 12px;

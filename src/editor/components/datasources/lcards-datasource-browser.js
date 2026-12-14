@@ -858,7 +858,7 @@ export class LCARdSDataSourceBrowser extends LitElement {
 
       .tree-head {
         padding: var(--ha-space-3) var(--ha-space-4);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
       }
@@ -900,7 +900,7 @@ export class LCARdSDataSourceBrowser extends LitElement {
         width: 16px;
         flex: none;
         text-align: center;
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
       }
 
       .tree-expander.leaf {
@@ -951,8 +951,8 @@ export class LCARdSDataSourceBrowser extends LitElement {
       .detail-header h3 {
         flex: 1;
         margin: 0;
-        font-size: 18px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-xl);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 
@@ -961,8 +961,8 @@ export class LCARdSDataSourceBrowser extends LitElement {
         border-radius: var(--ha-border-radius-pill);
         background: var(--primary-color);
         color: var(--text-primary-color);
-        font-size: 12px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-s);
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .action-buttons {
@@ -986,8 +986,8 @@ export class LCARdSDataSourceBrowser extends LitElement {
 
       .detail-section h4 {
         margin: 0 0 var(--ha-space-3);
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 
@@ -1014,7 +1014,7 @@ export class LCARdSDataSourceBrowser extends LitElement {
 
       .detail-label,
       .attribute-key {
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--secondary-text-color);
       }
 
@@ -1036,7 +1036,7 @@ export class LCARdSDataSourceBrowser extends LitElement {
         border-radius: var(--ha-border-radius-md);
         background: var(--primary-background-color);
         font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
         overflow-x: auto;
       }

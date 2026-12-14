@@ -88,7 +88,7 @@ export class LCARdSIconSection extends LitElement {
                     border-radius: var(--ha-card-border-radius, 12px);
                     margin-bottom: 12px;
                     margin-top: 12px;
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     overflow: hidden;
                 }
 
@@ -100,7 +100,7 @@ export class LCARdSIconSection extends LitElement {
                     cursor: pointer;
                     user-select: none;
                     color: var(--primary-color);
-                    font-weight: 500;
+                    font-weight: var(--ha-font-weight-medium);
                 }
 
                 .state-mapping-info-header:hover {
@@ -134,7 +134,7 @@ export class LCARdSIconSection extends LitElement {
                     padding: 2px 6px;
                     border-radius: 3px;
                     font-family: monospace;
-                    font-size: 12px;
+                    font-size: var(--ha-font-size-s);
                 }
 
                 /* Add state controls */
@@ -154,8 +154,8 @@ export class LCARdSIconSection extends LitElement {
                 }
 
                 .field-label {
-                    font-size: 14px;
-                    font-weight: 500;
+                    font-size: var(--ha-font-size-m);
+                    font-weight: var(--ha-font-weight-medium);
                     color: var(--primary-text-color);
                     margin-bottom: 8px;
                 }
@@ -171,7 +171,7 @@ export class LCARdSIconSection extends LitElement {
                 }
 
                 .no-suggested-states {
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                     color: var(--secondary-text-color);
                     font-style: italic;
                     padding: 12px;
@@ -220,7 +220,7 @@ export class LCARdSIconSection extends LitElement {
                     align-items: center;
                     gap: 6px;
                     color: var(--secondary-text-color);
-                    font-size: 13px;
+                    font-size: var(--ha-font-size-m);
                 }
 
                 /* Empty state */
@@ -344,8 +344,8 @@ export class LCARdSIconSection extends LitElement {
         return html`
             <div class="empty-state">
                 <ha-icon icon="mdi:shape"></ha-icon>
-                <div style="font-weight: 500; margin-bottom: 8px;">No per-state icons configured</div>
-                <div style="font-size: 13px;">
+                <div style="font-weight: var(--ha-font-weight-medium); margin-bottom: 8px;">No per-state icons configured</div>
+                <div style="font-size: var(--ha-font-size-m);">
                     Add a suggested state or create a custom state below.<br>
                     Falls back to the top-level <code>icon</code> field when no state matches.
                 </div>

@@ -83,8 +83,8 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
                 flex: 1;
                 min-width: 0;
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 13px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 color: var(--primary-text-color);
                 overflow-wrap: anywhere;
             }
@@ -92,8 +92,8 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
             .kind {
                 padding: 1px var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
-                font-size: 12px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-s);
+                font-weight: var(--ha-font-weight-medium);
                 background: color-mix(in srgb, var(--primary-color) 18%, transparent);
                 color: var(--primary-text-color);
                 white-space: nowrap;
@@ -108,7 +108,7 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
 
             .template {
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 white-space: pre-wrap;
                 overflow-wrap: anywhere;
@@ -120,7 +120,7 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
                 display: flex;
                 align-items: flex-start;
                 gap: var(--ha-space-2);
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
                 color: var(--primary-text-color);
             }
 
@@ -145,7 +145,7 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
             }
 
             .mistake {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--warning-color);
             }
 

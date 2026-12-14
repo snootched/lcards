@@ -81,12 +81,12 @@ export class LCARdSProcessorForm extends LitElement {
         border-radius: var(--ha-border-radius-pill);
         background: var(--primary-color);
         color: var(--text-primary-color);
-        font-size: 12px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-s);
+        font-weight: var(--ha-font-weight-medium);
       }
       .description {
         flex: 1 1 200px;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--secondary-text-color);
       }
       .description a {
@@ -111,14 +111,14 @@ export class LCARdSProcessorForm extends LitElement {
       }
       .help {
         margin-top: calc(var(--ha-space-2) * -1);
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
       }
       .help code {
         font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
       }
       .latest {
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         color: var(--secondary-text-color);
       }
       .latest strong {
@@ -132,7 +132,7 @@ export class LCARdSProcessorForm extends LitElement {
       }
       .error {
         color: var(--error-color);
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
       }
     `;
   }

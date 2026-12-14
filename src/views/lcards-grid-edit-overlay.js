@@ -323,7 +323,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             border-color: var(--primary-color);
         }
         .track-label {
-            font-size: 11px;
+            font-size: var(--ha-font-size-s);
             font-weight: var(--ha-font-weight-medium, 500);
             white-space: nowrap;
             overflow: hidden;
@@ -487,7 +487,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             min-width: 0;
             max-width: 200px;
             font: inherit;
-            font-size: 13px;
+            font-size: var(--ha-font-size-m);
             padding: var(--ha-space-1) var(--ha-space-2);
             border: var(--ha-border-width-sm) solid var(--primary-color);
             border-radius: var(--ha-border-radius-sm);
@@ -525,7 +525,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             background: color-mix(in srgb, var(--primary-color) 8%, transparent);
             color: var(--primary-text-color);
             font: inherit;
-            font-size: 12px;
+            font-size: var(--ha-font-size-s);
             font-weight: var(--ha-font-weight-medium, 500);
             cursor: crosshair;
             pointer-events: none;
@@ -555,7 +555,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         .name-popup { width: 240px; }
         .edit-dock ha-input, .name-popup ha-input { display: block; width: 100%; }
         .settings-hint {
-            font-size: 12px;
+            font-size: var(--ha-font-size-s);
             color: var(--secondary-text-color);
         }
         .tp-presets {
@@ -567,7 +567,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             padding: 2px var(--ha-space-2);
             border-radius: var(--ha-border-radius-pill);
             font: inherit;
-            font-size: 12px;
+            font-size: var(--ha-font-size-s);
             cursor: pointer;
             background: var(--secondary-background-color);
             color: var(--primary-text-color);
@@ -622,7 +622,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         }
         .ap-field:last-child { border-bottom: none; padding-bottom: 2px; }
         .ap-field > label {
-            font-size: 14px;
+            font-size: var(--ha-font-size-m);
             color: var(--primary-text-color);
             width: 92px;
             flex-shrink: 0;
@@ -639,7 +639,7 @@ export class LCARdSGridEditOverlay extends LitElement {
             pointer-events: none;
             padding: var(--ha-space-1) var(--ha-space-2);
             border-radius: var(--ha-border-radius-pill);
-            font-size: 12px;
+            font-size: var(--ha-font-size-s);
             font-weight: var(--ha-font-weight-bold, 700);
             background: var(--primary-color);
             color: var(--text-primary-color);

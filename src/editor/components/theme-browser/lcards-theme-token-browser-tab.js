@@ -319,7 +319,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
         border: var(--ha-border-width-sm) solid var(--divider-color);
         border-radius: var(--ha-border-radius-sm);
         font-size: var(--ha-font-size-m);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         display: flex;
         align-items: center;
@@ -328,12 +328,12 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .theme-info-badge strong {
         color: var(--secondary-text-color);
-        font-weight: normal;
+        font-weight: var(--ha-font-weight-normal);
       }
 
       .theme-info-badge .theme-name {
         color: var(--primary-color);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .search-container {
@@ -442,7 +442,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       .token-table th {
         text-align: left;
         padding: var(--ha-space-3) var(--ha-space-4);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         border-bottom: var(--ha-border-width-md) solid var(--divider-color);
         cursor: pointer;
@@ -500,13 +500,13 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       .resolution-arrow {
         color: var(--primary-color);
         font-size: var(--ha-font-size-xs);
-        font-weight: bold;
+        font-weight: var(--ha-font-weight-bold);
         padding: 2px 0;
       }
 
       .resolved-value {
         color: var(--primary-text-color);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-s);
       }
 
@@ -583,7 +583,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .alert-mode-toggle-label {
         font-size: var(--ha-font-size-m);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .alert-mode-info {
@@ -624,7 +624,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       }
 
       .hsl-formula-table th {
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 
@@ -638,7 +638,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       }
 
       .hsl-formula-table .mode-name {
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         font-family: inherit;
       }
@@ -666,12 +666,12 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       .alert-legend-label {
         width: 22px;
         height: 12px;
-        font-size: 9px;
+        font-size: var(--ha-font-size-xs);
         text-align: center;
         color: var(--secondary-text-color);
         flex-shrink: 0;
         line-height: 12px;
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         border: var(--ha-border-width-sm) solid var(--divider-color);
@@ -849,15 +849,15 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       }
 
       .slider-label-row label {
-        font-size: 14px;
+        font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
-        font-weight: 500;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .slider-value {
         font-size: var(--ha-font-size-m);
         color: var(--primary-color);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         font-family: 'Roboto Mono', monospace;
         min-width: 60px;
         text-align: right;
@@ -924,8 +924,8 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       .preview-section h4 {
         margin: 0 0 var(--ha-space-2) 0;
         color: var(--primary-text-color);
-        font-size: 16px;
-        font-weight: 500;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .preview-hint {
@@ -948,8 +948,8 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .swatch-group-title {
         margin: 0;
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         padding-bottom: var(--ha-space-2);
         border-bottom: var(--ha-border-width-sm) solid var(--divider-color);
@@ -1002,7 +1002,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
         gap: var(--ha-space-3);
         padding: var(--ha-space-3) var(--ha-space-4);
         border-bottom: var(--ha-border-width-md) solid var(--divider-color);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         font-size: var(--ha-font-size-m);
       }
 
@@ -1069,8 +1069,8 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .visualization-section h4 {
         margin: 0 0 var(--ha-space-2) 0;
-        font-size: 16px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .visualization-section .preview-hint {
@@ -1100,15 +1100,15 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .color-wheel-explanation h5 {
         margin: 0;
-        font-size: 16px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 
       .color-wheel-explanation h6 {
         margin: 0 0 var(--ha-space-2) 0;
-        font-size: 14px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-m);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
       }
 
@@ -1218,7 +1218,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
         background: var(--accent-color);
         color: var(--text-accent-color, var(--text-primary-color));
         font-size: var(--ha-font-size-xs);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
         vertical-align: middle;
       }
 
@@ -1251,7 +1251,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
 
       .override-value-active {
         color: var(--accent-color);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .override-value-empty {
@@ -1294,7 +1294,7 @@ export class LCARdSThemeTokenBrowserTab extends LitElement {
       .override-edit-token-path {
         font-family: monospace;
         font-size: var(--ha-font-size-m);
-        font-weight: 600;
+        font-weight: var(--ha-font-weight-medium);
       }
 
       .override-edit-default {

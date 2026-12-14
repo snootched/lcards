@@ -119,12 +119,12 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 }
 
                 .option-title {
-                    font-weight: 600;
-                    font-size: 18px;
+                    font-weight: var(--ha-font-weight-medium);
+                    font-size: var(--ha-font-size-xl);
                 }
 
                 .option-details {
-                    font-size: 12px;
+                    font-size: var(--ha-font-size-s);
                     color: var(--secondary-text-color);
                     font-family: monospace;
                 }
@@ -135,12 +135,12 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 }
 
                 .layer-badge {
-                    font-size: 11px;
+                    font-size: var(--ha-font-size-s);
                     padding: 2px var(--ha-space-2);
                     background: var(--primary-color);
                     color: var(--text-primary-color);
                     border-radius: var(--ha-border-radius-lg);
-                    font-weight: 600;
+                    font-weight: var(--ha-font-weight-medium);
                 }
 
                 ha-icon-button {
@@ -183,7 +183,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     padding: var(--ha-space-2) 10px;
                     background: color-mix(in srgb, var(--primary-color) 15%, transparent);
                     border-radius: 6px;
-                    font-size: 12px;
+                    font-size: var(--ha-font-size-s);
                     margin-bottom: var(--ha-space-2);
                 }
             `
@@ -853,8 +853,8 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                             }}>
                         </ha-selector>` : html`
                         <div>
-                            <div style="font-size:11px;color:var(--secondary-text-color);padding-bottom:2px">Entity value (read-only)</div>
-                            <div style="font-size:13px;font-family:var(--lcars-font,'Antonio',sans-serif);letter-spacing:0.04em;color:var(--primary-color,#ff9900)">${opt.value}</div>
+                            <div style="font-size:var(--ha-font-size-s);color:var(--secondary-text-color);padding-bottom:2px">Entity value (read-only)</div>
+                            <div style="font-size:var(--ha-font-size-m);font-family:var(--lcars-font,'Antonio',sans-serif);letter-spacing:0.04em;color:var(--primary-color,#ff9900)">${opt.value}</div>
                         </div>`}
 
                     <ha-selector
@@ -875,7 +875,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     @value-changed=${(e) => this._setOptionField(index, 'icon', e.detail.value || undefined)}>
                 </ha-selector>
 
-                <div style="font-size:12px;color:var(--secondary-text-color);margin-top:2px">
+                <div style="font-size:var(--ha-font-size-s);color:var(--secondary-text-color);margin-top:2px">
                     <strong>Per-option actions</strong>: override card-level actions for this option only.
                     Leave as “None” to fall back to the card-level setting.
                 </div>

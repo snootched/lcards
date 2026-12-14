@@ -83,13 +83,13 @@ export const editorWidgetStyles = css`
     }
 
     .editor-item-title {
-        font-weight: 600;
-        font-size: 16px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-l);
         color: var(--primary-text-color);
     }
 
     .editor-item-subtitle {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         font-family: monospace;
         margin-top: 4px;
@@ -147,8 +147,8 @@ export const editorWidgetStyles = css`
     }
 
     .editor-item-content .section-header {
-        font-size: 15px;
-        font-weight: 600;
+        font-size: var(--ha-font-size-l);
+        font-weight: var(--ha-font-weight-medium);
         color: var(--primary-text-color);
         margin-bottom: 16px;
         padding-bottom: 8px;
@@ -168,14 +168,14 @@ export const editorWidgetStyles = css`
 
     /* Help Text */
     .help-text {
-        font-size: 12px;
+        font-size: var(--ha-font-size-s);
         color: var(--secondary-text-color);
         margin-top: 6px;
         line-height: 1.4;
     }
 
     .help-icon {
-        font-size: 16px;
+        font-size: var(--ha-font-size-l);
         color: var(--secondary-text-color);
         cursor: help;
     }
@@ -192,8 +192,8 @@ export const editorWidgetStyles = css`
     }
 
     .toggle-label {
-        font-weight: 500;
-        font-size: 14px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -203,8 +203,8 @@ export const editorWidgetStyles = css`
     .field-label {
         display: block;
         margin-bottom: 8px;
-        font-weight: 500;
-        font-size: 14px;
+        font-weight: var(--ha-font-weight-medium);
+        font-size: var(--ha-font-size-m);
         color: var(--primary-text-color);
     }
 
@@ -218,7 +218,7 @@ export const editorWidgetStyles = css`
         color: white;
         border-radius: 6px;
         margin-bottom: 16px;
-        font-size: 13px;
+        font-size: var(--ha-font-size-m);
         line-height: 1.4;
     }
 

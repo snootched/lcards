@@ -158,7 +158,7 @@ export class LCARdSConfigPanel extends LitElement {
 
     .banner-title {
       font-size: 2em;
-      font-weight: 700;
+      font-weight: var(--ha-font-weight-bold);
       letter-spacing: 0.12em;
       color: var(--lcards-moonlight);
       line-height: 1;
@@ -176,7 +176,7 @@ export class LCARdSConfigPanel extends LitElement {
     .banner-version {
       padding: 0 20px;
       font-size: 0.95em;
-      font-weight: 600;
+      font-weight: var(--ha-font-weight-medium);
       color: var(--secondary-text-color);
       letter-spacing: 0.1em;
       white-space: nowrap;

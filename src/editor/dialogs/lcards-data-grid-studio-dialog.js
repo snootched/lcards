@@ -618,14 +618,14 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
             }
 
             .mode-title {
-                font-size: 16px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-l);
+                font-weight: var(--ha-font-weight-medium);
                 margin-bottom: 6px;
                 color: var(--primary-text-color);
             }
 
             .mode-description {
-                font-size: 12px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 line-height: 1.4;
             }
@@ -651,8 +651,8 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 color: var(--text-primary-color);
                 padding: var(--ha-space-2);
                 text-align: center;
-                font-weight: 600;
-                font-size: 11px;
+                font-weight: var(--ha-font-weight-medium);
+                font-size: var(--ha-font-size-s);
                 cursor: pointer;
             }
 
@@ -668,7 +668,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
-                font-size: 13px;
+                font-size: var(--ha-font-size-m);
             }
 
             .sheet-cell:hover,
@@ -677,7 +677,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
             }
 
             .sheet-cell.header-row {
-                font-weight: 700;
+                font-weight: var(--ha-font-weight-bold);
                 text-transform: uppercase;
             }
 
@@ -715,8 +715,8 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
 
             .field-label {
                 display: block;
-                font-size: 14px;
-                font-weight: 600;
+                font-size: var(--ha-font-size-m);
+                font-weight: var(--ha-font-weight-medium);
                 margin: var(--ha-space-3) 0 var(--ha-space-2);
                 color: var(--primary-text-color);
             }
@@ -727,7 +727,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
 
             details.overrides > summary {
                 cursor: pointer;
-                font-weight: 600;
+                font-weight: var(--ha-font-weight-medium);
                 padding: var(--ha-space-2) 0;
                 user-select: none;
             }
@@ -750,7 +750,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
             }
 
             .example code {
-                font-size: 11px;
+                font-size: var(--ha-font-size-s);
                 color: var(--secondary-text-color);
                 word-break: break-all;
             }
