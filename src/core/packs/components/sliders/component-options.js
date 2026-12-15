@@ -198,11 +198,11 @@ export const DEMO_OPTIONS = [
         {
             key: 'decoration_color',
             type: 'color',
-            default: '#66ccff',
-            description: 'Colour of decorative elements',
+            // no default: unset, the demo uses the theme's animation indicator colour (demo.js)
+            description: 'Colour of decorative elements. Default: the theme\'s indicator colour',
             'x-ui-hints': {
                 label: 'Decoration Colour',
-                helper: 'Colour for corner decorations and animations (default: #66ccff)',
+                helper: 'Colour for corner decorations and animations (default: the theme\'s indicator colour)',
                 format: 'color-lcards'     // Use LCARdS color picker
             }
         },

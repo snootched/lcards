@@ -20,7 +20,7 @@ moved_anchors:
 
 - Each entry under `sources` is one series: an entity's history, Home Assistant's long-term statistics, or an LCARdS data source.
 - Charts are drawn with [Apache ECharts](https://echarts.apache.org/). You don't need to know ECharts to use the card: these pages cover everything LCARdS sets up for you.
-- Drag across a time chart with a mouse (or pinch on a touch screen) to zoom in; charts in the same [`sync_group`](./series#linked-charts) follow each other's hover and zoom.
+- Drag across a time chart with a mouse (or pinch on a touch screen) to zoom in; charts in the same [`sync_group`](./linked#linked-charts) follow each other's hover and zoom.
 
 ::: tip Try it
 - In the card editor, **Open Configuration Studio** gives you a live preview while you add series, pick a chart type and adjust colours.
@@ -31,10 +31,12 @@ The charts on these pages are drawn by the card's own code from generated sample
 
 | Page | Covers |
 |------|--------|
-| [Series and Time](./series) | Where the data comes from, series options, the time window, grouping, Y axes |
+| [Series and Time](./series) | Where the data comes from, series options, the time window, grouping, state bands, Y axes |
 | [Chart Types](./types) | Every chart type with an example, gauges, range charts, mixing types in one chart |
 | [Styling](./styling) | Colours, lines, fills, markers, grid, fonts, theme, animation, raw ECharts options |
 | [Axes and Labels](./labels) | Reference lines, legend, value labels, axes, formatters, tooltip, zoom and toolbar |
+| [Linked and Split Charts](./linked) | Charts that follow each other's hover and zoom, and a chart that splits into a small chart per series |
+| [Options by Chart Type](./options-by-type) | Each chart type's own keys (`style.sankey`, `style.gauge` ...) and which shared options work on it |
 | [Examples](./examples) | Complete charts to copy |
 | [Playground](./playground) | Edit YAML and see the chart live |
 | [Upgrading](./upgrading) | Older chart configs (including the move to Apache ECharts), and coming from apexcharts-card |
@@ -84,7 +86,7 @@ sources:
 **`chart_type` picks how the series are drawn.** Time charts plot each series over the time window; the round charts, the radar and the treemap show each series' latest value.
 
 - A series can override the chart type with its own `type`, so one chart can show columns and a line together: see [Mixing chart types](./types#mixing-chart-types).
-- Every type is shown with an example on [Chart Types](./types).
+- Every type is shown with an example on [Chart Types](./types). Several have style keys of their own, such as `style.sankey` and `style.gauge`: [Options by Chart Type](./options-by-type) lists them, and which shared options each type takes.
 - A few types draw in more than one way, picked with `chart_variant`: the 24-hour clock can be a [wind rose](./types#wind-rose), the sankey a [chord](./types#chord).
 
 ```yaml live
@@ -151,12 +153,13 @@ sources:
 | `chart_type` | string | `line` | How the series are drawn: see [Chart types](#chart-types) |
 | `chart_variant` | string | the type's first | How a type with variants draws: `clock` or `wind_rose` on `polarBar`, `flow` or `chord` on `sankey`; ignored on other types |
 | `state_bands` | list | - | An entity's states shaded behind the series: see [State bands](./series#state-bands) |
-| `sync_group` | string | - | Charts that move together when you hover or zoom one: see [Linked charts](./series#linked-charts) |
+| `sync_group` | string | - | Charts that move together when you hover or zoom one: see [Linked charts](./linked#linked-charts) |
+| `split` | object | - | Let a line, area, column or scatter chart split into a small chart per series: see [split](./linked#split) |
 | `graph_span` | string | `24h` | How much time the chart shows: see [Time window](./series#time-window) |
 | `span` | object | - | Line the window up with the calendar, or move it back: see [Time window](./series#time-window) |
 | `yaxis` | list | one shared axis | Several Y axes: see [Y axes](./series#y-axes) |
 | `xaxis_type` | string | `category` for `bar`, else `datetime` | `datetime`, `category` or `numeric` |
 | `data_sources` | object | - | LCARdS data sources the series can plot: see [Data Sources](../../core/datasources/) |
-| `style` | object | your theme's chart style | Colours, lines, labels and more: see [Styling](./styling) and [Axes and Labels](./labels) |
+| `style` | object | your theme's chart style | Colours, lines, labels and more: see [Styling](./styling) and [Axes and Labels](./labels); a chart type's own keys (`style.sankey` ...) are on [Options by Chart Type](./options-by-type) |
 
 Older options (`source`, `series_names`, `history_hours`, ...) still work: see [Upgrading](./upgrading).

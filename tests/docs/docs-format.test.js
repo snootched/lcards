@@ -62,6 +62,7 @@ const FORMATTED = [
   'doc/cards/chart/types.md',
   'doc/cards/chart/styling.md',
   'doc/cards/chart/labels.md',
+  'doc/cards/chart/linked.md',
   'doc/cards/chart/examples.md',
   'doc/cards/chart/upgrading.md',
   'doc/cards/astrometrics/index.md',

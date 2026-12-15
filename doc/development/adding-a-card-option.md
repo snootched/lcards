@@ -100,6 +100,8 @@ gap: {
 - **The option table** on the card's reference page (`doc/cards/<card>/...`): a Key / Type / Default / Description row whose type and default match the schema and the code exactly.
 - **A YAML example** that uses the key, in block style. `npm run build` validates every example strictly (schema, unknown keys, registry names), so the example proves the schema accepts the key. Use ` ```yaml live ` when the result is visible (the button, elbow, slider, select menu and MSD examples render real cards) and the sample entities the other examples use. Never mark a block `no-validate` to get past the validator: fix the schema.
 - User pages follow the house format (`.claude/skills/lcards-docs-writer/SKILL.md`); `tests/docs/docs-format.test.js` guards the pages already in it.
+- `tests/docs/schema-docs-coverage.test.js` fails when a key in any card, view or strategy schema is named nowhere in the user docs.
+- **Chart options** also need a row in `OPTION_CHART_TYPES` or `SOURCE_OPTION_CHART_TYPES` (`src/charts/chart-type-options.js`, the chart types the option works on), a link in `DETAILED.chart` (`src/editor/utils/yaml-docs-links.js`) when it isn't on the page its parent key links to, and `npm run docs:chart-options` to regenerate [Options by Chart Type](/cards/chart/options-by-type). `tests/docs/chart-options-doc.test.js` checks all three.
 - A demo view in `demo/views/` when the option is worth showing.
 - Release notes are written once per release, from the commits; there is nothing to add for them now.
 

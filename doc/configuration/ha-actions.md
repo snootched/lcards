@@ -307,13 +307,13 @@ data:
 
 ## Chart Actions
 
-**Split a [chart card](/cards/chart/) into a small chart per series, or join it back, from an automation**, for example to show every room's temperature on its own when the heating comes on. The chart needs an `id` and [`split`](/cards/chart/series#split) in its config; every open dashboard showing that chart follows, unless you target devices or users.
+**Split a [chart card](/cards/chart/) into a small chart per series, or join it back, from an automation**, for example to show every room's temperature on its own when the heating comes on. The chart needs an `id` and [`split`](/cards/chart/linked#split) in its config; every open dashboard showing that chart follows, unless you target devices or users.
 
 ### lcards.split_chart
 
 **Splits the chart, joins it, or toggles between them.** The split is not saved: a reload opens the chart as its config says.
 
-- From another LCARdS card on the same dashboard, the `split-chart` card action does the same without a round trip: see [split](/cards/chart/series#split).
+- From another LCARdS card on the same dashboard, the `split-chart` card action does the same without a round trip: see [split](/cards/chart/linked#split).
 
 ```yaml
 # Every room on its own on the hall tablet while the heating runs

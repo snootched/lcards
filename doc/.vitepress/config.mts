@@ -747,6 +747,8 @@ export default withMermaid(defineConfig({
                 { text: 'Chart Types',     link: '/cards/chart/types' },
                 { text: 'Styling',         link: '/cards/chart/styling' },
                 { text: 'Axes and Labels', link: '/cards/chart/labels' },
+                { text: 'Linked and Split Charts', link: '/cards/chart/linked' },
+                { text: 'Options by Chart Type', link: '/cards/chart/options-by-type' },
                 { text: 'Examples',        link: '/cards/chart/examples' },
                 { text: 'Playground',      link: '/cards/chart/playground' },
                 { text: 'Upgrading',     link: '/cards/chart/upgrading' },

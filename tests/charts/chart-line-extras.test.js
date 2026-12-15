@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 globalThis.document ??= /** @type {any} */ ({ documentElement: {} });
 globalThis.getComputedStyle ??= /** @type {any} */ (() => ({ getPropertyValue: () => '' }));
 const { buildChartOptions } = await import('../../src/charts/chart-options-builder.js');
+const { optionApplies } = await import('../../src/charts/chart-type-options.js');
 
 const H = 3_600_000;
 const two = [{ name: 'Inside', unit: '°C' }, { name: 'Outside', unit: '°C' }];
@@ -78,6 +79,11 @@ test('end labels: name and value in the series colour; the plot leaves room on t
     assert.ok(long.grid.right <= 16 + 600 * 0.4);
     // not on columns
     assert.ok(build('column', { data_labels: { end: true } }).series.every((s) => !s.endLabel));
+    // a line series on a column chart gets one (the chart-type table lists column for it)
+    const mixed = build('column', { data_labels: { end: true } }, { series: [{ name: 'A' }, { name: 'B', type: 'line' }] });
+    assert.deepEqual(mixed.series.filter((s) => s.endLabel).map((s) => s.id), ['s1']);
+    assert.equal(optionApplies('style.data_labels.end', 'column'), true);
+    assert.equal(optionApplies('style.data_labels.end', 'bar'), false);
 });
 
 test('segments: unstacked columns and bars become blocks lined up along the axis, cut at the value', () => {
@@ -142,6 +148,12 @@ test('tracer: changed is the line\'s last change (the value carried to now is no
 test('tracer: none with reduced motion, on columns or with fewer than two points in the stretch', () => {
     assert.deepEqual(plans(build('line', { markers: { tracer: true } }, { reducedMotion: true })), []);
     assert.deepEqual(plans(build('column', { markers: { tracer: true } })), []);
+    // a line series on a column chart runs one (the chart-type table lists column for it)
+    const long = [[0, 1, 2, 3].map((n) => ({ t: n * H, v: 10 + n })), [0, 1, 2, 3].map((n) => ({ t: n * H, v: 20 + n }))];
+    const mixed = build('column', { markers: { tracer: { length: 1 } } }, { series: [{ name: 'A' }, { name: 'B', type: 'line' }], points: long });
+    assert.equal(plans(mixed).length, 1);
+    assert.equal(optionApplies('style.markers.tracer.length', 'column'), true);
+    assert.equal(optionApplies('style.markers.tracer.length', 'bar'), false);
     assert.deepEqual(plans(build('line', { markers: { tracer: true } }, { points: [[{ t: 0, v: 1 }], [{ t: 0, v: 2 }]] })), []);
 });
 

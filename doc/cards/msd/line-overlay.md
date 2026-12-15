@@ -299,7 +299,7 @@ msd:
 
 - `bevel` cuts the corner off; `corner_angle` tilts the cut toward the run going in (`0`) or coming out (`90`).
 - `corner_radius_mode: forced` keeps room for the full radius at every bend, at the cost of more detours and crossings; [Corner Size](./routing#corner-size-target-vs-forced) explains when that helps.
-- `smoothing_mode: chaikin` softens the whole path into curves. Set `smoothing_iterations` too: with `0` nothing changes.
+- `smoothing_mode: chaikin` softens the whole path into curves, in one pass unless `smoothing_iterations` asks for more (up to `5`).
 
 ```yaml live
 type: custom:lcards-msd-card
@@ -360,7 +360,7 @@ msd:
 | `stub_length` | number | the router's | Straight run at each end before the first turn, viewBox units |
 | `corner_room_weight` | number | `routing.corner_room_weight` (`4`) | How hard the router works to give a squeezed corner its full radius. `0` turns it off |
 | `smoothing_mode` | string | `none` | `none` or `chaikin` |
-| `smoothing_iterations` | number | `0` | Smoothing passes, `0` to `5` |
+| `smoothing_iterations` | number | `1` with a `smoothing_mode` | Smoothing passes, `1` to `5` |
 
 ## Styling
 
