@@ -45,7 +45,7 @@ Who calls it:
 
 ### Action payload to options
 
-`handle_borg_assimilate` normalises the action fields before they reach the browser: the flat shortcuts (`site_count`, `tendrils_per_site`, `tendril_length`, `particle_count`, `renderer`, `corruption`, `overrun`, `cube`) become `intro_layers.canvas` params (snake_case keys in `intro_layers.canvas` are converted to camelCase, and win on overlap); `cube: none | detailed | classic` becomes `cube: false` or `cube: true` plus `cubeStyle`; `suppress_persistent` becomes `persistent_layers: {}` unless `persistent_layers` is set; `font_swap` is sent as `fontSwap` and `palette_hue` as `paletteHue`. `IntegrationService` then maps:
+`handle_borg_assimilate` normalises the action fields before they reach the browser: the flat shortcuts (`site_count`, `tendrils_per_site`, `tendril_length`, `particle_count`, `renderer`, `corruption`, `overrun`, `cube`) become `intro_layers.canvas` params (snake_case keys in `intro_layers.canvas` are converted to camelCase, and win on overlap); `cube: none | detailed | classic | model` becomes `cube: false` or `cube: true` plus `cubeStyle` (`src` passes through, the model for `model`); `suppress_persistent` becomes `persistent_layers: {}` unless `persistent_layers` is set; `font_swap` is sent as `fontSwap` and `palette_hue` as `paletteHue`. `IntegrationService` then maps:
 
 | Payload key | `assimilate()` option |
 |---|---|
@@ -196,7 +196,7 @@ document.getElementById('lcards-borg-font-override') // the font style tag, or n
 window.lcards.core.screenEffectManager._slots       // which SEM slots are active
 ```
 
-The intro draws on its own canvas, inserted right after the SEM canvas slot with `pointer-events: none` (so the click still reaches the slot); that canvas carries `data-lcards-renderer` (`webgl` or `canvas`), which tells which worker draws it (`BorgAssimilationEffect.js:89-111`). Logs are tagged `[BorgAssimilationManager]` and `[BorgFont]`.
+The intro draws on its own canvas, inserted right after the SEM canvas slot with `pointer-events: none` (so the click still reaches the slot); that canvas carries `data-lcards-renderer` (`webgl` or `canvas`), which tells which worker draws it (`BorgAssimilationEffect.js:89-111`). With `cubeStyle: 'model'` a second canvas, `data-lcards-borg-model`, follows it: the model drawn on the page ([Screen Effects](screen-effects.md#built-in-presets)). Logs are tagged `[BorgAssimilationManager]` and `[BorgFont]`.
 
 ---
 

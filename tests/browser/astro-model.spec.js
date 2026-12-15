@@ -251,3 +251,23 @@ test('edges.width above 1 draws the edges as thick lines sized to the canvas (F2
     await expect.poll(async () => (await edges()).minRes, { timeout: 5_000 }).toBeGreaterThan(100);
     await page.locator('#mount').screenshot({ path: process.env.EDGE_SHOT ?? 'tmp/astro-model-edges.png' });
 });
+
+test('the Borg models (Sketchfab, WebP textures, byte normals) load as astrometrics models, hologram and original', async ({ page }) => {
+    const missing = [];
+    page.on('response', (r) => { if (r.status() >= 400) missing.push(r.url()); });
+    await mountCase(page, 'astro-model', { width: '800' });
+    await expect.poll(async () => (await model(page))?.state, { timeout: 15_000 }).toBe('ready');
+    for (const [src, material] of [['builtin:borg_cube', 'hologram'], ['builtin:borg_sphere', 'original'], ['builtin:borg_queen', 'original']]) {
+        await page.evaluate(([s, m]) => window.__reconfigure({
+            type: 'custom:lcards-astrometrics-card', height: 400,
+            camera: { view: 'side', views: { side: { target: [0, 0, 0], yaw: 90, tilt: 4, distance: 110 } } },
+            objects: [{ type: 'model', id: 'ship', src: s, size: 60, material: m }]
+        }), [src, material]);
+        await expect.poll(async () => (await model(page))?.state, { timeout: 15_000, message: src }).toBe('ready');
+        const m = await model(page);
+        expect(m.placeholder, src).toBe(false);
+        if (material === 'hologram') expect(m.holo, src).toBeGreaterThan(0);
+    }
+    expect(await cardErrors(page)).toEqual([]);
+    expect(missing.filter((u) => !/favicon/.test(u))).toEqual([]);
+});

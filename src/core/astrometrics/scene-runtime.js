@@ -27,7 +27,7 @@ import { prefersReducedMotion, onReducedMotionChange } from '../../utils/reduced
 import { createLoadingRing, LOADING_RING_CSS } from './loading-ring.js';
 import { createOutlineEditor, OUTLINE_EDITOR_CSS } from './outline-editor.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
-import { bundleUrl } from '../../utils/bundle-url.js';
+import { resolveAssetFileUrl } from '../../utils/asset-file-url.js';
 import { CameraRig, viewToKeys, parseLimits, clampKeys, screenRay, rayPlane, cameraPose, viewHeight, DEFAULT_KEYS } from './camera-rig.js';
 import { ROOT } from './frames.js';
 import { LabelLayer } from './label-layer.js';
@@ -363,30 +363,11 @@ export function createAstroScene(host, config, options = {}) {
   let outlineEdit = null;
 
   /**
-   * A file's URL from a config value: `builtin:<key>` from the LCARdS
-   * library (models or images), `media-source://...` through the Home
-   * Assistant media browser (LCARdS's My models folder, any image), anything
-   * else as given.
+   * A file's URL from a config value (`builtin:`, `media-source://`, a path).
    * @param {string} src
    * @param {'model' | 'image'} kind
-   * @returns {Promise<string>}
    */
-  async function fileUrl(src, kind) {
-    const am = window.lcards?.core?.assetManager;
-    if (src.startsWith('builtin:')) {
-      const key = src.slice('builtin:'.length);
-      const url = kind === 'model' ? am?.resolveModelUrl?.(key) : am?.resolveImageUrl?.(key);
-      if (!url) throw new Error(`no built-in ${kind} '${key}'`);
-      return url;
-    }
-    if (src.startsWith('media-source://')) {
-      const url = await am?.resolveMediaSourceUrl?.(src);
-      if (!url) throw new Error(`could not resolve ${src} through the media browser`);
-      return url;
-    }
-    // a path as given; a built-in /lcards/... path resolves against the bundle folder
-    return bundleUrl(src);
-  }
+  const fileUrl = (src, kind) => resolveAssetFileUrl(src, kind);
 
   const rig = new CameraRig({ onChange: () => requestFrame() });
   /** Objects' bounding spheres, for distance fades and depth slices */

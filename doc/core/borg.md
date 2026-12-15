@@ -117,7 +117,7 @@ When it is restored:
 - The WebGL intro (the default) runs on the graphics card in a worker, so the dashboard stays responsive. Browsers without WebGL2 play the [classic intro](#classic-intro).
 - With the WebGL intro, `particleCount` sets the light pulses travelling along each tendril.
 - In the [actions](/core/borg-actions#lcards-borg-assimilate) these keys are flat fields in snake_case (`site_count`, `tendrils_per_site`, ...), or go under `intro_layers.canvas` in either spelling.
-- On a slow wall tablet, lower `corruption`, use the classic cube or none, or play the classic intro.
+- On a slow wall tablet, lower `corruption`, use the classic cube, a [model](#a-3d-model-in-place-of-the-cube) or no cube, or play the classic intro. The detailed cube is the heaviest part of the WebGL intro.
 
 ```yaml
 # From an automation: a denser intro, no cube
@@ -166,10 +166,53 @@ window.lcards.borg.assimilate({
 | `glowColor` | string | `var(--lcards-yellow)` | Glow at each injection site and around the particles |
 | `renderer` | string | `auto` | `auto` and `webgl` play the WebGL intro where the browser supports WebGL2; `canvas` plays the classic intro |
 | `cube` | boolean | `true` | WebGL intro: a rotating Borg cube emerges at the centre; `false` leaves it out |
-| `cubeStyle` | string | `detailed` | WebGL intro: `detailed` is a solid cube, corner first, covered in machinery with a rail lattice, pulsing glows and a soft halo; `classic` is the lighter glowing wireframe cube |
+| `cubeStyle` | string | `detailed` | WebGL intro: `detailed` is a solid cube, corner first, covered in machinery with a rail lattice, pulsing glows and a soft halo; `classic` is the lighter glowing wireframe cube; `model` shows a [3D model](#a-3d-model-in-place-of-the-cube) instead |
+| `src` | string | `builtin:borg_cube` | With `cubeStyle: model`: the model, a built-in one (`builtin:<key>`), a `/local/...` file, a URL or a `media-source://` file |
 | `corruption` | number | `0.5` | WebGL intro: strength of the signal corruption bursts (block displacement, scanline tearing, colour fringing), 0 to 1; `0` turns them off |
 | `overrun` | number | `0.65` | WebGL intro: how dark the screen gets behind the assimilation front, 0 to 1; `0` draws only the circuitry over the dashboard |
 | `seed` | number | - | WebGL intro: a number gives the same layout every time |
+
+### A 3D model in place of the cube
+
+**Set `cubeStyle: model` to show a textured 3D model where the cube would be: the Borg cube of The Next Generation, a Borg sphere, the Borg Queen, or a model of your own.** It emerges and turns like the cube, over the tendrils and circuitry.
+
+- Without `src` the model is the built-in Borg cube. The Borg Queen faces the screen and sways, and her spine and cables move in slow waves.
+- `src` takes the same files as an astrometrics [model](/cards/astrometrics/objects/ships): any built-in model, a `.glb` file in `/config/www` (`/local/...`), a URL, or a file in the media browser's LCARdS, My models folder.
+- A model costs about what the classic cube does to draw, much less than the detailed cube, so it also suits a wall tablet.
+- If the file cannot be loaded, the intro draws the detailed cube instead.
+
+```yaml
+# From an automation: the Borg Queen in place of the cube
+action: lcards.borg_assimilate
+data:
+  cube: model
+  src: builtin:borg_queen
+```
+
+```js
+// The same from the browser console
+window.lcards.borg.assimilate({
+  intro: {
+    canvas: {
+      cubeStyle: 'model',
+      src: 'builtin:borg_queen',
+    },
+  },
+})
+```
+
+::: details More about models
+- **Built-in Borg models:** the Borg cube and the Borg sphere are by Crusty Bread, the Borg Queen by P3nT4gR4m, all from Sketchfab under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; LCARdS ships them with smaller textures, and the intro animates the Queen's spine and cables. See [Credits](/credits).
+- **Your own model:** the model is fitted to the cube's size and turned like it. A file with Draco compression cannot be read; [Your Own Models](/cards/astrometrics/models#make-it-light) explains how to make a file light.
+- **The connection overlay:** in Borg mode the overlay loads the model while Home Assistant is reachable, so the intro still has it when the connection is lost.
+- **Reduced motion:** the model shows fully out and holds still.
+- **No WebGL:** the classic intro has no cube or model.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `cubeStyle` | string | `detailed` | `model` shows the model in place of the cube |
+| `src` | string | `builtin:borg_cube` | The model: `builtin:borg_cube`, `builtin:borg_sphere`, `builtin:borg_queen`, any other built-in model, a `/local/...` file, a URL or a `media-source://` file |
 
 ### Classic intro
 

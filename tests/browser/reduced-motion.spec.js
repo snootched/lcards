@@ -104,6 +104,16 @@ test.describe('reduced motion', () => {
         await expectNoErrors(page);
     });
 
+    test('a Borg model shows fully out at once and holds still', async ({ page }) => {
+        const { blank, first, second } = await borgShots(page, { cubeStyle: 'model', src: 'builtin:borg_sphere' });
+        const model = page.locator('canvas[data-lcards-borg-model]');
+        await expect(model).toHaveCount(1);
+        expect(Number(await model.evaluate((el) => getComputedStyle(el).opacity))).toBe(1);
+        expect(first.equals(blank), 'the settled picture is drawn').toBe(false);
+        expect(first.equals(second), 'it does not move').toBe(true);
+        await expectNoErrors(page);
+    });
+
     test('the classic Borg intro holds its settled picture too', async ({ page }) => {
         const { blank, first, second } = await borgShots(page, { renderer: 'canvas' });
         expect(first.equals(blank), 'the settled picture is drawn').toBe(false);

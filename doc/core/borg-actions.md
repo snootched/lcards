@@ -59,6 +59,14 @@ data:
 ```
 
 ```yaml
+# The Borg Queen in place of the cube (see "A 3D model in place of the cube")
+action: lcards.borg_assimilate
+data:
+  cube: model
+  src: builtin:borg_queen
+```
+
+```yaml
 # No cube, gentler corruption, the dashboard still visible behind the front
 action: lcards.borg_assimilate
 data:
@@ -110,7 +118,8 @@ data:
 | `tendril_length` | number | `600` | Longest tendril reach in pixels, 100 to 1200 |
 | `particle_count` | number | `2` | Nano-probe particles per tendril, 0 to 6; `0` turns them off |
 | `renderer` | string | `auto` | `auto` or `webgl`: the WebGL intro where the browser supports it; `canvas`: the [classic intro](/core/borg#classic-intro) |
-| `cube` | string | `detailed` | WebGL intro: `detailed` (solid cube with machinery, lattice, glows and halo), `classic` (wireframe) or `none` (no cube) |
+| `cube` | string | `detailed` | WebGL intro: `detailed` (solid cube with machinery, lattice, glows and halo), `classic` (wireframe), `model` (the 3D model in `src`) or `none` (no cube) |
+| `src` | string | `builtin:borg_cube` | With `cube: model`: the [model](/core/borg#a-3d-model-in-place-of-the-cube), `builtin:borg_cube`, `builtin:borg_sphere`, `builtin:borg_queen`, any other built-in model, a `/local/...` file or a URL |
 | `corruption` | number | `0.5` | WebGL intro: signal corruption strength, 0 to 1; `0` turns it off |
 | `overrun` | number | `0.65` | WebGL intro: darkness behind the assimilation front, 0 to 1 |
 | `transition_style` | string | `blur_fade` | Palette transition: `blur_fade`, `flash`, `fade_only` or `off` |

@@ -26,7 +26,7 @@ function config(partial) {
 describe('collectOverlayNeeds: what each mode uses', () => {
     it('nothing while the overlay is off', () => {
         const needs = collectOverlayNeeds(config({ enabled: false, message: { mode: 'borg' } }));
-        assert.deepEqual(needs, { presets: [], fonts: [], soundEvents: [], cards: [] });
+        assert.deepEqual(needs, { presets: [], fonts: [], soundEvents: [], cards: [], models: [] });
     });
 
     it('Borg mode: the intro preset, its layers, the Borg font and both sounds', () => {
@@ -35,6 +35,22 @@ describe('collectOverlayNeeds: what each mode uses', () => {
         assert.deepEqual(needs.fonts, ['lcards_borg']);
         assert.deepEqual(needs.soundEvents.sort(), ['borg_assimilate', 'borg_deassimilate']);
         assert.deepEqual(needs.cards, []);
+        assert.deepEqual(needs.models, [], 'the code-made cube needs no file');
+    });
+
+    it('Borg mode with a model: the model file (default the built-in Borg cube)', () => {
+        const withSrc = collectOverlayNeeds(config({
+            message: { mode: 'borg', borgLayers: { canvas: { preset: 'borg-assimilation', cubeStyle: 'model', src: 'builtin:borg_queen' } } },
+        }));
+        assert.deepEqual(withSrc.models, ['builtin:borg_queen']);
+        const noSrc = collectOverlayNeeds(config({
+            message: { mode: 'borg', borgLayers: { canvas: { preset: 'borg-assimilation', cubeStyle: 'model' } } },
+        }));
+        assert.deepEqual(noSrc.models, ['builtin:borg_cube']);
+        const off = collectOverlayNeeds(config({
+            message: { mode: 'borg', borgLayers: { canvas: { preset: 'borg-assimilation', cube: false, cubeStyle: 'model' } } },
+        }));
+        assert.deepEqual(off.models, [], 'no cube, no model');
     });
 
     it('Borg mode without the font swap needs no Borg font', () => {

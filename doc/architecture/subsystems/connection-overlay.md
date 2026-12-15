@@ -320,16 +320,17 @@ So every `loadConfig()` (startup, a saved or broadcast change, each reconnect) s
 
 `collectOverlayNeeds(cfg)` (pure) lists what the resolved config uses for its mode, on the disconnect and the reconnect after it:
 
-| Mode | Presets | Fonts | Sound events | Cards |
-|------|---------|-------|--------------|-------|
-| Borg | `borg-assimilation`, `borgLayers.backdrop` / `.color` | `lcards_borg` (unless `fontSwap: false`) | `borg_assimilate`, `borg_deassimilate` | none |
-| Text | `layers.*` | `message.font`, `reconnected.font` (banner on) | none | none |
-| Card | `layers.*` | as text (a card that fails to mount falls back to it) | `card_tap`, `card_hold`, `card_double_tap` (with a card) | `content`, `reconnected.content` (banner on) |
+| Mode | Presets | Fonts | Sound events | Cards | Models |
+|------|---------|-------|--------------|-------|--------|
+| Borg | `borg-assimilation`, `borgLayers.backdrop` / `.color` | `lcards_borg` (unless `fontSwap: false`) | `borg_assimilate`, `borg_deassimilate` | none | `borgLayers.canvas.src` with `cubeStyle: 'model'` (default `builtin:borg_cube`) |
+| Text | `layers.*` | `message.font`, `reconnected.font` (banner on) | none | none | none |
+| Card | `layers.*` | as text (a card that fails to mount falls back to it) | `card_tap`, `card_hold`, `card_double_tap` (with a card) | `content`, `reconnected.content` (banner on) | none |
 
 `OverlayWarmup.warm()` loads them and keeps them in memory, so nothing depends on the HTTP cache (which a release's new chunk names, or a small kiosk cache, empties):
 
 - **Presets:** `screenEffectManager.preloadPreset(name)` runs the preset's `preload()` ([Screen Effects](screen-effects.md#preset-api-shape)); the imported module stays loaded.
 - **Fonts:** `assetManager.preloadFont(key)` links the stylesheet and downloads the face (`document.fonts.load()`), which the browser otherwise does only when text is drawn in it.
+- **Models:** `preloadBorgModel(src)` (`BorgAssimilationEffect.js`) loads the model layer's chunk and parses the file; the parsed model stays in memory for the intro.
 - **Sounds:** `soundManager.preloadEvent(event)` buffers the sound the event plays now ([Sound System](sound-system.md#audio-asset-resolution)); a silent event loads nothing.
 - **Cards:** each card is mounted once in an invisible, inert host near `<home-assistant>` (inside the viewport, since some cards wait until they are on screen) for 3 s, then removed. Its code (Home Assistant's lazy card modules, LCARdS lazy chunks such as the chart code), fonts and files load. A card config is mounted once per page; a failed one is tried again.
 

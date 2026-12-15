@@ -332,7 +332,8 @@ data:
 | `glowColor` | colour | `#00ff66` | Glow at each site and round the particles |
 | `renderer` | string | `auto` | `auto` or `webgl`: the WebGL intro where the browser supports it; `canvas`: the classic intro |
 | `cube` | boolean | `true` | WebGL: the Borg cube in the middle |
-| `cubeStyle` | string | `detailed` | WebGL: `detailed` (solid cube with machinery, rail lattice, pulsing glows and a halo) or `classic` (wireframe) |
+| `cubeStyle` | string | `detailed` | WebGL: `detailed` (solid cube with machinery, rail lattice, pulsing glows and a halo), `classic` (wireframe) or `model` (a [3D model](/core/borg#a-3d-model-in-place-of-the-cube)) |
+| `src` | string | `builtin:borg_cube` | WebGL, `cubeStyle: model`: the model, a built-in one (`builtin:<key>`), a `/local/...` file, a URL or a `media-source://` file |
 | `corruption` | number | `0.5` | WebGL: signal corruption strength, 0 to 1; `0` turns it off |
 | `overrun` | number | `0.65` | WebGL: how dark the screen gets behind the assimilation front, 0 to 1 |
 | `seed` | number | - | WebGL: the same layout every time |
