@@ -59,7 +59,7 @@ import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { isInteractive } from '../utils/button-interactive.js';
 import { bundleUrl } from '../utils/bundle-url.js';
-import { resolveStateColor } from '../utils/state-color-resolver.js';
+import { resolveStateColor, stateKeyFor } from '../utils/state-color-resolver.js';
 import { ColorUtils } from '../core/themes/ColorUtils.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { resolveThemeTokensRecursive } from '../utils/lcards-theme.js';
@@ -200,6 +200,8 @@ export class LCARdSButton extends LCARdSCard {
         this._segmentCleanups = [];
         this._segmentElements = new Map(); // Stores segment ID → { element, segment config }
         this._segmentEntityStates = new Map(); // Stores entity ID → last known state
+        /** @type {Map<string, number>} segment id → latest text evaluation (newest wins) */
+        this._segmentTextSeq = new Map();
         this._registeredSegmentAnimations = new Set(); // Tracks which segments have animations registered
 
         // Background animation support
@@ -1304,7 +1306,7 @@ export class LCARdSButton extends LCARdSCard {
 
                 // Apply initial style based on entity state (or default if no entity)
                 // Pass null for interaction state, entity state for entity (or null if no entity)
-                const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState);
+                const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId);
                 this._applySegmentStyle(element, initialStyle);
 
                 // Always attach segment listeners for styling and interaction
@@ -1660,11 +1662,16 @@ export class LCARdSButton extends LCARdSCard {
      * state changes automatically update the displayed label.
      *
      * Safe to call multiple times; silently no-ops if DOM is not ready.
+     * Templates evaluate against the segment's entity (its own, else the card's).
+     * Runs after each render and when a segment's entity changes.
      *
      * @private
+     * @param {Set<string>|null} [changedEntityIds] - Only segments following these entities
+     * @param {any} [hass] - The snapshot that changed them: the core's entity cache is
+     *   updated after _onHassChanged, so reading it there gives the previous state
      * @returns {Promise<void>}
      */
-    async _applySegmentText() {
+    async _applySegmentText(changedEntityIds = null, hass = this.hass) {
         if (!this._processedSegments || this._processedSegments.length === 0) {
             return;
         }
@@ -1676,21 +1683,31 @@ export class LCARdSButton extends LCARdSCard {
 
         for (const segment of this._processedSegments) {
             if (segment.text == null) continue;
+            const entityId = segment.entity || this.config.entity;
+            if (changedEntityIds && !changedEntityIds.has(entityId)) continue;
 
             const elements = svgContainer.querySelectorAll(segment.selector);
             if (elements.length === 0) continue;
+
+            // Newest evaluation wins: an earlier one (a Jinja2 round trip) may finish later
+            const seq = this._segmentTextSeq;
+            const token = (seq.get(segment.id) ?? 0) + 1;
+            seq.set(segment.id, token);
 
             // Evaluate template (handles [[[JS]]], {token}, Jinja2, plain strings)
             let resolvedText;
             try {
                 resolvedText = await this.processTemplate(String(segment.text), {
                     field: `${this.config.component || 'svg'}.segments.${segment.id}.text`,
+                    ...(segment.entity && segment.entity !== this.config.entity
+                        ? { entity: hass?.states?.[segment.entity] ?? null } : {}),
                 });
             } catch (err) {
                 lcardsLog.warn(`[LCARdSButton] Failed to evaluate text template for segment "${segment.id}"`, err);
                 resolvedText = String(segment.text);
             }
 
+            if (seq.get(segment.id) !== token) continue;
             elements.forEach(el => {
                 el.textContent = resolvedText ?? '';
             });
@@ -1713,7 +1730,9 @@ export class LCARdSButton extends LCARdSCard {
      * @private
      * @param {Object} style - Style configuration object
      * @param {string|null} interactionState - Interaction state (hover, pressed, or null)
-     * @param {string|null} entityState - Entity state (on, off, playing, etc. or null)
+     * @param {string|null} entityState - The segment entity's state (on, off, 42, etc. or null)
+     * @param {string|null} [entityId] - The segment's entity (its own, else the card's): the
+     *   card's `ranges_attribute` and `state_attribute` apply only when it is the card's entity
      * @returns {Object} Resolved style object with concrete values
      *
      * @example
@@ -1722,16 +1741,21 @@ export class LCARdSButton extends LCARdSCard {
      * _resolveSegmentStyleForState(style, null, 'on') // Returns active value (on → active)
      * _resolveSegmentStyleForState(style, 'pressed', 'on') // Returns pressed value (interaction priority)
      */
-    _resolveSegmentStyleForState(style, interactionState = null, entityState = null) {
+    _resolveSegmentStyleForState(style, interactionState = null, entityState = null, entityId = this.config.entity) {
         if (!style || typeof style !== 'object') {
             return {};
         }
 
-        // Get entity object for actual state lookup
-        const entity = entityState && this.config.entity ?
-            this.hass.states[this.config.entity] : null;
-        const actualState = entity?.state;
-        const classifiedState = this._mapEntityStateToStyleState(actualState || entityState);
+        // The state is the segment's own (its entity, else the card's): exact-state and
+        // number keys follow it. The card-level ranges_attribute / state_attribute read the
+        // card's entity, so they apply only to segments that follow the card's entity.
+        const actualState = entityState;
+        // no state classifies as 'default' (as before: the old code passed null through)
+        const classifiedState = this._mapEntityStateToStyleState(/** @type {string} */ (entityState));
+        const followsCard = !entityId || entityId === this.config.entity;
+        const resolveKeyed = (/** @type {any} */ colorConfig, /** @type {any} */ fallback) => followsCard
+            ? this._resolveStateValue({ actualState, classifiedState, colorConfig, fallback })
+            : this._resolveTemplateValue(resolveStateColor({ actualState, classifiedState, colorConfig, fallback }));
 
         // Check if this is a state-first format (state → properties) or property-first format (property → states)
         const firstKey = Object.keys(style)[0];
@@ -1750,16 +1774,11 @@ export class LCARdSButton extends LCARdSCard {
                 return style[interactionState];
             }
 
-            // Priority 2: Entity state using resolveStateColor pattern
+            // Priority 2: Entity state: exact state, number keys, then classified state
             if (entityState) {
-                // Try actual entity state first
-                if (actualState && style[actualState]) {
-                    return style[actualState];
-                }
-
-                // Try classified state (on → active, off → inactive, etc.)
-                if (classifiedState && style[classifiedState]) {
-                    return style[classifiedState];
+                const key = stateKeyFor({ actualState, classifiedState, colorConfig: style });
+                if (key && key !== 'default' && style[key]) {
+                    return style[key];
                 }
             }
 
@@ -1789,12 +1808,7 @@ export class LCARdSButton extends LCARdSCard {
 
                     // Priority 2: Entity state using resolveStateColor
                     if (entityState) {
-                        const resolved = this._resolveStateValue({
-                            actualState,
-                            classifiedState,
-                            colorConfig: value,
-                            fallback: value.default || value.inactive
-                        });
+                        const resolved = resolveKeyed(value, value.default || value.inactive);
                         if (resolved !== undefined) {
                             resolvedStyle[property] = resolved;
                             return;
@@ -1851,11 +1865,11 @@ export class LCARdSButton extends LCARdSCard {
         }
 
         // Resolve styles for interaction states
-        const hoverStyle = this._resolveSegmentStyleForState(segment.style, 'hover', entityState);
-        const pressedStyle = this._resolveSegmentStyleForState(segment.style, 'pressed', entityState);
+        const hoverStyle = this._resolveSegmentStyleForState(segment.style, 'hover', entityState, entityId);
+        const pressedStyle = this._resolveSegmentStyleForState(segment.style, 'pressed', entityState, entityId);
 
         // Apply initial state (entity state or default)
-        const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState);
+        const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId);
         this._applySegmentStyle(element, initialStyle);
 
         // Check if segment has animations
@@ -2039,7 +2053,7 @@ export class LCARdSButton extends LCARdSCard {
                 }
 
                 // Resolve and apply new style (no interaction state, just entity state)
-                const newStyle = this._resolveSegmentStyleForState(segment.style, null, newEntityState);
+                const newStyle = this._resolveSegmentStyleForState(segment.style, null, newEntityState, entityId);
                 this._applySegmentStyle(element, newStyle);
 
                 // Trigger entity change animation if segment has animations
@@ -2447,6 +2461,9 @@ export class LCARdSButton extends LCARdSCard {
 
             // Setup segment animations after interactivity
             this._setupSegmentAnimations();
+
+            // Text written into the segments' own <text> elements (segment `text`)
+            this._applySegmentText().catch((err) => lcardsLog.warn('[LCARdSButton] Segment text failed', err));
 
             // Setup component-level animations (e.g. stagger-grid on all bars)
             // These use the SVG container as scope so multi-element selectors work.
@@ -6853,6 +6870,7 @@ export class LCARdSButton extends LCARdSCard {
                 changedEntities: Array.from(changedEntityIds)
             });
             this._refreshSegmentStyles(changedEntityIds);
+            this._applySegmentText(changedEntityIds, hass).catch((err) => lcardsLog.warn('[LCARdSButton] Segment text failed', err));
         }
     }
 

@@ -22,7 +22,7 @@ topics:
     title: Buttons and elbows
     groups:
       - title: Buttons
-        views: [button-presets, button-states, button-components, button-dpad-voyager, button-brackets-radar, actions-confirmation, text-fit]
+        views: [button-presets, button-states, button-components, button-dpad-voyager, button-brackets-radar, actions-confirmation, text-fit, segment-entities]
       - title: Elbows
         views: [elbows]
       - title: LCARS patterns
@@ -1130,6 +1130,15 @@ releases:
           - "Raise an alert while editing (another tab, or the lcards.red_alert action): nothing shows until you leave edit mode, then the alert shows and resets to green 15 seconds later."
         session: "Backlog clean-up"
         docs: /cards/alert-overlay/#limitations
+        public: false
+      - file: segment-entities
+        summary: "Custom SVG parts that follow their own entities"
+        description:
+          - "Four parts of one drawing, each on its own helper while the card follows LCARdS Test Toggle: POWER colours its square by number (green above 70, red below 30), SHIELDS turns blue between 20 and 70, the mode select picks green, yellow or red by exact state, and the last square pulses faster as POWER rises."
+          - "The numbers under the squares are each part's own text readout."
+          - "Move the sliders and pick a mode: only the matching part changes. Flip the card's toggle elsewhere: nothing here changes."
+        session: "Schematic Phase 0"
+        docs: /cards/button/components#segment-keys
         public: false
       - file: borg
         summary: "Borg assimilation: the detailed cube and Borg sounds"

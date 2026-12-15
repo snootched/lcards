@@ -694,6 +694,10 @@ export function getButtonSchema(options = {}) {
                                             }
                                         }
                                     },
+                                    text: {
+                                        type: 'string',
+                                        description: 'Text written into the segment\'s element (an SVG <text>). May be a template; {entity.state} is the segment\'s own entity'
+                                    },
                                     animations: {
                                         type: 'array',
                                         items: animationSchema
@@ -786,6 +790,10 @@ export function getButtonSchema(options = {}) {
                                             ]
                                         }
                                     }
+                                },
+                                text: {
+                                    type: 'string',
+                                    description: 'Text written into the segment\'s element (an SVG <text>). May be a template; {entity.state} is the segment\'s own entity'
                                 },
                                 animations: {
                                     type: 'array',
@@ -931,6 +939,10 @@ export function getButtonSchema(options = {}) {
                                             ]
                                         }
                                     }
+                                },
+                                text: {
+                                    type: 'string',
+                                    description: 'Text written into the segment\'s element (an SVG <text>). May be a template; {entity.state} is the segment\'s own entity'
                                 },
                                 animations: {
                                     type: 'array',

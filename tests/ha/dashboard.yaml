@@ -874,3 +874,28 @@ views:
             title: In the layout card
             entities:
               - input_boolean.lcards_test_toggle
+  - title: Segments
+    path: segments
+    cards:
+      # a segment readout and colour on their own entity, while the card follows the toggle
+      # (tests/ha/segments.spec.js: Home Assistant updates the core's entity cache after
+      # the card hears of the change, which the harness does not reproduce)
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        svg:
+          viewBox: 0 0 200 120
+          content: >-
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">
+            <rect id="shields" x="10" y="10" width="80" height="80"/>
+            <text id="shields_text" x="50" y="112" text-anchor="middle" style="fill: var(--lcars-orange)">-</text>
+            </svg>
+          segments:
+            shields:
+              entity: input_number.lcards_test_shields
+              style:
+                fill:
+                  between:20:70: "#0000ff"
+                  default: "#888888"
+            shields_text:
+              entity: input_number.lcards_test_shields
+              text: "{entity.state}"

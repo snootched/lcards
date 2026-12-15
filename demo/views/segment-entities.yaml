@@ -1,0 +1,90 @@
+# Schematic Phase 0: custom SVG segments that follow their own entities (number keys,
+# exact states, a map_range pulse and a text readout), not the card's.
+title: Segment entities
+path: segment-entities
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 12, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: SHIELDS } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 12, rows: 1 }
+      - type: custom:lcards-select-menu
+        entity: input_select.lcards_test_mode
+        preset: toggle-tab
+        grid: { columns: 3 }
+        grid_options: { columns: 12, rows: 1 }
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        grid_options: { columns: 12, rows: 4 }
+        svg:
+          viewBox: 0 0 400 140
+          content: >-
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140">
+            <rect id="power" x="10" y="10" width="80" height="80" rx="12"/>
+            <rect id="shields" x="110" y="10" width="80" height="80" rx="12"/>
+            <rect id="mode" x="210" y="10" width="80" height="80" rx="12"/>
+            <rect id="pulse" x="310" y="10" width="80" height="80" rx="12"/>
+            <text id="power_text" x="50" y="125" text-anchor="middle" style="fill: var(--lcars-orange); font-size: 22px">-</text>
+            <text id="shields_text" x="150" y="125" text-anchor="middle" style="fill: var(--lcars-orange); font-size: 22px">-</text>
+            <text id="mode_text" x="250" y="125" text-anchor="middle" style="fill: var(--lcars-orange); font-size: 22px">-</text>
+            </svg>
+          segments:
+            # above 70 green, below 30 red, otherwise orange: follows POWER, not the card's toggle
+            power:
+              entity: input_number.lcards_test_power
+              style:
+                fill:
+                  above:70: var(--lcars-green)
+                  below:30: var(--lcars-red)
+                  default: var(--lcars-orange)
+            shields:
+              entity: input_number.lcards_test_shields
+              style:
+                fill:
+                  between:20:70: var(--lcars-blue)
+                  default: var(--lcars-gray)
+            # an exact state of the mode select
+            mode:
+              entity: input_select.lcards_test_mode
+              style:
+                fill:
+                  alpha: var(--lcars-green)
+                  beta: var(--lcars-yellow)
+                  gamma: var(--lcars-red)
+            # pulses faster as POWER rises
+            pulse:
+              entity: input_number.lcards_test_power
+              style:
+                fill: var(--lcars-yellow)
+              animations:
+                - trigger: on_load
+                  preset: pulse
+                  loop: true
+                  duration:
+                    map_range:
+                      entity: input_number.lcards_test_power
+                      input: [0, 100]
+                      output: [2000, 300]
+            power_text:
+              entity: input_number.lcards_test_power
+              text: "{entity.state}"
+            shields_text:
+              entity: input_number.lcards_test_shields
+              text: "{entity.state}"
+            mode_text:
+              entity: input_select.lcards_test_mode
+              text: "{entity.state}"

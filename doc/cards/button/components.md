@@ -93,7 +93,7 @@ dpad:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `entity` | string | the card's `entity` | The entity this segment shows and acts on |
+| `entity` | string | the card's `entity` | The entity this segment shows and acts on. Its state picks the segment's state colours (exact states, number keys such as `above:70`, classified states) and fills `{entity.state}` in its `text`; the card's `ranges_attribute` and `state_attribute` apply only to segments that follow the card's entity |
 | `tap_action` | object | - | What a tap on the segment does: see [Actions](/core/actions) |
 | `hold_action` | object | - | What a hold does |
 | `double_tap_action` | object | - | What a double tap does |
