@@ -22,7 +22,7 @@ topics:
     title: Buttons and elbows
     groups:
       - title: Buttons
-        views: [button-presets, button-states, button-components, button-dpad-voyager, button-brackets-radar, actions-confirmation, text-fit, segment-entities]
+        views: [button-presets, button-states, button-components, button-dpad-voyager, button-brackets-radar, actions-confirmation, text-fit, segment-entities, schematic-warp-core]
       - title: Elbows
         views: [elbows]
       - title: LCARS patterns
@@ -1130,6 +1130,16 @@ releases:
           - "Raise an alert while editing (another tab, or the lcards.red_alert action): nothing shows until you leave edit mode, then the alert shows and resets to green 15 seconds later."
         session: "Backlog clean-up"
         docs: /cards/alert-overlay/#limitations
+        public: false
+      - file: schematic-warp-core
+        summary: "Schematic: the warp core drawing and SVG groups"
+        description:
+          - "Left: the built-in warp core drawing alone (svg.src: builtin:warp_core): its colours and the pulse come from the drawing's own markup."
+          - "Middle: the same drawing with its four groups bound, one entity each: matter lights from the chamber out as POWER rises, antimatter as SHIELDS rises, the pulse runs faster with POWER, and the hatch opens POWER's more-info."
+          - "Right: a group of your own drawing (svg.groups.charge): five cells lit left to right by SHIELDS."
+          - "Our own drawing of a CBS Studios design (scripts/make-schematic-warp-core.mjs)."
+        session: "Schematic"
+        docs: /cards/button/custom-svg#groups
         public: false
       - file: segment-entities
         summary: "Custom SVG parts that follow their own entities"

@@ -603,11 +603,44 @@ export function getButtonSchema(options = {}) {
                 type: 'object',
                 properties: {
                     content: { type: 'string' },
-                    src: { type: 'string' },
+                    src: { type: 'string', description: 'The drawing: a built-in one (builtin:warp_core), a file in Home Assistant (/local/...), a media-source:// item or a URL' },
                     viewBox: { type: 'string' },
                     preserveAspectRatio: { type: 'string' },
                     enable_tokens: { type: 'boolean' },
                     allow_scripts: { type: 'boolean' },
+                    groups: {
+                        type: 'object',
+                        description: 'Groups of the drawing\'s parts, each bound to one value. Groups marked in the drawing (data-lcards-group) need only an entity; a group named here can also list its own segments.',
+                        additionalProperties: {
+                            type: 'object',
+                            additionalProperties: false,
+                            description: 'One group: its parts and the entity that drives them',
+                            properties: {
+                                type: {
+                                    type: 'string',
+                                    enum: ['level', 'state', 'pulse'],
+                                    description: 'What the value does: level lights the parts one by one through input, state makes them follow the entity (state colours, more-info on a tap), pulse runs a glow along them, faster as the value rises. Default: from the drawing, else state.',
+                                },
+                                segments: {
+                                    type: 'array',
+                                    items: { type: 'string' },
+                                    description: 'The part ids in the group, in order (the first lights first). Replaces the drawing\'s own list.',
+                                },
+                                color: { type: 'string', pattern: COLOR_VALUE_PATTERN, description: 'A level group: the colour of its lit parts. Default: each part\'s colour from the drawing (data-lcards-fill), else orange.' },
+                                entity: { type: 'string', description: 'The entity whose value drives the group', 'x-ui-hints': { selector: { entity: {} } } },
+                                attribute: { type: 'string', description: 'An attribute of the entity to follow in place of its state' },
+                                input: {
+                                    type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2,
+                                    description: 'The values for the low and the high end, [low, high]: none lit and all lit, or the slowest and the fastest pulse. Default: [0, 100].',
+                                },
+                                output: {
+                                    type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2,
+                                    description: 'A pulse group: the length of one sweep at the low and the high end of input, ms. Default: [2400, 600].',
+                                },
+                                enabled: { type: 'boolean', description: 'A pulse group: false stops the pulse. Default: true.' },
+                            },
+                        },
+                    },
                     segments: {
                         type: 'object',
                         description: 'Segment configurations keyed by ID. Use "default" for shared config.',
@@ -693,6 +726,10 @@ export function getButtonSchema(options = {}) {
                                                 ]
                                             }
                                         }
+                                    },
+                                    attribute: {
+                                        type: 'string',
+                                        description: 'An attribute of the segment\'s entity whose value its state colours follow, in place of the state (number keys such as above:70 included)'
                                     },
                                     text: {
                                         type: 'string',
@@ -790,6 +827,10 @@ export function getButtonSchema(options = {}) {
                                             ]
                                         }
                                     }
+                                },
+                                attribute: {
+                                    type: 'string',
+                                    description: 'An attribute of the segment\'s entity whose value its state colours follow, in place of the state (number keys such as above:70 included)'
                                 },
                                 text: {
                                     type: 'string',
@@ -939,6 +980,10 @@ export function getButtonSchema(options = {}) {
                                             ]
                                         }
                                     }
+                                },
+                                attribute: {
+                                    type: 'string',
+                                    description: 'An attribute of the segment\'s entity whose value its state colours follow, in place of the state (number keys such as above:70 included)'
                                 },
                                 text: {
                                     type: 'string',

@@ -23,7 +23,7 @@ const root      = resolve(__dirname, '..');
 const SRC  = resolve(root, 'src/assets');
 const DEST = resolve(root, 'custom_components/lcards');
 
-const ASSET_DIRS = ['fonts', 'msd', 'sounds', 'images', 'models'];
+const ASSET_DIRS = ['fonts', 'msd', 'sounds', 'images', 'models', 'svg'];
 // Mirrored exactly (emptied first): a font removed from src/assets/fonts must not
 // stay servable from an old build (fonts whose licence can't be confirmed, 2026-12).
 const MIRROR_DIRS = new Set(['fonts']);

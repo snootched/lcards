@@ -649,7 +649,7 @@ export const animationSchema = {
         },
         target: {
             type: 'string',
-            description: 'CSS selector for a single animation target element, or `background` to animate the card\'s background_animation effects (their config keys in params, with preset: custom).'
+            description: 'CSS selector for a single animation target element, `background` to animate the card\'s background_animation effects (their config keys in params, with preset: custom), or on a button with a custom SVG the name of one of its groups (svg.groups), to run over the group\'s parts in order.'
         },
         effect: {
             type: 'integer',

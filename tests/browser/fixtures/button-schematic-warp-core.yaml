@@ -1,0 +1,15 @@
+# The built-in warp core drawing (svg.src: builtin:warp_core) with its markup colours,
+# one part on its own entity and the hatch tappable (tests/browser/schematic-warp-core.spec.js).
+type: custom:lcards-button
+svg:
+  src: builtin:warp_core
+  segments:
+    matter_constrictor_1:
+      entity: input_number.lcards_test_power
+      style:
+        fill:
+          above:70: "#ff6600"
+    dilithium_hatch:
+      entity: input_number.lcards_test_shields
+      tap_action:
+        action: more-info

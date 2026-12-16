@@ -1,0 +1,63 @@
+# Schematic: the built-in warp core drawing (svg.src: builtin:warp_core) with its groups
+# from the drawing's markup: one value per group. matter and antimatter light from the
+# chamber out (POWER, SHIELDS), the pulse runs faster with POWER, the hatch opens
+# more-info. Left: the drawing alone.
+title: Warp core
+path: schematic-warp-core
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: SHIELDS } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      # the drawing alone
+      - type: custom:lcards-button
+        svg:
+          src: builtin:warp_core
+        grid_options: { columns: 12, rows: 10 }
+      # the groups: one entity each
+      - type: custom:lcards-button
+        svg:
+          src: builtin:warp_core
+          groups:
+            matter:
+              entity: input_number.lcards_test_power
+            antimatter:
+              entity: input_number.lcards_test_shields
+            pulse:
+              entity: input_number.lcards_test_power
+            hatch:
+              entity: input_number.lcards_test_power
+        grid_options: { columns: 12, rows: 10 }
+      # a group of your own drawing: five cells lit by SHIELDS
+      - type: custom:lcards-button
+        svg:
+          content: |
+            <svg viewBox="0 0 300 80">
+              <rect id="cell_1" x="10" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_2" x="68" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_3" x="126" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_4" x="184" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_5" x="242" y="10" width="50" height="60" rx="8"/>
+            </svg>
+          groups:
+            charge:
+              type: level
+              segments: [cell_1, cell_2, cell_3, cell_4, cell_5]
+              color: var(--lcars-orange)
+              entity: input_number.lcards_test_shields
+        grid_options: { columns: 12, rows: 3 }

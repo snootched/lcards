@@ -2869,9 +2869,10 @@ export class LCARdSCard extends LCARdSNativeCard {
      * for animations today, but intentionally not field-specific — see
      * resolveAnimParams.js's map_range descriptor shape).
      * Used by `_updateTrackedEntities` so an entity referenced only via
-     * map_range still triggers hass-change forwarding.
+     * map_range still triggers hass-change forwarding (the button also runs it over
+     * its SVG-scoped animations).
      *
-     * @private
+     * @protected
      * @param {*} node - Config node (object, array, or scalar)
      * @param {Set<string>} [out] - Accumulator set
      * @returns {Set<string>} Collected entity IDs

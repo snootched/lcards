@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 852">
+  <!-- Warp core, U.S.S. Enterprise NCC-1701-D, after the design seen in Star Trek: The Next Generation.
+       Star Trek is owned by CBS Studios Inc. Drawn by LCARdS (scripts/make-schematic-warp-core.mjs)
+       as part of a non-commercial fan production. -->
+  <path id="matter_injector" d="M 128 10 H 272 Q 280 10 278 18 L 240 80 H 160 L 122 18 Q 120 10 128 10 Z" data-lcards-fill="var(--lcards-gray-medium)"/>
+  <rect id="upper_mcs_cap" x="126" y="83" width="148" height="16" rx="8" data-lcards-fill="var(--lcards-gray-medium-dark)"/>
+  <g data-lcards-group="matter" data-lcards-type="level" data-lcards-dim="var(--lcards-blue-darkest)">
+    <rect id="matter_constrictor_8" x="138" y="103" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="8"/>
+    <rect id="matter_constrictor_7" x="138" y="134" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="7"/>
+    <rect id="matter_constrictor_6" x="138" y="165" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="6"/>
+    <rect id="matter_constrictor_5" x="138" y="196" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="5"/>
+    <rect id="matter_constrictor_4" x="138" y="227" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="4"/>
+    <rect id="matter_constrictor_3" x="138" y="258" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="3"/>
+    <rect id="matter_constrictor_2" x="138" y="289" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="2"/>
+    <rect id="matter_constrictor_1" x="138" y="320" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="1"/>
+  </g>
+  <rect id="upper_collar" x="108" y="350" width="184" height="16" rx="8" data-lcards-fill="var(--lcards-gray-medium-dark)"/>
+  <rect id="power_transfer_left" x="6" y="411" width="87" height="30" rx="15" data-lcards-fill="var(--lcards-orange)"/>
+  <rect id="power_transfer_right" x="307" y="411" width="87" height="30" rx="15" data-lcards-fill="var(--lcards-orange)"/>
+  <path id="reaction_chamber" d="M 94 368 H 306 L 324 386 V 466 L 306 484 H 94 L 76 466 V 386 Z" data-lcards-fill="var(--lcards-gray-dark)"/>
+  <circle id="dilithium_housing" cx="200" cy="426" r="33" data-lcards-fill="var(--lcards-gray-medium)"/>
+  <circle id="dilithium_hatch" cx="200" cy="426" r="25" data-lcards-fill="var(--lcards-moonlight)" data-lcards-group="hatch" data-lcards-type="state"/>
+  <g id="chamber_windows_left" data-lcards-fill="var(--lcards-yellow-light)"><rect x="148" y="418" width="11" height="16" rx="2"/><rect x="133" y="418" width="11" height="16" rx="2"/><rect x="118" y="418" width="11" height="16" rx="2"/><rect x="103" y="418" width="11" height="16" rx="2"/><rect x="88" y="418" width="11" height="16" rx="2"/></g>
+  <g id="chamber_windows_right" data-lcards-fill="var(--lcards-yellow-light)"><rect x="241" y="418" width="11" height="16" rx="2"/><rect x="256" y="418" width="11" height="16" rx="2"/><rect x="271" y="418" width="11" height="16" rx="2"/><rect x="286" y="418" width="11" height="16" rx="2"/><rect x="301" y="418" width="11" height="16" rx="2"/></g>
+  <rect id="lower_collar" x="108" y="486" width="184" height="16" rx="8" data-lcards-fill="var(--lcards-gray-medium-dark)"/>
+  <g data-lcards-group="antimatter" data-lcards-type="level" data-lcards-dim="var(--lcards-blue-darkest)">
+    <rect id="antimatter_constrictor_1" x="138" y="506" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="1"/>
+    <rect id="antimatter_constrictor_2" x="138" y="537" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="2"/>
+    <rect id="antimatter_constrictor_3" x="138" y="568" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="3"/>
+    <rect id="antimatter_constrictor_4" x="138" y="599" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="4"/>
+    <rect id="antimatter_constrictor_5" x="138" y="630" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="5"/>
+    <rect id="antimatter_constrictor_6" x="138" y="661" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="6"/>
+    <rect id="antimatter_constrictor_7" x="138" y="692" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="7"/>
+    <rect id="antimatter_constrictor_8" x="138" y="723" width="124" height="26" rx="13" data-lcards-fill="var(--lcards-blue-light)" data-lcards-order="8"/>
+  </g>
+  <rect id="lower_mcs_cap" x="126" y="753" width="148" height="16" rx="8" data-lcards-fill="var(--lcards-gray-medium-dark)"/>
+  <path id="antimatter_injector" d="M 160 772 H 240 L 278 834 Q 280 842 272 842 H 128 Q 120 842 122 834 Z" data-lcards-fill="var(--lcards-gray-medium)"/>
+  <g pointer-events="none" data-lcards-group="pulse" data-lcards-type="pulse"><rect x="138" y="103" width="124" height="26" rx="13" data-lcards-order="1" fill="none"/><rect x="138" y="134" width="124" height="26" rx="13" data-lcards-order="2" fill="none"/><rect x="138" y="165" width="124" height="26" rx="13" data-lcards-order="3" fill="none"/><rect x="138" y="196" width="124" height="26" rx="13" data-lcards-order="4" fill="none"/><rect x="138" y="227" width="124" height="26" rx="13" data-lcards-order="5" fill="none"/><rect x="138" y="258" width="124" height="26" rx="13" data-lcards-order="6" fill="none"/><rect x="138" y="289" width="124" height="26" rx="13" data-lcards-order="7" fill="none"/><rect x="138" y="320" width="124" height="26" rx="13" data-lcards-order="8" fill="none"/><rect x="138" y="506" width="124" height="26" rx="13" data-lcards-order="8" fill="none"/><rect x="138" y="537" width="124" height="26" rx="13" data-lcards-order="7" fill="none"/><rect x="138" y="568" width="124" height="26" rx="13" data-lcards-order="6" fill="none"/><rect x="138" y="599" width="124" height="26" rx="13" data-lcards-order="5" fill="none"/><rect x="138" y="630" width="124" height="26" rx="13" data-lcards-order="4" fill="none"/><rect x="138" y="661" width="124" height="26" rx="13" data-lcards-order="3" fill="none"/><rect x="138" y="692" width="124" height="26" rx="13" data-lcards-order="2" fill="none"/><rect x="138" y="723" width="124" height="26" rx="13" data-lcards-order="1" fill="none"/></g>
+  <g id="decorative-lines" fill="none" stroke-width="1.5" pointer-events="none" style="stroke: var(--lcards-gray-darkest); stroke-opacity: 0.45">
+    <path d="M 137 34.5 H 263 M 149 55.5 H 251 M 29.14 414 V 438 M 370.86 414 V 438 M 37.29 414 V 438 M 362.71 414 V 438 M 45.43 414 V 438 M 354.57 414 V 438 M 53.57 414 V 438 M 346.43 414 V 438 M 61.71 414 V 438 M 338.29 414 V 438 M 69.86 414 V 438 M 330.14 414 V 438 M 80 386 H 320 M 80 466 H 320 M 137 817.5 H 263 M 149 796.5 H 251"/>
+  </g>
+  <g id="decorative-overlay" pointer-events="none" style="fill: var(--lcards-gray-medium)"><rect x="129.5" y="101" width="5" height="247" rx="1"/><rect x="176.5" y="101" width="5" height="247" rx="1"/><rect x="218.5" y="101" width="5" height="247" rx="1"/><rect x="265.5" y="101" width="5" height="247" rx="1"/><rect x="197" y="401" width="6" height="50" rx="1"/><rect x="129.5" y="504" width="5" height="247" rx="1"/><rect x="176.5" y="504" width="5" height="247" rx="1"/><rect x="218.5" y="504" width="5" height="247" rx="1"/><rect x="265.5" y="504" width="5" height="247" rx="1"/></g>
+  <g id="decorative-highlight" pointer-events="none" style="fill: #fff; fill-opacity: 0.22"><rect x="129.5" y="101" width="1.5" height="247" rx="0"/><rect x="176.5" y="101" width="1.5" height="247" rx="0"/><rect x="218.5" y="101" width="1.5" height="247" rx="0"/><rect x="265.5" y="101" width="1.5" height="247" rx="0"/><rect x="129.5" y="504" width="1.5" height="247" rx="0"/><rect x="176.5" y="504" width="1.5" height="247" rx="0"/><rect x="218.5" y="504" width="1.5" height="247" rx="0"/><rect x="265.5" y="504" width="1.5" height="247" rx="0"/></g>
+</svg>
