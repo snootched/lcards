@@ -25,6 +25,7 @@ import {
     ROOT, SHIPS, loadRegister, filesUnder, matchesAny, thirdPartyLicensesText,
 } from '../../scripts/lib/third-party-material.js';
 import { BUILTIN_MSD_SVG_PACK } from '../../src/core/packs/builtin-msd.js';
+import { LCARDS_IMAGES_PACK } from '../../src/core/packs/lcards-images-pack.js';
 
 const { material, own } = loadRegister();
 const allFiles = (dirs) => dirs.flatMap(d => filesUnder(d));
@@ -140,6 +141,25 @@ test('third-party SVGs carry their credit inside the file and in the MSD pack me
         assert.ok(/^https?:\/\//.test(meta.source ?? ''), `${key}: source link`);
         assert.ok(/^https?:\/\//.test(meta.license_url ?? ''), `${key}: licence link`);
         assert.equal(meta.license.toLowerCase(), entry.license.toLowerCase(), `${key}: licence matches the register`);
+    }
+});
+
+test('third-party models carry their credit in the pack metadata', () => {
+    for (const [key, asset] of Object.entries(LCARDS_IMAGES_PACK.model_assets)) {
+        const file = `src/assets/${asset.url.replace(/^\/lcards\//, '')}`;
+        assert.ok(existsSync(join(ROOT, file)), `${key}: ${file} exists`);
+        const entry = material.find(m => matchesAny(file, m.paths));
+        if (!entry) {
+            assert.ok(matchesAny(file, own.paths), `${key}: our own or registered`);
+            continue;
+        }
+        const meta = asset.metadata ?? {};
+        assert.ok(meta.author && entry.authors.includes(meta.author), `${key}: author named as in the register`);
+        assert.ok(/^https?:\/\//.test(meta.source ?? '') && entry.copyright.some(c => c.includes(meta.source)), `${key}: source link, as in the register`);
+        assert.ok(/^https?:\/\//.test(meta.license_url ?? ''), `${key}: licence link`);
+        assert.equal(meta.license.toLowerCase(), entry.license.toLowerCase(), `${key}: licence matches the register`);
+        // CC BY: the credit shows where the picker shows the model
+        assert.ok(asset.label.includes(meta.author) && asset.description.includes(meta.author), `${key}: label and description credit the author`);
     }
 });
 

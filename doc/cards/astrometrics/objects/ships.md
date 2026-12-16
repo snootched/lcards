@@ -276,9 +276,9 @@ objects:
 
 ### Built-in models
 
-**Ships and stations shipped with LCARdS: fan art made in code (no third-party model), recreating the designs seen on screen.** Use one in `src` as `builtin:<name>`.
+**Ships, stations and Borg models shipped with LCARdS: the ships and stations are fan art made in code, recreating the designs seen on screen; the three Borg models are textured models by Sketchfab artists, under CC BY 4.0.** Use one in `src` as `builtin:<name>`.
 
-- All of them are in metres, with Y up, so they come in at their [real size](#real-size).
+- The ships and stations are in metres, with Y up, so they come in at their [real size](#real-size). The Borg models have no real size: give them a `size`.
 - `material: original` shows their own colours and lit windows.
 - Both ships use one set of part names, so a scene that labels `bridge` or `nacelle_port` works with either.
 - Rings, rims and round hulls put their part point on the front face (+z), so a label sits on the structure rather than in the middle of the station.
@@ -333,6 +333,9 @@ objects:
 | `builtin:galaxy_class` | The Galaxy-class starship of The Next Generation (USS Enterprise NCC-1701-D): 642.5 m long, about 470 m across the saucer, the bow toward +z. One animation clip, `bussards`. | the same names as the Constitution, without `sensor_dome` |
 | `builtin:deep_space_nine` | Deep Space 9 (Terok Nor), the Cardassian station of Deep Space Nine: 1452 m across, the docking pylons 969 m tip to tip. | `ops`, `upper_core`, `promenade`, `lower_core` (its bottom tip), `sail_towers`, `spokes` (three thin ones, between the bridges), `habitat_ring`, `docking_ring`, `crossover_bridges` (three), `docking_ports`, `windows`, `upper_pylon_1` to `upper_pylon_3` and `lower_pylon_1` to `lower_pylon_3` (their tips) |
 | `builtin:earth_spacedock` | Earth Spacedock, from Star Trek III: The Search for Spock onward: 3800 m across and about 5480 m tall. | `antennas` (the top), `cap`, `space_doors` (the front door), `underdish`, `neck`, `hull`, `stem`, `base` (the sphere), `towers` (their tips, the bottom), `panels`, `windows` |
+| `builtin:borg_cube` | The Borg cube of The Next Generation, textured: "Star Trek TNG Borg Cube" by Crusty Bread ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The model the [Borg intro](/core/borg#a-3d-model-in-place-of-the-cube) shows with `cube: model` and no `src`. | - |
+| `builtin:borg_sphere` | A Borg sphere, textured: "Borg Sphere Variant 1" by Crusty Bread ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). | - |
+| `builtin:borg_queen` | The Borg Queen of First Contact (head, shoulders, spine and cables), textured: "Borg Queen" by P3nT4gR4m ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). | - |
 | `builtin:utopia_planitia_drydock` | A drydock of the Utopia Planitia Fleet Yards over Mars, sized for a Galaxy-class ship: about 760 m long, the bow end toward +z. Place several for the yards. | `frame` (ribs and rails), `deck`, `keel`, `lights`, `berth` (where a ship sits), `bow`, `stern` |
 
 ## cube

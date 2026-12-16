@@ -85,6 +85,58 @@ export const LCARDS_IMAGES_PACK = {
             label: 'Utopia Planitia drydock',
             description: 'A drydock of the Utopia Planitia Fleet Yards over Mars (about 760 m long, the bow end toward +z, Y up, metres), a deck slab over an open frame of hooped ribs with work-light panels, sized for a Galaxy-class ship: fan art made in code by scripts/make-starbases.mjs, no third-party mesh. Parts: frame, deck, keel, lights, berth (where a ship sits), bow and stern.',
             parts: ['frame', 'deck', 'keel', 'lights', 'berth', 'bow', 'stern']
+        },
+        // Sketchfab models under CC BY 4.0 (scripts/data/third-party-material.json,
+        // converted by scripts/convert-sketchfab-models.mjs). `presentation` is how the
+        // Borg intro shows them in place of its cube (borg-model-layer.js).
+        borg_cube: {
+            url: '/lcards/models/sketchfab/borg-cube.glb',
+            label: 'Borg cube (TNG), by Crusty Bread',
+            description: 'The Borg cube of The Next Generation, textured (about 30,000 triangles): "Star Trek TNG Borg Cube" by Crusty Bread on Sketchfab, licensed CC BY 4.0; textures reduced to 1024 and converted to WebP for LCARdS. The Borg intro\'s default model.',
+            metadata: {
+                author: 'Crusty Bread',
+                source: 'https://sketchfab.com/3d-models/star-trek-tng-borg-cube-a3147fa3163a448cb5c8302cf1ee97b8',
+                license: 'CC-BY-4.0',
+                license_url: 'https://creativecommons.org/licenses/by/4.0/'
+            },
+            presentation: { style: 'tumble' }
+        },
+        borg_sphere: {
+            url: '/lcards/models/sketchfab/borg-sphere.glb',
+            label: 'Borg sphere, by Crusty Bread',
+            description: 'A Borg sphere, textured (about 14,000 triangles): "Borg Sphere Variant 1" by Crusty Bread on Sketchfab, licensed CC BY 4.0; textures reduced to 1024 and converted to WebP for LCARdS.',
+            metadata: {
+                author: 'Crusty Bread',
+                source: 'https://sketchfab.com/3d-models/borg-sphere-variant-1-4c087e15af4b463aa515ae7feff4332f',
+                license: 'CC-BY-4.0',
+                license_url: 'https://creativecommons.org/licenses/by/4.0/'
+            },
+            presentation: { style: 'tumble', size: 2.4 }
+        },
+        borg_queen: {
+            url: '/lcards/models/sketchfab/borg-queen.glb',
+            label: 'Borg Queen, by P3nT4gR4m',
+            description: 'The Borg Queen of First Contact, head, shoulders, spine and cables (about 90,000 triangles): "Borg Queen" by P3nT4gR4m on Sketchfab, licensed CC BY 4.0; textures reduced to 1024 and converted to WebP for LCARdS, and the Borg intro animates her spine and cables.',
+            metadata: {
+                author: 'P3nT4gR4m',
+                source: 'https://sketchfab.com/3d-models/borg-queen-04d9527610cd4820926b6cbea435c07b',
+                license: 'CC-BY-4.0',
+                license_url: 'https://creativecommons.org/licenses/by/4.0/'
+            },
+            // Framed on the head, shoulders and spine; the cables reach past the box and fade.
+            // The spine (and, gently, the cables) moves in waves from where it meets the head.
+            // Its red core, lights and the grey rod inside it (part of the body mesh, below the
+            // torso from y 0.4) get the same wave so they stay inside the vertebrae.
+            presentation: {
+                style: 'portrait',
+                frame: ['head_mtl', 'body_mtl', 'spine_mtl'],
+                size: 2.8,
+                wiggle: [
+                    { material: ['spine_mtl', 'loose_meat_mtl', 'lights_mtl'], axis: 'y', anchor: -0.4, tip: 1.33, amplitude: 0.12, waves: 1.2, speed: 0.0018 },
+                    { material: 'body_mtl', from: 0.4, axis: 'y', anchor: -0.4, tip: 1.33, amplitude: 0.12, waves: 1.2, speed: 0.0018 },
+                    { material: 'bigtubes_mtl', axis: 'y', anchor: -0.44, tip: -2.77, amplitude: 0.06, waves: 0.5, speed: 0.0009 }
+                ]
+            }
         }
     },
 

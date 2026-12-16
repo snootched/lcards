@@ -1173,7 +1173,9 @@ borg_assimilate:
         WebGL intro only: a rotating Borg cube emerges at the centre of the
         screen. `detailed` (default) draws a solid cube covered in machinery,
         with a rail lattice, glowing spots and a soft halo. `classic` draws the
-        lighter wireframe cube. `none` leaves the cube out.
+        lighter wireframe cube. `model` shows the 3D model in `src` instead
+        (the built-in Borg cube when `src` is not set). `none` leaves the cube
+        out.
       required: false
       default: detailed
       selector:
@@ -1181,7 +1183,20 @@ borg_assimilate:
           options:
             - detailed
             - classic
+            - model
             - none
+    src:
+      name: Model
+      description: >
+        With `cube: model`, the 3D model shown in place of the cube: a
+        built-in model (`builtin:borg_cube`, `builtin:borg_sphere`,
+        `builtin:borg_queen`, or any other built-in model), a glTF or GLB file
+        in `/config/www` (`/local/my-model.glb`), or a URL. Default: the
+        built-in Borg cube.
+      required: false
+      example: builtin:borg_queen
+      selector:
+        text:
     corruption:
       name: Signal Corruption
       description: >

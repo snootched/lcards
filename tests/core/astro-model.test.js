@@ -369,6 +369,10 @@ test('E8 starbases: every built-in model parses with the parts its pack entry li
   // the refit Constitution 305.1 x 71.3 m and the Galaxy class 642.5 x 137.5 m (length x height; the plates draw it 142)
   const SIZES = { constitution_class_refit: [null, 71.3, 305.1], galaxy_class: [null, 137.5, 642.5], deep_space_nine: [1452, 969], earth_spacedock: [3800, 5480], utopia_planitia_drydock: [null, 330, 760] };
   for (const [key, m] of Object.entries(LCARDS_IMAGES_PACK.model_assets)) {
+    // LCARdS's own models only: third-party downloads (the Sketchfab Borg models, credited in
+    // metadata) have no parts list or canon size, and their WebP textures decode only in a
+    // browser; tests/core/borg-model-layer.test.js and the astro-model spec check them
+    if (m.metadata?.license) continue;
     const g = await models.parseModel(bytes(m.url.replace('/lcards/models/', '../../src/assets/models/')));
     for (const name of m.parts) assert.ok(g.scene.getObjectByName(name), `${key}: part ${name}`);
     // A new built-in model needs its canon size here (2026-12-02: it was skipped silently)

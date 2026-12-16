@@ -47,6 +47,8 @@ They make tinkering with Home Assistant dashboards genuinely fun.
 
 [**engage**](https://github.com/warp-drive-engineering/engage) by Chris Thoburn and contributors, for the NCC-1701-A master systems displays (MIT).
 
+[**Crusty Bread**](https://sketchfab.com/CrustyBread) for the [Borg cube](https://sketchfab.com/3d-models/star-trek-tng-borg-cube-a3147fa3163a448cb5c8302cf1ee97b8) and [Borg sphere](https://sketchfab.com/3d-models/borg-sphere-variant-1-4c087e15af4b463aa515ae7feff4332f) models, and [**P3nT4gR4m**](https://sketchfab.com/P3nT4gR4m) for the [Borg Queen](https://sketchfab.com/3d-models/borg-queen-04d9527610cd4820926b6cbea435c07b) model, shown by the Borg intro ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); LCARdS ships them with smaller WebP textures and animates the Queen's spine and cables).
+
 [**TrekCore.com**](https://www.trekcore.com/audio/) for its collection of Star Trek sound effects, which the built-in sound schemes use.
 
 [**HA-LCARS Discord**](https://discord.gg/gGxud6Y6WJ) - Such a great community to share this hobby with!

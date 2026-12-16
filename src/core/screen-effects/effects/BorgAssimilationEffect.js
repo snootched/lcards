@@ -9,7 +9,9 @@
  * Two renderers:
  *   - WebGL2 (`renderer: auto`/`webgl`, the default): BorgAssimilationGLWorker.js
  *     draws the layout from borg-layout.js (assimilation front, circuitry,
- *     glowing tendrils, the Borg cube, signal corruption).
+ *     glowing tendrils, the Borg cube, signal corruption). With `cubeStyle:
+ *     model` a glTF model takes the cube's place, drawn on the page by
+ *     borg-model-layer.js (three.js) over the worker's canvas.
  *   - Classic Canvas2D (`renderer: canvas`): BorgAssimilationWorker.js, unchanged.
  * Without WebGL2, or when the GL worker reports a failure, the classic one runs.
  *
@@ -113,7 +115,10 @@ function colorRgb(value, fallback) {
  * @param {string}  [params.renderer='auto']      - 'auto' | 'webgl' | 'canvas' (the classic intro).
  * @param {boolean} [params.cube=true]            - WebGL: the Borg cube at the centre.
  * @param {string}  [params.cubeStyle='detailed'] - WebGL: 'detailed' (solid cube with machinery,
- *                                                  lattice, glow spots, halo) or 'classic' (wireframe).
+ *                                                  lattice, glow spots, halo), 'classic' (wireframe) or
+ *                                                  'model' (a glTF model, `src`, drawn by borg-model-layer.js).
+ * @param {string}  [params.src]                  - WebGL, cubeStyle 'model': the model, `builtin:<key>`,
+ *                                                  `media-source://...` or a path (default builtin:borg_cube).
  * @param {number}  [params.corruption=0.5]       - WebGL: signal corruption strength, 0 to 1.
  * @param {number}  [params.overrun=0.65]         - WebGL: darkness behind the assimilation front, 0 to 1.
  * @param {number}  [params.seed]                 - WebGL: the same layout every time.
@@ -133,6 +138,34 @@ export function preloadBorgIntro() {
         throw err;
     });
     return sourcesLoad;
+}
+
+/** The built-in model `cube: model` shows without a `src` */
+export const DEFAULT_BORG_MODEL = 'builtin:borg_cube';
+
+/** @type {Promise<typeof import('./borg-model-layer.js')> | null} */
+let modelLayerLoad = null;
+
+/**
+ * The model layer's chunk (three.js and the model loader), loaded once.
+ * @returns {Promise<typeof import('./borg-model-layer.js')>}
+ */
+function loadModelLayer() {
+    modelLayerLoad ??= loadChunk(() => import('./borg-model-layer.js')).catch((err) => {
+        modelLayerLoad = null;
+        throw err;
+    });
+    return modelLayerLoad;
+}
+
+/**
+ * Load the intro's model and keep it (`cube: model`): the effect, and the
+ * connection overlay's warm-up so the offline intro has it.
+ * @param {string} [src] - default the built-in Borg cube
+ * @returns {Promise<import('./borg-model-layer.js').PreparedModel>}
+ */
+export function preloadBorgModel(src = DEFAULT_BORG_MODEL) {
+    return loadModelLayer().then((mod) => mod.prepareBorgModel(src));
 }
 
 /** True when this browser can draw the intro (OffscreenCanvas and Worker). */
@@ -155,6 +188,8 @@ export function BorgAssimilationEffect(canvas, params = {}) {
     /** @type {{ classicWorkerSource: string, glWorkerSource: string } | null} */
     let sources = null;
     let stopped = false;
+    /** @type {import('./borg-model-layer.js').BorgModelLayer | null} the model over the worker's canvas (cubeStyle: model) */
+    let modelLayer = null;
     const size = () => ({ w: parent.clientWidth || window.innerWidth, h: parent.clientHeight || window.innerHeight });
 
     /**
@@ -198,6 +233,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
             at: new Date().toISOString(), renderer: kind, size: `${W}x${H}`, visibility: document.visibilityState,
             kioskMasked: !!(/** @type {any} */ (window).__ksVisibilityMasked), readyMs: /** @type {number|null} */ (null),
             fallback: /** @type {string|null} */ (null), errors: /** @type {string[]} */ ([]), samples: /** @type {any[]} */ ([]),
+            model: /** @type {Record<string, any>|null} */ (null),
         };
         runs.push(run);
         if (runs.length > 5) runs.shift();
@@ -207,7 +243,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         requestAnimationFrame(countPage);
         const onDiag = (/** @type {any} */ msg) => {
             if (msg?.type !== 'diag' || run.samples.length >= 30) return;
-            run.samples.push({ t: msg.t, raf: msg.raf, timer: msg.timer, page: pageFrames });
+            run.samples.push({ t: msg.t, raf: msg.raf, timer: msg.timer, page: pageFrames, ...(msg.cube ? { cube: msg.cube } : {}) });
         };
         worker.addEventListener('message', (e) => onDiag(e.data));
         worker.addEventListener('error', (e) => { run.errors.push(String(e.message || e)); });
@@ -238,17 +274,40 @@ export function BorgAssimilationEffect(canvas, params = {}) {
                 run.readyMs = Math.round(performance.now() - runT0);
             }
         };
+        const layout = buildBorgLayout(W, H, params);
+        const glow = colorFloats(params.glowColor, [0, 1, 0.4]);
+        const wantsModel = params.cube !== false && params.cubeStyle === 'model';
+        if (wantsModel) {
+            const src = typeof params.src === 'string' && params.src.trim() ? params.src.trim() : DEFAULT_BORG_MODEL;
+            /** @type {Record<string, any>} */
+            const model = { src, error: null, stats: null };
+            run.model = model;
+            const showCube = (/** @type {unknown} */ err) => {
+                model.error = String(/** @type {any} */ (err)?.message ?? err);
+                lcardsLog.warn(`[BorgAssimilationEffect] Borg model ${src} could not be shown (${model.error}): drawing the detailed cube`);
+                if (current?.worker === worker) worker.postMessage({ type: 'cube' });
+            };
+            Promise.all([loadModelLayer(), preloadBorgModel(src)]).then(([mod, prepared]) => {
+                if (stopped || current?.worker !== worker) return;
+                const { w, h } = size();
+                modelLayer = mod.startBorgModelLayer({
+                    parent, after: ownCanvas, model: prepared, cubeAt: layout.cubeAt, W: w, H: h, glow,
+                    reducedMotion: prefersReducedMotion(), onLost: () => { modelLayer = null; showCube('WebGL context lost'); },
+                });
+                model.stats = modelLayer.stats;
+            }).catch(showCube);
+        }
         worker.postMessage({
             type: 'start',
             canvas: offscreen,
-            layout: buildBorgLayout(W, H, params),
+            layout,
             colors: {
                 color: colorFloats(params.color, [0, 0.8, 0.27]),
-                glow: colorFloats(params.glowColor, [0, 1, 0.4]),
+                glow,
             },
             options: {
                 cube: params.cube !== false,
-                cubeStyle: params.cubeStyle === 'classic' ? 'classic' : 'detailed',
+                cubeStyle: wantsModel ? 'model' : params.cubeStyle === 'classic' ? 'classic' : 'detailed',
                 corruption: Number.isFinite(Number(params.corruption)) ? Number(params.corruption) : 0.5,
                 overrun: Number.isFinite(Number(params.overrun)) ? Number(params.overrun) : 0.65,
                 particleCount: Number.isFinite(Number(params.particleCount)) ? Number(params.particleCount) : 2,
@@ -274,7 +333,10 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         launch(renderer === 'webgl' && webglAvailable() ? 'webgl' : 'canvas');
     }).catch((err) => lcardsLog.warn('[BorgAssimilationEffect] Could not load the intro:', err));
 
-    const unsubscribeMotion = onReducedMotionChange((reduced) => current?.worker.postMessage({ type: 'motion', reduced }));
+    const unsubscribeMotion = onReducedMotionChange((reduced) => {
+        current?.worker.postMessage({ type: 'motion', reduced });
+        modelLayer?.motion(reduced);
+    });
 
     // Forward resize events so the draw buffer matches the container.
     let _ro = null;
@@ -287,6 +349,7 @@ export function BorgAssimilationEffect(canvas, params = {}) {
                 width:  Math.round(rect.width),
                 height: Math.round(rect.height),
             });
+            modelLayer?.resize(Math.round(rect.width), Math.round(rect.height));
         });
         _ro.observe(parent);
     }
@@ -295,6 +358,8 @@ export function BorgAssimilationEffect(canvas, params = {}) {
         stopped = true;
         if (_ro) { _ro.disconnect(); _ro = null; }
         unsubscribeMotion?.();
+        modelLayer?.stop();
+        modelLayer = null;
         const run = current;
         if (!run) return;
         run.worker.postMessage({ type: 'stop' });

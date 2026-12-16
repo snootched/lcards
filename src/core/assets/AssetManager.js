@@ -440,7 +440,11 @@ export class AssetManager extends BaseService {
             url: def.url,
             description: def.description,
             label: def.label,
-            parts: def.parts
+            parts: def.parts,
+            // credit (author, source, license, license_url) for third-party models
+            metadata: def.metadata,
+            // how the Borg intro shows the model (borg-model-layer.js)
+            presentation: def.presentation
           });
         }
       });

@@ -119,11 +119,15 @@ test('E8 starbases: the built-in starbases load and points sit on their parts', 
     const missing = [];
     page.on('response', (r) => { if (r.status() >= 400) missing.push(r.url()); });
     await mountCase(page, 'astro-starbases', { width: '900' });
+    // the scene and the points on the parts come after the mount (the scene can still be null,
+    // a point not placed yet, when the models report ready: a load race on a busy machine)
     const states = () => page.evaluate(() => {
-        const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug();
-        return ['ds9', 'dock', 'dry'].map((id) => s.world.objects.get(id)?.loadState());
+        const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug();
+        if (!s) return null;
+        return [...['ds9', 'dock', 'dry'].map((id) => s.world.objects.get(id)?.loadState()),
+            ...['ops', 'doors', 'berth'].map((id) => (s.world.places.get(id) ? 'placed' : null))];
     });
-    await expect.poll(states, { timeout: 20_000 }).toEqual(['ready', 'ready', 'ready']);
+    await expect.poll(states, { timeout: 20_000 }).toEqual(['ready', 'ready', 'ready', 'placed', 'placed', 'placed']);
     const where = await page.evaluate(() => {
         const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug();
         return Object.fromEntries(['ops', 'doors', 'berth'].map((id) => {
@@ -250,4 +254,24 @@ test('edges.width above 1 draws the edges as thick lines sized to the canvas (F2
     // drawn at least once: the canvas size, not the 1 px default
     await expect.poll(async () => (await edges()).minRes, { timeout: 5_000 }).toBeGreaterThan(100);
     await page.locator('#mount').screenshot({ path: process.env.EDGE_SHOT ?? 'tmp/astro-model-edges.png' });
+});
+
+test('the Borg models (Sketchfab, WebP textures, byte normals) load as astrometrics models, hologram and original', async ({ page }) => {
+    const missing = [];
+    page.on('response', (r) => { if (r.status() >= 400) missing.push(r.url()); });
+    await mountCase(page, 'astro-model', { width: '800' });
+    await expect.poll(async () => (await model(page))?.state, { timeout: 15_000 }).toBe('ready');
+    for (const [src, material] of [['builtin:borg_cube', 'hologram'], ['builtin:borg_sphere', 'original'], ['builtin:borg_queen', 'original']]) {
+        await page.evaluate(([s, m]) => window.__reconfigure({
+            type: 'custom:lcards-astrometrics-card', height: 400,
+            camera: { view: 'side', views: { side: { target: [0, 0, 0], yaw: 90, tilt: 4, distance: 110 } } },
+            objects: [{ type: 'model', id: 'ship', src: s, size: 60, material: m }]
+        }), [src, material]);
+        await expect.poll(async () => (await model(page))?.state, { timeout: 15_000, message: src }).toBe('ready');
+        const m = await model(page);
+        expect(m.placeholder, src).toBe(false);
+        if (material === 'hologram') expect(m.holo, src).toBeGreaterThan(0);
+    }
+    expect(await cardErrors(page)).toEqual([]);
+    expect(missing.filter((u) => !/favicon/.test(u))).toEqual([]);
 });

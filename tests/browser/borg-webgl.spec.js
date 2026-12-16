@@ -100,3 +100,52 @@ test('cubeStyle: the detailed cube (default) and the classic wireframe both draw
     expect(detailed.equals(classic), 'the styles differ').toBe(false);
     await expectNoErrors(page);
 });
+
+/**
+ * The intro's last run, from window.lcards.debug.borg.report().
+ * @param {import('@playwright/test').Page} page
+ */
+async function lastRun(page) {
+    return page.evaluate(async () => JSON.parse(await window.lcards.debug.borg.report()).runs.at(-1));
+}
+
+test('cubeStyle: model shows a built-in model over the intro, drawn on the page', async ({ page }) => {
+    test.setTimeout(60_000);
+    const canvas = await play(page, { cubeStyle: 'model', src: 'builtin:borg_sphere' });
+    await expect(canvas).toHaveAttribute('data-lcards-ready', 'true');
+    const model = page.locator('canvas[data-lcards-borg-model]');
+    await expect(model).toHaveCount(1, { timeout: 15_000 });
+    // it emerges with the cube's timing, then draws every frame
+    await expect.poll(async () => (await lastRun(page)).model?.stats?.frames ?? 0, { timeout: 30_000 }).toBeGreaterThan(30);
+    await expect.poll(async () => Number(await model.evaluate((el) => getComputedStyle(el).opacity)), { timeout: 15_000 }).toBeGreaterThan(0.9);
+    const run = await lastRun(page);
+    expect(run.model.src).toBe('builtin:borg_sphere');
+    expect(run.model.error).toBeNull();
+    expect(run.model.stats.triangles).toBeGreaterThan(10_000);
+    await shot(page, 'model-sphere');
+    await expectNoErrors(page);
+});
+
+test('cubeStyle: model without src shows the built-in Borg cube', async ({ page }) => {
+    await play(page, { cubeStyle: 'model' });
+    await expect.poll(async () => (await lastRun(page)).model?.stats?.triangles ?? 0, { timeout: 15_000 }).toBeGreaterThan(20_000);
+    expect((await lastRun(page)).model.src).toBe('builtin:borg_cube');
+    await expectNoErrors(page);
+});
+
+test('a model that cannot load: the worker draws the detailed cube instead', async ({ page }) => {
+    const canvas = await play(page, { cubeStyle: 'model', src: '/lcards/models/no-such-model.glb' });
+    await expect(canvas).toHaveAttribute('data-lcards-ready', 'true');
+    await expect.poll(async () => (await lastRun(page)).model?.error ?? null, { timeout: 15_000 }).toContain('404');
+    await expect(page.locator('canvas[data-lcards-borg-model]')).toHaveCount(0);
+    // the worker says what it draws in the middle, once a second
+    await expect.poll(async () => (await lastRun(page)).samples.at(-1)?.cube, { timeout: 5_000 }).toBe('detailed');
+    expect((await lastRun(page)).fallback, 'the WebGL intro keeps running').toBeNull();
+    await expectNoErrors(page);
+});
+
+test('the worker reports the model while a model shows', async ({ page }) => {
+    await play(page, { cubeStyle: 'model', src: 'builtin:borg_sphere' });
+    await expect.poll(async () => (await lastRun(page)).samples.at(-1)?.cube, { timeout: 5_000 }).toBe('model');
+    await expectNoErrors(page);
+});

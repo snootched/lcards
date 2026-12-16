@@ -282,6 +282,54 @@
    "ships": [
     "docs"
    ]
+  },
+  {
+   "id": "sketchfab-crustybread-borg",
+   "name": "Borg cube and Borg sphere 3D models (Crusty Bread)",
+   "url": "https://sketchfab.com/CrustyBread",
+   "authors": "Crusty Bread (CrustyBread on Sketchfab)",
+   "copyright": [
+    "\"Star Trek TNG Borg Cube\" by Crusty Bread, https://sketchfab.com/3d-models/star-trek-tng-borg-cube-a3147fa3163a448cb5c8302cf1ee97b8",
+    "\"Borg Sphere Variant 1\" by Crusty Bread, https://sketchfab.com/3d-models/borg-sphere-variant-1-4c087e15af4b463aa515ae7feff4332f"
+   ],
+   "license": "CC-BY-4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "license_files": [
+    "scripts/data/licenses/CC-BY-4.0.txt"
+   ],
+   "uses": "Two textured 3D models made by the author for a Star Trek mod of Evochron Legacy SE, published on Sketchfab under CC BY 4.0: the Borg cube (the Borg intro's default model, builtin:borg_cube) and a Borg sphere (builtin:borg_sphere), also available to the astrometrics card.",
+   "summary": "The Borg cube and Borg sphere models",
+   "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization), indices as 16-bit. Meshes, materials and the file's own credit are unchanged.",
+   "paths": [
+    "src/assets/models/sketchfab/borg-cube.glb",
+    "src/assets/models/sketchfab/borg-sphere.glb"
+   ],
+   "ships": [
+    "bundle"
+   ]
+  },
+  {
+   "id": "sketchfab-p3nt4gr4m-borg-queen",
+   "name": "Borg Queen 3D model (P3nT4gR4m)",
+   "url": "https://sketchfab.com/P3nT4gR4m",
+   "authors": "P3nT4gR4m (on Sketchfab)",
+   "copyright": [
+    "\"Borg Queen\" by P3nT4gR4m, https://sketchfab.com/3d-models/borg-queen-04d9527610cd4820926b6cbea435c07b"
+   ],
+   "license": "CC-BY-4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "license_files": [
+    "scripts/data/licenses/CC-BY-4.0.txt"
+   ],
+   "uses": "A textured 3D model of the Borg Queen of Star Trek: First Contact (head, shoulders, spine and cables), sculpted by the author in Oculus Medium and published on Sketchfab under CC BY 4.0: a Borg intro model (builtin:borg_queen), also available to the astrometrics card.",
+   "summary": "The Borg Queen model",
+   "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization), indices as 16-bit. Meshes, materials and the file's own credit are unchanged. The Borg intro moves the spine and cables in its vertex shader; the file is not changed for that.",
+   "paths": [
+    "src/assets/models/sketchfab/borg-queen.glb"
+   ],
+   "ships": [
+    "bundle"
+   ]
   }
  ],
  "own": {

@@ -55,6 +55,7 @@ import '../../editor/components/shared/lcards-message.js';
 import './shared/lcards-scope-selector.js';
 import { canWriteGlobalStorage, defaultSettingsScope, GLOBAL_WRITE_REFUSED_MSG } from '../../core/services/storage-permissions.js';
 import '../../editor/components/shared/lcards-color-picker.js';
+import { visibleParamSpecs, renderModelParamField } from '../../editor/components/shared/effect-param-fields.js';
 import '../../editor/components/editors/lcards-font-selector.js';
 import '../../editor/components/editors/lcards-position-picker.js';
 import { surfaceStyles } from '../../editor/base/surface-styles.js';
@@ -1329,7 +1330,7 @@ export class LCARdSConnectivityTab extends LitElement {
             `}
 
             ${presetDef?.params_schema?.length ? html`
-              ${presetDef.params_schema.map(spec => this._renderParamField({
+              ${visibleParamSpecs(presetDef.params_schema, (k) => this._getLayerParam(slot, k, layersPath) ?? presetDef.defaults?.[k]).map(spec => this._renderParamField({
                 spec,
                 value:    this._getLayerParam(slot, spec.key, layersPath),
                 fallback: presetDef.defaults?.[spec.key] ?? spec.placeholder,
@@ -1387,6 +1388,9 @@ export class LCARdSConnectivityTab extends LitElement {
         const strVal = (value != null && value !== undefined) ? String(value)
                      : (fallback != null && fallback !== undefined) ? String(fallback)
                      : '';
+        if (spec.type === 'model') {
+            return renderModelParamField({ hass: this.hass, spec, value: strVal, onChange });
+        }
         if (spec.type === 'color-text') {
             return html`
               <div class="color-field">

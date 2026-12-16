@@ -15,6 +15,8 @@
  * - screen effect presets: their `preload()` (the module stays imported)
  * - fonts: `AssetManager.preloadFont()` (the face stays in `document.fonts`)
  * - sounds: `SoundManager.preloadEvent()` (a buffered `Audio` in its cache)
+ * - the Borg intro's model (`cube: model`): `preloadBorgModel()` (the parsed
+ *   file stays in memory)
  * - cards: mounted once, invisible, so their code (Home Assistant's lazy card
  *   modules, LCARdS lazy chunks), fonts and files load; then removed
  *
@@ -24,6 +26,7 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { createCardElement, applyHassToCard, applyCardConfig } from '../../utils/ha-card-factory.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
+import { DEFAULT_BORG_MODEL, preloadBorgModel } from '../screen-effects/effects/BorgAssimilationEffect.js';
 
 /** The Borg intro's canvas preset (BorgAssimilationManager always uses it). */
 const BORG_INTRO_PRESET = 'borg-assimilation';
@@ -40,6 +43,7 @@ const CARD_SETTLE_MS = 3000;
  * @property {string[]} fonts - font keys (or CSS family names)
  * @property {string[]} soundEvents - SoundManager event types
  * @property {Object[]} cards - card configs
+ * @property {string[]} models - 3D models (the Borg intro's `src`)
  */
 
 /**
@@ -77,7 +81,8 @@ export function collectOverlayNeeds(cfg) {
     /** @type {Set<string>} */ const fonts = new Set();
     /** @type {Set<string>} */ const soundEvents = new Set();
     /** @type {Object[]} */ const cards = [];
-    const needs = () => ({ presets: [...presets], fonts: [...fonts], soundEvents: [...soundEvents], cards });
+    /** @type {Set<string>} */ const models = new Set();
+    const needs = () => ({ presets: [...presets], fonts: [...fonts], soundEvents: [...soundEvents], cards, models: [...models] });
     if (!cfg?.enabled) return needs();
 
     const message = cfg.message ?? {};
@@ -88,6 +93,10 @@ export function collectOverlayNeeds(cfg) {
         // typeface and both sounds. The reconnect deassimilates (no banner).
         const borg = message.borgLayers ?? {};
         presets.add(BORG_INTRO_PRESET);
+        const canvas = borg.canvas ?? {};
+        if (canvas.cube !== false && canvas.cubeStyle === 'model') {
+            models.add(typeof canvas.src === 'string' && canvas.src.trim() ? canvas.src.trim() : DEFAULT_BORG_MODEL);
+        }
         addLayerPreset(presets, borg.backdrop);
         addLayerPreset(presets, borg.color);
         if (borg.fontSwap !== false) fonts.add(BORG_FONT);
@@ -181,6 +190,7 @@ export class OverlayWarmup {
             })),
             ...needs.fonts.map((key) => run(`font:${key}`, () => assets?.preloadFont ? assets.preloadFont(key) : Promise.resolve(false))),
             ...needs.soundEvents.map((event) => run(`sound:${event}`, () => sounds?.preloadEvent ? sounds.preloadEvent(event) : Promise.resolve(true))),
+            ...needs.models.map((src) => run(`model:${src}`, () => preloadBorgModel(src).then(() => true))),
         ]);
 
         // Cards one after another: each is mounted for a few seconds.
