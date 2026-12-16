@@ -119,11 +119,15 @@ test('E8 starbases: the built-in starbases load and points sit on their parts', 
     const missing = [];
     page.on('response', (r) => { if (r.status() >= 400) missing.push(r.url()); });
     await mountCase(page, 'astro-starbases', { width: '900' });
+    // the scene and the points on the parts come after the mount (the scene can still be null,
+    // a point not placed yet, when the models report ready: a load race on a busy machine)
     const states = () => page.evaluate(() => {
-        const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug();
-        return ['ds9', 'dock', 'dry'].map((id) => s.world.objects.get(id)?.loadState());
+        const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug();
+        if (!s) return null;
+        return [...['ds9', 'dock', 'dry'].map((id) => s.world.objects.get(id)?.loadState()),
+            ...['ops', 'doors', 'berth'].map((id) => (s.world.places.get(id) ? 'placed' : null))];
     });
-    await expect.poll(states, { timeout: 20_000 }).toEqual(['ready', 'ready', 'ready']);
+    await expect.poll(states, { timeout: 20_000 }).toEqual(['ready', 'ready', 'ready', 'placed', 'placed', 'placed']);
     const where = await page.evaluate(() => {
         const s = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug();
         return Object.fromEntries(['ops', 'doors', 'berth'].map((id) => {
