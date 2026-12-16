@@ -4,146 +4,146 @@ description: "Every LCARdS card at a glance (button, elbow, slider, chart, data 
 
 # The Fleet
 
+**Every LCARdS card at a glance: pick a tab for what the card is for and a link to its pages.** Each card works on its own; the [common features](#common-card-features) below are shared by all of them.
+
 :::: tabs
 === Button
 
 #### **`lcards-button`**
-All standard LCARS buttons, plus advanced multi-segment controls.
+**The LCARS button: lozenges, bullets, pills and text labels, and controls with several parts.**
 
 ![Button Card](/img/lcards-button.png)
 
-- Built-in preset library: lozenge, bullet, capped, outline, pill, text, and more
-- **Component mode**: embed SVG components (D-pad, Alert, custom shapes) with per-segment interactivity
-- Canvas-based **background animations**: stackable layers with zoom and pan
-- Rules Engine integration: styles hot-patched at runtime
+- A preset gives the shape in one line: `lozenge`, `bullet`, `capped`, `outline`, `pill`, `text` and more.
+- Component mode draws a whole SVG control, such as a D-pad or an alert symbol, and each segment of it can have its own actions.
+- Background animations stack in layers behind the label, with their own zoom and pan.
+- The [Rules Engine](../core/rules/) can restyle a button while it runs, when an entity or a time of day says so.
 
 [Button Documentation](button/)
 
 === Elbow
 
 #### **`lcards-elbow`**
-Classic LCARS corner designs.
+**The LCARS corner that frames a screen: a header or footer bar that curves into a sidebar.**
 
 ![Elbow Card](/img/lcards-elbow.png)
 
-- Built-in preset library: `header-left`, `header-right`, `footer-left`, `footer-right` and more
-- **Simple** and **segmented** (Picard-style double elbow) styles
-- Fully configurable LCARS arc geometry or diagonal-cut corners
-- Symbiont support: embed other Home Assistant cards inside the elbow area
-- Animated 'textures' available
+- A preset sets the corner in one line: `header-left`, `header-right`, `footer-left`, `footer-right` and more.
+- A simple elbow has one curve; a segmented elbow is the Picard-style double elbow.
+- The curve's size and the bars' widths are yours to set, or the corner can be a diagonal cut.
+- An elbow can hold another Home Assistant card inside its frame (a symbiont), and its bars can carry animated textures.
 
 [Elbow Documentation](elbow/)
 
 === Slider
 
-
 #### **`lcards-slider`**
-Interactive sliders for display and control.
+**A slider that shows a value and, for a light, a cover or a number helper, sets it.**
 
 ![Slider Card](/img/lcards-slider.gif)
 
-- Built-in presets: **pills** (segmented bar) and **gauge** (ruler with tick marks)
-- Horizontal and vertical orientations with independent fill and control inversion
-- Separate min/max for display range vs. control range
-- Domain auto-detection: interactive for controllable domains, display-only for sensors
+- Presets give the look: `pills` (a segmented bar) and `gauge` (a ruler with tick marks), plus ring and Picard gauges.
+- It runs horizontally or vertically, and the fill and the control can each be reversed.
+- The range it shows and the range it controls are set separately.
+- A slider on an entity you can control sets it; on a sensor it only shows the value.
 
 [Slider Documentation](slider-card/)
 
 === Select Menu
 
 #### **`lcards-select-menu`**
-Grid of option buttons built from `input_select`|`select` entities or custom options.
+**A grid of buttons for picking one option: from an `input_select` or `select` entity, or options of your own.**
 
 ![Select Card](/img/lcards-select.gif)
 
-- Creates a grid of buttons from an `input_select`|`select` entity for an easy to use options selector
-- Fully customizable layout with CSS grid
-- Ability to re-order options, customize labels, and even add additional custom options to the list
-- Fully customizable actions with per-entry overrides
+- The buttons come from the entity's options, one per option.
+- The grid is a CSS grid: any number of columns and rows, any spacing.
+- Options can be reordered, renamed, or added to the entity's own.
+- Each option can have actions of its own instead of the menu's.
 
 [Select Menu Documentation](select-menu/)
 
 === Data Grid
 
 #### **`lcards-data-grid`**
-LCARS data grids with cascade animations.
+**A grid of LCARS numbers and text, from your entities or made up for the look, with cascade animations.**
 
 ![Data Grid Card](/img/lcards-data-grid.gif)
 
-- **Data mode**: real entity states, attributes, or template values
-- **Decorative mode**: cascading generated data for aesthetics
-- LCARS-style cascade animation with built-in speed presets
-- CSS Grid layout with full style cascading
+- In data mode each cell shows an entity's state, an attribute or a template.
+- In decorative mode the grid fills itself with changing numbers, for an LCARS panel that only has to look busy.
+- The cascade animation rolls a wave of LCARS colour through the rows, with speed presets.
+- The layout is a CSS grid, and styles stack in layers from the whole grid down to a single cell.
 
 [Data Grid Documentation](data-grid/)
 
 === Chart
 
 #### **`lcards-chart`**
-LCARdS charts, drawn with Apache ECharts.
+**Your sensors over time, or right now, as LCARS charts drawn with Apache ECharts.**
 
 ![Chart card: a 24-hour temperature history as an orange area with a gradient fill, a blue smoothed line from a data source, and a dashed comfort threshold](/img/cards/chart.webp)
 
-- 24 chart types: line, area, bar, pie, gauges, timeline, heatmap, sankey, calendar, 3D skyline and more
-- Linked charts: hover and zoom one chart and the others follow (`sync_group`)
-- Entities, long-term statistics or data sources, with smoothing, min/max and rolling statistics
-- Threshold lines, gradient fills and theme colours that follow alert modes
+- 26 chart types: lines, areas, columns, gauges, pies, timelines, heatmaps, a calendar, a sankey of your power, 3D skylines and more.
+- Data comes from entity history, long-term statistics or data sources, with smoothing, min and max, and rolling statistics.
+- Linked charts follow each other's hover and zoom, and a chart can split into a small chart per series.
+- Threshold lines, gradient fills and theme colours that follow the alert mode.
 
 [Chart Documentation](chart/)
 
 === Alert Overlay
 
 #### **`lcards-alert-overlay`**
-Full-screen dashboard overlay reacting to alert state.
+**Red alert for the whole dashboard: a full-screen overlay that appears when the alert mode changes.**
 
 <video class="doc-video" src="/gallery/alert.webm" poster="/img/cards/alert-overlay.webp" title="Alert overlay: red alert covers a dashboard with a blurred backdrop and the red alert symbol, then yellow alert" autoplay loop muted playsinline></video>
 
-- Activates automatically when `input_select.lcards_alert_mode` changes (for example from `lcards.red_alert`)
-- Full-screen backdrop with blur + tint layers
-- Configurable per-condition content card, position, and size
-- Content is interactive, with tap outside to dismiss
+- It appears by itself when `input_select.lcards_alert_mode` changes, for example from the `lcards.red_alert` action.
+- The backdrop blurs and tints the dashboard behind it.
+- Each alert condition can show its own card in the middle, at its own position and size.
+- The card in it works as usual, and a tap outside it dismisses the overlay.
 
 [Alert Overlay Documentation](alert-overlay/)
 
 === MSD
 
 #### **`lcards-msd-card`**
-Create your own Master Systems Display with controls and routable lines.
+**A Master Systems Display of your own: a ship schematic with controls joined to it by routed lines.**
 
 <video class="doc-video" src="/img/cards/msd-motion.webm" poster="/img/cards/msd.webp" title="MSD card: shield arcs around a starship blueprint turn orange, then red, as shields drop, with three controls joined to the ship by routed lines" autoplay loop muted playsinline></video>
 
-- Embed any Home Assistant card as a positioned **control overlay**
-- **Line overlays**: SVG lines with smart routing and avoid-obstacle algorithms
-- **Studio Editor**: visual configuration with live preview and drag-to-reposition
-- Animate lines independently with rules
+- Any Home Assistant card can sit on the schematic as a control overlay.
+- Line overlays join controls to the ship, and route themselves around whatever is in the way.
+- The MSD Studio shows a live preview, where you drag overlays into place.
+- Rules can animate each line on its own, so a line pulses when its system is in trouble.
 
 [MSD Documentation](msd/)
-
 
 === Astrometrics
 
 #### **`lcards-astrometrics-card`**
-3D scenes in the style of the astrometrics lab and stellar cartography.
+**3D scenes in the style of the astrometrics lab and stellar cartography.**
 
 ![Astrometrics card: a galaxy disc with bearing labels, the glowing galactic core, Federation and Borg space as see-through sectors, crossing beams and a small planet](/img/cards/astrometrics.webp)
 
-- Sector maps with lettered cells, galaxy discs with territories, planets with points on their surface
-- A sky dome with the sun and moon where they are now, from your Home Assistant location
-- Drag to orbit, zoom, tap a point to fly to it; named views
-- Draws only when something moves; every card shares one WebGL context
+- Sector maps with lettered cells, galaxy discs with territories, and planets with points on their surface.
+- A sky dome shows the sun and moon where they are now, from your Home Assistant location.
+- Drag to orbit, pinch or scroll to zoom, and tap a point to fly to it; named views save a camera position.
+- It draws only when something moves, and every card shares one WebGL context, so several cost little.
 
 [Astrometrics Documentation](astrometrics/)
+
 === Layout Card
 
 #### **`lcards-layout-card`**
-A grid of cards inside one card: build a sub-grid anywhere.
+**A grid of cards inside one card, to build a sub-grid anywhere on a dashboard.**
 
 ![Layout card: an LCARS frame of header and footer elbows around three buttons, a block of data cascade numbers and a vertical Picard-style slider](/img/cards/layout-card.webp)
 
-- CSS Grid with named areas: place each card by area, like the Layout View
-- **Layout Studio**: a full-screen visual editor to draw areas and place cards
-- Nest layout cards for deeper sub-grids
-- Child cards keep Home Assistant's own visibility conditions
+- It is a CSS grid with named areas: each card goes in an area, as in the Layout View.
+- The Layout Studio is a full-screen editor where you draw the areas and place the cards.
+- Layout cards nest, for a grid inside a grid.
+- The cards inside keep Home Assistant's own visibility conditions.
 
 [Layout Card Documentation](layout-card/)
 
@@ -151,18 +151,18 @@ A grid of cards inside one card: build a sub-grid anywhere.
 
 ## Common Card Features
 
-Features and concepts shared across the card system:
+**What every card shares: the same keys for size, colour, actions, text, animation and sound, described once.**
 
 | Topic | What it covers |
 |-------|---------------|
-| [Common Card Properties](common.md) | `id`, `tags`, `height`, `width`, `grid_options`, properties shared by all cards |
-| [Colours](../core/colours.md) | Colour formats, state-based colour system, resolution order |
-| [Actions](../core/actions.md) | `tap_action`, `hold_action`, `double_tap_action`, all action types and options |
-| [Text Fields](../core/text-fields.md) | Multi-field text system: placement, fonts, colour, templates |
-| [Templates](../core/templates/) | Dynamic content: JS, Jinja2, LCARdS token data source templates |
-| [Animations](../core/animations.md) | Per-card animations with multiple trigger types |
-| [Background Animations](../core/effects/background-animations.md) | Canvas-based animated backgrounds (grid, starfield, nebula, etc.) |
-| [Sound Effects](../core/sounds.md) | LCARS-style audio feedback for interactions and alerts |
-| [Rules Engine](../core/rules/) | Advanced conditional system for styling applied across cards |
-| [Data Sources](../core/datasources/) | Subscribes to Home Assistant Entity to provide history and processing pipelines for cards to consume |
-| [Themes](../core/themes/) | Built-in token-based theming for providing colour, sizing etc. |
+| [Common Card Properties](common.md) | `id`, `tags`, `height`, `width`, `grid_options` and the other keys every card takes |
+| [Colours](../core/colours.md) | Colour formats, colours by state, and which colour wins |
+| [Actions](../core/actions.md) | `tap_action`, `hold_action`, `double_tap_action`: every action type and its options |
+| [Text Fields](../core/text-fields.md) | Text on a card: placement, fonts, colour and templates |
+| [Templates](../core/templates/) | Text that fills itself in: JavaScript, Jinja2 and LCARdS tokens |
+| [Animations](../core/animations.md) | Animations on a card, started by a tap, an entity change and more |
+| [Background Animations](../core/effects/background-animations.md) | Animated backgrounds drawn behind a card: grid, starfield, nebula and more |
+| [Sound Effects](../core/sounds.md) | LCARS sounds for taps, holds and alerts |
+| [Rules Engine](../core/rules/) | Rules that restyle cards across the dashboard when a condition holds |
+| [Data Sources](../core/datasources/) | An entity's history and live values, processed (smoothed, converted, averaged) for cards to show |
+| [Themes](../core/themes/) | Built-in themes: the colours, sizes and fonts cards use |

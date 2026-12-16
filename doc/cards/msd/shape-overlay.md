@@ -177,7 +177,7 @@ msd:
 | `corner_radius` | number | `34` | Arc radius (`round`) or size of the cut (`bevel`), viewBox units |
 | `corner_angle` | number | `45` | `bevel` only: angle of the cut, `0` to `90` degrees |
 | `smoothing_mode` | string | `none` | `chaikin` softens the path into curves |
-| `smoothing_iterations` | number | `0` | Smoothing passes, `0` to `5`. `chaikin` needs at least `1` |
+| `smoothing_iterations` | number | `1` with a `smoothing_mode` | Smoothing passes, `1` to `5` |
 
 ## Attachment Points
 

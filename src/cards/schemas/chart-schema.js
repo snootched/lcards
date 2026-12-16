@@ -1,8 +1,8 @@
 /**
- * Chart Card Schema - Nested Structure
+ * Chart Card Schema
  *
- * ⚠️ BREAKING CHANGE: Complete rewrite with nested property groups.
- * No backward compatibility with flat snake_case properties.
+ * Older flat and ApexCharts-era keys are declared deprecated and converted by
+ * charts/chart-config-migration.js.
  *
  * Complete schema for LCARdS Chart Card with nested configuration:
  * - 13+ nested property groups (colors, stroke, fill, markers, grid, legend, etc.)
@@ -10,7 +10,7 @@
  * - Drawn with Apache ECharts (style.echarts_options for raw options)
  * - Simple template-based formatters
  *
- * @see doc/user/configuration/cards/chart.md
+ * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
@@ -46,7 +46,8 @@ export function getChartSchema(options = {}) {
         examples: [['#FF9900', '#99CCFF', '#FFCC00']]
     };
 
-    // Valid chart types
+    // Valid chart types, in the order the editor lists them (the same set as
+    // charts/chart-types.js VALID_CHART_TYPES: tests/charts/chart-type-options.test.js)
     const VALID_CHART_TYPES = [
         'line',
         'area',
@@ -1288,7 +1289,6 @@ opacityTo: {
                                 type: 'number',
                                 minimum: 8,
                                 maximum: 24,
-                                default: 12,
                                 description: 'Data label font size in px. Default: the base font size (2 smaller on heatmaps and timelines)',
                                 'x-ui-hints': {
                                     label: 'Font Size',

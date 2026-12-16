@@ -73,8 +73,9 @@ test('URLs carry the channel base; llms-full has the user docs only, cleaned', (
     // 1700 KB until 2026-12-02 (the Kiosk Satellite Voice Skin pages, with Who Is Talking, took it to 1701 KB)
     // 1750 KB until 2026-12-06 (the matrix-scan and helix background presets, after the ECharts
     // chart pages, took it to 1755 KB)
-    // 1800 KB until 2026-12-14 (the Borg intro's 3D models, after the chart options pages,
-    // took it to 1803 KB)
+    // 1800 KB until 2026-12-14 (Options by Chart Type, a generated page of every chart type's own and
+    // shared options, and Linked and Split Charts took it to 1843 KB; the Borg intro's 3D models
+    // added about 5 KB)
     assert.ok(Buffer.byteLength(full) < 1850 * 1024, 'llms-full.txt stays loadable');
     assert.ok(!full.includes('BRIDGE OPERATIONS'), 'gallery dashboards are pointed to, not inlined');
     assert.ok(full.includes('references/gallery/bridge.yaml'), 'the gallery page points to the skill copies');

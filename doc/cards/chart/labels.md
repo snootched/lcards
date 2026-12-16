@@ -10,6 +10,7 @@ Everything on a chart that reads as text or marks a value: reference lines, the 
 
 **`style.thresholds` draws horizontal lines at fixed values, such as a target, a limit or a comfort band, and `style.zero_line` draws one at 0.** A line with a `label` names itself on the right.
 
+- Reference lines are drawn on line, area, column, scatter, range area, box plot and candlestick charts; horizontal bars, timelines and heatmaps leave them out.
 - The label is drawn in dark text on a tab of the line's colour.
 - The Y axis stretches to show every line, even one beyond the data: a limit of 30 on readings that stay near 20 still shows. A `min` or `max` you set on the axis wins.
 
@@ -52,6 +53,7 @@ style:
 **`style.legend` shows the series names and colours, and sets where they go.** It is on when a chart has more than one series, and always on pie, donut, polar area and theme river charts, where it names the slices and bands. On a calendar it is the colour scale under the days.
 
 - A gauge chart's legend also shows each gauge's value.
+- Timelines, treemaps, sankey and chord charts, bar races, sunbursts, 3D surfaces and 3D scatters draw no legend: their boxes, bars and points carry their own names.
 
 ```yaml live
 type: custom:lcards-chart
@@ -117,7 +119,7 @@ style:
 
 **`style.data_labels.end` writes each line's name and newest value where the line ends, in the line's colour.** It names the lines without a legend and shows the current reading at a glance.
 
-- It works on line and area series (also a line series on a column chart).
+- It works on line and area series (also a line series on a column or scatter chart).
 - The plot leaves room on the right for the longest label, at most 40% of the chart's width.
 - With [`style.markers.live`](./styling#style-markers-live) on, the label stands clear of the ripple.
 
@@ -245,7 +247,7 @@ style:
 ```
 
 ::: details More about zoom
-- **Timelines and heatmaps** show a tooltip for the bar or cell under the pointer, so a drag doesn't zoom them; pinch, Ctrl and the wheel, or a zoom in their [`sync_group`](./series#linked-charts) does.
+- **Timelines and heatmaps** show a tooltip for the bar or cell under the pointer, so a drag doesn't zoom them; pinch, Ctrl and the wheel, or a zoom in their [`sync_group`](./linked#linked-charts) does.
 - **Charts without a time axis** (pie, gauge, radar, treemap, horizontal bars) don't zoom.
 - **Save as image** saves a PNG of the chart as it is drawn.
 :::
@@ -253,6 +255,6 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.display.toolbar` | boolean | `false` | Show the toolbar: zoom by selection, back, reset zoom, save as image |
-| `style.display.zoom_slider` | boolean | `false` | A slider under a time chart to zoom and pan |
+| `style.display.zoom_slider` | boolean | `false` | A slider under a time chart to zoom and pan (not on horizontal bars or theme rivers) |
 | `style.display.tooltip.show` | boolean | `true` | Show the tooltip on hover |
 | `style.display.tooltip.theme` | string | `style.theme.mode` (`dark`) | The tooltip box: `dark` (black, your text colour) or `light` (white, black text) |

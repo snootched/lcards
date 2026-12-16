@@ -4,7 +4,7 @@ description: "Chart card types with examples: time charts (line, area, column, b
 
 # Chart Types
 
-Every chart type with an example, the options some of them have, and how to mix types in one chart. `chart_type` sets the type for the whole chart; the full list is on the [Overview](./#chart-types).
+Every chart type with an example, the options some of them have, and how to mix types in one chart. `chart_type` sets the type for the whole chart; the full list is on the [Overview](./#chart-types). [Options by Chart Type](./options-by-type) lists each type's own keys in one place, and which shared options (colours, legend, reference lines ...) each type takes.
 
 ## Time charts
 

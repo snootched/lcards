@@ -103,3 +103,8 @@ test('the studio shows what an unset option is on each chart type', async () => 
     assert.equal(optionDefault('style.display.tooltip.theme', { style: { theme: { mode: 'light' } } }), 'light');
     assert.equal(optionDefault('style.colors.series', { chart_type: 'line' }), undefined);
 });
+
+test('the schema lists the same chart types as charts/chart-types.js', () => {
+    // the schema keeps its own order (the editor's list); the set must match
+    assert.deepEqual([...schema.properties.chart_type.enum].sort(), [...VALID_CHART_TYPES].sort());
+});

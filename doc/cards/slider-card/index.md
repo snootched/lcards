@@ -42,7 +42,7 @@ moved_anchors:
 | Page | Covers |
 |------|--------|
 | [Pills and Gauges](./styles) | The pill bar and ruler gauge: track, ticks, labels, indicator, borders, text |
-| [Ring, Shaped and Picard](./components) | The ring gauge, shaped fills and the Picard gauge |
+| [Ring, Shaped and Picard](./components) | The ring gauge, shaped fills, the Picard gauge, and the demo component for component authors |
 | [Ranges and Markers](./ranges) | Coloured value bands and live markers on the track |
 | [Control and Motion](./control) | What it controls, min and max, value easing, the drag badge |
 | [Playground](./playground) | Edit YAML and see the slider live |

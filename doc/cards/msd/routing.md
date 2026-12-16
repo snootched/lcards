@@ -851,7 +851,10 @@ msd:
 |---|---|---|---|
 | `routing.route_hint_penalty` | number | `6` | The cost of a first or last step that goes against `route_hint` |
 | `routing.smoothing_mode` | string | `none` | `chaikin` softens every line into curves (a line's own setting wins) |
-| `routing.smoothing_iterations` | number | `0` | Smoothing passes, `1` to `5`; `chaikin` does nothing without at least `1` |
+| `routing.smoothing_iterations` | number | `1` with a `smoothing_mode` | Smoothing passes, `1` to `5` |
+| `routing.smoothing.mode` | string | `none` | The same as `smoothing_mode`, nested (the flat key wins) |
+| `routing.smoothing.iterations` | number | `1` with a mode | The same as `smoothing_iterations`, nested (the flat key wins) |
+| `routing.smoothing.max_points` | number | `160` | The same as `smoothing_max_points`, nested (the flat key wins) |
 | `routing.smoothing_max_points` | number | `160` | Most points a smoothed path keeps |
 | `routing.smart_proximity` | number | `0` | How close to an obstacle a bend must be for the refinement pass to move it, viewBox units. `0` turns this off (`corner_room_weight` still runs) |
 | `routing.smart_detour_span` | number | `48` | Refinement pass: how far a bend may move, viewBox units |

@@ -233,6 +233,11 @@ columns:
 | `grid.grid-auto-flow` | string | `row` | Fill order: `row`, `column`, `dense`, `row dense` or `column dense` |
 | `grid.grid-auto-rows` | string | - | Height of rows beyond the templates, such as `40px` |
 | `grid.grid-auto-columns` | string | - | Width of columns beyond the templates |
+| `grid.grid-template-areas` | string | - | Passed to the grid; cells fill in order and take no area names |
+| `grid.grid-template` | string | - | `grid-template-rows` and `grid-template-columns` in one, as `rows / columns` |
+| `grid.place-items` | string | - | `align-items` and `justify-items` in one |
+| `grid.place-content` | string | - | `align-content` and `justify-content` in one |
+| `grid.grid-gap`, `grid.grid-row-gap`, `grid.grid-column-gap` | number / string | - | Older CSS names of `gap`, `row-gap` and `column-gap`; they still work |
 
 ## The cascade
 
