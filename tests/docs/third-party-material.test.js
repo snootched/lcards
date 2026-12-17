@@ -57,7 +57,7 @@ test('the register is well formed', () => {
 
 test('every shipped asset and data snapshot is registered third-party material or our own work', () => {
     const files = [
-        ...allFiles(['src/assets/sounds', 'src/assets/images', 'src/assets/models', 'src/assets/msd', 'src/assets/svg']),
+        ...allFiles(['src/assets/sounds', 'src/assets/images', 'src/assets/models', 'src/assets/msd']),
         ...allFiles(['scripts/data']).filter(f => !f.startsWith('scripts/data/licenses/')),
         'src/core/astrometrics/satellite-data.json',
         ...allFiles(['doc/.vitepress/theme/voice-skin']),
@@ -119,7 +119,7 @@ test('source lint: code or text taken from another project names its register en
 });
 
 test('third-party SVGs carry their credit inside the file and in the MSD pack metadata', () => {
-    const svgs = allFiles(['src/assets/msd', 'src/assets/svg', 'src/core/packs/components']).filter(f => f.endsWith('.svg'));
+    const svgs = allFiles(['src/assets/msd', 'src/core/packs/components']).filter(f => f.endsWith('.svg'));
     for (const f of svgs) {
         const entry = material.find(m => matchesAny(f, m.paths));
         if (!entry) continue;

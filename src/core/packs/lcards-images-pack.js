@@ -51,20 +51,6 @@ export const LCARDS_IMAGES_PACK = {
      * },
      * ```
      */
-    // Built-in drawings for the button's custom SVG (svg.src: builtin:<key>). They carry
-    // their groups and part colours in data-lcards-* markup (src/cards/svg-groups.js).
-    svg_assets: {
-        warp_core: {
-            url: '/lcards/svg/warp-core.svg',
-            metadata: {
-                label: 'Warp core (Enterprise-D)',
-                description: 'The warp core of the U.S.S. Enterprise NCC-1701-D as a schematic: groups matter and antimatter (lit from the chamber out), pulse (the glow towards the chamber) and hatch (the dilithium hatch).',
-                groups: ['matter', 'antimatter', 'pulse', 'hatch'],
-                credit: 'Warp core, U.S.S. Enterprise NCC-1701-D, after the design seen in Star Trek: The Next Generation. Star Trek is owned by CBS Studios Inc. Drawn by LCARdS (scripts/make-schematic-warp-core.mjs) as part of a non-commercial fan production.',
-            },
-        },
-    },
-
     /**
      * 3D models (glTF / GLB) for the astrometrics card's `model` objects
      * (`src: builtin:<key>`). `parts` lists the named nodes points can sit on.

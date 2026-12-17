@@ -116,3 +116,75 @@
   padding: 16
   steps:
     - wait: 3500
+
+# Segments and groups: the warp core lit by two helpers, beside a row of cells of your own
+# drawing lit in order (a level group with state colours).
+- name: segment-groups
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 520px
+      grid-gap: 24px
+      grid-template-columns: 220px minmax(0, 1fr)
+      grid-template-areas: '"core cells"'
+    cards:
+      - type: custom:lcards-button
+        view_layout: { grid-area: core }
+        component: warp_core
+        warp_core:
+          groups:
+            matter: { entity: input_number.lcards_test_value }
+            antimatter: { entity: input_number.lcards_test_value }
+            hatch: { entity: input_boolean.lcards_test_toggle }
+      - type: custom:lcards-button
+        view_layout: { grid-area: cells }
+        svg:
+          content: |
+            <svg viewBox="0 0 300 80">
+              <rect id="cell_1" x="10" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_2" x="68" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_3" x="126" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_4" x="184" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_5" x="242" y="10" width="50" height="60" rx="8"/>
+            </svg>
+          groups:
+            charge:
+              type: level
+              segments: [cell_1, cell_2, cell_3, cell_4, cell_5]
+              entity: input_number.lcards_test_value
+              style:
+                fill:
+                  active: var(--lcars-orange)
+                  inactive: var(--lcards-gray-darkest)
+  size: [700, 520]
+  viewport: [900, 680]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_value, value: 65 }]
+    - service: [input_boolean, turn_on, { entity_id: input_boolean.lcards_test_toggle }]
+    - wait: 2500
+
+# The button editor's Segments tab for the warp core: a row per group, the Edit groups board
+# open, the antimatter stack spotlit in a preview beside it.
+- name: segments-tab
+  card:
+    type: custom:lcards-button
+    component: warp_core
+    warp_core:
+      groups:
+        matter: { entity: input_number.lcards_test_value }
+  editor: true
+  viewport: [1000, 1100]
+  steps:
+    - wait: 1500
+    - click: 'ha-tab-group-tab:has-text("Segments")'
+    - wait: 1200
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        const parts = deep(document).find((e) => e.localName === 'lcards-svg-parts-editor');
+        const board = [...parts.shadowRoot.querySelectorAll('lcards-form-section')].find((s) => s.getAttribute('header') === 'Edit groups');
+        board.expanded = true;
+    - wait: 1000
+  selector: lcards-svg-parts-editor
+  padding: 12

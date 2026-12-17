@@ -17,9 +17,9 @@
  *
  * Shared files at the root, kept as the union of every channel's (a deploy adds what's
  * missing and never deletes):
- *   - card assets: the LCARdS bundle loads MSD SVGs, built-in drawings, sounds, fonts and images from the
+ *   - card assets: the LCARdS bundle loads MSD SVGs, sounds, fonts and images from the
  *     root-absolute /lcards/ path (where HA serves them), so every channel's demos read
- *     the root's lcards/{msd,svg,sounds,fonts,images};
+ *     the root's lcards/{msd,sounds,fonts,images};
  *   - release pictures: a GitHub release body links /releases/<version>/<picture> at
  *     the site root, also for a dev pre-release whose docs live under /dev/.
  *
@@ -45,7 +45,7 @@ import { compareVersions } from './release-lib.mjs';
 /** Root entries a `latest` deploy leaves alone. */
 const KEEP_AT_ROOT = new Set(['v', 'dev', 'versions.json', '.git']);
 /** Asset folders under lcards/ that are kept as a union across channels. */
-export const SHARED_ASSET_DIRS = ['msd', 'sounds', 'fonts', 'images', 'svg'];
+export const SHARED_ASSET_DIRS = ['msd', 'sounds', 'fonts', 'images'];
 
 /** Root-relative folders kept as a union: card assets, and each release's picture folder. */
 export function sharedDirs(root) {

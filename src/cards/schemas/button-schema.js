@@ -26,6 +26,53 @@ export function getButtonSchema(options = {}) {
 
     // Action, animation, and filter schemas imported from common-schemas.js
 
+    /**
+     * Groups of a drawing's parts (src/cards/svg-groups.js): svg.groups, and
+     * <component>.groups on every component.
+     */
+    const groupsSchema = {
+        type: 'object',
+        description: 'Groups of the drawing\'s parts: one segment config (entity, state colours, actions) shared by every part in the group. Groups marked in the drawing (data-lcards-group, as the warp core\'s are) need only an entity; a group named here can also list its own segments. A part\'s own segment config wins over its group.',
+        additionalProperties: {
+            type: 'object',
+            additionalProperties: false,
+            description: 'One group: its parts and the config they share',
+            properties: {
+                type: {
+                    type: 'string',
+                    enum: ['level', 'state'],
+                    description: 'How the parts follow the entity. state: every part takes the state colours for the entity\'s state. level: the parts light one by one as the value rises through input; a part the value has reached counts as active (number keys such as above:80 still apply), one it has not reached as inactive. Default: from the drawing, else state.',
+                },
+                segments: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'The part ids in the group, in order (the first lights first). Replaces the drawing\'s own list.',
+                },
+                entity: { type: 'string', description: 'The entity every part of the group follows. Default: the card\'s entity.', 'x-ui-hints': { selector: { entity: {} } } },
+                attribute: { type: 'string', description: 'An attribute of the entity to follow in place of its state' },
+                style: {
+                    type: 'object',
+                    additionalProperties: false,
+                    description: 'The parts\' look, as on a segment: each key a value or a state map. On a level group, active is the colour of a lit part and inactive of an unlit one (default: the drawing\'s colours).',
+                    properties: {
+                        fill: { ...stateColorSchema, description: 'Fill colour, or a state map of colours' },
+                        stroke: { ...stateColorSchema, description: 'Stroke colour, or a state map of colours' },
+                        'stroke-width': { type: ['number', 'string'], description: 'Stroke width, px or a CSS length' },
+                        opacity: { type: 'number', minimum: 0, maximum: 1, description: 'Opacity, 0 to 1' },
+                    },
+                },
+                // the shared schemas as they are, so the published schema packs them once
+                tap_action: actionSchema,
+                hold_action: actionSchema,
+                double_tap_action: actionSchema,
+                input: {
+                    type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2,
+                    description: 'The values for the low and the high end, [low, high]: none lit and all lit. Default: [0, 100].',
+                },
+            },
+        },
+    };
+
     const schema = {
         $schema: 'http://json-schema.org/draft-07/schema#',
         $id: 'https://github.com/snootched/lcards/schemas/button-schema',
@@ -125,13 +172,14 @@ export function getButtonSchema(options = {}) {
 
             component: {
                 type: 'string',
-                enum: ['dpad', 'dpad_voyager', 'alert', 'brackets'],
+                enum: ['dpad', 'dpad_voyager', 'alert', 'brackets', 'warp_core'],
                 description: 'Component type (mutually exclusive with preset)',
                 enumDescriptions: [
                     'D-pad directional control (up/down/left/right/center)',
                     'D-pad directional control, Voyager LCARS ring styling (up/down/left/right/center)',
                     'Alert symbol with animated bar segments (red/blue/green/yellow/grey/black)',
-                    'Bracket arcs ( ) framing a round display; content in the center zone'
+                    'Bracket arcs ( ) framing a round display; content in the center zone',
+                    'The Enterprise-D warp core as a schematic, with groups matter, antimatter and hatch'
                 ]
             },
 
@@ -603,44 +651,12 @@ export function getButtonSchema(options = {}) {
                 type: 'object',
                 properties: {
                     content: { type: 'string' },
-                    src: { type: 'string', description: 'The drawing: a built-in one (builtin:warp_core), a file in Home Assistant (/local/...), a media-source:// item or a URL' },
+                    src: { type: 'string', description: 'The drawing: a file in Home Assistant (/local/...), a media-source:// item or a URL' },
                     viewBox: { type: 'string' },
                     preserveAspectRatio: { type: 'string' },
                     enable_tokens: { type: 'boolean' },
                     allow_scripts: { type: 'boolean' },
-                    groups: {
-                        type: 'object',
-                        description: 'Groups of the drawing\'s parts, each bound to one value. Groups marked in the drawing (data-lcards-group) need only an entity; a group named here can also list its own segments.',
-                        additionalProperties: {
-                            type: 'object',
-                            additionalProperties: false,
-                            description: 'One group: its parts and the entity that drives them',
-                            properties: {
-                                type: {
-                                    type: 'string',
-                                    enum: ['level', 'state', 'pulse'],
-                                    description: 'What the value does: level lights the parts one by one through input, state makes them follow the entity (state colours, more-info on a tap), pulse runs a glow along them, faster as the value rises. Default: from the drawing, else state.',
-                                },
-                                segments: {
-                                    type: 'array',
-                                    items: { type: 'string' },
-                                    description: 'The part ids in the group, in order (the first lights first). Replaces the drawing\'s own list.',
-                                },
-                                color: { type: 'string', pattern: COLOR_VALUE_PATTERN, description: 'A level group: the colour of its lit parts. Default: each part\'s colour from the drawing (data-lcards-fill), else orange.' },
-                                entity: { type: 'string', description: 'The entity whose value drives the group', 'x-ui-hints': { selector: { entity: {} } } },
-                                attribute: { type: 'string', description: 'An attribute of the entity to follow in place of its state' },
-                                input: {
-                                    type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2,
-                                    description: 'The values for the low and the high end, [low, high]: none lit and all lit, or the slowest and the fastest pulse. Default: [0, 100].',
-                                },
-                                output: {
-                                    type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2,
-                                    description: 'A pulse group: the length of one sweep at the low and the high end of input, ms. Default: [2400, 600].',
-                                },
-                                enabled: { type: 'boolean', description: 'A pulse group: false stops the pulse. Default: true.' },
-                            },
-                        },
-                    },
+                    groups: groupsSchema,
                     segments: {
                         type: 'object',
                         description: 'Segment configurations keyed by ID. Use "default" for shared config.',
@@ -934,6 +950,7 @@ export function getButtonSchema(options = {}) {
             dpad: {
                 type: 'object',
                 properties: {
+                    groups: groupsSchema,
                     segments: {
                         type: 'object',
                         description: 'Segment configurations. Use "default" key for common properties applied to all segments. Other keys are segment IDs (up, down, left, right, up-left, up-right, down-left, down-right, center).',
@@ -1086,6 +1103,7 @@ export function getButtonSchema(options = {}) {
     for (const [key, ids] of [
         ['dpad_voyager', 'every shape of the artwork, e.g. center, up_arrow, down_arrow, left_arrow, right_arrow, up_left, up_right, down_left, down_right, up_ring, ring_up_1, top_bar_1, accent_1'],
         ['brackets', 'left, right'],
+        ['warp_core', 'matter_constrictor_1 to _8 and antimatter_constrictor_1 to _8 (numbered from the chamber out), reaction_chamber, dilithium_hatch, matter_injector, antimatter_injector, upper_mcs_cap, lower_mcs_cap and the other parts of the drawing'],
     ]) {
         /** @type {any} */ (schema.properties)[key] = {
             ...dpad,

@@ -1,42 +1,49 @@
 /**
- * SVG groups: bind one value to several parts of a custom SVG (svg.groups), with the
- * groups and the parts' default colours read from the drawing's own markup, so a drawing
- * made for LCARdS works with one line of YAML per group (reports/schematic-plan.md).
+ * SVG groups: a group is one segment config shared by several parts of a drawing
+ * (svg.groups, <component>.groups): its entity, attribute, state colours and actions
+ * apply to every member, and a part's own segment config wins over it. The groups and
+ * the parts' default colours can come from the drawing's own markup, so a drawing made
+ * for LCARdS works with one line of YAML per group (reports/schematic-plan.md).
  *
  * Markup (any element of the SVG):
  *   data-lcards-group="a b"   the element joins groups a and b. An element with an id is a
  *                             member itself; one without (a <g>) makes its child elements
  *                             members.
- *   data-lcards-type          what the group does: level | state | pulse (default state)
+ *   data-lcards-type          what the group does: level | state (default state)
  *   data-lcards-order="n"     the member's place in the group (else document order)
  *   data-lcards-dim           a level group's colour for unlit parts
  *   data-lcards-entity        a default entity for the group
  *   data-lcards-fill          a part's default fill colour (a segment default, any part)
  *
  * Types:
- *   level  lights the members one by one as the value rises through `input` (parts with ids)
- *   state  the members follow the entity's state (state colours) and tap through to more-info
- *   pulse  a glow running along the members in order; its speed follows the entity
+ *   state  every member follows the entity's state with the group's state colours; a tap
+ *          opens more-info unless the group has a tap_action
+ *   level  the members light one by one as the value rises through `input`: a part the
+ *          value has reached counts as `active` (number keys such as above:80 still
+ *          apply to it), one it has not reached as `inactive`
  *
- * YAML, under svg.groups.<name>: { type, segments, color, entity, attribute, input, output, enabled }
- * adds a group or changes one from the markup (segments replaces its members).
+ * YAML, under svg.groups.<name>: { type, segments, entity, attribute, input, style,
+ * tap_action, hold_action, double_tap_action } adds a group or changes one from the
+ * markup (segments replaces its members). A group is also an animation target by name
+ * (`target: <name>`): the animation runs over its parts.
  *
  * @module cards/svg-groups
  */
 
-/** @typedef {'level'|'state'|'pulse'} GroupType */
+/** @typedef {'level'|'state'} GroupType */
 /**
  * @typedef {{ type: GroupType, ids: string[], selector: string|null, dim?: string, entity?: string,
- *   attribute?: string, input?: number[], output?: number[], enabled?: boolean, color?: string }} SvgGroup
+ *   attribute?: string, input?: number[], style?: Record<string, any>, tap_action?: any, hold_action?: any,
+ *   double_tap_action?: any }} SvgGroup
  */
 
-export const GROUP_TYPES = /** @type {const} */ (['level', 'state', 'pulse']);
+export const GROUP_TYPES = /** @type {const} */ (['level', 'state']);
 
-/** The pulse's look: a pale glow, short, running towards the end of the group. */
-export const PULSE_DEFAULTS = { duration: 2400, output: [2400, 600] };
+/** The keys a group shares with a segment config, handed to each member as they are. */
+export const GROUP_SEGMENT_KEYS = /** @type {const} */ (['style', 'tap_action', 'hold_action', 'double_tap_action']);
 
-/** A number for a state key: no float noise (`above:12.5`, not `above:12.500000001`). */
-const keyNum = (/** @type {number} */ n) => String(Math.round(n * 10000) / 10000);
+/** No float noise in a threshold (12.5, not 12.500000001). */
+const round = (/** @type {number} */ n) => Math.round(n * 10000) / 10000;
 const cssId = (/** @type {string} */ id) => `#${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}`;
 
 /**
@@ -110,21 +117,21 @@ export function resolveGroups(markup, yaml) {
             ...(cfg.entity ? { entity: cfg.entity } : {}),
             ...(cfg.attribute ? { attribute: cfg.attribute } : {}),
             ...(cfg.input ? { input: cfg.input } : {}),
-            ...(cfg.output ? { output: cfg.output } : {}),
-            ...(cfg.enabled !== undefined ? { enabled: cfg.enabled } : {}),
-            ...(cfg.color ? { color: cfg.color } : {}),
+            ...Object.fromEntries(GROUP_SEGMENT_KEYS.filter((k) => cfg[k] !== undefined && cfg[k] !== null).map((k) => [k, cfg[k]])),
         };
     }
     return out;
 }
 
 /**
- * Segment layers and animations for a drawing's groups.
+ * Segment layers for a drawing's groups.
  * @param {Record<string, SvgGroup>} groups - resolveGroups()
  * @param {Record<string, string>} fills - groupsFromMarkup().fills
- * @returns {{ defaults: Record<string, any>, bindings: Record<string, any>, animations: any[] }}
- *   defaults: each part's markup fill (the lowest layer); bindings: the groups bound to an
- *   entity (above the defaults, below the user's own segments); animations: pulse groups'
+ * @returns {{ defaults: Record<string, any>, bindings: Record<string, any> }}
+ *   defaults: each part's markup fill (the lowest layer); bindings: what each group gives
+ *   its members (above the defaults, below the user's own segments). A level member
+ *   carries `level: { at, rising }`: the button counts it as active once the value passes
+ *   `at` (LCARdSButton._segmentLevelState).
  */
 export function groupLayers(groups, fills) {
     /** @type {Record<string, any>} */
@@ -132,45 +139,45 @@ export function groupLayers(groups, fills) {
     for (const [id, fill] of Object.entries(fills)) defaults[id] = { style: { fill } };
     /** @type {Record<string, any>} */
     const bindings = {};
-    const animations = [];
-    for (const [name, g] of Object.entries(groups)) {
-        const source = g.entity ? { entity: g.entity, ...(g.attribute ? { attribute: g.attribute } : {}) } : null;
-        if (g.type === 'pulse') {
-            if (g.enabled === false || !g.selector) continue;
-            animations.push({
-                id: `group-pulse-${name}`,
-                trigger: 'on_load',
-                target: g.selector,
-                preset: 'stagger-flash',
-                params: {
-                    property: 'fill',
-                    lead_color: 'alpha(var(--lcards-moonlight), 0.5)',
-                    trail_color: 'alpha(var(--lcards-moonlight), 0)',
-                    lead_pct: 15,
-                    with_opacity: false,
-                    loop: true,
-                    duration: source
-                        ? { map_range: { ...source, input: g.input ?? [0, 100], output: g.output ?? PULSE_DEFAULTS.output, clamp: true } }
-                        : PULSE_DEFAULTS.duration,
-                },
-            });
+    for (const g of Object.values(groups)) {
+        const source = g.entity ? { entity: g.entity, ...(g.attribute ? { attribute: g.attribute } : {}) } : {};
+        const shared = Object.fromEntries(GROUP_SEGMENT_KEYS.filter((k) => g[k] !== undefined).map((k) => [k, g[k]]));
+        if (!g.entity && !Object.keys(shared).length) continue;
+        if (g.type !== 'level' || !g.entity) {
+            // state: the members share the config; a bound group opens more-info on a tap
+            for (const id of g.ids) bindings[id] = { ...(bindings[id] ?? {}), ...source, ...(g.entity ? { tap_action: { action: 'more-info' } } : {}), ...shared };
             continue;
         }
-        if (!source) continue;
-        if (g.type === 'state') {
-            for (const id of g.ids) bindings[id] = { ...source, tap_action: { action: 'more-info' } };
-            continue;
-        }
-        // level: part i+1 lights once the value passes its share of the range (none at `low`)
+        // level: part i+1 is reached once the value passes its share of the range (none at `low`)
         const [low, high] = g.input ?? [0, 100];
         const step = (high - low) / Math.max(g.ids.length, 1);
+        const own = typeof g.style?.fill === 'string' ? { active: g.style.fill } : (g.style?.fill ?? {});
         g.ids.forEach((id, i) => {
-            const key = step >= 0 ? `above:${keyNum(low + i * step)}` : `below:${keyNum(low + i * step)}`;
-            bindings[id] = {
-                ...source,
-                style: { fill: { [key]: g.color ?? fills[id] ?? 'var(--lcards-orange)', default: g.dim ?? 'var(--lcards-gray-darkest)' } },
+            const fill = {
+                ...('active' in own || 'default' in own ? {} : { active: fills[id] ?? 'var(--lcards-orange)' }),
+                inactive: g.dim ?? 'var(--lcards-gray-darkest)',
+                ...own,
             };
+            bindings[id] = { ...(bindings[id] ?? {}), ...source, ...shared, style: { ...(g.style ?? {}), fill }, level: { at: round(low + i * step), rising: step >= 0 } };
         });
     }
-    return { defaults, bindings, animations };
+    return { defaults, bindings };
+}
+
+/**
+ * A drawing's groups from its markup with the user's over them, for the editor (needs a
+ * DOMParser). `fromDrawing` names the groups the markup declares.
+ * @param {string} content - the SVG markup
+ * @param {Record<string, any>} [yaml] - svg.groups or <component>.groups
+ * @returns {{ groups: Record<string, SvgGroup>, fromDrawing: Set<string> }}
+ */
+export function drawingGroups(content, yaml) {
+    /** @type {Record<string, SvgGroup>} */
+    let markup = {};
+    if (content && /data-lcards-group/.test(content) && typeof DOMParser !== 'undefined') {
+        try {
+            markup = groupsFromMarkup(new DOMParser().parseFromString(content, 'image/svg+xml').documentElement).groups;
+        } catch (_) { /* an unreadable drawing has no groups */ }
+    }
+    return { groups: resolveGroups(markup, yaml), fromDrawing: new Set(Object.keys(markup)) };
 }

@@ -38,6 +38,7 @@ const FORMATTED = [
   'doc/cards/button/textures.md',
   'doc/cards/button/components.md',
   'doc/cards/button/custom-svg.md',
+  'doc/cards/button/segments.md',
   'doc/cards/elbow/index.md',
   'doc/cards/elbow/bars.md',
   'doc/cards/elbow/frame.md',

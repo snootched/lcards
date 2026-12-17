@@ -98,6 +98,7 @@ declare global {
         'lcards-storage-explorer-tab': import('../panels/components/lcards-storage-explorer-tab.js').LCARdSStorageExplorerTab;
         'lcards-studio-yaml-tab': import('../editor/components/yaml/lcards-studio-yaml-tab.js').LCARdSStudioYamlTab;
         'lcards-style-hierarchy-diagram': import('../editor/components/shared/lcards-style-hierarchy-diagram.js').LCARdSStyleHierarchyDiagram;
+        'lcards-svg-parts-editor': import('../editor/components/editors/lcards-svg-parts-editor.js').LCARdSSvgPartsEditor;
         'lcards-template-editor': import('../editor/components/templates/lcards-template-editor.js').LCARdSTemplateEditor;
         'lcards-template-evaluation-tab': import('../editor/components/templates/lcards-template-evaluation-tab.js').LCARdSTemplateEvaluationTab;
         'lcards-template-sandbox': import('../editor/components/templates/lcards-template-sandbox.js').LCARdSTemplateSandbox;

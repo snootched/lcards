@@ -237,6 +237,8 @@ export class LCARdSAnimationEditor extends LitElement {
       cardElement: { type: Object },  // Card element for target discovery
       searchRootSelector: { type: String }, // Optional: scope target discovery to a sub-element (e.g. '#__msd-base-content') instead of the whole card
       systemAnimationIds: { type: Array }, // IDs from componentDef.animations — no delete, toggle only
+      groupTargets: { attribute: false }, // The drawing's groups (svg-groups.js drawingGroups), offered as targets
+      fixedTarget: { type: String }, // Every animation here runs on this target (a group's own list)
       _workingAnimations: { state: true }, // Internal editing state — never overwritten by parent re-renders
       _expandedIndex: { type: Number },
       _pendingDeleteIndex: { type: Number },
@@ -636,6 +638,10 @@ export class LCARdSAnimationEditor extends LitElement {
         this.hass = undefined;
     /** @type {any} */
     this.cardElement = null;
+    /** @type {Record<string, any>|null} */
+    this.groupTargets = null;
+    /** @type {string} */
+    this.fixedTarget = '';
     this._workingAnimations = [];
     this.systemAnimationIds = [];
     this._expandedIndex = null;
@@ -2274,6 +2280,7 @@ export class LCARdSAnimationEditor extends LitElement {
     });
 
     const newAnimation = {
+      ...(this.fixedTarget ? { target: this.fixedTarget } : {}),
       trigger: 'on_load',
       preset: 'pulse',
       duration: 1000,
@@ -2530,6 +2537,9 @@ export class LCARdSAnimationEditor extends LitElement {
    * @returns {TemplateResult}
    */
   _renderTargetSelector(animation, index) {
+    if (this.fixedTarget) {
+      return html`<lcards-message type="info" .message=${`Runs on the group ${this.fixedTarget}: its segments, in their order.`}></lcards-message>`;
+    }
     const targetMode = animation.targets ? 'multiple' : 'single';
 
     // Collapsed by default — expanded (Single/Multiple picker) is easy to mistake
@@ -2726,6 +2736,14 @@ export class LCARdSAnimationEditor extends LitElement {
    */
   _getTargetOptions() {
     const options = [];
+
+    // The drawing's groups (a custom SVG's or a component's): an animation on a group runs
+    // over its parts in order. From the editor, else from the live card.
+    const groups = this.groupTargets ?? /** @type {any} */ (this.cardElement)?._svgGroups ?? {};
+    for (const [name, group] of Object.entries(groups)) {
+      const n = /** @type {any} */ (group).ids?.length ?? 0;
+      options.push({ value: name, label: `Group: ${name} (${n} segment${n === 1 ? '' : 's'})` });
+    }
 
     // Check if we have card element access
     if (!this.cardElement) {
@@ -3125,6 +3143,13 @@ export class LCARdSAnimationEditor extends LitElement {
   _validateSelector(selector) {
     if (!selector) {
       return { valid: true, count: 0, message: '', type: null };
+    }
+
+    // A group of the drawing, by name: it runs over the group's parts
+    const group = /** @type {any} */ (this.groupTargets ?? /** @type {any} */ (this.cardElement)?._svgGroups ?? {})[selector];
+    if (group) {
+      const n = group.ids?.length ?? 0;
+      return { valid: true, count: n, message: `Group ${selector}: ${n} segment${n === 1 ? '' : 's'}, in their order`, type: 'success' };
     }
 
     if (!this.cardElement?.shadowRoot && !this.cardElement?.renderRoot) {

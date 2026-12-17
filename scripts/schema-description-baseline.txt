@@ -84,7 +84,6 @@ lcards-button: svg.segments.default.style.stroke
 lcards-button: svg.segments.default.style.stroke-width.active
 lcards-button: svg.segments.default.style.stroke-width.default
 lcards-button: svg.segments.default.style.stroke-width.inactive
-lcards-button: svg.src
 lcards-button: svg.viewBox
 lcards-button: text.*.background
 lcards-button: text.*.color

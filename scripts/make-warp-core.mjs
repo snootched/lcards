@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * make-schematic-warp-core.mjs: draws the warp core schematic (our own drawing
+ * make-warp-core.mjs: draws the warp core component (component: warp_core) (our own drawing
  * of the U.S.S. Enterprise NCC-1701-D warp core, after the design seen in Star
  * Trek: The Next Generation and the TNG Technical Manual's layout: matter
  * reactant injector on top, the reaction chamber in the middle, antimatter
@@ -8,15 +8,14 @@
  * Star Trek is owned by CBS Studios Inc.; drawn by LCARdS for a non-commercial
  * fan production. Nothing is traced: every shape is placed by the numbers below.
  *
- *   node scripts/make-schematic-warp-core.mjs            # writes src/assets/svg/warp-core.svg (builtin:warp_core)
- *   node scripts/make-schematic-warp-core.mjs --preview file.png   # also a PNG with placeholder colours
+ *   node scripts/make-warp-core.mjs            # writes src/core/packs/components/warp_core/warp-core-svg.js
+ *   node scripts/make-warp-core.mjs --preview file.png   # also a PNG with placeholder colours
  *
  * Every part a dashboard can colour, fill or tap is an element with an id (a
- * segment); hairline detail sits in the non-interactive `decorative-*` groups.
- * The file carries its own groups and colours in LCARdS markup (doc/cards/button/custom-svg.md):
+ * segment); hairline detail sits in non-interactive groups without ids.
+ * The drawing carries its own groups and colours in LCARdS markup (doc/cards/button/custom-svg.md):
  * data-lcards-fill (a part's default colour), data-lcards-group / -type / -order / -dim
- * (matter and antimatter light from the chamber out, hatch follows a state, pulse is the
- * glow running towards the chamber). --preview writes a PNG with placeholder colours.
+ * (matter and antimatter light from the chamber out, hatch follows a state). --preview writes a PNG with placeholder colours.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -46,8 +45,6 @@ const parts = [];
 const deco = [];
 /** dark shapes drawn over the parts (tension posts, the hatch bar), not segments */
 const overlay = [];
-/** a glow layer over each constriction segment, for the pulse (class glow-<stack>, in drawing order) */
-const glow = [];
 const pill = (id, x, y, w, h) => parts.push({ id, rect: [x, y, w, h, h / 2] });
 
 const top = 10;
@@ -68,8 +65,6 @@ const stack = (prefix, outwardIsUp) => {
         pill(`${prefix}_${n}`, G.cx - G.segHalf, y, G.segHalf * 2, G.segH);
         parts[parts.length - 1].stack = prefix.replace('_constrictor', '');
         parts[parts.length - 1].order = n;
-        // the pulse runs from the far ends towards the chamber: both outermost pills first
-        glow.push({ order: G.segments + 1 - n, rect: [G.cx - G.segHalf, y, G.segHalf * 2, G.segH, G.segH / 2] });
         y += G.segH + G.segGap;
     }
     y -= G.segGap;
@@ -166,22 +161,28 @@ function svg(preview) {
     if (open) lines.push('  </g>');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${G.width} ${height}">
   <!-- Warp core, U.S.S. Enterprise NCC-1701-D, after the design seen in Star Trek: The Next Generation.
-       Star Trek is owned by CBS Studios Inc. Drawn by LCARdS (scripts/make-schematic-warp-core.mjs)
+       Star Trek is owned by CBS Studios Inc. Drawn by LCARdS (scripts/make-warp-core.mjs)
        as part of a non-commercial fan production. -->
 ${preview ? `  <rect width="${G.width}" height="${height}" fill="#000"/>\n` : ''}${lines.join('\n')}
-  <g pointer-events="none" data-lcards-group="pulse" data-lcards-type="pulse">${glow.map((g) => rect(g.rect, ` data-lcards-order="${g.order}" fill="none"`)).join('')}</g>
-  <g id="decorative-lines" fill="none" stroke-width="1.5" pointer-events="none" style="stroke: ${preview ? '#000' : 'var(--lcards-gray-darkest)'}; stroke-opacity: 0.45">
+  <g fill="none" stroke-width="1.5" pointer-events="none" style="stroke: ${preview ? '#000' : 'var(--lcards-gray-darkest)'}; stroke-opacity: 0.45">
     <path d="${deco.join(' ')}"/>
   </g>
-  <g id="decorative-overlay" pointer-events="none" style="fill: ${preview ? '#5a6090' : 'var(--lcards-gray-medium)'}">${overlay.map((o) => rect(o.rect)).join('')}</g>
-  <g id="decorative-highlight" pointer-events="none" style="fill: #fff; fill-opacity: 0.22">${overlay.filter((o) => o.rect[3] > 60).map((o) => rect([o.rect[0], o.rect[1], 1.5, o.rect[3], 0])).join('')}</g>
+  <g pointer-events="none" style="fill: ${preview ? '#5a6090' : 'var(--lcards-gray-medium)'}">${overlay.map((o) => rect(o.rect)).join('')}</g>
+  <g pointer-events="none" style="fill: #fff; fill-opacity: 0.22">${overlay.filter((o) => o.rect[3] > 60).map((o) => rect([o.rect[0], o.rect[1], 1.5, o.rect[3], 0])).join('')}</g>
 </svg>
 `;
 }
 
-const out = arg('--out') ?? new URL('../src/assets/svg/warp-core.svg', import.meta.url);
+const out = arg('--out') ?? new URL('../src/core/packs/components/warp_core/warp-core-svg.js', import.meta.url);
 mkdirSync(new URL('.', out), { recursive: true });
-writeFileSync(out, svg(false));
+writeFileSync(out, `/**
+ * The warp core component's drawing. Generated by scripts/make-warp-core.mjs: do not edit;
+ * change the script and run it again.
+ *
+ * @module core/packs/components/warp_core/warp-core-svg
+ */
+export const warpCoreSvg = \`${svg(false)}\`;
+`);
 const preview = arg('--preview');
 if (preview) {
     const tmp = preview.replace(/\.png$/, '.svg');

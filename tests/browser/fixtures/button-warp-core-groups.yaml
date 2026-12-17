@@ -1,18 +1,15 @@
-# The warp core's groups (svg.groups over the drawing's data-lcards-* markup): one value
-# per group, a per-part override on top, and an animation of the user's aimed at a group
-# (tests/browser/schematic-warp-core.spec.js).
+# The warp core's groups (warp_core.groups over the drawing's data-lcards-* markup): one
+# value per group, a per-part override on top, and an animation of the user's aimed at a
+# group (tests/browser/warp-core.spec.js).
 type: custom:lcards-button
-svg:
-  src: builtin:warp_core
+component: warp_core
+warp_core:
   groups:
     matter:
       entity: input_number.lcards_test_temperature
       input: [0, 80]
     antimatter:
       entity: input_number.lcards_test_power
-    pulse:
-      entity: input_number.lcards_test_power
-      input: [0, 100]
     hatch:
       entity: light.demo
   segments:
@@ -28,4 +25,10 @@ animations:
       lead_color: "#ffffff"
       trail_color: "#000000"
       duration: 2000
+      loop: true
+  # the editor's default preset, on a group: it runs on the group's parts, never the whole card
+  - trigger: on_load
+    target: matter
+    preset: pulse
+    params:
       loop: true

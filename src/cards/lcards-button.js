@@ -123,6 +123,25 @@ export class LCARdSButton extends LCARdSCard {
                      * height: 100% inherited from LCARdSCard base. */
                 }
 
+                /* highlightSegments(): the editor points at segments of the drawing */
+                .button-bg-svg svg.lcards-spotlight [id]:not(.lcards-spot):not(:has(.lcards-spot)) {
+                    opacity: 0.25 !important;
+                }
+                .button-bg-svg svg .lcards-spot {
+                    stroke: var(--primary-text-color) !important;
+                    stroke-width: 3px !important;
+                    paint-order: stroke;
+                }
+                .button-bg-svg svg .lcards-spot.lcards-spot-pulse {
+                    animation: lcards-spot-pulse 0.8s ease-in-out 3;
+                }
+                @keyframes lcards-spot-pulse {
+                    50% { opacity: 0.3; }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .button-bg-svg svg .lcards-spot.lcards-spot-pulse { animation: none; }
+                }
+
                 .button-container {
                     width: 100%;
                     height: 100%;
@@ -216,8 +235,14 @@ export class LCARdSButton extends LCARdSCard {
         this._activePreset = null;          // Currently applied preset name
         this._activeRangeColorOverrides = null; // Transient color overrides from active range entry
         this._componentAnimations = null;   // Component-level animations (not segment-level)
-        /** @type {Record<string, any>|null} a custom SVG's groups (svg-groups.js) */
+        /** @type {Record<string, any>|null} the drawing's groups, a component's or a custom SVG's (svg-groups.js) */
         this._svgGroups = null;
+        /** @type {any[]} the component's own animations (see _editorSystemAnimations) */
+        this._systemAnimations = [];
+        /** @type {ReturnType<typeof setTimeout>|undefined} highlightSegments()'s pulse */
+        this._spotTimer = undefined;
+        /** @type {string[]|null|undefined} what the editor points at outside a pulse */
+        this._spotHeld = null;
         this._componentAnimationsRegistered = false; // Guard against double-registration
         this._rawUserComponentSegments = {};  // Raw user segment overrides (pre-CoreConfigManager)
         this._rawUserAnimations = [];         // Raw user config.animations (pre-injection)
@@ -526,9 +551,18 @@ export class LCARdSButton extends LCARdSCard {
             if (rc.bars)  rangeColorSegments.bars  = { style: { stroke: rc.bars  } };
         }
 
+        // Groups from the drawing's markup with <component>.groups over them (svg-groups.js):
+        // the markup's part colours sit under the component's segments, the groups bound
+        // to an entity over its preset
+        const groupInfo = componentDef.svg ? this._svgGroupInfo(componentDef.svg, this.config[componentName]?.groups) : null;
+        this._svgGroups = groupInfo?.groups ?? null;
+
         const effectiveSegments = mergeSegmentLayers([
+            groupInfo ? Object.fromEntries(this._extractSegmentIds(componentDef.svg).map((id) => [id, {}])) : null,
+            groupInfo?.layers.defaults,
             componentDef.segments,
             presetData?.segments,
+            groupInfo?.layers.bindings,
             this._rawUserComponentSegments,
             rangeColorSegments,
         ], (token) => this._resolveSegmentThemeTokens({ value: token }).value);
@@ -640,9 +674,14 @@ export class LCARdSButton extends LCARdSCard {
         // Only the entries that originated from componentDef are routed through the
         // SVG-scoped path; pure user-added card-level entries are already handled by
         // the base card's animation setup via config.animations.
-        this._componentAnimations = mergedAnims.filter(a =>
+        this._systemAnimations = mergedAnims.filter(a =>
             componentAnims.some(ca => ca.id && ca.id === a.id)
         );
+        // plus the user's animations aimed at a group
+        const nextAnimations = [...this._systemAnimations, ...((groupInfo && this._groupAnimations(groupInfo)) || [])];
+        // a changed list (a group animation set in the editor) registers again
+        if (JSON.stringify(nextAnimations) !== JSON.stringify(this._componentAnimations ?? [])) this._componentAnimationsRegistered = false;
+        this._componentAnimations = nextAnimations;
 
         lcardsLog.debug(`[LCARdSButton] Injected component animations into config.animations`, {
             preset: resolvedPreset,
@@ -671,7 +710,7 @@ export class LCARdSButton extends LCARdSCard {
             hasComponentAnimations: !!this._componentAnimations
         });
 
-        this._finalizeSvgProcessing(svgConfig.content, svgConfig);
+        this._finalizeSvgProcessing(svgConfig.content, svgConfig, true);
 
         // Store the component's text area map onto _processedSvg so that
         // _buildComponentTextMarkup can resolve per-field areas at render time.
@@ -899,8 +938,10 @@ export class LCARdSButton extends LCARdSCard {
      * @private
      * @param {string} svgContent - Raw SVG content
      * @param {Object} svgConfig - SVG configuration
+     * @param {boolean} [fromComponent] - a component's drawing: its groups, segments and
+     *   animations are already resolved (_processComponentPresetFromMergedConfig)
      */
-    _finalizeSvgProcessing(svgContent, svgConfig) {
+    _finalizeSvgProcessing(svgContent, svgConfig, fromComponent = false) {
         if (!svgContent) {
             this._processedSvg = null;
             return;
@@ -933,11 +974,14 @@ export class LCARdSButton extends LCARdSCard {
         });
 
         // Groups and default part colours from the drawing's own markup (data-lcards-*),
-        // with svg.groups over them (svg-groups.js)
-        const groupInfo = this._svgGroupInfo(withTokens, svgConfig);
-        this._svgGroups = groupInfo?.groups ?? null;
-        this._componentAnimations = groupInfo ? this._groupAnimations(groupInfo) : null;
-        this._componentAnimationsRegistered = false;
+        // with svg.groups over them (svg-groups.js); a component's are resolved already
+        const groupInfo = fromComponent ? null : this._svgGroupInfo(withTokens, svgConfig?.groups);
+        if (!fromComponent) {
+            this._svgGroups = groupInfo?.groups ?? null;
+            this._componentAnimations = groupInfo ? this._groupAnimations(groupInfo) : null;
+            this._systemAnimations = [];
+            this._componentAnimationsRegistered = false;
+        }
 
         // Process segments if defined (or given by the drawing's markup)
         if (svgConfig.segments || groupInfo) {
@@ -973,16 +1017,27 @@ export class LCARdSButton extends LCARdSCard {
     }
 
     /**
-     * A drawing's groups (its data-lcards-* markup with svg.groups over them) and the
-     * segment layers and animations they make, or null when it has none.
+     * The animations the card editor's Effects tab shows as the component's own (no
+     * delete, saved as a delta): the component's animations. Groups add none: the
+     * user's group animations are their own entries.
+     * @returns {any[]}
+     */
+    get _editorSystemAnimations() {
+        return this._systemAnimations;
+    }
+
+    /**
+     * A drawing's groups (its data-lcards-* markup with svg.groups, or a component's
+     * <component>.groups, over them) and the segment layers and animations they make, or
+     * null when it has none.
      * @private
-     * @param {string} content - the processed SVG markup
-     * @param {any} svgConfig
+     * @param {string} content - the SVG markup
+     * @param {Record<string, any>} [groupsConfig] - the user's groups
      * @returns {{ groups: Record<string, any>, layers: ReturnType<typeof groupLayers> }|null}
      */
-    _svgGroupInfo(content, svgConfig) {
+    _svgGroupInfo(content, groupsConfig) {
         const hasMarkup = /data-lcards-(group|fill)/.test(content);
-        if (!hasMarkup && !svgConfig?.groups) return null;
+        if (!hasMarkup && !groupsConfig) return null;
         let markup = { groups: {}, fills: {} };
         if (hasMarkup) {
             try {
@@ -992,14 +1047,14 @@ export class LCARdSButton extends LCARdSCard {
                 lcardsLog.warn('[LCARdSButton] Could not read the SVG\'s groups', err);
             }
         }
-        const groups = resolveGroups(markup.groups, svgConfig?.groups);
+        const groups = resolveGroups(markup.groups, groupsConfig);
         return { groups, layers: groupLayers(groups, markup.fills) };
     }
 
     /**
      * Animations that run over a drawing's parts in the SVG (scoped to it, like a
-     * component's): its pulse groups, and the user's animations aimed at a group by name
-     * (`target: matter`), which run over the group's parts in order.
+     * component's): the user's animations aimed at a group by name (`target: matter`),
+     * which run over the group's parts in order.
      * @private
      * @param {{ groups: Record<string, any>, layers: ReturnType<typeof groupLayers> }} info
      */
@@ -1008,8 +1063,45 @@ export class LCARdSButton extends LCARdSCard {
             const group = typeof anim?.target === 'string' ? info.groups[anim.target] : null;
             return group?.selector ? [{ ...anim, id: anim.id ?? `group-${anim.target}-${i}`, target: group.selector }] : [];
         });
-        const all = [...info.layers.animations, ...own];
-        return all.length ? all : null;
+        return own.length ? own : null;
+    }
+
+    /**
+     * Point at segments of the drawing (the card editor's Segments tab): they get an
+     * outline and the other segments dim. A pulse blinks them, then goes back to what was
+     * pointed at before it (the row the mouse is still over); null clears.
+     * Nothing is saved, and a re-render of the drawing drops it.
+     * @param {string[]|null} ids - segment ids
+     * @param {{ pulse?: boolean }} [options]
+     */
+    highlightSegments(ids, { pulse = false } = {}) {
+        const svg = this.shadowRoot?.querySelector('.button-bg-svg svg');
+        clearTimeout(this._spotTimer);
+        if (!pulse) this._spotHeld = ids;
+        if (!svg) return;
+        svg.querySelectorAll('.lcards-spot').forEach((el) => el.classList.remove('lcards-spot', 'lcards-spot-pulse'));
+        const esc = (/** @type {string} */ id) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id);
+        const found = (ids ?? []).map((id) => svg.querySelector(`#${esc(String(id))}`)).filter(Boolean);
+        svg.classList.toggle('lcards-spotlight', found.length > 0);
+        for (const el of found) {
+            /** @type {Element} */ (el).classList.add('lcards-spot');
+            if (pulse) /** @type {Element} */ (el).classList.add('lcards-spot-pulse');
+        }
+        if (pulse && found.length) this._spotTimer = setTimeout(() => this.highlightSegments(this._spotHeld ?? null), 2500);
+    }
+
+    /**
+     * The card-wide animations, without those aimed at a group by name (`target: matter`).
+     * _groupAnimations() runs those over the group's parts; left in, the card's own scope
+     * would find no element called "matter" and play them on the whole card.
+     * @protected
+     * @returns {any[] | undefined}
+     */
+    _cardScopedAnimations() {
+        const groups = this._svgGroups;
+        const all = this.config?.animations;
+        if (!groups || !Array.isArray(all)) return all;
+        return all.filter((/** @type {any} */ a) => !(typeof a?.target === 'string' && groups[a.target]));
     }
 
     /**
@@ -1280,6 +1372,8 @@ export class LCARdSButton extends LCARdSCard {
                 entity: segment.entity,  // Different entity per segment
                 // an attribute of the entity in place of its state (a group binding's `attribute`)
                 attribute: segment.attribute,
+                // a level group's member: where in the range it lights (svg-groups.js)
+                level: segment.level,
 
                 // Text content for text-bearing segments (e.g. alert_text, sub_text).
                 // May be a static string or a template token evaluated later.
@@ -1381,7 +1475,7 @@ export class LCARdSButton extends LCARdSCard {
 
                 // Apply initial style based on entity state (or default if no entity)
                 // Pass null for interaction state, entity state for entity (or null if no entity)
-                const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId);
+                const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId, segment.level);
                 this._applySegmentStyle(element, initialStyle);
 
                 // Always attach segment listeners for styling and interaction
@@ -1808,6 +1902,9 @@ export class LCARdSButton extends LCARdSCard {
      * @param {string|null} entityState - The segment entity's state (on, off, 42, etc. or null)
      * @param {string|null} [entityId] - The segment's entity (its own, else the card's): the
      *   card's `ranges_attribute` and `state_attribute` apply only when it is the card's entity
+     * @param {{ at: number, rising: boolean }|null} [level] - a level group's member
+     *   (svg-groups.js): it counts as active once the value has passed `at` (number keys
+     *   still apply), and as inactive before that
      * @returns {Object} Resolved style object with concrete values
      *
      * @example
@@ -1816,7 +1913,7 @@ export class LCARdSButton extends LCARdSCard {
      * _resolveSegmentStyleForState(style, null, 'on') // Returns active value (on → active)
      * _resolveSegmentStyleForState(style, 'pressed', 'on') // Returns pressed value (interaction priority)
      */
-    _resolveSegmentStyleForState(style, interactionState = null, entityState = null, entityId = this.config.entity) {
+    _resolveSegmentStyleForState(style, interactionState = null, entityState = null, entityId = this.config.entity, level = null) {
         if (!style || typeof style !== 'object') {
             return {};
         }
@@ -1824,9 +1921,16 @@ export class LCARdSButton extends LCARdSCard {
         // The state is the segment's own (its entity, else the card's): exact-state and
         // number keys follow it. The card-level ranges_attribute / state_attribute read the
         // card's entity, so they apply only to segments that follow the card's entity.
-        const actualState = entityState;
+        let actualState = entityState;
         // no state classifies as 'default' (as before: the old code passed null through)
-        const classifiedState = this._mapEntityStateToStyleState(/** @type {string} */ (entityState));
+        let classifiedState = this._mapEntityStateToStyleState(/** @type {string} */ (entityState));
+        // (an unavailable entity stays unavailable: its colour, not the unlit one)
+        if (level && entityState !== null && entityState !== undefined && classifiedState !== 'unavailable') {
+            const n = Number(entityState);
+            const reached = Number.isFinite(n) && (level.rising ? n > level.at : n < level.at);
+            if (reached) classifiedState = 'active';
+            else { actualState = 'off'; classifiedState = 'inactive'; }
+        }
         const followsCard = !entityId || entityId === this.config.entity;
         const resolveKeyed = (/** @type {any} */ colorConfig, /** @type {any} */ fallback) => followsCard
             ? this._resolveStateValue({ actualState, classifiedState, colorConfig, fallback })
@@ -1956,11 +2060,11 @@ export class LCARdSButton extends LCARdSCard {
         }
 
         // Resolve styles for interaction states
-        const hoverStyle = this._resolveSegmentStyleForState(segment.style, 'hover', entityState, entityId);
-        const pressedStyle = this._resolveSegmentStyleForState(segment.style, 'pressed', entityState, entityId);
+        const hoverStyle = this._resolveSegmentStyleForState(segment.style, 'hover', entityState, entityId, segment.level);
+        const pressedStyle = this._resolveSegmentStyleForState(segment.style, 'pressed', entityState, entityId, segment.level);
 
         // Apply initial state (entity state or default)
-        const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId);
+        const initialStyle = this._resolveSegmentStyleForState(segment.style, null, entityState, entityId, segment.level);
         this._applySegmentStyle(element, initialStyle);
 
         // Check if segment has animations
@@ -2144,7 +2248,7 @@ export class LCARdSButton extends LCARdSCard {
                 }
 
                 // Resolve and apply new style (no interaction state, just entity state)
-                const newStyle = this._resolveSegmentStyleForState(segment.style, null, newEntityState, entityId);
+                const newStyle = this._resolveSegmentStyleForState(segment.style, null, newEntityState, entityId, segment.level);
                 this._applySegmentStyle(element, newStyle);
 
                 // Trigger entity change animation if segment has animations
@@ -3442,7 +3546,7 @@ export class LCARdSButton extends LCARdSCard {
         super._updateTrackedEntities();
 
         // The base rebuilds the list from the config: keep the entities an SVG-scoped
-        // animation's map_range reads (a group's pulse; not in config.animations), or their
+        // animation's map_range reads (a group animation's is read from its SVG-scoped copy), or their
         // changes never reach the core's live speed binding. Segment entities stay out:
         // the button refreshes segments itself (_onHassChanged), and tracking them adds a
         // render per change that drops a part's hover colour.
@@ -3608,7 +3712,7 @@ export class LCARdSButton extends LCARdSCard {
                 getAnimationManager,
                 elementId: elementId,
                 entity: this.config.entity,
-                animations: this.config.animations,
+                animations: this._cardScopedAnimations(),
                 // In non-interactive (decorative) mode, suppress pointer cursor and
                 // hover/leave animation triggers in the action handler.
                 disableHover: !isInteractive(this.config),

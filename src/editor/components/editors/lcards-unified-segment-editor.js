@@ -15,6 +15,14 @@
  * @property {Array<string>} predefinedSegmentIds - For dpad/component mode (segment IDs to display)
  * @property {Array<string>} discoveredSegmentIds - For custom mode (IDs found in SVG)
  * @property {Boolean} showDefaults - Show "Default" section
+ * @property {Array<string>|null} only - Render just these segments (no Add Segment): one part
+ *   in the SVG parts editor, or [] for the defaults alone
+ * @property {'segments'|'groups'} scope - What the rows are: the drawing's segments, or its
+ *   groups (src/cards/svg-groups.js). A group row is a segment row for all the group's
+ *   parts: the same entity, actions and style, plus the attribute, lighting the parts in
+ *   order by value, and the card's animations aimed at the group.
+ * @property {Record<string, any>} groupInfo - scope groups: the resolved groups by name
+ *   ({ type, ids }), and `fromDrawing` (a Set of the names the drawing declares)
  */
 
 import { LitElement, html, css } from 'lit';
@@ -36,6 +44,9 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
             predefinedSegmentIds: { type: Array },  // For dpad/component: ['center', 'up', ...]
             discoveredSegmentIds: { type: Array },  // For custom: IDs found in SVG
             showDefaults: { type: Boolean },
+            only: { attribute: false },
+            scope: { type: String },
+            groupInfo: { attribute: false },
             hass: { type: Object },
             _expandedSegments: { type: Set, state: true }
         };
@@ -52,6 +63,12 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
         this.segments = {};
         this.predefinedSegmentIds = [];
         this.discoveredSegmentIds = [];
+        /** @type {string[]|null} */
+        this.only = null;
+        /** @type {'segments'|'groups'} */
+        this.scope = 'segments';
+        /** @type {{ groups: Record<string, any>, fromDrawing: Set<string> }|null} */
+        this.groupInfo = null;
         this.showDefaults = false;
         this._expandedSegments = new Set();
     }
@@ -119,6 +136,17 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
             .delete-button {
                 margin-top: 16px;
             }
+
+            .pair {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: var(--ha-space-2);
+            }
+
+            lcards-form-section ha-selector {
+                display: block;
+                margin-bottom: var(--ha-space-3);
+            }
         `;
     }
 
@@ -128,6 +156,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
      * @private
      */
     _getSegmentIdList() {
+        if (Array.isArray(this.only)) return this.only;
         if (this.mode === 'dpad') {
             return this.predefinedSegmentIds;
         } else {
@@ -157,7 +186,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                 'down-left': 'mdi:numeric-3-circle',
                 'down-right': 'mdi:numeric-4-circle'
             };
-            return iconMap[segmentId] || 'mdi:gamepad';
+            return iconMap[segmentId] || 'mdi:vector-square';
         } else {
             return 'mdi:vector-square';
         }
@@ -183,7 +212,144 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
      * @private
      */
     _getBasePath(segmentId) {
-        return `${this._getBasePrefix()}.segments.${segmentId}`;
+        return `${this._getBasePrefix()}.${this.scope === 'groups' ? 'groups' : 'segments'}.${segmentId}`;
+    }
+
+    /**
+     * Point at a row's segments in the preview: outlined while the mouse is over the
+     * row, pulsed when the row is opened (touch has no hover).
+     * @param {string[]|null} ids @param {boolean} [pulse]
+     */
+    _spot(ids, pulse = false) {
+        this.editor?._highlightSegments?.(ids, { pulse });
+    }
+
+    /** The preview highlight for a row: this segment, or the group's segments. @param {string} id */
+    _rowIds(id) {
+        return this.scope === 'groups' ? (this.groupInfo?.groups?.[id]?.ids ?? []) : [id];
+    }
+
+    /**
+     * The segment's attribute field: what its state colours follow in place of the
+     * entity's state. Offered once the segment has an entity, its own or the card's.
+     * @param {string} segmentId
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderSegmentAttribute(segmentId) {
+        const base = this._getBasePath(segmentId);
+        const entity = this.editor._getConfigValue(`${base}.entity`) || this.editor?.config?.entity;
+        if (!entity) return '';
+        return html`
+            <ha-selector .hass=${this.hass} .label=${'Attribute'} .required=${false}
+                .helper=${'Follow an attribute of the entity in place of its state (a light\'s brightness, a climate\'s hvac_action).'}
+                .selector=${{ attribute: { entity_id: entity } }}
+                .value=${this.editor._getConfigValue(`${base}.attribute`) ?? ''}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._setOrRemove(`${base}.attribute`, e.detail.value)}></ha-selector>`;
+    }
+
+    /** Set a value, or remove the key when it is emptied. @param {string} path @param {any} value */
+    _setOrRemove(path, value) {
+        if (value === undefined || value === null || value === '') this.editor._removeConfigPath(path);
+        else this.editor._setConfigValue(path, value);
+    }
+
+    /**
+     * A group row: what a segment row has, for every part of the group at once.
+     * @param {string} name
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderGroup(name) {
+        const base = this._getBasePath(name);
+        const own = this.segments?.[name] || {};
+        const group = this.groupInfo?.groups?.[name] ?? { type: 'state', ids: [] };
+        const count = group.ids?.length ?? 0;
+        const isExpanded = this._expandedSegments.has(name);
+        const entity = own.entity ?? group.entity ?? '';
+        const level = group.type === 'level';
+        const [low, high] = Array.isArray(own.input) ? own.input : [0, 100];
+        const animations = (this.editor?.config?.animations ?? []).filter((/** @type {any} */ a) => a?.target === name);
+        const summary = [
+            `${count} segment${count === 1 ? '' : 's'}`,
+            entity ? (level ? `light in order with ${entity}` : `follow ${entity}`) : 'no entity yet',
+        ].join(' · ');
+        return html`
+            <lcards-form-section
+                header="${name}"
+                secondary="${summary}"
+                icon="${level ? 'mdi:signal-cellular-3' : 'mdi:group'}"
+                ?expanded=${isExpanded}
+                ?outlined=${true}
+                headerLevel="4"
+                @pointerenter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._spot(this._rowIds(name)); }}
+                @pointerleave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._spot(null); }}
+                @expanded-changed=${(/** @type {CustomEvent} */ e) => this._handleSegmentToggle(name, e)}>
+                ${isExpanded ? html`
+                    <ha-selector .hass=${this.hass} .label=${'Entity'} .required=${false}
+                        .helper=${'Every segment of the group follows it (default: the card\'s entity). A segment\'s own settings win over its group.'}
+                        .selector=${{ entity: {} }}
+                        .value=${entity}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => this._setOrRemove(`${base}.entity`, e.detail.value)}></ha-selector>
+                    ${entity ? html`
+                        <ha-selector .hass=${this.hass} .label=${'Attribute'} .required=${false}
+                            .helper=${'Follow an attribute of the entity in place of its state.'}
+                            .selector=${{ attribute: { entity_id: entity } }}
+                            .value=${own.attribute ?? ''}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => this._setOrRemove(`${base}.attribute`, e.detail.value)}></ha-selector>
+                        <ha-selector .hass=${this.hass} .label=${'Light the segments in order by value'} .required=${false}
+                            .helper=${'The segments light one by one, first to last, as the value rises. A lit segment takes the active colour (number colours such as above:80 still apply), an unlit one the inactive colour.'}
+                            .selector=${{ boolean: {} }}
+                            .value=${level}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => this.editor._setConfigValue(`${base}.type`, e.detail.value ? 'level' : 'state')}></ha-selector>
+                        ${level ? html`<div class="pair">
+                            ${['None lit at', 'All lit at'].map((label, i) => html`<ha-selector .hass=${this.hass} .label=${label} .required=${false}
+                                .selector=${{ number: { mode: 'box' } }} .value=${i === 0 ? low : high}
+                                @value-changed=${(/** @type {CustomEvent} */ e) => {
+                                    const next = [low, high];
+                                    next[i] = Number(e.detail.value);
+                                    this.editor._setConfigValue(`${base}.input`, next);
+                                }}></ha-selector>`)}
+                        </div>` : ''}
+                    ` : ''}
+
+                    ${this._renderSegmentStyle(name)}
+
+                    <lcards-form-section header="Actions" icon="mdi:gesture-tap"
+                        description=${`For every segment of the group${entity && !level ? ' (default: a tap opens more-info)' : ''}`}
+                        ?expanded=${false}>
+                        <lcards-multi-action-editor
+                            .hass=${this.hass}
+                            .actions=${this._getSegmentActions(name)}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => this._handleSegmentActionsChange(name, e)}>
+                        </lcards-multi-action-editor>
+                    </lcards-form-section>
+
+                    <lcards-form-section header="Animations" icon="mdi:animation"
+                        description="Run over the group's segments in their order (also listed on the Effects tab)"
+                        ?expanded=${false}>
+                        <lcards-animation-editor
+                            .hass=${this.hass}
+                            .animations=${animations}
+                            .cardElement=${this.editor._cardElement}
+                            .groupTargets=${this.groupInfo?.groups ?? null}
+                            fixedTarget=${name}
+                            @animations-changed=${(/** @type {CustomEvent} */ e) => this._setGroupAnimations(name, e.detail.value || [])}>
+                        </lcards-animation-editor>
+                    </lcards-form-section>
+                ` : ''}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * The card's animations with this group's replaced (each aimed at the group).
+     * @param {string} name @param {any[]} next
+     */
+    _setGroupAnimations(name, next) {
+        const others = (this.editor?.config?.animations ?? []).filter((/** @type {any} */ a) => a?.target !== name);
+        const all = [...others, ...next.map((/** @type {any} */ a) => ({ ...a, target: name }))];
+        this.editor._updateConfig({ animations: all.length ? all : undefined });
     }
 
     /**
@@ -225,7 +391,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                 ${segmentIds.map(id => this._renderSegment(id))}
             </div>
 
-            ${this.mode === 'custom' ? html`
+            ${this.mode === 'custom' && !Array.isArray(this.only) ? html`
                 <ha-button
                     class="add-button"
                     appearance="filled"
@@ -375,6 +541,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
      * @private
      */
     _renderSegment(segmentId) {
+        if (this.scope === 'groups') return this._renderGroup(segmentId);
         const segment = this.segments?.[segmentId] || {};
         const icon = this._getSegmentIcon(segmentId);
         const label = this._formatSegmentLabel(segmentId);
@@ -390,6 +557,8 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                 ?expanded=${isExpanded}
                 ?outlined=${true}
                 headerLevel="4"
+                @pointerenter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._spot(this._rowIds(segmentId)); }}
+                @pointerleave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') this._spot(null); }}
                 @expanded-changed=${(e) => this._handleSegmentToggle(segmentId, e)}>
 
                 ${isExpanded ? html`
@@ -416,6 +585,9 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                         </ha-entity-picker>
                         <div class="helper-text">Optional entity for this segment (overrides card entity)</div>
                     </div>
+
+                    <!-- Attribute: of the segment's entity, else the card's -->
+                    ${this._renderSegmentAttribute(segmentId)}
 
                     <!-- Actions -->
                     <div class="section-label">Actions</div>
@@ -457,7 +629,10 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
      * @private
      */
     _handleSegmentToggle(segmentId, event) {
+        // a nested section's toggle bubbles here too: only the row's own counts
+        if (event.target !== event.currentTarget) return;
         if (event.detail.expanded) {
+            this._spot(this._rowIds(segmentId), true);
             this._expandedSegments.add(segmentId);
         } else {
             this._expandedSegments.delete(segmentId);
@@ -494,6 +669,9 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
         ['tap_action', 'hold_action', 'double_tap_action'].forEach(key => {
             if (actions[key]?.action !== 'none') {
                 this.editor._setConfigValue(`${basePath}.${key}`, actions[key]);
+            } else if (this.scope === 'groups') {
+                // a group: only what is set is removed, so an untouched group stays the drawing's
+                if (this.editor._getConfigValue(`${basePath}.${key}`) !== undefined) this.editor._removeConfigPath(`${basePath}.${key}`);
             } else {
                 // Remove action if set to 'none'
                 const currentConfig = this.editor._getConfigValue(basePath) || {};
@@ -559,11 +737,12 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
      */
     _renderSegmentStyle(segmentId) {
         const basePath = this._getBasePath(segmentId);
+        const group = this.scope === 'groups';
 
         return html`
             <lcards-form-section
-                header="SVG Style Override"
-                description="Override default SVG styling"
+                header=${group ? 'Colours and style' : 'SVG Style Override'}
+                description=${group ? 'State colours for every segment of the group (default: the drawing\'s colours)' : 'Override default SVG styling'}
                 icon="mdi:palette-outline"
                 ?expanded=${false}>
 

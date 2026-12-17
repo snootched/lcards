@@ -4193,7 +4193,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         // Prepare options for unified action handler
         const actionOptions = {
             ...options,
-            animations: this.config.animations,
+            animations: this._cardScopedAnimations(),
             getAnimationSetup: () => this._getAnimationSetup(),
             shadowRoot: this.shadowRoot,
             // the caller's entity (a data grid cell's) wins; the card's entity is the default
@@ -4210,6 +4210,17 @@ export class LCARdSCard extends LCARdSNativeCard {
             this.hass,
             /** @type {any} */(actionOptions)
         );
+    }
+
+    /**
+     * The animations that run in the card's own scope (its tap, hold and load triggers).
+     * The button leaves out those aimed at a drawing's group: they run over the group's
+     * parts in the SVG's scope instead.
+     * @returns {any[] | undefined}
+     * @protected
+     */
+    _cardScopedAnimations() {
+        return this.config.animations;
     }
 
     /**

@@ -1,8 +1,9 @@
 /**
  * SVG groups (src/cards/svg-groups.js): groups and part colours read from a drawing's
- * data-lcards-* markup, svg.groups over them, and the layers and pulse they make
- * (reports/schematic-plan.md). The built-in warp core (src/assets/svg/warp-core.svg,
- * made by scripts/make-schematic-warp-core.mjs) is the drawing under test.
+ * data-lcards-* markup, svg.groups over them, and the layers they make
+ * (reports/schematic-plan.md). The warp core component's drawing
+ * (src/core/packs/components/warp_core/warp-core-svg.js, made by scripts/make-warp-core.mjs)
+ * is the drawing under test.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,28 +11,30 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { groupsFromMarkup, resolveGroups, groupLayers } from '../../src/cards/svg-groups.js';
-import { stateKeyFor } from '../../src/utils/state-color-resolver.js';
 
-const FILE = new URL('../../src/assets/svg/warp-core.svg', import.meta.url);
-const WARP = readFileSync(FILE, 'utf8');
+import { warpCoreSvg as WARP } from '../../src/core/packs/components/warp_core/warp-core-svg.js';
+
+const FILE = new URL('../../src/core/packs/components/warp_core/warp-core-svg.js', import.meta.url);
+const FILE_TEXT = readFileSync(FILE, 'utf8');
 const parse = (svg) => new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document.documentElement;
 const MATTER = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `matter_constrictor_${n}`);
 
-/** Which parts of a level group are lit at a value (the state key the button would pick). */
-const lit = (bindings, ids, value) => ids.filter((id) => stateKeyFor({ actualState: String(value), classifiedState: 'active', colorConfig: bindings[id].style.fill }) !== 'default');
+/** Which parts of a level group are lit at a value (as LCARdSButton._resolveSegmentStyleForState decides). */
+const lit = (bindings, ids, value) => ids.filter((id) => {
+    const { at, rising } = bindings[id].level;
+    return rising ? value > at : value < at;
+});
 
 test('the warp core declares its groups and part colours in its markup', () => {
     const { groups, fills } = groupsFromMarkup(parse(WARP));
-    assert.deepEqual(Object.keys(groups).sort(), ['antimatter', 'hatch', 'matter', 'pulse']);
+    assert.deepEqual(Object.keys(groups).sort(), ['antimatter', 'hatch', 'matter']);
     assert.equal(groups.matter.type, 'level');
     assert.deepEqual(groups.matter.ids, MATTER, 'ordered from the chamber out, not in drawing order');
     assert.equal(groups.matter.dim, 'var(--lcards-blue-darkest)');
     assert.deepEqual(groups.hatch, { type: 'state', ids: ['dilithium_hatch'], selector: '#dilithium_hatch' });
-    assert.equal(groups.pulse.type, 'pulse');
-    assert.deepEqual(groups.pulse.ids, [], 'the glow pills are not parts');
-    assert.equal(groups.pulse.selector, '[data-lcards-group~="pulse"] > *');
     assert.equal(fills.matter_constrictor_1, 'var(--lcards-blue-light)');
     assert.equal(Object.keys(fills).length, 29, 'every part has a colour');
+    assert.equal(parse(WARP).querySelectorAll('[id]').length, 29, 'only the parts have ids (decoration has none, or it would list as segments)');
 });
 
 test('a level group lights its parts in order by the share of input the value reached', () => {
@@ -44,8 +47,8 @@ test('a level group lights its parts in order by the share of input the value re
     assert.deepEqual(lit(bindings, MATTER, 500), MATTER);
     assert.deepEqual(lit(bindings, MATTER, -3), []);
     assert.equal(bindings.matter_constrictor_3.entity, 'sensor.out');
-    assert.equal(bindings.matter_constrictor_3.style.fill.default, 'var(--lcards-blue-darkest)');
-    assert.ok(Object.values(bindings.matter_constrictor_3.style.fill).includes('var(--lcards-blue-light)'), 'lit in the part\'s own colour');
+    assert.deepEqual(bindings.matter_constrictor_3.style.fill, { active: 'var(--lcards-blue-light)', inactive: 'var(--lcards-blue-darkest)' },
+        'lit in the part\'s own colour, unlit in the drawing\'s dim colour');
     assert.equal(bindings.antimatter_constrictor_1, undefined, 'an unbound group changes nothing');
     assert.deepEqual(defaults.reaction_chamber, { style: { fill: 'var(--lcards-gray-dark)' } });
 });
@@ -65,15 +68,17 @@ test('a state group follows the entity and taps through to more-info', () => {
     assert.deepEqual(bindings.dilithium_hatch, { entity: 'sensor.dilithium', tap_action: { action: 'more-info' } });
 });
 
-test('a pulse group runs by default, follows its entity\'s value, or stops', () => {
-    const markup = groupsFromMarkup(parse(WARP));
-    const own = groupLayers(markup.groups, markup.fills).animations;
-    assert.equal(own.length, 1);
-    assert.equal(own[0].target, '[data-lcards-group~="pulse"] > *');
-    assert.equal(own[0].params.duration, 2400);
-    const bound = groupLayers(resolveGroups(markup.groups, { pulse: { entity: 'sensor.warp', input: [0, 9] } }), markup.fills).animations;
-    assert.deepEqual(bound[0].params.duration, { map_range: { entity: 'sensor.warp', input: [0, 9], output: [2400, 600], clamp: true } });
-    assert.deepEqual(groupLayers(resolveGroups(markup.groups, { pulse: { enabled: false } }), markup.fills).animations, []);
+test('a group is a segment config shared by its parts: style and actions, with or without an entity', () => {
+    const plain = groupsFromMarkup(parse('<svg xmlns="http://www.w3.org/2000/svg"><rect id="a"/><rect id="b"/></svg>'));
+    const of = (cfg) => groupLayers(resolveGroups(plain.groups, { lamps: { segments: ['a', 'b'], ...cfg } }), {}).bindings;
+    const style = { fill: { active: '#ff0', inactive: '#333' } };
+    const tap = { action: 'toggle' };
+    assert.deepEqual(of({ entity: 'light.x', attribute: 'effect', style, tap_action: tap }).b,
+        { entity: 'light.x', attribute: 'effect', tap_action: tap, style }, 'the group\'s tap action replaces more-info');
+    assert.deepEqual(of({ style }).a, { style }, 'no entity: the parts follow the card\'s, with the group\'s colours');
+    assert.deepEqual(of({}), {}, 'a group with only parts changes nothing (an animation target)');
+    // level without an entity is not gated: the parts keep their look
+    assert.equal(of({ type: 'level', style }).a.level, undefined);
 });
 
 test('svg.groups makes a group of its own on any drawing, or changes one', () => {
@@ -85,9 +90,11 @@ test('svg.groups makes a group of its own on any drawing, or changes one', () =>
     assert.equal(groups.tank.selector, '#c, #b, #a');
     const { bindings } = groupLayers(groups, {});
     assert.deepEqual(lit(bindings, ['c', 'b', 'a'], 50), ['c', 'b']);
-    // a group colour for the lit parts
-    const coloured = groupLayers(resolveGroups(markup.groups, { tank: { type: 'level', segments: ['a'], entity: 'sensor.tank', color: 'var(--lcars-orange)' } }), {});
-    assert.ok(Object.values(coloured.bindings.a.style.fill).includes('var(--lcars-orange)'));
+    // the group's own state colours: a plain colour is the lit one; a map keeps its number keys
+    const tank = (style) => groupLayers(resolveGroups(markup.groups, { tank: { type: 'level', segments: ['a'], entity: 'sensor.tank', style } }), {}).bindings.a.style;
+    assert.deepEqual(tank({ fill: 'var(--lcars-orange)' }).fill, { inactive: 'var(--lcards-gray-darkest)', active: 'var(--lcars-orange)' });
+    assert.deepEqual(tank({ fill: { default: '#111', inactive: '#222', 'above:80': '#f00' }, stroke: '#fff' }),
+        { fill: { inactive: '#222', default: '#111', 'above:80': '#f00' }, stroke: '#fff' });
     // a markup group, re-typed and narrowed in YAML
     const warp = groupsFromMarkup(parse(WARP));
     const narrowed = resolveGroups(warp.groups, { matter: { segments: ['matter_constrictor_1'], type: 'state' } });
@@ -108,7 +115,7 @@ test('markup: a part joins several groups; order and a default entity', () => {
 });
 
 test('the drawing is the script\'s output and credits the design', () => {
-    execFileSync(process.execPath, ['scripts/make-schematic-warp-core.mjs'], { cwd: new URL('../..', import.meta.url) });
-    assert.equal(readFileSync(FILE, 'utf8'), WARP, 'run node scripts/make-schematic-warp-core.mjs');
+    execFileSync(process.execPath, ['scripts/make-warp-core.mjs'], { cwd: new URL('../..', import.meta.url) });
+    assert.equal(readFileSync(FILE, 'utf8'), FILE_TEXT, 'run node scripts/make-warp-core.mjs');
     assert.match(WARP, /Star Trek is owned by CBS Studios Inc\./);
 });

@@ -75,7 +75,9 @@ test('URLs carry the channel base; llms-full has the user docs only, cleaned', (
     // chart pages, took it to 1755 KB)
     // 1800 KB until 2026-12-14 (Options by Chart Type, a generated page of every chart type's own and
     // shared options, and Linked and Split Charts took it to 1843 KB)
-    assert.ok(Buffer.byteLength(full) < 1850 * 1024, 'llms-full.txt stays loadable');
+    // 1850 KB until 2026-12-16 (the button's warp core component and the Custom SVG page's Groups,
+    // Lighting Segments in Order and Animating a Group sections took it to 1858 KB)
+    assert.ok(Buffer.byteLength(full) < 1900 * 1024, 'llms-full.txt stays loadable');
     assert.ok(!full.includes('BRIDGE OPERATIONS'), 'gallery dashboards are pointed to, not inlined');
     assert.ok(full.includes('references/gallery/bridge.yaml'), 'the gallery page points to the skill copies');
 });
