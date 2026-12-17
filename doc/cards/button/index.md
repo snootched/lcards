@@ -48,8 +48,9 @@ moved_anchors:
 | [Style, Text and Hover](./styles) | Background and border colours, text, hover and cursor, filters |
 | [Icons](./icons) | The icon, its area beside the text, per-state icons, the divider |
 | [Textures and Backgrounds](./textures) | Moving textures inside the shape and animated backgrounds |
-| [D-pads, Alerts and Brackets](./components) | The D-pad, Voyager D-pad, alert symbol and brackets |
-| [Custom SVG](./custom-svg) | Your own SVG with tappable parts |
+| [Components](./components) | The D-pad, Voyager D-pad, alert symbol, brackets and warp core |
+| [Custom SVG](./custom-svg) | Your own SVG, each element with an id a tappable segment |
+| [Segments and Groups](./segments) | A segment's own entity, colours and actions; groups that share them, light in order or animate |
 | [Playground](./playground) | Edit YAML and see the button live |
 
 ---
@@ -171,7 +172,7 @@ hold_action:
 | `type` | string | required | `custom:lcards-button` |
 | `entity` | string | - | The entity the button shows and acts on |
 | `preset` | string | - | The shape: see [Presets](#presets). With `component`, the component's preset |
-| `component` | string | - | `dpad`, `dpad_voyager`, `alert` or `brackets`: see [D-pads, Alerts and Brackets](./components) |
+| `component` | string | - | `dpad`, `dpad_voyager`, `alert`, `brackets` or `warp_core`: see [Components](./components) |
 | `svg` | object | - | Your own SVG: see [Custom SVG](./custom-svg) |
 | `style` | object | from the preset | Background, border, cursor and text defaults: see [Style, Text and Hover](./styles) |
 | `text` | object | from the preset | Text on the card: see [Text fields](./styles#text-fields) |

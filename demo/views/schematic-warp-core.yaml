@@ -1,0 +1,81 @@
+# Schematic: the warp core component (component: warp_core) with its groups from the
+# drawing's markup: one value per group. matter and antimatter light from the
+# chamber out (POWER, SHIELDS), a sweep of the user's runs along the matter stack
+# (an animation with target: matter), the hatch opens more-info. Left: the drawing alone.
+title: Warp core
+path: schematic-warp-core
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_power
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: POWER } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_shields
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: SHIELDS } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: full, rows: 1 }
+      # the drawing alone
+      - type: custom:lcards-button
+        component: warp_core
+        grid_options: { columns: 12, rows: 10 }
+      # the groups: one entity each
+      - type: custom:lcards-button
+        component: warp_core
+        warp_core:
+          groups:
+            matter:
+              entity: input_number.lcards_test_power
+            antimatter:
+              entity: input_number.lcards_test_shields
+            hatch:
+              entity: input_number.lcards_test_power
+        # an animation aimed at a group runs over its parts in order
+        animations:
+          - trigger: on_load
+            target: matter
+            preset: stagger-flash
+            params:
+              property: stroke
+              lead_color: var(--lcards-moonlight)
+              trail_color: alpha(var(--lcards-moonlight), 0)
+              loop: true
+              duration:
+                map_range:
+                  entity: input_number.lcards_test_power
+                  input: [0, 100]
+                  output: [2400, 600]
+                  clamp: true
+        grid_options: { columns: 12, rows: 10 }
+      # a group of your own drawing: five cells lit by SHIELDS
+      - type: custom:lcards-button
+        svg:
+          content: |
+            <svg viewBox="0 0 300 80">
+              <rect id="cell_1" x="10" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_2" x="68" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_3" x="126" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_4" x="184" y="10" width="50" height="60" rx="8"/>
+              <rect id="cell_5" x="242" y="10" width="50" height="60" rx="8"/>
+            </svg>
+          groups:
+            charge:
+              type: level
+              segments: [cell_1, cell_2, cell_3, cell_4, cell_5]
+              entity: input_number.lcards_test_shields
+              # the usual state colours: lit parts are active, red once above 80
+              style:
+                fill:
+                  active: var(--lcars-orange)
+                  inactive: var(--lcards-gray-darkest)
+                  "above:80": var(--lcars-red)
+        grid_options: { columns: 12, rows: 3 }

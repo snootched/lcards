@@ -76,7 +76,7 @@ export class LCARdSAssetSourcePicker extends LitElement {
       value: { type: String },
       /** AssetManager registry types for the library dropdown (default image and svg) */
       assetTypes: { attribute: false },
-      /** Library options instead of the registry (rarely needed) */
+      /** Library options instead of the registry (rarely needed); [] leaves the library mode out */
       assetOptions: { attribute: false },
       /** MIME patterns for the media browser, e.g. ['image/*'], ['model/*'] */
       accept: { attribute: false },
@@ -159,8 +159,9 @@ export class LCARdSAssetSourcePicker extends LitElement {
   render() {
     const mode = this._mode ?? 'custom';
     const value = typeof this.value === 'string' ? this.value : '';
+    // no library files offered (assetOptions: []): no library mode
     const modes = [
-      { value: 'asset', label: 'Asset library' },
+      ...(Array.isArray(this.assetOptions) && this.assetOptions.length === 0 ? [] : [{ value: 'asset', label: 'Asset library' }]),
       { value: 'custom', label: 'Custom path' },
       { value: 'media', label: 'Browse Home Assistant media' },
       ...(this.noneLabel ? [{ value: 'none', label: this.noneLabel }] : [])

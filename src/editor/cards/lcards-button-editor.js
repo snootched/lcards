@@ -25,6 +25,9 @@ import '../components/editors/lcards-multi-text-editor-v2.js';
 import '../components/editors/lcards-icon-editor.js';
 import '../components/editors/lcards-border-editor.js';
 import '../components/editors/lcards-unified-segment-editor.js';
+import '../components/editors/lcards-svg-parts-editor.js';
+import { drawingGroups } from '../../cards/svg-groups.js';
+import '../components/shared/lcards-asset-source-picker.js';
 import '../components/editors/lcards-multi-action-editor.js';
 // Import animation and filter components
 import '../components/lcards-animation-editor.js';
@@ -47,6 +50,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         this.editor = undefined;
         this.cardType = 'button';
         this._cardElement = null;
+        /** @type {{ src: string, content: string|null }|null} the loaded svg.src drawing (for its ids and groups) */
+        this._svgSrcLoaded = null;
     }
 
     /**
@@ -97,6 +102,17 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
         };
 
         requestAnimationFrame(tryFind);
+    }
+
+    /**
+     * Point at segments in the preview card (LCARdSButton.highlightSegments): from a row
+     * or a pill of the Segments tab. null clears.
+     * @param {string[]|null} ids
+     * @param {{ pulse?: boolean }} [options]
+     */
+    _highlightSegments(ids, options) {
+        if (!this._cardElement?.isConnected) this._findCardElement();
+        /** @type {any} */ (this._cardElement)?.highlightSegments?.(ids, options);
     }
 
     /**
@@ -216,7 +232,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
      * @private
      */
     get _effectiveAnimations() {
-        const componentAnims = this._cardElement?._componentAnimations || [];
+        const componentAnims = this._cardElement?._editorSystemAnimations || [];
         const userAnims = this.config.animations || [];
         const systemIds = new Set(componentAnims.map(a => a.id).filter(Boolean));
 
@@ -773,25 +789,6 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
             // Component mode: predefined segments from component definition
             const componentType = this.config.component || 'dpad';
 
-            if (componentType === 'dpad') {
-                const predefinedSegments = ['center', 'up', 'down', 'left', 'right', 'up-left', 'up-right', 'down-left', 'down-right'];
-                return html`
-                    <lcards-message
-                        type="info"
-                        message="Configure your D-pad remote control. Use 'Default' to set common properties for all segments, then override per-segment as needed.">
-                    </lcards-message>
-                    <lcards-unified-segment-editor
-                        .editor=${this}
-                        mode="dpad"
-                        .segments=${this.config.dpad?.segments || {}}
-                        .predefinedSegmentIds=${predefinedSegments}
-                        ?showDefaults=${true}
-                        .hass=${this.hass}>
-                    </lcards-unified-segment-editor>
-                    ${this._renderRangesConfig()}
-                `;
-            }
-
             if (componentType === 'alert') {
                 return html`
                     <lcards-message
@@ -813,26 +810,23 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                 `;
             }
 
-            // Generic fallback: try to read segment IDs from the component definition
+            // Every other component: its parts by group, as a custom SVG's
             const componentDef = window.lcards?.core?.getComponentManager?.()?.getComponent?.(componentType);
-            const segmentIds = componentDef ? Object.keys(componentDef.segments || {}) : [];
-
-            if (segmentIds.length > 0) {
+            if (componentDef?.svg) {
                 return html`
-                    <lcards-unified-segment-editor
+                    <lcards-svg-parts-editor
                         .editor=${this}
-                        mode="dpad"
-                        componentType=${componentType}
-                        .segments=${this.config[componentType]?.segments || {}}
-                        .predefinedSegmentIds=${segmentIds}
-                        ?showDefaults=${false}
-                        .hass=${this.hass}>
-                    </lcards-unified-segment-editor>
+                        .hass=${this.hass}
+                        .cardElement=${this._cardElement}
+                        base=${componentType}
+                        .content=${componentDef.svg}
+                        .discoveredSegmentIds=${this._componentPartIds(componentDef)}>
+                    </lcards-svg-parts-editor>
                     ${this._renderRangesConfig()}
                 `;
             }
 
-            // No segment definition available yet
+            // No drawing available
             return html`
                 <lcards-message
                     type="info"
@@ -841,36 +835,49 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                 ${this._renderRangesConfig()}
             `;
         } else if (mode === 'svg') {
-            // Custom SVG mode: auto-discovered segments
+            // Custom SVG mode: the drawing (inline markup or a file), its groups, its segments
+            const fromFile = this.config.svg?.src !== undefined && this.config.svg?.content === undefined;
+            const content = this._svgDrawingContent();
             const discoveredIds = this._getDiscoveredSegmentIds();
             const parseError = this._getSvgParseError();
 
             return html`
-                <lcards-message
-                    type="info"
-                    message="Paste your SVG markup below. Elements with 'id' attributes become interactive segments.">
-                </lcards-message>
-
-                <!-- SVG Content Field -->
                 <lcards-form-section
-                    header="SVG Content"
-                    description="Paste or edit your SVG markup here"
-                    icon="mdi:xml"
+                    header="Drawing"
+                    description="Your SVG markup, or a file"
+                    icon="mdi:vector-square"
                     ?expanded=${true}
                     ?outlined=${true}>
-                    <div class="form-row">
-                        <ha-code-editor
-                            mode="yaml"
-                            linewrap
-                            .value=${this.config.svg?.content || ''}
-                            placeholder="<svg viewBox='0 0 100 100'>...</svg>"
-                            @value-changed=${(e) => { e.stopPropagation(); this.editor._setConfigValue('svg.content', e.detail.value); }}>
-                        </ha-code-editor>
-                        <div class="helper-text">
-                            ${discoveredIds.length > 0
-                                ? `Found ${discoveredIds.length} segment(s): ${discoveredIds.join(', ')}`
-                                : 'No segments found. Add id attributes to your SVG elements.'}
+                    <ha-selector .hass=${this.hass} .label=${'Drawing from'}
+                        .selector=${{ select: { mode: 'box', options: [{ value: 'inline', label: 'SVG markup' }, { value: 'file', label: 'A file' }] } }}
+                        .value=${fromFile ? 'file' : 'inline'}
+                        @value-changed=${(e) => this._setSvgSourceMode(e.detail.value)}></ha-selector>
+                    ${fromFile ? html`
+                        <lcards-asset-source-picker
+                            .hass=${this.hass}
+                            .value=${this.config.svg?.src || ''}
+                            .assetOptions=${[]}
+                            .accept=${['image/svg+xml']}
+                            label="Source"
+                            @value-changed=${(e) => { e.stopPropagation(); this._setConfigValue('svg.src', e.detail.value); }}>
+                        </lcards-asset-source-picker>
+                    ` : html`
+                        <div class="form-row">
+                            <ha-code-editor
+                                mode="yaml"
+                                linewrap
+                                .value=${this.config.svg?.content || ''}
+                                placeholder="<svg viewBox='0 0 100 100'>...</svg>"
+                                @value-changed=${(e) => { e.stopPropagation(); this._setConfigValue('svg.content', e.detail.value); }}>
+                            </ha-code-editor>
                         </div>
+                    `}
+                    <div class="helper-text">
+                        ${discoveredIds.length > 0
+                            ? `Found ${discoveredIds.length} segment(s): ${discoveredIds.join(', ')}`
+                            : fromFile && this.config.svg?.src && content === null
+                                ? 'Loading the drawing...'
+                                : 'No segments found. Add id attributes to your SVG elements.'}
                     </div>
                 </lcards-form-section>
 
@@ -881,20 +888,13 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                     </lcards-message>
                 ` : ''}
 
-                <!-- Segment Configuration -->
-                <lcards-message
-                    type="info"
-                    message="Configure segment interactions below. Use 'Default' to set common properties for all segments.">
-                </lcards-message>
-
-                <lcards-unified-segment-editor
+                <lcards-svg-parts-editor
                     .editor=${this}
-                    mode="custom"
-                    .segments=${this.config.svg?.segments || {}}
-                    .discoveredSegmentIds=${discoveredIds}
-                    ?showDefaults=${true}
-                    .hass=${this.hass}>
-                </lcards-unified-segment-editor>
+                    .hass=${this.hass}
+                    .cardElement=${this._cardElement}
+                    .content=${content || ''}
+                    .discoveredSegmentIds=${discoveredIds}>
+                </lcards-svg-parts-editor>
             `;
         }
 
@@ -912,8 +912,54 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
      * @returns {Array<string>}
      * @private
      */
+    /**
+     * Switch the drawing between inline markup and a file; the other key goes.
+     * @param {string} mode - 'inline' | 'file'
+     * @private
+     */
+    _setSvgSourceMode(mode) {
+        const svg = { ...(this.config.svg || {}) };
+        if (mode === 'file') {
+            if (svg.src !== undefined && svg.content === undefined) return;
+            delete svg.content;
+            svg.src = svg.src || '';
+        } else {
+            if (svg.content !== undefined) return;
+            delete svg.src;
+            svg.content = '';
+        }
+        this._replaceConfig({ ...this.config, svg });
+    }
+
+    /**
+     * The drawing's markup: inline, or the svg.src file (loaded once per source; null
+     * while it loads).
+     * @private
+     * @returns {string|null}
+     */
+    _svgDrawingContent() {
+        const svg = this.config.svg;
+        if (!svg) return '';
+        if (svg.content !== undefined || !svg.src) return svg.content || '';
+        const src = String(svg.src);
+        if (this._svgSrcLoaded?.src === src) return this._svgSrcLoaded.content;
+        this._svgSrcLoaded = { src, content: null };
+        const am = /** @type {any} */ (window).lcards?.core?.assetManager;
+        const load = !am ? Promise.resolve(null)
+            : src.startsWith('media-source://') ? am.loadSvgFromMediaSource(src) : am.loadSvg(src);
+        Promise.resolve(load).then((text) => {
+            if (this._svgSrcLoaded?.src !== src) return;
+            this._svgSrcLoaded = { src, content: typeof text === 'string' ? text : '' };
+            this.requestUpdate();
+        }).catch(() => {
+            if (this._svgSrcLoaded?.src === src) this._svgSrcLoaded = { src, content: '' };
+            this.requestUpdate();
+        });
+        return null;
+    }
+
     _getDiscoveredSegmentIds() {
-        const svgContent = this.config.svg?.content;
+        const svgContent = this._svgDrawingContent();
         if (!svgContent) {
             this._svgParseError = null; // Clear error when no content
             return [];
@@ -956,6 +1002,40 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
      */
     _getSvgParseError() {
         return this._svgParseError || null;
+    }
+
+    /**
+     * The drawing's groups (a component's or a custom SVG's), for the animation targets.
+     * @returns {Record<string, any>}
+     * @private
+     */
+    _drawingGroups() {
+        const mode = this._getMode();
+        if (mode === 'component') {
+            const name = this.config.component;
+            const def = window.lcards?.core?.getComponentManager?.()?.getComponent?.(name);
+            return drawingGroups(def?.svg || '', this.config[name]?.groups).groups;
+        }
+        if (mode === 'svg') return drawingGroups(this._svgDrawingContent() || '', this.config.svg?.groups).groups;
+        return {};
+    }
+
+    /**
+     * A component's parts, in drawing order: the segments it styles, else every id in
+     * its drawing (the warp core's colours come from its markup).
+     * @param {any} componentDef
+     * @returns {string[]}
+     * @private
+     */
+    _componentPartIds(componentDef) {
+        const own = Object.keys(componentDef.segments || {});
+        if (own.length) return own;
+        try {
+            const doc = new DOMParser().parseFromString(componentDef.svg, 'image/svg+xml');
+            return Array.from(doc.querySelectorAll('[id]'), (el) => el.id);
+        } catch (_) {
+            return [];
+        }
     }
 
     // Event Handlers
@@ -1738,10 +1818,11 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                         .hass=${this.hass}
                         .animations=${this._effectiveAnimations}
                         .cardElement=${this._cardElement}
-                        .systemAnimationIds=${(this._cardElement?._componentAnimations || []).map(a => a.id).filter(Boolean)}
+                        .groupTargets=${this._drawingGroups()}
+                        .systemAnimationIds=${(this._cardElement?._editorSystemAnimations || []).map(a => a.id).filter(Boolean)}
                         @animations-changed=${(e) => {
                             const newAnims = e.detail.value || [];
-                            const componentAnims = this._cardElement?._componentAnimations || [];
+                            const componentAnims = this._cardElement?._editorSystemAnimations || [];
                             const systemIds = new Set(componentAnims.map(a => a.id).filter(Boolean));
                             // For system animations, save only the delta (what differs from component defaults)
                             const toSave = newAnims

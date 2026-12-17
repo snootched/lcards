@@ -1,0 +1,30 @@
+# A custom SVG with a group in its markup and one in YAML (svg.groups): the same
+# groups as a component's (tests/browser/warp-core.spec.js).
+type: custom:lcards-button
+svg:
+  content: |
+    <svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">
+      <g data-lcards-group="bar" data-lcards-type="level">
+        <rect id="cell_1" x="0" y="0" width="18" height="18" data-lcards-fill="#00ff00"/>
+        <rect id="cell_2" x="20" y="0" width="18" height="18" data-lcards-fill="#00ff00"/>
+        <rect id="cell_3" x="40" y="0" width="18" height="18" data-lcards-fill="#00ff00"/>
+      </g>
+      <rect id="lamp_a" x="0" y="22" width="18" height="18"/>
+      <rect id="lamp_b" x="20" y="22" width="18" height="18"/>
+    </svg>
+  groups:
+    # level: lit parts are active (the drawing's green), red once the value is above 40
+    bar:
+      entity: input_number.lcards_test_power
+      style:
+        fill:
+          "above:40": "#ff0000"
+          unavailable: "#0000ff"
+    # state: the group's colours for both lamps, and its own tap action
+    lamps:
+      segments: [lamp_a, lamp_b]
+      entity: light.demo
+      style:
+        fill:
+          active: "#ffcc00"
+          default: "#333333"

@@ -1,0 +1,64 @@
+# Schematic Phase 0: a custom SVG whose segments each follow their own entity,
+# different from the card's (light.demo). Number keys, exact-state keys, a
+# map_range animation and a text readout must all follow the segment's entity
+# (tests/browser/button-segment-entities.spec.js).
+type: custom:lcards-button
+entity: light.demo
+svg:
+  viewBox: 0 0 500 120
+  content: >-
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 120">
+    <rect id="by_number" x="0" y="0" width="80" height="80"/>
+    <rect id="by_band" x="100" y="0" width="80" height="80"/>
+    <rect id="by_state" x="200" y="0" width="80" height="80"/>
+    <rect id="by_state_first" x="300" y="0" width="80" height="80"/>
+    <rect id="pulse" x="400" y="0" width="80" height="80"/>
+    <text id="readout" x="0" y="110">-</text>
+    </svg>
+  segments:
+    # property-first number keys on the segment's own number
+    by_number:
+      entity: input_number.lcards_test_power
+      style:
+        fill:
+          above:70: "#00ff00"
+          below:30: "#ff0000"
+          default: "#888888"
+    by_band:
+      entity: input_number.lcards_test_shields
+      style:
+        fill:
+          between:20:70: "#0000ff"
+          default: "#888888"
+    # an exact state the card's entity never has
+    by_state:
+      entity: input_select.lcards_test_mode
+      style:
+        fill:
+          gamma: "#ff00ff"
+          beta: "#00ffff"
+          default: "#888888"
+    # state-first form, same lookup
+    by_state_first:
+      entity: input_select.lcards_test_mode
+      style:
+        gamma:
+          fill: "#ff00ff"
+        beta:
+          fill: "#00ffff"
+        default:
+          fill: "#888888"
+    pulse:
+      entity: input_number.lcards_test_temperature
+      animations:
+        - trigger: on_load
+          preset: pulse
+          loop: true
+          duration:
+            map_range:
+              entity: input_number.lcards_test_temperature
+              input: [0, 100]
+              output: [2000, 400]
+    readout:
+      entity: input_number.lcards_test_temperature
+      text: "{entity.state}"

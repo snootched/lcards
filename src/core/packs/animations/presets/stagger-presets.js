@@ -354,7 +354,9 @@ export const STAGGER_PRESETS = {
    * - lead_pct     (default: 20)     - % of cycle spent snapping to trail (1–50)
    * - delay        (default: duration/12) - Stagger step between elements in ms
    * - grid         (optional)        - Grid dimensions [cols, rows] for position
-   * - from         (default: 'first')- Stagger origin: 'first', 'last', 'center'
+   * - from         (default: 'first')- Stagger origin: 'first', 'last', 'center'. When every
+   *                  target has data-lcards-order (an SVG group's order), that number is its
+   *                  place in the sweep instead of document order; equal numbers flash together
    * - property     (default: 'stroke')- CSS/SVG property to animate
    * - with_opacity (default: true)   - Also fade opacity to trail_opacity
    * - trail_opacity(default: 0.25)   - Opacity at 100% of cycle
@@ -405,12 +407,19 @@ export const STAGGER_PRESETS = {
         return;
       }
       const N = _pending.length;
+      // An element's data-lcards-order (an SVG group's order) sets its place in the
+      // sweep in place of its document order: equal numbers flash together
+      const orderOf = (/** @type {Element} */ el) => { const n = Number(el.getAttribute?.('data-lcards-order')); return Number.isFinite(n) && n > 0 ? n : null; };
+      const ordered = _pending.every(({ el }) => orderOf(el) !== null);
+      const maxOrder = ordered ? Math.max(..._pending.map(({ el }) => /** @type {number} */ (orderOf(el)))) : 0;
       _pending.splice(0).forEach(({ el, handle }, i) => {
         if (handle.cancelled) return; // stopped before it started
+        const pos = ordered ? /** @type {number} */ (orderOf(el)) - 1 : i;
+        const count = ordered ? maxOrder : N;
         let idx;
-        if      (from === 'last')   idx = N - 1 - i;
-        else if (from === 'center') idx = Math.abs(i - Math.floor((N - 1) / 2));
-        else                        idx = i; // 'first' or default
+        if      (from === 'last')   idx = count - 1 - pos;
+        else if (from === 'center') idx = Math.abs(pos - Math.floor((count - 1) / 2));
+        else                        idx = pos; // 'first' or default
 
         // Cancel any previous stagger-flash animation still running on this
         // element (e.g. a preset switch re-registered before a fresh SVG

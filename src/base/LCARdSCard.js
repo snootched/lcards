@@ -2869,9 +2869,10 @@ export class LCARdSCard extends LCARdSNativeCard {
      * for animations today, but intentionally not field-specific — see
      * resolveAnimParams.js's map_range descriptor shape).
      * Used by `_updateTrackedEntities` so an entity referenced only via
-     * map_range still triggers hass-change forwarding.
+     * map_range still triggers hass-change forwarding (the button also runs it over
+     * its SVG-scoped animations).
      *
-     * @private
+     * @protected
      * @param {*} node - Config node (object, array, or scalar)
      * @param {Set<string>} [out] - Accumulator set
      * @returns {Set<string>} Collected entity IDs
@@ -4192,7 +4193,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         // Prepare options for unified action handler
         const actionOptions = {
             ...options,
-            animations: this.config.animations,
+            animations: this._cardScopedAnimations(),
             getAnimationSetup: () => this._getAnimationSetup(),
             shadowRoot: this.shadowRoot,
             // the caller's entity (a data grid cell's) wins; the card's entity is the default
@@ -4209,6 +4210,17 @@ export class LCARdSCard extends LCARdSNativeCard {
             this.hass,
             /** @type {any} */(actionOptions)
         );
+    }
+
+    /**
+     * The animations that run in the card's own scope (its tap, hold and load triggers).
+     * The button leaves out those aimed at a drawing's group: they run over the group's
+     * parts in the SVG's scope instead.
+     * @returns {any[] | undefined}
+     * @protected
+     */
+    _cardScopedAnimations() {
+        return this.config.animations;
     }
 
     /**

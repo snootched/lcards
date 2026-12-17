@@ -23,6 +23,7 @@ import { sliderComponents } from './sliders/index.js';
 import { elbowComponents } from './elbows/index.js';
 import { alertComponents } from './alert/index.js';
 import { bracketsComponents } from './brackets/index.js';
+import { warpCoreComponents } from './warp_core/index.js';
 
 /**
  * Component registry mapping component names to their presets
@@ -35,6 +36,7 @@ export const components = {
     ...elbowComponents,          // Elbow components (header-left, header-right, footer-left, footer-right)
     ...alertComponents,          // Alert components (alert)
     ...bracketsComponents,       // Bracket arcs (brackets)
+    ...warpCoreComponents,       // Warp core schematic (warp_core)
 };
 
 /**

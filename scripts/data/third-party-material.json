@@ -337,6 +337,7 @@
   "paths": [
    "src/assets/models/*.glb",
    "src/assets/msd/galaxy-class-lineart.svg",
+      "src/core/packs/components/warp_core/**",
    "src/assets/images/astro-studio/**",
    "src/assets/images/chart-types/**",
    "src/assets/images/picker/**",
