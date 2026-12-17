@@ -7,6 +7,13 @@
  * that has no points (e.g. older than the recorder keeps; entity state only), and
  * the REST API when the websocket request fails.
  *
+ * A data source keeps at most its buffer's capacity (RollingBuffer, 1000 at most),
+ * so its preload passes `maxPoints`: history is then fetched backwards from now in
+ * chunks until that many points are in or the span is covered. A sensor that
+ * changes every second fetched 21,600 rows for the default 6 h (604,800 for 168 h)
+ * to keep 600. Processors that use every point since the start (a duration, or
+ * statistics over the session) still get the whole span.
+ *
  * @module core/data-sources/history-fetch
  */
 
@@ -17,6 +24,10 @@ import { historyNeedsAttributes, historyStatesToPoints } from './ha-history-util
 export const HISTORY_DEFAULT_HOURS = 6;
 const MIN_HOURS = 1;
 const MAX_HOURS = 168;
+/** The first chunk of a backwards fetch, in ms. */
+const FIRST_CHUNK_MS = 3_600_000;
+/** Margin on the next chunk's estimated length (changes are rarely even). */
+const CHUNK_MARGIN = 1.25;
 
 /**
  * Hours of history a data source preloads (`history.hours`, else `history.days`,
@@ -46,37 +57,124 @@ export function statisticValue(stat) {
 }
 
 /**
+ * Whether a data source's processors use every point since the start of its
+ * history, not only the newest ones its buffers keep: a duration (when its
+ * condition began) and statistics over the session (the default window).
+ * @param {Object} cfg - Data source config (`processing`)
+ * @returns {boolean}
+ */
+export function historyNeedsFullSpan(cfg = {}) {
+  const processors = cfg?.processing && typeof cfg.processing === 'object' ? Object.values(cfg.processing) : [];
+  return processors.some(p => p?.type === 'duration' || (p?.type === 'statistics' && (p.window ?? 'session') === 'session'));
+}
+
+/**
+ * State history fetched backwards from `end` in chunks, until `maxPoints` points
+ * are in or `start` is reached. The first chunk is an hour; each next one is long
+ * enough, at the rate seen so far, to fill the rest (the rest of the span when
+ * nothing changed). Only the chunk that reaches `start` asks for the state at that
+ * time, so a value that never changed still gives a point, as a single request did.
+ * After an empty chunk the next at least doubles, so a quiet stretch takes a few requests.
+ * Entity state only: attribute rows lean on the attributes of the rows before them.
+ * @param {any} connection
+ * @param {Object} cfg
+ * @param {number} start - Span start (epoch ms)
+ * @param {number} end - Span end (epoch ms)
+ * @param {number} maxPoints
+ * @returns {Promise<{points: Array<{t: number, v: number}>, fetched: number, requests: number}>}
+ */
+async function fetchBackwards(connection, cfg, start, end, maxPoints) {
+  /** @type {Array<Array<{t: number, v: number}>>} newest chunk last */
+  const chunks = [];
+  let total = 0;
+  let fetched = 0;
+  let requests = 0;
+  let chunkEnd = end;
+  let length = FIRST_CHUNK_MS;
+  while (chunkEnd > start) {
+    const chunkStart = Math.max(start, chunkEnd - length);
+    const reply = await connection.sendMessagePromise({
+      type: 'history/history_during_period',
+      start_time: new Date(chunkStart).toISOString(),
+      end_time: new Date(chunkEnd).toISOString(),
+      entity_ids: [cfg.entity],
+      minimal_response: true,
+      no_attributes: true,
+      include_start_time_state: chunkStart === start
+    });
+    requests++;
+    const states = reply?.[cfg.entity];
+    if (Array.isArray(states)) fetched += states.length;
+    const points = Array.isArray(states) ? historyStatesToPoints(states, cfg) : [];
+    chunks.unshift(points);
+    total += points.length;
+    if (total >= maxPoints) break;
+    const rate = total / (end - chunkStart);
+    // After an empty chunk at least double, so a quiet stretch costs a few requests,
+    // not one per chunk; a busy one keeps the estimate, which does not overshoot
+    const grow = points.length ? length : length * 2;
+    length = rate > 0 ? Math.max(grow, ((maxPoints - total) / rate) * CHUNK_MARGIN) : Infinity;
+    chunkEnd = chunkStart;
+  }
+  // A change exactly on a chunk boundary can come back in both chunks.
+  /** @type {Array<{t: number, v: number}>} */
+  const points = [];
+  for (const chunk of chunks) {
+    for (const p of chunk) {
+      if (points.length && p.t <= points[points.length - 1].t) continue;
+      points.push(p);
+    }
+  }
+  return { points: points.length > maxPoints ? points.slice(-maxPoints) : points, fetched, requests };
+}
+
+/**
  * Fetch a data source's history.
  *
  * @param {Object} hass - Home Assistant object (needs `connection`)
- * @param {Object} cfg - Data source config (`entity`, `attribute`, `enum_mapping`, `history`)
+ * @param {Object} cfg - Data source config (`entity`, `attribute`, `enum_mapping`, `history`, `processing`)
  * @param {Object} [options]
  * @param {number} [options.hours] - Span to fetch (default: historySettings(cfg).hours)
  * @param {number} [options.now] - End of the span (epoch ms)
- * @returns {Promise<{points: Array<{t: number, v: number}>, method: 'statistics'|'history'|'rest'|'none'}>}
+ * @param {number} [options.maxPoints] - The most points the caller keeps: state history
+ *   is then fetched backwards from now until it has them (entity state only, and not
+ *   for processors that need the whole span). Unset: the whole span in one request.
+ * @returns {Promise<{points: Array<{t: number, v: number}>, method: 'statistics'|'history'|'rest'|'none', fetched: number, requests: number}>}
+ *   `fetched`: state history rows received; `requests`: websocket requests sent
  */
-export async function fetchDataSourceHistory(hass, cfg, { hours = historySettings(cfg).hours, now = Date.now() } = {}) {
-  if (!hass?.connection || !cfg?.entity) return { points: [], method: 'none' };
+export async function fetchDataSourceHistory(hass, cfg, { hours = historySettings(cfg).hours, now = Date.now(), maxPoints } = {}) {
+  if (!hass?.connection || !cfg?.entity) return { points: [], method: 'none', fetched: 0, requests: 0 };
   const endTime = new Date(now);
   const startTime = new Date(now - hours * 3_600_000);
   const needsAttributes = historyNeedsAttributes(cfg);
+  let fetched = 0;
+  let requests = 0;
 
   // State history: full resolution up to now. Attributes are only sent when the
   // series needs one; minimal responses drop them from most rows.
   let websocketFailed = false;
   try {
-    const historyData = await hass.connection.sendMessagePromise({
-      type: 'history/history_during_period',
-      start_time: startTime.toISOString(),
-      end_time: endTime.toISOString(),
-      entity_ids: [cfg.entity],
-      minimal_response: !needsAttributes,
-      no_attributes: !needsAttributes
-    });
-    // Reply shape: { [entity_id]: [{ s, a?, lc?, lu }, ...] }
-    const states = historyData?.[cfg.entity];
-    const points = Array.isArray(states) ? historyStatesToPoints(states, cfg) : [];
-    if (points.length) return { points, method: 'history' };
+    if (Number.isFinite(maxPoints) && /** @type {number} */ (maxPoints) > 0 && !needsAttributes && !historyNeedsFullSpan(cfg)) {
+      const recent = await fetchBackwards(hass.connection, cfg, startTime.getTime(), now, /** @type {number} */ (maxPoints));
+      fetched = recent.fetched;
+      requests = recent.requests;
+      if (recent.points.length) return { points: recent.points, method: 'history', fetched, requests };
+    } else {
+      requests++;
+      const historyData = await hass.connection.sendMessagePromise({
+        type: 'history/history_during_period',
+        start_time: startTime.toISOString(),
+        end_time: endTime.toISOString(),
+        entity_ids: [cfg.entity],
+        minimal_response: !needsAttributes,
+        no_attributes: !needsAttributes
+      });
+      // Reply shape: { [entity_id]: [{ s, a?, lc?, lu }, ...] }
+      const states = historyData?.[cfg.entity];
+      if (Array.isArray(states)) fetched = states.length;
+      const points = Array.isArray(states) ? historyStatesToPoints(states, cfg) : [];
+      if (points.length) return { points, method: 'history', fetched, requests };
+    }
   } catch (error) {
     websocketFailed = true;
     lcardsLog.warn('[history-fetch] Websocket state history failed:', error.message);
@@ -86,6 +184,7 @@ export async function fetchDataSourceHistory(hass, cfg, { hours = historySetting
   // only cover the entity state.
   if (!needsAttributes && !websocketFailed) {
     try {
+      requests++;
       const statisticsData = await hass.connection.sendMessagePromise({
         type: 'recorder/statistics_during_period',
         start_time: startTime.toISOString(),
@@ -98,15 +197,15 @@ export async function fetchDataSourceHistory(hass, cfg, { hours = historySetting
         const points = /** @type {Array<{t: number, v: number}>} null values filtered out */ (rows
           .map(stat => ({ t: new Date(stat.start).getTime(), v: statisticValue(stat) }))
           .filter(p => p.v !== null && Number.isFinite(p.t)));
-        return { points, method: 'statistics' };
+        return { points, method: 'statistics', fetched, requests };
       }
     } catch (error) {
       lcardsLog.warn('[history-fetch] Statistics failed:', error.message);
     }
-    return { points: [], method: 'history' };
+    return { points: [], method: 'history', fetched, requests };
   }
 
-  if (!websocketFailed) return { points: [], method: 'history' };
+  if (!websocketFailed) return { points: [], method: 'history', fetched, requests };
 
   // The websocket request failed: try the REST API.
   try {
@@ -118,10 +217,11 @@ export async function fetchDataSourceHistory(hass, cfg, { hours = historySetting
     if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     // REST reply shape: [[{ state, attributes?, last_changed, last_updated }, ...]]
     const historyData = await response.json();
-    return { points: Array.isArray(historyData?.[0]) ? historyStatesToPoints(historyData[0], cfg) : [], method: 'rest' };
+    const rows = Array.isArray(historyData?.[0]) ? historyData[0] : [];
+    return { points: historyStatesToPoints(rows, cfg), method: 'rest', fetched: rows.length, requests };
   } catch (error) {
     lcardsLog.error('[history-fetch] REST history fallback also failed:', error);
-    return { points: [], method: 'none' };
+    return { points: [], method: 'none', fetched, requests };
   }
 }
 

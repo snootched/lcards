@@ -104,8 +104,9 @@ test('websocket history failing falls back to REST (not statistics)', async () =
 });
 
 test('no connection or entity: nothing', async () => {
-    assert.deepEqual(await fetchDataSourceHistory({}, { entity: 'sensor.t' }), { points: [], method: 'none' });
-    assert.deepEqual(await fetchDataSourceHistory(hassWith({}), {}), { points: [], method: 'none' });
+    const none = { points: [], method: 'none', fetched: 0, requests: 0 };
+    assert.deepEqual(await fetchDataSourceHistory({}, { entity: 'sensor.t' }), none);
+    assert.deepEqual(await fetchDataSourceHistory(hassWith({}), {}), none);
 });
 
 import { withHistorySettings } from '../../src/core/data-sources/history-fetch.js';
@@ -124,4 +125,113 @@ test('withHistorySettings writes history the current way', () => {
     assert.deepEqual(withHistorySettings({ history: { preload: false, hours: 12 } }, {}), { history: { enabled: false, hours: 12 } });
     // Turning it off keeps the span for later.
     assert.deepEqual(withHistorySettings({ history: { hours: 12 } }, { enabled: false }), { history: { enabled: false, hours: 12 } });
+});
+
+import { historyNeedsFullSpan } from '../../src/core/data-sources/history-fetch.js';
+
+/**
+ * A recorder for one entity that changes every `everyMs` up to NOW: answers
+ * history_during_period for the asked chunk (changes after start, up to end), plus
+ * the state at start when include_start_time_state is not false.
+ */
+function recorder(entity, everyMs, { from = NOW - 400 * 3_600_000 } = {}) {
+    return hassWith({
+        'history/history_during_period': (msg) => {
+            const start = new Date(msg.start_time).getTime();
+            const end = new Date(msg.end_time).getTime();
+            const rows = [];
+            if (msg.include_start_time_state !== false) rows.push({ s: '1', lu: start / 1000 });
+            if (everyMs) {
+                for (let t = Math.ceil((start + 1) / everyMs) * everyMs; t <= end; t += everyMs) {
+                    if (t >= from) rows.push({ s: String(t % 97), lu: t / 1000 });
+                }
+            }
+            return { [entity]: rows };
+        },
+        'recorder/statistics_during_period': {},
+    });
+}
+
+test('maxPoints: a fast sensor stops after the first hour (one request, no start state)', async () => {
+    const hass = recorder('sensor.fast', 1000);
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.fast', history: { hours: 168 } }, { now: NOW, maxPoints: 600 });
+    assert.equal(r.method, 'history');
+    assert.equal(r.requests, 1);
+    assert.equal(r.fetched, 3600);
+    assert.equal(r.points.length, 600);
+    assert.equal(r.points.at(-1).t, NOW);
+    assert.equal(hass.sent[0].include_start_time_state, false);
+    assert.equal(new Date(hass.sent[0].start_time).getTime(), NOW - 3_600_000);
+});
+
+test('maxPoints: a slow sensor fills from the rate seen, reaching the span start with its state', async () => {
+    const hass = recorder('sensor.slow', 5 * 60_000); // 12 an hour
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.slow', history: { hours: 6 } }, { now: NOW, maxPoints: 600 });
+    assert.equal(r.requests, 2);
+    const last = hass.sent.at(-1);
+    assert.equal(new Date(last.start_time).getTime(), NOW - 6 * 3_600_000);
+    assert.equal(last.include_start_time_state, true);
+    // 72 changes plus the state at the start, no boundary duplicate, in order
+    assert.equal(r.points.length, 73);
+    assert.ok(r.points.every((p, i) => i === 0 || p.t > r.points[i - 1].t));
+});
+
+test('maxPoints: the next chunk is sized from the rate, not the whole span', async () => {
+    const hass = recorder('sensor.mid', 30_000); // 120 an hour: 600 points need about 5 h
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.mid', history: { hours: 168 } }, { now: NOW, maxPoints: 600 });
+    assert.equal(r.points.length, 600);
+    assert.equal(r.requests, 2);
+    const reached = new Date(hass.sent.at(-1).start_time).getTime();
+    assert.ok(NOW - reached < 7 * 3_600_000, 'fetched only about as far back as needed');
+    assert.ok(r.fetched < 900);
+});
+
+test('maxPoints: a value that never changed still gives one point, from the span start', async () => {
+    const hass = recorder('sensor.still', 0);
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.still', history: { hours: 24 } }, { now: NOW, maxPoints: 600 });
+    assert.equal(r.method, 'history');
+    assert.equal(r.requests, 2);
+    assert.deepEqual(r.points, [{ t: NOW - 24 * 3_600_000, v: 1 }]);
+});
+
+test('maxPoints: no state history at all still falls back to hourly statistics', async () => {
+    const hass = hassWith({
+        'history/history_during_period': {},
+        'recorder/statistics_during_period': { 'sensor.t': [{ start: NOW - 3_600_000, mean: 4 }] },
+    });
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.t' }, { now: NOW, maxPoints: 600 });
+    assert.equal(r.method, 'statistics');
+    assert.deepEqual(r.points.map(p => p.v), [4]);
+});
+
+test('maxPoints is ignored for attribute series and processors that need the whole span', async () => {
+    for (const cfg of [
+        { entity: 'sensor.fast', attribute: 'x' },
+        { entity: 'sensor.fast', processing: { on: { type: 'duration', condition: 'value > 1' } } },
+        { entity: 'sensor.fast', processing: { s: { type: 'statistics' } } },
+    ]) {
+        const hass = recorder('sensor.fast', 60_000);
+        await fetchDataSourceHistory(hass, cfg, { now: NOW, maxPoints: 600 });
+        assert.equal(hass.sent.length, 1, JSON.stringify(cfg));
+        assert.equal(new Date(hass.sent[0].start_time).getTime(), NOW - 6 * 3_600_000);
+        assert.equal('include_start_time_state' in hass.sent[0], false);
+    }
+});
+
+test('historyNeedsFullSpan: duration, and statistics over the session (the default window)', () => {
+    assert.equal(historyNeedsFullSpan({}), false);
+    assert.equal(historyNeedsFullSpan({ processing: { a: { type: 'smooth' } } }), false);
+    assert.equal(historyNeedsFullSpan({ processing: { a: { type: 'statistics', window: '1h' } } }), false);
+    assert.equal(historyNeedsFullSpan({ processing: { a: { type: 'statistics', window: 'session' } } }), true);
+    assert.equal(historyNeedsFullSpan({ processing: { a: { type: 'statistics' } } }), true);
+    assert.equal(historyNeedsFullSpan({ processing: { a: { type: 'duration' } } }), true);
+});
+
+test('maxPoints: a quiet stretch doubles the chunk instead of creeping through it', async () => {
+    // Busy in the last 2 h (one a minute), silent for days before
+    const hass = recorder('sensor.bursty', 60_000, { from: NOW - 2 * 3_600_000 });
+    const r = await fetchDataSourceHistory(hass, { entity: 'sensor.bursty', history: { hours: 168 } }, { now: NOW, maxPoints: 600 });
+    assert.ok(r.requests <= 8, `requests: ${r.requests}`);
+    assert.equal(new Date(hass.sent.at(-1).start_time).getTime(), NOW - 168 * 3_600_000);
+    assert.equal(r.points.length, 122); // 121 changes (2 h, both ends) plus the state at the span start
 });
