@@ -84,8 +84,11 @@ for (const type of VALID_CHART_TYPES) {
         // on line, area, column, bar and scatter charts, line and marker options show when a series
         // draws lines (or points); here every series draws as the chart type
         const mixed = ['line', 'area', 'bar', 'column', 'scatter'].includes(type);
+        // (the Studio's LINE_OPTIONS: curve, dash, end labels and the tracer; a column or
+        // scatter chart takes end labels and the tracer only through a line series, 2026-12-14)
+        const LINE_ONLY = /^style\.(stroke\.curve|stroke\.dash_array|data_labels\.end|markers\.tracer\.)/;
         const lineish = (path) => !mixed
-            || (['style.stroke.curve', 'style.stroke.dash_array'].includes(path) ? ['line', 'area'].includes(type)
+            || (LINE_ONLY.test(path) ? ['line', 'area'].includes(type)
                 : /^style\.(markers|colors\.marker)\./.test(path) ? ['line', 'area', 'scatter'].includes(type) : true);
         // a radial bar's angles show for a Custom shape only (the default here is the half ring)
         const shaped = (path) => !(type === 'radialBar' && ['style.gauge.start_angle', 'style.gauge.end_angle'].includes(path));

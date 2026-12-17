@@ -1,4 +1,4 @@
-# Borg assimilation: the detailed cube (F2), the classic wireframe cube and the Borg sound events.
+# Borg assimilation: the detailed cube (F2), the classic wireframe cube, the 3D models (cube: model) and the Borg sound events.
 title: Borg
 path: borg
 type: sections
@@ -22,6 +22,30 @@ sections:
           action: perform-action
           perform_action: lcards.borg_assimilate
           data: { intro_duration: 30000, cube: classic }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: MODEL BORG CUBE, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 30000, cube: model }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: MODEL BORG SPHERE, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 30000, cube: model, src: 'builtin:borg_sphere' }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: MODEL BORG QUEEN, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 30000, cube: model, src: 'builtin:borg_queen' }
         grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge

@@ -22,6 +22,7 @@ import '../../components/shared/lcards-form-section.js';
 import '../../components/shared/lcards-alert-overlay-diagram.js';
 import '../../components/editors/lcards-grid-layout.js';
 import '../../components/shared/lcards-color-picker.js';
+import { visibleParamSpecs, renderModelParamField } from '../../components/shared/effect-param-fields.js';
 
 /** All alert conditions the overlay reacts to */
 export const ALERT_CONDITIONS = [
@@ -835,7 +836,7 @@ export const AlertStudioForms = (Base) => class extends Base {
                 `)}
 
                 ${presetDef?.params_schema?.length ? html`
-                    ${presetDef.params_schema.map(spec => this._renderParamField({
+                    ${visibleParamSpecs(presetDef.params_schema, (k) => activeLayerCfg?.[k] ?? presetDef.defaults?.[k]).map(spec => this._renderParamField({
                         spec,
                         value:    activeLayerCfg?.[spec.key],
                         fallback: presetDef.defaults?.[spec.key] ?? spec.placeholder,
@@ -897,6 +898,9 @@ export const AlertStudioForms = (Base) => class extends Base {
         const strVal = value    !== undefined ? String(value)
                      : fallback !== undefined ? String(fallback)
                      : '';
+        if (spec.type === 'model') {
+            return renderModelParamField({ hass: this.hass, spec, value: strVal, onChange });
+        }
         if (spec.type === 'color-text') {
             return html`
                 <div style="margin-bottom:4px;">

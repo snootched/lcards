@@ -14,12 +14,14 @@
  *   { type: 'start',  canvas, layout, colors: { color, glow }, options, reducedMotion }
  *   { type: 'resize', width, height }
  *   { type: 'motion', reduced }
+ *   { type: 'cube' }             the page's model could not be shown: draw the detailed cube
  *   { type: 'stop' }
  * Messages out:
  *   { type: 'ready' }            WebGL2 is drawing
  *   { type: 'fallback', reason } no WebGL2 context, a shader failed, or the context was lost
  *   { type: 'stats', fps }       every 5 s while animating
- *   { type: 'diag', t, raf, timer } every second: frames drawn on rAF / on timers (debug.borg.report())
+ *   { type: 'diag', t, raf, timer, cube } every second: frames drawn on rAF / on timers, and
+ *                                what sits in the middle (debug.borg.report())
  *
  * @module core/screen-effects/effects/BorgAssimilationGLWorker
  */
@@ -690,7 +692,7 @@ function _onFrameTimer() {
 function _requestFrame(cb) {
     _pendingCb = cb;
     if (_diagTimer === null) {
-        _diagTimer = setInterval(() => self.postMessage({ type: 'diag', t: Math.round(performance.now() - _diagT0), raf: _rafFrames, timer: _timerFrames }), 1000);
+        _diagTimer = setInterval(() => self.postMessage({ type: 'diag', t: Math.round(performance.now() - _diagT0), raf: _rafFrames, timer: _timerFrames, cube: _cubeState }), 1000);
     }
     if (_pendingRaf === null) _pendingRaf = requestAnimationFrame(_onRaf);
     if (!_rafWorks && _frameTimer === null) {
@@ -716,6 +718,10 @@ let _running = false;
 let _reduced = false;
 let _draw = null;
 let _resize = null;
+/** Switch from the model to the detailed cube (set by _start) */
+let _showDetailed = () => {};
+/** What sits in the middle, for the diagnostics: 'detailed' | 'classic' | 'model' | 'none' */
+let _cubeState = 'none';
 
 function _fallback(reason) {
     _running = false;
@@ -740,8 +746,13 @@ function _start(canvas, layout, colors, options) {
     const nd = _nodeData(layout.sites, layout.junctions);
     const nodeMesh = _mesh(gl, node, nd.verts, [['a_center', 2], ['a_corner', 2], ['a_extent', 1],
         ['a_start', 1], ['a_maxR', 1], ['a_seed', 1], ['a_kind', 1]], nd.idx);
-    const detailed = !!options.cube && options.cubeStyle !== 'classic';
-    const cd = _cubeData(options.cube && !detailed ? layout.cube : []);
+    // 'model': the page draws a model over this canvas; here only the darkening behind it.
+    // A 'cube' message turns the detailed cube on when the model could not be shown.
+    let modelMode = !!options.cube && options.cubeStyle === 'model';
+    let detailed = !!options.cube && options.cubeStyle !== 'classic' && !modelMode;
+    _cubeState = modelMode ? 'model' : detailed ? 'detailed' : options.cube ? 'classic' : 'none';
+    _showDetailed = () => { modelMode = false; detailed = true; _cubeState = 'detailed'; if (_reduced) _redraw(); };
+    const cd = _cubeData(options.cube && options.cubeStyle === 'classic' ? layout.cube : []);
     const cubeMesh = _mesh(gl, cube, cd.verts, [['a_a', 3], ['a_b', 3], ['a_corner', 2], ['a_w', 1]], cd.idx);
     const fullMesh = _mesh(gl, comp, new Float32Array([-1, -1, 3, -1, -1, 3]), [['a_pos', 2]], null);
 
@@ -811,7 +822,7 @@ function _start(canvas, layout, colors, options) {
         gl.blendFunc(gl.ONE, gl.ONE);
 
         let cubeAmt = 0;
-        if (cubeMesh.count || detailed) {
+        if (cubeMesh.count || detailed || modelMode) {
             cubeAmt = Math.min(1, Math.max(0, (time - layout.cubeAt) / 3000));
             cubeAmt = cubeAmt * cubeAmt * (3 - 2 * cubeAmt);
         }
@@ -854,7 +865,7 @@ function _start(canvas, layout, colors, options) {
         gl.uniform1f(uComp.u_corruption, _reduced ? 0 : corruption);
         gl.uniform1f(uComp.u_motion, _reduced ? 0 : 1);
         // The detailed cube's corners and halo reach further than the classic darkening
-        gl.uniform3f(uComp.u_cube, w / 2, h / 2, cubeAmt > 0 ? cubeSize * (detailed ? 3.4 : 1.9 * cubeAmt) : 0);
+        gl.uniform3f(uComp.u_cube, w / 2, h / 2, cubeAmt > 0 ? cubeSize * (detailed ? 3.4 : (modelMode ? 2.4 : 1.9) * cubeAmt) : 0);
         gl.uniform1f(uComp.u_detail, detailed ? 1 : 0);
         gl.uniform1f(uComp.u_cubeAmt, cubeAmt);
         gl.uniform1f(uComp.u_cubeSize, cubeSize);
@@ -908,6 +919,11 @@ self.onmessage = (e) => {
         }
         // Reduced motion holds one frame: draw it again at the new size
         if (_reduced) _redraw();
+        return;
+    }
+
+    if (type === 'cube') {
+        _showDetailed();
         return;
     }
 
