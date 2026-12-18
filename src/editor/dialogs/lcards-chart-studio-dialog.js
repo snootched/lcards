@@ -87,6 +87,7 @@ const CARTESIAN_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter', 'ra
 /** Chart types drawn in 3D (echarts-gl). */
 const CHART_3D_TYPES = new Set(['bar3D', 'surface', 'scatter3D']);
 import '../components/shared/lcards-color-picker.js';
+import '../components/shared/lcards-asset-source-picker.js';
 import '../components/shared/lcards-color-list.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
@@ -1739,26 +1740,29 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /** The radial bar's shape from its angles: half, three_quarters, full or custom. @private */
-    _ringShape() {
-        const g = this._workingConfig.style?.gauge ?? {};
-        const start = g.start_angle ?? -90;
-        const end = g.end_angle ?? 90;
+    _ringShape(block = 'gauge', [d0, d1] = [-90, 90]) {
+        const g = this._workingConfig.style?.[block] ?? {};
+        const start = g.start_angle ?? d0;
+        const end = g.end_angle ?? (block === 'pie' ? start + 360 : d1);
         return ({ '-90,90': 'half', '-135,135': 'three_quarters', '0,360': 'full' })[`${start},${end}`] ?? 'custom';
     }
 
     /**
-     * Radial bar: the ring's shape as a choice (half, three quarters, full), which
-     * sets the start and end angles; Custom for anything else.
+     * Radial bar (style.gauge, half by default) and pie / donut (style.pie, full by
+     * default): the ring's shape as a choice (half, three quarters, full), which sets the
+     * start and end angles; Custom for anything else.
+     * @param {string} [block] - style.gauge or style.pie
+     * @param {[number, number]} [defaults] - the block's own start and end angles
      * @returns {TemplateResult}
      * @private
      */
-    _renderRingShape() {
+    _renderRingShape(block = 'gauge', defaults = [-90, 90]) {
         const SHAPES = [
             { value: 'half', label: 'Half ring', start: -90, end: 90 },
             { value: 'three_quarters', label: 'Three quarters', start: -135, end: 135 },
             { value: 'full', label: 'Full ring', start: 0, end: 360 }
         ];
-        const shape = this._ringShape();
+        const shape = this._ringShape(block, defaults);
         return html`
             <ha-selector .required=${false} .hass=${this.hass} .label=${'Shape'}
                 .value=${shape}
@@ -1766,14 +1770,14 @@ export class LCARdSChartStudioDialog extends LitElement {
                 @value-changed=${(e) => {
                     const pick = SHAPES.find((x) => x.value === e.detail.value);
                     // Custom: start from the current arc, one degree off a preset so the angle fields show
-                    if (e.detail.value === 'custom' && this._ringShape() !== 'custom') {
-                        const g = this._workingConfig.style?.gauge ?? {};
-                        this._updateConfig('style.gauge.end_angle', (g.end_angle ?? 90) - 1);
+                    if (e.detail.value === 'custom' && this._ringShape(block, defaults) !== 'custom') {
+                        const g = this._workingConfig.style?.[block] ?? {};
+                        this._updateConfig(`style.${block}.end_angle`, (g.end_angle ?? defaults[1]) - 1);
                         return;
                     }
                     if (!pick) return;
-                    this._updateConfig('style.gauge.start_angle', pick.start === -90 ? undefined : pick.start);
-                    this._updateConfig('style.gauge.end_angle', pick.end === 90 ? undefined : pick.end);
+                    this._updateConfig(`style.${block}.start_angle`, pick.start === defaults[0] ? undefined : pick.start);
+                    this._updateConfig(`style.${block}.end_angle`, pick.end === defaults[1] ? undefined : pick.end);
                 }}>
             </ha-selector>
         `;
@@ -1852,6 +1856,41 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.markers.tracer.duration')}
                 ${this._field('style.markers.tracer.tail')}
                 ${this._field('style.markers.tracer.repeat')}
+            ` : ''}
+        `;
+    }
+
+    /**
+     * The bar track (style.bar.track): a switch, then its colour and opacity. true while
+     * neither is set; an object once one is. Plain bars only (segments draw no track).
+     * @returns {TemplateResult|string}
+     * @private
+     */
+    _renderBarTrack() {
+        if (!this._applies('style.bar.track')) return '';
+        const track = this._getConfigValue('style.bar.track');
+        const on = track === true || (!!track && typeof track === 'object');
+        const segmented = !!this._getConfigValue('style.bar.segments');
+        const set = (/** @type {Record<string, any>} */ change) => {
+            const next = { ...(typeof track === 'object' && track ? track : {}), ...change };
+            for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k];
+            this._updateConfig('style.bar.track', Object.keys(next).length ? next : true);
+        };
+        return html`
+            <ha-selector class="bar-track" .hass=${this.hass} .label=${'Track behind each bar'}
+                .helper=${segmented ? 'Segmented bars draw no track: turn segments off to see it' : 'A full-length rail behind each bar, as a slider\'s track'}
+                .selector=${{ boolean: {} }}
+                .value=${on}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._updateConfig('style.bar.track', e.detail.value ? true : undefined)}></ha-selector>
+            ${on ? html`
+                <label class="field-label">Track colour (default: the grid's colour)</label>
+                <lcards-color-picker .hass=${this.hass}
+                    .value=${typeof track === 'object' ? (track.color ?? '') : ''}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => set({ color: e.detail.value || undefined })}></lcards-color-picker>
+                <ha-selector .hass=${this.hass} .label=${'Track opacity'} .helper=${'Default 0.25'} .required=${false}
+                    .selector=${{ number: { min: 0, max: 1, step: 0.05, mode: 'slider' } }}
+                    .value=${typeof track === 'object' ? track.opacity : undefined}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => set({ opacity: e.detail.value ?? undefined })}></ha-selector>
             ` : ''}
         `;
     }
@@ -2780,6 +2819,23 @@ export class LCARdSChartStudioDialog extends LitElement {
                 </lcards-form-section>
             ` : ''}
 
+            ${['pie', 'donut', 'polarArea'].includes(this._workingConfig.chart_type) ? html`
+                <lcards-form-section
+                    header="Slices"
+                    description="The slices' corners and gaps, part of a circle, the donut's hole"
+                    icon="mdi:chart-donut"
+                    ?expanded=${true}>
+                    ${this._renderRingShape('pie', [0, 360])}
+                    ${this._ringShape('pie', [0, 360]) === 'custom' ? html`
+                        ${this._field('style.pie.start_angle', { helper: 'Degrees clockwise from the top (0 is the top)' })}
+                        ${this._field('style.pie.end_angle', { helper: 'Degrees clockwise from the top' })}
+                    ` : ''}
+                    ${this._field('style.pie.gap', { helper: 'Degrees between the slices (0: they touch)' })}
+                    ${this._field('style.pie.border_radius')}
+                    ${this._field('style.pie.hollow', { helper: 'The empty middle, in percent of the radius (default 60)' })}
+                </lcards-form-section>
+            ` : ''}
+
             ${this._workingConfig.chart_type === 'radialBar' ? html`
                 <lcards-form-section
                     header="Gauges"
@@ -2851,6 +2907,18 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ?expanded=${true}>
                     ${this._field('style.radar.min', { label: 'Middle', helper: 'Default 0' })}
                     ${this._field('style.radar.max', { label: 'Rim', helper: 'Default: just above the highest value' })}
+                    ${this._field('style.radar.shape', { helper: 'Circle: round rings, a sensor scope' })}
+                    ${this._field('style.radar.bands', { helper: 'Shade every other ring, faintly' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'calendar' ? html`
+                <lcards-form-section
+                    header="Days"
+                    description="How the days are laid out"
+                    icon="mdi:calendar-month"
+                    ?expanded=${true}>
+                    ${this._field('style.calendar.orient', { helper: 'Weeks down suits a tall card' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -2944,8 +3012,20 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._renderColorList('style.colors.fill', 'Fill Colors', 'Area fill colors - cycles through array')}
 
                 ${fillType === 'gradient' ? this._renderGradientConfig() : ''}
-                ${fillType === 'image' ? this._field('style.fill.image') : ''}
+                ${fillType === 'image' ? html`
+                    <!-- the standard file picker: the LCARdS library, a path or URL, or the media browser -->
+                    <lcards-asset-source-picker .hass=${this.hass}
+                        .value=${this._getConfigValue('style.fill.image') ?? ''}
+                        .label=${'Fill image'} .assetLabel=${'Built-in image'}
+                        .assetTypes=${['image']}
+                        .accept=${['image/*']}
+                        .customHelper=${'A path or URL, such as /local/stripes.png; the picture is repeated'}
+                        .mediaHelper=${'Pick an image from Home Assistant\'s media'}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._updateConfig('style.fill.image', e.detail.value || undefined); }}>
+                    </lcards-asset-source-picker>
+                ` : ''}
                 ${this._field('style.bar.border_radius')}
+                ${this._renderBarTrack()}
                 ${this._renderSegmentFields()}
             </lcards-form-section>
             ` : ''}

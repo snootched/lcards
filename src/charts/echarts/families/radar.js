@@ -8,6 +8,7 @@
 import { textBasics, palette, legendOption, tooltipBox, animationOption, fillStyle, lineType, latestValues, plotBox, asArray } from '../style.js';
 import { tooltipHeader, tooltipRow } from '../tooltip.js';
 import { formatValue } from '../../chart-format.js';
+import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 
 /**
  * The largest web that fits the box with room for the spoke names, and how far
@@ -63,6 +64,8 @@ export function buildRadar(ctx) {
   const fit = fitRadar(box, names, text.fontSize, showLabels);
   // style.radar.min and max: the scale every spoke shares (0 to just above the highest value by default)
   const min = Number.isFinite(Number(style.radar?.min)) ? Number(style.radar.min) : 0;
+  const circle = style.radar?.shape === 'circle';
+  const bands = style.radar?.bands === true;
   const max = Number.isFinite(Number(style.radar?.max)) ? Number(style.radar.max) : Math.max(niceMax(values), min + 1);
   const c = colors[0];
   const fill = fillStyle(ctx, asArray(style.colors?.fill)?.map((v) => color(v, v))[0] ?? c, Number(style.fill?.opacity ?? 0.35));
@@ -81,12 +84,17 @@ export function buildRadar(ctx) {
         + series.map((s, i) => tooltipRow('', s.name, formatValue(hass, values[i], { decimals: s.float_precision ?? decimals, unit: s.unit }))).join('')
     },
     radar: {
-      center: [box.x + box.width / 2, box.y + box.height / 2 + (fit?.offsetY ?? 0)],
+      // style.radar.shape (2026-12-18): a circle is round whatever the spokes, so it needs no offset
+      ...(circle && { shape: 'circle' }),
+      center: [box.x + box.width / 2, box.y + box.height / 2 + (circle ? 0 : (fit?.offsetY ?? 0))],
       radius: fit?.radius ?? '65%',
       indicator: names.map((name) => ({ name, min, max })),
       axisName: { show: showLabels, color: color(style.colors?.axis?.x, text.axisColor), fontFamily: text.fontFamily, fontSize: text.fontSize },
       splitLine: { lineStyle: { color: text.gridColor, type: lineType(style.grid?.stroke_dash_array ?? 0), opacity: 0.6 } },
-      splitArea: { show: false },
+      // style.radar.bands: alternating rings, faint, in the grid's colour (a sensor scope)
+      splitArea: bands
+        ? { show: true, areaStyle: { color: [ColorUtils.alpha(text.gridColor, 0.12), 'transparent'] } }
+        : { show: false },
       axisLine: { lineStyle: { color: text.gridColor, opacity: 0.6 } }
     },
     series: [{

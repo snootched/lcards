@@ -102,6 +102,7 @@ style:
 
 - A gradient's `opacity_from` and `opacity_to` fade the fill from the line down to the axis.
 - Columns and bars can have rounded corners with `style.bar.border_radius`.
+- `style.bar.track` draws a full-length rail behind each column or bar, as a slider's track: `true` (the grid's colour, faint) or `{ color, opacity }`. It runs the whole value axis, so give the axis a fixed range (`yaxis: [{ id: level, min: 0, max: 100 }]`) for the track to show the room left. Segmented bars draw no track.
 
 ```yaml live
 type: custom:lcards-chart
@@ -121,7 +122,7 @@ style:
 ```
 
 ::: details More about fills
-- **Pattern and image:** `pattern` draws diagonal stripes over the fill. `image` fills with the picture in `style.fill.image` (a URL), repeated.
+- **Pattern and image:** `pattern` draws diagonal stripes over the fill. `image` fills with the picture in `style.fill.image`, repeated: a built-in image (`builtin:stars_blue`), a path or URL (`/local/stripes.png`), or a Home Assistant media item (`media-source://...`). Chart Studio picks it with the same file picker as the other editors.
 - **Per series:** a series' own `opacity` wins over `style.fill.opacity` for that series.
 - **Chart types with their own fill:** range areas and radars use opacity `0.35`, polar areas `0.8`, theme rivers `0.85`, 24-hour clocks `0.9`, sankey flows `0.45`, and timelines, bar races and 3D charts `1`, unless `style.fill.opacity` is set.
 :::
@@ -130,13 +131,14 @@ style:
 |-----|------|---------|-------------|
 | `style.fill.type` | string | `solid` | `solid`, `gradient`, `pattern` or `image` |
 | `style.fill.opacity` | number | `0.7` | Fill opacity, 0 to 1 |
-| `style.fill.image` | string | - | With `type: image`: the picture's URL |
+| `style.fill.image` | string | - | With `type: image`: the picture: `builtin:<name>`, a path or URL, or `media-source://...` |
 | `style.fill.gradient.shade` | string | - | `light` or `dark`: the gradient ends lighter or darker than it starts |
 | `style.fill.gradient.type` | string | `vertical` | `vertical` (top to bottom), `horizontal`, `diagonal1` or `diagonal2` |
 | `style.fill.gradient.shade_intensity` | number | `0.5` | How much lighter or darker the end is, 0 to 1 |
 | `style.fill.gradient.opacity_from` | number | `style.fill.opacity` | Opacity where the gradient starts, 0 to 1 |
 | `style.fill.gradient.opacity_to` | number | `0.1` with `opacity_from` set, else the fill opacity × 0.15 | Opacity where the gradient ends, 0 to 1 |
 | `style.bar.border_radius` | number | `0` | Corner radius of columns and bars, px (0 to 50) |
+| `style.bar.track` | boolean or object | off | A rail behind each column or bar: `true`, or `{ color, opacity }` (default the grid's colour at `0.25`) |
 
 ## style.bar.segments
 

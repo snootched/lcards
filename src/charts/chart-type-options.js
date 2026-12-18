@@ -105,6 +105,7 @@ export const OPTION_CHART_TYPES = {
     'style.fill.gradient.opacity_from': FILL_TYPE,
     'style.fill.gradient.opacity_to': FILL_TYPE,
     'style.bar.border_radius': ['bar', 'column', 'barRace'],
+    'style.bar.track': ['bar', 'column'],
     // blocks on bars and columns
     'style.bar.segments.size': ['bar', 'column'],
     'style.bar.segments.gap': ['bar', 'column'],
@@ -190,6 +191,14 @@ export const OPTION_CHART_TYPES = {
     'style.timeline.group_rows': ['rangeBar'],
     'style.timeline.show_labels': ['rangeBar'],
     'style.radar.min': ['radar'],
+    'style.radar.shape': ['radar'],
+    'style.radar.bands': ['radar'],
+    'style.pie.border_radius': ['pie', 'donut', 'polarArea'],
+    'style.pie.gap': ['pie', 'donut', 'polarArea'],
+    'style.pie.start_angle': ['pie', 'donut', 'polarArea'],
+    'style.pie.end_angle': ['pie', 'donut', 'polarArea'],
+    'style.pie.hollow': ['donut'],
+    'style.calendar.orient': ['calendar'],
     'style.radar.max': ['radar'],
     'style.sunburst.levels': ['sunburst'],
     'style.sankey.boxes': ['sankey'],
@@ -225,10 +234,11 @@ export const VARIANT_EXCLUDES = {
         style: ['style.yaxis.decimals'],
         source: ['group_by', 'color', 'opacity']
     },
-    // no total box on a ring, and none of the flow's look (chord.js draws its own)
+    // no total box on a ring, and none of the flow's look but the flow colour (chord.js draws its own ring)
     'sankey:chord': {
+        // links.color works on the ring too (2026-12-18)
         style: ['style.sankey.total_name', 'style.sankey.orient', 'style.sankey.nodes.align', 'style.sankey.nodes.width',
-            'style.sankey.nodes.gap', 'style.sankey.nodes.color_by', 'style.sankey.links.color', 'style.sankey.links.curveness']
+            'style.sankey.nodes.gap', 'style.sankey.nodes.color_by', 'style.sankey.links.curveness']
     }
 };
 
@@ -349,6 +359,8 @@ export function optionDefault(path, config) {
             return Number(config?.style?.typography?.font_size ?? 12) + 2;
         case 'style.gauge.hollow':
             return 65;
+        case 'style.pie.hollow':
+            return 60;
         case 'style.display.tooltip.theme':
             return config?.style?.theme?.mode === 'light' ? 'light' : 'dark';
         default:

@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-sankey-look, chart-variants, chart-line-extras, chart-split]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-sankey-look, chart-shapes, chart-variants, chart-line-extras, chart-split]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -216,6 +216,14 @@ releases:
           - "The same sources as Sankey by area: solar and grid feed the ship, each power meter under its room."
         session: "Sankey look 2026-12-18"
         docs: /cards/chart/types#sankey
+        public: true
+      - file: chart-shapes
+        summary: "Chart shapes: a half ring and gapped, rounded slices; a round radar; columns and bars on tracks; a vertical calendar; chord ribbons by source"
+        description:
+          - "style.pie (gap, border_radius, start_angle, end_angle, hollow), style.radar (shape, bands), style.bar.track, style.calendar.orient, style.sankey.links.color on the chord."
+          - "The chart options audit's round 1: the ECharts gallery's looks that suit LCARS screens."
+        session: "Chart shapes 2026-12-18"
+        docs: /cards/chart/types#current-value-charts
         public: true
       - file: chart-variants
         summary: "Chart variants: wind roses from the test wind sensors, and the ship's power as a chord above the same sankey"
