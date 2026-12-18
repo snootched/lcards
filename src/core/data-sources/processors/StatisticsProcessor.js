@@ -10,6 +10,15 @@
 import { Processor } from './BaseProcessor.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
+/** Statistics that need the values themselves, in order (not a running total). */
+const ORDER_STATS = new Set(['median', 'q1', 'q3']);
+/**
+ * Over the session, median and quartiles come from the newest this many values:
+ * every value since the page opened grew without end on a kiosk (a sensor that
+ * changes every second: 86,400 a day). The other statistics are running totals.
+ */
+export const SESSION_ORDER_CAP = 10_000;
+
 /**
  * Statistics Processor
  *
@@ -40,10 +49,13 @@ export class StatisticsProcessor extends Processor {
     // Parse time window
     this._windowMs = this._parseTimeWindow(this.window);
 
-    // Session-wide tracking
-    this._sessionValues = [];
+    // Session: running totals (count, sum, min, max, Welford's mean and M2 for the
+    // standard deviation) and, only for median and quartiles, the newest values
+    this._session = { count: 0, sum: 0, min: Infinity, max: -Infinity, mean: 0, m2: 0, oldest: 0, newest: 0 };
+    /** @type {number[] | null} */
+    this._sessionOrder = this.window === 'session' && this.stats.some(st => ORDER_STATS.has(st)) ? [] : null;
+    // Time windows: this processor's own recent inputs
     this._windowInputs = [];
-    this._sessionStartTime = Date.now();
 
     // Time-series tracking (if max_points set)
     this._timeSeriesData = [];
@@ -59,21 +71,18 @@ export class StatisticsProcessor extends Processor {
       return this._getLastResult();
     }
 
-    // Add to session tracking
-    this._sessionValues.push({ t: timestamp, v: value });
-
-    // Own input history for time windows: the input may be another processor's
-    // output (input_source), so the main buffer's raw values are not it. Kept to
-    // the main buffer's capacity, the bound time windows always had.
-    this._windowInputs.push({ t: timestamp, v: value });
-    const cap = mainBuffer?.capacity ?? 1000;
-    if (this._windowInputs.length > cap) this._windowInputs.splice(0, this._windowInputs.length - cap);
-
-    // Get values from window
-    const windowValues = this._getWindowValues(timestamp, mainBuffer);
-
-    // Calculate statistics
-    const result = this._calculateStatistics(windowValues);
+    let result;
+    if (this.window === 'session') {
+      result = this._addToSession(value, timestamp);
+    } else {
+      // Own input history for time windows: the input may be another processor's
+      // output (input_source), so the main buffer's raw values are not it. Kept to
+      // the main buffer's capacity, the bound time windows always had.
+      this._windowInputs.push({ t: timestamp, v: value });
+      const cap = mainBuffer?.capacity ?? 1000;
+      if (this._windowInputs.length > cap) this._windowInputs.splice(0, this._windowInputs.length - cap);
+      result = this._calculateStatistics(this._getWindowValues(timestamp));
+    }
 
     // If time-series mode, add to series and return array
     if (this.maxPoints) {
@@ -120,15 +129,63 @@ export class StatisticsProcessor extends Processor {
   }
 
   /**
-   * Get values within the time window
+   * Add a value to the session's running totals and return its statistics.
    * @private
+   * @param {number} value
+   * @param {number} timestamp
    */
-  _getWindowValues(currentTimestamp, mainBuffer) {
-    if (this.window === 'session') {
-      // Return all session values
-      return this._sessionValues;
+  _addToSession(value, timestamp) {
+    const s = this._session;
+    if (s.count === 0) s.oldest = timestamp;
+    s.newest = timestamp;
+    s.count++;
+    s.sum += value;
+    if (value < s.min) s.min = value;
+    if (value > s.max) s.max = value;
+    const delta = value - s.mean;
+    s.mean += delta / s.count;
+    s.m2 += delta * (value - s.mean);
+    if (this._sessionOrder) {
+      this._sessionOrder.push(value);
+      // trimmed in batches, so a value costs no copy of the list
+      if (this._sessionOrder.length > SESSION_ORDER_CAP * 1.1) {
+        this._sessionOrder.splice(0, this._sessionOrder.length - SESSION_ORDER_CAP);
+      }
     }
 
+    /** @type {Record<string, any>} */
+    const result = {};
+    const ordered = this._sessionOrder
+      ? (this._sessionOrder.length > SESSION_ORDER_CAP ? this._sessionOrder.slice(-SESSION_ORDER_CAP) : this._sessionOrder.slice()).sort((a, b) => a - b)
+      : null;
+    this.stats.forEach(stat => {
+      switch (stat) {
+        case 'min': result.min = s.min; break;
+        case 'max': result.max = s.max; break;
+        case 'mean':
+        case 'avg': result.mean = s.sum / s.count; break;
+        case 'median': result.median = ordered ? this._percentileOfSorted(ordered, 50) : null; break;
+        case 'std_dev':
+        case 'stddev': result.std_dev = Math.sqrt(s.m2 / s.count); break;
+        case 'q1': result.q1 = ordered ? this._percentileOfSorted(ordered, 25) : null; break;
+        case 'q3': result.q3 = ordered ? this._percentileOfSorted(ordered, 75) : null; break;
+        case 'range': result.range = s.max - s.min; break;
+        case 'count': result.count = s.count; break;
+        case 'sum': result.sum = s.sum; break;
+      }
+    });
+    result.oldest = s.oldest;
+    result.newest = s.newest;
+    result.window = this.window;
+    return result;
+  }
+
+  /**
+   * This processor's own inputs within the time window.
+   * @private
+   * @param {number} currentTimestamp
+   */
+  _getWindowValues(currentTimestamp) {
     // This processor's own inputs within the time window
     const cutoffTime = currentTimestamp - this._windowMs;
     const firstInWindow = this._windowInputs.findIndex(d => d.t >= cutoffTime);
@@ -147,15 +204,22 @@ export class StatisticsProcessor extends Processor {
     if (values.length === 0) return null;
 
     const result = {};
+    // Loops, not Math.min(...values): a spread of a long list overflows the stack
+    let min = Infinity;
+    let max = -Infinity;
+    for (const v of values) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
 
     this.stats.forEach(stat => {
       switch (stat) {
         case 'min':
-          result.min = Math.min(...values);
+          result.min = min;
           break;
 
         case 'max':
-          result.max = Math.max(...values);
+          result.max = max;
           break;
 
         case 'mean':
@@ -181,7 +245,7 @@ export class StatisticsProcessor extends Processor {
           break;
 
         case 'range':
-          result.range = Math.max(...values) - Math.min(...values);
+          result.range = max - min;
           break;
 
         case 'count':
@@ -232,7 +296,16 @@ export class StatisticsProcessor extends Processor {
    * @private
    */
   _calculatePercentile(values, percentile) {
-    const sorted = values.slice().sort((a, b) => a - b);
+    return this._percentileOfSorted(values.slice().sort((a, b) => a - b), percentile);
+  }
+
+  /**
+   * Percentile of an already sorted list (linear between the two nearest).
+   * @private
+   * @param {number[]} sorted
+   * @param {number} percentile
+   */
+  _percentileOfSorted(sorted, percentile) {
     const index = (percentile / 100) * (sorted.length - 1);
     const lower = Math.floor(index);
     const upper = Math.ceil(index);
