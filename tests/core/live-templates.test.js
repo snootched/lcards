@@ -193,3 +193,35 @@ test('a template pass lets go of what it no longer used; an overlapped pass lets
     await flush();
     assert.deepEqual(openSubs(conn).map((/** @type {any} */ s) => s.message.variables), [{}, { config: 2 }]);
 });
+
+import { liveTemplateStats } from '../../src/core/templates/live-templates.js';
+import { oneShotRenderCount } from '../../src/core/templates/HATemplateEvaluator.js';
+
+test('liveTemplateStats: open templates, owners, sharing, variables and result changes (debug.templates, support info)', async () => {
+    const conn = connection(() => 'a');
+    const a = createTemplateOwner(() => {});
+    const b = createTemplateOwner(() => {});
+    await renderLive(conn, '{{ 1 }}', {}, a);
+    await renderLive(conn, '{{ 1 }}', {}, b);
+    await renderLive(conn, '{{ config.x }}', { config: { x: 1 } }, a);
+    openSubs(conn)[0].cb({ result: 'b' });
+    openSubs(conn)[0].cb({ result: 'c' });
+    const stats = liveTemplateStats(conn);
+    assert.equal(stats.open, 2);
+    assert.equal(stats.owners, 2);
+    assert.equal(stats.shared, 1);
+    assert.equal(stats.keyedByVariables, 1);
+    assert.deepEqual(stats.templates[0], { template: '{{ 1 }}', owners: 2, variables: [], changes: 2 });
+    assert.deepEqual(stats.templates[1].variables, ['config']);
+    assert.deepEqual(liveTemplateStats({}), { open: 0, owners: 0, shared: 0, keyedByVariables: 0, templates: [] });
+});
+
+test('oneShotRenderCount counts renders without an owner, not live ones', async () => {
+    const conn = connection(() => 'x');
+    const before = oneShotRenderCount();
+    const owner = createTemplateOwner(() => {});
+    await new HATemplateEvaluator({ hass: { connection: conn }, _liveTemplates: owner }).evaluate('{{ 2 }}');
+    assert.equal(oneShotRenderCount(), before);
+    await new HATemplateEvaluator({ hass: { connection: conn } }).evaluate('{{ 3 }}');
+    assert.equal(oneShotRenderCount(), before + 1);
+});

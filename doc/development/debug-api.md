@@ -107,6 +107,25 @@ Tools for the three.js background tier, which renders every WebGL background on 
 
 Details: [Animation API: three.js background scenes](./anim-api#three-js-background-scenes).
 
+### `templates`: Jinja2 template subscriptions
+
+What this page keeps subscribed with Home Assistant's `render_template` (`src/core/templates/live-templates.js`). Cards and rules hold their Jinja2 templates open, and Home Assistant sends a result only when it changes; a few callers render once instead (alert overlay text, card-supplied names, `live: false`).
+
+| Command | Returns |
+|---|---|
+| `templates.stats()` | `{ open, owners, shared, keyedByVariables, templates, oneShotRenders }` for the current connection |
+
+- **`open` and `owners`:** subscriptions open on the connection, and the cards and rules that hold them. Each browser tab has its own connection, so these are per tab.
+- **`shared`:** templates held by more than one owner (two cards with the same text share one subscription).
+- **`keyedByVariables`:** templates that name `config`, `user` or `variables`; they are shared only by owners with the same values.
+- **`templates`:** each open template with its `owners`, `variables` and `changes` (result changes since it opened), busiest first. A template whose `changes` climbs every minute uses `now()`; one that scans `states` re-renders on many state changes.
+- **`oneShotRenders`:** renders since the page loaded that were not kept subscribed. It should stay small; a count that climbs with every state change means a caller renders without an owner.
+- The support report (Welcome > Support & system info) carries the counts as `lcards.templates`, without the template text.
+
+```javascript
+window.lcards.debug.templates.stats().templates.slice(0, 5)   // the five busiest templates
+```
+
 ### `borg`: Borg intro report
 
 What the Borg assimilation intro did in its last five runs, as JSON text to paste into an issue. It replaces the script users had to paste into the console (`reports/kiosk/borg-diag.js`).

@@ -41,7 +41,8 @@ export const FIRST_RESULT_TIMEOUT_MS = 5000;
  * @typedef {{
  *   key: string, connection: any, owners: Set<TemplateOwner>, result: string | undefined,
  *   ready: Promise<string>, close: (() => void) | null, closed: boolean,
- *   closeTimer: ReturnType<typeof setTimeout> | null
+ *   closeTimer: ReturnType<typeof setTimeout> | null,
+ *   template: string, variableNames: string[], changes: number
  * }} Entry
  */
 
@@ -124,6 +125,7 @@ function open(map, connection, key, template, variables) {
         key, connection, owners: new Set(), result: undefined,
         ready: new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; }),
         close: null, closed: false, closeTimer: null,
+        template, variableNames: Object.keys(variables ?? {}), changes: 0,
     };
     entry.ready.catch(() => {}); // a caller may not be waiting any more
     map.set(key, entry);
@@ -147,6 +149,7 @@ function open(map, connection, key, template, variables) {
         }
         if (rendered === entry.result) return;
         entry.result = rendered;
+        entry.changes++;
         lcardsLog.trace('[LiveTemplates] Result changed', { template: template.slice(0, 60) });
         for (const owner of [...entry.owners]) {
             try {
@@ -220,4 +223,28 @@ function shut(entry) {
  */
 export function liveTemplateCount(connection) {
     return byConnection.get(connection)?.size ?? 0;
+}
+
+/**
+ * What is open on a connection, for the debug console (window.lcards.debug.templates)
+ * and support reports: each open template, how many owners (cards, rules) hold it,
+ * the variables it is keyed by (a template naming config, user or variables is
+ * shared only by owners with the same values), and how often its result changed.
+ * @param {object} connection
+ * @returns {{open: number, owners: number, shared: number, keyedByVariables: number,
+ *   templates: Array<{template: string, owners: number, variables: string[], changes: number}>}}
+ */
+export function liveTemplateStats(connection) {
+    const entries = [...(byConnection.get(connection)?.values() ?? [])];
+    const owners = new Set();
+    for (const entry of entries) for (const owner of entry.owners) owners.add(owner);
+    return {
+        open: entries.length,
+        owners: owners.size,
+        shared: entries.filter((entry) => entry.owners.size > 1).length,
+        keyedByVariables: entries.filter((entry) => entry.variableNames.length > 0).length,
+        templates: entries
+            .map((entry) => ({ template: entry.template, owners: entry.owners.size, variables: entry.variableNames, changes: entry.changes }))
+            .sort((a, b) => b.changes - a.changes),
+    };
 }

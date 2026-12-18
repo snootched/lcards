@@ -274,6 +274,7 @@ window.lcards.debug.msd.routing.trunks('card-id')    // every discovered/configu
 window.lcards.debug.webgl.stats()                    // shared three.js renderer: users, contexts created, canvas size
 window.lcards.debug.webgl.loseContext()              // simulate a WebGL context loss (the cards should recover)
 window.lcards.debug.borg.report()                    // Borg effect diagnostics: worker frames, renderer, kiosk state
+window.lcards.debug.templates.stats()                // Jinja2 subscriptions open on this tab, busiest first; one-shot renders
 ```
 
 For one misbehaving card, select it in the element inspector (`$0`) and follow "Diagnosing a Card" in `doc/development/debug-api.md` (`$0._singletons`, entity, subscriptions, rule patches, templates, provenance, size, data sources).

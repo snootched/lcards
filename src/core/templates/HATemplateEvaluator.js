@@ -2,6 +2,19 @@ import { TemplateEvaluator } from './TemplateEvaluator.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { renderLive } from './live-templates.js';
 
+/** One-shot renders since the page loaded (a template rendered once, not kept subscribed). */
+let oneShotRenders = 0;
+
+/**
+ * One-shot render_template renders since the page loaded: templates no card or
+ * rule keeps subscribed (alert overlay text, card-supplied names, `live: false`).
+ * A number that climbs with every state change means a caller lost its owner.
+ * @returns {number}
+ */
+export function oneShotRenderCount() {
+  return oneShotRenders;
+}
+
 /**
  * HATemplateEvaluator - Server-side Jinja2 template evaluation via Home Assistant
  *
@@ -115,6 +128,7 @@ export class HATemplateEvaluator extends TemplateEvaluator {
       return renderLive(hass.connection, template, variables, owner);
     }
 
+    oneShotRenders++;
     return new Promise((resolve, reject) => {
       /** @type {(() => any) | undefined} */
       let unsubscribe;

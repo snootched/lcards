@@ -12,5 +12,6 @@
 // lcards-logging and friends read `window`; the Vite build injects the version.
 globalThis.window ??= globalThis;
 globalThis.__LCARDS_VERSION__ ??= 'test';
+globalThis.__LCARDS_BUILD_DATE__ ??= 'test';
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 16);
 globalThis.cancelAnimationFrame ??= (id) => clearTimeout(id);

@@ -70,6 +70,8 @@ import './panels/lcards-config-panel-shell.js';
 import { docsUrl, DOCS } from './utils/docs-url.js';
 import { createConnectionOverlayConsoleApi } from './core/services/connection-overlay-console.js';
 import { loadThreeRuntime } from './core/packs/backgrounds/webgl/ThreeSceneEffect.js';
+import { liveTemplateStats } from './core/templates/live-templates.js';
+import { oneShotRenderCount } from './core/templates/HATemplateEvaluator.js';
 import { isChunkLoadError, showUpdateNotice } from './utils/update-notice.js';
 
 
@@ -300,6 +302,15 @@ async function initializeCustomCard() {
                 perCard: cards.map((c) => ({ types: c.types, frames: c.frames, meanMs: c.frames ? +(c.workMs / c.frames).toFixed(2) : 0, maxMs: +c.maxMs.toFixed(1) }))
             };
         }
+    };
+
+    // Jinja2 templates: what is kept subscribed on this page's connection
+    // (live-templates.js), and how many renders were one-shot
+    window.lcards.debug.templates = {
+        stats: () => ({
+            ...liveTemplateStats(/** @type {any} */ (lcardsCore)._currentHass?.connection),
+            oneShotRenders: oneShotRenderCount(),
+        }),
     };
 
     // Borg intro: the last runs (frames on the worker's rAF, its timers and the page), to paste into an issue
