@@ -1,0 +1,62 @@
+# The chart options audit's round 2 (2026-12-18): needle gauges with a filled arc, an
+# arrow or no pointer and no ticks (a ring gauge); treemap gaps and corners; sunburst
+# corners and label direction. Each beside the plain one.
+title: Chart shapes 2
+path: chart-shapes-2
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # the needle gauge as before, banded
+      - type: custom:lcards-chart
+        chart_type: gauge
+        sources: &shields
+          - entity: input_number.lcards_test_shields
+            name: Shields
+            unit: "%"
+            color:
+              below:30: var(--lcars-red)
+              between:30:60: var(--lcars-orange)
+              default: var(--lcars-blue)
+        grid_options: { columns: 8, rows: 5 }
+      # the arc filled to the value, an arrow at its end
+      - type: custom:lcards-chart
+        chart_type: gauge
+        sources: *shields
+        style:
+          gauge: { progress: true, needle: arrow }
+        grid_options: { columns: 8, rows: 5 }
+      # a ring gauge: no pointer, no ticks
+      - type: custom:lcards-chart
+        chart_type: gauge
+        sources: *shields
+        style:
+          gauge: { progress: true, needle: none, ticks: false }
+        grid_options: { columns: 8, rows: 5 }
+  - type: grid
+    column_span: 4
+    cards:
+      # treemap: LCARS blocks
+      - type: custom:lcards-chart
+        chart_type: treemap
+        sources: &four
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
+        style:
+          treemap: { gap: 8, border_radius: 14 }
+        grid_options: { columns: 12, rows: 5 }
+      # sunburst: round corners, names round the ring
+      - type: custom:lcards-chart
+        chart_type: sunburst
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, path: [Engineering] }
+          - { entity: input_number.lcards_test_shields, name: Shields, path: [Tactical] }
+          - { entity: input_number.lcards_test_humidity, name: Humidity, path: [Operations] }
+          - { entity: input_number.lcards_test_value, name: Value, path: [Operations] }
+        style:
+          sunburst: { border_radius: 10, labels: { rotate: tangential } }
+        grid_options: { columns: 12, rows: 5 }

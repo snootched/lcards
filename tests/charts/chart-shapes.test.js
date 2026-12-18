@@ -85,3 +85,57 @@ test('chord: the sankey\'s flow colour works on the ring', () => {
     const target = build('sankey', series, points, { sankey: { links: { color: 'target' } } }, { chart_variant: 'chord' }).series[0];
     assert.equal(target.lineStyle.color, 'target');
 });
+
+// Round 2 (2026-12-18): the needle gauge's pointer, progress arc and ticks; treemap
+// gaps and corners; sunburst corners and label direction
+
+test('needle gauge: defaults as before (needle, banded arc, ticks); arrow, none, progress, no ticks', () => {
+    const series = [{ name: 'Humidity', color: { 'above:70': '#ff0000', 'between:40:70': '#ff9900', default: '#0000ff' } }];
+    const points = [at(55)];
+    const plain = build('gauge', series, points).series[0];
+    assert.equal(plain.pointer.show, undefined, 'a needle');
+    assert.equal(plain.anchor.show, true);
+    assert.equal(plain.progress, undefined);
+    assert.notEqual(plain.axisTick.show, false);
+    assert.ok(plain.axisLine.lineStyle.color.length > 1, 'the dial is banded');
+
+    const ring = build('gauge', series, points, { gauge: { needle: 'none', progress: true, ticks: false } }).series[0];
+    assert.equal(ring.pointer.show, false);
+    assert.equal(ring.anchor.show, false);
+    assert.equal(ring.progress.show, true);
+    assert.equal(ring.axisLine.lineStyle.color.length, 1, 'one faint track behind the fill');
+    assert.equal(ring.axisTick.show, false);
+    assert.equal(ring.axisLabel.show, false);
+    // 55 is in the 40 to 70 band: the fill takes its colour
+    assert.equal(String(ring.data[0].itemStyle.color).toLowerCase(), '#ff9900');
+
+    const arrow = build('gauge', [{ name: 'Load' }], points, { gauge: { needle: 'arrow' } }).series[0];
+    assert.equal(arrow.pointer.icon, 'triangle');
+    assert.equal(arrow.anchor.show, false);
+    assert.equal(arrow.pointer.itemStyle.color, 'auto', 'without a fill the pointer takes the arc\'s colour');
+    // with a fill the arc behind is the faint track: the pointer takes the value's colour instead
+    const filled = build('gauge', series, points, { gauge: { needle: 'arrow', progress: true } }).series[0];
+    assert.equal(filled.pointer.itemStyle, undefined);
+    assert.equal(String(filled.data[0].itemStyle.color).toLowerCase(), '#ff9900');
+});
+
+test('treemap: gaps and corners', () => {
+    const plain = build('treemap', three, values).series[0];
+    assert.equal(plain.itemStyle.gapWidth, 2);
+    assert.equal(plain.itemStyle.borderRadius, 0);
+    const blocks = build('treemap', three, values, { treemap: { gap: 8, border_radius: 12 } }).series[0];
+    assert.equal(blocks.itemStyle.gapWidth, 8);
+    assert.equal(blocks.itemStyle.borderRadius, 12);
+    assert.equal(build('treemap', three, values, { treemap: { gap: 99 } }).series[0].itemStyle.gapWidth, 30, 'clamped');
+});
+
+test('sunburst: corners and label direction', () => {
+    const series = [{ name: 'A', path: ['Up'] }, { name: 'B', path: ['Down'] }];
+    const plain = build('sunburst', series, [at(3), at(2)]).series[0];
+    assert.equal(plain.itemStyle.borderRadius, 3);
+    assert.equal(plain.label.rotate, 'radial');
+    const look = build('sunburst', series, [at(3), at(2)], { sunburst: { border_radius: 10, labels: { rotate: 'tangential' } } }).series[0];
+    assert.equal(look.itemStyle.borderRadius, 10);
+    assert.equal(look.label.rotate, 'tangential');
+    assert.equal(build('sunburst', series, [at(3), at(2)], { sunburst: { labels: { rotate: 'none' } } }).series[0].label.rotate, 0, 'level');
+});

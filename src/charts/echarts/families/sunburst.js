@@ -112,10 +112,11 @@ export function buildSunburst(ctx) {
       sort: undefined,
       nodeClick: 'rootToNode',
       emphasis: { focus: 'ancestor' },
-      itemStyle: { borderColor: gap, borderWidth: 2, borderRadius: 3 },
+      // style.sunburst.border_radius and labels.rotate (2026-12-18)
+      itemStyle: { borderColor: gap, borderWidth: 2, borderRadius: Math.min(30, Math.max(0, Number(style.sunburst?.border_radius ?? 3))) },
       label: {
         show: style.data_labels?.show ?? true,
-        rotate: 'radial',
+        rotate: ({ tangential: 'tangential', none: 0 })[style.sunburst?.labels?.rotate] ?? 'radial',
         color: text.foreground,
         fontFamily: text.fontFamily,
         fontSize: Math.max(9, Number(style.data_labels?.font_size ?? text.fontSize) - 1),

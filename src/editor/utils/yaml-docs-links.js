@@ -81,6 +81,7 @@ const DETAILED = {
     'style.radar': '/cards/chart/types#current-value-charts',
     'style.pie': '/cards/chart/types#current-value-charts',
     'style.calendar': '/cards/chart/types#calendar',
+    'style.treemap': '/cards/chart/types#current-value-charts',
     'style.sunburst': '/cards/chart/types#sunburst',
     'style.bar_race': '/cards/chart/types#bar-race',
     'style.grid3d': '/cards/chart/types#_3d-skyline',

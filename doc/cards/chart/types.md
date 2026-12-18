@@ -141,6 +141,7 @@ sources:
 - `style.pie` shapes pie, donut and polar area slices: `gap` (degrees between them), `border_radius` (rounded corners), `start_angle` and `end_angle` (part of a circle, in the gauge's degrees clockwise from the top), and on a donut `hollow` (the hole, in percent).
 - A half ring (`start_angle: -90`, `end_angle: 90`) is drawn over the middle of the card and fills its width, like a half gauge.
 - `style.radar.shape: circle` draws round rings instead of straight lines, and `style.radar.bands` shades every other ring.
+- `style.treemap.gap` and `style.treemap.border_radius` set the space between a treemap's rectangles and their corners: a wider gap and rounded corners read as LCARS blocks.
 
 ```yaml live
 # a half ring of rounded, separated slices
@@ -203,6 +204,8 @@ style:
 | `style.pie.start_angle` | number | `0` | `pie`, `donut`, `polarArea`: where the slices start, degrees clockwise from the top |
 | `style.pie.end_angle` | number | a full circle | `pie`, `donut`, `polarArea`: where they end; part of a circle is fitted to the card |
 | `style.pie.hollow` | number | `60` | `donut`: the hole, percent of the radius (0 to 95) |
+| `style.treemap.gap` | number | `2` | `treemap`: space between the rectangles, px (0 to 30) |
+| `style.treemap.border_radius` | number | `0` | `treemap`: corner radius of the rectangles, px (0 to 40) |
 
 ## Gauges
 
@@ -537,6 +540,7 @@ sources:
 
 - A series colour by value (`above:N`, `between:N:M`, `default`, see [Colours by value](./series#colours-by-value)) bands the dial, and the needle takes the colour of the band it points at.
 - For rings instead of a needle, see [Gauges](#gauges) (`radialBar`).
+- `style.gauge.progress` fills the arc up to the value; with a colour by value, in the band the value is in. `style.gauge.needle` is `needle`, `arrow` (a short wedge at the rim) or `none`, and `style.gauge.ticks: false` leaves out the ticks and numbers: no needle, a filled arc and no ticks make a ring gauge.
 
 ```yaml live
 type: custom:lcards-chart
@@ -551,12 +555,30 @@ sources:
       default: var(--lcars-blue)
 ```
 
+```yaml live
+# a ring gauge: the arc filled to the value, an arrow at its end, no ticks
+type: custom:lcards-chart
+chart_type: gauge
+sources:
+  - entity: sensor.living_room_humidity
+    name: Humidity
+    unit: "%"
+style:
+  gauge:
+    progress: true
+    needle: arrow
+    ticks: false
+```
+
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `style.gauge.min` | number | `0` | The lowest value on the dial |
 | `style.gauge.max` | number | `100` | The highest value on the dial |
 | `style.gauge.start_angle` | number | `-135` | Where the dial starts, degrees clockwise from the top |
 | `style.gauge.end_angle` | number | `135` | Where the dial ends |
+| `style.gauge.needle` | string | `needle` | What points at the value: `needle`, `arrow` or `none` |
+| `style.gauge.progress` | boolean | `false` | Fill the arc up to the value |
+| `style.gauge.ticks` | boolean | `true` | The ticks and numbers round the arc |
 
 ## Bar race
 
@@ -678,6 +700,8 @@ sources:
 |-----|------|---------|-------------|
 | `style.sunburst.levels` | list | `[area]` | The rings from the middle out: any of `floor`, `area`, `device` |
 | `path` | list | - | On a series: its rings, from the middle out (instead of Home Assistant's) |
+| `style.sunburst.border_radius` | number | `3` | Corner radius of the segments, px (0 to 30) |
+| `style.sunburst.labels.rotate` | string | `radial` | Which way the names run: `radial` (outward), `tangential` (round the ring) or `none` (level) |
 
 ## Theme river
 
