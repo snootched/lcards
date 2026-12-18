@@ -674,3 +674,21 @@ test('long-history: entity history over more than 24 h suggests 5-minute statist
     assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'gauge' })).length, 0);
     assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'rangeBar' })).length, 0);
 });
+
+test('jinja-state: a plain {{ states() }} read in text suggests a token (info)', () => {
+    const hints = (config) => check(config).filter((i) => i.code === 'jinja-state');
+    const own = hints({ type: 'custom:lcards-button', entity: 'sensor.t', text: { name: { content: "Temp {{ states('sensor.t') }} °C" } } });
+    assert.equal(own.length, 1);
+    assert.equal(own[0].severity, 'info');
+    assert.equal(own[0].path, 'text.name.content');
+    assert.match(own[0].message, /\{entity\.state\}/);
+    assert.match(own[0].message, /display_format: raw/);
+    const other = hints({ type: 'custom:lcards-elbow', text: { label: { content: '{{ states("light.desk") }}' } } });
+    assert.match(other[0].message, /\{states\.light\.desk\.state\}/);
+    assert.match(other[0].message, /triggers_update/);
+    // more than a plain read, or not a token place: no hint
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') | float | round(1) }}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') }} / {{ states('sensor.u') }}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{% if is_state('a.b', 'on') %}{{ states('sensor.t') }}{% endif %}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-data-grid', text: { a: { content: "{{ states('sensor.t') }}" } } }).length, 0);
+});

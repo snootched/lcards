@@ -435,6 +435,44 @@ export function animationParamIssues(node) {
   return out;
 }
 
+/** A Jinja2 template that only reads one entity's state: `{{ states('domain.object') }}`. */
+const PLAIN_JINJA_STATE = /\{\{\s*states\(\s*(['"])([a-z_]+\.[a-z0-9_]+)\1\s*\)\s*\}\}/;
+/** Cards whose text.<field>.content takes tokens (doc/core/templates: Where Templates Work). */
+const TOKEN_TEXT_CARDS = new Set(['lcards-button', 'lcards-elbow', 'lcards-slider']);
+
+/**
+ * Text whose only Jinja2 is a plain state read: a token gives it in the browser,
+ * where Jinja2 keeps a render_template subscription open with Home Assistant in
+ * every tab that shows the card. Info only: Jinja2 gives the raw state, a token
+ * on the card's own entity the state as Home Assistant shows it.
+ * @param {any} node
+ * @param {string} tag
+ * @returns {{path: string, message: string}[]}
+ */
+export function plainJinjaStateIssues(node, tag) {
+  if (!TOKEN_TEXT_CARDS.has(tag) || !node?.text || typeof node.text !== 'object') return [];
+  /** @type {{path: string, message: string}[]} */
+  const out = [];
+  for (const [field, cfg] of Object.entries(node.text)) {
+    const content = /** @type {any} */ (cfg)?.content;
+    if (typeof content !== 'string' || content.includes('{%')) continue;
+    if ((content.match(/\{\{/g) ?? []).length !== 1) continue;
+    const match = content.match(PLAIN_JINJA_STATE);
+    if (!match) continue;
+    const entity = match[2];
+    const own = entity === node.entity;
+    const token = own ? '{entity.state}' : `{states.${entity}.state}`;
+    out.push({
+      path: `text.${field}.content`,
+      message: `${match[0]} only reads a state: ${token} gives it in the browser, with no template subscription in each tab`
+        + (own
+          ? ' (it shows the state as Home Assistant does, translated with its unit; display_format: raw for the plain state)'
+          : ` (add ${entity} to triggers_update so the card follows it)`),
+    });
+  }
+  return out;
+}
+
 /**
  * A plain value YAML cut short at a comment: ` #` starts a comment anywhere in an
  * unquoted value, so `color: var(--x, #cc0000)` reads as `var(--x,`. Flags a string
@@ -1024,6 +1062,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const r of msdRulePatchIssues(node, tag)) add('warning', 'rule-patch', r.path, r.message);
     for (const r of animationParamIssues(node)) add('warning', 'missing-param', r.path, r.message);
     for (const r of cutValueIssues(node)) add('warning', 'cut-value', r.path, r.message);
+    for (const r of plainJinjaStateIssues(node, tag)) add('info', 'jinja-state', r.path, r.message);
     for (const r of legacyActionIssues(node)) add('warning', 'legacy-action', r.path, r.message);
     for (const r of gridAreaIssues(node)) add('error', 'grid-areas', r.path, r.message);
     return issues;
