@@ -73,13 +73,24 @@ async function version() {
   return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 }
 
+// Compiling every schema with ajv takes seconds: build the checker once per process and
+// reuse it (it keeps no per-config state). Tests and scripts call validateTexts many times.
+// A failed load is not cached, so the next call tries again.
+let checkerPromise = null;
+function sharedChecker() {
+  checkerPromise ??= loadRegistries()
+    .then(registries => createConfigValidator({ entries: getSchemaEntries(), registries }))
+    .catch((e) => { checkerPromise = null; throw e; });
+  return checkerPromise;
+}
+
 /**
  * Validate named YAML texts.
  * @param {{name: string, text: string}[]} inputs
  * @returns {Promise<Array<{file: string, path: string, tag: string, severity: string, code: string, message: string}>>}
  */
 export async function validateTexts(inputs) {
-  const checker = createConfigValidator({ entries: getSchemaEntries(), registries: await loadRegistries() });
+  const checker = await sharedChecker();
   const out = [];
   for (const { name, text } of inputs) {
     let config;
