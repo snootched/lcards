@@ -217,7 +217,7 @@ rules:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `target` | object | required | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list) |
+| `target` | object | required | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list), and `exclude` in the same shape to leave some out again |
 | `match` | string | `any` | `any`: at least one entity passes. `all`: every entity passes |
 | `attribute` | string | - | Compare this attribute of each entity instead of its state |
 | [Comparison operators](#comparison-operators) | | | Applied to each entity's state (or attribute) |

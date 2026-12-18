@@ -167,7 +167,7 @@ style:
 
 **A row with a `target` repeats once for every entity a Home Assistant label, area, device or floor includes, so the grid lists what you label in Home Assistant.** Write the row once with `{entity...}` tokens; each copy reads its own entity.
 
-- `target` is Home Assistant's target object: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id`, each one id or a list. A label counts on the entity, its device or its area.
+- `target` is Home Assistant's target object: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id`, each one id or a list. A label counts on the entity, its device or its area. `exclude` inside it leaves some out again, in the same shape.
 - In the row's `values`, `{entity}` alone is the entity's state, formatted like an entity cell. In a template, `{entity.state}`, `{entity.name}` (its name) and `{entity.attributes.NAME}` read that row's entity.
 - The copies take the row's place, so header rows above and rows below stay where they are. `style` applies to every copy.
 - `sort` orders the copies: `name` (default), `state` (numbers low to high, then text) or `none`. `max_items` keeps the first ones.
@@ -203,6 +203,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `rows[].target` | object | - | Home Assistant's target: `label_id`, `area_id`, `device_id`, `floor_id`, `entity_id` (each an id or a list). The row repeats per entity |
+| `rows[].target.exclude` | object | - | What to leave out again, in the target's own shape (`entity_id`, `device_id`, `area_id`, `floor_id`, `label_id`) |
 | `rows[].values` | list | required | The cells of each copy; `{entity}` and `{entity.*}` read the copy's entity |
 | `rows[].filter` | object | - | Keep only the entities that match every key given |
 | `rows[].filter.domain` | string / list | - | Entity domains, such as `sensor` |

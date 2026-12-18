@@ -12,7 +12,8 @@
 
 /**
  * @typedef {{ entity_id?: string|string[], device_id?: string|string[], area_id?: string|string[],
- *   floor_id?: string|string[], label_id?: string|string[] }} Target
+ *   floor_id?: string|string[], label_id?: string|string[] }} TargetIds
+ * @typedef {TargetIds & { exclude?: TargetIds }} Target - Home Assistant's target; exclude leaves some out (2026.11)
  * @typedef {{ domain?: string|string[], device_class?: string|string[], unit_of_measurement?: string|string[],
  *   integration?: string|string[] }} TargetFilter
  * @typedef {{ id: string, from: 'entity'|'device'|'area' }} EntityLabel
@@ -39,13 +40,22 @@ export function entityArea(hass, entityId) {
  * area or its device's), floors (their areas) and labels (on entities, devices or
  * areas) through the registries. Hidden and entity-category entities are left out
  * unless named directly, as Home Assistant's Entities section does. Entities without
- * a state are left out.
+ * a state are left out, and so is whatever `exclude` names (an entity named in both is
+ * left out, as in Home Assistant).
  * @param {any} hass
  * @param {Target|undefined|null} target
  * @returns {string[]}
  */
 export function resolveTarget(hass, target) {
     if (!target) return [];
+    // exclude (Home Assistant 2026.11): a target in the same shape whose entities are
+    // left out again, as Home Assistant's own target resolution does
+    if (target.exclude && typeof target.exclude === 'object') {
+        const { exclude, ...rest } = target;
+        const out = new Set(resolveTarget(hass, exclude));
+        for (const id of list(exclude.entity_id)) out.add(id);
+        return resolveTarget(hass, rest).filter((id) => !out.has(id));
+    }
     const entities = hass?.entities ?? {};
     const devices = hass?.devices ?? {};
     const areas = hass?.areas ?? {};

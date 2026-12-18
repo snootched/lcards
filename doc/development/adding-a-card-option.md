@@ -43,6 +43,7 @@ This table is the one list of settled words; extend it here when a new shared wo
 | A sub-part's settings | Nested under the part: `coma: { size, color }`, `edges: true \| false \| { width, color }`; not `<part>_<setting>`. The body's own settings stay flat (`radius`, `count`, `opacity`) |
 | A Home Assistant label | `ha_label` (rule selector `ha_label:<id>`, animation target `ha_label: <id>`); never a bare `label`, which means a text field across LCARdS |
 | A set of entities picked the Home Assistant way | `target: { entity_id, device_id, area_id, floor_id, label_id }`, Home Assistant's own target object (conditions, data grid rows, chart sources, section strategies; resolved by `src/utils/ha-targets.js`) |
+| Leave some of a target's entities out | `exclude` inside the target, in the target's own shape (`target: { area_id: kitchen, exclude: { entity_id: light.lamp } }`), Home Assistant's own (2026.11); `resolveTarget` subtracts it |
 | Keep only some of a target's entities | `filter: { domain, device_class, unit_of_measurement, integration }` beside `target` (Home Assistant's selector filter words plus the entity's unit; chart sources, data grid rows; `filterTargetIds` in `src/utils/ha-targets.js`). Entities named in `entity_id` always stay |
 | A part's colour | `color` / `colors` under the part, never `<part>_color` or `color_<x>` (params of released background presets keep their old names: `fill_color`, `color_a`, `color_major`) |
 

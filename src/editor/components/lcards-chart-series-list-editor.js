@@ -29,7 +29,6 @@ import './editors/lcards-color-section-v2.js';
 import { FIXED_DOMAIN_STATES } from '../../utils/ha-state-color.js';
 
 /** The sankey picker's "(Top level)" choice (part of nothing). */
-const TOP_LEVEL = '(Top level)';
 const SOURCE_KINDS = [
   { value: 'history', label: 'Entity history' },
   { value: 'statistics', label: 'Entity long-term statistics' },
@@ -166,9 +165,19 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       .series {
         margin-bottom: var(--ha-space-2);
       }
+      .flow-summary {
+        display: flex;
+        align-items: center;
+        gap: var(--ha-space-2);
+        margin-top: var(--ha-space-2);
+        color: var(--secondary-text-color);
+      }
+      .flow-summary span { flex: 1; min-width: 0; }
+      .flow-summary strong { color: var(--primary-text-color); }
       .grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        /* minmax(0, ...): a long dropdown label must not push the column past the section */
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--ha-space-2);
       }
       .series-slot.dragging {
@@ -248,8 +257,6 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     this.chartIcon = '';
     this.short = 0;
     this._expanded = 0;
-    /** @type {Map<number, string>} a sankey series' role (part_of / feeds) picked before its box */
-    this._sankeyRoles = new Map();
     /** @type {number|null} the series being dragged, and the place it is over */
     this._dragFrom = null;
     /** @type {number|null} */
@@ -320,7 +327,6 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     // rows being edited belong to places that just moved
     this._bandDrafts.clear();
     this._ringDrafts.clear();
-    this._sankeyRoles.clear();
     this._expanded = to;
     this._commit(sources);
   }
@@ -765,117 +771,26 @@ export class LCARdSChartSeriesListEditor extends LitElement {
   }
 
   /**
-   * Every sankey box by name and the box it is part of: the series, the named
-   * boxes (style.sankey.boxes) and any name a part_of or feeds uses.
-   * @returns {{names: string[], parentOf: Map<string, string>}}
-   */
-  _sankeyBoxes() {
-    /** @type {Map<string, string>} */
-    const parentOf = new Map();
-    const names = [];
-    const add = (/** @type {string} */ n) => { if (n && !names.includes(n)) names.push(n); };
-    for (const s of this._sources) {
-      const name = this._displayName(s);
-      add(name);
-      if (s.part_of) { add(String(s.part_of).trim()); parentOf.set(name, String(s.part_of).trim()); }
-      if (s.feeds) add(String(s.feeds).trim());
-    }
-    for (const b of this.config?.style?.sankey?.boxes ?? []) {
-      add(String(b?.name ?? '').trim());
-      if (b?.part_of) { add(String(b.part_of).trim()); parentOf.set(String(b.name).trim(), String(b.part_of).trim()); }
-    }
-    return { names, parentOf };
-  }
-
-  /**
-   * The Home Assistant area names of the series' entities and of their targets' areas
-   * (the boxes Group by area makes).
-   * @returns {string[]}
-   */
-  _areaNames() {
-    const hass = /** @type {any} */ (this.hass);
-    const areas = hass?.areas ?? {};
-    const out = new Set();
-    for (const s of this._sources) {
-      const entry = s.entity ? hass?.entities?.[s.entity] : null;
-      const areaId = entry?.area_id ?? (entry?.device_id ? hass?.devices?.[entry.device_id]?.area_id : null);
-      if (areaId && areas[areaId]?.name) out.add(areas[areaId].name);
-      for (const id of [].concat(s.target?.area_id ?? [])) if (areas[id]?.name) out.add(areas[id].name);
-    }
-    return [...out];
-  }
-
-  /**
-   * Sankey: the series' box and where it sits. "Part of" lists the other boxes
-   * except this one and those inside it (a loop); a new name makes a new box.
+   * Sankey: where this series' box sits, in one line. The tree is set on the board
+   * (step 2 of the Data tab, the only place for it): the button takes you there.
    * @param {Record<string, any>} series
    * @param {number} index
    */
-  _renderFlowFields(series, index) {
-    const own = this._displayName(series);
-    // the role picked before a box is: kept here until the box is set
-    const role = series.feeds ? 'feeds' : series.part_of ? 'part_of' : (this._sankeyRoles.get(index) ?? 'part_of');
-    const { names, parentOf } = this._sankeyBoxes();
-    /** Is `name` this box or inside it? */
-    const inside = (/** @type {string} */ name) => {
-      for (let n = name, i = 0; n && i < names.length + 1; n = parentOf.get(n) ?? '', i++) if (n === own) return true;
-      return false;
-    };
-    /** Is `name` above this box? (it can't be fed by a box it holds) */
-    const above = (/** @type {string} */ name) => {
-      for (let n = parentOf.get(own), i = 0; n && i < names.length; n = parentOf.get(n), i++) if (n === name) return true;
-      return false;
-    };
-    // supplies (series that feed a box) aren't boxes to be part of
-    const supplies = new Set(this._sources.filter((x) => x.feeds).map((x) => this._displayName(x)));
-    const sankey = this.config?.style?.sankey ?? {};
-    const totalName = String(sankey.total_name ?? '').trim() || 'Total';
-    // with Group by area, the areas are boxes too (the meters' own, and a target's)
-    const areaNames = Array.isArray(sankey.levels) && sankey.levels.includes('area') ? this._areaNames() : [];
-    const boxNames = [...new Set([...names, ...areaNames])];
-    const choices = boxNames.filter((n) => n !== own && n !== totalName && (role === 'part_of' ? !inside(n) && !supplies.has(n) : !above(n) && !supplies.has(n)));
-    const current = String(series[role] ?? '').trim();
-    const options = [
-      // not '': Home Assistant's typed-value picker ignores choosing an empty value
-      ...(role === 'part_of' ? [{ value: TOP_LEVEL, label: TOP_LEVEL }] : []),
-      // a supply can feed everything at the top (walkthrough 3: the list was empty until then)
-      ...(role === 'feeds' ? [{ value: totalName, label: `${totalName} (everything at the top)` }] : []),
-      ...choices.map((n) => ({ value: n, label: n }))
-    ];
-    if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
+  _renderFlowSummary(series, index) {
+    const many = !!series.target;
+    const box = String(series.part_of ?? series.feeds ?? '').trim();
+    const where = series.feeds
+      ? html`${many ? 'Feed' : 'Feeds'} <strong>${box}</strong>`
+      : box ? html`Part of <strong>${box}</strong>` : html`At the top`;
     return html`
-      <lcards-form-section header="Flow" icon="mdi:source-branch" nested outlined ?expanded=${true}
-        description="Each series is a box as big as its value. Put it in another box, or have it feed one.">
-        <div class="grid">
-          ${this._text('Box name', series.name, (v) => this._patch(index, { name: v }), own || 'From entity')}
-          ${this._select('This series', role, [
-            { value: 'part_of', label: 'Is part of a box (uses power)' },
-            { value: 'feeds', label: 'Feeds a box (supplies power)' }
-          ], (v) => {
-            // the field's clear button: keep the role (a series is always one or the other)
-            if (!v || v === role) return;
-            this._sankeyRoles.set(index, v);
-            const box = series[role];
-            if (box) this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
-            else this.requestUpdate();
-          })}
-          <div class="full">
-            <ha-selector .required=${false}
-              .hass=${this.hass}
-              .label=${role === 'part_of' ? 'Part of' : 'Feeds'}
-              .helper=${role === 'part_of'
-                ? 'Pick a box, or type a new name (a room, a circuit) and press Enter: series in the same box are drawn side by side inside it'
-                : 'Pick the box it supplies, or type a new name (the house) and press Enter: it is drawn on the left, flowing in'}
-              .selector=${{ select: { mode: 'dropdown', custom_value: true, options } }}
-              .value=${current || (role === 'part_of' ? TOP_LEVEL : '')}
-              @value-changed=${(/** @type {CustomEvent} */ e) => {
-                const v = String(e.detail.value ?? '').trim();
-                this._patch(index, { [role]: v && v !== TOP_LEVEL ? v : undefined });
-              }}>
-            </ha-selector>
-          </div>
-        </div>
-      </lcards-form-section>
+      <div class="flow-summary">
+        <ha-icon icon="mdi:source-branch"></ha-icon>
+        <span>${many ? html`Each entity: ${where}` : where}</span>
+        <ha-button appearance="plain" size="s"
+          @click=${() => this.dispatchEvent(new CustomEvent('sankey-locate', { detail: { sourceIndex: index }, bubbles: true, composed: true }))}>
+          Arrange on the board
+        </ha-button>
+      </div>
     `;
   }
 
@@ -940,10 +855,10 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             ${this._select('Source', kind, timeline ? this._kinds(chartType).filter(k => k.value === 'history' || k.value === kind) : this._kinds(chartType), (v) => this._setKind(index, v))}
           </div>
           ${this._renderSource(series, index)}
-          ${series.target || on('part_of') || timeline ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }), shown || 'From entity')}
+          ${series.target || timeline ? nothing : this._text(on('part_of') ? 'Box name' : 'Name', series.name, (v) => this._patch(index, { name: v }), shown || 'From entity')}
         </div>
 
-        ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
+        ${on('part_of') ? this._renderFlowSummary(series, index) : nothing}
         ${on('path') && !series.target ? this._renderRings(series, index) : nothing}
 
         ${timeline ? this._renderTimelineFields(series, index) : html`

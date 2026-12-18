@@ -85,6 +85,19 @@ export function lcarsSectionSchema(key, shows) {
                     area_id: idList('Areas'),
                     floor_id: idList('Floors'),
                     label_id: idList('Labels (on entities, devices or areas)'),
+                    // Home Assistant's own (2026.11), as in every LCARdS target (common-schemas.js haTargetSchema)
+                    exclude: {
+                        type: 'object',
+                        description: "What to leave out again, in the target's own shape (entity_id, device_id, area_id, floor_id, label_id), as Home Assistant's targets do",
+                        additionalProperties: false,
+                        properties: {
+                            entity_id: idList('Entities left out'),
+                            device_id: idList('Devices whose entities are left out'),
+                            area_id: idList('Areas whose entities are left out'),
+                            floor_id: idList('Floors whose entities are left out'),
+                            label_id: idList('Labels whose entities are left out'),
+                        },
+                    },
                 },
             },
         },

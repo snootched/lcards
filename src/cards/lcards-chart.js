@@ -34,12 +34,13 @@
  * ```
  */
 
-import { html, css, svg } from 'lit';
+import { html, css } from 'lit';
 import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
-import { chartTypeOf, chartVariantOf, splitAllowed, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS } from '../charts/chart-types.js';
+import { chartTypeOf, chartVariantOf, splitAllowed, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS, CHART_TYPE_VARIANTS } from '../charts/chart-types.js';
+import { bundleUrl } from '../utils/bundle-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
@@ -125,38 +126,56 @@ export class LCARdSChart extends LCARdSCard {
           color: var(--error-color, #ff0000);
         }
 
-        .chart-preview {
-          --preview-accent-color: var(--preview-accent, var(--lcars-orange, var(--primary-color)));
+        /* no series yet: the chart type's own picture (the Chart Studio's), dimmed, with
+           an LCARS caption saying what to do */
+        .chart-placeholder {
+          position: relative;
+          overflow: hidden;
+          --placeholder-accent: var(--preview-accent, var(--lcars-orange, var(--primary-color)));
         }
-        .chart-preview .preview-bg {
-          fill: color-mix(in srgb, var(--secondary-background-color) 50%, transparent);
+        .chart-placeholder .placeholder-picture {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          opacity: 0.55;
         }
-        .chart-preview .preview-grid {
-          stroke: var(--divider-color);
-          stroke-width: 1;
+        .chart-placeholder .placeholder-caption {
+          position: absolute;
+          left: var(--ha-space-3);
+          bottom: var(--ha-space-3);
+          max-width: calc(100% - var(--ha-space-6));
+          display: flex;
+          align-items: stretch;
+          gap: var(--ha-space-2);
+          padding-right: var(--ha-space-4);
+          border-radius: var(--ha-border-radius-pill);
+          background: color-mix(in srgb, var(--primary-background-color) 80%, transparent);
+          color: var(--primary-text-color);
+          overflow: hidden;
         }
-        .chart-preview .preview-line {
-          fill: none;
-          stroke: var(--preview-accent-color);
-          stroke-width: 3;
+        .chart-placeholder .placeholder-cap {
+          flex: 0 0 var(--ha-space-5);
+          background: var(--placeholder-accent);
         }
-        .chart-preview .preview-area {
-          fill: color-mix(in srgb, var(--preview-accent-color) 30%, transparent);
-          stroke: var(--preview-accent-color);
-          stroke-width: 2;
+        .chart-placeholder .placeholder-text {
+          display: grid;
+          padding: var(--ha-space-1) 0;
+          min-width: 0;
         }
-        .chart-preview .preview-bar {
-          fill: var(--preview-accent-color);
-          opacity: 0.8;
+        .chart-placeholder .placeholder-title {
+          font-size: var(--ha-font-size-l);
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: var(--placeholder-accent);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
-        .chart-preview .preview-title {
-          fill: var(--preview-accent-color);
-          font-size: 16px;
-          font-weight: bold;
-        }
-        .chart-preview .preview-hint {
-          fill: var(--secondary-text-color);
-          font-size: 12px;
+        .chart-placeholder .placeholder-hint {
+          font-size: var(--ha-font-size-s);
+          color: var(--secondary-text-color);
         }
 
         /* Zoomed with the toolbar off: the way back to the whole window */
@@ -1062,46 +1081,38 @@ export class LCARdSChart extends LCARdSCard {
   }
 
   /**
-   * Render preview mode placeholder (card picker / edit dialog without data).
-   * Colours come from CSS classes because SVG presentation attributes can't
-   * resolve var().
+   * The placeholder while a chart has no series: its type's picture (the one the Chart
+   * Studio shows, /lcards/images/chart-types/) dimmed, and a caption saying what to do.
    * @private
    */
   _renderPreview() {
-    const chartType = this.config.chart_type || 'line';
+    const type = chartTypeOf(this.config);
+    const variant = chartVariantOf(this.config);
+    // the Chart Studio's file names (chartPictureName in src/charts/chart-type-samples.js,
+    // not imported: it brings the sample configs into the main chunk)
+    const file = variant && variant !== CHART_TYPE_VARIANTS[type]?.[0] ? `${type}--${variant}` : type;
+    // the Chart Studio's names where the config word reads differently
+    const NAMES = { rangeBar: 'timeline', polarBar: '24-hour clock', bar3D: '3D skyline', surface: '3D surface', scatter3D: '3D scatter', gauge: 'gauge' };
+    const word = variant && variant !== CHART_TYPE_VARIANTS[type]?.[0] ? variant : type;
+    const words = NAMES[word] ?? word.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
     const seriesColor = this.config.style?.colors?.series?.[0];
     const accent = typeof seriesColor === 'string' && !seriesColor.startsWith('theme:')
       ? `--preview-accent: ${seriesColor}`
       : '';
-
     return html`
-      <div class="lcards-card-container">
-        <svg class="chart-preview" viewBox="0 0 400 200" style="width: 100%; height: 100%; ${accent}">
-          <rect class="preview-bg" width="400" height="200" rx="4"/>
-          ${[50, 100, 150].map(y => svg`<line class="preview-grid" x1="0" y1=${y} x2="400" y2=${y}/>`)}
-          ${[100, 200, 300].map(x => svg`<line class="preview-grid" x1=${x} y1="0" x2=${x} y2="200"/>`)}
-          ${this._renderPreviewChart(chartType)}
-          <text class="preview-title" x="200" y="30" text-anchor="middle">${chartType.toUpperCase()} CHART</text>
-          <text class="preview-hint" x="200" y="190" text-anchor="middle">Configure a source to display data</text>
-        </svg>
+      <div class="lcards-card-container chart-placeholder" style=${accent}>
+        <img class="placeholder-picture" src=${bundleUrl(`/lcards/images/chart-types/${file}.webp`)} alt=""
+          loading="lazy" decoding="async"
+          @error=${(/** @type {Event} */ e) => { /** @type {HTMLElement} */ (e.target).hidden = true; }}>
+        <div class="placeholder-caption">
+          <span class="placeholder-cap"></span>
+          <span class="placeholder-text">
+            <span class="placeholder-title">${words} chart</span>
+            <span class="placeholder-hint">Add a series to show data</span>
+          </span>
+        </div>
       </div>
     `;
-  }
-
-  /**
-   * Render the preview shape for a chart type
-   * @private
-   * @param {string} chartType
-   */
-  _renderPreviewChart(chartType) {
-    if (chartType === 'area' || chartType === 'rangeArea') {
-      return svg`<path class="preview-area" d="M 20,140 L 80,120 L 140,160 L 200,80 L 260,100 L 320,60 L 380,90 L 380,180 L 20,180 Z"/>`;
-    }
-    if (chartType === 'bar' || chartType === 'column') {
-      return [[40, 120, 60], [120, 100, 80], [200, 80, 100], [280, 110, 70]]
-        .map(([x, y, h]) => svg`<rect class="preview-bar" x=${x} y=${y} width="40" height=${h}/>`);
-    }
-    return svg`<path class="preview-line" d="M 20,140 L 80,120 L 140,160 L 200,80 L 260,100 L 320,60 L 380,90"/>`;
   }
 
   /**

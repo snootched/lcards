@@ -972,6 +972,7 @@ const targetIds = (/** @type {string} */ what) => ({
  * Home Assistant's target object, as actions and section strategies take it: entities
  * picked directly or through a label, area, device or floor (resolved by
  * src/utils/ha-targets.js). A label counts on the entity, its device or its area.
+ * `exclude` (Home Assistant 2026.11) leaves some out again, in the target's own shape.
  */
 export const haTargetSchema = {
     type: 'object',
@@ -981,7 +982,20 @@ export const haTargetSchema = {
         area_id: targetIds('Area ids'),
         device_id: targetIds('Device ids'),
         floor_id: targetIds('Floor ids'),
-        entity_id: targetIds('Entity ids (hidden and configuration entities count only when named here)')
+        entity_id: targetIds('Entity ids (hidden and configuration entities count only when named here)'),
+        // Home Assistant's own (2026.11): a target that leaves things out again
+        exclude: {
+            type: 'object',
+            description: "Leave these out of what the target brings in, in the target's own shape (entity_id, device_id, area_id, floor_id, label_id), as Home Assistant's targets do: every entity of an area except one lamp",
+            properties: {
+                label_id: targetIds('Home Assistant label ids whose entities are left out'),
+                area_id: targetIds('Area ids whose entities are left out'),
+                device_id: targetIds('Device ids whose entities are left out'),
+                floor_id: targetIds('Floor ids whose entities are left out'),
+                entity_id: targetIds('Entity ids left out')
+            },
+            additionalProperties: false
+        }
     },
     additionalProperties: false,
     'x-ui-hints': { selector: { target: {} } }

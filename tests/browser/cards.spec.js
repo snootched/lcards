@@ -58,7 +58,23 @@ test('invalid config: validation error is logged, card still renders its placeho
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('Config validation errors');
     expect(errors[0]).toContain('"field":"sources"');
-    await expect(page.locator('lcards-chart .chart-preview')).toBeVisible();
+    await expect(page.locator('lcards-chart .chart-placeholder')).toBeVisible();
+});
+
+// 2026-12-18: the placeholder shows the chart type's own picture (the Chart Studio's) and
+// says what to do, instead of a drawn line and a title
+test('chart without series: the type\'s picture and a caption', async ({ page }) => {
+    await mountCase(page, 'chart-invalid', { height: '300' });
+    const r = await page.locator('lcards-chart').evaluate(async (el) => {
+        const root = /** @type {any} */ (el).shadowRoot;
+        const img = root.querySelector('.chart-placeholder .placeholder-picture');
+        await img.decode().catch(() => {});
+        return { src: img.getAttribute('src'), loaded: img.naturalWidth > 0, title: root.querySelector('.placeholder-title')?.textContent.trim(), hint: root.querySelector('.placeholder-hint')?.textContent.trim() };
+    });
+    expect(r.src).toMatch(/\/lcards\/images\/chart-types\/[\w-]+\.webp$/);
+    expect(r.loaded).toBe(true);
+    expect(r.title).toMatch(/ chart$/);
+    expect(r.hint).toBe('Add a series to show data');
 });
 
 test('slider: picard-gauge-vertical draws the picard component without component: in the config', async ({ page }) => {

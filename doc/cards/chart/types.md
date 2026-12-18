@@ -375,7 +375,7 @@ style:
 - **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
 - **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way. Renaming the total in the chart studio carries its supplies along.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
-- **In the chart studio:** the Flows section is a board to drag boxes on: into a box makes a part, onto Fed by a supply, onto Top level's Fed by a supply for everything. The meters an area series brings in show one by one; dragging one moves them all.
+- **In the chart studio:** a sankey's Data tab has two steps. **1. What to measure** is the series list: a series per meter, or one for every entity of a label or area. **2. How it flows** is a board, the one place that sets where each box goes: drag a box into another to make it a part, onto Fed by to make it a supply, onto Top level's Fed by to feed everything, or tap a box for the same choices in a menu (a box without a series can also be renamed or deleted there). The board also groups what's at the top by area or floor. The meters an area series brings in show one by one; moving one moves them all.
 :::
 
 | Key | Type | Default | Description |

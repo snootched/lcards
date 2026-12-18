@@ -41,6 +41,8 @@ import { getChartSchema } from '../../cards/schemas/chart-schema.js';
 import { optionApplies, optionDefault, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { sankeyFlows } from '../../charts/echarts/families/sankey.js';
 import { showPromptDialog } from '../../views/layout-edit-dialogs.js';
+import { showChoiceDialog } from '../../utils/lcards-confirm-dialog.js';
+import { renderFilterChips } from '../components/shared/filter-chips.js';
 
 /** Charts whose series can each be a line, area, column, bar or scatter. */
 const MIXED_TYPES = new Set(['line', 'area', 'bar', 'column', 'scatter']);
@@ -120,7 +122,6 @@ export class LCARdSChartStudioDialog extends LitElement {
             _workingConfig: { type: Object, state: true },
             _activeTab: { type: String, state: true },
             _showDataSourceEditor: { type: Boolean, state: true }, // DataSource editor overlay
-            _previewEmpty: { type: Boolean, state: true },
             _previewError: { type: String, state: true },
             // the type tile being hovered and the variant picture it shows
             _tileHover: { type: Object, state: true }
@@ -143,7 +144,6 @@ export class LCARdSChartStudioDialog extends LitElement {
         this._previewUpdateTimer = null;
 
         // Preview state
-        this._previewEmpty = false;
         /** @type {Map<number, string>} a state band's Shade when (states or range), kept while its values are filled in */
         this._bandModes = new Map();
         /** @type {Map<number, {op: string, a: any, b: any}>} */
@@ -625,6 +625,29 @@ export class LCARdSChartStudioDialog extends LitElement {
                 font-size: var(--ha-font-size-m);
                 width: fit-content;
             }
+            .board-group {
+                display: grid;
+                gap: var(--ha-space-1);
+            }
+            /* before Home Assistant defines ha-dropdown (and in the test harness) its items
+               would show as plain text around the chip: only the chip until then */
+            ha-dropdown.chip-menu:not(:defined) > :not([slot="trigger"]) {
+                display: none;
+            }
+            .chip-menu .menu-head {
+                padding: var(--ha-space-1) var(--ha-space-3);
+                font-size: var(--ha-font-size-s);
+                color: var(--secondary-text-color);
+            }
+            .chip-menu .menu-sep {
+                border-top: var(--ha-border-width-sm) solid var(--divider-color);
+                margin: var(--ha-space-1) 0;
+            }
+            /* the summary's "Arrange on the board" points here */
+            .board-chip.located {
+                outline: var(--ha-border-width-lg) solid var(--primary-color);
+                outline-offset: 2px;
+            }
             /* tinted, not the box's own grey (HA-LCARS makes secondary-background the card
                colour); entity nodes stay solid, so the two kinds still differ */
             .board-chip.named {
@@ -639,7 +662,16 @@ export class LCARdSChartStudioDialog extends LitElement {
                 opacity: 0.8;
                 margin-left: var(--ha-space-1);
             }
-            .drop-here {
+            /* while a box is dragged every place it can land shows, not only the one under
+               the pointer after a pause (the user, 2026-12-18) */
+            .sankey-board.dragging .board-box,
+            .sankey-board.dragging .board-fed,
+            .sankey-board.dragging .board-slot {
+                outline: var(--ha-border-width-sm) dashed color-mix(in srgb, var(--primary-color) 70%, transparent);
+                outline-offset: 1px;
+            }
+            .drop-here,
+            .sankey-board.dragging .drop-here {
                 outline: var(--ha-border-width-md) solid var(--primary-color);
                 outline-offset: 1px;
             }
@@ -804,9 +836,11 @@ export class LCARdSChartStudioDialog extends LitElement {
 
         mount.replaceChildren();
         this._previewCard = null;
-        // too few series for this chart type: say how many more instead of drawing an empty chart
-        const previewConfig = this._seriesShort() > 0 ? null : this._getPreviewConfig();
-        this._previewEmpty = !previewConfig;
+        // too few series for this chart type: the card with none, so it shows its type's own
+        // placeholder (its picture and "Add a series to show data") from the moment the type
+        // is picked; the series list says how many more (the user, 2026-12-18)
+        const config = this._getPreviewConfig();
+        const previewConfig = config && this._seriesShort() > 0 ? { ...config, sources: [] } : config;
         this._previewError = null;
         if (!previewConfig) return;
 
@@ -853,13 +887,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                 previewConfig.style = { ...(previewConfig.style ?? {}), animation: { ...(previewConfig.style?.animation ?? {}), preset: 'none' } };
             }
 
-            // VALIDATION: Check if config has required data sources
-            // Skip preview if no valid data configured yet
-            const hasValidData = this._hasValidDataConfig(previewConfig);
-            if (!hasValidData) {
-                lcardsLog.debug('[ChartStudio] Skipping preview - config incomplete (no valid data sources)');
-                return null;
-            }
+            // No plottable series yet (none, or one still without an entity): the card with no
+            // sources, which shows its type's placeholder (the user, 2026-12-18)
+            if (!this._hasValidDataConfig(previewConfig)) return { ...previewConfig, sources: [] };
 
             return previewConfig;
         } catch (error) {
@@ -1100,6 +1130,7 @@ export class LCARdSChartStudioDialog extends LitElement {
      * @private
      */
     _renderDataTab() {
+        const sankey = this._workingConfig.chart_type === 'sankey';
         return html`
             <div class="data-tab">
                 <!-- Help and the docs first, as in the other studios -->
@@ -1108,19 +1139,21 @@ export class LCARdSChartStudioDialog extends LitElement {
                 <!-- The chart type first: it decides which series fields there are -->
                 ${this._renderChartTypeSelector()}
 
-                <!-- A sankey is built on its board: before the series, so it is seen first -->
-                ${this._workingConfig.chart_type === 'sankey' ? this._renderSankeyFlows() : ''}
-
-                <!-- the series, in a section like the others on this tab (the user, 2026-12-05) -->
-                <lcards-form-section header="Series" icon="mdi:chart-timeline-variant"
-                    description="What the chart plots: one entry per sensor, or one for every entity of a label or area"
+                <!-- the series, in a section like the others on this tab (the user, 2026-12-05).
+                     A sankey is two steps: what to measure (here), then how it flows (the board
+                     below, the only place for the tree; the user, 2026-12-18) -->
+                <lcards-form-section header=${sankey ? '1. What to measure' : 'Series'} icon="mdi:chart-timeline-variant"
+                    description=${sankey
+                        ? 'One series per meter, or one for every entity of a label or area. Where each goes is step 2'
+                        : 'What the chart plots: one entry per sensor, or one for every entity of a label or area'}
                     ?expanded=${true}>
                     <lcards-chart-series-list-editor
                         .hass=${this.hass}
                         .config=${this._workingConfig}
                         .short=${this._seriesShort()}
                         .chartIcon=${this._chartTypes().find((t) => t.value === (this._workingConfig.chart_type || 'line'))?.icon ?? ''}
-                        @config-changed=${this._handleSeriesConfigChanged}>
+                        @config-changed=${this._handleSeriesConfigChanged}
+                        @sankey-locate=${this._locateOnBoard}>
                     </lcards-chart-series-list-editor>
 
                     ${this._renderMixedUnits()}
@@ -1132,6 +1165,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                         </ha-button>
                     </div>
                 </lcards-form-section>
+
+                ${sankey ? this._renderSankeyFlows() : ''}
 
                 ${this._showsTimeWindow() ? this._renderTimeAndAxes() : ''}
 
@@ -1878,8 +1913,8 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
-     * Sankey settings: the total and untracked boxes, grouping by area and
-     * floor, and named boxes (a room part of a floor).
+     * Sankey settings: the total and untracked boxes (grouping by area and floor,
+     * and the named boxes, are on the board).
      * @returns {TemplateResult}
      * @private
      */
@@ -1887,10 +1922,9 @@ export class LCARdSChartStudioDialog extends LitElement {
         return html`
             <lcards-form-section
                 header="Sankey"
-                description="The total and untracked boxes, and grouping by area and floor"
+                description="The total and untracked boxes (grouping by area is on the board, Data tab)"
                 icon="mdi:source-branch"
                 ?expanded=${true}>
-                ${this._field('style.sankey.levels', { label: 'Group by', helper: 'Put series that are part of nothing under their area (and floor) in Home Assistant' })}
                 ${this._field('style.sankey.total_name', { label: 'Total box name', helper: 'The box that holds several boxes at the top (default Total)' })}
                 ${this._field('style.sankey.untracked', { label: 'Show untracked', helper: 'What a box\'s parts don\'t account for, as a box of its own' })}
                 ${this._getConfigValue('style.sankey.untracked') !== false ? this._field('style.sankey.untracked_name', { label: 'Untracked box name', helper: 'Default Untracked' }) : ''}
@@ -1944,15 +1978,27 @@ export class LCARdSChartStudioDialog extends LitElement {
         };
 
         /** Put `name` in `target` with a role (part_of / feeds), or at the top (target null) */
-        const place = (/** @type {string} */ name, /** @type {string|null} */ target, /** @type {string|null} */ role) => {
+        const place = async (/** @type {string} */ name, /** @type {string|null} */ target, /** @type {string|null} */ role) => {
             if (name === target || name === totalName) return;
             if (target && role === 'part_of' && inside(target, name)) return;
             const own = seriesOf(name);
             if (own) {
-                // a series from a target: the whole source moves (its part_of and feeds are every entity's)
-                const next = sources.map((s, i) => (i === own.sourceIndex
-                    ? Object.fromEntries(Object.entries({ ...s, part_of: role === 'part_of' ? target : undefined, feeds: role === 'feeds' ? target : undefined }).filter(([, v]) => v !== undefined && v !== null && v !== ''))
-                    : s));
+                const placed = (/** @type {Record<string, any>} */ s) => Object.fromEntries(Object.entries({ ...s, part_of: role === 'part_of' ? target : undefined, feeds: role === 'feeds' ? target : undefined })
+                    .filter(([, v]) => v !== undefined && v !== null && v !== ''));
+                // one entity of an area or label series: its part_of and feeds are every entity's,
+                // so ask (the user, 2026-12-18: moving the lamp took the whole Saucer section along)
+                const group = own.fromTarget ? series.filter((x) => x.sourceIndex === own.sourceIndex).length : 0;
+                if (group > 1) {
+                    const choice = await showChoiceDialog({
+                        title: `Move ${name}`,
+                        message: `${name} is one of ${group} entities this series brings in from an area or label. Move only it (the series leaves it out and it gets a series of its own), or all ${group}?`,
+                        choices: [{ value: 'all', label: `Move all ${group}` }, { value: 'one', label: `Move only ${name}` }],
+                        startEl: this,
+                    });
+                    if (!choice) return;
+                    if (choice === 'one') return this._splitFromTarget(own.sourceIndex, own.entity, placed);
+                }
+                const next = sources.map((s, i) => (i === own.sourceIndex ? placed(s) : s));
                 this._updateConfig('sources', next);
             } else {
                 const rest = saved.filter((b) => String(b?.name ?? '').trim() !== name);
@@ -1987,7 +2033,8 @@ export class LCARdSChartStudioDialog extends LitElement {
             const title = group > 1
                 ? `One of ${group} entities from the same source: dragging moves all of them`
                 : 'Drag into a box, onto Fed by, or to Top level';
-            return html`<span class="board-chip ${own ? '' : 'named'}" draggable="true" title=${title}
+            const chipEl = html`<span slot="trigger" class="board-chip ${own ? '' : 'named'}" draggable="true" title=${title}
+                data-source=${own ? String(own.sourceIndex) : ''}
                 @dragstart=${(/** @type {DragEvent} */ e) => {
                     e.stopPropagation();
                     this._boardDrag = name;
@@ -1998,6 +2045,39 @@ export class LCARdSChartStudioDialog extends LitElement {
                 @dragend=${() => { this._boardDrag = null; this.shadowRoot?.querySelector('.sankey-board')?.classList.remove('dragging'); }}>
                 <ha-icon icon=${own ? (group > 1 ? 'mdi:flash-outline' : 'mdi:flash') : 'mdi:package-variant'}></ha-icon>${name}${v !== null && v !== undefined && v > 0.001 ? html`<span class="board-value">${Math.round(v * 10) / 10} ${unit}</span>` : ''}
             </span>`;
+            // the same moves as dragging, from a tap (touch, and anyone who doesn't think to drag)
+            const others = boxes.map((x, c) => c).filter((c) => c !== b && boxes[c].kind !== 'untracked' && boxes[c].kind !== 'total' && !supplies.has(c));
+            const partTargets = others.map((c) => boxes[c].name).filter((n) => !inside(n, name));
+            // boxes that hold things (floors, areas, named boxes, a meter that already has parts)
+            // first; a meter inside another meter (a power bar's outlets) under its own heading
+            const holds = (/** @type {string} */ n) => !seriesOf(n) || partsOf(/** @type {number} */ (index.get(n))).length > 0;
+            const holders = partTargets.filter(holds);
+            const meters = partTargets.filter((n) => !holds(n));
+            const feedTargets = others.map((c) => boxes[c].name).filter((n) => !inside(name, n));
+            const current = parentOf.has(b) && parentOf.get(b) !== total ? boxes[/** @type {number} */ (parentOf.get(b))].name : null;
+            const ownBox = !own && name !== totalName;
+            return html`
+                <ha-dropdown class="chip-menu" placement="bottom-start"
+                    @wa-select=${(/** @type {CustomEvent} */ e) => this._onBoxMenu(name, String(e.detail?.item?.value ?? ''), place)}>
+                    ${chipEl}
+                    ${holders.length ? html`<div class="menu-head">Part of</div>
+                        ${holders.map((n) => html`<ha-dropdown-item value=${`part_of:${n}`} ?disabled=${n === current}>
+                            <ha-icon slot="icon" icon="mdi:package-variant"></ha-icon>${n}</ha-dropdown-item>`)}` : ''}
+                    ${meters.length ? html`<div class="menu-head">Inside another meter</div>
+                        ${meters.map((n) => html`<ha-dropdown-item value=${`part_of:${n}`} ?disabled=${n === current}>
+                            <ha-icon slot="icon" icon="mdi:flash"></ha-icon>${n}</ha-dropdown-item>`)}` : ''}
+                    <div class="menu-head">Feeds</div>
+                    <ha-dropdown-item value=${`feeds:${totalName}`}>
+                        <ha-icon slot="icon" icon="mdi:arrow-right-bold"></ha-icon>Everything at the top</ha-dropdown-item>
+                    ${feedTargets.map((n) => html`<ha-dropdown-item value=${`feeds:${n}`}>
+                        <ha-icon slot="icon" icon="mdi:arrow-right"></ha-icon>${n}</ha-dropdown-item>`)}
+                    <div class="menu-sep" role="separator"></div>
+                    <ha-dropdown-item value="top"><ha-icon slot="icon" icon="mdi:arrow-collapse-up"></ha-icon>Move to the top</ha-dropdown-item>
+                    ${ownBox ? html`
+                        <ha-dropdown-item value="rename"><ha-icon slot="icon" icon="mdi:rename"></ha-icon>Rename</ha-dropdown-item>
+                        <ha-dropdown-item value="delete" variant="danger"><ha-icon slot="icon" icon="mdi:delete"></ha-icon>Delete box</ha-dropdown-item>
+                    ` : ''}
+                </ha-dropdown>`;
         };
         const fedStrip = (/** @type {string} */ name, /** @type {number[]} */ fed, /** @type {string} */ label, /** @type {string} */ empty, always = false) => {
             const f = drop(name, 'feeds');
@@ -2030,14 +2110,20 @@ export class LCARdSChartStudioDialog extends LitElement {
         const levels = this._workingConfig.style?.sankey?.levels;
         return html`
             <div class="sankey-board">
-                <p class="hint">Drag a box into another to make it a part of it, onto Fed by to make it a supply, or to Top level. A supply on Top level's Fed by feeds everything.</p>
-                ${fromTargets && !(Array.isArray(levels) && levels.length) ? html`
-                    <lcards-message type="info">The entities of a label or area stand at the top. Group them by area to put each under its room.</lcards-message>
-                    <ha-button appearance="outlined" @click=${() => this._updateConfig('style.sankey.levels', ['area'])}>
-                        <ha-icon icon="mdi:home-group" slot="start"></ha-icon>
-                        Group by area
-                    </ha-button>
-                ` : ''}
+                <div class="board-group">
+                    <span class="board-label">Group what's at the top by</span>
+                    ${renderFilterChips({
+                        options: [
+                            { value: 'none', label: 'Nothing' },
+                            { value: 'area', label: 'Area', icon: 'mdi:home-group' },
+                            { value: 'floor', label: 'Floor and area', icon: 'mdi:home-floor-1' },
+                        ],
+                        selected: !Array.isArray(levels) || !levels.length ? 'none' : (levels.includes('floor') ? 'floor' : 'area'),
+                        onSelect: (v) => this._updateConfig('style.sankey.levels', v === 'none' ? undefined : (v === 'floor' ? ['floor', 'area'] : ['area'])),
+                    })}
+                    ${fromTargets && !(Array.isArray(levels) && levels.length)
+                        ? html`<span class="hint">The entities of a label or area stand at the top: group them by area to put each under its room.</span>` : ''}
+                </div>
                 <div class="board-top" @dragover=${top.dragover} @dragleave=${top.dragleave} @drop=${top.drop}>
                     <span class="board-label">Top level</span>
                     ${fedStrip(totalName, topFed, 'Fed by (everything)', 'drop a supply here to feed everything', true)}
@@ -2056,54 +2142,84 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
-     * Sankey boxes without a series (a room typed into a Part of): each with its
-     * own Part of, so a room can sit on a floor. Kept in style.sankey.boxes.
-     * @param {Array<Record<string, any>>} series - with their names resolved
-     * @returns {TemplateResult|string}
+     * Take one entity out of an area or label series into a series of its own: the
+     * target leaves it out (`exclude`, Home Assistant's own), and the new series keeps
+     * the source's other settings and takes its new place.
+     * @param {number} sourceIndex - the area or label series
+     * @param {string} entity - the entity to take out
+     * @param {(s: Record<string, any>) => Record<string, any>} placed - sets its part_of / feeds
      * @private
      */
-    _renderSankeyBoxes(series) {
-        const TOP = '(Top level)';
-        const sankey = this._workingConfig.style?.sankey ?? {};
-        const saved = Array.isArray(sankey.boxes) ? sankey.boxes : [];
-        const seriesNames = new Set(series.map((s) => s.name).filter(Boolean));
-        const named = [...new Set([
-            ...series.flatMap((s) => [s.part_of, s.feeds]),
-            ...saved.flatMap((b) => [b.name, b.part_of])
-        ].filter(Boolean).map((n) => String(n).trim()))];
-        // the total is the top level itself: nothing to put it in
-        const totalName = String(sankey.total_name ?? '').trim() || 'Total';
-        const boxes = named.filter((n) => !seriesNames.has(n) && n !== totalName);
-        if (!boxes.length) return '';
-        const partOf = (name) => saved.find((b) => String(b.name).trim() === name)?.part_of;
-        const parents = new Map(saved.filter((b) => b.part_of).map((b) => [String(b.name).trim(), String(b.part_of).trim()]));
-        series.forEach((s) => { if (s.part_of) parents.set(s.name, String(s.part_of).trim()); });
-        /** Is `name` this box or inside it? (it can't be part of one inside itself) */
-        const inside = (name, box) => {
-            for (let n = name, i = 0; n && i < named.length + seriesNames.size + 1; n = parents.get(n) ?? '', i++) if (n === box) return true;
-            return false;
-        };
-        const setPartOf = (name, value) => {
-            const v = value && value !== TOP ? String(value).trim() : undefined;
-            const rest = saved.filter((b) => String(b.name).trim() !== name);
-            const next = v ? [...rest, { name, part_of: v }] : rest;
-            this._updateConfig('style.sankey.boxes', next.length ? next : undefined);
-        };
-        return html`
-            <h4>Boxes without a series</h4>
-            ${boxes.map((name) => html`
-                <ha-selector .required=${false} .hass=${this.hass}
-                    .label=${`${name}: part of`}
-                    .helper=${'Put this box inside another (a room on a floor), or leave it at the top'}
-                    .value=${partOf(name) ?? TOP}
-                    .selector=${{ select: { mode: 'dropdown', custom_value: true, options: [
-                        { value: TOP, label: '(Top level)' },
-                        ...[...seriesNames, ...named].filter((n, i, all) => all.indexOf(n) === i && n !== name && !inside(n, name)).map((n) => ({ value: n, label: n }))
-                    ] } }}
-                    @value-changed=${(e) => setPartOf(name, e.detail.value)}>
-                </ha-selector>
-            `)}
-        `;
+    _splitFromTarget(sourceIndex, entity, placed) {
+        const sources = Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [];
+        const src = sources[sourceIndex];
+        if (!src?.target || !entity) return;
+        const left = [].concat(src.target.exclude?.entity_id ?? []);
+        const target = { ...src.target, exclude: { ...(src.target.exclude ?? {}), entity_id: [...new Set([...left, entity])] } };
+        // what a target series hands each entity (normalizeChartSources), minus where it sits
+        const { target: _t, filter: _f, sort: _s, max_items: _m, name: _n, part_of: _p, feeds: _fe, ...rest } = src;
+        const next = [...sources];
+        next[sourceIndex] = { ...src, target };
+        next.splice(sourceIndex + 1, 0, placed({ ...rest, entity }));
+        this._updateConfig('sources', next);
+    }
+
+    /**
+     * A choice from a board chip's menu: the same moves as dragging, plus rename and
+     * delete for a box without a series.
+     * @param {string} name - the box
+     * @param {string} value - part_of:<box>, feeds:<box>, top, rename or delete
+     * @param {(name: string, target: string|null, role: string|null) => void} place - the board's move
+     * @private
+     */
+    async _onBoxMenu(name, value, place) {
+        if (value === 'top') return place(name, null, null);
+        const [role, ...rest] = value.split(':');
+        if (role === 'part_of' || role === 'feeds') return place(name, rest.join(':'), role);
+        if (value === 'rename') {
+            const next = String(await showPromptDialog({ title: 'Rename box', message: 'A new name for the box. Everything part of it or feeding it follows.', label: 'Box name', value: name, confirmText: 'Rename' }) ?? '').trim();
+            if (next && next !== name) this._changeSankeyBox(name, next);
+        } else if (value === 'delete') {
+            const ok = await showConfirmDeleteDialog({ title: 'Delete box', message: `Delete the box "${name}"? What was part of it or fed it moves to the top.` });
+            if (ok) this._changeSankeyBox(name, null);
+        }
+    }
+
+    /**
+     * Rename a box without a series (its own entry and every part_of and feeds naming
+     * it; _renameSankeyBox only repoints those), or delete it (next null: what pointed at it moves to
+     * the top).
+     * @param {string} name
+     * @param {string|null} next
+     * @private
+     */
+    _changeSankeyBox(name, next) {
+        const swap = (/** @type {any} */ v) => (String(v ?? '').trim() === name ? (next ?? undefined) : v);
+        const clean = (/** @type {Record<string, any>} */ o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+        const sources = (Array.isArray(this._workingConfig.sources) ? this._workingConfig.sources : [])
+            .map((src) => (src && typeof src === 'object' ? clean({ ...src, part_of: swap(src.part_of), feeds: swap(src.feeds) }) : src));
+        const saved = Array.isArray(this._workingConfig.style?.sankey?.boxes) ? this._workingConfig.style.sankey.boxes : [];
+        const boxes = saved
+            .filter((b) => next !== null || String(b?.name ?? '').trim() !== name)
+            .map((b) => clean({ ...b, name: String(b?.name ?? '').trim() === name ? next : b.name, part_of: swap(b.part_of), feeds: swap(b.feeds) }));
+        this._updateConfig('sources', sources);
+        this._updateConfig('style.sankey.boxes', boxes.length ? boxes : undefined);
+    }
+
+    /**
+     * A series' "Arrange on the board": scroll to the board and outline the boxes of
+     * that series for a moment.
+     * @param {CustomEvent} e - detail: { sourceIndex }
+     * @private
+     */
+    _locateOnBoard(e) {
+        const i = e.detail?.sourceIndex;
+        const board = this.shadowRoot?.querySelector('.sankey-board');
+        if (!board) return;
+        board.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        const chips = [...board.querySelectorAll(`.board-chip[data-source="${i}"]`)];
+        chips.forEach((c) => c.classList.add('located'));
+        setTimeout(() => chips.forEach((c) => c.classList.remove('located')), 1600);
     }
 
     /**
@@ -2150,8 +2266,8 @@ export class LCARdSChartStudioDialog extends LitElement {
         };
         for (const r of roots) walk(r, 0);
         return html`
-            <lcards-form-section header="Flows" icon="mdi:source-branch" ?expanded=${true}
-                description="How the boxes connect: build it here by dragging, after adding a series per meter below">
+            <lcards-form-section header="2. How it flows" icon="mdi:source-branch" ?expanded=${true}
+                description="Where each box goes: drag it, or tap it for a menu">
                 ${renderInfoGuide({
                     header: 'How a sankey is built',
                     icon: 'mdi:source-branch',
@@ -2159,24 +2275,23 @@ export class LCARdSChartStudioDialog extends LitElement {
                     open: series.length < 2,
                     body: html`
                         ${SANKEY_DIAGRAM}
-                        <p>Each series is a box as big as its value. Supplies (grid, solar) <strong>feed</strong> a box from the left; a box holds its <strong>parts</strong> (rooms, circuits, devices). What the parts don't account for shows as Untracked.</p>
-                        <p><strong>Every power meter of your rooms at once:</strong> add one series, set Entities to "Every entity of a label, area or device", pick your areas and Only these device classes: power, then Group by area. Or add a series per meter.</p>
-                        <p>Then drag the boxes here: into a box makes it a part, onto Fed by makes it a supply, and onto Top level's Fed by feeds everything. New box adds a room or a floor without a series.</p>
+                        <p>Each series is a box as big as its value. A box can be <strong>part of</strong> another (a room in the house, a device in a room), or <strong>feed</strong> one (the grid or solar, flowing in from the left). What a box's parts don't account for shows as Untracked.</p>
+                        <p>Drag a box into another to make it a part, onto <strong>Fed by</strong> to make it feed that box, or to <strong>Top level</strong>; or tap it for the same choices. <strong>New box</strong> adds a room or a floor without a series of its own.</p>
                         <div class="info-guide-links"><a href=${docsUrl(DOCS.chartSankey)} target="_blank" rel="noopener noreferrer">Sankey docs →</a></div>
                     `
                 })}
                 ${warnings.map((w) => html`<lcards-message type="warning">${w}</lcards-message>`)}
-                ${this._renderSankeyBoard(series, now, layout)}
-                ${this._renderSankeyBoxes(series)}
+                ${sources.length ? this._renderSankeyBoard(series, now, layout) : html`<p class="hint">Add what to measure in step 1 first: a series per meter, or every power meter of an area or label.</p>`}
                 ${lines.length ? html`
-                    <div class="flow-list">
-                        ${lines.map((l) => html`<div class="flow-line ${l.muted ? 'muted' : ''}" style="padding-left: calc(${l.depth} * var(--ha-space-4))">
-                            <span>${l.text}</span><span class="flow-value">${l.value}</span>
-                        </div>`)}
-                    </div>
-                ` : html`<p class="hint">${sources.length
-                    ? 'One box so far. Add more series below: they stand side by side under a total until you drag them into a box here.'
-                    : 'Add a series for each meter: a device, a circuit or the whole house.'}</p>`}
+                    <lcards-form-section header="The flows as text" icon="mdi:format-list-text" nested outlined ?expanded=${false}
+                        description="What the chart draws now, with today's values">
+                        <div class="flow-list">
+                            ${lines.map((l) => html`<div class="flow-line ${l.muted ? 'muted' : ''}" style="padding-left: calc(${l.depth} * var(--ha-space-4))">
+                                <span>${l.text}</span><span class="flow-value">${l.value}</span>
+                            </div>`)}
+                        </div>
+                    </lcards-form-section>
+                ` : ''}
             </lcards-form-section>
         `;
     }
@@ -3390,16 +3505,6 @@ yAxis:
                             <!-- Live Preview Container -->
                             <div class="preview-container">
                                 <div class="preview-mount" ${ref(this._previewRef)}></div>
-
-                                ${this._previewEmpty ? html`
-                                    <div class="preview-state">
-                                        <ha-icon icon="mdi:chart-line-variant"></ha-icon>
-                                        <div class="preview-state-title">${this._seriesShort() > 1 ? `Add ${this._seriesShort()} more series` : 'Add a series'}</div>
-                                        <div>${this._seriesShort() > 0
-                                            ? `This chart type needs ${this._minSeries()} or more${this._workingConfig.chart_type === 'scatter3D' ? ': one each for x, y and z' : ''}.`
-                                            : 'Add at least one series to see the chart preview.'}</div>
-                                    </div>
-                                ` : ''}
 
                                 ${this._previewError ? html`
                                     <div class="preview-state preview-error">

@@ -13,8 +13,9 @@
  * overlay is drawn on the Alert Studio's mock screen (lcards-alert-preview), as the
  * docs show it. Astrometrics renders a Studio starter (the same config as
  * scripts/astro-pictures.mjs) in the picture theme (scripts/data/picture-theme.json); the MSD and the layout card use existing
- * pictures (dashboard gallery screens), cropped or padded to 16:9. The chart is drawn from
- * a config on the harness's sample history, and also written as the chart docs' picture. The select menu is rendered in an HA-LCARS theme (its variables from the
+ * pictures (dashboard gallery screens), cropped or padded to 16:9. The chart is a small
+ * dashboard of chart cards in one grid (`cells`: an elbow, the big chart, four Chart Studio
+ * samples) on the harness's sample history; its big chart alone is also the chart docs' picture. The select menu is rendered in an HA-LCARS theme (its variables from the
  * committed snapshot). Output: src/assets/images/picker/<name>.webp (768 x
  * 432; the build copies it to custom_components/lcards/images/, served at
  * /lcards/images/picker/; written there too so no rebuild is needed). The cards show
@@ -27,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { PICKER_PICTURES } from '../src/utils/picker-picture-names.js';
+import { chartTypeSampleConfig } from '../src/charts/chart-type-samples.js';
 import { pictureConfig, starterById, loadPictureTheme, applyThemeVars, waitForSceneSettled, themeVars } from './lib/picture-render.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,9 +58,11 @@ const SOURCES = {
     msd: { image: 'doc/public/gallery/picard-display.webp', crop: { x: 0, y: 0, w: 1600, h: 660 }, fit: 'contain' },
     // a gallery screen built from layouts: the Bridge
     'layout-card': { image: 'doc/public/gallery/bridge.webp' },
-    // drawn here with Apache ECharts (2026.12.1; the old picture was ApexCharts): a day of
-    // the inside temperature as an area, the outside one as a smooth line, a comfort line.
-    // Also written as the chart docs' picture (docs: 980 x 430 at 1.6x)
+    // drawn here with Apache ECharts: a small LCARS dashboard of chart types (2026-12-18;
+    // a single line chart before): an elbow header (no title: in a row this short the
+    // elbow's text zone sits under its bar), a day of temperatures as the big chart,
+    // and four kinds the chart card draws (the Chart Studio's samples: radial bar, sankey, sunburst, wind rose). The big chart alone
+    // is also the chart docs' picture (docs: 980 x 430 at 1.6x)
     chart: {
         config: {
             type: 'custom:lcards-chart',
@@ -74,6 +78,20 @@ const SOURCES = {
                 legend: { show: true, position: 'bottom' },
                 display: { toolbar: false }
             }
+        },
+        cells: {
+            columns: 'minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)',
+            rows: '36px minmax(0, 1fr) minmax(0, 1fr)',
+            areas: '"head head head" "main a b" "main c d"',
+            gap: 6,
+            cards: [
+                { area: 'head', config: { type: 'custom:lcards-elbow', elbow: { type: 'header-left' } } },
+                { area: 'main', main: true },
+                { area: 'a', sample: ['radialBar'] },
+                { area: 'b', sample: ['sankey'] },
+                { area: 'c', sample: ['sunburst'] },
+                { area: 'd', sample: ['polarBar', 'wind_rose'] },
+            ],
         },
         theme: 'LCARS TNG',
         liveClock: true,
@@ -129,6 +147,23 @@ async function render(page, source, w = WIDTH, h = HEIGHT) {
             preview.style.cssText = 'display:block;width:100%;height:100%';
             box.appendChild(preview);
             document.getElementById('mount').after(box);
+            return;
+        }
+        if (source.cellsOn) {
+            // several cards in one grid (the chart's dashboard of chart types)
+            const c = source.cells;
+            Object.assign(box.style, { display: 'grid', gridTemplateColumns: c.columns, gridTemplateRows: c.rows, gridTemplateAreas: c.areas, gap: `${c.gap ?? 6}px` });
+            document.getElementById('mount').after(box);
+            for (const cell of c.cards) {
+                const card = await window.__mountExtra(cell.config);
+                const holder = card.parentElement;
+                const slot = document.createElement('div');
+                slot.style.cssText = `grid-area:${cell.area};min-width:0;min-height:0;position:relative;overflow:hidden`;
+                slot.appendChild(card);
+                holder.remove();
+                box.appendChild(slot);
+                card.style.height = '100%';
+            }
             return;
         }
         const card = await window.__mountExtra(source.config);
@@ -210,7 +245,14 @@ async function main() {
                 if (theme) await applyThemeVars(page, theme.vars);
             }
             if (source.states) await page.evaluate((states) => { for (const [id, s] of Object.entries(states)) window.__setState(id, s); }, source.states);
-            await render(page, source);
+            if (source.cells) {
+                for (const cell of source.cells.cards) {
+                    // the big chart without its legend: a dashboard cell, not the docs picture
+                    if (cell.main) cell.config = { ...source.config, height: '100%', style: { ...source.config.style, legend: { show: false } } };
+                    else if (cell.sample) cell.config = { ...chartTypeSampleConfig(...cell.sample), height: '100%', style: { ...chartTypeSampleConfig(...cell.sample).style, display: { toolbar: false } } };
+                }
+            }
+            await render(page, { ...source, cellsOn: !!source.cells });
             if (source.starter) await waitForSceneSettled(page, '#picture > *');
             else await page.waitForTimeout(source.settle ?? 2500);
             const png = await page.locator('#picture').screenshot();

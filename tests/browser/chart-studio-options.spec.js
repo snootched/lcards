@@ -19,6 +19,8 @@ const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { ty
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
     'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color', 'style.sankey.boxes',
+    // the sankey board's Group by pills (2026-12-18)
+    'style.sankey.levels',
     // shown only with fill.type image (REVEAL picks gradient)
     'style.fill.image']);
 
@@ -110,7 +112,10 @@ for (const type of VALID_CHART_TYPES) {
 
         // the series editor: two sources, so per-source raw options show on the second only where they apply
         for (const [key, label] of Object.entries(SOURCE_LABELS)) {
-            // a sankey series' name is its box's name, in its Flow settings
+            // a sankey series' part_of and feeds are set on the board, step 2 (2026-12-18): the
+            // series shows where its box is in one line, not as fields
+            if (type === 'sankey' && (key === 'part_of' || key === 'feeds')) continue;
+            // a sankey series' name is its box's name
             const shownAs = key === 'name' && type === 'sankey' ? 'Box name' : label;
             // on line, area, column, bar and scatter charts a series shows the fields of what it
             // draws (these series draw as the chart type): line fields on lines and areas, fill on areas and bars
