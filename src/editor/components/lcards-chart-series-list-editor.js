@@ -18,7 +18,7 @@ import { fireEvent } from 'custom-card-helpers';
 import { toNumericValue } from '../../core/data-sources/ha-history-utils.js';
 import { renderTargetFilter } from './shared/target-filter.js';
 import { editorStyles } from '../base/editor-styles.js';
-import { arrayChartProblem, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
+import { arrayChartProblem, longHistoryHint, normalizeChartSources, UNRECORDED_ATTRIBUTES, unrecordedAttributeProblem } from '../../charts/chart-sources.js';
 import { migrateChartConfig } from '../../charts/chart-config-migration.js';
 import { sourceOptionApplies, LATEST_VALUE_TYPES } from '../../charts/chart-type-options.js';
 import { chartVariantOf } from '../../charts/chart-types.js';
@@ -384,6 +384,18 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     const problem = normalized && arrayChartProblem(normalized, this.config?.chart_type || 'line');
     if (problem) warnings.push(`${problem}.`);
     return warnings;
+  }
+
+  /**
+   * Advice for one series: entity history over a long window (longHistoryHint).
+   * @param {Object} series
+   * @returns {string|null}
+   */
+  _longHistoryHint(series) {
+    if (kindOf(series) !== 'history') return null;
+    const [normalized] = normalizeChartSources({ chart_type: this.config?.chart_type, sources: [series] });
+    const hint = normalized && longHistoryHint(normalized, this.config ?? {}, (id) => this.hass?.states?.[id]);
+    return hint ? `${hint}.` : null;
   }
 
   _select(label, value, options, onChange, extra = {}, helper = '') {
@@ -921,6 +933,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
         </ha-icon-button>
 
         ${this._warnings(series).map(w => html`<lcards-message type="warning">${w}</lcards-message>`)}
+        ${((hint) => hint ? html`<lcards-message type="info">${hint}</lcards-message>` : nothing)(this._longHistoryHint(series))}
 
         <div class="grid">
           <div class="full">

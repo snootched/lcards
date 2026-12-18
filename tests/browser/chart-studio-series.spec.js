@@ -890,3 +890,35 @@ test('tracer: the switch sets style.markers.tracer; length and run time make it 
     expect(r.tuned).toEqual({ length: 0.5 });
     expect(r.off).toBeUndefined();
 });
+
+// Entity history over a long window loads every change: the series shows a hint
+// (info, not a warning) to use 5-minute statistics; statistics and 24 h don't.
+test('long history: a 7-day history series suggests 5-minute statistics', async ({ page }) => {
+    await mountCase(page, 'chart-line', { height: '300' });
+    const hints = await page.evaluate(async () => {
+        await customElements.get('lcards-chart').getConfigElement();
+        await customElements.whenDefined('lcards-chart-studio-dialog');
+        const read = async (config) => {
+            const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+            studio.config = config;
+            document.body.appendChild(studio);
+            await studio.updateComplete;
+            const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
+            await list.updateComplete;
+            const out = [...list.shadowRoot.querySelectorAll('lcards-message')].map(m => ({ type: m.getAttribute('type'), text: m.textContent.trim() }));
+            studio.remove();
+            return out;
+        };
+        const sources = [{ entity: 'sensor.not_in_hass' }];
+        return {
+            week: await read({ type: 'custom:lcards-chart', graph_span: '7d', sources }),
+            day: await read({ type: 'custom:lcards-chart', sources }),
+            stats: await read({ type: 'custom:lcards-chart', graph_span: '7d', sources: [{ entity: 'sensor.not_in_hass', statistics: { period: '5minute' } }] }),
+        };
+    });
+    const week = hints.week.filter(m => m.text.includes('Period 5 minutes'));
+    expect(week).toHaveLength(1);
+    expect(week[0].type).toBe('info');
+    expect(hints.day.some(m => m.text.includes('Period 5 minutes'))).toBe(false);
+    expect(hints.stats.some(m => m.text.includes('Period 5 minutes'))).toBe(false);
+});

@@ -655,3 +655,22 @@ test('split: a chart type that can\'t split, several y axes or stacks get a warn
     assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart', card: 'deck', split: 'toggle' } }).filter((i) => i.severity === 'error').length, 0);
     assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart' } }).filter((i) => i.message.includes('split-chart needs card')).length, 1);
 });
+
+test('long-history: entity history over more than 24 h suggests 5-minute statistics', () => {
+    const longIssues = (config) => check(config).filter((i) => i.code === 'long-history');
+    const chart = (extra) => ({ type: 'custom:lcards-chart', sources: [{ entity: 'sensor.a' }], ...extra });
+    assert.equal(longIssues(chart({})).length, 0); // the default 24 h
+    assert.equal(longIssues(chart({ graph_span: '24h' })).length, 0);
+    const [issue] = longIssues(chart({ graph_span: '7d' }));
+    assert.equal(issue.path, 'sources[0]');
+    assert.match(issue.message, /168 h window: about 22 MB/);
+    assert.match(issue.message, /Period 5 minutes/);
+    assert.equal(issue.severity, 'info');
+    // grouping still downloads every change
+    assert.match(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'sensor.a', group_by: { duration: '1h' } }] }))[0].message, /after the download/);
+    // statistics, attributes, latest-value types and timelines: no hint
+    assert.equal(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'sensor.a', statistics: { period: '5minute' } }] })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'climate.a', attribute: 'current_temperature' }] })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'gauge' })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'rangeBar' })).length, 0);
+});
