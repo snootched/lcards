@@ -45,7 +45,7 @@ const errors = issues.filter(i => i.severity === 'error');
 const warnings = issues.filter(i => i.severity === 'warning');
 const notes = issues.filter(i => i.severity !== 'error' && i.severity !== 'warning');
 const report = `LCARdS config checker on ${file}:\n${[...errors, ...warnings, ...notes].map(line).join('\n')}`;
-const noteHint = notes.length ? ' Pass each info note on to the user (a bring-your-own font needs its file added in LCARdS Config > Fonts).' : '';
+const noteHint = notes.length ? ' Each info note is advice, not a fault: tell the user in a sentence, and change the YAML for it only if they agree (a token shows a state differently from Jinja2).' : '';
 const out = errors.length
   ? { decision: 'block', reason: `${report}\nFix every error (and the warnings, usually typos) before handing the YAML over.${noteHint}` }
   : { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: `${report}\nNo errors.${warnings.length ? ' Check each warning: an unknown name is almost always a typo.' : ''}${noteHint}` } };
