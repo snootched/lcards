@@ -208,6 +208,18 @@ jobs:
       - name: Build bundle for browser tests
         run: npm run build:integration
 
+      # The browser download is cached per Playwright version; --with-deps still installs
+      # the system packages, which live outside the cache.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
@@ -226,11 +238,16 @@ jobs:
   # The astrometrics specs (WebGL, software rendering on a runner) on one worker: in a
   # shared 2-worker shard they failed even with retries (2026-12-13, astro-well-morph),
   # and locally they always run on their own (.claude/rules/testing.md).
+  # Two runners, each still on one worker: the job alone outlasted the four main shards.
   browser-astro:
-    name: Browser tests (astrometrics)
+    name: Browser tests (astrometrics ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.run == 'true' && needs.changes.outputs.browser != 'none'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -247,6 +264,18 @@ jobs:
       - name: Build bundle for browser tests
         run: npm run build:integration
 
+      # The browser download is cached per Playwright version; --with-deps still installs
+      # the system packages, which live outside the cache.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
@@ -256,9 +285,9 @@ jobs:
           BROWSER_SET: astro
         run: |
           if [ "${{ needs.changes.outputs.browser }}" = "all" ]; then
-            npx playwright test --project=component --workers=1 --pass-with-no-tests
+            npx playwright test --project=component --workers=1 --shard=${{ matrix.shard }}/2 --pass-with-no-tests
           else
-            npx playwright test --project=component --workers=1 --grep "$GREP" --pass-with-no-tests
+            npx playwright test --project=component --workers=1 --grep "$GREP" --shard=${{ matrix.shard }}/2 --pass-with-no-tests
           fi
 
   # The tests tagged @webkit (layout and paint that engines can disagree on, #435),
@@ -284,6 +313,18 @@ jobs:
 
       - name: Build bundle for browser tests
         run: npm run build:integration
+
+      # The browser download is cached per Playwright version; --with-deps still installs
+      # the system packages, which live outside the cache.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright WebKit
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-webkit
 
       - name: Install Playwright WebKit
         run: npx playwright install --with-deps webkit
