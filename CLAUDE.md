@@ -165,6 +165,8 @@ import { lcardsLog } from '../utils/lcards-logging.js';
 lcardsLog.debug('[MyClass] message', { data });
 ```
 
+Arguments are built even when the level hides the message: guard a call that serializes or maps data, `if (lcardsLog.enabled('debug')) lcardsLog.debug(...)`.
+
 ### Color resolution — one grammar, one resolver
 
 Colour syntax (schema pattern, detection, parsing) lives only in `src/core/themes/color-syntax.js`. Resolve with `resolveColor(value)` for Lit/CSS (CSS variables stay live, so alert modes recolour without a re-render) or `resolveColor(value, { concrete: true, element })` for Canvas2D/SVG attributes/anime.js (`src/core/themes/resolve-color.js`). In cards use `_resolveColorValue()` (concrete) / `_resolveEntityStateColor()` (CSS). Guard tests fail on local colour lists, regexes, parsers or resolve-then-`resolveCssVariable` lambdas.

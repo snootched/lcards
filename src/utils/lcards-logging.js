@@ -27,6 +27,11 @@ function readStoredLogLevel() {
 // reloads and this module re-initializes with the 'info' default.
 let lcardsGlobalLogLevel = readStoredLogLevel() || 'info';
 
+// error (most critical) -> warn -> info -> debug -> trace (most verbose); off shows nothing
+const LEVEL_PRIORITY = { off: -1, error: 0, warn: 1, info: 2, debug: 3, trace: 4 };
+// Kept in step with the level, so the check on every log call is one comparison
+let currentPriority = LEVEL_PRIORITY[lcardsGlobalLogLevel] ?? LEVEL_PRIORITY.info;
+
 export function lcardsSetGlobalLogLevel(level) {
   // 'off' is the integration's quietest option: nothing at all (it fell back to info)
   const validLevels = ['off', 'error', 'warn', 'info', 'debug', 'trace'];
@@ -35,6 +40,7 @@ export function lcardsSetGlobalLogLevel(level) {
     level = 'info';
   }
   lcardsGlobalLogLevel = level;
+  currentPriority = LEVEL_PRIORITY[level];
   try {
     window.localStorage.setItem(LOG_LEVEL_STORAGE_KEY, level);
   } catch {
@@ -151,22 +157,9 @@ const styleConfig = {
   }
 };
 
+/** Whether a message at this level prints at the current level. */
 function shouldLog(level) {
-  // Correct logging hierarchy: error (most critical) -> warn -> info -> debug -> trace (least critical)
-  const levels = ['error', 'warn', 'info', 'debug', 'trace'];
-  const levelPriority = {
-    'off': -1,   // Nothing is shown
-    'error': 0,  // Shown at every level but off
-    'warn': 1,   // Shown at warn level and above
-    'info': 2,   // Shown at info level and above
-    'debug': 3,  // Shown at debug level and above
-    'trace': 4   // Only shown at trace level (lowest priority, most verbose)
-  };
-
-  const currentPriority = levelPriority[lcardsGlobalLogLevel] ?? 2; // Default to info
-  const messagePriority = levelPriority[level] ?? 2;
-
-  return messagePriority <= currentPriority;
+  return (LEVEL_PRIORITY[level] ?? LEVEL_PRIORITY.info) <= currentPriority;
 }
 
 function createStyleArgs(level, message, ...args) {
@@ -256,6 +249,12 @@ export const lcardsLog = {
   warn: (...args) => logWarn(...args),
   error: (...args) => logError(...args),
   debug: (...args) => logDebug(...args),
-  trace: (...args) => logTrace(...args)
+  trace: (...args) => logTrace(...args),
+  /**
+   * Whether a level prints right now. Guard a call whose arguments cost something to
+   * build (JSON.stringify, mapping a list): `if (lcardsLog.enabled('debug')) lcardsLog.debug(...)`.
+   * @param {'error'|'warn'|'info'|'debug'|'trace'} level
+   */
+  enabled: (level) => shouldLog(level)
 };
 

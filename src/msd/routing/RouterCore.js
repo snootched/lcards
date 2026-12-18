@@ -1124,7 +1124,7 @@ export class RouterCore {
       const { stubReq, prefix, suffix } = (mode !== 'manual' && mode !== 'direct')
         ? this._applyCardinalStubs(req)
         : { stubReq: req, prefix: [], suffix: [] };
-      lcardsLog.debug(`[RouterCore] Line '${req.id}': a=${JSON.stringify(req.a)} b=${JSON.stringify(req.b)} -> stubReq.a=${JSON.stringify(stubReq.a)} stubReq.b=${JSON.stringify(stubReq.b)} prefix=${JSON.stringify(prefix)} suffix=${JSON.stringify(suffix)}`);
+      if (lcardsLog.enabled('debug')) lcardsLog.debug(`[RouterCore] Line '${req.id}': a=${JSON.stringify(req.a)} b=${JSON.stringify(req.b)} -> stubReq.a=${JSON.stringify(stubReq.a)} stubReq.b=${JSON.stringify(stubReq.b)} prefix=${JSON.stringify(prefix)} suffix=${JSON.stringify(suffix)}`);
 
       // Trunk-and-branch: discover any nearby, joinable trunks (config
       // channels the line never referenced, or runs already registered
@@ -1270,7 +1270,7 @@ export class RouterCore {
       } catch (e) {
         lcardsLog.warn('[MSD v1] smart/grid router error; fallback to manhattan', e);
       }
-      lcardsLog.debug(`[RouterCore] Line '${req.id}': inner result.pts (pre-splice) = ${JSON.stringify(result?.pts)}`);
+      if (lcardsLog.enabled('debug')) lcardsLog.debug(`[RouterCore] Line '${req.id}': inner result.pts (pre-splice) = ${JSON.stringify(result?.pts)}`);
       if (!result) {
         result = this._computeManhattan(req);
       } else if (prefix.length || suffix.length) {
@@ -1338,7 +1338,7 @@ export class RouterCore {
           meta: { ...result.meta, segments: Math.max(0, compactedLength - 1), bends: Math.max(0, compactedLength - 2) }
         };
       }
-      lcardsLog.debug(`[RouterCore] Line '${req.id}': final pts (post-splice) = ${JSON.stringify(result?.pts)}`);
+      if (lcardsLog.enabled('debug')) lcardsLog.debug(`[RouterCore] Line '${req.id}': final pts (post-splice) = ${JSON.stringify(result?.pts)}`);
 
       if (result && req.cornerStyle === 'round' && req.cornerRadius > 0) {
         const arcApplied = this._applyCornerRounding(result, req.cornerRadius, req.id, req.width, result.perCornerRadius || null);
