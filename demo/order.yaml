@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-sankey-look, chart-shapes, chart-variants, chart-line-extras, chart-split]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-sankey-look, chart-shapes, chart-shapes-2, chart-variants, chart-line-extras, chart-split]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -224,6 +224,14 @@ releases:
           - "The chart options audit's round 1: the ECharts gallery's looks that suit LCARS screens."
         session: "Chart shapes 2026-12-18"
         docs: /cards/chart/types#current-value-charts
+        public: true
+      - file: chart-shapes-2
+        summary: "Chart shapes 2: needle gauges with a filled arc, an arrow, a ring gauge; treemap blocks; a sunburst with round corners and names round the ring"
+        description:
+          - "style.gauge (needle, progress, ticks), style.treemap (gap, border_radius), style.sunburst (border_radius, labels.rotate)."
+          - "The chart options audit's round 2."
+        session: "Chart shapes 2 2026-12-18"
+        docs: /cards/chart/types#needle-gauge
         public: true
       - file: chart-variants
         summary: "Chart variants: wind roses from the test wind sensors, and the ship's power as a chord above the same sankey"

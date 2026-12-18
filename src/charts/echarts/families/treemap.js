@@ -52,7 +52,13 @@ export function buildTreemap(ctx) {
       roam: false,
       nodeClick: false,
       breadcrumb: { show: false },
-      itemStyle: { borderColor: gap, borderWidth: 2, gapWidth: 2 },
+      // style.treemap.gap and border_radius (2026-12-18): the rectangles' spacing and corners
+      itemStyle: {
+        borderColor: gap,
+        borderWidth: 2,
+        gapWidth: Math.min(30, Math.max(0, Number(style.treemap?.gap ?? 2))),
+        borderRadius: Math.min(40, Math.max(0, Number(style.treemap?.border_radius ?? 0)))
+      },
       label: {
         show: style.data_labels?.show ?? true,
         fontFamily: text.fontFamily,

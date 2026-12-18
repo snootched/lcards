@@ -149,6 +149,11 @@ Shared options:
 
 - `chart_type: treemap`: see [Treemap](./types#current-value-charts)
 
+| Own options | Described in |
+|---|---|
+| `style.treemap.gap` | [Current-value charts](./types#current-value-charts) |
+| `style.treemap.border_radius` | [Current-value charts](./types#current-value-charts) |
+
 Shared options:
 
 - **Series and Time:** [Time window](./series#time-window), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
@@ -283,6 +288,9 @@ Shared options:
 | `style.gauge.end_angle` | [Needle gauge](./types#needle-gauge) |
 | `style.gauge.min` | [Needle gauge](./types#needle-gauge) |
 | `style.gauge.max` | [Needle gauge](./types#needle-gauge) |
+| `style.gauge.needle` | [Needle gauge](./types#needle-gauge) |
+| `style.gauge.progress` | [Needle gauge](./types#needle-gauge) |
+| `style.gauge.ticks` | [Needle gauge](./types#needle-gauge) |
 
 Shared options:
 
@@ -340,6 +348,8 @@ Shared options:
 
 | Own options | Described in |
 |---|---|
+| `style.sunburst.border_radius` | [Sunburst](./types#sunburst) |
+| `style.sunburst.labels.rotate` | [Sunburst](./types#sunburst) |
 | `style.sunburst.levels` | [Sunburst](./types#sunburst) |
 | `sources[].path` | [Sunburst](./types#sunburst) |
 

@@ -2864,6 +2864,9 @@ export class LCARdSChartStudioDialog extends LitElement {
                     ${this._field('style.gauge.max', { label: 'Highest value', helper: 'Default 100' })}
                     ${this._field('style.gauge.start_angle', { label: 'Start angle', helper: 'Degrees clockwise from the top (default -135)' })}
                     ${this._field('style.gauge.end_angle', { label: 'End angle', helper: 'Degrees clockwise from the top (default 135)' })}
+                    ${this._field('style.gauge.needle', { helper: 'None with a filled arc makes a ring gauge' })}
+                    ${this._field('style.gauge.progress', { helper: 'Fill the arc up to the value, in the series\' colour (or the band the value is in)' })}
+                    ${this._field('style.gauge.ticks', { helper: 'The ticks and numbers round the arc' })}
                 </lcards-form-section>
             ` : ''}
 
@@ -2884,6 +2887,19 @@ export class LCARdSChartStudioDialog extends LitElement {
                     icon="mdi:chart-donut-variant"
                     ?expanded=${true}>
                     ${this._field('style.sunburst.levels', { label: 'Rings', helper: 'From each entity\'s place in Home Assistant (default: area). A series path overrides them' })}
+                    ${this._field('style.sunburst.border_radius')}
+                    ${this._field('style.sunburst.labels.rotate', { helper: 'Outward from the middle, round the ring, or level' })}
+                </lcards-form-section>
+            ` : ''}
+
+            ${this._workingConfig.chart_type === 'treemap' ? html`
+                <lcards-form-section
+                    header="Rectangles"
+                    description="The space between the rectangles and their corners"
+                    icon="mdi:view-dashboard-variant"
+                    ?expanded=${true}>
+                    ${this._field('style.treemap.gap')}
+                    ${this._field('style.treemap.border_radius')}
                 </lcards-form-section>
             ` : ''}
 

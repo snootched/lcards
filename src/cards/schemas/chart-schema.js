@@ -1886,7 +1886,24 @@ opacityTo: {
                             total: { type: 'boolean', default: false, description: 'radialBar: show the sum of all gauges in the centre (with two or more series)' },
                             percent: { type: 'boolean', default: false, description: 'radialBar: show each value as a percent of its range' },
                             min: { type: 'number', description: 'gauge: the lowest value on the dial (default 0)' },
-                            max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' }
+                            max: { type: 'number', description: 'gauge: the highest value on the dial (default 100)' },
+                            needle: {
+                                type: 'string', enum: ['needle', 'arrow', 'none'], default: 'needle',
+                                description: 'gauge: what points at the value: needle (default), arrow (a short wedge at the rim) or none (with progress, a ring gauge)',
+                                'x-ui-hints': { label: 'Pointer', selector: { select: { mode: 'box', options: [
+                                    { value: 'needle', label: 'Needle' }, { value: 'arrow', label: 'Arrow' }, { value: 'none', label: 'None' }
+                                ] } } }
+                            },
+                            progress: {
+                                type: 'boolean', default: false,
+                                description: 'gauge: fill the arc up to the value, in the series\' colour (or, with colour by value, the band the value is in). Default: off',
+                                'x-ui-hints': { label: 'Fill the arc to the value' }
+                            },
+                            ticks: {
+                                type: 'boolean', default: true,
+                                description: 'gauge: the ticks and numbers round the arc. Default: on',
+                                'x-ui-hints': { label: 'Ticks and numbers' }
+                            }
                         },
                         additionalProperties: false
                     },
@@ -2101,6 +2118,42 @@ opacityTo: {
                                         }
                                     }
                                 }
+                            },
+                            border_radius: {
+                                type: 'number', minimum: 0, maximum: 30, default: 3,
+                                description: 'Corner radius of every segment, px (default 3)',
+                                'x-ui-hints': { label: 'Corner radius', selector: { number: { mode: 'slider', min: 0, max: 30, step: 1, unit_of_measurement: 'px' } } }
+                            },
+                            labels: {
+                                type: 'object',
+                                description: 'The names on the segments',
+                                properties: {
+                                    rotate: {
+                                        type: 'string', enum: ['radial', 'tangential', 'none'], default: 'radial',
+                                        description: 'Which way the names run: radial (default, out from the middle), tangential (round the ring) or none (level)',
+                                        'x-ui-hints': { label: 'Label direction', selector: { select: { mode: 'box', options: [
+                                            { value: 'radial', label: 'Outward' }, { value: 'tangential', label: 'Round the ring' }, { value: 'none', label: 'Level' }
+                                        ] } } }
+                                    }
+                                },
+                                additionalProperties: false
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    treemap: {
+                        type: 'object',
+                        description: 'treemap: the space between the rectangles and their corners',
+                        properties: {
+                            gap: {
+                                type: 'number', minimum: 0, maximum: 30, default: 2,
+                                description: 'Space between the rectangles, px (default 2)',
+                                'x-ui-hints': { label: 'Gap', selector: { number: { mode: 'slider', min: 0, max: 30, step: 1, unit_of_measurement: 'px' } } }
+                            },
+                            border_radius: {
+                                type: 'number', minimum: 0, maximum: 40, default: 0,
+                                description: 'Corner radius of the rectangles, px (default 0)',
+                                'x-ui-hints': { label: 'Corner radius', selector: { number: { mode: 'slider', min: 0, max: 40, step: 1, unit_of_measurement: 'px' } } }
                             }
                         },
                         additionalProperties: false
