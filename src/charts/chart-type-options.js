@@ -197,6 +197,13 @@ export const OPTION_CHART_TYPES = {
     'style.sankey.untracked': ['sankey'],
     'style.sankey.untracked_name': ['sankey'],
     'style.sankey.total_name': ['sankey'],
+    'style.sankey.orient': ['sankey'],
+    'style.sankey.nodes.align': ['sankey'],
+    'style.sankey.nodes.width': ['sankey'],
+    'style.sankey.nodes.gap': ['sankey'],
+    'style.sankey.nodes.color_by': ['sankey'],
+    'style.sankey.links.color': ['sankey'],
+    'style.sankey.links.curveness': ['sankey'],
     'style.bar_race.max_items': ['barRace'],
     'style.grid3d.rotate': THREE_D,
     'style.grid3d.rows': ['bar3D', 'surface'],
@@ -218,9 +225,10 @@ export const VARIANT_EXCLUDES = {
         style: ['style.yaxis.decimals'],
         source: ['group_by', 'color', 'opacity']
     },
-    // no total box on a ring
+    // no total box on a ring, and none of the flow's look (chord.js draws its own)
     'sankey:chord': {
-        style: ['style.sankey.total_name']
+        style: ['style.sankey.total_name', 'style.sankey.orient', 'style.sankey.nodes.align', 'style.sankey.nodes.width',
+            'style.sankey.nodes.gap', 'style.sankey.nodes.color_by', 'style.sankey.links.color', 'style.sankey.links.curveness']
     }
 };
 

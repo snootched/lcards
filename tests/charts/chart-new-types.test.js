@@ -276,3 +276,43 @@ test('sankey: a supply that feeds the total feeds everything at the top', () => 
     const one = sankeyFlows({ series: [{ name: 'Kitchen' }, { name: 'Solar', feeds: 'Home' }], amounts: [300, 300], style: { sankey: { total_name: 'Home' } } });
     assert.deepEqual(flowText(one), ['Solar > Home: 300', 'Home > Kitchen: 300']);
 });
+
+// The sankey's look (2026-12-18): style.sankey.orient, nodes and links, ECharts' own options
+test('sankey look: defaults as before; orient, align, width, gap, flow colour and curve reach ECharts', () => {
+    const series = [{ name: 'Grid', feeds: 'House' }, { name: 'Kitchen', part_of: 'House' }, { name: 'Office', part_of: 'House' }];
+    const points = [at(500), at(300), at(150)];
+    const plain = build('sankey', series, points).series[0];
+    assert.equal(plain.orient, undefined, 'horizontal by default');
+    assert.equal(plain.nodeAlign, 'justify');
+    assert.equal(plain.nodeWidth, 18);
+    assert.equal(plain.nodeGap, 12);
+    assert.equal(plain.lineStyle.color, 'gradient');
+    assert.equal(plain.lineStyle.curveness, 0.5);
+    assert.equal(plain.levels, undefined);
+    assert.ok(plain.data.every((d) => d.itemStyle?.color), 'each box its colour');
+
+    const look = build('sankey', series, points, { style: { sankey: {
+        orient: 'vertical',
+        nodes: { align: 'right', width: 30, gap: 99, color_by: 'depth' },
+        links: { color: 'target', curveness: 0.2 }
+    } } }).series[0];
+    assert.equal(look.orient, 'vertical');
+    assert.equal(look.label.position, 'bottom', 'labels under the boxes');
+    assert.deepEqual(look.labelLayout, { hideOverlap: true }, 'a label that would run into its neighbour is left out');
+    assert.ok(look.label.width < 600, 'each label gets its share of the width');
+    assert.equal(plain.labelLayout, undefined, 'horizontal keeps every label');
+    assert.ok(look.bottom > 12, 'room for them at the bottom');
+    assert.equal(look.right, 8);
+    assert.equal(look.nodeAlign, 'right');
+    assert.equal(look.nodeWidth, 30);
+    assert.equal(look.nodeGap, 80, 'clamped');
+    assert.equal(look.lineStyle.color, 'target');
+    assert.equal(look.lineStyle.curveness, 0.2);
+    // by depth: the palette per column in levels; boxes keep only a series' own colour
+    assert.ok(Array.isArray(look.levels) && look.levels.length > 0);
+    assert.deepEqual(look.levels.slice(0, 2).map((l) => l.depth), [0, 1]);
+    assert.ok(look.data.filter((d) => d.name !== 'Untracked').every((d) => !d.itemStyle), 'no per-box colour');
+
+    const one = build('sankey', series, points, { style: { sankey: { links: { color: '#ff9900' } } } }).series[0];
+    assert.equal(one.lineStyle.color, '#ff9900', 'one colour for every flow');
+});

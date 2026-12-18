@@ -21,6 +21,8 @@ const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offs
     'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color', 'style.sankey.boxes',
     // the sankey board's Group by pills (2026-12-18)
     'style.sankey.levels',
+    // the sankey flow colour: a word or (One colour) a colour picker (2026-12-18)
+    'style.sankey.links.color',
     // shown only with fill.type image (REVEAL picks gradient)
     'style.fill.image']);
 

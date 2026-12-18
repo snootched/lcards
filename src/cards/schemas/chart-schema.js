@@ -1952,7 +1952,75 @@ opacityTo: {
                             },
                             untracked: { type: 'boolean', default: true, description: 'Show what a box\'s parts don\'t account for as an untracked box (a box with its own series, or supplies feeding it)' },
                             untracked_name: { type: 'string', default: 'Untracked', description: 'The name of the untracked boxes' },
-                            total_name: { type: 'string', default: 'Total', description: 'The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)' }
+                            total_name: { type: 'string', default: 'Total', description: 'The name of the box that holds the boxes at the top (several, or any a supply feeds with feeds: this name)' },
+                            // the look (2026-12-18): ECharts' sankey options, curated
+                            orient: {
+                                type: 'string',
+                                enum: ['horizontal', 'vertical'],
+                                default: 'horizontal',
+                                description: 'Which way the flows run: horizontal (left to right, default) or vertical (top to bottom). ECharts\' orient',
+                                'x-ui-hints': { label: 'Direction', selector: { select: { mode: 'box', options: [
+                                    { value: 'horizontal', label: 'Left to right' }, { value: 'vertical', label: 'Top to bottom' }
+                                ] } } }
+                            },
+                            nodes: {
+                                type: 'object',
+                                description: 'The boxes: where they line up, their size and their colours',
+                                properties: {
+                                    align: {
+                                        type: 'string',
+                                        enum: ['justify', 'left', 'right'],
+                                        default: 'justify',
+                                        description: 'Where boxes line up: justify (default: boxes without parts in the last column, the rest by depth), left (every box by its depth from the start) or right (every box by how far it is from the end). ECharts\' nodeAlign',
+                                        'x-ui-hints': { label: 'Line boxes up', selector: { select: { mode: 'dropdown', options: [
+                                            { value: 'justify', label: 'Justify (ends in the last column)' },
+                                            { value: 'left', label: 'From the start' },
+                                            { value: 'right', label: 'From the end' }
+                                        ] } } }
+                                    },
+                                    width: {
+                                        type: 'number', minimum: 2, maximum: 80, default: 18,
+                                        description: 'A box\'s thickness across the flow, px. Default: 18',
+                                        'x-ui-hints': { label: 'Box width', selector: { number: { min: 2, max: 80, step: 1, mode: 'slider', unit_of_measurement: 'px' } } }
+                                    },
+                                    gap: {
+                                        type: 'number', minimum: 0, maximum: 80, default: 12,
+                                        description: 'Space between the boxes of one column, px. Default: 12',
+                                        'x-ui-hints': { label: 'Gap between boxes', selector: { number: { min: 0, max: 80, step: 1, mode: 'slider', unit_of_measurement: 'px' } } }
+                                    },
+                                    color_by: {
+                                        type: 'string',
+                                        enum: ['series', 'depth'],
+                                        default: 'series',
+                                        description: 'How boxes are coloured: series (default: each box its series\' colour, boxes without a series the next palette colour) or depth (every box in a column the same colour, the palette in order from the first column). A series\' own color still wins',
+                                        'x-ui-hints': { label: 'Colour boxes by', selector: { select: { mode: 'box', options: [
+                                            { value: 'series', label: 'Series' }, { value: 'depth', label: 'Column' }
+                                        ] } } }
+                                    }
+                                },
+                                additionalProperties: false
+                            },
+                            links: {
+                                type: 'object',
+                                description: 'The flows between the boxes (their opacity is style.fill.opacity)',
+                                properties: {
+                                    color: {
+                                        anyOf: [
+                                            { type: 'string', enum: ['gradient', 'source', 'target'] },
+                                            simpleColorSchema
+                                        ],
+                                        default: 'gradient',
+                                        description: 'A flow\'s colour: gradient (default, from the box it leaves to the box it enters), source (the box it leaves), target (the box it enters), or one colour for every flow',
+                                        'x-ui-hints': { label: 'Flow colour' }
+                                    },
+                                    curveness: {
+                                        type: 'number', minimum: 0, maximum: 1, default: 0.5,
+                                        description: 'How much the flows curve: 0 straight, 1 most. Default: 0.5',
+                                        'x-ui-hints': { label: 'Curve', selector: { number: { min: 0, max: 1, step: 0.05, mode: 'slider' } } }
+                                    }
+                                },
+                                additionalProperties: false
+                            }
                         },
                         additionalProperties: false
                     },

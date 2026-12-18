@@ -74,7 +74,7 @@ topics:
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
-        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-variants, chart-line-extras, chart-split]
+        views: [chart-echarts, chart-sources, chart-types, chart-styling, chart-timeline, chart-sankey-areas, chart-sankey-look, chart-variants, chart-line-extras, chart-split]
       - title: Data grid
         views: [datagrid-data, datagrid-decorative]
       - title: Section strategies
@@ -209,6 +209,14 @@ releases:
         session: "Target filter 2026-12-05"
         docs: /cards/chart/series#entities-from-home-assistant
         public: false
+      - file: chart-sankey-look
+        summary: "Sankey look: the same flows four ways (default; by column, aligned right, flows in their source's colour; top to bottom; thin, straight, one colour)"
+        description:
+          - "style.sankey.orient, nodes (align, width, gap, color_by) and links (color, curveness). The flows don't change, only the drawing."
+          - "The same sources as Sankey by area: solar and grid feed the ship, each power meter under its room."
+        session: "Sankey look 2026-12-18"
+        docs: /cards/chart/types#sankey
+        public: true
       - file: chart-variants
         summary: "Chart variants: wind roses from the test wind sensors, and the ship's power as a chord above the same sankey"
         description:

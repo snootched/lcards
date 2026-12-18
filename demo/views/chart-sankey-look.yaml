@@ -1,0 +1,79 @@
+# The sankey's look (2026-12-18): the same flows four ways. Solar and grid feed the
+# ship; a target over the two test rooms, filtered to power, places each meter under
+# its room (levels: area). Only style.sankey.orient, nodes and links change between
+# the four. The meters are template sensors that follow the clock
+# (tests/ha/ha-client.mjs TEST_POWER).
+title: Sankey look
+path: chart-sankey-look
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # 1: the default look
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources: &flows
+          - entity: sensor.lcards_test_grid_power
+            name: Grid
+            feeds: Ship
+          - entity: sensor.lcards_test_solar_power
+            name: Solar
+            feeds: Ship
+          - target:
+              area_id: [lcards_test_bridge, lcards_test_cargo]
+            filter:
+              device_class: power
+        style:
+          sankey:
+            total_name: Ship
+            levels: [area]
+        grid_options: { columns: 12, rows: 6 }
+      # 2: every meter in the last column, a colour per column, flows in the colour they leave
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources: *flows
+        style:
+          sankey:
+            total_name: Ship
+            levels: [area]
+            nodes:
+              align: right
+              color_by: depth
+            links:
+              color: source
+        grid_options: { columns: 12, rows: 6 }
+      # 3: top to bottom, wide boxes, gentle curves
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources: *flows
+        style:
+          sankey:
+            total_name: Ship
+            levels: [area]
+            orient: vertical
+            nodes:
+              width: 28
+              gap: 20
+            links:
+              curveness: 0.25
+        grid_options: { columns: 12, rows: 8 }
+      # 4: thin boxes, straight flows in one colour
+      - type: custom:lcards-chart
+        chart_type: sankey
+        sources: *flows
+        style:
+          fill:
+            opacity: 0.6
+          sankey:
+            total_name: Ship
+            levels: [area]
+            nodes:
+              width: 6
+              gap: 6
+              align: left
+            links:
+              color: var(--lcars-blue)
+              curveness: 0
+        grid_options: { columns: 12, rows: 8 }
