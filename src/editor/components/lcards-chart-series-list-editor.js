@@ -168,7 +168,8 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       }
       .grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        /* minmax(0, ...): a long dropdown label must not push the column past the section */
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--ha-space-2);
       }
       .series-slot.dragging {
@@ -812,7 +813,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
    * @param {number} index
    */
   _renderFlowFields(series, index) {
-    const own = this._displayName(series);
+    // a target series: each entity it brings in is a box of its own, all placed alike
+    const many = !!series.target;
+    const own = many ? '' : this._displayName(series);
     // the role picked before a box is: kept here until the box is set
     const role = series.feeds ? 'feeds' : series.part_of ? 'part_of' : (this._sankeyRoles.get(index) ?? 'part_of');
     const { names, parentOf } = this._sankeyBoxes();
@@ -845,12 +848,14 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
     return html`
       <lcards-form-section header="Flow" icon="mdi:source-branch" nested outlined ?expanded=${true}
-        description="Each series is a box as big as its value. Put it in another box, or have it feed one.">
+        description=${many
+          ? 'Each entity the target brings in is a box as big as its value. Put them all in another box, or have them feed one.'
+          : 'Each series is a box as big as its value. Put it in another box, or have it feed one.'}>
         <div class="grid">
-          ${this._text('Box name', series.name, (v) => this._patch(index, { name: v }), own || 'From entity')}
-          ${this._select('This series', role, [
-            { value: 'part_of', label: 'Is part of a box (uses power)' },
-            { value: 'feeds', label: 'Feeds a box (supplies power)' }
+          ${many ? nothing : this._text('Box name', series.name, (v) => this._patch(index, { name: v }), own || 'From entity')}
+          <div class=${many ? 'full' : ''}>${this._select(many ? 'These entities' : 'This series', role, [
+            { value: 'part_of', label: many ? 'Are part of a box (use power)' : 'Is part of a box (uses power)' },
+            { value: 'feeds', label: many ? 'Feed a box (supply power)' : 'Feeds a box (supplies power)' }
           ], (v) => {
             // the field's clear button: keep the role (a series is always one or the other)
             if (!v || v === role) return;
@@ -858,7 +863,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
             const box = series[role];
             if (box) this._patch(index, v === 'feeds' ? { feeds: box, part_of: undefined } : { part_of: box, feeds: undefined });
             else this.requestUpdate();
-          })}
+          })}</div>
           <div class="full">
             <ha-selector .required=${false}
               .hass=${this.hass}
@@ -943,7 +948,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           ${series.target || on('part_of') || timeline ? nothing : this._text('Name', series.name, (v) => this._patch(index, { name: v }), shown || 'From entity')}
         </div>
 
-        ${on('part_of') && !series.target ? this._renderFlowFields(series, index) : nothing}
+        ${on('part_of') ? this._renderFlowFields(series, index) : nothing}
         ${on('path') && !series.target ? this._renderRings(series, index) : nothing}
 
         ${timeline ? this._renderTimelineFields(series, index) : html`

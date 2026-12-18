@@ -2,7 +2,9 @@
  * @fileoverview The fields for a target's `filter` (chart sources, data grid rows): keep
  * only the entities of a kind (domain, device class, unit, integration) from what a
  * label, area, device or floor brings in. Each field offers the values those entities
- * have now and takes others typed in. filterTargetIds (src/utils/ha-targets.js) applies it.
+ * have now first (with how many have each), then every other value in Home Assistant (so
+ * the list is never empty when the target's entities lack one, a helper's device class),
+ * and takes others typed in. filterTargetIds (src/utils/ha-targets.js) applies it.
  */
 
 import { html } from 'lit';
@@ -19,6 +21,28 @@ const FIELDS = [
     { key: 'unit_of_measurement', label: 'Only these units', read: (hass, id) => hass?.states?.[id]?.attributes?.unit_of_measurement },
     { key: 'integration', label: 'Only these integrations', read: (hass, id) => hass?.entities?.[id]?.platform }
 ];
+
+/** Every value of each field across Home Assistant, per states object (one pass per hass change). */
+const everywhereCache = new WeakMap();
+
+/**
+ * @param {any} hass
+ * @returns {Record<string, string[]>} field key -> sorted values
+ */
+function valuesEverywhere(hass) {
+    const states = hass?.states;
+    if (!states) return {};
+    const hit = everywhereCache.get(states);
+    if (hit) return hit;
+    const ids = Object.keys(states);
+    /** @type {Record<string, string[]>} */
+    const out = {};
+    for (const { key, read } of FIELDS) {
+        out[key] = [...new Set(ids.map((id) => read(hass, id)).filter((v) => v !== undefined && v !== null && v !== ''))].map(String).sort();
+    }
+    everywhereCache.set(states, out);
+    return out;
+}
 
 /**
  * @param {Object} args
@@ -39,11 +63,23 @@ export function renderTargetFilter({ hass, target, filter, onChange, what = 'ser
         onChange(Object.keys(clean).length ? clean : undefined);
     };
     const filtered = Object.keys(current).length > 0;
+    const everywhere = valuesEverywhere(hass);
     return html`
         ${FIELDS.map(({ key, label, read }) => {
-            const seen = [...new Set(all.map((id) => read(hass, id)).filter((v) => v !== undefined && v !== null && v !== ''))].map(String).sort();
+            /** @type {Map<string, number>} value -> how many of the target's entities have it */
+            const counts = new Map();
+            for (const id of all) {
+                const v = read(hass, id);
+                if (v !== undefined && v !== null && v !== '') counts.set(String(v), (counts.get(String(v)) ?? 0) + 1);
+            }
             const value = list(current[key]).map(String);
-            const options = [...new Set([...seen, ...value])];
+            const seen = [...counts.keys()].sort();
+            const others = [...new Set([...value, ...(everywhere[key] ?? [])])].filter((v) => !counts.has(v));
+            // the target's own values first, so the useful ones are at the top
+            const options = [
+                ...seen.map((v) => ({ value: v, label: `${v} · ${counts.get(v)} in the target` })),
+                ...others.map((v) => ({ value: v, label: v })),
+            ];
             return html`
                 <ha-selector .required=${false} .hass=${hass} .label=${label} .value=${value}
                     .selector=${{ select: { multiple: true, custom_value: true, mode: 'dropdown', options } }}

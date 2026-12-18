@@ -556,7 +556,9 @@ test('state band: Add starts clean; a light\'s brightness is hidden and explaine
 });
 
 // the target filter (2026-12-05): a series from a target shows the filter fields with
-// the values its entities have; picking one writes filter, clearing it removes filter
+// the values its entities have; picking one writes filter, clearing it removes filter.
+// 2026-12-18: the target's values come first, with a count, then every other value in
+// Home Assistant, so a field the target's entities lack (a helper's device class) still offers some
 test('a target series: the filter fields write filter and the count follows', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] } }] }, 'data');
     const r = await page.evaluate(async () => {
@@ -580,7 +582,14 @@ test('a target series: the filter fields write filter and the count follows', as
         return { labels, offered, written, hint, cleared: 'filter' in studio._workingConfig.sources[0] };
     });
     expect(r.labels).toEqual(['Only these domains', 'Only these device classes', 'Only these units', 'Only these integrations']);
-    expect(r.offered).toContain('input_number');
+    const values = r.offered.map((/** @type {any} */ o) => o.value);
+    expect(values).toContain('input_number');
+    // the target's own values first, labelled with how many entities have them
+    const inTarget = r.offered.filter((/** @type {any} */ o) => /in the target$/.test(o.label));
+    expect(inTarget.length).toBeGreaterThan(0);
+    expect(r.offered.slice(0, inTarget.length)).toEqual(inTarget);
+    // then the rest of Home Assistant: more than the target alone has
+    expect(values.length).toBeGreaterThan(inTarget.length);
     expect(r.written).toEqual({ domain: 'input_number' });
     expect(r.hint).toMatch(/\d+ of \d+ entities kept as series/);
     expect(r.cleared).toBe(false);
