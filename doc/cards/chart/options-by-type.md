@@ -208,6 +208,9 @@ Shared options:
 | `style.sankey.untracked` | [Sankey](./types#sankey) |
 | `style.sankey.untracked_name` | [Sankey](./types#sankey) |
 | `style.sankey.total_name` | [Sankey](./types#sankey) |
+| `style.sankey.orient` | [Sankey](./types#sankey) |
+| `style.sankey.nodes.*` | [Sankey](./types#sankey) |
+| `style.sankey.links.*` | [Sankey](./types#sankey) |
 | `sources[].part_of` | [Sankey](./types#sankey) |
 | `sources[].feeds` | [Sankey](./types#sankey) |
 

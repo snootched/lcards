@@ -1928,8 +1928,47 @@ export class LCARdSChartStudioDialog extends LitElement {
                 ${this._field('style.sankey.total_name', { label: 'Total box name', helper: 'The box that holds several boxes at the top (default Total)' })}
                 ${this._field('style.sankey.untracked', { label: 'Show untracked', helper: 'What a box\'s parts don\'t account for, as a box of its own' })}
                 ${this._getConfigValue('style.sankey.untracked') !== false ? this._field('style.sankey.untracked_name', { label: 'Untracked box name', helper: 'Default Untracked' }) : ''}
-
+                ${this._applies('style.sankey.orient') ? html`
+                    <lcards-form-section header="Look" icon="mdi:palette-swatch-variant" nested outlined ?expanded=${true}
+                        description="Which way the flows run, how the boxes line up, and the boxes' and flows' look">
+                        ${this._field('style.sankey.orient', { helper: 'Left to right, or top to bottom with each box\'s label under it' })}
+                        ${this._field('style.sankey.nodes.align', { helper: 'Justify puts the boxes without parts in the last column' })}
+                        ${this._field('style.sankey.nodes.color_by', { helper: 'Column: every box in a column one colour, from the palette. A series\' own colour still wins' })}
+                        ${this._field('style.sankey.nodes.width')}
+                        ${this._field('style.sankey.nodes.gap')}
+                        ${this._renderSankeyLinkColor()}
+                        ${this._field('style.sankey.links.curveness', { helper: '0 is straight' })}
+                    </lcards-form-section>
+                ` : ''}
             </lcards-form-section>
+        `;
+    }
+
+    /**
+     * Sankey flow colour: a word (gradient, source, target) or one colour for every flow.
+     * @returns {TemplateResult}
+     * @private
+     */
+    _renderSankeyLinkColor() {
+        const value = this._getConfigValue('style.sankey.links.color');
+        const words = ['gradient', 'source', 'target'];
+        const mode = value === undefined || words.includes(value) ? (value ?? 'gradient') : 'color';
+        return html`
+            <ha-selector .hass=${this.hass} .label=${'Flow colour'} .required=${false}
+                .selector=${{ select: { mode: 'dropdown', options: [
+                    { value: 'gradient', label: 'Gradient (from box to box)' },
+                    { value: 'source', label: 'The box it leaves' },
+                    { value: 'target', label: 'The box it enters' },
+                    { value: 'color', label: 'One colour' }
+                ] } }}
+                .value=${mode}
+                @value-changed=${(/** @type {CustomEvent} */ e) => {
+                    const v = e.detail.value;
+                    if (v === mode) return;
+                    this._updateConfig('style.sankey.links.color', v === 'gradient' ? undefined : v === 'color' ? 'var(--lcars-orange)' : v);
+                }}>
+            </ha-selector>
+            ${mode === 'color' ? this._renderSingleColorPicker('style.sankey.links.color', 'One colour for every flow') : ''}
         `;
     }
 

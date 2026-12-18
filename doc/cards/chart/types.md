@@ -371,11 +371,51 @@ style:
       - area
 ```
 
+**The look: which way the flows run, how the boxes line up and how they are coloured.** These change the drawing, never the flows.
+
+- `orient: vertical` runs the flows top to bottom, each box's label under it.
+- `nodes.align` lines the boxes up: `justify` (the default) puts every box without parts in the last column, `left` places each by its depth from the start, `right` by how far it is from the end.
+- `nodes.color_by: depth` gives each column one colour, from the palette in order; a series' own `color` still wins.
+- `links.color` colours the flows: `gradient` (the default), `source` (the box a flow leaves), `target` (the box it enters), or one colour for all.
+
+```yaml live
+type: custom:lcards-chart
+chart_type: sankey
+sources:
+  - entity: sensor.grid_power
+    name: Grid
+    feeds: House
+  - entity: sensor.fridge_power
+    name: Fridge
+    part_of: Kitchen
+  - entity: sensor.kettle_power
+    name: Kettle
+    part_of: Kitchen
+  - entity: sensor.office_power
+    name: Office
+    part_of: House
+style:
+  sankey:
+    boxes:
+      - name: Kitchen
+        part_of: House
+    # top to bottom, every room's meters in the last row, a colour per row
+    orient: vertical
+    nodes:
+      align: right
+      color_by: depth
+      width: 24
+    links:
+      color: source
+      curveness: 0.3
+```
+
 ::: details More about sankey charts
 - **Rooms and floors:** `style.sankey.levels` puts series that are part of nothing under their area (and floor) in Home Assistant, without any `part_of`. `style.sankey.boxes` places a box that has no series, such as a room on a floor.
 - **Names:** a box is named by its series' `name` (the entity's name when it has none); every `part_of` and `feeds` must spell it the same way. Renaming the total in the chart studio carries its supplies along.
 - **Left out:** a box that would end up inside itself, and a series with nothing flowing.
-- **In the chart studio:** a sankey's Data tab has two steps. **1. What to measure** is the series list: a series per meter, or one for every entity of a label or area. **2. How it flows** is a board, the one place that sets where each box goes: drag a box into another to make it a part, onto Fed by to make it a supply, onto Top level's Fed by to feed everything, or tap a box for the same choices in a menu (a box without a series can also be renamed or deleted there). The board also groups what's at the top by area or floor. The meters an area series brings in show one by one; moving one moves them all.
+- **In the chart studio:** a sankey's Data tab has two steps. **1. What to measure** is the series list: a series per meter, or one for every entity of a label or area. **2. How it flows** is a board, the one place that sets where each box goes: drag a box into another to make it a part, onto Fed by to make it a supply, onto Top level's Fed by to feed everything, or tap a box for the same choices in a menu (a box without a series can also be renamed or deleted there). The board also groups what's at the top by area or floor. The meters an area series brings in show one by one; moving one asks whether to move only it (the series then leaves it out with `exclude` and it gets a series of its own) or all of them. The Appearance tab's Sankey section has the look.
+- **Chord:** the look keys apply to the flow drawing only; [Chord](#chord) draws its own ring.
 :::
 
 | Key | Type | Default | Description |
@@ -387,6 +427,13 @@ style:
 | `style.sankey.total_name` | string | `Total` | The box that holds the boxes at the top; `feeds` with this name feeds everything |
 | `style.sankey.untracked` | boolean | `true` | Show what a box's parts don't account for |
 | `style.sankey.untracked_name` | string | `Untracked` | The name of the untracked boxes |
+| `style.sankey.orient` | string | `horizontal` | `horizontal` (left to right) or `vertical` (top to bottom) |
+| `style.sankey.nodes.align` | string | `justify` | Where boxes line up: `justify`, `left` or `right` |
+| `style.sankey.nodes.width` | number | `18` | A box's thickness across the flow, px (2 to 80) |
+| `style.sankey.nodes.gap` | number | `12` | Space between the boxes of a column, px (0 to 80) |
+| `style.sankey.nodes.color_by` | string | `series` | `series` (each box its series' colour) or `depth` (a colour per column) |
+| `style.sankey.links.color` | string | `gradient` | `gradient`, `source`, `target`, or one colour for every flow |
+| `style.sankey.links.curveness` | number | `0.5` | How much the flows curve: 0 straight, 1 most |
 | `style.fill.opacity` | number | `0.45` | How strongly the flows are coloured |
 
 ## Chord

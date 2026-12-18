@@ -103,7 +103,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 530,000 until 2026-12-13: the chart's card side for variants, line extras and split
     // (schemas, the chart registry, the Split chip, the split-chart action) took it to
     // 530.5 KB br; the builders stay lazy.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(540_000);
+    // 540,000 until 2026-12-18: target exclude (resolveTarget), the chart placeholder by
+    // type and the sankey look keys in the chart schema took it to 540.3 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(550_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

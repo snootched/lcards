@@ -16,6 +16,9 @@
  *   (style.sankey.untracked, style.sankey.untracked_name).
  * - style.sankey.levels (floor, area) puts top boxes under their area and
  *   floor in Home Assistant, without any part_of.
+ * - style.sankey.orient, nodes (align, width, gap, color_by) and links (color,
+ *   curveness) set the look: ECharts' orient, nodeAlign, nodeWidth, nodeGap, levels
+ *   (colour by depth) and lineStyle.
  * - style.sankey.boxes names boxes without a source, for their own part_of
  *   or feeds (a room inside a floor).
  *
@@ -242,11 +245,26 @@ export function buildSankey(ctx) {
   const width = Number(ctx.size?.[0]) || 600;
   const longest = Math.max(0, ...leaves.map((b) => labelText(b).length));
   const right = Math.round(Math.min(width * 0.4, Math.max(48, longest * labelSize * 0.55 + 16)));
+  // the look (style.sankey.orient, nodes, links; 2026-12-18)
+  const look = style.sankey ?? {};
+  const vertical = look.orient === 'vertical';
+  const nodes = look.nodes ?? {};
+  const links = look.links ?? {};
+  const byDepth = nodes.color_by === 'depth';
+  const clamp = (/** @type {any} */ v, /** @type {number} */ lo, /** @type {number} */ hi, /** @type {number} */ d) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+  };
+  const linkColor = ['gradient', 'source', 'target'].includes(links.color) ? links.color : color(links.color, 'gradient');
+  /** A box's own colour; by depth only a series' own colour and the untracked grey (the column's comes from levels) */
   const boxColor = (/** @type {any} */ b, /** @type {number} */ n) => {
     if (b.kind === 'untracked') return muted;
     const own = b.index !== undefined ? series[b.index]?.color : undefined;
+    if (byDepth) return typeof own === 'string' ? color(own, undefined) : undefined;
     return typeof own === 'string' ? color(own, colors[n % colors.length]) : colors[n % colors.length];
   };
+  // by depth: the palette in order from the first column
+  const depthColors = byDepth ? palette(ctx, Math.max(1, shown.length)) : [];
 
   return {
     ...anim.option,
@@ -267,29 +285,38 @@ export function buildSankey(ctx) {
       id: 's0',
       name: 'lcards-sankey',
       type: 'sankey',
-      left: 8,
-      right,
-      top: 12,
-      bottom: 12,
-      nodeGap: 12,
-      nodeWidth: 18,
+      // vertical: the labels sit under the boxes, so the room goes to the bottom
+      ...(vertical
+        ? { orient: 'vertical', left: 8, right: 8, top: 12, bottom: Math.round(labelSize * 1.6 + 12) }
+        : { left: 8, right, top: 12, bottom: 12 }),
+      nodeAlign: ['left', 'right', 'justify'].includes(nodes.align) ? nodes.align : 'justify',
+      // vertical: a label that would run into its neighbour is left out (the box keeps its tooltip)
+      ...(vertical && { labelLayout: { hideOverlap: true } }),
+      nodeGap: clamp(nodes.gap, 0, 80, 12),
+      nodeWidth: clamp(nodes.width, 2, 80, 18),
       draggable: false,
       layoutIterations: 32,
       emphasis: { focus: 'adjacency' },
       itemStyle: { borderWidth: 0, borderRadius: 4 },
-      lineStyle: { color: 'gradient', opacity: Number(style.fill?.opacity ?? 0.45), curveness: 0.5 },
+      lineStyle: { color: linkColor, opacity: Number(style.fill?.opacity ?? 0.45), curveness: clamp(links.curveness, 0, 1, 0.5) },
+      ...(byDepth && { levels: depthColors.map((c, depth) => ({ depth, itemStyle: { color: c } })) }),
       label: {
         show: style.data_labels?.show ?? true,
         color: text.foreground,
         fontFamily: text.fontFamily,
         fontSize: Number(style.data_labels?.font_size ?? text.fontSize),
         formatter: (/** @type {any} */ p) => labelText({ name: p.name, value: p.value }),
-        // a label longer than the room left is cut short with an ellipsis
-        width: right - 8,
+        // a label longer than the room left is cut short with an ellipsis (vertical: under its box)
+        // vertical: each label gets its share of the width, by the boxes of the last row
+        // (a fixed 140 px ran the small rooms' labels into each other)
+        ...(vertical ? { position: 'bottom', width: Math.max(36, Math.floor((width - 16) / Math.max(1, leaves.length)) - 6) } : { width: right - 8 }),
         overflow: 'truncate'
       },
       // boxes by place (an untracked box shares its name with others), named for their label
-      data: shown.map((b, n) => ({ id: `box-${b.i}`, name: b.name, value: b.value, box: b.i, itemStyle: { color: boxColor(b, n) } })),
+      data: shown.map((b, n) => {
+        const c = boxColor(b, n);
+        return { id: `box-${b.i}`, name: b.name, value: b.value, box: b.i, ...(c !== undefined && { itemStyle: { color: c } }) };
+      }),
       links: flows
         .filter((f) => place.has(f.from) && place.has(f.to))
         .map((f) => ({ source: place.get(f.from), target: place.get(f.to), value: f.value, flow: f }))
