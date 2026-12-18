@@ -84,7 +84,7 @@ sections:
           state: { content: "{entity.state}", show: true }
         tap_action: { action: none }
         grid_options: { columns: 8, rows: 1 }
-  # 4: denied: Home Assistant refuses both (a number has no toggle; 9999 is past its maximum): they shake
+  # 4: denied: Home Assistant refuses both (a number has no toggle; 9999 is past its maximum): they shake and beep (card_denied)
   - type: grid
     column_span: 4
     cards:

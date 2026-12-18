@@ -73,7 +73,7 @@ Event types are grouped into three categories, each controlled by an independent
 | `card_hold` | Hold action |
 | `card_double_tap` | Double-tap action |
 | `card_hover` | Hover (desktop pointer) |
-| `card_denied` | An action that could not run: a toggle on an unavailable entity (instead of the tap sound), or a refused call (`_executeAction()` resolves `false`). Unmapped in the default scheme for now |
+| `card_denied` | An action that could not run: a toggle on an unavailable entity (instead of the tap sound), or a refused call (`_executeAction()` resolves `false`). The default scheme plays `key_ok_6`, from the `lcards_beeps` pack |
 | `toggle_on` / `toggle_off` | Toggle state change |
 | `slider_drag_start` / `slider_drag_end` | Slider grab / release |
 | `slider_change` | Per-tick slider value change (silenced in default scheme) |
