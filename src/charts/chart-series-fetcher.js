@@ -3,7 +3,8 @@
  *
  * Per series kind:
  * - history:    HA `history/stream` subscription for the window (initial
- *               history plus live updates, no point cap)
+ *               history plus live updates, no point cap); for a chart of latest
+ *               values (`latestOnly`) from a minute before now, the newest kept
  * - statistics: HA `recorder/statistics_during_period`, refetched periodically
  * - datasource: an LCARdS DataSource buffer (processors, shared sources)
  *
@@ -27,6 +28,14 @@ import { localeCalendar } from '../utils/ha-locale.js';
 
 /** How often aligned/rolling windows are re-evaluated (and stale points dropped). */
 const WINDOW_TICK_MS = 60_000;
+/**
+ * A latest-value series (pie, gauge ...: `latestOnly`) loads history from this long
+ * before now, not from the window start: Home Assistant sends the state at that
+ * moment, then every change, so the newest value is there without a day of rows.
+ */
+export const LATEST_LOOKBACK_MS = 60_000;
+/** Points a latest-value series keeps (the newest number may sit behind a text state). */
+const LATEST_KEEP = 10;
 /** Statistics refetch interval by period. */
 const STATISTICS_REFRESH_MS = { '5minute': 300_000, hour: 300_000, day: 3_600_000, week: 3_600_000, month: 3_600_000 };
 
@@ -219,10 +228,14 @@ export class ChartSeriesFetcher {
     const subscribe = async () => {
       const span = this._span;
       if (!span) return; // stopped before the subscription ran
+      // A latest-value series: from just before now (or the end of a past window)
+      const start = series.latestOnly
+        ? Math.max(span.start, (span.live ? Date.now() : span.end) - LATEST_LOOKBACK_MS)
+        : span.start;
       const message = {
         type: 'history/stream',
         entity_ids: [series.entity],
-        start_time: new Date(span.start).toISOString(),
+        start_time: new Date(start).toISOString(),
         minimal_response: !needsAttributes,
         significant_changes_only: !needsAttributes,
         no_attributes: !needsAttributes
@@ -397,6 +410,8 @@ export class ChartSeriesFetcher {
       // Drop history that has scrolled out of a rolling window.
       if (series.kind === 'history') {
         state.raw = trimToWindow(state.raw, span.start - (parseDuration(series.group_by?.duration) ?? 0));
+        // A latest-value series draws the newest number: live changes don't pile up
+        if (series.latestOnly && state.raw.length > LATEST_KEEP) state.raw = state.raw.slice(-LATEST_KEEP);
       }
       this._onUpdate(index, windowPoints(series, state.raw, span));
     }

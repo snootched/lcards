@@ -31,6 +31,8 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
  * @property {string} [datasource]
  * @property {string} [buffer]
  * @property {{func?: string, duration: string, fill?: string}} [group_by]
+ * @property {boolean} [latestOnly] - history for a chart of latest values (pie, gauge ...):
+ *   only the newest values are loaded and kept
  * @property {string} [name]
  * @property {string} [unit]
  * @property {number} [float_precision]
@@ -84,8 +86,14 @@ export function normalizeChartSources(config, expand = undefined) {
           fetchMinMax: canonical.chart_type === 'rangeArea' && !item.group_by
         };
       }
-      // A timeline draws runs of one state: history kept as text, not numbers
-      return { ...item, kind: 'history', ...(canonical.chart_type === 'rangeBar' && { keepState: true }) };
+      // A timeline draws runs of one state: history kept as text, not numbers. A chart
+      // of latest values draws only the newest number: no history over the window
+      return {
+        ...item,
+        kind: 'history',
+        ...(canonical.chart_type === 'rangeBar' && { keepState: true }),
+        ...(LATEST_VALUE_TYPES.has(canonical.chart_type) && { latestOnly: true })
+      };
     });
 }
 
