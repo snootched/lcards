@@ -115,6 +115,14 @@ Use HA-native elements; don't fabricate alternatives:
 
 ---
 
+## Reorderable Lists
+
+- A drag-to-reorder list uses Home Assistant's `ha-sortable` with `handle-selector=".drag-handle"` (a grip, `touch-action: none`) and rows rendered with keyed `repeat()`; commit on `item-moved` (`{ oldIndex, newIndex }`). Never new HTML5 drag (`draggable="true"`): it ignores touch.
+- Templates: `lcards-select-menu-editor.js` (a list with expandable rows), `lcards-svg-parts-editor.js` (a board between lists). Older HTML5-drag lists are converted when their editor is changed anyway, not in a sweep.
+- The harness has no `ha-sortable`: call the move handler in a harness spec; real drags (mouse and touch) go in Layer C (`tests/ha/select-menu-sort.spec.js`). Details: `doc/development/building-an-editor.md#reorderable-lists`.
+
+---
+
 ## CSS & Theming Conventions
 
 - Use HA CSS variables (HA 2026.11+) for shadows, radius, border width, spacing, durations and fonts, as listed in CLAUDE.md; names and values live only in `doc/development/ha-css-vars.md`. Read it before picking a value; don't copy its tables.

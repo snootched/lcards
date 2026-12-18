@@ -86,8 +86,10 @@ export class LCARdSSvgPartsEditor extends LitElement {
                 align-items: center;
                 padding: var(--ha-space-1) var(--ha-space-2);
                 border-radius: var(--ha-border-radius-pill);
-                border: var(--ha-border-width-sm) solid var(--divider-color);
-                background: var(--card-background-color);
+                /* not the card colour: HA-LCARS makes it the box's own grey */
+                border: var(--ha-border-width-sm) solid color-mix(in srgb, var(--primary-color) 75%, transparent);
+                background: color-mix(in srgb, var(--primary-color) 35%, var(--primary-background-color));
+                color: var(--primary-text-color);
                 font-size: var(--ha-font-size-s);
                 cursor: grab;
                 user-select: none;
