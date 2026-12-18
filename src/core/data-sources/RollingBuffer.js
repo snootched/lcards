@@ -1,6 +1,14 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
 
 /**
+ * Pushes in quick succession whose timestamps are closer than this to the last
+ * point merge into it (the newest value wins). A history preload pushes every
+ * point at once, so its points keep at least this spacing (history-fetch.js counts
+ * them the same way).
+ */
+export const COALESCE_SPACING_MS = 1000;
+
+/**
  * [RollingBuffer] Circular buffer for time-series data - efficient storage with automatic overflow handling
  * 🔄 Features fixed capacity, time-based slicing, and memory-efficient operations for real-time updates
  */
@@ -67,7 +75,7 @@ export class RollingBuffer {
       const lastIndex = this._head === 0 ? this.capacity - 1 : this._head - 1;
       const lastTimestamp = this._timestamps[lastIndex];
 
-      if (Math.abs(timestamp - lastTimestamp) < 1000) { // Within 1 second
+      if (Math.abs(timestamp - lastTimestamp) < COALESCE_SPACING_MS) { // Within 1 second
         // COALESCE: Just update the value, don't add new point
         this._values[lastIndex] = value;
         this._stats.overwrites++; // Count as coalescence

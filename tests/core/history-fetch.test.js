@@ -235,3 +235,26 @@ test('maxPoints: a quiet stretch doubles the chunk instead of creeping through i
     assert.equal(new Date(hass.sent.at(-1).start_time).getTime(), NOW - 168 * 3_600_000);
     assert.equal(r.points.length, 122); // 121 changes (2 h, both ends) plus the state at the span start
 });
+
+import { RollingBuffer } from '../../src/core/data-sources/RollingBuffer.js';
+
+test('maxPoints: a sub-second sensor fills the buffer as the whole span did (bursts within a second merge in the buffer)', async () => {
+    // 2026-12-17: counting raw rows stopped at 600 rows, which the buffer merged to 129 points
+    const fill = (points) => {
+        const buffer = new RollingBuffer(600);
+        for (const { t, v } of points) buffer.push(t, v);
+        return buffer.getAll();
+    };
+    const cfg = { entity: 'sensor.burst', history: { hours: 6 } };
+    const whole = await fetchDataSourceHistory(recorder('sensor.burst', 250), cfg, { now: NOW });
+    const walked = await fetchDataSourceHistory(recorder('sensor.burst', 250), cfg, { now: NOW, maxPoints: 600 });
+    assert.ok(walked.fetched < whole.fetched / 4, `fetched ${walked.fetched} of ${whole.fetched}`);
+    const a = fill(whole.points);
+    const b = fill(walked.points);
+    // Full, over the same stretch of time (each second's group can start a burst
+    // later: the merging depends on the point it began from)
+    assert.equal(a.length, 600);
+    assert.equal(b.length, 600);
+    assert.ok(Math.abs(a[0].t - b[0].t) < 1000, 'same oldest second');
+    assert.ok(Math.abs(a.at(-1).t - b.at(-1).t) < 1000, 'same newest second');
+});

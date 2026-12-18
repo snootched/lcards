@@ -19,6 +19,7 @@
 
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { historyNeedsAttributes, historyStatesToPoints } from './ha-history-utils.js';
+import { COALESCE_SPACING_MS } from './RollingBuffer.js';
 
 /** Default and allowed preload span, in hours. */
 export const HISTORY_DEFAULT_HOURS = 6;
@@ -69,6 +70,25 @@ export function historyNeedsFullSpan(cfg = {}) {
 }
 
 /**
+ * Indexes of the points a RollingBuffer keeps when they are pushed at once: a point
+ * closer than COALESCE_SPACING_MS to the last kept one merges into it.
+ * @param {Array<{t: number}>} points - Sorted
+ * @returns {number[]}
+ */
+function keptIndexes(points) {
+  /** @type {number[]} */
+  const kept = [];
+  let last = -Infinity;
+  points.forEach((p, i) => {
+    if (p.t - last >= COALESCE_SPACING_MS) {
+      kept.push(i);
+      last = p.t;
+    }
+  });
+  return kept;
+}
+
+/**
  * State history fetched backwards from `end` in chunks, until `maxPoints` points
  * are in or `start` is reached. The first chunk is an hour; each next one is long
  * enough, at the rate seen so far, to fill the rest (the rest of the span when
@@ -107,7 +127,8 @@ async function fetchBackwards(connection, cfg, start, end, maxPoints) {
     if (Array.isArray(states)) fetched += states.length;
     const points = Array.isArray(states) ? historyStatesToPoints(states, cfg) : [];
     chunks.unshift(points);
-    total += points.length;
+    // Counted as the buffer keeps them: a burst within a second is one point
+    total = keptIndexes(mergeChunks(chunks)).length;
     if (total >= maxPoints) break;
     const rate = total / (end - chunkStart);
     // After an empty chunk at least double, so a quiet stretch costs a few requests,
@@ -116,7 +137,21 @@ async function fetchBackwards(connection, cfg, start, end, maxPoints) {
     length = rate > 0 ? Math.max(grow, ((maxPoints - total) / rate) * CHUNK_MARGIN) : Infinity;
     chunkEnd = chunkStart;
   }
-  // A change exactly on a chunk boundary can come back in both chunks.
+  const points = mergeChunks(chunks);
+  // The newest maxPoints the buffer keeps, from a kept point on (so the merging
+  // after it is the same)
+  const kept = keptIndexes(points);
+  const from = kept.length > maxPoints ? kept[kept.length - maxPoints] : 0;
+  return { points: from ? points.slice(from) : points, fetched, requests };
+}
+
+/**
+ * Chunks (oldest first) as one sorted list; a change exactly on a chunk boundary
+ * can come back in both chunks.
+ * @param {Array<Array<{t: number, v: number}>>} chunks
+ * @returns {Array<{t: number, v: number}>}
+ */
+function mergeChunks(chunks) {
   /** @type {Array<{t: number, v: number}>} */
   const points = [];
   for (const chunk of chunks) {
@@ -125,7 +160,7 @@ async function fetchBackwards(connection, cfg, start, end, maxPoints) {
       points.push(p);
     }
   }
-  return { points: points.length > maxPoints ? points.slice(-maxPoints) : points, fetched, requests };
+  return points;
 }
 
 /**
