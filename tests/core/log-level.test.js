@@ -26,3 +26,26 @@ test('off is a level: nothing is logged, not even errors', () => {
         lcardsSetGlobalLogLevel('info');
     }
 });
+
+test('enabled(level) follows the current level, so a costly debug call can be skipped', () => {
+    const orig = console.log;
+    console.log = () => {}; // setting the level confirms it in the console
+    try {
+        lcardsSetGlobalLogLevel('info');
+        assert.equal(lcardsLog.enabled('info'), true);
+        assert.equal(lcardsLog.enabled('warn'), true);
+        assert.equal(lcardsLog.enabled('debug'), false);
+        assert.equal(lcardsLog.enabled('trace'), false);
+        lcardsSetGlobalLogLevel('debug');
+        assert.equal(lcardsLog.enabled('debug'), true);
+        assert.equal(lcardsLog.enabled('trace'), false);
+        lcardsSetGlobalLogLevel('off');
+        assert.equal(lcardsLog.enabled('error'), false);
+        lcardsSetGlobalLogLevel('bogus'); // falls back to info
+        assert.equal(lcardsLog.enabled('info'), true);
+        assert.equal(lcardsLog.enabled('debug'), false);
+    } finally {
+        console.log = orig;
+        lcardsSetGlobalLogLevel('info');
+    }
+});
