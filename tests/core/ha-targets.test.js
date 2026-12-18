@@ -65,6 +65,19 @@ test('resolveTarget: floors, areas and devices', () => {
     assert.deepEqual(r({ device_id: 'dev_lamp', entity_id: 'sensor.no_device' }), ['light.lamp', 'sensor.no_device'], 'keys combine');
 });
 
+// exclude (Home Assistant 2026.11; the sankey board's "move only this one", 2026-12-18):
+// a target in the same shape whose entities are left out again
+test('resolveTarget: exclude leaves entities, devices, areas, floors and labels out', () => {
+    assert.deepEqual(r({ area_id: 'galley', exclude: { entity_id: 'sensor.battery' } }), ['sensor.room_temp']);
+    assert.deepEqual(r({ label_id: 'low_battery', exclude: { area_id: 'galley' } }), ['sensor.no_device', 'switch.own_area'],
+        "the area's own entities go; switch.own_area sits in the bridge by its own area");
+    assert.deepEqual(r({ floor_id: 'deck1', exclude: { device_id: 'dev_lamp' } }), ['switch.own_area']);
+    assert.deepEqual(r({ label_id: 'low_battery', exclude: { label_id: 'command' } }), ['sensor.battery', 'sensor.no_device', 'sensor.room_temp']);
+    assert.deepEqual(r({ entity_id: ['sensor.diag', 'light.lamp'], exclude: { entity_id: ['sensor.diag', 'sensor.gone'] } }), ['light.lamp'],
+        'a name in both is left out, as in Home Assistant; an unknown excluded id changes nothing');
+    assert.deepEqual(r({ area_id: 'galley', exclude: {} }), ['sensor.battery', 'sensor.room_temp'], 'an empty exclude');
+});
+
 test('entityArea: the entity\'s own area, else its device\'s', () => {
     assert.equal(entityArea(hass, 'switch.own_area'), 'bridge');
     assert.equal(entityArea(hass, 'sensor.battery'), 'galley');

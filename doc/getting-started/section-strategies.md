@@ -85,6 +85,7 @@ sections:
 | `target.device_id` | string or list | - | Devices: their entities |
 | `target.label_id` | string or list | - | Labels on entities, devices or areas |
 | `target.entity_id` | string or list | - | Entities, always shown in the section whatever their domain, even when hidden; an area, device, floor or label brings in only what suits the section |
+| `target.exclude` | object | - | What to leave out again, in the target's own shape (`entity_id`, `device_id`, `area_id`, `floor_id`, `label_id`) |
 
 ## lcars-readings
 

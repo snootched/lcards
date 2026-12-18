@@ -245,13 +245,16 @@ test('a new chart picks its type first, then adds series that type needs', async
     expect(r.first).toBe('Chart Type');
     expect(r.type).toBe('sankey');
     expect(r.next).toBe(true);
-    expect(r.fields).toEqual(expect.arrayContaining(['Box name', 'This series', 'Part of']));
+    // the box name stays with the series; where the box goes is step 2, the board (2026-12-18)
+    expect(r.fields).toEqual(expect.arrayContaining(['Box name']));
+    expect(r.fields).not.toContain('Part of');
 });
 
 // The tester's case (2026-12-05): two power sensors on a sankey. Left alone they stand
-// side by side under a total; "Part of" offers the other boxes (never the series
-// itself or one inside it) and takes a new name; the Flows list shows the result.
-test('sankey: boxes are picked, not typed, and the flows show while building', async ({ page }) => {
+// side by side under a total. Since 2026-12-18 the board is the only place for the tree:
+// a tap on a box opens its menu, which offers the other boxes (never the box itself or one
+// inside it), and the flows list shows the result.
+test('sankey: a box is placed from its menu on the board, and the flows show while building', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
         { entity: 'sensor.demo_power', name: 'Outlet 1' },
         { entity: 'sensor.demo_humidity', name: 'Overhead' }
@@ -259,47 +262,35 @@ test('sankey: boxes are picked, not typed, and the flows show while building', a
     const flows = () => page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
         await studio.updateComplete;
-        const section = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
-        return [...section.querySelectorAll('.flow-line span:first-child')].map((e) => e.textContent.trim());
+        return [...studio.shadowRoot.querySelectorAll('.flow-line span:first-child')].map((e) => e.textContent.trim());
     });
     expect(await flows()).toEqual(['Total → Outlet 1', 'Total → Overhead']);
-    const options = await page.evaluate(async () => {
+    const r = await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
-        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
-        list._expanded = 0;
-        list.requestUpdate();
-        await list.updateComplete;
-        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[0];
-        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
-        const opts = picker.selector.select.options.map((o) => o.value);
-        // type a new box for the first, pick it for the second
-        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+        const menu = [...studio.shadowRoot.querySelectorAll('.chip-menu')].find((m) => /Outlet 1/.test(m.querySelector('.board-chip')?.textContent ?? ''));
+        const values = [...menu.querySelectorAll('ha-dropdown-item')].map((i) => i.getAttribute('value'));
+        // the board's menu reports a choice as Home Assistant's dropdown does
+        menu.dispatchEvent(new CustomEvent('wa-select', { detail: { item: { value: 'part_of:Overhead' } } }));
         await studio.updateComplete;
-        return { opts, custom: picker.selector.select.custom_value };
+        return { values, part: studio._workingConfig.sources[0].part_of };
     });
-    expect(options.opts).toEqual(['(Top level)', 'Overhead']);
-    expect(options.custom).toBe(true);
+    expect(r.values).toEqual(['part_of:Overhead', 'feeds:Total', 'feeds:Overhead', 'top']);
+    expect(r.part).toBe('Overhead');
+    expect(await flows()).toEqual(['Overhead → Outlet 1']);
+    // Move to the top undoes it
     await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
-        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
-        list._expanded = 1;
-        list.requestUpdate();
-        await list.updateComplete;
-        const card = list.shadowRoot.querySelectorAll('lcards-form-section.series')[1];
-        const picker = [...card.querySelectorAll('ha-selector')].find((s) => s.label === 'Part of');
-        // the new box is offered, and Outlet 1 (Overhead isn't inside it)
-        if (!picker.selector.select.options.some((o) => o.value === 'Living room')) throw new Error('new box not offered');
-        picker.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Living room' } }));
+        const menu = [...studio.shadowRoot.querySelectorAll('.chip-menu')].find((m) => /Outlet 1/.test(m.querySelector('.board-chip')?.textContent ?? ''));
+        menu.dispatchEvent(new CustomEvent('wa-select', { detail: { item: { value: 'top' } } }));
+        await studio.updateComplete;
     });
-    expect(await flows()).toEqual(['Living room → Outlet 1', 'Living room → Overhead']);
-    const saved = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources.map((s) => s.part_of));
-    expect(saved).toEqual(['Living room', 'Living room']);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.sources[0])).toEqual({ entity: 'sensor.demo_power', name: 'Outlet 1' });
 });
 
-// Found in the 2026-12-05 walkthrough: "Feeds a box" fell back to "Is part of a box"
-// until a box was picked, and a Box name typed before the entity turned the series
-// into a data source (a series with neither reads as the old format)
-test('sankey: the role sticks before a box is picked; a box name before the entity keeps an entity series', async ({ page }) => {
+// Found in the 2026-12-05 walkthrough: a Box name typed before the entity turned the series
+// into a data source (a series with neither reads as the old format). Since 2026-12-18 the
+// series says where its box is in one line, with a way to the board.
+test('sankey: a box name before the entity keeps an entity series; the series says where its box is', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [] }, 'data');
     const r = await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
@@ -311,37 +302,43 @@ test('sankey: the role sticks before a box is picked; a box name before the enti
         field('Box name').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'Grid' } }));
         await studio.updateComplete;
         await list.updateComplete;
-        field('This series').dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'feeds' } }));
-        await list.updateComplete;
-        return { source: studio._workingConfig.sources[0], role: field('This series').value, picker: field('Feeds')?.label, kind: field('Source').value };
+        const summary = list.shadowRoot.querySelector('.flow-summary')?.textContent.replace(/\s+/g, ' ').trim();
+        let located = null;
+        studio.addEventListener('sankey-locate', (e) => { located = e.detail; }, { once: true });
+        list.shadowRoot.querySelector('.flow-summary ha-button').click();
+        return { source: studio._workingConfig.sources[0], kind: field('Source').value, summary, located };
     });
     expect(r.source).toEqual({ entity: '', name: 'Grid' });
     expect(r.kind).toBe('history');
-    expect(r.role).toBe('feeds');
-    expect(r.picker).toBe('Feeds');
+    expect(r.summary).toMatch(/^At the top/);
+    expect(r.located).toEqual({ sourceIndex: 0 });
 });
 
-// The walkthrough's blocker: a typed box (Living room) could only be put in another box
-// from the Appearance tab; it now has its own Part of in the Flows section
-test('sankey: a box without a series gets its own Part of in Flows', async ({ page }) => {
+// The walkthrough's blocker: a typed box (Living room) had no place of its own. On the board
+// (2026-12-18) its menu places it, renames it (everything in it follows) and deletes it
+// (what was in it moves to the top)
+test('sankey: a box without a series is placed, renamed and deleted from its menu', async ({ page }) => {
     await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
         { entity: 'sensor.demo_power', name: 'Outlet 1', part_of: 'Living room' },
         { entity: 'sensor.demo_humidity', name: 'Overhead', part_of: 'Living room' }
     ] }, 'data');
     const r = await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
-        const flows = studio.shadowRoot.querySelector('lcards-form-section[header="Flows"]');
-        const box = [...flows.querySelectorAll('ha-selector')].find((s) => s.label === 'Living room: part of');
-        const options = box.selector.select.options.map((o) => o.value);
-        box.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'House' } }));
+        const menuOf = (name) => [...studio.shadowRoot.querySelectorAll('.chip-menu')].find((m) => m.querySelector('.board-chip')?.textContent.trim().startsWith(name));
+        const values = [...menuOf('Living room').querySelectorAll('ha-dropdown-item')].map((i) => i.getAttribute('value'));
+        // rename and delete confirm in a dialog: the change they make
+        studio._changeSankeyBox('Living room', 'Lounge');
         await studio.updateComplete;
-        const lines = [...studio.shadowRoot.querySelectorAll('lcards-form-section[header="Flows"] .flow-line span:first-child')].map((e) => e.textContent.trim());
-        return { options, boxes: studio._workingConfig.style?.sankey?.boxes, lines };
+        const renamed = studio._workingConfig.sources.map((s) => s.part_of);
+        studio._changeSankeyBox('Lounge', null);
+        await studio.updateComplete;
+        return { values, renamed, deleted: studio._workingConfig.sources.map((s) => s.part_of ?? null) };
     });
-    // not the boxes inside it
-    expect(r.options).toEqual(['(Top level)']);
-    expect(r.boxes).toEqual([{ name: 'Living room', part_of: 'House' }]);
-    expect(r.lines).toEqual(['House → Living room', 'Living room → Outlet 1', 'Living room → Overhead']);
+    // not the boxes inside it; rename and delete as it has no series of its own
+    expect(r.values).not.toContain('part_of:Outlet 1');
+    expect(r.values).toEqual(expect.arrayContaining(['top', 'rename', 'delete']));
+    expect(r.renamed).toEqual(['Lounge', 'Lounge']);
+    expect(r.deleted).toEqual([null, null]);
 });
 
 // The walkthrough's gauge blocker: "red below 20 and blue above 80" had no form control
@@ -408,7 +405,10 @@ test('picking a type and adding series sets up what the type needs', async ({ pa
         // the preview redraws after a short pause
         await new Promise((r) => setTimeout(r, 1000));
         await studio.updateComplete;
-        out.preview = studio.shadowRoot.querySelector('.preview-state-title')?.textContent.trim();
+        // the card's own placeholder for the type, not a generic panel (2026-12-18)
+        const card = studio.shadowRoot.querySelector('.preview-mount lcards-chart');
+        await card?.updateComplete;
+        out.preview = card?.shadowRoot?.querySelector('.placeholder-title')?.textContent.trim();
         return out;
     });
     expect(r.candle).toEqual({ func: 'ohlc', duration: '1h', fill: 'null' });
@@ -416,7 +416,7 @@ test('picking a type and adding series sets up what the type needs', async ({ pa
     expect(r.span).toBe('7d');
     expect(r.calendarSeries).toEqual({ entity: '', statistics: { type: 'mean', period: 'day' } });
     expect(r.short).toBe('Add 1 more series');
-    expect(r.preview).toBe('Add a series');
+    expect(r.preview).toBe('3D scatter chart');
 });
 
 // Walkthrough 2 blocker: "Add" in the sunburst's path did nothing (the empty new row was dropped)
@@ -618,12 +618,43 @@ test('sankey board: a target\'s entities show; a supply on Top level feeds every
     const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
     expect(cfg.sources[1]).toEqual({ entity: 'sensor.demo_power', name: 'Solar', feeds: 'Total' });
     // the flows: solar into the total, the total out to each entity
-    const lines = await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents();
+    const lines = await page.locator('.flow-line span:first-child').allTextContents();
     expect(lines.map((l) => l.trim())).toEqual(expect.arrayContaining(['Solar → Total', 'Total → Lcards Test Power']));
-    await board.locator('ha-button').filter({ hasText: 'Group by area' }).click();
+    // Group by is a row of pills on the board (2026-12-18)
+    await board.locator('.board-group ha-button').filter({ hasText: /^\s*Area\s*$/ }).click();
     expect(await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig.style.sankey.levels)).toEqual(['area']);
     // now each entity sits under its area box
     await expect(board.locator('.board-box-head .board-chip').filter({ hasText: 'Engineering' })).toHaveCount(1);
+});
+
+// The user (2026-12-18): moving one entity of an area series (a lamp, onto another floor)
+// moved the whole series, and the floor it came from emptied out. Moving only it leaves
+// it out of the target (exclude, Home Assistant's own) and gives it a series of its own
+// in its new place; the rest of the area stays where it was.
+test('sankey board: one entity of an area series moves on its own', async ({ page }) => {
+    await openStudio(page, { type: 'custom:lcards-chart', chart_type: 'sankey', sources: [
+        { target: { area_id: ['lcards_test_engineering', 'lcards_test_bridge'] }, sort: 'state' },
+        { entity: 'sensor.demo_power', name: 'Solar' }
+    ] }, 'data');
+    const r = await page.evaluate(async () => {
+        const studio = /** @type {any} */ (window).__studio;
+        studio.hass = /** @type {any} */ (window).__hass;
+        await studio.updateComplete;
+        const before = studio._sankeySeries().filter((s) => s.fromTarget).map((s) => s.entity);
+        const moved = before[0];
+        // "Move only" in the dialog: the split the board makes
+        studio._splitFromTarget(0, moved, (s) => ({ ...s, part_of: 'Solar' }));
+        await studio.updateComplete;
+        const sources = studio._workingConfig.sources;
+        return { before, moved, sources, after: studio._sankeySeries().filter((s) => s.fromTarget).map((s) => s.entity) };
+    });
+    expect(r.before.length).toBeGreaterThan(1);
+    expect(r.sources[0].target.exclude).toEqual({ entity_id: [r.moved] });
+    expect(r.sources[0].sort).toBe('state');
+    expect(r.sources[1]).toEqual({ entity: r.moved, part_of: 'Solar' });
+    expect(r.sources[2]).toEqual({ entity: 'sensor.demo_power', name: 'Solar' });
+    // the area keeps the rest
+    expect(r.after).toEqual(r.before.slice(1));
 });
 
 // The user (2026-12-05): renaming the total on the Appearance tab left the supplies
@@ -680,17 +711,13 @@ test('sankey board: a second part dropped into a box joins the box; flows list o
     const cfg = await page.evaluate(() => /** @type {any} */ (window).__studio._workingConfig);
     expect(cfg.sources.slice(0, 2).map((s) => s.part_of)).toEqual(['Bridge', 'Bridge']);
     // each flow once, though two supplies reach the same total
-    const lines = (await page.locator('lcards-form-section[header="Flows"] .flow-line span:first-child').allTextContents()).map((l) => l.trim());
+    const lines = (await page.locator('.flow-line span:first-child').allTextContents()).map((l) => l.trim());
     expect(lines.filter((l) => l === 'Bridge → Console')).toHaveLength(1);
-    // Feeds on a series: the total first, then the boxes
+    // Feeds in a box's menu: the total first, then the boxes, never another supply
     const options = await page.evaluate(async () => {
         const studio = /** @type {any} */ (window).__studio;
-        const list = studio.shadowRoot.querySelector('lcards-chart-series-list-editor');
-        list._expanded = 2;
-        list.requestUpdate();
-        await list.updateComplete;
-        const feeds = [...list.shadowRoot.querySelectorAll('ha-selector')].find((s) => s.label === 'Feeds');
-        return feeds?.selector.select.options.map((o) => o.value);
+        const menu = [...studio.shadowRoot.querySelectorAll('.chip-menu')].find((m) => m.querySelector('.board-chip')?.textContent.trim().startsWith('Grid'));
+        return [...menu.querySelectorAll('ha-dropdown-item')].map((i) => i.getAttribute('value')).filter((v) => v.startsWith('feeds:')).map((v) => v.slice(6));
     });
     expect(options?.[0]).toBe('Total');
     expect(options).toContain('Bridge');
