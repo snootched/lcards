@@ -485,10 +485,23 @@ export function buildCartesian(ctx) {
     }
     if (kind === 'bar') {
       const fill = fillStyle(ctx, fillBase, opacity);
+      // style.bar.track (2026-12-18): the full-length rail behind each bar, as the slider's track
+      const track = style.bar?.track;
+      const trackStyle = track === true || (track && typeof track === 'object')
+        ? {
+            showBackground: true,
+            backgroundStyle: {
+              color: color(typeof track === 'object' ? track.color : undefined, color('theme:colors.chart.grid', text.gridColor)),
+              opacity: Number(typeof track === 'object' && track.opacity !== undefined ? track.opacity : 0.25),
+              borderRadius: Number(style.bar?.border_radius ?? 0)
+            }
+          }
+        : {};
       return {
         ...base,
         type: 'bar',
         barMaxWidth: 48,
+        ...trackStyle,
         itemStyle: {
           color: fill.color,
           opacity: fill.opacity,

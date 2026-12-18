@@ -127,10 +127,11 @@ export function buildCalendar(ctx) {
     },
     calendar: {
       range,
-      left: 36,
-      right: 8,
-      top: 24,
-      bottom: scale ? 40 : 8,
+      // style.calendar.orient (2026-12-18, the sankey's word): vertical runs the weeks down
+      // the card, the weekdays along the top and the months down the left
+      ...(style.calendar?.orient === 'vertical'
+        ? { orient: 'vertical', left: 40, right: 8, top: 28, bottom: scale ? 40 : 8 }
+        : { left: 36, right: 8, top: 24, bottom: scale ? 40 : 8 }),
       cellSize: ['auto', 'auto'],
       firstDay: firstWeekdayIndex(hass),
       splitLine: { show: false },

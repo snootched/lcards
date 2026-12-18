@@ -23,6 +23,8 @@ const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offs
     'style.sankey.levels',
     // the sankey flow colour: a word or (One colour) a colour picker (2026-12-18)
     'style.sankey.links.color',
+    // the bar track: a switch, then its colour and opacity (2026-12-18)
+    'style.bar.track',
     // shown only with fill.type image (REVEAL picks gradient)
     'style.fill.image']);
 
@@ -94,8 +96,10 @@ for (const type of VALID_CHART_TYPES) {
         const lineish = (path) => !mixed
             || (LINE_ONLY.test(path) ? ['line', 'area'].includes(type)
                 : /^style\.(markers|colors\.marker)\./.test(path) ? ['line', 'area', 'scatter'].includes(type) : true);
-        // a radial bar's angles show for a Custom shape only (the default here is the half ring)
-        const shaped = (path) => !(type === 'radialBar' && ['style.gauge.start_angle', 'style.gauge.end_angle'].includes(path));
+        // a radial bar's angles, and a pie's (2026-12-18), show for a Custom shape only
+        // (the defaults here are the half ring and the full circle)
+        const shaped = (path) => !(type === 'radialBar' && ['style.gauge.start_angle', 'style.gauge.end_angle'].includes(path))
+            && !(['pie', 'donut', 'polarArea'].includes(type) && ['style.pie.start_angle', 'style.pie.end_angle'].includes(path));
         const expected = Object.entries(OPTION_CHART_TYPES)
             .filter(([path, types]) => types.includes(type) && !OWN_CONTROLS.has(path) && lineish(path) && shaped(path))
             .map(([path]) => path).sort();

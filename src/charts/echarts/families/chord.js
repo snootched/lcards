@@ -61,6 +61,8 @@ export function buildChord(ctx) {
     const own = b.index !== undefined ? series[b.index]?.color : undefined;
     return typeof own === 'string' ? color(own, colors[n % colors.length]) : colors[n % colors.length];
   };
+  const linkWord = style.sankey?.links?.color;
+  const linkColor = ['gradient', 'source', 'target'].includes(linkWord) ? linkWord : color(linkWord, 'gradient');
   const showLabels = style.data_labels?.show ?? true;
   const labelSize = Number(style.data_labels?.font_size ?? text.fontSize);
   // the ring's labels sit outside it: keep room for them round the plot box
@@ -95,7 +97,8 @@ export function buildChord(ctx) {
       minAngle: 2,
       emphasis: { focus: 'adjacency', lineStyle: { opacity: Math.min(1, Number(style.fill?.opacity ?? 0.45) + 0.3) } },
       itemStyle: { borderWidth: 0, borderRadius: 2 },
-      lineStyle: { color: 'gradient', opacity: Number(style.fill?.opacity ?? 0.45), width: 0 },
+      // style.sankey.links.color, as the sankey (2026-12-18): gradient, source, target or one colour
+      lineStyle: { color: linkColor, opacity: Number(style.fill?.opacity ?? 0.45), width: 0 },
       label: {
         show: showLabels,
         position: 'outside',

@@ -36,6 +36,7 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.bar.border_radius` | [style.fill](./styling#style-fill) |
+| `style.bar.track` | [style.fill](./styling#style-fill) |
 | `style.bar.segments.*` | [style.bar.segments](./styling#style-bar-segments) |
 
 Shared options:
@@ -52,6 +53,7 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.bar.border_radius` | [style.fill](./styling#style-fill) |
+| `style.bar.track` | [style.fill](./styling#style-fill) |
 | `style.bar.segments.*` | [style.bar.segments](./styling#style-bar-segments) |
 
 Shared options:
@@ -90,11 +92,35 @@ Shared options:
 - **Styling:** [Colours](./styling#colours), [style.theme](./styling#style-theme), [Animation](./styling#animation), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
 - **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [style.legend](./labels#style-legend), [style.display](./labels#style-display)
 
-### Pie, Donut and Polar area
+### Pie and Polar area
 
 - `chart_type: pie`: see [Pie](./types#current-value-charts)
-- `chart_type: donut`: see [Donut](./types#current-value-charts)
 - `chart_type: polarArea`: see [Polar area](./types#current-value-charts)
+
+| Own options | Described in |
+|---|---|
+| `style.pie.border_radius` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.gap` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.start_angle` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.end_angle` | [Current-value charts](./types#current-value-charts) |
+
+Shared options:
+
+- **Series and Time:** [Time window](./series#time-window), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
+- **Styling:** [Colours](./styling#colours), [style.stroke](./styling#style-stroke), [style.fill](./styling#style-fill), [style.theme](./styling#style-theme), [Animation](./styling#animation), [Live updates](./styling#live-updates), [style.typography](./styling#style-typography), [style.renderer](./styling#style-renderer), [Raw ECharts options](./styling#raw-echarts-options)
+- **Axes and Labels:** [style.xaxis and style.yaxis](./labels#style-xaxis-and-style-yaxis), [style.legend](./labels#style-legend), [style.data_labels](./labels#style-data-labels), [style.display](./labels#style-display)
+
+### Donut
+
+- `chart_type: donut`: see [Donut](./types#current-value-charts)
+
+| Own options | Described in |
+|---|---|
+| `style.pie.border_radius` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.gap` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.start_angle` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.end_angle` | [Current-value charts](./types#current-value-charts) |
+| `style.pie.hollow` | [Current-value charts](./types#current-value-charts) |
 
 Shared options:
 
@@ -109,6 +135,8 @@ Shared options:
 | Own options | Described in |
 |---|---|
 | `style.radar.min` | [Current-value charts](./types#current-value-charts) |
+| `style.radar.shape` | [Current-value charts](./types#current-value-charts) |
+| `style.radar.bands` | [Current-value charts](./types#current-value-charts) |
 | `style.radar.max` | [Current-value charts](./types#current-value-charts) |
 
 Shared options:
@@ -190,6 +218,10 @@ Shared options:
 
 - `chart_type: calendar`: see [Calendar](./types#calendar)
 
+| Own options | Described in |
+|---|---|
+| `style.calendar.orient` | [Calendar](./types#calendar) |
+
 Shared options:
 
 - **Series and Time:** [Time window](./series#time-window), [Series options](./series#series-options), [Units and decimals](./series#units-and-decimals), [Line styles](./series#line-styles)
@@ -210,7 +242,8 @@ Shared options:
 | `style.sankey.total_name` | [Sankey](./types#sankey) |
 | `style.sankey.orient` | [Sankey](./types#sankey) |
 | `style.sankey.nodes.*` | [Sankey](./types#sankey) |
-| `style.sankey.links.*` | [Sankey](./types#sankey) |
+| `style.sankey.links.color` | [Sankey](./types#sankey) |
+| `style.sankey.links.curveness` | [Sankey](./types#sankey) |
 | `sources[].part_of` | [Sankey](./types#sankey) |
 | `sources[].feeds` | [Sankey](./types#sankey) |
 
@@ -230,6 +263,7 @@ Shared options:
 | `style.sankey.levels` | [Sankey](./types#sankey) |
 | `style.sankey.untracked` | [Sankey](./types#sankey) |
 | `style.sankey.untracked_name` | [Sankey](./types#sankey) |
+| `style.sankey.links.color` | [Sankey](./types#sankey) |
 | `sources[].part_of` | [Sankey](./types#sankey) |
 | `sources[].feeds` | [Sankey](./types#sankey) |
 

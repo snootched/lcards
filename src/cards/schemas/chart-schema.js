@@ -832,8 +832,9 @@ export function getChartSchema(options = {}) {
                             },
                             image: {
                                 type: 'string',
-                                description: 'With type image: the picture that fills areas and bars (a URL), repeated',
-                                'x-ui-hints': { label: 'Image URL', helper: 'A picture that fills areas and bars, repeated', selector: { text: {} } }
+                                assetSource: 'image',
+                                description: 'With type image: the picture that fills areas and bars, repeated: a built-in image (builtin:<name>), a path or URL (/local/stripes.png), or a Home Assistant media item (media-source://...)',
+                                'x-ui-hints': { label: 'Fill image', helper: 'A picture that fills areas and bars, repeated', selector: { text: {} } }
                             },
                             gradient: {
                                 type: 'object',
@@ -1911,7 +1912,61 @@ opacityTo: {
                         description: 'radar: the scale every spoke shares',
                         properties: {
                             min: { type: 'number', description: 'The value at the middle (default 0)' },
-                            max: { type: 'number', description: 'The value at the rim (default: just above the highest value, rounded)' }
+                            max: { type: 'number', description: 'The value at the rim (default: just above the highest value, rounded)' },
+                            shape: {
+                                type: 'string', enum: ['polygon', 'circle'], default: 'polygon',
+                                description: 'The grid\'s shape: polygon (default, straight lines between the spokes) or circle (round rings, a sensor scope)',
+                                'x-ui-hints': { label: 'Shape', selector: { select: { mode: 'box', options: [{ value: 'polygon', label: 'Polygon' }, { value: 'circle', label: 'Circle' }] } } }
+                            },
+                            bands: {
+                                type: 'boolean', default: false,
+                                description: 'Shade every other ring of the grid, faintly in the grid\'s colour. Default: off',
+                                'x-ui-hints': { label: 'Shaded rings' }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    pie: {
+                        type: 'object',
+                        description: 'pie, donut and polarArea: the slices\' corners and gaps, part of a circle, the donut\'s hole',
+                        properties: {
+                            border_radius: {
+                                type: 'number', minimum: 0, maximum: 50, default: 0,
+                                description: 'Corner radius of every slice, px (default 0)',
+                                'x-ui-hints': { label: 'Corner radius', selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } } }
+                            },
+                            gap: {
+                                type: 'number', minimum: 0, maximum: 20, default: 0,
+                                description: 'Space between the slices, in degrees (default 0: the slices touch, with the stroke between them). ECharts\' padAngle',
+                                'x-ui-hints': { label: 'Gap between slices', selector: { number: { mode: 'slider', min: 0, max: 20, step: 0.5, unit_of_measurement: '°' } } }
+                            },
+                            start_angle: {
+                                type: 'number', minimum: -360, maximum: 360, default: 0,
+                                description: 'Where the slices start, degrees clockwise from the top (default 0). With end_angle, part of a circle: -90 and 90 make a half ring over the middle',
+                                'x-ui-hints': { label: 'Start angle', selector: { number: { mode: 'box', min: -360, max: 360, step: 5, unit_of_measurement: '°' } } }
+                            },
+                            end_angle: {
+                                type: 'number', minimum: -360, maximum: 360,
+                                description: 'Where the slices end, degrees clockwise from the top (default: a full circle from start_angle). The chart fits the part of the circle it draws',
+                                'x-ui-hints': { label: 'End angle', selector: { number: { mode: 'box', min: -360, max: 360, step: 5, unit_of_measurement: '°' } } }
+                            },
+                            hollow: {
+                                type: 'number', minimum: 0, maximum: 95, default: 60,
+                                description: 'donut: the empty middle, in percent of the radius (default 60)',
+                                'x-ui-hints': { label: 'Hollow', selector: { number: { mode: 'slider', min: 0, max: 95, step: 5, unit_of_measurement: '%' } } }
+                            }
+                        },
+                        additionalProperties: false
+                    },
+                    calendar: {
+                        type: 'object',
+                        description: 'calendar: how the days are laid out',
+                        properties: {
+                            orient: {
+                                type: 'string', enum: ['horizontal', 'vertical'], default: 'horizontal',
+                                description: 'horizontal (default: the weeks run left to right) or vertical (the weeks run down the card, for a tall card)',
+                                'x-ui-hints': { label: 'Direction', selector: { select: { mode: 'box', options: [{ value: 'horizontal', label: 'Weeks across' }, { value: 'vertical', label: 'Weeks down' }] } } }
+                            }
                         },
                         additionalProperties: false
                     },
@@ -2140,6 +2195,21 @@ opacityTo: {
                                     label: 'Corner radius',
                                     selector: { number: { mode: 'slider', min: 0, max: 50, step: 1, unit_of_measurement: 'px' } }
                                 }
+                            },
+                            track: {
+                                description: 'A full-length rail behind each bar, as a slider\'s track: true (in the grid\'s colour, faint) or { color, opacity }. Not with segments. Default: off',
+                                anyOf: [
+                                    { type: 'boolean' },
+                                    {
+                                        type: 'object',
+                                        properties: {
+                                            color: { ...simpleColorSchema, description: 'The track\'s colour (default: the grid\'s colour)' },
+                                            opacity: { type: 'number', minimum: 0, maximum: 1, description: 'The track\'s opacity (default 0.25)' }
+                                        },
+                                        additionalProperties: false
+                                    }
+                                ],
+                                'x-ui-hints': { label: 'Track behind each bar' }
                             },
                             segments: {
                                 type: 'object',

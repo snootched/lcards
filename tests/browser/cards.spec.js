@@ -63,6 +63,21 @@ test('invalid config: validation error is logged, card still renders its placeho
 
 // 2026-12-18: the placeholder shows the chart type's own picture (the Chart Studio's) and
 // says what to do, instead of a drawn line and a title
+// 2026-12-18: an image fill names a file as the other editors do; a built-in image
+// (builtin:<name>) resolves to its URL, also when it resolves before the chart is made
+test('chart: a built-in image fill reaches ECharts as its URL', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { height: '300' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-chart', chart_type: 'column', graph_span: '3h',
+        sources: [{ entity: 'sensor.demo_temperature', name: 'Inside', group_by: { duration: '30min' } }],
+        style: { fill: { type: 'image', image: 'builtin:stars_blue' } }
+    }));
+    await chartReady(card);
+    await expect.poll(async () => JSON.stringify((await chartOption(card)).series?.[0]?.itemStyle?.color ?? null), { timeout: 10_000 })
+        .toMatch(/"image":"[^"]*\/lcards\/images\/[^"]+\.jpg"/);
+    await expectNoErrors(page);
+});
+
 test('chart without series: the type\'s picture and a caption', async ({ page }) => {
     await mountCase(page, 'chart-invalid', { height: '300' });
     const r = await page.locator('lcards-chart').evaluate(async (el) => {

@@ -1,0 +1,86 @@
+# The chart options audit's round 1 (2026-12-18, LCARS shapes): pie and donut gaps,
+# corners, a half ring and the hole; bar tracks; a round radar with shaded rings; a
+# vertical calendar; the sankey's flow colour on the chord. Each beside the plain one.
+title: Chart shapes
+path: chart-shapes
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # a donut as before, then a half ring of rounded, separated slices
+      - type: custom:lcards-chart
+        chart_type: donut
+        sources: &four
+          - { entity: input_number.lcards_test_power, name: Power }
+          - { entity: input_number.lcards_test_shields, name: Shields }
+          - { entity: input_number.lcards_test_humidity, name: Humidity }
+          - { entity: input_number.lcards_test_value, name: Value }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: donut
+        sources: *four
+        style:
+          pie: { start_angle: -90, end_angle: 90, gap: 3, border_radius: 8, hollow: 72 }
+        grid_options: { columns: 12, rows: 5 }
+      # a pie with gaps and corners
+      - type: custom:lcards-chart
+        chart_type: pie
+        sources: *four
+        style:
+          pie: { gap: 4, border_radius: 10 }
+          stroke: { width: 0 }
+        grid_options: { columns: 12, rows: 5 }
+      # radar: polygon, then a round scope with shaded rings
+      - type: custom:lcards-chart
+        chart_type: radar
+        sources: *four
+        style:
+          radar: { shape: circle, bands: true }
+        grid_options: { columns: 12, rows: 5 }
+  - type: grid
+    column_span: 4
+    cards:
+      # columns on rails, like the sliders
+      - type: custom:lcards-chart
+        chart_type: column
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_power, name: Power, group_by: { func: avg, duration: 10min } }
+        # a fixed range, so the track shows the room left (as a slider's)
+        yaxis: [{ id: level, min: 0, max: 100 }]
+        style:
+          bar: { border_radius: 6, track: true }
+          yaxis: { decimals: 0 }
+        grid_options: { columns: 12, rows: 5 }
+      - type: custom:lcards-chart
+        chart_type: bar
+        graph_span: 1h
+        sources:
+          - { entity: input_number.lcards_test_shields, name: Shields, group_by: { func: avg, duration: 10min } }
+        yaxis: [{ id: level, min: 0, max: 100 }]
+        style:
+          bar: { border_radius: 10, track: { color: var(--lcars-orange), opacity: 0.2 } }
+        grid_options: { columns: 12, rows: 5 }
+      # a calendar with the weeks running down a tall card
+      - type: custom:lcards-chart
+        chart_type: calendar
+        graph_span: 60d
+        sources:
+          - { entity: sensor.desk_sensor_temperature, name: Desk, statistics: { type: mean, period: day } }
+        style:
+          calendar: { orient: vertical }
+        grid_options: { columns: 6, rows: 8 }
+      # the chord's ribbons in the colour of the arc they leave
+      - type: custom:lcards-chart
+        chart_type: sankey
+        chart_variant: chord
+        sources:
+          - { entity: input_number.lcards_test_power, name: Reactor, feeds: Ship }
+          - { entity: input_number.lcards_test_value, name: Auxiliary, feeds: Ship }
+          - { entity: input_number.lcards_test_shields, name: Shields, part_of: Ship }
+          - { entity: input_number.lcards_test_humidity, name: Life support, part_of: Ship }
+        style:
+          sankey: { links: { color: source } }
+        grid_options: { columns: 18, rows: 8 }

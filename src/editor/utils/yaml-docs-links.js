@@ -79,6 +79,8 @@ const DETAILED = {
     'style.box_plot': '/cards/chart/types#range-charts',
     'style.colors.candlestick': '/cards/chart/types#range-charts',
     'style.radar': '/cards/chart/types#current-value-charts',
+    'style.pie': '/cards/chart/types#current-value-charts',
+    'style.calendar': '/cards/chart/types#calendar',
     'style.sunburst': '/cards/chart/types#sunburst',
     'style.bar_race': '/cards/chart/types#bar-race',
     'style.grid3d': '/cards/chart/types#_3d-skyline',

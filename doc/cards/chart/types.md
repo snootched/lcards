@@ -136,6 +136,53 @@ sources:
     name: Laundry
 ```
 
+**Slices and rings: gaps, rounded corners, part of a circle, a round radar.** These change the drawing, not the values.
+
+- `style.pie` shapes pie, donut and polar area slices: `gap` (degrees between them), `border_radius` (rounded corners), `start_angle` and `end_angle` (part of a circle, in the gauge's degrees clockwise from the top), and on a donut `hollow` (the hole, in percent).
+- A half ring (`start_angle: -90`, `end_angle: 90`) is drawn over the middle of the card and fills its width, like a half gauge.
+- `style.radar.shape: circle` draws round rings instead of straight lines, and `style.radar.bands` shades every other ring.
+
+```yaml live
+# a half ring of rounded, separated slices
+type: custom:lcards-chart
+chart_type: donut
+sources:
+  - entity: sensor.kitchen_power
+    name: Kitchen
+  - entity: sensor.office_power
+    name: Office
+  - entity: sensor.garage_power
+    name: Garage
+style:
+  pie:
+    start_angle: -90
+    end_angle: 90
+    gap: 3
+    border_radius: 8
+    hollow: 70
+```
+
+```yaml live
+# a round radar with shaded rings, like a sensor scope
+type: custom:lcards-chart
+chart_type: radar
+sources:
+  - entity: sensor.kitchen_temperature
+    name: Kitchen
+  - entity: sensor.bedroom_temperature
+    name: Bedroom
+  - entity: sensor.office_temperature
+    name: Office
+  - entity: sensor.outdoor_temperature
+    name: Outside
+  - entity: sensor.garage_temperature
+    name: Garage
+style:
+  radar:
+    shape: circle
+    bands: true
+```
+
 ::: details More about current-value charts
 - **Radar:** the web is sized to fill the card (with room for the axis names) and centred, so a three-axis triangle doesn't leave the bottom empty. There is no line-chart grid behind it.
 - **Polar area:** every series gets the same angle and its value sets how far out the slice reaches.
@@ -149,6 +196,13 @@ sources:
 | `style.legend.show` | boolean | on for `pie`, `donut` and `polarArea`; on for `radialBar` with more than one series | Show the legend: see [style.legend](./labels#style-legend) |
 | `style.radar.min` | number | `0` | `radar`: the value at the middle, shared by every spoke |
 | `style.radar.max` | number | just above the highest value | `radar`: the value at the rim |
+| `style.radar.shape` | string | `polygon` | `radar`: `polygon` (straight lines) or `circle` (round rings) |
+| `style.radar.bands` | boolean | `false` | `radar`: shade every other ring |
+| `style.pie.gap` | number | `0` | `pie`, `donut`, `polarArea`: degrees between the slices (0 to 20) |
+| `style.pie.border_radius` | number | `0` | `pie`, `donut`, `polarArea`: corner radius of the slices, px (0 to 50) |
+| `style.pie.start_angle` | number | `0` | `pie`, `donut`, `polarArea`: where the slices start, degrees clockwise from the top |
+| `style.pie.end_angle` | number | a full circle | `pie`, `donut`, `polarArea`: where they end; part of a circle is fitted to the card |
+| `style.pie.hollow` | number | `60` | `donut`: the hole, percent of the radius (0 to 95) |
 
 ## Gauges
 
@@ -290,6 +344,7 @@ sources:
 
 - Use one series with one value per day: [long-term statistics](./series#long-term-statistics) with `period: day`, or a series [grouped](./series#grouping) by `1d`. A day with several values shows their average.
 - The window sets which days show: `graph_span: 90d` is about three months. Weeks start on the day your Home Assistant profile sets.
+- `style.calendar.orient: vertical` runs the weeks down the card instead of across, for a tall card.
 
 ```yaml live
 type: custom:lcards-chart
@@ -307,6 +362,7 @@ sources:
 |-----|------|---------|-------------|
 | `chart_type` | string | `line` | `calendar` for a calendar of days |
 | `color` | colour | the first series colour | On the series: the colour the busiest days are shaded in |
+| `style.calendar.orient` | string | `horizontal` | `horizontal` (weeks across) or `vertical` (weeks down) |
 
 ## Sankey
 
@@ -471,7 +527,7 @@ sources:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `chart_variant` | string | `flow` | `chord` for the ring |
-| [Sankey keys](#sankey) | | | `part_of`, `feeds` and `style.sankey`, as on the sankey; `style.sankey.total_name` names a total only when a supply feeds it |
+| [Sankey keys](#sankey) | | | `part_of`, `feeds` and `style.sankey`, as on the sankey; `style.sankey.total_name` names a total only when a supply feeds it. Of the look keys only `style.sankey.links.color` applies: the ribbons in a gradient, their source's or target's colour, or one colour |
 | `style.data_labels.show` | boolean | `true` | The box names round the ring |
 | `style.fill.opacity` | number | `0.45` | How strongly the ribbons are coloured |
 

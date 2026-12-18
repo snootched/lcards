@@ -41,6 +41,7 @@ import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { chartTypeOf, chartVariantOf, splitAllowed, chartStyleDefaults, CHART_CARD_DEFAULTS, SYNC_WINDOW_STEP_MS, CHART_TYPE_VARIANTS } from '../charts/chart-types.js';
 import { bundleUrl } from '../utils/bundle-url.js';
+import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
@@ -815,6 +816,10 @@ export class LCARdSChart extends LCARdSCard {
       this._startTracerBeat();
       this._joinSyncGroup();
       this._chartReady = true;
+      if (this._redrawWhenReady) {
+        this._redrawWhenReady = false;
+        this._draw({ replace: true });
+      }
       this._error = null;
       lcardsLog.debug(`[LCARdSChart] Chart initialized for ${this.config?.id || this._cardGuid}`);
     } catch (error) {
@@ -951,6 +956,29 @@ export class LCARdSChart extends LCARdSCard {
    * @param {number} height - Container height in pixels
    * @returns {Record<string, any>}
    */
+  /**
+   * The URL of an image fill (style.fill.image): a path or URL as given (against the
+   * bundle for /lcards/...), a built-in image or a Home Assistant media item once
+   * resolved (null until then; the chart is drawn again when it is).
+   * @param {string} src
+   * @returns {string|null}
+   * @private
+   */
+  _fillImageUrl(src) {
+    if (!src.startsWith('builtin:') && !src.startsWith('media-source://')) return bundleUrl(src);
+    if (this._fillImage?.src === src) return this._fillImage.url;
+    this._fillImage = { src, url: null };
+    resolveAssetFileUrl(src, 'image').then((url) => {
+      if (this._fillImage?.src !== src) return;
+      this._fillImage.url = url;
+      // resolved while the chart was still being made (its first options were built
+      // without the image): draw again once it is ready
+      if (this._chartReady) this._draw({ replace: true });
+      else this._redrawWhenReady = true;
+    }).catch((e) => lcardsLog.warn(`[LCARdSChart] fill image ${src}: ${e.message}`));
+    return null;
+  }
+
   _buildChartOptions(width = 400, height = 200) {
     const tm = this._singletons?.themeManager;
     // Theme defaults < card style (with rule patches): user config always wins
@@ -959,6 +987,13 @@ export class LCARdSChart extends LCARdSCard {
     const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }, userStyle) : {};
     const style = deepMerge(defaults, userStyle);
     this._trackChartDefaults(defaults, userStyle, tokensRead);
+    // an image fill names a file as the other editors do (builtin:, media-source://, a path):
+    // ECharts gets its URL, once resolved (_fillImageUrl)
+    const image = style.fill?.type === 'image' ? style.fill?.image : undefined;
+    if (typeof image === 'string' && image) {
+      const url = this._fillImageUrl(image);
+      style.fill = { ...style.fill, image: url ?? '' };
+    }
 
     if (!chartBuilder) throw new Error('chart code not loaded');
     return chartBuilder.buildChartOptions({
