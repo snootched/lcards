@@ -1479,6 +1479,7 @@ releases:
         description:
           - "Top: a data source with a week of history on GRID POWER. Its buffer keeps 600 points, so the preload fetches only as far back as it needs; the readout shows rows fetched, requests and points kept (before: every change in the week, about 36,000 rows)."
           - "Middle: the same week as entity history (every change) and as 5-minute statistics. Open the history chart in Chart Studio: its series shows a hint to use 5-minute statistics for a long window."
+          - "Then a gauge of GRID POWER: a chart of latest values now loads the last minute of history, not the whole 24 h window (about 5,000 rows here before)."
           - "Bottom: a rule with a Jinja2 condition on the TOGGLE. It stays gray while the toggle is off (it used to show green at first) and turns green with it."
         session: "History load"
         docs: /core/datasources/#configuration-options

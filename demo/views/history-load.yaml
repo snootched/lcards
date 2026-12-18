@@ -4,6 +4,8 @@
 # shows rows fetched, requests and points kept (before: every change in the week).
 # Middle: a week of GRID POWER as entity history and as 5-minute statistics; open
 # the history chart in Chart Studio to see the long history hint under its series.
+# Then a gauge of GRID POWER: a chart of latest values loads the last minute of
+# history, not the 24 h window.
 # Bottom: a rule with a Jinja2 condition on the TOGGLE: it stays unmatched while the
 # toggle is off (it used to show matched at first) and follows it without a new
 # render_template subscription per change.
@@ -63,6 +65,18 @@ sections:
           - entity: sensor.lcards_test_grid_power
             name: Grid power (5-minute statistics)
             statistics: { type: mean, period: 5minute }
+        grid_options: { columns: 16, rows: 4 }
+  - type: grid
+    column_span: 4
+    cards:
+      # a chart of the latest value loads the last minute, not the day
+      - type: custom:lcards-chart
+        chart_type: gauge
+        sources:
+          - entity: sensor.lcards_test_grid_power
+            name: Grid power now
+        style:
+          gauge: { min: 0, max: 2000 }
         grid_options: { columns: 16, rows: 4 }
   - type: grid
     column_span: 4
