@@ -126,7 +126,7 @@ releases:
       - file: press-feedback
         summary: "Press feedback: on_press and on_release animations, hold to repeat, a slow double tap, denied actions"
         description:
-          - "Phase 2 of the touch plan. Turn sounds on in LCARdS Config to hear the denied cases (Card Action Denied has no default sound yet: set one under the card's Sound tab to hear it)."
+          - "Phase 2 of the touch plan. Turn sounds on in LCARdS Config to hear the denied cases: the default scheme plays a short beep for Card Action Denied."
           - "1: press and hold PRESS ME: it glows while the finger is down and pulses as it lifts; drag off it: the glow stops."
           - "2: tap VALUE - or VALUE + 10 MAX: one step. Hold one: one step after 0.4 s, then four a second; VALUE + 10 MAX stops after 10 steps. Hold the d-pad's up or down: it keeps stepping."
           - "3: SLOW DOUBLE TAP: a single tap toggles the lights after 0.6 s; two taps within 0.6 s toggle DOORS instead."

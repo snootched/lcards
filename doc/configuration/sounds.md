@@ -101,7 +101,7 @@ Card sounds → Device → User → Global → Scheme
 | Card Hold | `card_hold` | A hold action |
 | Card Double-Tap | `card_double_tap` | A double-tap action |
 | Card Hover (Desktop) | `card_hover` | The mouse pointer moving onto a card |
-| Card Action Denied | `card_denied` | An action that could not run: a toggle on an unavailable entity, or one Home Assistant refused. The default scheme has no sound for it yet |
+| Card Action Denied | `card_denied` | An action that could not run: a toggle on an unavailable entity, or one Home Assistant refused. The default scheme plays `key_ok_6` |
 | Toggle → On / Off | `toggle_on`, `toggle_off` | A toggle action turning an entity on or off |
 | Slider Grab / Release | `slider_drag_start`, `slider_drag_end` | Grabbing or letting go of a slider |
 | Slider Value Change | `slider_change` | Each step while a slider moves |

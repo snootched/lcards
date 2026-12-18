@@ -110,3 +110,17 @@ test('lcardsCore.initialize under jsdom: every builtin pack registered, default 
     assert.equal(lcardsCore.animationManager, null);
     assert.equal(lcardsCore.themeManager, null);
 });
+
+test('every sound in a built-in scheme is an audio asset some built-in pack registers; card_denied has one', () => {
+    const packs = loadBuiltinPacks(ALL_BUILTIN);
+    const assets = new Set(packs.flatMap(p => Object.keys(p.audio_assets ?? {})));
+    for (const pack of packs) {
+        for (const [scheme, events] of Object.entries(pack.sound_schemes ?? {})) {
+            for (const [event, asset] of Object.entries(events)) {
+                if (asset !== null) assert.ok(assets.has(asset), `${scheme}.${event}: no asset "${asset}"`);
+            }
+        }
+    }
+    const def = packs.find(p => p.id === 'lcards_sounds_default').sound_schemes.lcards_default;
+    assert.equal(def.card_denied, 'key_ok_6');
+});

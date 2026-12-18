@@ -143,7 +143,7 @@ const LCARDS_DEFAULT_SCHEME = {
   card_hold:         'lcards_default_hold',
   card_double_tap:   'lcards_default_double_tap',
   card_hover:        'lcards_default_hover',
-  // card_denied: no sound yet (an action that could not run); one is chosen later
+  card_denied:       'key_ok_6',   // an action that could not run (asset from the lcards_beeps pack)
   toggle_on:         'lcards_default_toggle_on',
   toggle_off:        'lcards_default_toggle_off',
   slider_drag_start: 'lcards_default_slider_grab',
