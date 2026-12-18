@@ -298,8 +298,8 @@ test('standalone bundle: one file, no node_modules, same results as the repo CLI
     assert.ok(head.startsWith('#!/usr/bin/env node\n/*\n'), 'shebang, then the notices comment');
     for (const name of ['ajv', 'js-yaml']) assert.match(head, new RegExp(`^${name} \\d`, 'm'), `${name} notice`);
     writeFileSync(join(dir, 'd.yaml'), 'type: custom:lcards-slider\npreset: pills-basik\nanimations:\n  - preset: puls\n');
-    const repo = JSON.parse(runCli(join(ROOT, 'scripts/lcards-validate.mjs'), ['--json', join(dir, 'd.yaml')]).stdout);
     const repoRun = runCli(join(ROOT, 'scripts/lcards-validate.mjs'), ['--json', join(dir, 'd.yaml')]);
+    const repo = JSON.parse(repoRun.stdout);
     const bundled = runCli(out, ['--json', join(dir, 'd.yaml')]);
     assert.equal(bundled.stderr, '');
     assert.equal(bundled.status, repoRun.status);
