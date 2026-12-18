@@ -39,6 +39,7 @@ export const AREAS = {
     select:     { specs: /^(select-menu|short-rows)/, cards: 'select[- ]menu' },
     slider:     { specs: /^(slider-|light-colour|card-sizing)/, cards: 'slider' },
     text:       { specs: /^text-/, cards: 'text-' },
+    templates:  { specs: /^template-/ },
     yaml:       { specs: /^yaml-editor/ },
 };
 
@@ -69,7 +70,7 @@ export const NOT_COMPONENT = ['visual.spec.js'];
 const NAME_AREAS = [
     ['alert', 'alert'], ['astro', 'astro'], ['chart', 'chart'], ['data-grid', 'data-grid'],
     ['elbow', 'elbow'], ['layout', 'layout'], ['msd', 'msd'], ['select-menu', 'select'],
-    ['slider', 'slider'], ['text-field', 'text'], ['yaml', 'yaml'],
+    ['slider', 'slider'], ['text-field', 'text'], ['template', 'templates'], ['yaml', 'yaml'],
 ];
 
 /** @param {string} name @returns {string | null} */

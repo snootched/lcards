@@ -9,6 +9,7 @@
 
 import yaml from 'js-yaml';
 import { TemplateDetector } from '../../../core/templates/TemplateDetector.js';
+import { plainJinjaStateHint, isTokenTextPath, TOKEN_TEXT_CARDS } from '../../../core/templates/plain-jinja-state.js';
 
 /**
  * The evaluator context a card builds (LCARdSCard.processTemplate), so a
@@ -80,15 +81,21 @@ export function templateMistakes(str) {
  * Every config string that holds a template (or a template mistake), one per
  * field, in config order. Card-level keys that aren't rendered are skipped.
  * @param {Object} config
- * @returns {Array<{path: string, value: string, kinds: string[], mistakes: Array<{match: string, message: string}>}>}
+ * A text field whose only Jinja2 is a plain state read also gets a `suggestion`:
+ * the token that gives it in the browser (plain-jinja-state.js).
+ * @returns {Array<{path: string, value: string, kinds: string[], mistakes: Array<{match: string, message: string}>,
+ *   suggestion: ReturnType<typeof plainJinjaStateHint>}>}
  */
 export function templateFields(config) {
     const out = [];
     const skip = new Set(['type', 'rules', 'data_sources', 'grid_options', 'view_layout', 'visibility']);
+    const tag = String(config?.type ?? '').replace(/^custom:/, '');
+    const tokenText = TOKEN_TEXT_CARDS.has(tag);
     const walk = (node, path) => {
         if (typeof node === 'string') {
             const mistakes = templateMistakes(node);
-            if (hasTemplate(node) || mistakes.length) out.push({ path, value: node, kinds: templateKinds(node), mistakes });
+            const suggestion = tokenText && isTokenTextPath(path) ? plainJinjaStateHint(node, config?.entity) : null;
+            if (hasTemplate(node) || mistakes.length) out.push({ path, value: node, kinds: templateKinds(node), mistakes, suggestion });
             return;
         }
         if (Array.isArray(node)) {

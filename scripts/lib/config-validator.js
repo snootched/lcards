@@ -27,6 +27,7 @@ import { isTemplateString } from '../../src/utils/template-string.js';
 import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
 import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 import { normalizeChartSources, longHistoryHint } from '../../src/charts/chart-sources.js';
+import { plainJinjaStateHint, TOKEN_TEXT_CARDS } from '../../src/core/templates/plain-jinja-state.js';
 import { migrateDataGridConfig } from '../../src/data-grid/data-grid-config-migration.js';
 import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
@@ -435,16 +436,9 @@ export function animationParamIssues(node) {
   return out;
 }
 
-/** A Jinja2 template that only reads one entity's state: `{{ states('domain.object') }}`. */
-const PLAIN_JINJA_STATE = /\{\{\s*states\(\s*(['"])([a-z_]+\.[a-z0-9_]+)\1\s*\)\s*\}\}/;
-/** Cards whose text.<field>.content takes tokens (doc/core/templates: Where Templates Work). */
-const TOKEN_TEXT_CARDS = new Set(['lcards-button', 'lcards-elbow', 'lcards-slider']);
-
 /**
- * Text whose only Jinja2 is a plain state read: a token gives it in the browser,
- * where Jinja2 keeps a render_template subscription open with Home Assistant in
- * every tab that shows the card. Info only: Jinja2 gives the raw state, a token
- * on the card's own entity the state as Home Assistant shows it.
+ * Text whose only Jinja2 is a plain state read: a token gives it in the browser
+ * (src/core/templates/plain-jinja-state.js, shared with the editor's Templates tab).
  * @param {any} node
  * @param {string} tag
  * @returns {{path: string, message: string}[]}
@@ -454,21 +448,8 @@ export function plainJinjaStateIssues(node, tag) {
   /** @type {{path: string, message: string}[]} */
   const out = [];
   for (const [field, cfg] of Object.entries(node.text)) {
-    const content = /** @type {any} */ (cfg)?.content;
-    if (typeof content !== 'string' || content.includes('{%')) continue;
-    if ((content.match(/\{\{/g) ?? []).length !== 1) continue;
-    const match = content.match(PLAIN_JINJA_STATE);
-    if (!match) continue;
-    const entity = match[2];
-    const own = entity === node.entity;
-    const token = own ? '{entity.state}' : `{states.${entity}.state}`;
-    out.push({
-      path: `text.${field}.content`,
-      message: `${match[0]} only reads a state: ${token} gives it in the browser, with no template subscription in each tab`
-        + (own
-          ? ' (it shows the state as Home Assistant does, translated with its unit; display_format: raw for the plain state)'
-          : ` (add ${entity} to triggers_update so the card follows it)`),
-    });
+    const hint = plainJinjaStateHint(/** @type {any} */ (cfg)?.content, node.entity);
+    if (hint) out.push({ path: `text.${field}.content`, message: hint.message });
   }
   return out;
 }

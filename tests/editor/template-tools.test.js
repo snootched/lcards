@@ -177,3 +177,26 @@ test('every example has a template, a name and well-formed test values', async (
         if (ex.test) for (const key of Object.keys(ex.test)) assert.ok(['entity', 'states', 'ds', 'variables'].includes(key), `${id}: ${key}`);
     }
 });
+
+test('templateFields: a plain Jinja2 state read in text suggests its token (Templates tab, 2026-12-17)', () => {
+    const fields = templateFields({
+        type: 'custom:lcards-button',
+        entity: 'sensor.temp',
+        text: {
+            own: { content: "Temp {{ states('sensor.temp') }}" },
+            other: { content: '{{ states("light.kitchen") }}' },
+            more: { content: "{{ states('sensor.temp') | float }}" },
+        },
+        segments: [{ text: "{{ states('sensor.temp') }}" }],
+    });
+    const by = Object.fromEntries(fields.map(f => [f.path, f.suggestion]));
+    assert.equal(by['text.own.content'].token, '{entity.state}');
+    assert.equal(by['text.own.content'].replaced, 'Temp {entity.state}');
+    assert.equal(by['text.other.content'].token, '{states.light.kitchen.state}');
+    assert.equal(by['text.other.content'].own, false);
+    assert.equal(by['text.more.content'], null, 'more than a plain read');
+    assert.equal(by['segments[0].text'], null, 'not a text field content');
+    // a card whose text does not take tokens: none
+    const grid = templateFields({ type: 'custom:lcards-data-grid', text: { a: { content: "{{ states('sensor.temp') }}" } } });
+    assert.equal(grid[0].suggestion, null);
+});
