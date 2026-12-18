@@ -139,7 +139,8 @@ All in `.github/workflows/`.
 - Docs examples (strict), the schema description check, the em-dash check and the "Home Assistant" check: seconds. The docs site build and its tests are in the Docs workflow.
 - **Tests and Typecheck:** `npm test`, `typecheck`.
 - **Browser tests (1/4 to 4/4):** `build:integration`, then the component project's share of the picked tests (`--shard`, without the astrometrics specs); skipped when the picker picks none.
-- **Browser tests (astrometrics):** `build:integration`, then the picked astrometrics specs on one worker.
+- **Browser tests (astrometrics 1/2, 2/2):** `build:integration`, then each runner's share of the picked astrometrics specs (`--shard`), on one worker.
+- The browser jobs cache Playwright's browser download (`~/.cache/ms-playwright`), keyed by the Playwright version.
 - Version format (`YYYY.MM.SEQ[-suffix]`).
 - Required files present.
 - Validate Build (`build:integration` and output checks), after the others pass.
