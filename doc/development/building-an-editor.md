@@ -801,6 +801,16 @@ static async getConfigElement() {
 - **Choices and sliders:** a choice is an `ha-selector` with a `select` selector (`mode: 'dropdown'`, `'list'`, or `'box'` for tiles with a description), never a raw `<select>`; a number slider is a `number` selector with `mode: 'slider'`.
 - **No emoji** in labels, headings, options or messages: put an `ha-icon` (mdi) beside the text, or nothing. The one exception is the 🖖 on the Main Engineering tab; log messages may keep theirs.
 
+### Reorderable Lists
+
+**A list the user reorders by dragging uses Home Assistant's `ha-sortable`, with a grip handle and keyed rows.** It works with the mouse and with touch; the browser's own HTML5 drag and drop (`draggable="true"`, `dragstart`, `drop`) does not work with touch on Android or iOS.
+
+- **Markup:** `<ha-sortable handle-selector=".drag-handle" draggable-selector="<row selector>" @item-moved=${...}>` around one container element that holds the rows. `item-moved` carries `{ oldIndex, newIndex }`; commit the reordered config from it. Between lists (a board), give the lists one `group` and handle `item-added` (`{ index, data }`, from each row's `.sortableData`), as the SVG groups board does (`src/editor/components/editors/lcards-svg-parts-editor.js`).
+- **Grip only:** only the grip (`mdi:drag`, class `drag-handle`, `touch-action: none`) starts a drag, so a click on the rest of the row still opens or closes it and a finger on the rest of the list scrolls the editor.
+- **Keyed rows:** render the rows with Lit's `repeat()` keyed by something stable (the option's value, an id). `ha-sortable` puts the dragged row back and only reports the move (its `rollback`); Lit then re-renders from the new config, and an open row stays open and stays with its item.
+- **Tests:** the browser harness has no `ha-sortable`, so a harness spec calls the move handler directly (`tests/browser/svg-groups-editor.spec.js`); a real mouse and touch drag runs in Layer C (`tests/ha/select-menu-sort.spec.js`).
+- **Older lists:** the select menu's options list and the SVG groups board use this pattern. The rest (background animation layers, filters, chart series, the sankey board, the MSD Studio, the layout entrance order) still use HTML5 drag; convert one when its editor is being changed anyway.
+
 ### Home Assistant Elements
 
 **LCARdS requires Home Assistant 2026.11 or later, so several older elements and CSS hooks are gone.** `npm run build` runs `scripts/validate-ha-compat.js`, which fails on the known-dead ones.

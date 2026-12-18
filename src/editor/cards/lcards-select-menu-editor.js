@@ -14,6 +14,7 @@
  */
 
 import { html, css } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { LCARdSBaseEditor } from '../base/LCARdSBaseEditor.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
@@ -47,8 +48,6 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
         return {
             ...super.properties,
             _expandedOption: { type: String, state: true },
-            _dragIndex:      { type: Number, state: true },
-            _dragOverIndex:  { type: Number, state: true },
             _confirmAction:  { type: Object, state: true },
         };
     }
@@ -71,11 +70,6 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     overflow: hidden;
                     transition: transform var(--ha-animation-duration-fast, 0.1s) ease, opacity var(--ha-animation-duration-fast, 0.1s) ease;
                 }
-                .option-row.drag-over {
-                    transform: translateY(-3px);
-                    border-color: var(--primary-color);
-                }
-                .option-row.dragging { opacity: 0.4; }
 
                 .option-header {
                     display: flex;
@@ -99,6 +93,8 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     --mdc-icon-size: 20px;
                 }
                 .drag-handle:active { cursor: grabbing; }
+                /* the grip takes the touch instead of scrolling the editor */
+                .drag-handle { touch-action: none; }
 
                 .option-icon {
                     color: var(--primary-color);
@@ -194,8 +190,6 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
         super();
         this.cardType                 = 'select-menu';
         this._expandedOption          = null;
-        this._dragIndex               = -1;
-        this._dragOverIndex           = -1;
         this._addOptionValue          = '';
         this._confirmAction           = null;
         this._buttonTemplateDialogRef = null;
@@ -687,7 +681,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         <strong>Drag</strong> to reorder &nbsp;\u2022&nbsp;
                         <strong>click a row</strong> to edit &nbsp;\u2022&nbsp;
                         <strong>trash icon</strong> to remove.<br>
-                        Entity: ${hasEntity ? this.config.entity : '<em>none (manual-only)</em>'}
+                        Entity: ${hasEntity ? this.config.entity : html`<em>none (manual-only)</em>`}
                     </lcards-message>
                 `}
             </lcards-form-section>
@@ -709,11 +703,15 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                                 : 'Add options below.'}
                     </lcards-message>` : ''}
 
-                <div class="options-list"
-                     @dragover=${(e) => e.preventDefault()}
-                     @drop=${(e) => { e.preventDefault(); this._onListDrop(); }}>
-                    ${options.map((opt, i) => this._renderOptionRow(opt, i, hasExplicit))}
-                </div>
+                <!-- Home Assistant's sortable (mouse and touch): drag by the grip only, so
+                     a click on the row still opens it. In entity-linked mode a move saves
+                     the new order as the card's own list (as the old drag did). -->
+                <ha-sortable handle-selector=".drag-handle" draggable-selector=".option-row"
+                    @item-moved=${(/** @type {CustomEvent} */ e) => this._moveOption(e.detail.oldIndex, e.detail.newIndex)}>
+                    <div class="options-list">
+                        ${repeat(options, (opt) => opt.value, (opt, i) => this._renderOptionRow(opt, i, hasExplicit))}
+                    </div>
+                </ha-sortable>
 
                 ${this._renderAddRow(hasExplicit)}
             </lcards-form-section>
@@ -771,17 +769,11 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
 
     _renderOptionRow(opt, index, interactive) {
         const isExpanded = this._expandedOption === opt.value;
-        const isDragging = this._dragIndex === index;
-        const isDragOver = this._dragOverIndex === index;
         const hasCustomLabel = opt.label && opt.label !== opt.value;
         const displayTitle   = hasCustomLabel ? opt.label : opt.value;
 
         return html`
-            <div class="option-row ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}"
-                 draggable="true"
-                 @dragstart=${(e) => this._onDragStart(e, index)}
-                 @dragend=${()   => { this._dragIndex = -1; this._dragOverIndex = -1; this.requestUpdate(); }}
-                 @dragenter=${(e) => { e.preventDefault(); this._dragOverIndex = index; this.requestUpdate(); }}>
+            <div class="option-row">
 
                 <div class="option-header"
                      @click=${() => { this._expandedOption = isExpanded ? null : opt.value; this.requestUpdate(); }}>
@@ -938,21 +930,6 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 </ha-icon-button>
             </div>
         `;
-    }
-
-    _onDragStart(event, index) {
-        this._dragIndex = index;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', String(index));
-        this.requestUpdate();
-    }
-
-    _onListDrop() {
-        if (this._dragIndex >= 0 && this._dragOverIndex >= 0 && this._dragIndex !== this._dragOverIndex) {
-            this._moveOption(this._dragIndex, this._dragOverIndex);
-        }
-        this._dragIndex = -1; this._dragOverIndex = -1;
-        this.requestUpdate();
     }
 
     // ── Actions Tab ───────────────────────────────────────────────────────────

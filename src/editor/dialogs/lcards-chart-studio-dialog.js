@@ -625,10 +625,12 @@ export class LCARdSChartStudioDialog extends LitElement {
                 font-size: var(--ha-font-size-m);
                 width: fit-content;
             }
+            /* tinted, not the box's own grey (HA-LCARS makes secondary-background the card
+               colour); entity nodes stay solid, so the two kinds still differ */
             .board-chip.named {
-                background: var(--secondary-background-color);
+                background: color-mix(in srgb, var(--primary-color) 35%, var(--primary-background-color));
                 color: var(--primary-text-color);
-                border: var(--ha-border-width-sm) solid var(--divider-color);
+                border: var(--ha-border-width-sm) solid color-mix(in srgb, var(--primary-color) 75%, transparent);
             }
             .board-chip ha-icon {
                 --mdc-icon-size: 16px;
