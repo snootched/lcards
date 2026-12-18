@@ -74,6 +74,7 @@ sources:
 
 - Each series becomes one gauge, slice, spoke or rectangle, named after the series. Pie, donut and polar area charts show their legend unless `style.legend.show` is `false`, because it names the slices; gauges show it when there is more than one.
 - Several series read better than one: a pie of one value is a full circle.
+- An entity series loads only its current value, not the window's history, so a busy sensor costs no more than a quiet one. While an entity has no number (`unavailable`, say), its value shows as 0.
 
 ```yaml live
 # a donut of current values

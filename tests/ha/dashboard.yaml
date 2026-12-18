@@ -809,6 +809,28 @@ views:
                       color:
                         background: "#00aa00"
       - type: custom:lcards-button
+        id: test_jinja_rule
+        preset: lozenge
+        text:
+          label:
+            content: JINJA RULE
+            show: true
+        style:
+          card:
+            color:
+              background: "#333366"
+        rules:
+          - id: test-jinja-rule
+            when:
+              condition: "{{ is_state('input_boolean.lcards_test_toggle', 'on') and 'jinja-rule' != '' }}"
+            apply:
+              overlays:
+                test_jinja_rule:
+                  style:
+                    card:
+                      color:
+                        background: "#00aa00"
+      - type: custom:lcards-button
         id: test_mixed_template
         entity: input_boolean.lcards_test_toggle
         preset: lozenge

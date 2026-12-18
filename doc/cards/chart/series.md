@@ -36,6 +36,7 @@ What each series plots and where its data comes from, how much time the chart sh
 - Charts plot numbers. The states `on`/`off`, `open`/`closed`, `true`/`false` and `active`/`inactive` plot as 1 and 0; `curve: stepline` draws them as steps.
 - Other text states (`heat`, `home`, `docked` ...) don't plot. Pick a numeric attribute instead, or use a [data source](#data-sources) with `enum_mapping` to turn each state into a number. Chart Studio warns you when a series won't plot.
 - Home Assistant doesn't keep some attributes in its history: a light's brightness, colour, colour temperature and effect, and a media player's position. A chart of one has nothing to draw, so make a template sensor of it (Settings > Devices & services > Helpers) and chart that; it records from the moment it is made.
+- Every browser tab that shows the chart downloads every recorded change in the window: about 3 MB a day for a sensor that changes every second. For a window longer than a day, Chart Studio suggests [long-term statistics](#long-term-statistics) with `period: 5minute`, a few hundred points a day. [Grouping](#grouping) smooths the line but happens after the download, so it doesn't make the download smaller.
 
 ```yaml live
 # an attribute instead of the state

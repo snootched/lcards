@@ -10,6 +10,7 @@ import { onStateChanged } from '../state-change-hub.js';
 import { BaseService } from '../../core/BaseService.js';
 import { compileRule, evalCompiled, targetsOf } from './compileConditions.js';  // ✨ NEW
 import { UnifiedTemplateEvaluator } from '../templates/UnifiedTemplateEvaluator.js';  // ✨ NEW
+import { createTemplateOwner } from '../templates/live-templates.js';
 import { resolveAnimParam, resolveAnimCommandParams } from '../animation/resolveAnimParams.js';
 import { hasLabel, registryKey, sameRegistries, resolveTarget } from '../../utils/ha-targets.js';
 
@@ -71,6 +72,14 @@ export class RulesEngine extends BaseService {
 
     // ✨ NEW: Template evaluator for Jinja2/JS conditions
     this._templateEvaluator = null;
+    /**
+     * One Jinja2 template owner per rule (live-templates.js): a rule's templates stay
+     * subscribed, and a changed result marks the rule dirty. Without them every
+     * evaluation set each template up and tore it down on the server again.
+     * @type {Map<string, import('../templates/live-templates.js').TemplateOwner>}
+     */
+    this._ruleTemplateOwners = new Map();
+    this._templateRecheckQueued = false;
 
     // ✨ NEW: Compiled rules cache
     this.compiledRules = new Map();
@@ -747,7 +756,7 @@ export class RulesEngine extends BaseService {
         // stays dirty and is evaluated again. Deleting it afterwards lost that mark: the rule
         // kept the patches it resolved before the overlays existed.
         this.dirtyRules.delete(rule.id);
-        const result = await this.evaluateRule(rule, getEntity, overlays, entity);  // ✨ CHANGED: Pass entity
+        const result = await this._evaluateRuleWithLiveTemplates(rule, getEntity, overlays, entity);
         processedRules.add(rule.id);
 
         // Get previous evaluation result to detect transitions
@@ -793,6 +802,7 @@ export class RulesEngine extends BaseService {
       for (const id of this._matchedResults.keys()) {
         if (!this.rulesById.has(id)) this._matchedResults.delete(id);
       }
+      this._releaseRemovedRuleTemplates();
       const aggregatedResult = this.aggregateResults([...this._matchedResults.values()]);
 
       // DEBUG: Log what we're returning from evaluateDirty
@@ -804,6 +814,70 @@ export class RulesEngine extends BaseService {
       });
 
       return aggregatedResult;
+  }
+
+  /**
+   * evaluateRule with the rule's Jinja2 templates kept subscribed: the shared template
+   * evaluator renders through the rule's owner for this evaluation (rules evaluate one
+   * at a time, through _evalQueue), and a template the rule no longer uses is let go.
+   * @private
+   */
+  async _evaluateRuleWithLiveTemplates(rule, getEntity, overlays, entity) {
+    const evaluator = this._templateEvaluator;
+    const context = evaluator?.context;
+    if (!evaluator || !context || !rule?.id) return this.evaluateRule(rule, getEntity, overlays, entity);
+    let owner = this._ruleTemplateOwners.get(rule.id);
+    if (!owner) {
+      const id = rule.id;
+      owner = createTemplateOwner(() => this._onRuleTemplateChanged(id));
+      this._ruleTemplateOwners.set(id, owner);
+    }
+    const pass = owner.beginPass();
+    context._liveTemplates = owner;
+    // Jinja2 conditions render with the current hass: the evaluator was created
+    // without one, and only a matched rule's patch values used to give it one, so a
+    // Jinja2 condition evaluated before that failed to render
+    const hass = this.systemsManager?.getHass?.();
+    if (hass) {
+      context.hass = hass;
+      evaluator.hass = hass;
+    }
+    try {
+      return await this.evaluateRule(rule, getEntity, overlays, entity);
+    } finally {
+      context._liveTemplates = undefined;
+      owner.endPass(pass);
+    }
+  }
+
+  /**
+   * A rule's Jinja2 result changed in Home Assistant: evaluate the rule again. Several
+   * changes at once run the re-evaluation callbacks once.
+   * @param {string} ruleId
+   * @private
+   */
+  _onRuleTemplateChanged(ruleId) {
+    if (!this.rulesById?.has(ruleId)) return;
+    this.dirtyRules.add(ruleId);
+    if (this._templateRecheckQueued) return;
+    this._templateRecheckQueued = true;
+    queueMicrotask(() => {
+      this._templateRecheckQueued = false;
+      this._runReEvaluationCallbacks('template result changed');
+    });
+  }
+
+  /**
+   * Let go of the templates of rules that are gone (they close after a short delay).
+   * @param {boolean} [all] - every rule's (engine teardown)
+   * @private
+   */
+  _releaseRemovedRuleTemplates(all = false) {
+    for (const [id, owner] of this._ruleTemplateOwners) {
+      if (!all && this.rulesById?.has(id)) continue;
+      owner.release();
+      this._ruleTemplateOwners.delete(id);
+    }
   }
 
   /**
@@ -2002,6 +2076,8 @@ export class RulesEngine extends BaseService {
         lcardsLog.warn('[RulesEngine] Error cleaning up HASS subscription:', error);
       }
     }
+
+    this._releaseRemovedRuleTemplates(true);
 
     // CHANGED: Clear all re-evaluation callbacks
     this._reEvaluationCallbacks = [];

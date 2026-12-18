@@ -158,6 +158,10 @@ export class DataSource {
       received: 0,
       invalid: 0,
       historyLoaded: 0,
+      // History rows received and websocket requests sent by the preload (rows
+      // fetched against points loaded shows what the buffer could not keep)
+      historyFetched: 0,
+      historyRequests: 0,
       updates: 0,
       lastUpdate: null
     };
@@ -367,7 +371,8 @@ export class DataSource {
 
   /**
    * Preload history: the same points the editor's processor preview fetches
-   * (history-fetch.js: hourly statistics, else state history, else REST).
+   * (history-fetch.js: state history, else hourly statistics, else REST), but
+   * only the newest the buffer keeps.
    * @private
    */
   async _preloadHistory() {
@@ -378,9 +383,12 @@ export class DataSource {
     if (!historySettings(this.cfg).enabled) return;
 
     lcardsLog.trace(`[DataSource] 🔄 Preloading history for ${this.cfg.entity}`);
-    const { points, method } = await fetchDataSourceHistory(this.hass, this.cfg);
+    // Only as much history as the buffer keeps (history-fetch.js walks back from now)
+    const { points, method, fetched, requests } = await fetchDataSourceHistory(this.hass, this.cfg, { maxPoints: this.buffer.capacity });
+    this._stats.historyFetched += fetched;
+    this._stats.historyRequests += requests;
     this._loadHistoryPoints(points);
-    lcardsLog.trace(`[DataSource] ✅ Loaded ${points.length} history points (${method})`);
+    lcardsLog.trace(`[DataSource] ✅ Loaded ${points.length} history points from ${fetched} rows in ${requests} requests (${method})`);
   }
 
   /**

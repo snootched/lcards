@@ -20,6 +20,8 @@ import { LCARdS_VERSION } from '../lcards-vars.js';
 import { lcardsLog, lcardsGetGlobalLogLevel, getRecentLogEntries } from './lcards-logging.js';
 import { copyTextToClipboard } from './clipboard-utils.js';
 import { evaluateSupportChecks, formatSupportMarkdown, buildIssueUrl } from './support-info-format.js';
+import { liveTemplateStats } from '../core/templates/live-templates.js';
+import { oneShotRenderCount } from '../core/templates/HATemplateEvaluator.js';
 
 /** Longest we wait for IntegrationService's probe (incl. retries) before reporting. */
 const INTEGRATION_READY_TIMEOUT_MS = 15000;
@@ -100,6 +102,21 @@ async function fetchBackend(hass, integrationAvailable) {
     }
 }
 
+/**
+ * Jinja2 templates kept subscribed on the connection and one-shot renders since
+ * load (live-templates.js, HATemplateEvaluator).
+ * @param {any} hass
+ */
+export function templateCounts(hass) {
+    const stats = hass?.connection ? liveTemplateStats(hass.connection) : null;
+    return {
+        open: stats?.open ?? null,
+        shared: stats?.shared ?? null,
+        keyedByVariables: stats?.keyedByVariables ?? null,
+        oneShotRenders: oneShotRenderCount(),
+    };
+}
+
 function collectDataSources(core) {
     const sources = core?.dataSourceManager?.sources;
     if (!(sources instanceof Map)) return [];
@@ -146,6 +163,8 @@ export async function collectSupportInfo({ hass, includeConfig = false } = {}) {
             registeredCards: (/** @type {any} */ (window).customCards ?? [])
                 .map(c => c.type).filter(t => typeof t === 'string' && t.startsWith('lcards-')),
             dataSourceCount: core?.dataSourceManager?.sources?.size ?? null,
+            // Counts only: template text can name the user's entities
+            templates: templateCounts(hass),
             alertMode: core?.themeManager?.getAlertMode?.() ?? null,
             lcardsTheme: core?.themeManager?.getActiveTheme?.()?.id ?? null,
         },

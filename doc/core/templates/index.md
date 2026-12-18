@@ -107,6 +107,7 @@ grid_options:
 - The value arrives a moment after the card draws, since Home Assistant renders it. On an error, or with no answer in 5 seconds, the template is shown as written.
 - Home Assistant follows every entity the template reads and sends a new value when one changes, so a Jinja2 template keeps itself up to date (see [automatic tracking](#automatic-tracking) for the card's other templates).
 - The card's `config` and `variables`, and `user` (the user's name), are passed in: `{{ variables.room }}` works.
+- Each template stays open with Home Assistant in every browser tab that shows the card. For a plain state, a [token](#token-templates) is cheaper: `{entity.state}` or `{states.sensor.x.state}` instead of `{{ states('sensor.x') }}`. The config checker points these out.
 
 ```yaml live controls
 type: custom:lcards-button

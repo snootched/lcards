@@ -329,7 +329,12 @@ test('the plugin hook runs the checker on LCARdS YAML only: errors block, warnin
     const byof = runHook('byof.yaml', 'type: custom:lcards-button\ntext:\n  name:\n    content: X\n    font_family: lcards_swiss_911\n');
     assert.equal(byof.decision, undefined);
     assert.match(byof.hookSpecificOutput.additionalContext, /- info text\.name\.font_family .*bring-your-own font/);
-    assert.match(byof.hookSpecificOutput.additionalContext, /Pass each info note on to the user/);
+    assert.match(byof.hookSpecificOutput.additionalContext, /info note is advice, not a fault: tell the user/);
+    // A Jinja2 state read: a suggestion to pass on, applied only if the user agrees (2026-12-17)
+    const jinja = runHook('jinja.yaml', "type: custom:lcards-button\nentity: sensor.t\ntext:\n  name:\n    content: \"{{ states('sensor.t') }}\"\n");
+    assert.equal(jinja.decision, undefined);
+    assert.match(jinja.hookSpecificOutput.additionalContext, /- info text\.name\.content .*\{entity\.state\}/);
+    assert.match(jinja.hookSpecificOutput.additionalContext, /only if they agree/);
     assert.doesNotMatch(byof.hookSpecificOutput.additionalContext, /Check each warning/);
     assert.equal(runHook('stock.yaml', 'type: markdown\ncontent: hi\n'), null, 'non-LCARdS YAML is left alone');
     assert.equal(runHook('notes.md', 'type: custom:lcards-button\nbogus: 1\n'), null, 'only .yaml/.yml files');

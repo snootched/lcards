@@ -233,6 +233,13 @@ async function evalJinja2(tree, ctx) {
     // Evaluate Jinja2 template - result is a string
     const result = await ctx.unifiedTemplateEvaluator.evaluateAsync(tree.template);
 
+    // A template that failed to render (no connection, a template error) comes back
+    // as its own text, which the truthy fallback below took as a match
+    if (result === tree.template) {
+      lcardsLog.warn('[evalJinja2] Template did not render; the condition is false:', tree.template);
+      return false;
+    }
+
     lcardsLog.trace('[evalJinja2] Template:', tree.template);
     lcardsLog.trace('[evalJinja2] Raw result:', result, 'Type:', typeof result);
 

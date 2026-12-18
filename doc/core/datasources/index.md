@@ -59,8 +59,8 @@ grid_options:
 
 **A data source needs only an `entity`; the other keys set how much it keeps, how often it updates cards, and how much history it preloads.** The defaults suit most cards.
 
-- History is preloaded when the card loads: every recorded change over `history.hours`, or Home Assistant's hourly statistics when the recorder has none (for the entity state, not an attribute).
-- The buffer holds a number of points, not a span of time: a sensor that reports once a minute keeps ten hours of values in the default 600 points, and a preload longer than that keeps only its newest points.
+- History is preloaded when the card loads: the recorded changes over `history.hours`, or Home Assistant's hourly statistics when the recorder has none (for the entity state, not an attribute).
+- The buffer holds a number of points, not a span of time: a sensor that reports once a minute keeps ten hours of values in the default 600 points. The preload fetches only as far back as it needs to fill the buffer, so a busy sensor loads quickly even with a long `history.hours`. A [`duration`](./processor-reference#duration) processor, [`statistics`](./processor-reference#statistics) over the session, and an `attribute` source still load the whole span.
 - A change after a quiet spell reaches cards at once. Rapid changes are merged before cards hear of them: at most one update every `min_emit_ms`, sent `coalesce_ms` after the last change of a burst, and never held back longer than `max_delay_ms`. The merged update carries the newest value; the buffer and the processors still see every change.
 
 ### Top-Level Fields

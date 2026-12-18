@@ -149,8 +149,36 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
                 color: var(--warning-color);
             }
 
-            .mistake code {
+            .mistake code,
+            .suggestion code {
                 font-family: var(--code-font-family, var(--ha-font-family-code, monospace));
+            }
+
+            .suggestion {
+                display: flex;
+                align-items: flex-start;
+                gap: var(--ha-space-2);
+                font-size: var(--ha-font-size-s);
+                color: var(--secondary-text-color);
+            }
+
+            .suggestion ha-icon {
+                --mdc-icon-size: 16px;
+                flex: none;
+                margin-top: 1px;
+            }
+
+            .suggestion-body {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: var(--ha-space-1);
+            }
+
+            .suggestion-text {
+                overflow-wrap: anywhere;
             }
 
             .empty {
@@ -258,8 +286,49 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
                     <span class="value">${row.status === 'pending' ? 'Evaluating…' : row.result || '(empty)'}</span>
                 </div>
                 ${row.mistakes.map(m => html`<div class="mistake"><code>${m.match}</code>: ${m.message}</div>`)}
+                ${row.suggestion ? this._renderSuggestion(row) : ''}
             </div>
         `;
+    }
+
+    /**
+     * A plain Jinja2 state read: say which token does it in the browser, and offer
+     * to write it (another entity goes into triggers_update too, so the card follows it).
+     * @param {any} row
+     */
+    _renderSuggestion(row) {
+        const s = row.suggestion;
+        return html`
+            <div class="suggestion">
+                <ha-icon icon="mdi:lightbulb-outline"></ha-icon>
+                <div class="suggestion-body">
+                    <span class="suggestion-text">
+                        This only reads a state: <code>${s.token}</code> gives it in the browser,
+                        with no template kept open with Home Assistant in each tab.
+                        ${s.own ? '' : html`The card follows ${s.entity} through <code>triggers_update</code>, which this adds.`}
+                        A token shows the state as Home Assistant does (translated, with its unit); set the field's display format to raw for the plain state.
+                    </span>
+                    <ha-button size="s" appearance="plain" @click=${() => this._applySuggestion(row)}>Use the token</ha-button>
+                </div>
+            </div>
+        `;
+    }
+
+    /** Write a suggestion's token (and triggers_update for another entity) through the editor. */
+    _applySuggestion(row) {
+        const s = row.suggestion;
+        if (!s || !this.editor?._updateConfig) return;
+        const config = this.editor.config ?? this.config ?? {};
+        const root = pathSegments(row.path)[0];
+        const next = withValueAt(config, row.path, s.replaced);
+        /** @type {Record<string, any>} */
+        const patch = { [root]: next[root] };
+        if (!s.own) {
+            const watched = Array.isArray(config.triggers_update) ? config.triggers_update : [];
+            if (!watched.includes(s.entity)) patch.triggers_update = [...watched, s.entity];
+        }
+        this.editor._updateConfig(patch);
+        lcardsLog.debug('[TemplateEvaluationTab] Applied token suggestion to', row.path);
     }
 
     /** @param {{template?: string, path?: string}} [initialData] */

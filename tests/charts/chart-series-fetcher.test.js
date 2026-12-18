@@ -203,3 +203,45 @@ test('history: a live change draws at once (a rolling window ends now at every f
         fetcher.stop();
     }
 });
+
+import { LATEST_LOOKBACK_MS } from '../../src/charts/chart-series-fetcher.js';
+
+test('latest-value charts: history from a minute before now, not the window start; only the newest points kept', async () => {
+    // 2026-12-17: a gauge streamed the whole 24 h window to draw one number
+    const [gauge] = normalizeChartSources({ chart_type: 'gauge', sources: [{ entity: 'sensor.power' }] });
+    assert.equal(gauge.latestOnly, true);
+    const [line] = normalizeChartSources({ chart_type: 'line', sources: [{ entity: 'sensor.power' }] });
+    assert.equal(line.latestOnly, undefined);
+    const [stats] = normalizeChartSources({ chart_type: 'pie', sources: [{ entity: 'sensor.energy', statistics: { period: 'day' } }] });
+    assert.equal(stats.latestOnly, undefined, 'statistics stay a total over the window');
+
+    const conn = mockConnection();
+    const { fetcher, updates } = makeFetcher(conn);
+    const before = Date.now();
+    fetcher.start([gauge], { graph_span: '24h' });
+    await tick();
+    const sub = conn.subs[0];
+    const start = new Date(sub.message.start_time).getTime();
+    assert.ok(start >= before - LATEST_LOOKBACK_MS - 1000 && start <= Date.now() - LATEST_LOOKBACK_MS + 1000, 'a minute back');
+
+    const now = Date.now() / 1000;
+    sub.cb({ states: { 'sensor.power': [{ s: '5', lu: now - 60 }] } });
+    for (let i = 0; i < 30; i++) sub.cb({ states: { 'sensor.power': [{ s: String(i), lu: now - 30 + i }] } });
+    await tick();
+    const last = updates.at(-1);
+    assert.ok(last.points.length <= 11, `kept ${last.points.length}`);
+    assert.equal(last.points.at(-1).v, 29);
+    fetcher.stop();
+});
+
+test('latest-value charts: a window in the past loads the minute before its end', async () => {
+    const [gauge] = normalizeChartSources({ chart_type: 'gauge', sources: [{ entity: 'sensor.power' }] });
+    const conn = mockConnection();
+    const { fetcher } = makeFetcher(conn);
+    fetcher.start([gauge], { graph_span: '1d', span: { start: 'day', offset: '-1d' } });
+    await tick();
+    const sub = conn.subs[0];
+    const end = new Date(sub.message.end_time).getTime();
+    assert.equal(end - new Date(sub.message.start_time).getTime(), LATEST_LOOKBACK_MS);
+    fetcher.stop();
+});

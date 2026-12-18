@@ -655,3 +655,41 @@ test('split: a chart type that can\'t split, several y axes or stacks get a warn
     assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart', card: 'deck', split: 'toggle' } }).filter((i) => i.severity === 'error').length, 0);
     assert.equal(check({ type: 'custom:lcards-button', tap_action: { action: 'split-chart' } }).filter((i) => i.message.includes('split-chart needs card')).length, 1);
 });
+
+test('long-history: entity history over more than 24 h suggests 5-minute statistics', () => {
+    const longIssues = (config) => check(config).filter((i) => i.code === 'long-history');
+    const chart = (extra) => ({ type: 'custom:lcards-chart', sources: [{ entity: 'sensor.a' }], ...extra });
+    assert.equal(longIssues(chart({})).length, 0); // the default 24 h
+    assert.equal(longIssues(chart({ graph_span: '24h' })).length, 0);
+    const [issue] = longIssues(chart({ graph_span: '7d' }));
+    assert.equal(issue.path, 'sources[0]');
+    assert.match(issue.message, /168 h window: about 22 MB/);
+    assert.match(issue.message, /Period 5 minutes/);
+    assert.equal(issue.severity, 'info');
+    // grouping still downloads every change
+    assert.match(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'sensor.a', group_by: { duration: '1h' } }] }))[0].message, /after the download/);
+    // statistics, attributes, latest-value types and timelines: no hint
+    assert.equal(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'sensor.a', statistics: { period: '5minute' } }] })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', sources: [{ entity: 'climate.a', attribute: 'current_temperature' }] })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'gauge' })).length, 0);
+    assert.equal(longIssues(chart({ graph_span: '7d', chart_type: 'rangeBar' })).length, 0);
+});
+
+test('jinja-state: a plain {{ states() }} read in text suggests a token (info)', () => {
+    const hints = (config) => check(config).filter((i) => i.code === 'jinja-state');
+    const own = hints({ type: 'custom:lcards-button', entity: 'sensor.t', text: { name: { content: "Temp {{ states('sensor.t') }} °C" } } });
+    assert.equal(own.length, 1);
+    assert.equal(own[0].severity, 'info');
+    assert.equal(own[0].path, 'text.name.content');
+    assert.match(own[0].message, /\{entity\.state\}/);
+    assert.match(own[0].message, /display_format: raw/);
+    const other = hints({ type: 'custom:lcards-elbow', text: { label: { content: '{{ states("light.desk") }}' } } });
+    assert.match(other[0].message, /\{states\.light\.desk\.state\}/);
+    assert.match(other[0].message, /triggers_update/);
+    assert.match(other[0].message, /display_format: raw/);
+    // more than a plain read, or not a token place: no hint
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') | float | round(1) }}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') }} / {{ states('sensor.u') }}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{% if is_state('a.b', 'on') %}{{ states('sensor.t') }}{% endif %}" } } }).length, 0);
+    assert.equal(hints({ type: 'custom:lcards-data-grid', text: { a: { content: "{{ states('sensor.t') }}" } } }).length, 0);
+});

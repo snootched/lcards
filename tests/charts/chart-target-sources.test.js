@@ -69,3 +69,15 @@ test('a target source\'s filter narrows what it expands to and is not copied ont
         () => ['sensor.a', 'sensor.b']);
     assert.deepEqual(series.map(s => [s.entity, s.type, 'filter' in s]), [['sensor.a', 'area', false], ['sensor.b', 'area', false]]);
 });
+
+import { longHistoryHint } from '../../src/charts/chart-sources.js';
+
+test('longHistoryHint: no hint for an entity Home Assistant keeps no statistics for', () => {
+    const series = { kind: 'history', entity: 'sensor.a' };
+    const config = { graph_span: '3d' };
+    assert.match(longHistoryHint(series, config) ?? '', /72 h window/);
+    assert.match(longHistoryHint(series, config, () => ({ attributes: { state_class: 'measurement' } })) ?? '', /statistics/);
+    assert.equal(longHistoryHint(series, config, () => ({ attributes: {} })), null);
+    assert.equal(longHistoryHint({ ...series, keepState: true }, config), null);
+    assert.equal(longHistoryHint(series, { ...config, chart_type: 'polarBar', chart_variant: 'wind_rose' }), null);
+});

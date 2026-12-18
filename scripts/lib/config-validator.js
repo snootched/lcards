@@ -26,6 +26,8 @@ import Ajv from 'ajv';
 import { isTemplateString } from '../../src/utils/template-string.js';
 import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
 import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
+import { normalizeChartSources, longHistoryHint } from '../../src/charts/chart-sources.js';
+import { plainJinjaStateHint, TOKEN_TEXT_CARDS } from '../../src/core/templates/plain-jinja-state.js';
 import { migrateDataGridConfig } from '../../src/data-grid/data-grid-config-migration.js';
 import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
@@ -431,6 +433,24 @@ export function animationParamIssues(node) {
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
     out.push({ path, message: `the ${value.preset} preset needs ${list}; without ${missing.length > 1 ? 'them' : 'it'} the animation does nothing` });
   });
+  return out;
+}
+
+/**
+ * Text whose only Jinja2 is a plain state read: a token gives it in the browser
+ * (src/core/templates/plain-jinja-state.js, shared with the editor's Templates tab).
+ * @param {any} node
+ * @param {string} tag
+ * @returns {{path: string, message: string}[]}
+ */
+export function plainJinjaStateIssues(node, tag) {
+  if (!TOKEN_TEXT_CARDS.has(tag) || !node?.text || typeof node.text !== 'object') return [];
+  /** @type {{path: string, message: string}[]} */
+  const out = [];
+  for (const [field, cfg] of Object.entries(node.text)) {
+    const hint = plainJinjaStateHint(/** @type {any} */ (cfg)?.content, node.entity);
+    if (hint) out.push({ path: `text.${field}.content`, message: hint.message });
+  }
   return out;
 }
 
@@ -959,6 +979,15 @@ export function createConfigValidator({ entries, registries = null }) {
       else if (Array.isArray(node.yaxis) && node.yaxis.length > 1) add('warning', 'chart-split', 'split', 'a chart with several y axes doesn\'t split: leave out yaxis, or split')
       else if (Array.isArray(node.sources) && node.sources.some((/** @type {any} */ s) => s && typeof s.stack === 'string' && s.stack)) add('warning', 'chart-split', 'split', 'stacked series stack only while joined: split draws each series in its own small chart');
     }
+    // Entity history over a long window downloads every change: suggest 5-minute statistics
+    // (info: advice, not a fault; strict doc checks skip it)
+    if (tag === 'lcards-chart' && Array.isArray(node.sources)) {
+      node.sources.forEach((/** @type {any} */ source, /** @type {number} */ i) => {
+        const [series] = normalizeChartSources({ ...node, sources: [source] });
+        const hint = series && longHistoryHint(series, node);
+        if (hint) add('info', 'long-history', `sources[${i}]`, hint);
+      });
+    }
     // style.bar.segments: a stacked bar series keeps plain bars (the blocks of one bar would run into the next)
     if (tag === 'lcards-chart' && node.style?.bar?.segments && Array.isArray(node.sources)) {
       const barTypes = ['bar', 'column'];
@@ -1014,6 +1043,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const r of msdRulePatchIssues(node, tag)) add('warning', 'rule-patch', r.path, r.message);
     for (const r of animationParamIssues(node)) add('warning', 'missing-param', r.path, r.message);
     for (const r of cutValueIssues(node)) add('warning', 'cut-value', r.path, r.message);
+    for (const r of plainJinjaStateIssues(node, tag)) add('info', 'jinja-state', r.path, r.message);
     for (const r of legacyActionIssues(node)) add('warning', 'legacy-action', r.path, r.message);
     for (const r of gridAreaIssues(node)) add('error', 'grid-areas', r.path, r.message);
     return issues;

@@ -574,6 +574,36 @@ test('rules: `condition: |` block-scalar JavaScript rule matches (S2 fix)', asyn
     expect(errors).toEqual([]);
 });
 
+test('rules: a Jinja2 condition follows the entity, starts unmatched and stays subscribed (no render_template per change)', async ({ page }) => {
+    // 2026-12-17 (history-load phase 3): rule templates rendered once per evaluation
+    // (subscribe, result, unsubscribe), and before a matched rule gave the evaluator
+    // hass a Jinja2 condition did not render and its text counted as a match.
+    /** @type {string[]} */
+    const templates = [];
+    page.on('websocket', (ws) => ws.on('framesent', ({ payload }) => {
+        try {
+            const j = JSON.parse(String(payload));
+            for (const m of Array.isArray(j) ? j : [j]) if (m?.type === 'render_template') templates.push(m.template);
+        } catch { /* not JSON */ }
+    }));
+    await client.callService('input_boolean', 'turn_off', { entity_id: 'input_boolean.lcards_test_toggle' });
+    const errors = await openDashboard(page, 'rules');
+    await expect.poll(() => buttonFill(page, 'JINJA RULE'), { timeout: 10_000 }).toBe('rgb(51, 51, 102)');
+    await page.waitForTimeout(1500);
+    expect(await buttonFill(page, 'JINJA RULE'), 'not matched while the toggle is off').toBe('rgb(51, 51, 102)');
+    const mine = () => templates.filter((t) => t.includes('jinja-rule')).length;
+    const before = mine();
+    expect(before).toBeGreaterThan(0);
+    for (let i = 0; i < 2; i++) {
+        await client.callService('input_boolean', 'turn_on', { entity_id: 'input_boolean.lcards_test_toggle' });
+        await expect.poll(() => buttonFill(page, 'JINJA RULE'), { timeout: 10_000 }).toBe('rgb(0, 170, 0)');
+        await client.callService('input_boolean', 'turn_off', { entity_id: 'input_boolean.lcards_test_toggle' });
+        await expect.poll(() => buttonFill(page, 'JINJA RULE'), { timeout: 10_000 }).toBe('rgb(51, 51, 102)');
+    }
+    expect(mine(), 'no subscription per change').toBe(before);
+    expect(errors).toEqual([]);
+});
+
 test('templates: {token} and {{ jinja }} mixed in one label both render (S2 fix)', async ({ page }) => {
     const errors = await openDashboard(page, 'rules');
     const label = page.locator('lcards-button', { has: page.locator('text[data-field-id="label"]') })

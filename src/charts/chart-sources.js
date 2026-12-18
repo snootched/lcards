@@ -8,6 +8,13 @@
 
 import { migrateChartConfig, isTargetSource } from './chart-config-migration.js';
 import { ARRAY_FUNCS } from './chart-group-by.js';
+import { parseDuration, DEFAULT_GRAPH_SPAN } from './chart-span.js';
+import { LATEST_VALUE_TYPES } from './chart-type-options.js';
+
+/** A history series over a window longer than this (ms) gets the long history hint. */
+export const LONG_HISTORY_MS = 24 * 3_600_000;
+/** Bytes of one minimal history row on the wire (measured 36-40, 2026-12-17). */
+const HISTORY_ROW_BYTES = 36;
 
 /** Chart types state bands draw on: a time x-axis (not horizontal bars, heatmaps or one-value charts). */
 export const STATE_BAND_CHART_TYPES = new Set(['line', 'area', 'column', 'scatter', 'rangeArea', 'rangeBar', 'candlestick', 'boxPlot']);
@@ -24,6 +31,8 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
  * @property {string} [datasource]
  * @property {string} [buffer]
  * @property {{func?: string, duration: string, fill?: string}} [group_by]
+ * @property {boolean} [latestOnly] - history for a chart of latest values (pie, gauge ...):
+ *   only the newest values are loaded and kept
  * @property {string} [name]
  * @property {string} [unit]
  * @property {number} [float_precision]
@@ -77,8 +86,14 @@ export function normalizeChartSources(config, expand = undefined) {
           fetchMinMax: canonical.chart_type === 'rangeArea' && !item.group_by
         };
       }
-      // A timeline draws runs of one state: history kept as text, not numbers
-      return { ...item, kind: 'history', ...(canonical.chart_type === 'rangeBar' && { keepState: true }) };
+      // A timeline draws runs of one state: history kept as text, not numbers. A chart
+      // of latest values draws only the newest number: no history over the window
+      return {
+        ...item,
+        kind: 'history',
+        ...(canonical.chart_type === 'rangeBar' && { keepState: true }),
+        ...(LATEST_VALUE_TYPES.has(canonical.chart_type) && { latestOnly: true })
+      };
     });
 }
 
@@ -115,6 +130,36 @@ export function unrecordedAttributeProblem(entityId, attribute) {
   if (!UNRECORDED_ATTRIBUTES[domain]?.includes(attribute)) return null;
   const what = domain === 'light' ? 'a light\'s' : 'a media player\'s';
   return `Home Assistant doesn't keep ${what} ${attribute.replace(/_/g, ' ')} in its history, so there is nothing to draw. Make a template sensor of it (Settings > Devices & services > Helpers) and chart that instead: it records from the moment it is made`;
+}
+
+/**
+ * A hint for an entity history series over a long window, or null. History loads
+ * every recorded change in the window (grouping happens after the download), so a
+ * busy sensor over days is megabytes in every browser tab that shows the chart;
+ * Home Assistant's 5-minute statistics are a few hundred rows a day. Not for
+ * series that need the states as they were (timelines, state bands, a wind rose),
+ * attributes (no statistics), or chart types that show only the latest value.
+ * @param {Record<string, any>} series - normalizeChartSources() output
+ * @param {Record<string, any>} config - Chart card config (`chart_type`, `chart_variant`, `graph_span`)
+ * @param {(entityId: string) => any} [getState] - an entity's state object: no hint
+ *   when it has no state_class (Home Assistant keeps no statistics for it)
+ * @returns {string|null}
+ */
+export function longHistoryHint(series, config, getState) {
+  if (series?.kind !== 'history' || !series.entity || series.attribute || series.keepState || series.band) return null;
+  const chartType = config?.chart_type || 'line';
+  if (LATEST_VALUE_TYPES.has(chartType) || chartType === 'rangeBar') return null;
+  if (chartType === 'polarBar' && config?.chart_variant === 'wind_rose') return null;
+  const span = Math.abs(parseDuration(config?.graph_span ?? DEFAULT_GRAPH_SPAN) ?? 0);
+  if (!(span > LONG_HISTORY_MS)) return null;
+  const state = getState?.(series.entity);
+  if (state && !state.attributes?.state_class) return null;
+  const hours = Math.round(span / 3_600_000);
+  const mb = (span / 1000 * HISTORY_ROW_BYTES) / 1e6;
+  const size = mb >= 10 ? Math.round(mb) : mb.toFixed(1);
+  return `Entity history loads every recorded change over the ${hours} h window${series.group_by ? ' (grouping happens after the download)' : ''}: `
+    + `about ${size} MB for a sensor that changes every second, in every tab that shows the chart. `
+    + 'For a long window use Entity long-term statistics with Period 5 minutes (sensors with a state class)';
 }
 
 /**

@@ -353,6 +353,8 @@ processor_name:
 
 `avg` and `stddev` are accepted as aliases of `mean` and `std_dev`. Defaults: `window: session`, `stats: [min, max, mean]`. A time window covers this processor's own recent inputs, up to the data source's buffer size (`window_seconds` x 10 points, at least 60; 600 by default).
 
+`window: session` covers every value since the dashboard opened, preloaded history included, however long the page stays open. `median`, `q1` and `q3` over the session use the newest 10,000 values; the other statistics use them all.
+
 ### Output
 
 Returns an object with the requested stats, plus `oldest` and `newest` (timestamps of the first and last value in the window) and `window`:

@@ -193,3 +193,50 @@ test('base processor: disabled passes through; stats count executions', () => {
     on.resetStats();
     assert.equal(on.getStats().executions, 0);
 });
+
+import { SESSION_ORDER_CAP } from '../../src/core/data-sources/processors/StatisticsProcessor.js';
+
+test('statistics: the session keeps running totals, not every value (2026-12-17: it grew without end)', () => {
+    const buf = bufferOf();
+    const p = new StatisticsProcessor({ stats: ['min', 'max', 'mean', 'std_dev', 'range', 'count', 'sum'] });
+    const values = Array.from({ length: 200_000 }, (_, i) => Math.sin(i / 50) * 10 + (i % 7));
+    let out;
+    // 200,000 values: Math.min(...values) overflowed the stack long before this
+    values.forEach((v, i) => { out = p.process(v, i * 1000, buf, {}); });
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const std = Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
+    let min = Infinity, max = -Infinity;
+    for (const v of values) { min = Math.min(min, v); max = Math.max(max, v); }
+    assert.equal(out.count, 200_000);
+    assert.equal(out.min, min);
+    assert.equal(out.max, max);
+    assert.equal(out.range, max - min);
+    assert.ok(Math.abs(out.mean - mean) < 1e-9);
+    assert.ok(Math.abs(out.std_dev - std) < 1e-6);
+    assert.equal(out.oldest, 0);
+    assert.equal(out.newest, 199_999_000);
+    assert.equal(p._sessionOrder, null, 'no list of values without median or quartiles');
+    assert.equal(p._windowInputs.length, 0);
+});
+
+test('statistics: session median and quartiles use the newest values, capped', () => {
+    const buf = bufferOf();
+    const p = new StatisticsProcessor({ stats: ['median', 'q1', 'q3', 'count'] });
+    const n = SESSION_ORDER_CAP * 3;
+    let out;
+    // the first two thirds are 0, the newest third 1..cap
+    for (let i = 0; i < n; i++) out = p.process(i < n - SESSION_ORDER_CAP ? 0 : i - (n - SESSION_ORDER_CAP) + 1, i, buf, {});
+    assert.ok(p._sessionOrder.length <= SESSION_ORDER_CAP * 1.1);
+    assert.equal(out.count, n, 'count is the whole session');
+    assert.equal(out.median, (SESSION_ORDER_CAP + 1) / 2, 'median of the newest values');
+    assert.ok(out.q1 > 0);
+});
+
+test('statistics: a time window keeps nothing for the session', () => {
+    const buf = bufferOf();
+    const p = new StatisticsProcessor({ window: '1h', stats: ['min', 'max', 'median'] });
+    for (let i = 0; i < 5000; i++) p.process(i, i * 1000, buf, {});
+    assert.equal(p._sessionOrder, null);
+    assert.equal(p._session.count, 0);
+    assert.ok(p._windowInputs.length <= 1000);
+});
