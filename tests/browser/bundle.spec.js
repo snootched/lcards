@@ -84,7 +84,10 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // section strategy registration took it to 2.301 MB; the generators stay lazy.
     // 2,350,000 until 2026-12-03: the one font loader (2026.12.0 F0: font stacks, stylesheet
     // URLs and the wait for the font packs moved into AssetManager) took it to 2.3503 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_400_000);
+    // 2,400,000 until 2026-12-17: history-load (rule template owners, the backwards
+    // history preload, statistics running totals, the latest-value chart lookback and the
+    // template stats) took it to 2.403 MB; the editor side (token suggestion) stays lazy.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_450_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that

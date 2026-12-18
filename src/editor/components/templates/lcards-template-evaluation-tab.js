@@ -305,9 +305,8 @@ export class LCARdSTemplateEvaluationTab extends LitElement {
                     <span class="suggestion-text">
                         This only reads a state: <code>${s.token}</code> gives it in the browser,
                         with no template kept open with Home Assistant in each tab.
-                        ${s.own
-                            ? 'It shows the state as Home Assistant does (translated, with its unit); set the field\'s display format to raw for the plain state.'
-                            : html`The card follows ${s.entity} through <code>triggers_update</code>, which this adds.`}
+                        ${s.own ? '' : html`The card follows ${s.entity} through <code>triggers_update</code>, which this adds.`}
+                        A token shows the state as Home Assistant does (translated, with its unit); set the field's display format to raw for the plain state.
                     </span>
                     <ha-button size="s" appearance="plain" @click=${() => this._applySuggestion(row)}>Use the token</ha-button>
                 </div>

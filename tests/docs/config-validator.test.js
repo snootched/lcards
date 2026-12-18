@@ -686,6 +686,7 @@ test('jinja-state: a plain {{ states() }} read in text suggests a token (info)',
     const other = hints({ type: 'custom:lcards-elbow', text: { label: { content: '{{ states("light.desk") }}' } } });
     assert.match(other[0].message, /\{states\.light\.desk\.state\}/);
     assert.match(other[0].message, /triggers_update/);
+    assert.match(other[0].message, /display_format: raw/);
     // more than a plain read, or not a token place: no hint
     assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') | float | round(1) }}" } } }).length, 0);
     assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{{ states('sensor.t') }} / {{ states('sensor.u') }}" } } }).length, 0);

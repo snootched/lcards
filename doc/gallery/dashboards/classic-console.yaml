@@ -1533,9 +1533,12 @@ views:
           - type: custom:lcards-button
             preset: text-only
             min_height: 0
+            triggers_update:
+              - input_number.lcards_test_warp_factor
             text:
               label:
-                content: '{{ states(''input_number.lcards_test_warp_factor'') }}'
+                content: '{states.input_number.lcards_test_warp_factor.state}'
+                display_format: raw
                 show: true
                 position: center-right
                 font_size: 30

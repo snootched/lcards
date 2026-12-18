@@ -25,9 +25,10 @@ export function isTokenTextPath(path) {
 
 /**
  * The token for a text value whose only Jinja2 is a plain state read, or null.
- * The card's own entity gets `{entity.state}` (the state as Home Assistant shows
- * it, translated with its unit); another entity `{states.x.state}`, which the card
- * follows only when it is in `triggers_update`.
+ * The card's own entity gets `{entity.state}`, another entity `{states.x.state}`,
+ * which the card follows only when it is in `triggers_update`. Both show the state
+ * as Home Assistant does (translated, with its unit); the field's `display_format:
+ * raw` gives the plain state Jinja2 gave.
  * @param {unknown} content - The text field's content
  * @param {string} [cardEntity] - The card's `entity`
  * @returns {{expression: string, entity: string, own: boolean, token: string, replaced: string, message: string} | null}
@@ -47,8 +48,7 @@ export function plainJinjaStateHint(content, cardEntity) {
         token,
         replaced: content.replace(match[0], token),
         message: `${match[0]} only reads a state: ${token} gives it in the browser, with no template subscription in each tab`
-            + (own
-                ? ' (it shows the state as Home Assistant does, translated with its unit; display_format: raw for the plain state)'
-                : ` (add ${entity} to triggers_update so the card follows it)`),
+            + (own ? '' : ` (add ${entity} to triggers_update so the card follows it)`)
+            + '. A token shows the state as Home Assistant does (translated, with its unit); display_format: raw gives the plain state, as Jinja2 did',
     };
 }

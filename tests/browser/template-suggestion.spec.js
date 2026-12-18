@@ -64,6 +64,7 @@ test('another entity: suggests {states.x.state} and adds it to triggers_update',
     const list = await suggestions(page);
     expect(list[0].text).toContain('{states.sensor.demo_temperature.state}');
     expect(list[0].text).toContain('triggers_update');
+    expect(list[0].text).toContain('raw');
     await page.evaluate(() => window.__tab.shadowRoot.querySelector('.suggestion ha-button').click());
     // the base editor tells Home Assistant after a 50 ms debounce
     await expect.poll(() => page.evaluate(() => window.__changes.length)).toBeGreaterThan(0);

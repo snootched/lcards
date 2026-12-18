@@ -76,7 +76,7 @@ Provenance comes from the card editor's preview, the card rendered from the conf
 
 Every template in this card's config, one row per field, with its live result (Jinja2 included) and any syntax mistake. **Open in sandbox** loads a field into the template sandbox, which completes entity attributes, data sources, theme tokens and variables, shows what the template used, and can save it back to the field. See [Templates](../core/templates/).
 
-A text field whose only Jinja2 is a plain state read (`{{ states('sensor.x') }}`) shows the token that gives it in the browser instead, with no template kept open with Home Assistant. **Use the token** writes it: `{entity.state}` for the card's own entity (shown as Home Assistant shows the state, translated with its unit), or `{states.sensor.x.state}` for another, which also adds the entity to `triggers_update` so the card follows it.
+A text field whose only Jinja2 is a plain state read (`{{ states('sensor.x') }}`) shows the token that gives it in the browser instead, with no template kept open with Home Assistant. **Use the token** writes it: `{entity.state}` for the card's own entity, or `{states.sensor.x.state}` for another, which also adds the entity to `triggers_update` so the card follows it. A token shows the state as Home Assistant does (translated, with its unit); the field's `display_format: raw` gives the plain state, as Jinja2 did.
 
 ---
 
