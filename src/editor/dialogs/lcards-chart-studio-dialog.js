@@ -33,6 +33,7 @@ import { editorStyles } from '../base/editor-styles.js';
 import { messageStyles } from '../base/surface-styles.js';
 import { studioDialogStyles } from './studio-dialog-styles.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { renderFollowable } from '../components/shared/follow-entity-field.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-message.js';
 import '../components/datasources/lcards-datasource-editor-tab.js';
@@ -2743,19 +2744,20 @@ export class LCARdSChartStudioDialog extends LitElement {
         if (!this._applies(path)) return '';
         const value = this._getNestedValue(path) || '';
 
-        return html`
+        // (a colour that follows an entity shows its panel; the picker takes a colour string)
+        return renderFollowable(this, path, label, html`
             <div style="margin-bottom: 12px;">
                 <label class="field-label">${label}</label>
                 ${helper ? html`<div class="hint">${helper}</div>` : ''}
                 <lcards-color-picker
                     .hass=${this.hass}
-                    .value=${value}
+                    .value=${typeof value === 'string' ? value : ''}
                     @value-changed=${(e) => {
                         this._setNestedValue(path, e.detail.value);
                     }}>
                 </lcards-color-picker>
             </div>
-        `;
+        `);
     }
 
     /**
@@ -3468,11 +3470,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${monochromeEnabled ? html`
-                    <lcards-color-picker
+                    ${renderFollowable(this, 'style.theme.monochrome.color', 'Monochrome colour', html`<lcards-color-picker
                         .hass=${this.hass}
                         .value=${this._getNestedValue('style.theme.monochrome.color') || ''}
                         @value-changed=${(e) => this._setNestedValue('style.theme.monochrome.color', e.detail.value)}>
-                    </lcards-color-picker>
+                    </lcards-color-picker>`)}
 
                     ${this._field('style.theme.monochrome.shade_to', {
                         label: 'Shade Direction'

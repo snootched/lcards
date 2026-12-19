@@ -172,11 +172,40 @@ export function renderFollowFor(id, label, value, target, field) {
 }
 
 /**
+ * What each setting held before it was linked in this editor (while it is open):
+ * unlink puts that back. A setting that came linked (from YAML, or an earlier
+ * visit) has nothing remembered, and unlink takes it out.
+ * @type {WeakMap<any, Map<string, any>>}
+ */
+const plainValues = new WeakMap();
+
+/** @param {any} editor @param {string} path */
+function rememberPlain(editor, path) {
+    const value = editor._getConfigValue?.(path);
+    if (isMapRangeValue(value) || isWhenValue(value)) return;
+    if (!plainValues.has(editor)) plainValues.set(editor, new Map());
+    /** @type {Map<string, any>} */ (plainValues.get(editor)).set(path, value);
+}
+
+/**
+ * Back to a plain value: the one the setting had before it was linked here, else unset.
+ * @param {any} editor @param {string} path
+ */
+function backToPlain(editor, path) {
+    const kept = plainValues.get(editor);
+    const previous = kept?.get(path);
+    kept?.delete(path);
+    editor._removeConfigPath(path);
+    if (previous !== undefined) editor._setConfigValue(path, previous);
+}
+
+/**
  * A card editor field with the "Follow an entity" button beside it.
  * @param {any} editor @param {string} path @param {any} schema @param {any} current @param {any} field - the field's template
  */
 export function renderFollowButton(editor, path, schema, current, field) {
     return renderFollowButtonWith(path, field, () => {
+        rememberPlain(editor, path);
         // an object value (a width per side) goes first: a merge would keep its keys beside map_range
         if (current && typeof current === 'object') editor._removeConfigPath(path);
         editor._setConfigValue(path, startMapRange(schema, current));
@@ -195,7 +224,7 @@ export function renderFollowPanel(editor, path, schema, value, label, kind, unli
         kind: kind ?? (followKind(schema) === 'color' ? 'color' : 'number'), hass: editor.hass, cardEntity: editor.config?.entity,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
-        unlink: unlink ?? (() => editor._removeConfigPath(path)),
+        unlink: unlink ?? (() => backToPlain(editor, path)),
         writeKey: (key, v) => {
             // a list is replaced whole (a merge of lists is not by index)
             if (v === undefined || Array.isArray(v)) editor._removeConfigPath(`${path}.map_range.${key}`);
@@ -342,7 +371,7 @@ export function renderWhenPanel(editor, path, value, label) {
         <lcards-form-section data-follow=${path} data-follow-when header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}
             description="On while the entity meets the condition, off otherwise.">
             <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a switch'} title="Back to a switch"
-                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); backToPlain(editor, path); }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
             <div style="display: grid; gap: var(--ha-space-3);">

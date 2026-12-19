@@ -184,7 +184,8 @@ test('border width and radius, and a text padding, link from their own editors a
     await page.evaluate(() => window.__deep('[data-follow-unlink="style.border.width"]')[0].click());
     await settle(page);
     await page.waitForTimeout(200);
-    expect(await at(page, 'style.border.width')).toBeUndefined();
+    // back to the width it had before it was linked here
+    expect(await at(page, 'style.border.width')).toBe(3);
     expect(await count('[data-follow-link="style.border.width"]')).toBe(1);
 
     // a padding editor
@@ -396,7 +397,8 @@ test('a switch links to an entity: its panel edits the condition, a template sho
     await page.evaluate(() => window.__deep('[data-follow-unlink="show_icon"]')[0].click());
     await settle(page);
     await page.waitForTimeout(300);
-    expect(await at(page, 'show_icon')).toBeUndefined();
+    // back to the switch as it was before it was linked here
+    expect(await at(page, 'show_icon')).toBe(true);
     // a template on a switch: its code
     expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="text.name.show"][data-follow-template]').length)).toBe(1);
     expect(errors).toEqual([]);
@@ -468,11 +470,18 @@ test('Chart Studio: a style number and a switch link to an entity there; unlinki
     await page.evaluate(() => window.__sdeep('[data-follow-key="style.stroke.width~entity"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'sensor.demo_level' } })));
     await page.waitForTimeout(200);
     expect((await working()).stroke.width.map_range.entity).toBe('sensor.demo_level');
-    // unlink the switch: the key is gone, and so is nothing else
+    // unlink the switch: it is the switch it was before, and nothing else changed
     await click('[data-follow-unlink="style.grid.show"]');
     const style = await working();
-    expect(style.grid?.show).toBeUndefined();
+    expect(style.grid?.show).toBe(true);
     expect(style.legend).toEqual({ show: true });
+    // a colour picker of the studio's own (not through FormField) links too: its panel, then back to unset
+    expect(links).toContain('style.colors.grid');
+    await click('[data-follow-link="style.colors.grid"]');
+    expect((await working()).colors.grid.map_range.output).toHaveLength(2);
+    expect(await show('lcards-form-section[data-follow="style.colors.grid"]')).toBe(true);
+    await click('[data-follow-unlink="style.colors.grid"]');
+    expect((await working()).colors?.grid).toBeUndefined();
     // the preview card took the followed value without an error
     await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
@@ -551,5 +560,64 @@ test('a field that shows a default (the elbow frame\'s bar sizes) and the divide
     await settle(page);
     expect(await at(page, 'divider.color')).toBeUndefined();
     expect(await page.evaluate(() => window.__deep('[data-follow-link="divider.color"]').length)).toBe(1);
+    expect(errors).toEqual([]);
+});
+
+test('unlink puts back the value a setting had before it was linked here; one that came linked is taken out', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', height: 72,
+        width: { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [100, 300] } },
+    });
+    await settle(page);
+    const count = (sel) => page.evaluate((s) => window.__deep(s).length, sel);
+    // linked here: the 72 comes back
+    await page.evaluate(() => window.__deep('[data-follow-link="height"]')[0].click());
+    await settle(page);
+    expect((await at(page, 'height')).map_range.output).toHaveLength(2);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="height"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'height')).toBe(72);
+    // unset before it was linked here: unset again, no value written
+    await page.evaluate(() => window.__deep('[data-follow-link="min_height"]')[0].click());
+    await settle(page);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="min_height"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'min_height')).toBeUndefined();
+    // came linked (from YAML): taken out
+    await page.evaluate(() => window.__deep('[data-follow-unlink="width"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'width')).toBeUndefined();
+    expect(await count('[data-follow-link="width"]')).toBe(1);
+});
+
+test('slider editor: the track margin, the corner radius and the gauge bar radius link as a whole and show the panel', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const allTabs = () => page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    const count = (sel) => page.evaluate((s) => window.__deep(s).length, sel);
+    const follows = { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [0, 12] } };
+    // written in YAML: each shows its panel, not its hand-written fields
+    await mountEditor(page, 'lcards-slider', {
+        type: 'custom:lcards-slider', entity: 'light.demo', preset: 'gauge-basic',
+        style: { track: { margin: follows }, border: { radius: follows }, gauge: { progress_bar: { radius: follows } } },
+    });
+    await allTabs();
+    await settle(page);
+    for (const path of ['style.track.margin', 'style.border.radius', 'style.gauge.progress_bar.radius']) {
+        expect(await count(`lcards-form-section[data-follow="${path}"]`), path).toBe(1);
+    }
+    // linked here from a value per side: the panel, and unlink puts the sides back
+    await mountEditor(page, 'lcards-slider', { type: 'custom:lcards-slider', entity: 'light.demo', preset: 'gauge-basic', style: { track: { margin: { top: 4, left: 6 } } } });
+    await allTabs();
+    await settle(page);
+    await page.evaluate(() => window.__deep('[data-follow-link="style.track.margin"]')[0].click());
+    await settle(page);
+    expect(Object.keys(await at(page, 'style.track.margin'))).toEqual(['map_range']);
+    expect(await count('lcards-form-section[data-follow="style.track.margin"]')).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="style.track.margin"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'style.track.margin')).toEqual({ top: 4, left: 6 });
     expect(errors).toEqual([]);
 });

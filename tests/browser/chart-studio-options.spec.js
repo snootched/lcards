@@ -20,7 +20,8 @@ const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { ty
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
-    'style.thresholds', 'style.echarts_options', 'style.theme.monochrome.color', 'style.sankey.boxes',
+    // (the monochrome colour is a picker of its own, but asks for its schema: it can follow an entity, 2026-12-19)
+    'style.thresholds', 'style.echarts_options', 'style.sankey.boxes',
     // the sankey board's Group by pills (2026-12-18)
     'style.sankey.levels',
     // the sankey flow colour: a word or (One colour) a colour picker (2026-12-18)

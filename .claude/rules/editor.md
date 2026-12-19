@@ -61,7 +61,7 @@ FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select
 - A number setting written as a JavaScript template (`[[[ ]]]`, lifted by the card like `map_range`) shows `renderTemplatePanel`: its code and a button back to a number.
 - An on/off setting the schema widens (`followsWhen()` in `src/core/bindings/dynamic-skip.js`: the switches that change what a card shows) gets the same button; linked, it shows `renderWhenPanel` (entity, attribute, a comparison and its value), and a template on it shows `renderTemplatePanel`.
 - A hand-written field (not through FormField) of a setting that can follow is wrapped in `renderFollowable(editor, path, label, field, shown)`: the button, and the panel while it follows. A field whose caller passes the value shown while unset (`value:`) still gets the button from FormField.
-- Unlink removes a number or a switch (back to unset); a colour goes back to the first colour of its range, so a state does not vanish from the list.
+- Unlink puts back the value the setting had before it was linked in this editor (kept while the editor is open); a setting that came linked is taken out. A colour state goes back to the first colour of its range, so it does not vanish from the list.
 - A real-editor sweep of every followed setting lives in `scripts/_tmp_follow_sweep_*.mjs` (local, dev Home Assistant); its report is `reports/follow-entity-sweep/report.md`.
 - A colour section's Delete clears the map and writes what is left: the path setters merge, and a merge cannot take a key out. Tests: `tests/browser/follow-entity-editor.spec.js`.
 
