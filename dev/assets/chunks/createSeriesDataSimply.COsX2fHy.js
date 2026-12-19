@@ -1,0 +1,1 @@
+import{p as t,S as c}from"./createDimensions.i6bPyCNf.js";import{g as m,h as o}from"./extension.CMJfJkZg.js";function d(a,e,n){e=m(e)&&{coordDimensions:e}||o({encodeDefine:a.getEncode()},e);var r=a.getSource(),s=t(r,e).dimensions,i=new c(s,a);return i.initData(r,n),i}export{d as c};

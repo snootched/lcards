@@ -1,0 +1,9 @@
+/* Tellarite by Neale Davidson, Pixel Sagas (SIL Open Font License 1.1, see
+   LICENSES/OFL-PixelSagas.txt). Source: fonts.json. */
+@font-face {
+    font-family: 'lcards_tellarite';
+    src: url('tellarite.otf') format('opentype');
+    font-weight: normal;
+    font-style: normal;
+    size-adjust: 130%;
+}

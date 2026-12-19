@@ -1,0 +1,2 @@
+var c=Object.defineProperty;var n=(a,e)=>c(a,"name",{value:e,configurable:true});import{p as m,S as o}from"./echarts-createDimensions-BRn-XlEg.js";import{T as S,q as D}from"./echarts-extension-RVytxH6i.js";function p(a,e,s){e=S(e)&&{coordDimensions:e}||D({encodeDefine:a.getEncode()},e);var r=a.getSource(),t=m(r,e).dimensions,i=new o(t,a);return i.initData(r,s),i}n(p,"createSeriesDataSimply");export{p as c};
+//# sourceMappingURL=echarts-createSeriesDataSimply-Hx4gQU1P.js.map

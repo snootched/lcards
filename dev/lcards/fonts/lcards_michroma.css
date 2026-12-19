@@ -1,0 +1,10 @@
+/* Michroma (SIL Open Font License 1.1, see LICENSES/OFL-Michroma.txt), a wide
+   sans in the Eurostile tradition. Source: fonts.json. The TTF is for native
+   clients (Android can't load WOFF/WOFF2), e.g. a Kiosk Satellite plugin. */
+@font-face {
+    font-family: 'lcards_michroma';
+    src: url('michroma-regular.woff2') format('woff2'),
+         url('michroma-regular.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+}
