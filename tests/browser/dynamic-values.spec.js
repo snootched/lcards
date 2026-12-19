@@ -540,3 +540,23 @@ test('smooth: a followed colour glides along its blend, and smooth 0 steps', asy
     await expect.poll(() => at(page, 'style.card.color.background'), { timeout: 4000 }).toBe('#ffffff');
     await expectNoErrors(page);
 });
+
+test('when, slider: control.locked follows a condition; a slider on a sensor stays read-only whatever it says', async ({ page }) => {
+    await mountCase(page, 'slider-gauge');
+    await setLevel(page, '0');
+    const base = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card._rawConfig ?? /** @type {any} */ (window).__card.config)));
+    const locked = () => page.evaluate(async () => { const c = /** @type {any} */ (window).__card; await c.updateComplete; return c._controlConfig.locked; });
+    // an entity the slider can set: locked while the level is above 50
+    await page.evaluate((c) => window.__reconfigure(c), { ...base, entity: 'input_number.demo', control: { ...(base.control ?? {}), locked: WHEN({ above: 50 }) } });
+    await expect.poll(() => at(page, 'control.locked')).toBe(false);
+    expect(await locked()).toBe(false);
+    await setLevel(page, '80');
+    await expect.poll(locked).toBe(true);
+    await setLevel(page, '10');
+    await expect.poll(locked).toBe(false);
+    // a sensor: nothing to set, read-only even while the condition says unlocked
+    await page.evaluate((c) => window.__reconfigure(c), { ...base, entity: 'sensor.demo_level', control: { ...(base.control ?? {}), locked: WHEN({ above: 50 }) } });
+    await expect.poll(() => at(page, 'control.locked')).toBe(false);
+    expect(await locked()).toBe(true);
+    await expectNoErrors(page);
+});

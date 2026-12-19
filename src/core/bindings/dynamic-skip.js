@@ -56,6 +56,9 @@ const WHEN_NEVER_UNDER = new Set(['sounds', 'control', 'value_tween', 'drag_badg
 export function followsWhen(path) {
     const key = path[path.length - 1];
     const above = path.slice(0, -1);
+    // the one behaviour switch that follows: a slider that is read-only while a condition holds
+    // (a slider that can set nothing, a sensor, is read-only whatever this says)
+    if (key === 'locked' && above.length === 1 && above[0] === 'control') return true;
     if (above.some((k, i) => skipsDynamicValues(k, above[i - 1]) || WHEN_NEVER_UNDER.has(k))) return false;
     if (key === 'show' || WHEN_KEYS.has(key)) return true;
     return key === 'enabled' && above.some((k) => WHEN_ENABLED_UNDER.has(k));

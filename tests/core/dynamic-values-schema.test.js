@@ -179,7 +179,7 @@ test('when: the on/off settings that change what a card shows take it; the ones 
     assert.equal(followsWhen(['show_icon']), true);
     assert.equal(followsWhen(['style', 'gauge', 'indicator', 'enabled']), true);
     assert.equal(followsWhen(['elbow', 'frame', 'top', 'enabled']), true);
-    for (const no of [['sounds', 'enabled'], ['control', 'locked'], ['drag_badge', 'enabled'], ['value_tween', 'enabled'], ['style', 'display', 'tooltip', 'show'], ['debug_zones'], ['interactive'], ['text', '*', 'fit'], ['style', 'animation', 'value_tween', 'enabled'], ['animations', 'enabled']]) {
+    for (const no of [['sounds', 'enabled'], ['control', 'live_update'], ['control', 'invert_value'], ['drag_badge', 'enabled'], ['value_tween', 'enabled'], ['style', 'display', 'tooltip', 'show'], ['debug_zones'], ['interactive'], ['text', '*', 'fit'], ['style', 'animation', 'value_tween', 'enabled'], ['animations', 'enabled']]) {
         assert.equal(followsWhen(no), false, no.join('.'));
     }
     const by = Object.fromEntries(getSchemaEntries().map((e) => [e.tag, e.schema]));
@@ -189,7 +189,8 @@ test('when: the on/off settings that change what a card shows take it; the ones 
     assert.equal(isFollowedBoolean(button, ['sounds', 'enabled']), false);
     assert.equal(isFollowedBoolean(button, ['interactive']), false);
     assert.equal(isFollowedBoolean(by['lcards-slider'], ['show_grid']), true);
-    assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'locked']), false);
+    assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'locked']), true, 'read-only while a condition holds');
+    assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'live_update']), false);
     assert.equal(isFollowedBoolean(by['lcards-chart'], ['style', 'legend', 'show']), true);
     assert.equal(isFollowedBoolean(by['lcards-chart'], ['show_legend']), false, 'a deprecated key is left as it is');
     assert.equal(isFollowedBoolean(by['lcards-msd-card'], ['show_icon']), false);
