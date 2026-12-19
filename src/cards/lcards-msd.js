@@ -2252,6 +2252,11 @@ export class LCARdSMSDCard extends LCARdSCard {
             dash_array: 'stroke-dasharray',
             dasharray: 'stroke-dasharray',
             line_cap: 'stroke-linecap',
+            // dropped by a rule's style-only patch until 2026-12-19 (no mapping)
+            line_join: 'stroke-linejoin',
+            miter_limit: 'stroke-miterlimit',
+            dash_offset: 'stroke-dashoffset',
+            fill_opacity: 'fill-opacity',
             fill: 'fill'
         };
 
@@ -2327,6 +2332,11 @@ export class LCARdSMSDCard extends LCARdSCard {
             dash_array: 'stroke-dasharray',
             dasharray: 'stroke-dasharray',
             line_cap: 'stroke-linecap',
+            // dropped by a rule's style-only patch until 2026-12-19 (no mapping)
+            line_join: 'stroke-linejoin',
+            miter_limit: 'stroke-miterlimit',
+            dash_offset: 'stroke-dashoffset',
+            fill_opacity: 'fill-opacity',
             fill: 'fill'
         };
 

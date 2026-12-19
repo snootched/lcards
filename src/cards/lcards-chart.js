@@ -545,9 +545,44 @@ export class LCARdSChart extends LCARdSCard {
    */
   async _processCustomTemplates() {
     if (this.config.style) {
+      // the option is built from the evaluated values (_styleWithTemplates): a
+      // changed result redraws the chart (the templates were evaluated and never
+      // applied until 2026-12-19)
+      const before = JSON.stringify(this._styleWithTemplates(this.config.style));
       await this._preEvaluateStyleTemplates(this.config.style, 'style');
+      if (JSON.stringify(this._styleWithTemplates(this.config.style)) !== before) {
+        // a chart still being made built its options before the result was in
+        if (this._chartReady) this._draw({ replace: true });
+        else this._redrawWhenReady = true;
+      }
     }
     await super._processCustomTemplates();
+  }
+
+  /**
+   * A copy of a style with every Jinja2 / JavaScript template string replaced by
+   * its evaluated result (`_preEvaluateStyleTemplates`). A template not
+   * evaluated yet is left out, so the default applies until it is.
+   * @param {any} node
+   * @returns {any}
+   * @private
+   */
+  _styleWithTemplates(node) {
+    if (typeof node === 'string') {
+      if (!node.includes('[[[') && !node.includes('{{') && !node.includes('{%')) return node;
+      return this._evaluatedStyleCache.has(node) ? this._evaluatedStyleCache.get(node) : undefined;
+    }
+    if (Array.isArray(node)) return node.map((v) => this._styleWithTemplates(v));
+    if (node && typeof node === 'object') {
+      /** @type {Record<string, any>} */
+      const out = {};
+      for (const [k, v] of Object.entries(node)) {
+        const r = this._styleWithTemplates(v);
+        if (r !== undefined) out[k] = r;
+      }
+      return out;
+    }
+    return node;
   }
 
   /**
@@ -663,7 +698,7 @@ export class LCARdSChart extends LCARdSCard {
    */
   _startTracerBeat() {
     this._stopTracerBeat();
-    const tracer = this._getMergedStyleWithRules(this.config?.style || {})?.markers?.tracer;
+    const tracer = this._styleWithTemplates(this._getMergedStyleWithRules(this.config?.style || {}))?.markers?.tracer;
     const repeat = tracer && typeof tracer === 'object' ? Number(tracer.repeat) : NaN;
     if (!(repeat >= 1000) || prefersReducedMotion()) return;
     this._tracerTimer = setInterval(() => {
@@ -983,7 +1018,7 @@ export class LCARdSChart extends LCARdSCard {
     const tm = this._singletons?.themeManager;
     // Theme defaults < card style (with rule patches): user config always wins
     const tokensRead = [];
-    const userStyle = this._getMergedStyleWithRules(this.config.style || {});
+    const userStyle = this._styleWithTemplates(this._getMergedStyleWithRules(this.config.style || {}));
     const defaults = tm ? chartStyleDefaults(path => { tokensRead.push(path); return tm.getToken(path); }, userStyle) : {};
     const style = deepMerge(defaults, userStyle);
     this._trackChartDefaults(defaults, userStyle, tokensRead);

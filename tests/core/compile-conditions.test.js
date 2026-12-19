@@ -161,6 +161,9 @@ test('map_range_cond: maps the state then compares; clamped unless clamp: false 
     assert.equal(await run({ map_range_cond: { entity: 'sensor.temp', input: [0, 10], output: [0, 1], clamp: false, above: 1 } }, c), true);
     assert.equal(await run({ map_range_cond: { entity: 'sensor.temp', input: [0], output: [0, 1], above: 0 } }, c), false);
     assert.equal(await run({ map_range_cond: { entity: 'sensor.bad', input: [0, 1], output: [0, 1], above: 0 } }, c), false);
+    // attribute: the attribute is mapped, not the state (ignored until 2026-12-19): brightness 200 of 255 -> 78 %
+    assert.equal(await run({ map_range_cond: { entity: 'light.desk', attribute: 'brightness', input: [0, 255], output: [0, 100], above: 75 } }, c), true);
+    assert.equal(await run({ map_range_cond: { entity: 'light.desk', input: [0, 255], output: [0, 100], above: 75 } }, c), false, 'the state "on" is not a number');
 });
 
 test('time_between: inclusive window, wraps past midnight, bad format false', async () => {
@@ -242,6 +245,19 @@ test('RulesEngine.extractEntityReferences: entity_attr indexes the full entity i
     });
     // Regression: was indexed as 'light', so attribute changes never re-evaluated the rule.
     assert.deepEqual(refs.sort(), ['light.living_room', 'sensor.temp']);
+});
+
+test('RulesEngine.extractEntityReferences: a patch value\'s map_range entity is a dependency (not an animation\'s)', async () => {
+    const { RulesEngine } = await import('../../src/core/rules/RulesEngine.js');
+    const engine = new RulesEngine([], null);
+    const refs = engine.extractEntityReferences({
+        when: { entity: 'switch.a', state: 'on' },
+        apply: { overlays: { tank: {
+            shape_texture: { config: { fill_pct: { map_range: { entity: 'sensor.level', input: [0, 100], output: [0, 100] } } } },
+            animations: [{ preset: 'pulse', duration: { map_range: { entity: 'sensor.speed', input: [0, 1], output: [200, 900] } } }],
+        } } },
+    });
+    assert.deepEqual(refs.sort(), ['sensor.level', 'switch.a']);
 });
 
 test('RulesEngine.extractEntityReferences: JS, Jinja2 and nested conditions are indexed', async () => {

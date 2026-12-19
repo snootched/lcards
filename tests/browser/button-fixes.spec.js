@@ -349,3 +349,23 @@ test('the Icon tab shows the icon settings whenever the card draws its icon (pre
     expect((await sections({ ...base, show_icon: true, icon_area: 'none' })).headers).not.toContain('Divider');
     await expectNoErrors(page);
 });
+
+// 2026-12-19: a map_range that cannot resolve (a state that is no number) handed the
+// effect the descriptor object; it now gets the preset's own value
+test('a shape texture map_range that cannot resolve falls back to the preset value', async ({ page }) => {
+    await mountCase(page, 'button-texture-level-color');
+    const speed = (value) => page.evaluate(async (v) => {
+        const c = /** @type {any} */ (window.__card);
+        const cfg = JSON.parse(JSON.stringify(c.config));
+        cfg.shape_texture.config = { ...cfg.shape_texture.config, wave_speed: v };
+        await window.__reconfigure(cfg);
+        await c.updateComplete;
+        return c._resolveShapeTextureConfig()?.resolvedConfig?.wave_speed;
+    }, value);
+    // light.demo's state is "on": not a number
+    const broken = await speed({ map_range: { entity: 'light.demo', input: [0, 100], output: [5, 50] } });
+    expect(typeof broken).toBe('number');
+    // a numeric entity still maps
+    await page.evaluate(() => window.__setState('sensor.demo_level', '50'));
+    expect(await speed({ map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [0, 40] } })).toBe(20);
+});

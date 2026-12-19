@@ -4528,11 +4528,12 @@ export class LCARdSButton extends LCARdSCard {
                         evaluatedConfig[key] = mapped;
                     } else {
                         lcardsLog.warn(`[LCARdSButton] map_range for config.${key}: non-numeric value or output`, { rawValue, mrCfg });
-                        evaluatedConfig[key] = val;
+                        // the preset's own value, never the descriptor (it reached the effect as an object until 2026-12-19)
+                        if (presetDef.defaults?.[key] !== undefined) evaluatedConfig[key] = presetDef.defaults[key];
                     }
                 } else {
                     lcardsLog.warn(`[LCARdSButton] map_range for config.${key}: missing entity or invalid range`, mrCfg);
-                    evaluatedConfig[key] = val;
+                    if (presetDef.defaults?.[key] !== undefined) evaluatedConfig[key] = presetDef.defaults[key];
                 }
             } else {
                 evaluatedConfig[key] = val;
