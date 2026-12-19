@@ -14,7 +14,9 @@ import { OPTION_CHART_TYPES, SOURCE_OPTION_CHART_TYPES, LATEST_VALUE_TYPES } fro
 /** Switches that reveal the fields under them */
 const REVEAL = { legend: { show: true }, data_labels: { show: true }, fill: { type: 'gradient' }, theme: { monochrome: { enabled: true } }, grid: { show: true }, display: { tooltip: { show: true } }, zero_line: true, animation: { value_tween: { enabled: true } },
     // switches that add their key (2026-12-13)
-    bar: { segments: {} }, markers: { tracer: true } };
+    bar: { segments: {} }, markers: { tracer: true, size: 4 },
+    // x-ui-hints.when (2026-12-18): tick and border colours need ticks and borders on; marker shape, stroke and colours a size above 0
+    xaxis: { ticks: { show: true }, border: { show: true } }, yaxis: { ticks: { show: true }, border: { show: true } } };
 
 /** Options edited by controls of their own (time and axes, lists, raw options), not form fields */
 const OWN_CONTROLS = new Set(['graph_span', 'span.start', 'span.end', 'span.offset', 'sync_group', 'yaxis', 'state_bands',
@@ -49,7 +51,8 @@ async function record(config) {
         const own = studio[m].bind(studio);
         studio[m] = (p, ...rest) => {
             const out = own(p, ...rest);
-            if (out !== '') paths.add(p);
+            // rest[0] true: a lookup of an object on the way to a field (x-ui-hints.when), not a field
+            if (out !== '' && !(m === '_getSchemaForPath' && rest[0] === true)) paths.add(p);
             return out;
         };
     }

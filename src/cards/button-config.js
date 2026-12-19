@@ -145,3 +145,30 @@ export function buttonGridOptions(config) {
         min_rows:    go.min_rows    ?? (component ? 2 : 1),
     };
 }
+
+/**
+ * Whether the button draws its icon: `icon_only` (card or preset) always does,
+ * then the card's own `show_icon`, then the preset's (`style` is the preset
+ * merged with the card's `style`). The card and its Icon tab both ask this, so
+ * the tab shows the icon settings exactly when the icon draws.
+ * @param {any} config - the card config
+ * @param {any} [style] - the resolved style (preset, then `config.style`)
+ * @returns {boolean}
+ */
+export function buttonShowsIcon(config, style) {
+    if (config?.icon_only || style?.icon_only) return true;
+    if (config?.show_icon !== undefined) return !!config.show_icon;
+    return !!style?.show_icon;
+}
+
+/**
+ * Where the button reserves the icon's space: the card's `icon_area`, then the
+ * preset's, then `left`. With `none` there is no area: its size, background and
+ * divider draw nothing (the Icon tab hides them).
+ * @param {any} config
+ * @param {any} [style] - the resolved style (preset, then `config.style`)
+ * @returns {string}
+ */
+export function buttonIconArea(config, style) {
+    return config?.icon_area ?? style?.icon_area ?? 'left';
+}

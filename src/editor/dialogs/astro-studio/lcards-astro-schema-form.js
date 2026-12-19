@@ -10,8 +10,8 @@
  * (label, selector, widget) win over the generated field. What a key holds
  * besides its plain value (an entity it follows, a template, a guided tour,
  * the settings of a switch) sits in a contained sub-panel headed with the
- * key's name. Keys scoped to another shape are hidden unless set
- * (`appliesTo`).
+ * key's name. Keys that do nothing under the current settings are hidden
+ * (`x-ui-hints.when`, src/editor/utils/applies-when.js).
  *
  * @element lcards-astro-schema-form
  * @fires form-changed - detail: { value } (the whole object, unset keys removed); not bubbling
@@ -19,8 +19,9 @@
 
 import { LitElement, html, css, nothing } from 'lit';
 import { configToYaml, yamlToConfig } from '../../utils/yaml-utils.js';
+import { whenHolds, defaultFor } from '../../utils/applies-when.js';
 import {
-  fieldKind, tupleLabels, tupleSize, labelFor, helperText, appliesTo, withKey, parseNumbers, isUnset, objectAlternative, shorthandKey, choiceOptions, choiceValue,
+  fieldKind, tupleLabels, tupleSize, labelFor, helperText, withKey, parseNumbers, isUnset, objectAlternative, shorthandKey, choiceOptions, choiceValue,
   isBoundValue, boundIn, uiHints, numberSelector, unitsLabel, unitSuffix, bindingBranch, takesTemplate, isTemplateValue, isTour, sectionIcon, rangeItem, pairItemSchema
 } from './schema-fields.js';
 import {
@@ -60,6 +61,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
       schema: { attribute: false },
       /** The object being edited */
       value: { attribute: false },
+      /** The objects this one sits in, nearest last ({ schema, value }): `../` keys in x-ui-hints.when read them */
+      outer: { attribute: false },
       /** Show only these keys, in this order (default: every key of schema) */
       keys: { attribute: false },
       /** Point ids for point fields */
@@ -77,6 +80,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
 
   constructor() {
     super();
+    /** @type {{ schema: Record<string, any>, value: Record<string, any> }[] | undefined} */
+    this.outer = undefined;
     /** A number that follows an entity: shown as a range or by state, by key (before it has state keys) @type {Map<string, 'range' | 'state'>} */
     this._bindModes = new Map();
     /** @type {any} */
@@ -165,7 +170,21 @@ export class LCARdSAstroSchemaForm extends LitElement {
 
   render() {
     const props = this.schema ?? {};
-    const keys = (this.keys ?? Object.keys(props)).filter((k) => props[k] && appliesTo(k, props, this.value ?? {}));
+    // x-ui-hints.when: keys that do nothing under the current settings are left out
+    // a dotted key (fill.effect) reads down into an object's value; each ../ goes out one object
+    /** @param {string} k */
+    const valueOf = (k) => {
+      let level = { schema: props, value: this.value ?? {} };
+      const outer = this.outer ?? [];
+      let up = 0;
+      while (k.startsWith('../')) { up++; k = k.slice(3); }
+      if (up) level = outer[outer.length - up] ?? { schema: {}, value: {} };
+      const [head, ...rest] = k.split('.');
+      const own = level.value?.[head];
+      if (rest.length) return rest.reduce((/** @type {any} */ o, part) => o?.[part], own);
+      return own ?? defaultFor(level.schema?.[head], (s) => level.value?.[s]);
+    };
+    const keys = (this.keys ?? Object.keys(props)).filter((k) => props[k] && whenHolds(props[k]['x-ui-hints']?.when, valueOf));
     const NESTED = ['object', 'objectList', 'boolOrObject', 'valueOrObject', 'textDefault'];
     const flat = keys.filter((k) => ![...NESTED, 'yaml'].includes(fieldKind(props[k], k)));
     const nested = keys.filter((k) => NESTED.includes(fieldKind(props[k], k)));
@@ -206,9 +225,11 @@ export class LCARdSAstroSchemaForm extends LitElement {
         // unset shows the default; choosing the default leaves the key out
         const descs = s.enumDescriptions ?? {};
         const options = s.enum.map((/** @type {string} */ v) => ({ value: v, label: descs[v] ? `${v}: ${descs[v]}` : v }));
-        if (s.default === undefined) options.unshift({ value: '', label: hints.empty ?? '(Not set)' });
-        return this._selector(key, { select: { mode: 'dropdown', options } }, value ?? s.default ?? '', label, helper, cls,
-          (v) => (!v || v === s.default ? undefined : v));
+        // the default may follow another key (a fill effect's type follows its preset)
+        const def = defaultFor(s, (k) => this._get(k));
+        if (def === undefined) options.unshift({ value: '', label: hints.empty ?? '(Not set)' });
+        return this._selector(key, { select: { mode: 'dropdown', options } }, value ?? def ?? '', label, helper, cls,
+          (v) => (!v || v === def ? undefined : v));
       }
       case 'number': {
         const base = numberSelector(s);
@@ -948,7 +969,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
   _sub(properties, value, set) {
     return html`
       <lcards-astro-schema-form .hass=${this.hass} .schema=${properties} .value=${value} .pointIds=${this.pointIds}
-        .units=${this.units} .systemIds=${this.systemIds}
+        .units=${this.units} .systemIds=${this.systemIds} .outer=${[...(this.outer ?? []), { schema: this.schema ?? {}, value: this.value ?? {} }]}
         @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); set(e.detail.value); }}>
       </lcards-astro-schema-form>`;
   }

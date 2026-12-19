@@ -6,16 +6,18 @@
  */
 import { html } from 'lit';
 import './lcards-asset-source-picker.js';
+import { whenHolds } from '../../utils/applies-when.js';
 
 /**
- * The specs to show: a spec with `when: { key, equals }` only while that
- * parameter (or its default) has that value.
+ * The specs to show: a spec with a `when` (the `x-ui-hints.when` rule,
+ * src/editor/utils/applies-when.js) only while it holds for the layer's
+ * parameters (or their defaults).
  * @param {any[]} specs - params_schema
  * @param {(key: string) => unknown} valueOf - the layer's value, else the preset's default
  * @returns {any[]}
  */
 export function visibleParamSpecs(specs, valueOf) {
-    return (specs ?? []).filter((spec) => !spec.when || valueOf(spec.when.key) === spec.when.equals);
+    return (specs ?? []).filter((spec) => whenHolds(spec.when, valueOf));
 }
 
 /**

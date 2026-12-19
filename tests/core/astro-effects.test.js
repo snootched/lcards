@@ -410,9 +410,10 @@ test('warp: streak tails from the camera motion, dust round the camera, the rig 
 });
 
 test('E8 fill presets: names match, a preset gives its type and colours, the config\'s own keys win; bands draw round the latitude', async () => {
-  const { FILL_PRESETS: NAMES } = await import('../../src/core/astrometrics/names.js');
+  const { FILL_PRESETS: NAMES, FILL_PRESET_TYPES } = await import('../../src/core/astrometrics/names.js');
   const { FILL_PRESETS, resolveFill } = await import('../../src/core/astrometrics/effects/fills.js');
   assert.deepEqual(Object.keys(FILL_PRESETS), [...NAMES]);
+  assert.deepEqual(FILL_PRESET_TYPES, Object.fromEntries(Object.entries(FILL_PRESETS).map(([n, p]) => [n, p.type])), 'the Studio reads the preset types from names.js');
   for (const [name, p] of Object.entries(FILL_PRESETS)) {
     assert.ok(Object.keys(effects.FILL_TYPES).includes(p.type), `${name}: a known type`);
     // colours from the LCARdS palette only (always injected), never hex

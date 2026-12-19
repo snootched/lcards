@@ -38,6 +38,7 @@ import '../components/lcards-animation-editor.js';
 import '../components/lcards-filter-editor.js';
 import '../components/yaml/lcards-studio-yaml-tab.js';
 import { dataGridSchema } from '../../cards/schemas/data-grid-schema.js';
+import { appliesAlong } from '../utils/applies-when.js';
 import { copyTextToClipboard } from '../../utils/clipboard-utils.js';
 import { renderTargetFilter } from '../components/shared/target-filter.js';
 
@@ -340,6 +341,17 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
             obj = obj[part];
         }
         return obj;
+    }
+
+    /**
+     * Whether a key does something under the current settings (its schema
+     * `x-ui-hints.when`; values from the working copy, else the schema default).
+     * @param {string} path
+     * @returns {boolean}
+     */
+    _applies(path) {
+        const schemaOf = (/** @type {string} */ p) => p.split('.').reduce((/** @type {any} */ node, k) => node?.properties?.[k], dataGridSchema);
+        return appliesAlong(path, schemaOf, (p) => this._getConfigValue(p) ?? schemaOf(p)?.default);
     }
 
     /**
@@ -1068,7 +1080,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 ${this._select('format', 'Format', FORMAT_OPTIONS, { fallback: 'mixed' })}
                 <lcards-grid-layout>
                     ${this._number('refresh_interval', 'Refresh interval', { min: 0, max: 60000, step: 100, unit: 'ms', fallback: 0 })}
-                    ${this._number('refresh_cells', 'Cells changed per refresh', { min: 0.05, max: 1, step: 0.05, fallback: 1 })}
+                    ${this._applies('refresh_cells') ? this._number('refresh_cells', 'Cells changed per refresh', { min: 0.05, max: 1, step: 0.05, fallback: 1 }) : ''}
                 </lcards-grid-layout>
                 <div class="hint">Refresh interval 0 keeps the values fixed. 1 changes every cell; 0.2 changes a fifth of them each time.</div>
             </lcards-form-section>
@@ -1546,6 +1558,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                 </div>
             </lcards-form-section>
 
+            ${this._applies('highlight_changes') ? html`
             <lcards-form-section header="Highlight Changes" description="Animate cells when their value changes" icon="mdi:flash" ?expanded=${!!highlight}>
                 <ha-switch
                     .checked=${!!highlight}
@@ -1579,6 +1592,7 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                     </ha-selector>
                 ` : ''}
             </lcards-form-section>
+            ` : ''}
 
             <lcards-form-section header="Glide Changes" description="Rows that move (rows from Home Assistant sorted by state) glide to their new place" icon="mdi:swap-vertical" ?expanded=${false}>
                 <ha-switch

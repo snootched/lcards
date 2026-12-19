@@ -16,6 +16,7 @@
  * @element lcards-connectivity-tab
  */
 
+import { whenHolds } from '../../editor/utils/applies-when.js';
 import { LitElement, html, css, nothing } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import yaml from 'js-yaml';
@@ -69,6 +70,9 @@ const MODE_OPTIONS = [
     { value: 'card', label: 'Custom card (YAML)' },
     { value: 'borg', label: 'Resistance is Futile' },
 ];
+
+/** The overlay's dismiss setting (x-ui-hints.when): Borg mode runs the assimilation, which has no dismissable overlay */
+const DISMISS_APPLIES = { key: 'mode', not_in: ['borg'] };
 
 const TRANSFORM_OPTIONS = [
     { value: 'uppercase',  label: 'UPPERCASE' },
@@ -947,7 +951,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 ${fieldBadge(CONN_OVERLAY_ENABLED)}
                 ${fieldClearBtn(CONN_OVERLAY_ENABLED)}
               </div>
-              <div class="control-row">
+              ${whenHolds(DISMISS_APPLIES, (k) => cfg.message?.[k]) ? html`<div class="control-row">
                 <ha-selector
                   .hass=${this.hass}
                   .label=${'Allow user to dismiss'}
@@ -958,7 +962,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 </ha-selector>
                 ${fieldBadge(CONN_OVERLAY_DISMISS)}
                 ${fieldClearBtn(CONN_OVERLAY_DISMISS)}
-              </div>
+              </div>` : ''}
               <div class="control-row">
                 <ha-selector
                   .hass=${this.hass}

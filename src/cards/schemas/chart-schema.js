@@ -13,6 +13,7 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
+import { scoped } from './scoped.js';
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
 import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
 
@@ -656,8 +657,8 @@ export function getChartSchema(options = {}) {
                                     defaultCollapsed: true
                                 },
                                 properties: {
-                                    fill: colorArraySchema,
-                                    stroke: colorArraySchema
+                                    fill: scoped({ key: '/style.markers.size', not_in: [0] }, colorArraySchema),
+                                    stroke: scoped({ key: '/style.markers.size', not_in: [0] }, colorArraySchema)
                                 }
                             },
 
@@ -673,8 +674,8 @@ export function getChartSchema(options = {}) {
                                 properties: {
                                     x: simpleColorSchema,
                                     y: simpleColorSchema,
-                                    border: simpleColorSchema,
-                                    ticks: simpleColorSchema
+                                    border: scoped({ any: [{ key: '/style.xaxis.border.show', equals: true }, { key: '/style.yaxis.border.show', equals: true }] }, simpleColorSchema),
+                                    ticks: scoped({ any: [{ key: '/style.xaxis.ticks.show', equals: true }, { key: '/style.yaxis.ticks.show', equals: true }] }, simpleColorSchema)
                                 }
                             },
 
@@ -688,12 +689,12 @@ export function getChartSchema(options = {}) {
                                     defaultCollapsed: true
                                 },
                                 properties: {
-                                    default: simpleColorSchema,
-                                    items: colorArraySchema
+                                    default: scoped({ key: '/style.legend.show', equals: true }, simpleColorSchema),
+                                    items: scoped({ key: '/style.legend.show', equals: true }, colorArraySchema)
                                 }
                             },
 
-                            data_labels: colorArraySchema,
+                            data_labels: scoped({ key: '/style.data_labels.show', equals: true }, colorArraySchema),
 
                             candlestick: {
                                 type: 'object',
@@ -1039,7 +1040,7 @@ opacityTo: {
                                     }
                                 }
                             },
-                            shape: {
+                            shape: scoped({ key: 'size', not_in: [0] }, {
                                 type: 'string',
                                 enum: ['circle', 'square', 'rect', 'diamond', 'triangle', 'star', 'cross', 'plus', 'line', 'rhombus'],
                                 default: 'circle',
@@ -1061,12 +1062,12 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            },
+                            }),
                             stroke: {
                                 type: 'object',
                                 description: 'Marker stroke configuration',
                                 properties: {
-                                    width: {
+                                    width: scoped({ key: '../size', not_in: [0] }, {
                                         type: 'number',
                                         minimum: 0,
                                         maximum: 10,
@@ -1082,7 +1083,7 @@ opacityTo: {
                                                 }
                                             }
                                         }
-                                    }
+                                    })
                                 }
                             }
                         }
@@ -1166,7 +1167,7 @@ opacityTo: {
                                     }
                                 }
                             },
-                            position: {
+                            position: scoped({ key: 'show', equals: true }, {
                                 type: 'string',
                                 enum: ['top', 'right', 'bottom', 'left'],
                                 default: 'bottom',
@@ -1184,14 +1185,14 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            },
+                            }),
                             horizontalAlign: {
                                 type: 'string',
                                 deprecated: true,
                                 'x-replacement': 'style.legend.align',
                                 description: 'Renamed to align (converted automatically)'
                             },
-                            align: {
+                            align: scoped([{ key: 'show', equals: true }, { key: 'position', not_in: ['left', 'right'] }], {
                                 type: 'string',
                                 enum: ['left', 'center', 'right'],
                                 default: 'center',
@@ -1208,8 +1209,8 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            },
-                            font_size: {
+                            }),
+                            font_size: scoped({ key: 'show', equals: true }, {
                                 type: 'number',
                                 minimum: 8,
                                 maximum: 24,
@@ -1224,7 +1225,7 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            }
+                            })
                         }
                     },
 
@@ -1268,7 +1269,7 @@ opacityTo: {
                                 'x-replacement': 'style.data_labels.offset_y',
                                 description: 'Renamed to offset_y (converted automatically)'
                             },
-                            offset_y: {
+                            offset_y: scoped({ key: 'show', equals: true }, {
                                 type: 'number',
                                 minimum: -50,
                                 maximum: 50,
@@ -1285,8 +1286,8 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            },
-                            font_size: {
+                            }),
+                            font_size: scoped({ key: 'show', equals: true }, {
                                 type: 'number',
                                 minimum: 8,
                                 maximum: 24,
@@ -1301,7 +1302,7 @@ opacityTo: {
                                         }
                                     }
                                 }
-                            }
+                            })
                         }
                     },
 

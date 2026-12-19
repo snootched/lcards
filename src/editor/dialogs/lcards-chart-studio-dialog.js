@@ -27,6 +27,7 @@
 import { LitElement, html, css, svg } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { appliesAlong } from '../utils/applies-when.js';
 import { haFormatState, haFormatEntityName } from '../../utils/ha-entity-display.js';
 import { editorStyles } from '../base/editor-styles.js';
 import { messageStyles } from '../base/surface-styles.js';
@@ -253,10 +254,11 @@ export class LCARdSChartStudioDialog extends LitElement {
     /**
      * Get schema for a given path (required for FormField)
      * @param {string} path - Config path
+     * @param {boolean} [_onTheWay] - an object above a field (x-ui-hints.when lookups; tests skip them)
      * @returns {Object|null} Schema definition
      * @private
      */
-    _getSchemaForPath(path) {
+    _getSchemaForPath(path, _onTheWay) {
         return this._getSchemaByPath(path);
     }
 
@@ -1027,19 +1029,10 @@ export class LCARdSChartStudioDialog extends LitElement {
         this._schedulePreviewUpdate();
     }
 
-    /**
-     * Whether the legend shows: the config's setting, else the chart type's default.
-     * @returns {boolean}
-     * @private
-     */
     /** A scatter chart, or a scatter series in a mixed one (their markers default to 6, not 0). @returns {boolean} @private */
     _hasScatter() {
         const cfg = this._workingConfig || {};
         return cfg.chart_type === 'scatter' || (Array.isArray(cfg.sources) && cfg.sources.some((s) => s?.type === 'scatter'));
-    }
-
-    _legendShown() {
-        return this._getConfigValue('style.legend.show') === true;
     }
 
     /**
@@ -2676,6 +2669,8 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _applies(path) {
         if (!optionApplies(path, this._workingConfig.chart_type, chartVariantOf(this._workingConfig))) return false;
+        // x-ui-hints.when, read with this chart type's defaults (_getConfigValue); a check, not a field (true)
+        if (!appliesAlong(path, (p) => this._getSchemaForPath(p, true), (p) => this._getConfigValue(p))) return false;
         // line, area, column, bar and scatter charts: line and marker options only when a series draws them
         const type = this._workingConfig.chart_type ?? 'line';
         if (!MIXED_TYPES.has(type)) return true;
@@ -3259,17 +3254,15 @@ export class LCARdSChartStudioDialog extends LitElement {
                         helper: `The series' names and colours (${optionDefault('style.legend.show', this._workingConfig) ? 'on' : 'off'} by default here)`
                     })}
 
-                ${this._legendShown() ? html`
-                    ${this._field('style.legend.position', {
-                        label: 'Legend Position'
-                    })}
+                ${this._field('style.legend.position', {
+                    label: 'Legend Position'
+                })}
 
-                    ${['left', 'right'].includes(this._workingConfig.style?.legend?.position) ? '' : this._field('style.legend.align', {
-                        label: 'Horizontal Alignment'
-                    })}
+                ${this._field('style.legend.align', {
+                    label: 'Horizontal Alignment'
+                })}
 
-                    ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
-                ` : ''}
+                ${this._field('style.legend.font_size', { label: 'Font size', helper: 'Default: the chart\'s font size plus 2' })}
             </lcards-form-section>
             ` : ''}
 
@@ -3291,13 +3284,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                     helper: 'Each line\'s name and newest value where it ends, in its colour'
                 })}
 
-                ${this._getConfigValue('style.data_labels.show') === true ? html`
-                    ${this._field('style.data_labels.offset_y', {
-                        label: 'Vertical Offset'
-                    })}
+                ${this._field('style.data_labels.offset_y', {
+                    label: 'Vertical Offset'
+                })}
 
-                    ${this._field('style.data_labels.font_size', { label: 'Font size' })}
-                ` : ''}
+                ${this._field('style.data_labels.font_size', { label: 'Font size' })}
             </lcards-form-section>
             ` : ''}
 

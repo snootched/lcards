@@ -31,6 +31,12 @@ import { LitElement, html, svg, css } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { whenHolds } from '../utils/applies-when.js';
+import { getMsdSchema } from '../../cards/schemas/msd-schema.js';
+
+/** The overlay schema's properties, built once (x-ui-hints.when on the line keys) */
+let overlayProps = /** @type {Record<string, any> | null} */ (null);
+const OVERLAY_PROPS = () => (overlayProps ??= /** @type {any} */ (getMsdSchema()).properties.msd.properties.overlays.items.properties);
 import { bundleBase } from '../../utils/bundle-url.js';
 import { editorStyles } from '../base/editor-styles.js';
 import { messageStyles } from '../base/surface-styles.js';
@@ -2403,6 +2409,19 @@ export class LCARdSMSDStudioDialog extends LitElement {
      * @returns {Object|null} JSON Schema for MSD configuration or null
      * @private
      */
+    /**
+     * Whether a line key does something for the line being edited: its schema
+     * `x-ui-hints.when` (src/editor/utils/applies-when.js), read from the line
+     * form, else the key's schema default.
+     * @param {string} key
+     * @returns {boolean}
+     */
+    _lineApplies(key) {
+        const props = /** @type {Record<string, any>} */ (OVERLAY_PROPS());
+        const form = /** @type {Record<string, any>} */ (this._lineFormData ?? {});
+        return whenHolds(props[key]?.['x-ui-hints']?.when, (k) => form[k] ?? props[k]?.default);
+    }
+
     _getMsdSchema() {
         try {
             // Access schema through core config manager's schema registry
@@ -17257,8 +17276,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                     ` : ''}
                 </lcards-form-section>
 
-                ${routeMode === 'auto' ? html`
-                    <!-- Routing Hints (only for Auto mode) -->
+                ${this._lineApplies('route_hint') ? html`
+                    <!-- Routing Hints: auto, smart, grid and manhattan follow them (x-ui-hints.when) -->
                     <lcards-form-section
                         header="Flow Direction Preferences"
                         description="Hint the router to prefer horizontal or vertical segments"
@@ -18357,8 +18376,8 @@ export class LCARdSMSDStudioDialog extends LitElement {
                         ` : ''}
                     </lcards-form-section>
 
-                    <!-- Right Column: Line Shape -->
-                    <lcards-form-section
+                    <!-- Right Column: Line Shape (a direct line has no corners: x-ui-hints.when) -->
+                    ${this._lineApplies('corner_style') ? html`<lcards-form-section
                         header="Line Shape"
                         description="Corner and smoothing settings"
                         icon="mdi:vector-curve"
@@ -18384,7 +18403,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 }}>
                             </ha-selector>
 
-                            ${(this._lineFormData.corner_style === 'round') ? html`
+                            ${this._lineApplies('corner_radius') && (this._lineFormData.corner_style || 'round') === 'round' ? html`
                                 <ha-selector
                                     .hass=${this.hass}
                                     .selector=${{ number: { min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: 'vb' } }}
@@ -18399,7 +18418,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 </ha-selector>
                             ` : ''}
 
-                            ${(this._lineFormData.corner_style === 'bevel') ? html`
+                            ${this._lineApplies('corner_angle') ? html`
                                 <ha-selector
                                     .hass=${this.hass}
                                     .selector=${{ number: { min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: 'vb' } }}
@@ -18426,7 +18445,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 </ha-selector>
                             ` : ''}
 
-                            ${(this._lineFormData.corner_style === 'round' || this._lineFormData.corner_style === 'bevel') ? html`
+                            ${this._lineApplies('corner_radius_mode') ? html`
                                 <ha-selector
                                     .hass=${this.hass}
                                     .selector=${{select: {
@@ -18481,7 +18500,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                 style="margin-top: 16px;">
                             </ha-selector>
 
-                            ${(this._lineFormData.smoothing_mode === 'chaikin') ? html`
+                            ${this._lineApplies('smoothing_iterations') ? html`
                                 <ha-selector
                                     .hass=${this.hass}
                                     .selector=${{ number: { min: 1, max: 5, step: 1, mode: 'slider' } }}
@@ -18495,7 +18514,7 @@ export class LCARdSMSDStudioDialog extends LitElement {
                                     style="margin-top: 12px;">
                                 </ha-selector>
                             ` : ''}
-                    </lcards-form-section>
+                    </lcards-form-section>` : ''}
                 </div>
 
                 <!-- Advanced Stroke Properties (Full Width) -->

@@ -123,3 +123,26 @@ test('gauge: a large range gets readable ticks, not a solid block over the fill'
     expect((await read()).lines).toBeLessThan(400);
     await expectNoErrors(page);
 });
+
+test('the slider editor hides what a locked slider and a gauge without major ticks ignore (x-ui-hints.when)', async ({ page }) => {
+    await mountCase(page, 'slider-gauge', { width: '400', height: '60' });
+    const applies = (config) => page.evaluate(async (cfg) => {
+        const editor = /** @type {any} */ (await customElements.get('lcards-slider').getConfigElement());
+        editor.hass = /** @type {any} */ (document.querySelector('#mount > *')).hass;
+        editor.setConfig({ type: 'custom:lcards-slider', entity: 'input_number.lcards_test_value', ...cfg });
+        const paths = ['control.step', 'control.live_update', 'control.drag', 'drag_badge.enabled',
+            'style.gauge.scale.labels.enabled', 'style.gauge.scale.labels.font_size', 'style.gauge.scale.labels.unit', 'style.gauge.scale.tick_marks.minor.interval'];
+        return Object.fromEntries(paths.map((p) => [p, editor._pathApplies(p)]));
+    }, config);
+    const open = await applies({});
+    expect(Object.values(open).every(Boolean), JSON.stringify(open)).toBe(true);
+    const locked = await applies({ control: { locked: true } });
+    for (const p of ['control.step', 'control.live_update', 'control.drag', 'drag_badge.enabled']) expect(locked[p], p).toBe(false);
+    const noMajor = await applies({ style: { gauge: { scale: { tick_marks: { major: { enabled: false } } } } } });
+    expect(noMajor['style.gauge.scale.labels.enabled']).toBe(false);
+    expect(noMajor['style.gauge.scale.labels.font_size']).toBe(false);
+    expect(noMajor['style.gauge.scale.tick_marks.minor.interval']).toBe(true);
+    const noUnit = await applies({ style: { gauge: { scale: { labels: { show_unit: false } } } } });
+    expect(noUnit['style.gauge.scale.labels.unit']).toBe(false);
+    expect(noUnit['style.gauge.scale.labels.font_size']).toBe(true);
+});

@@ -8,6 +8,7 @@
  * Editor UI is defined in lcards-select-menu-editor.js.
  */
 
+import { scoped } from './scoped.js';
 import {
     dataSourcesSchema,
     actionSchema,
@@ -85,13 +86,13 @@ export function getSelectMenuSchema(options = {}) {
         type: 'object',
         description: 'Grid layout config for option buttons. Supports CSS Grid shorthand or full properties.',
         properties: {
-            columns: {
+            columns: scoped({ key: 'grid-template-columns', set: false }, {
                 oneOf: [
                     { type: 'number', minimum: 1, maximum: 24 },
                     { type: 'string', description: 'CSS grid-template-columns value, e.g. "repeat(4, 1fr)"' }
                 ],
                 description: 'Number of columns (shorthand → repeat(N, 1fr)) or full CSS grid-template-columns value'
-            },
+            }),
             rows: {
                 type: ['number', 'string'],
                 description: 'Explicit rows: a number gives that many rows of the grid-auto-rows height, a string is a CSS grid-template-rows value. More options than rows add rows of the grid-auto-rows height (row flow).'

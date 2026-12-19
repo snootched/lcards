@@ -14,6 +14,7 @@
  * comment at the top of the file (scripts/lib/third-party.js noticesText).
  */
 import { build } from 'vite';
+import MagicString from 'magic-string';
 import { mkdirSync, mkdtempSync, rmSync, statSync, chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -30,6 +31,44 @@ const ENTRY_NAME = ENTRY.split('/').pop();
 const OUT = outArg ? resolve(outArg.slice('--out='.length)) : join(ROOT, 'doc/public/tools/lcards-validate.mjs');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const REGISTRIES_MODULE = join(ROOT, 'scripts/lib/registries.js');
+
+/** Object keys only the editors read, left out of the bundle */
+const EDITOR_KEYS = new Set(['x-ui-hints', 'x-ui']);
+
+/**
+ * Remove every `'x-ui-hints': ...` / `'x-ui': ...` property (with its comma)
+ * from a module's AST.
+ * @param {any} ast @param {string} code @param {MagicString} out
+ * @returns {number} properties removed
+ */
+function stripEditorHints(ast, code, out) {
+  let removed = 0;
+  /** @param {any} node */
+  const walk = (node) => {
+    if (!node || typeof node.type !== 'string') return;
+    /** @type {Set<any>} */
+    const gone = new Set();
+    if (node.type === 'ObjectExpression') {
+      node.properties.forEach((/** @type {any} */ prop, /** @type {number} */ i) => {
+        const key = prop.type === 'Property' && !prop.computed ? (prop.key.type === 'Identifier' ? prop.key.name : prop.key.value) : null;
+        if (!EDITOR_KEYS.has(key)) return;
+        const next = node.properties[i + 1];
+        const prev = node.properties[i - 1];
+        // up to the next property; the last one back to the previous one; the only one up to the brace
+        const [start, end] = next ? [prop.start, next.start] : prev ? [prev.end, prop.end] : [prop.start, node.end - 1];
+        out.remove(start, end);
+        gone.add(prop);
+        removed++;
+      });
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) value.filter((v) => !gone.has(v)).forEach(walk);
+      else if (value && typeof value === 'object' && typeof value.type === 'string') walk(value);
+    }
+  };
+  walk(ast);
+  return removed;
+}
 
 const registries = await buildRegistries();
 const work = mkdtempSync(join(tmpdir(), 'lcards-validator-'));
@@ -56,6 +95,16 @@ const result = await build({
       return id === '\0lcards-registries-stub'
         ? 'export async function buildRegistries() { throw new Error("registries are bundled"); }'
         : null;
+    },
+  }, {
+    // Editor-only schema metadata: the checker never reads it (the published
+    // schemas drop it too, scripts/lib/schema-publish.js).
+    name: 'lcards-validator-no-editor-hints',
+    transform(code, id) {
+      if (!id.startsWith(join(ROOT, 'src')) || !/x-ui/.test(code)) return null;
+      const out = new MagicString(code);
+      const removed = stripEditorHints(this.parse(code), code, out);
+      return removed ? { code: out.toString(), map: out.generateMap({ hires: true }) } : null;
     },
   }],
   ssr: { noExternal: true, target: 'node' },

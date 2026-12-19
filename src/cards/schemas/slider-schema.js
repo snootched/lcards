@@ -8,6 +8,7 @@
  * Editor UI is defined separately in lcards-slider-editor.js config.
  */
 
+import { scoped } from './scoped.js';
 import { PICARD_OPTIONS, DEMO_OPTIONS } from '../../core/packs/components/sliders/component-options.js';
 import { NAMED_EASE_OPTIONS } from './schema-options.js';
 import { dataSourcesSchema, simpleColorSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, actionSchema, animationSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
@@ -107,7 +108,7 @@ export function getSliderSchema(options = {}) {
 
             entity: entitySchema,
 
-            ranges_attribute: {
+            ranges_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',
                 description: 'Entity attribute to use as the numeric value for all range conditions (above:/below:/between: keys) in any state-based style config. Use "brightness_pct" for a computed 0–100 light brightness value. Defaults to evaluating the raw entity state string.',
                 examples: ['brightness_pct', 'brightness', 'temperature', 'percentage', 'current_position'],
@@ -115,9 +116,9 @@ export function getSliderSchema(options = {}) {
                     label: 'Range Attribute',
                     helper: 'Attribute to compare against range thresholds (above:/below:/between:). Use "brightness_pct" for lights. Leave blank to use entity state.'
                 }
-            },
+            }),
 
-            state_attribute: {
+            state_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',
                 description: 'Entity attribute whose String() value is used as the highest-priority key for ALL exact-match state-color lookups across the card. Booleans become "true"/"false"; null becomes "null"; strings are used as-is. Classified state (active/inactive) is always derived from entity.state and is unaffected. Can be used alongside ranges_attribute.',
                 examples: ['effect', 'hvac_action', 'charging', 'preset_mode', 'color_mode'],
@@ -125,9 +126,9 @@ export function getSliderSchema(options = {}) {
                     label: 'State Attribute',
                     helper: 'Attribute whose value is matched against color-config keys. Write YAML keys as strings (e.g. "fade", "true", "null"). Leave blank to match entity state directly.'
                 }
-            },
+            }),
 
-            state_classification: stateClassificationSchema,
+            state_classification: scoped({ key: 'entity', set: true }, stateClassificationSchema),
 
             id: cardIdSchema,
 
@@ -218,7 +219,7 @@ export function getSliderSchema(options = {}) {
                             }
                         }
                     },
-                    step: {
+                    step: scoped({ key: 'locked', not_in: [true] }, {
                         type: 'number',
                         minimum: 0.01,
                         description: 'Step increment',
@@ -233,7 +234,7 @@ export function getSliderSchema(options = {}) {
                                 }
                             }
                         }
-                    },
+                    }),
                     attribute: {
                         type: 'string',
                         description: 'Entity attribute the slider shows and sets. Default per domain: light brightness, cover current_position, fan percentage, climate and water_heater temperature, media_player volume_level, humidifier humidity, valve current_valve_position; input_number and number use their state. Also settable: light color_temp_kelvin, cover current_tilt_position, climate target_temp_low, target_temp_high and humidity. Any other attribute is shown read-only.',
@@ -244,7 +245,7 @@ export function getSliderSchema(options = {}) {
                         description: 'true: the slider only shows the value. Default false when the slider can set its attribute (see attribute), else true; a slider that can set nothing stays read-only even with false.',
                         examples: [true, false]
                     },
-                    live_update: {
+                    live_update: scoped({ key: 'locked', not_in: [true] }, {
                         type: 'boolean',
                         description: 'The entity follows the handle while it is dragged, not only when it is let go: one call at a time, at most five a second, the last value always sent on release. Default true for a light (brightness, colour temperature and any other light attribute), false for every other domain (a thermostat, a cover motor or an automation on an input_number would get a burst of changes). A light is not switched off mid-drag at the bottom of the brightness range; letting go there does.',
                         examples: [true, false],
@@ -252,8 +253,8 @@ export function getSliderSchema(options = {}) {
                             label: 'Live update',
                             helper: 'The entity follows the slider while you drag it (lights by default)'
                         }
-                    },
-                    drag: {
+                    }),
+                    drag: scoped({ key: 'locked', not_in: [true] }, {
                         type: 'string',
                         enum: ['jump', 'handle', 'relative'],
                         default: 'jump',
@@ -273,7 +274,7 @@ export function getSliderSchema(options = {}) {
                                 { value: 'relative', label: 'Relative (taps do nothing)' }
                             ]}}
                         }
-                    },
+                    }),
                     invert_value: {
                         type: 'boolean',
                         default: false,
@@ -690,28 +691,28 @@ export function getSliderSchema(options = {}) {
                                                 type: 'object',
                                                 properties: {
                                                     enabled: { type: 'boolean' },
-                                                    interval: {
+                                                    interval: scoped({ key: 'enabled', not_in: [false] }, {
                                                         type: 'number',
                                                         exclusiveMinimum: 0,
                                                         description: 'Value units between major tick marks (default 10); fractions such as 0.5 work for small ranges, and the labels show as many decimals as the interval. Widened to fit when the range is too large for the track'
-                                                    },
-                                                    color: stateColorSchema,
-                                                    height: { type: 'number' },
-                                                    width: { type: 'number' }
+                                                    }),
+                                                    color: scoped({ key: 'enabled', not_in: [false] }, stateColorSchema),
+                                                    height: scoped({ key: 'enabled', not_in: [false] }, { type: 'number' }),
+                                                    width: scoped({ key: 'enabled', not_in: [false] }, { type: 'number' })
                                                 }
                                             },
                                             minor: {
                                                 type: 'object',
                                                 properties: {
                                                     enabled: { type: 'boolean' },
-                                                    interval: {
+                                                    interval: scoped({ key: 'enabled', not_in: [false] }, {
                                                         type: 'number',
                                                         exclusiveMinimum: 0,
                                                         description: 'Value units between minor tick marks (default 2); fractions such as 0.5 work for small ranges. Widened to fit when the range is too large for the track'
-                                                    },
-                                                    color: stateColorSchema,
-                                                    height: { type: 'number' },
-                                                    width: { type: 'number' }
+                                                    }),
+                                                    color: scoped({ key: 'enabled', not_in: [false] }, stateColorSchema),
+                                                    height: scoped({ key: 'enabled', not_in: [false] }, { type: 'number' }),
+                                                    width: scoped({ key: 'enabled', not_in: [false] }, { type: 'number' })
                                                 }
                                             }
                                         }
@@ -719,25 +720,25 @@ export function getSliderSchema(options = {}) {
                                     labels: {
                                         type: 'object',
                                         properties: {
-                                            enabled: { type: 'boolean' },
-                                            show_unit: {
+                                            enabled: scoped({ key: '../tick_marks.major.enabled', not_in: [false] }, { type: 'boolean' }),
+                                            show_unit: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], {
                                                 type: 'boolean',
                                                 description: 'Show unit suffix on scale labels. Set false to hide even when entity has unit_of_measurement.',
                                                 examples: [true, false]
-                                            },
-                                            unit: {
+                                            }),
+                                            unit: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }, { key: 'show_unit', not_in: [false] }], {
                                                 type: 'string',
                                                 description: 'Unit suffix for labels. Takes priority over entity unit_of_measurement.',
                                                 examples: ['°C', '%', 'lux']
-                                            },
-                                            color: stateColorSchema,
-                                            font_size: { type: 'number', minimum: 1, default: 14, description: 'Label size, px.' },
-                                            padding: { type: 'number', default: 3, description: 'Space between a tick and its label, px.' },
-                                            align: {
+                                            }),
+                                            color: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], stateColorSchema),
+                                            font_size: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], { type: 'number', minimum: 1, default: 14, description: 'Label size, px.' }),
+                                            padding: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], { type: 'number', default: 3, description: 'Space between a tick and its label, px.' }),
+                                            align: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], {
                                                 type: 'string', enum: ['start', 'end'], default: 'end',
                                                 description: 'Where the labels sit across the track: end at the far edge (right of an upright gauge, bottom of a level one), start beside the ticks, so a narrow gauge stays one column in a wide card.',
                                                 enumDescriptions: { start: 'Beside the ticks', end: 'At the far edge' }
-                                            }
+                                            })
                                         }
                                     }
                                 }
@@ -753,12 +754,12 @@ export function getSliderSchema(options = {}) {
                                             selector: { boolean: {} }
                                         }
                                     },
-                                    type: {
+                                    type: scoped({ key: 'enabled', not_in: [false] }, {
                                         type: 'string',
                                         enum: ['line', 'round', 'triangle'],
                                         description: 'Indicator shape type'
-                                    },
-                                    size: {
+                                    }),
+                                    size: scoped({ key: 'enabled', not_in: [false] }, {
                                         type: 'object',
                                         description: 'Indicator dimensions',
                                         properties: {
@@ -773,8 +774,8 @@ export function getSliderSchema(options = {}) {
                                                 description: 'Indicator height in pixels (or ry for round type)'
                                             }
                                         }
-                                    },
-                                    rotation: {
+                                    }),
+                                    rotation: scoped({ key: 'enabled', not_in: [false] }, {
                                         type: 'number',
                                         minimum: -180,
                                         maximum: 180,
@@ -793,8 +794,8 @@ export function getSliderSchema(options = {}) {
                                                 }
                                             }
                                         }
-                                    },
-                                    offset: {
+                                    }),
+                                    offset: scoped({ key: 'enabled', not_in: [false] }, {
                                         type: 'object',
                                         description: 'Position offset relative to progress bar end',
                                         properties: {
@@ -807,9 +808,9 @@ export function getSliderSchema(options = {}) {
                                                 description: 'Vertical offset in pixels'
                                             }
                                         }
-                                    },
-                                    color: stateColorSchema,
-                                    border: {
+                                    }),
+                                    color: scoped({ key: 'enabled', not_in: [false] }, stateColorSchema),
+                                    border: scoped({ key: 'enabled', not_in: [false] }, {
                                         type: 'object',
                                         description: 'Indicator border configuration',
                                         properties: {
@@ -824,7 +825,7 @@ export function getSliderSchema(options = {}) {
                                             },
                                             color: stateColorSchema
                                         }
-                                    }
+                                    })
                                 }
                             },
                             marker_indicator: {
@@ -1279,7 +1280,7 @@ export function getSliderSchema(options = {}) {
                                         properties: {
                                             enabled: { type: 'boolean', default: true, description: 'Show the labels (default true once the block is set)' },
                                             show_unit: { type: 'boolean', default: true, description: 'Add the unit to each label. Set false to hide it even when the entity has a unit.' },
-                                            unit: { type: 'string', description: 'Unit suffix for the labels. Takes priority over the display unit and the entity unit_of_measurement.', examples: ['%', '°C'] },
+                                            unit: scoped({ key: 'show_unit', not_in: [false] }, { type: 'string', description: 'Unit suffix for the labels. Takes priority over the display unit and the entity unit_of_measurement.', examples: ['%', '°C'] }),
                                             color: { ...stateColorSchema, description: 'Label colour. Default theme:components.slider.gauge.label.color.default.' },
                                             font_size: { type: 'number', minimum: 1, default: 12, description: 'Label font size in pixels (default 12)' },
                                             padding: { type: 'number', minimum: 0, default: 3, description: 'Gap between the ticks and the labels in pixels (default 3)' }
@@ -1324,7 +1325,7 @@ export function getSliderSchema(options = {}) {
                                     helper: 'Geometry used to clip the slider fill'
                                 }
                             },
-                            radius: {
+                            radius: scoped({ key: 'type', in: ['lozenge', 'rounded'] }, {
                                 type: 'number',
                                 description: 'Corner radius in pixels: lozenge auto = min(w,h)/2, rounded default = 8',
                                 examples: [8, 20, 40],
@@ -1333,7 +1334,7 @@ export function getSliderSchema(options = {}) {
                                     helper: 'Override automatic corner radius (lozenge / rounded shapes)',
                                     selector: { number: { min: 0, max: 200, mode: 'box', unit_of_measurement: 'px' } }
                                 }
-                            },
+                            }),
                             fill: {
                                 type: 'object',
                                 description: 'Value fill appearance (the “filled” portion of the shape)',
@@ -1380,13 +1381,14 @@ export function getSliderSchema(options = {}) {
                                     }
                                 }
                             },
-                            polygon: {
+                            polygon: scoped({ key: 'type', equals: 'polygon' }, {
                                 type: 'object',
                                 description: 'Polygon shape options (shape type: polygon)',
                                 properties: {
                                     points: {
                                         type: 'array',
                                         description: 'Array of [xPct, yPct] pairs (0–1) defining polygon vertices relative to shape bounds',
+                                        'x-ui-hints': { selector: { object: {} } },
                                         items: {
                                             type: 'array',
                                             items: { type: 'number', minimum: 0, maximum: 1 },
@@ -1395,8 +1397,8 @@ export function getSliderSchema(options = {}) {
                                         }
                                     }
                                 }
-                            },
-                            path: {
+                            }),
+                            path: scoped({ key: 'type', equals: 'path' }, {
                                 type: 'object',
                                 description: 'Raw SVG path options (shape type: path)',
                                 properties: {
@@ -1410,7 +1412,7 @@ export function getSliderSchema(options = {}) {
                                         description: 'Wrap path in translate(bodyX, bodyY) so coordinates are relative to the shape body origin'
                                     }
                                 }
-                            }
+                            })
                         }
                     }
                 }
@@ -1461,7 +1463,7 @@ export function getSliderSchema(options = {}) {
                             selector: { boolean: {} }
                         }
                     },
-                    duration: {
+                    duration: scoped({ key: 'enabled', not_in: [false] }, {
                         type: 'number',
                         minimum: 0,
                         maximum: 5000,
@@ -1471,8 +1473,8 @@ export function getSliderSchema(options = {}) {
                             label: 'Duration',
                             selector: { number: { mode: 'box', min: 0, max: 5000, step: 50, unit_of_measurement: 'ms' } }
                         }
-                    },
-                    ease: {
+                    }),
+                    ease: scoped({ key: 'enabled', not_in: [false] }, {
                         type: 'string',
                         enum: _valueTweenEaseOptions.map(o => o.value),
                         default: 'outQuad',
@@ -1481,8 +1483,8 @@ export function getSliderSchema(options = {}) {
                             label: 'Easing',
                             selector: { select: { mode: 'dropdown', options: _valueTweenEaseOptions } }
                         }
-                    },
-                    targets: {
+                    }),
+                    targets: scoped({ key: 'enabled', not_in: [false] }, {
                         type: 'object',
                         description: 'Which elements the tween applies to. All default to true.',
                         properties: {
@@ -1499,7 +1501,7 @@ export function getSliderSchema(options = {}) {
                                 'x-ui-hints': { label: 'Markers', selector: { boolean: {} } }
                             }
                         }
-                    }
+                    })
                 }
             },
 
@@ -1515,7 +1517,7 @@ export function getSliderSchema(options = {}) {
                     { enabled: true, format: { decimals: 0, show_unit: true }, release: { behavior: 'instant' } }
                 ],
                 properties: {
-                    enabled: {
+                    enabled: scoped({ key: '/control.locked', not_in: [true] }, {
                         type: 'boolean',
                         default: false,
                         description: 'Show a live value badge that tracks the drag position while dragging',
@@ -1523,7 +1525,7 @@ export function getSliderSchema(options = {}) {
                             label: 'Enable Value Badge',
                             selector: { boolean: {} }
                         }
-                    },
+                    }),
                     format: {
                         type: 'object',
                         description: 'Number formatting for the badge text',

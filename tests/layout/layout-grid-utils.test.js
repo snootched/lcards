@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../../src/views/layout-grid-utils.js';
-import { buildGridStyle } from '../../src/views/layout-render.js';
+import { buildGridStyle, AREA_BORDER_DRAWS } from '../../src/views/layout-render.js';
+import { whenHolds } from '../../src/editor/utils/applies-when.js';
 
 const grid = (str) => L.parseAreasString(str);
 
@@ -396,4 +397,11 @@ test('resolveVisibilityTracks collapses the right row after a repeat()', () => {
         { area: 'main', conditional: false, hidden: false },
     ], false);
     assert.deepEqual(out.rows, ['40px', '30px', '0px', '1fr']);
+});
+
+test('area border width and colour apply only with a border style (Layout Studio, area tool)', () => {
+    const draws = (/** @type {Record<string, any>} */ s) => whenHolds(AREA_BORDER_DRAWS, (k) => s[k]);
+    assert.equal(draws({}), false, 'CSS border-style defaults to none');
+    assert.equal(draws({ 'border-style': 'none', 'border-width': '2px' }), false);
+    assert.equal(draws({ 'border-style': 'solid' }), true);
 });

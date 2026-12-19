@@ -261,6 +261,12 @@ export const FILL_EFFECTS = /** @type {const} */ (['plasma', 'fluid', 'contour',
 /** `fill.effect` presets: named starting points for planet types (`effects/fills.js` FILL_PRESETS) */
 export const FILL_PRESETS = /** @type {const} */ (['gas_giant', 'ringed_giant', 'ice_giant', 'storm_giant', 'clouds', 'lava', 'ice', 'rocky', 'terran']);
 
+/** The `fill.effect` type each preset gives (`effects/fills.js` FILL_PRESETS; tests/core/astro-effects.test.js keeps them equal) */
+export const FILL_PRESET_TYPES = Object.freeze({
+  gas_giant: 'bands', ringed_giant: 'bands', ice_giant: 'bands', storm_giant: 'bands', clouds: 'bands',
+  lava: 'contour', ice: 'contour', rocky: 'contour', terran: 'contour'
+});
+
 /** `grid` shapes */
 export const GRID_SHAPES = /** @type {const} */ (['plane', 'disc', 'dome', 'sphere', 'cylinder', 'well']);
 

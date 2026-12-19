@@ -318,3 +318,34 @@ test('a button with a hold action shows its pressed colour on a mouse press', as
     expect(await bgColour(page)).toBe(HOVER);
     await expectNoErrors(page);
 });
+
+test('the Icon tab shows the icon settings whenever the card draws its icon (preset, icon_only)', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const sections = (config) => page.evaluate(async (cfg) => {
+        const editor = /** @type {any} */ (await customElements.get('lcards-button').getConfigElement());
+        await customElements.whenDefined('lcards-icon-editor');
+        const el = /** @type {any} */ (document.createElement('lcards-icon-editor'));
+        editor.hass = /** @type {any} */ (document.querySelector('#mount > *')).hass;
+        editor.setConfig(cfg);
+        el.editor = editor;
+        el.config = editor.config;
+        document.body.appendChild(el);
+        await el.updateComplete;
+        const headers = [...el.shadowRoot.querySelectorAll('lcards-form-section')].map((s) => s.header);
+        const toggle = [...el.shadowRoot.querySelectorAll('ha-selector')].some((s) => /** @type {any} */ (s).label === 'Show Icon');
+        el.remove();
+        return { headers, toggle };
+    }, config);
+    const base = { type: 'custom:lcards-button' };
+    expect((await sections(base)).headers).not.toContain('Icon Area');
+    expect((await sections({ ...base, preset: 'lozenge-right' })).headers).toContain('Icon Area');
+    expect((await sections({ ...base, preset: 'lozenge-right', show_icon: false })).headers).not.toContain('Icon Area');
+    const iconOnly = await sections({ ...base, icon_only: true });
+    expect(iconOnly.headers).toContain('Icon Area');
+    expect(iconOnly.toggle, 'icon_only: the Show Icon switch would do nothing').toBe(false);
+    expect((await sections(base)).toggle).toBe(true);
+    // icon_area none: no area, so no area size, background or divider
+    expect((await sections({ ...base, show_icon: true })).headers).toContain('Divider');
+    expect((await sections({ ...base, show_icon: true, icon_area: 'none' })).headers).not.toContain('Divider');
+    await expectNoErrors(page);
+});

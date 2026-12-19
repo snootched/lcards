@@ -21,6 +21,7 @@ import '../shared/lcards-color-picker.js';
 import './lcards-icon-area-picker.js';
 import './lcards-padding-editor.js';
 import './lcards-icon-section.js';
+import { buttonShowsIcon, buttonIconArea } from '../../../cards/button-config.js';
 
 export class LCARdSIconEditor extends LitElement {
 
@@ -47,12 +48,30 @@ export class LCARdSIconEditor extends LitElement {
         `;
     }
 
+    /**
+     * The flags the card reads from its preset and `style` (top level only):
+     * the card draws its icon when they say so, even without `show_icon` here.
+     * @returns {any}
+     * @private
+     */
+    _presetStyle() {
+        const name = this.config?.preset;
+        const preset = name ? window.lcards?.core?.stylePresetManager?.getPreset('button', name) : null;
+        return { ...(preset || {}), ...(preset?.style || {}), ...(this.config?.style || {}) };
+    }
+
     render() {
         if (!this.editor) {
             return html`<div>Icon editor requires 'editor' property</div>`;
         }
 
-        const showIcon = this.config?.show_icon;
+        const style = this._presetStyle();
+        const showIcon = buttonShowsIcon(this.config, style);
+        // icon_only always draws the icon: the switch would do nothing
+        const iconOnly = !!(this.config?.icon_only || style.icon_only);
+        // icon_area none: no reserved area, so its size, background and divider draw nothing
+        const iconArea = buttonIconArea(this.config, style);
+        const hasArea = iconArea !== 'none';
         const iconAreaValid = ['left', 'right', 'top', 'bottom', 'none'];
 
         return html`
@@ -65,8 +84,9 @@ export class LCARdSIconEditor extends LitElement {
                 ?outlined=${true}
                 headerLevel="4">
 
-                ${FormField.renderField(this.editor, 'show_icon', {
-                    label: 'Show Icon'
+                ${iconOnly ? '' : FormField.renderField(this.editor, 'show_icon', {
+                    label: 'Show Icon',
+                    value: showIcon
                 })}
 
                 ${showIcon ? html`
@@ -87,12 +107,13 @@ export class LCARdSIconEditor extends LitElement {
                     headerLevel="4">
 
                     <lcards-icon-area-picker
-                        .value=${this.config?.icon_area || 'left'}
+                        .value=${iconArea}
                         label="Icon Area"
                         helper="Where icon's reserved space is ('none' = no divider, absolute positioning)"
                         @value-changed=${(e) => this.editor._setConfigValue('icon_area', e.detail.value)}>
                     </lcards-icon-area-picker>
 
+                    ${hasArea ? html`
                     ${FormField.renderField(this.editor, 'icon_area_size', {
                         label: 'Area Size',
                         helper: 'Override calculated area size (width for left/right, height for top/bottom)'
@@ -129,6 +150,7 @@ export class LCARdSIconEditor extends LitElement {
                             @value-changed=${(e) => this.editor._setConfigValue('divider.color', e.detail.value)}>
                         </lcards-color-picker>
                     </lcards-form-section>
+                    ` : ''}
                 </lcards-form-section>
 
                 <!-- Icon Style Section -->

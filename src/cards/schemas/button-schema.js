@@ -8,6 +8,7 @@
  * Editor UI is defined separately in lcards-button-editor.js config.
  */
 
+import { scoped } from './scoped.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, stateIconSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties, letterSpacingSchema } from './common-schemas.js';
 
@@ -1022,7 +1023,7 @@ export function getButtonSchema(options = {}) {
             // RANGES: STATE-DRIVEN PRESET SWITCHING
             // ============================================================================
 
-            ranges_attribute: {
+            ranges_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',
                 description: 'Entity attribute to use as the numeric value for ALL state-based range conditions (above:/below:/between: keys) across the entire card: icon_style.icon, icon_style.color, text color, background, border, and config.ranges preset switching. Use "brightness_pct" for a computed 0-100 light brightness value. Defaults to evaluating the raw entity state string.',
                 examples: ['brightness_pct', 'brightness', 'temperature', 'percentage', 'current_position'],
@@ -1030,9 +1031,9 @@ export function getButtonSchema(options = {}) {
                     label: 'Range Attribute',
                     helper: 'Attribute to compare against range thresholds (above:/below:/between:) for all state-based configs. Use "brightness_pct" for lights. Leave blank to use entity state.'
                 }
-            },
+            }),
 
-            state_attribute: {
+            state_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',
                 description: 'Entity attribute whose String() value is used as the highest-priority key for ALL exact-match state-color lookups across the card. Booleans become "true"/"false"; null becomes "null"; strings are used as-is. Classified state (active/inactive) is always derived from entity.state and is unaffected. Can be used alongside ranges_attribute.',
                 examples: ['effect', 'hvac_action', 'charging', 'preset_mode', 'color_mode'],
@@ -1040,9 +1041,9 @@ export function getButtonSchema(options = {}) {
                     label: 'State Attribute',
                     helper: 'Attribute whose value is matched against color-config keys. Write YAML keys as strings (e.g. "fade", "true", "null"). Leave blank to match entity state directly.'
                 }
-            },
+            }),
 
-            state_classification: stateClassificationSchema,
+            state_classification: scoped({ key: 'entity', set: true }, stateClassificationSchema),
 
             ranges: {
                 type: 'array',

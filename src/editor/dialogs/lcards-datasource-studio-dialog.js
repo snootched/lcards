@@ -403,7 +403,7 @@ export class LCARdSDataSourceStudioDialog extends LitElement {
                         .selector=${{ number: { min: 0, max: 1000, mode: 'box', unit_of_measurement: 'ms' } }}
                         .value=${this._workingConfig.coalesce_ms || 0}
                         .label=${'Coalesce'}
-                        .helper=${'Merge changes within this time (0: off)'}
+                        .helper=${'Wait after the last of rapid changes. 0: default, 40% of the update rate (at least 20 ms)'}
                         @value-changed=${(e) => this._updateConfig('coalesce_ms', e.detail.value)}>
                     </ha-selector>
                     <ha-selector
@@ -411,7 +411,7 @@ export class LCARdSDataSourceStudioDialog extends LitElement {
                         .selector=${{ number: { min: 0, max: 10000, mode: 'box', unit_of_measurement: 'ms' } }}
                         .value=${this._workingConfig.max_delay_ms || 0}
                         .label=${'Max delay'}
-                        .helper=${'Longest a merged update may wait (0: no limit)'}
+                        .helper=${'Longest a merged update may wait. 0: default, 3 x coalesce (at least the update rate)'}
                         @value-changed=${(e) => this._updateConfig('max_delay_ms', e.detail.value)}>
                     </ha-selector>
                 </div>

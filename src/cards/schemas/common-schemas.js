@@ -10,6 +10,7 @@ import { ANIMATION_PRESET_PARAMS_SCHEMAS, ANIMATION_PRESET_PARAMS_SCHEMAS_MAPRAN
 import { BACKGROUND_ANIMATION_PARAMS_SCHEMAS_REACTIVE_AWARE } from './background-animation-params-schemas.js';
 import { FILTER_PARAMS_SCHEMAS } from './filter-params-schemas.js';
 import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
+import { scoped } from './scoped.js';
 
 // ============================================================================
 // COLOR VALUE PRIMITIVES
@@ -88,8 +89,8 @@ const PROCESSOR_BRANCHES = [
     }),
     processorBranch('smooth', 'Smooth out noise.', {
         method: { type: 'string', enum: ['exponential', 'moving_average', 'gaussian'], description: 'Smoothing method (default exponential).' },
-        alpha: { type: 'number', minimum: 0, maximum: 1, description: 'exponential: weight of the newest value, 0 to 1 (default 0.3).' },
-        window: { type: 'number', minimum: 1, description: 'moving_average and gaussian: samples in the window (default 10).' }
+        alpha: scoped({ key: 'method', equals: 'exponential' }, { type: 'number', minimum: 0, maximum: 1, description: 'exponential: weight of the newest value, 0 to 1 (default 0.3).' }),
+        window: scoped({ key: 'method', in: ['moving_average', 'gaussian'] }, { type: 'number', minimum: 1, description: 'moving_average and gaussian: samples in the window (default 10).' })
     }),
     processorBranch('expression', 'Compute a value with a JavaScript expression.', {
         expression: { type: 'string', description: 'JavaScript expression using value/v, t, sources, entity and Math helpers.' },
@@ -336,16 +337,16 @@ export const actionSchema = {
                 'No action (disabled)'
             ]
         },
-        pipeline_id: {
+        pipeline_id: scoped({ key: 'action', equals: 'assist' }, {
             type: 'string',
             default: 'preferred',
             description: 'assist: the Assist pipeline to open (its id, or preferred)'
-        },
-        start_listening: {
+        }),
+        start_listening: scoped({ key: 'action', equals: 'assist' }, {
             type: 'boolean',
             default: true,
             description: 'assist: start listening for speech when the dialog opens'
-        },
+        }),
         service: {
             type: 'string',
             pattern: '^[a-z_]+\\.[a-z0-9_]+$',
@@ -376,11 +377,11 @@ export const actionSchema = {
             description: 'Path to navigate to (must start with /)',
             examples: ['/lovelace/dashboard', '/lovelace/0']
         },
-        navigation_replace: {
+        navigation_replace: scoped({ key: 'action', equals: 'navigate' }, {
             type: 'boolean',
             default: false,
             description: 'navigate only: replace the current page in the browser history instead of adding one, so Back skips it'
-        },
+        }),
         confirmation: {
             description: 'Ask before running the action, as Home Assistant does: true asks Home Assistant\'s own question, an object sets the text and buttons and who is not asked. Works on every action type.',
             anyOf: [
@@ -434,11 +435,11 @@ export const actionSchema = {
             default: 300,
             description: 'double_tap_action only: how long after a tap a second tap counts as a double tap, in ms (default 300). A single tap waits this long before it runs. Button, elbow, slider, select menu and data grid; not astrometrics.'
         },
-        url_path: {
+        url_path: scoped({ key: 'action', equals: 'url' }, {
             type: 'string',
             description: 'url only: the address to open, in a new tab',
             examples: ['https://www.home-assistant.io']
-        },
+        }),
         entity: {
             type: 'string',
             format: 'entity',
@@ -1474,7 +1475,7 @@ export function textFieldProperties(options = {}) {
                 helper: 'Expand or compress glyph spacing to fill the specified width fraction'
             }
         },
-        fit: {
+        fit: scoped({ any: [{ key: 'stretch', set: false }, { key: 'stretch', equals: false }] }, {
             oneOf: [
                 { type: 'boolean', description: 'true = shrink the text to fit its zone, then wrap it to two lines, then end it with an ellipsis' },
                 {
@@ -1489,7 +1490,7 @@ export function textFieldProperties(options = {}) {
                 },
             ],
             description: 'Keep the text inside its zone: shrink it, then wrap it, then cut it. Off by default. Ignored with stretch.',
-        },
+        }),
         font_size_percent: {
             type: 'number',
             minimum: 1,
@@ -1589,6 +1590,14 @@ export function textFieldProperties(options = {}) {
         }
     };
     for (const key of omit) delete props[key];
+    // a field left out cannot gate another (fit's stretch): drop that x-ui-hints.when
+    for (const [key, prop] of Object.entries(props)) {
+        const when = prop?.['x-ui-hints']?.when;
+        if (when && JSON.stringify(when).match(/"key":"([a-z_]+)"/g)?.some((m) => omit.includes(m.slice(7, -1)))) {
+            const { when: _dropped, ...hints } = prop['x-ui-hints'];
+            props[key] = { ...prop, 'x-ui-hints': hints };
+        }
+    }
     for (const [key, description] of Object.entries(descriptions)) {
         if (props[key]) props[key] = { ...props[key], description };
     }

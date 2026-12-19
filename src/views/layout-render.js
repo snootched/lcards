@@ -229,6 +229,13 @@ export function resolveColorValue(v) {
 }
 
 /** Apply the surface (decoration) keys of an area settings object to an element. */
+/**
+ * When an area's border colour and width draw (an `x-ui-hints.when`,
+ * src/editor/utils/applies-when.js): only with a border style, which CSS
+ * leaves at none. The Layout Studio and the layout view's area tool hide them otherwise.
+ */
+export const AREA_BORDER_DRAWS = Object.freeze([{ key: 'border-style', set: true }, { key: 'border-style', not_in: ['none'] }]);
+
 export function applyAreaSurfaceStyle(el, s) {
     if (s.background) el.style.background = resolveColorValue(s.background);
     if (s['background-image']) {

@@ -8,10 +8,11 @@
  */
 import { BACKGROUND_ANIMATION_PARAMS_SCHEMAS } from '../../cards/schemas/background-animation-params-schemas.js';
 import { curvedTilt } from '../../core/packs/backgrounds/effects/grid-surface-model.js';
+import { whenHolds } from '../utils/applies-when.js';
 
 /**
  * @typedef {{ key: string, label: string, type: 'number' | 'select' | 'boolean' | 'color' | 'list',
- *   min?: number, max?: number, step?: number, options?: string[], default?: any, helper?: string }} EditorField
+ *   min?: number, max?: number, step?: number, options?: string[], default?: any, helper?: string, when?: any }} EditorField
  */
 
 /** Keys of the grid presets' view, surface, camera and scan group */
@@ -45,8 +46,8 @@ export const SCHEMA_SECTIONS = {
   ],
   helix: [
     { header: 'Helix', icon: 'mdi:dna', keys: ['style', 'orientation', 'value', 'busy', 'number', 'seed', 'opacity'] },
-    { header: 'Shape and motion', icon: 'mdi:sine-wave', keys: ['scroll_speed', 'amplitude', 'wavelength', 'thickness', 'mirror', 'scales', 'labels', 'alt_share'], description: 'Not every setting applies to every style; the helix docs list which ones each style uses.' },
-    { header: 'Colours', icon: 'mdi:palette', keys: ['color', 'text_color', 'alt_color', 'frame_color', 'mirror_color'], description: 'Not every colour applies to every style; the helix docs list which ones each style uses.' }
+    { header: 'Shape and motion', icon: 'mdi:sine-wave', keys: ['scroll_speed', 'amplitude', 'wavelength', 'thickness', 'mirror', 'scales', 'labels', 'alt_share'] },
+    { header: 'Colours', icon: 'mdi:palette', keys: ['color', 'text_color', 'alt_color', 'frame_color', 'mirror_color'] }
   ]
 };
 
@@ -75,7 +76,8 @@ const firstSentence = (text) => (text ? text.split(/(?<=\.)\s/)[0] : undefined);
  * @returns {EditorField}
  */
 export function schemaField(key, prop) {
-  const base = { key, label: labelFor(key), default: prop.default, helper: firstSentence(prop.description) };
+  const when = prop['x-ui-hints']?.when;
+  const base = { key, label: labelFor(key), default: prop.default, helper: firstSentence(prop.description), ...(when ? { when } : {}) };
   if (prop['x-ui-hints']?.widget === 'lcards-color-picker') return { ...base, type: 'color' };
   if (prop.type === 'boolean') return { ...base, type: 'boolean' };
   // A list of numbers, edited as comma-separated text
@@ -102,6 +104,38 @@ export function schemaField(key, prop) {
 export function schemaFields(preset, keys) {
   const props = /** @type {any} */ (BACKGROUND_ANIMATION_PARAMS_SCHEMAS)[preset]?.properties ?? {};
   return keys.filter((key) => props[key]).map((key) => schemaField(key, props[key]));
+}
+
+/**
+ * Whether a field applies to this effect (its `when`, the `x-ui-hints.when`
+ * rule): read from the effect's config, else the preset's schema default.
+ * Schema fields carry their property's `when`; hand-written fields may set one.
+ * @param {EditorField} field
+ * @param {Record<string, any>} config - the effect's config
+ * @param {string} preset
+ * @param {Record<string, any>} [effect] - the effect entry (its renderer)
+ * @returns {boolean}
+ */
+export function fieldApplies(field, config, preset, effect = {}) {
+  const props = /** @type {any} */ (BACKGROUND_ANIMATION_PARAMS_SCHEMAS)[preset]?.properties ?? {};
+  // a hand-written field takes its key's schema when unless it sets its own
+  const when = field.when ?? props[field.key]?.['x-ui-hints']?.when;
+  if (!when) return true;
+  // ../renderer: a key of the effect around the config
+  return whenHolds(when, (k) => (k.startsWith('../') ? effect?.[k.slice(3)] : config?.[k] ?? props[k]?.default));
+}
+
+/**
+ * The value an unset field shows: the preset's schema default (what the
+ * runtime draws), else the field's own. Hand-written fields drifted from the
+ * runtime (contour-field showed fill_level 0, the runtime draws 0.45).
+ * @param {EditorField} field
+ * @param {string} preset
+ * @returns {any}
+ */
+export function fieldDefault(field, preset) {
+  const props = /** @type {any} */ (BACKGROUND_ANIMATION_PARAMS_SCHEMAS)[preset]?.properties ?? {};
+  return props[field.key]?.default ?? field.default;
 }
 
 /**

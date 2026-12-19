@@ -96,6 +96,16 @@ test('background editor: matrix-scan and helix keys in sections, no renderer cho
     });
     expect(out[0].preset).toBe('helix');
     expect(out[0].config.style).toBe('lens');
+    // x-ui-hints.when: the lens style shows only what it draws (no scrolling, mirror, scales, labels, frame colour)
+    const labels = await page.evaluate(async () => {
+        const ed = /** @type {any} */ (document.getElementById('bg-ed'));
+        await ed.updateComplete;
+        const fields = [...ed.renderRoot.querySelectorAll('ha-selector')].map((s) => /** @type {any} */ (s).label);
+        const slots = [...ed.renderRoot.querySelectorAll('lcards-color-picker')].map((p) => p.previousElementSibling?.textContent?.trim());
+        return [...fields, ...slots];
+    });
+    for (const gone of ['Scroll speed', 'Wavelength', 'Mirror', 'Scales', 'Labels', 'Alt share', 'Frame color', 'Mirror color', 'Alt color']) expect(labels, gone).not.toContain(gone);
+    for (const kept of ['Amplitude', 'Thickness', 'Number', 'Color', 'Text color']) expect(labels, kept).toContain(kept);
     await expectNoErrors(page);
 });
 

@@ -37,6 +37,7 @@
 import { html } from 'lit';
 import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
+import { appliesAlong } from '../../utils/applies-when.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -67,7 +68,7 @@ export class LCARdSFormFieldHelper {
      * @param {Object} [options.selectorOverride] - Override entire selector config
      * @param {boolean} [options.disabled=false] - Disable the selector
      * @param {boolean} [options.required=false] - Mark as required
-     * @returns {TemplateResult} ha-selector template (no wrapper element)
+     * @returns {TemplateResult} ha-selector template (no wrapper element); empty when x-ui-hints.when says the field does not apply
      */
     static renderField(editor, path, options = {}) {
         if (!editor || !path) {
@@ -85,6 +86,12 @@ export class LCARdSFormFieldHelper {
                     No schema found for path: ${path}
                 </ha-alert>
             `;
+        }
+
+        // x-ui-hints.when: a field that does nothing under the current settings
+        // is left out (the YAML keeps its value)
+        if (!appliesAlong(path, (p, onTheWay) => editor._getSchemaForPath?.(p, onTheWay), (p) => editor._getConfigValue?.(p) ?? editor._getSchemaForPath?.(p)?.default)) {
+            return html``;
         }
 
         // Fall back to the schema's declared default when the config value is

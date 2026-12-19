@@ -1189,6 +1189,16 @@ export class SoundManager extends BaseService {
    * @returns {boolean}
    * @private
    */
+  /**
+   * Whether an event's category switch is on (an off category plays nothing,
+   * overrides included). For the sound editors, which hide those overrides.
+   * @param {string} eventType
+   * @returns {boolean}
+   */
+  eventCategoryOn(eventType) {
+    return this._isCategoryEnabled(EVENT_CATEGORY[eventType]);
+  }
+
   _isCategoryEnabled(category) {
     if (!category) return true;
     const key = `sound_${category}_enabled`;

@@ -80,7 +80,7 @@ import { CanvasTextureRenderer } from '../core/packs/textures/CanvasTextureRende
 // Import unified schema
 import { getButtonSchema } from './schemas/button-schema.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
-import { buttonGridOptions, mergeSegmentLayers, spreadBorderShorthands } from './button-config.js';
+import { buttonGridOptions, buttonIconArea, buttonShowsIcon, mergeSegmentLayers, spreadBorderShorthands } from './button-config.js';
 import { groupsFromMarkup, resolveGroups, groupLayers } from './svg-groups.js';
 import { inFittedCell } from '../views/layout-render.js';
 import { attachGestures, gestureTiming } from '../base/gestures.js';
@@ -2974,20 +2974,9 @@ export class LCARdSButton extends LCARdSCard {
      * @private
      */
     _processIconConfiguration(resolvedStyle) {
-        // Determine show_icon
-        // Determine show_icon
-        // Priority: icon_only mode > config.show_icon > resolvedStyle.show_icon > false (default)
-        let show_icon = false;
+        // icon_only > config.show_icon > the preset's show_icon (the Icon tab asks the same)
         const iconOnlyMode = this.config.icon_only || resolvedStyle.icon_only || false;
-
-        if (iconOnlyMode) {
-            // icon_only mode implicitly requires showing the icon
-            show_icon = true;
-        } else if (this.config.show_icon !== undefined) {
-            show_icon = this.config.show_icon;
-        } else if (resolvedStyle.show_icon !== undefined) {
-            show_icon = resolvedStyle.show_icon;
-        }
+        const show_icon = buttonShowsIcon(this.config, resolvedStyle);
 
         // Determine icon name (always a string: 'mdi:star', 'si:github', 'entity', etc.)
         let iconName = this.config.icon;
@@ -3003,12 +2992,7 @@ export class LCARdSButton extends LCARdSCard {
 
         // Determine icon_area (where the icon's reserved space is)
         // Priority: config.icon_area > resolvedStyle.icon_area > 'left' (default)
-        let iconArea = 'left'; // default
-        if (this.config.icon_area !== undefined) {
-            iconArea = this.config.icon_area;
-        } else if (resolvedStyle.icon_area !== undefined) {
-            iconArea = resolvedStyle.icon_area;
-        }
+        let iconArea = buttonIconArea(this.config, resolvedStyle);
 
         // Validate icon_area
         const validAreas = ['left', 'right', 'top', 'bottom', 'none'];

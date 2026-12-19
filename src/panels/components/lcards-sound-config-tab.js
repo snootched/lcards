@@ -13,6 +13,7 @@
  * @element lcards-sound-config-tab
  */
 
+import { whenHolds } from '../../editor/utils/applies-when.js';
 import { LitElement, html, css } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { STORAGE_KEY_SOUND_VOLUME, STORAGE_KEY_SOUND_SCHEME, STORAGE_KEY_SOUND_ENABLED, STORAGE_KEY_SOUND_OVERRIDES } from '../../core/services/ScopedSettingsConstants.js';
@@ -855,6 +856,16 @@ export class LCARdSSoundConfigTab extends LitElement {
   // RENDER
   // ============================================================================
 
+  /**
+   * An event's override does something only while its category is on
+   * (x-ui-hints.when on the category switch, the helper sound_<category>_enabled).
+   * @param {{ key: string, category: string }} evt
+   * @returns {boolean}
+   */
+  _eventApplies(evt) {
+    return whenHolds({ key: `sound_${evt.category}_enabled`, not_in: ['off', false] }, (k) => this._getHelperValue(k));
+  }
+
   render() {
     const missing = this._helpers.filter(h => !h.exists);
     const masterEnabled = this._masterEnabled();
@@ -1112,7 +1123,7 @@ export class LCARdSSoundConfigTab extends LitElement {
                       </tr>
                     </thead>
                     <tbody>
-                      ${this._eventTypes.map(evt => {
+                      ${this._eventTypes.filter((evt) => this._eventApplies(evt)).map(evt => {
                         const overrideValue = this._overrideValueFor(evt.key);
                         const isCustom = overrideValue !== '__scheme__';
                         return html`
@@ -1438,7 +1449,7 @@ export class LCARdSSoundConfigTab extends LitElement {
                   </tr>
                 </thead>
                 <tbody>
-                  ${this._eventTypes.map(evt => {
+                  ${this._eventTypes.filter((evt) => this._eventApplies(evt)).map(evt => {
                     const scopedVal = scopedOverrideValueFor(evt.key);
                     const hasOverride = scopedVal !== '__scheme__';
                     return html`

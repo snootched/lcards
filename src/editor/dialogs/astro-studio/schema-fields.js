@@ -5,8 +5,8 @@
  * The forms come from the card schema (src/cards/schemas/astrometrics-schema.js),
  * so a new object type or key needs no Studio work: `fieldKind()` maps every
  * property shape the schema uses to a field, and anything else falls back to
- * a YAML editor for that key. `appliesTo()` hides keys whose description says
- * they belong to another shape ("plane: ...", "disc, dome: ...").
+ * a YAML editor for that key. Keys that only apply under another setting carry
+ * `x-ui-hints.when` (src/editor/utils/applies-when.js).
  *
  * @module editor/dialogs/astro-studio/schema-fields
  */
@@ -410,66 +410,6 @@ export function helperText(description) {
   const first = sentences[0];
   const def = sentences.slice(1).find((t) => /^Default\b/.test(t));
   return def ? `${first} ${def}` : first;
-}
-
-/**
- * Which sibling values a description's prefix limits a key to: "plane: ..."
- * (shape plane), "disc, dome, sphere (its rim): ..." (several), "pattern
- * hexagonal: ..." (named key), "sky: ..." (only while the key sky is set).
- * @param {string | undefined} description
- * @param {Record<string, any>} siblings - the properties of the same object
- * @returns {{ key: string, values: string[] | null } | null} values null: the key only has to be set
- */
-export function scopeOf(description, siblings) {
-  // "disc: ...; dome, sphere, cylinder, well: ..." scopes to every segment's names
-  const segments = String(description ?? '').split(/;\s+/).map((seg) => scopeOfSegment(seg, siblings));
-  const first = segments[0];
-  if (!first || first.values === null) return first;
-  const values = new Set(first.values);
-  for (const seg of segments.slice(1)) if (seg && seg.key === first.key && seg.values) seg.values.forEach((v) => values.add(v));
-  return { key: first.key, values: [...values] };
-}
-
-/**
- * @param {string} text
- * @param {Record<string, any>} siblings
- * @returns {{ key: string, values: string[] | null } | null}
- */
-function scopeOfSegment(text, siblings) {
-  const m = /^([a-z_]+(?: [a-z_]+)?(?:(?:, | or | and )[a-z_]+)*)(?: \([^)]*\))?:\s/.exec(text);
-  if (!m) return null;
-  const head = m[1];
-  // "pattern hexagonal": key then value
-  const named = /^([a-z_]+) ([a-z_]+)$/.exec(head);
-  if (named && Array.isArray(siblings[named[1]]?.enum) && siblings[named[1]].enum.includes(named[2])) {
-    return { key: named[1], values: [named[2]] };
-  }
-  const tokens = head.split(/, | or | and /).map((t) => t.trim());
-  if (tokens.some((t) => t.includes(' '))) return null;
-  for (const [key, prop] of Object.entries(siblings)) {
-    const values = Array.isArray(prop?.enum) ? prop.enum : null;
-    if (values && tokens.every((t) => values.includes(t))) return { key, values: tokens };
-  }
-  if (tokens.length === 1 && siblings[tokens[0]] !== undefined) return { key: tokens[0], values: null };
-  return null;
-}
-
-/**
- * Whether a key belongs on the form for this value: always when it is set,
- * else when its scope (if any) matches the sibling's value or default.
- * @param {string} key
- * @param {Record<string, any>} properties
- * @param {Record<string, any>} value
- */
-export function appliesTo(key, properties, value) {
-  if (value?.[key] !== undefined) return true;
-  const scope = scopeOf(properties[key]?.description, properties);
-  if (!scope || scope.key === key) return true;
-  const current = value?.[scope.key] ?? properties[scope.key]?.default;
-  if (scope.values === null) return current !== undefined;
-  // a scope key with no value and no default (fill.effect type): show everything
-  if (current === undefined) return true;
-  return scope.values.includes(current);
 }
 
 /**

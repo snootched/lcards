@@ -492,7 +492,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 </lcards-message>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--ha-space-2);margin-top:var(--ha-space-2)">
-                    <ha-selector
+                    ${this._pathApplies('grid.columns') ? html`<ha-selector
                         .hass=${this.hass}
                         .label=${'Columns'}
                         .helper=${'Number (e.g. 3) or CSS (e.g. repeat(auto-fill, 100px))'}
@@ -503,7 +503,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                             const n = Number(v);
                             this._setConfigValue('grid.columns', !v ? undefined : (isNaN(n) ? v : n));
                         }}>
-                    </ha-selector>
+                    </ha-selector>` : ''}
                     <ha-selector
                         .hass=${this.hass}
                         .label=${'Row Height'}
@@ -568,7 +568,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 <div style="display:flex;flex-direction:column;gap:var(--ha-space-2)">
                     <ha-selector
                         .hass=${this.hass}
-                        .label=${'grid-template-columns (overrides Columns above)'}
+                        .label=${'grid-template-columns (overrides Columns)'}
                         .helper=${'Full CSS e.g. 60px 1fr 60px'}
                         .selector=${{ text: {} }}
                         .value=${g['grid-template-columns'] || ''}
