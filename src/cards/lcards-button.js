@@ -226,6 +226,8 @@ export class LCARdSButton extends LCARdSCard {
 
         // Background animation support
         this._backgroundRenderer = null;
+        /** @type {string | null} the last text patch with its numbers blanked (see _onRulePatchesChanged) */
+        this._textPatchKey = null;
         /** @type {HTMLElement | null} the layer _initializeBackgroundAnimation() inserted */
         this._backgroundLayer = null;
         /** @type {string | undefined} JSON of the background_animation config it was built from */
@@ -2558,8 +2560,14 @@ export class LCARdSButton extends LCARdSCard {
      * @protected
      */
     _onRulePatchesChanged() {
-        // If text was patched, clear the processed template cache so it re-evaluates
-        if (this._lastRulePatches?.text) {
+        // If text was patched, clear the processed template cache so it re-evaluates.
+        // Not when only numbers in it moved (a font size gliding to a followed value,
+        // frame after frame): no text to work out again, and the style pass below reads them.
+        const textPatch = this._lastRulePatches?.text;
+        const textKey = textPatch ? JSON.stringify(textPatch, (_k, v) => (typeof v === 'number' ? 0 : v)) : null;
+        const textChanged = textKey !== this._textPatchKey;
+        this._textPatchKey = textKey;
+        if (textPatch && textChanged) {
             lcardsLog.debug(`[LCARdSButton] Text patched by rules, clearing template cache and _originalContent`);
 
             // Clear processed templates cache

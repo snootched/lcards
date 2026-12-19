@@ -13,7 +13,7 @@ import { html, nothing } from 'lit';
 import './lcards-form-section.js';
 import './lcards-color-picker.js';
 import { takesMapRange, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
-import { isMapRangeValue, isJsTemplate } from '../../../core/bindings/dynamic-values.js';
+import { isMapRangeValue, isJsTemplate, DEFAULT_SMOOTH } from '../../../core/bindings/dynamic-values.js';
 
 export { isMapRangeValue, isJsTemplate };
 
@@ -83,7 +83,7 @@ export function renderFollowButtonWith(id, field, link) {
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
- * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
  *   writeKey(key, undefined) takes the key out
  */
 export function renderFollowPanelWith(id, label, value, io) {
@@ -138,6 +138,11 @@ export function renderFollowPanelWith(id, label, value, io) {
                 </div>
                 ${color ? nothing : selector('clamp', { boolean: {} }, mr.clamp !== false, 'Clamp',
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
+                ${!color && io.smooth ? selector('smooth', { number: { min: 0, max: 5000, step: 50, mode: 'box', unit_of_measurement: 'ms' } }, mr.smooth ?? DEFAULT_SMOOTH, 'Smooth',
+                    'How long the value glides to a new one. 0 steps.', (v) => {
+                        const n = v === '' || v === null || v === undefined ? undefined : Number(v);
+                        put('smooth', n === undefined || !Number.isFinite(n) || n === DEFAULT_SMOOTH ? undefined : n);
+                    }) : nothing}
             </div>
         </lcards-form-section>`;
 }
@@ -185,6 +190,8 @@ export function renderFollowButton(editor, path, schema, current, field) {
 export function renderFollowPanel(editor, path, schema, value, label, kind) {
     return renderFollowPanelWith(path, label, value, {
         kind: kind ?? followKind(schema), hass: editor.hass, cardEntity: editor.config?.entity,
+        // a card setting glides (map_range.smooth); a chart steps
+        smooth: editor.cardType !== 'chart',
         unlink: () => editor._removeConfigPath(path),
         writeKey: (key, v) => {
             // a list is replaced whole (a merge of lists is not by index)

@@ -74,9 +74,8 @@ test('a rule on the same setting wins, and the bound value returns when the rule
     await expect.poll(() => at(page, 'style.border.width')).toBe(25);
     // the binding still moves underneath, the rule still wins
     await setLevel(page, '100');
-    await page.waitForTimeout(300);
+    await expect.poll(() => at(page, 'icon_style.rotation')).toBe(180);
     expect(await at(page, 'style.border.width')).toBe(25);
-    expect(await at(page, 'icon_style.rotation')).toBe(180);
     await page.evaluate(() => window.__setState('light.demo', 'off'));
     await expect.poll(() => at(page, 'style.border.width')).toBe(12);
     await expectNoErrors(page);
@@ -287,3 +286,130 @@ test('a JavaScript template on a number setting follows the entity; a rule still
     await expect.poll(drawn).not.toBe(on);
     await expectNoErrors(page);
 });
+
+test('smooth: a followed number glides to its new value; smooth 0 steps; the first value is set at once', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '0');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', show_icon: true,
+        text: { name: { content: 'LEVEL', show: true } },
+        icon_style: { rotation: BIND([0, 180], { smooth: 0 }) },
+        style: { border: { width: BIND([0, 100], { smooth: 1500 }) } },
+    });
+    await expect.poll(() => at(page, 'icon_style.rotation')).toBe(0);
+    expect(await at(page, 'style.border.width')).toBe(0);
+    // sample the two settings on every frame for a while after the change
+    const seen = await page.evaluate(async () => {
+        const card = /** @type {any} */ (window).__card;
+        window.__setState('sensor.demo_level', '100');
+        const out = [];
+        const start = performance.now();
+        while (performance.now() - start < 700) {
+            await new Promise((r) => requestAnimationFrame(r));
+            out.push([card.config.style?.border?.width, card.config.icon_style?.rotation]);
+        }
+        return out;
+    });
+    const widths = seen.map((s) => s[0]);
+    const between = widths.filter((w) => w > 0 && w < 100);
+    expect(between.length, 'values on the way').toBeGreaterThan(5);
+    expect(widths.every((w, i) => i === 0 || w >= widths[i - 1]), 'never goes back').toBe(true);
+    expect(widths.at(-1)).toBeLessThan(100);
+    // smooth 0: at the new value as soon as it changes at all
+    expect(seen.map((s) => s[1]).filter((r) => r !== 0 && r !== 180)).toEqual([]);
+    await expect.poll(() => at(page, 'style.border.width'), { timeout: 4000 }).toBe(100);
+    await expectNoErrors(page);
+});
+
+test('smooth: with reduced motion on, a followed number steps', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '0');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        text: { name: { content: 'LEVEL', show: true } }, style: { border: { width: BIND([0, 100], { smooth: 1500 }) } },
+    });
+    await expect.poll(() => at(page, 'style.border.width')).toBe(0);
+    const seen = await page.evaluate(async () => {
+        const card = /** @type {any} */ (window).__card;
+        window.__setState('sensor.demo_level', '100');
+        const out = [];
+        for (let i = 0; i < 20; i++) { await new Promise((r) => requestAnimationFrame(r)); out.push(card.config.style?.border?.width); }
+        return out;
+    });
+    expect(seen.filter((w) => w !== 0 && w !== 100)).toEqual([]);
+    expect(seen.at(-1)).toBe(100);
+});
+
+// A glide redraws the card on every frame: it must not disturb what else runs on it.
+const PULSE = [{ trigger: 'on_load', preset: 'pulse', duration: 2000, loop: true, alternate: true }];
+const GLIDE_CARDS = {
+    button: {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', show_icon: true, height: 120,
+        text: { name: { content: '[[[ return "LEVEL " + entity.state ]]]', show: true, font_size: BIND([10, 40], { smooth: 1000 }) } },
+        style: { border: { width: BIND([0, 20], { smooth: 1000 }) } },
+        background_animation: [{ preset: 'grid', config: { scroll_speed_x: 40 } }],
+        animations: PULSE,
+    },
+    elbow: {
+        type: 'custom:lcards-elbow', entity: 'light.demo', elbow: { type: 'header-left', segment: { bar_width: BIND([40, 160], { smooth: 1000 }), bar_height: 24 } },
+        text: { name: { content: 'BAR', show: true } }, animations: PULSE,
+    },
+    slider: {
+        type: 'custom:lcards-slider', entity: 'input_number.demo', preset: 'pills-basic',
+        style: { track: { segments: { gap: BIND([1, 12], { smooth: 1000 }) } } }, animations: PULSE,
+    },
+};
+for (const [name, config] of Object.entries(GLIDE_CARDS)) {
+    test(`smooth, ${name}: a looping animation, the background effect and the text carry on through a glide`, async ({ page }) => {
+        await mountCase(page, 'button-lozenge', { height: '200' });
+        await setLevel(page, '0');
+        await page.evaluate((c) => window.__reconfigure(c), config);
+        await page.waitForTimeout(1200);
+        const seen = await page.evaluate(async () => {
+            const card = /** @type {any} */ (document.querySelector('#mount > *'));
+            const root = card.shadowRoot;
+            let passes = 0;
+            const orig = card.processTemplate.bind(card);
+            card.processTemplate = (...a) => { passes++; return orig(...a); };
+            let renders = 0;
+            const updated = card.updated.bind(card);
+            card.updated = (...a) => { renders++; return updated(...a); };
+            const first = { anim: null, target: null, canvas: root.querySelector('canvas'), bg: card._backgroundRenderer };
+            const out = { frames: 0, instances: new Set(), sameAnim: true, sameTarget: true, connected: true, backwards: 0, badText: 0, sameCanvas: true, sameBg: true, brightness: new Set() };
+            let last = -1;
+            window.__setState('sensor.demo_level', '100');
+            const start = performance.now();
+            while (performance.now() - start < 1300) {
+                await new Promise((r) => requestAnimationFrame(r));
+                out.frames++;
+                const scope = [...window.lcards.core.animationManager.scopes.entries()].find(([k]) => k.includes(card._cardGuid))?.[1];
+                const inst = scope ? [...scope.runningInstances.values()].flat() : [];
+                out.instances.add(inst.length);
+                const a = inst[0] ? (inst[0].animation ?? inst[0].instance ?? inst[0]) : null;
+                const target = a?.targets?.[0] ?? null;
+                first.anim ??= a; first.target ??= target;
+                if (a !== first.anim) out.sameAnim = false;
+                if (target !== first.target) out.sameTarget = false;
+                if (!target?.isConnected) out.connected = false;
+                if (a && a.currentTime < last) out.backwards++;
+                last = a ? a.currentTime : last;
+                if (target) out.brightness.add(getComputedStyle(target).filter);
+                if ([...root.querySelectorAll('text')].some((x) => x.textContent.trim() === '' || x.textContent.includes('[[['))) out.badText++;
+                if (root.querySelector('canvas') !== first.canvas) out.sameCanvas = false;
+                if (card._backgroundRenderer !== first.bg) out.sameBg = false;
+            }
+            return { ...out, instances: [...out.instances], brightness: out.brightness.size, passes, renders };
+        });
+        expect(seen.renders, 'the glide did redraw the card').toBeGreaterThan(10);
+        expect(seen.instances, 'one animation, all the way').toEqual([1]);
+        expect(seen.sameAnim && seen.sameTarget && seen.connected, 'the same animation on the same element').toBe(true);
+        expect(seen.backwards, 'its clock never went back (no restart)').toBe(0);
+        expect(seen.brightness, 'and it kept moving').toBeGreaterThan(10);
+        expect(seen.badText).toBe(0);
+        expect(seen.sameCanvas && seen.sameBg, 'the background effect was not rebuilt').toBe(true);
+        // a number moving frame by frame is not a reason to work the text out again
+        expect(seen.passes).toBeLessThan(8);
+        await expectNoErrors(page);
+    });
+}

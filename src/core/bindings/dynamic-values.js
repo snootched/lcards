@@ -141,25 +141,64 @@ export function dynamicEntities(specs, cardEntity) {
     return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange), cardEntity)).filter((id) => id !== null))]);
 }
 
+/** How long a followed number glides to a new value when `map_range.smooth` is not set, in ms. */
+export const DEFAULT_SMOOTH = 300;
+
 /**
- * The config-shaped patch of the specs' current values. A spec that cannot
- * resolve is left out, so the setting's own default applies.
+ * The specs' current values. A spec that cannot resolve is left out, so the
+ * setting's own default applies. `smooth` is the glide time of a number that
+ * follows through `map_range` (0: it steps; templates and colours step).
  * @param {DynamicSpec[]} specs
  * @param {(entityId: string) => any} stateOf
  * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any }} [options] - evaluate: runs a template spec
- * @returns {Record<string, any>}
+ * @returns {{ path: string[], value: number | string, smooth: number }[]}
  */
-export function dynamicPatch(specs, stateOf, { cardEntity = null, element = null, evaluate } = {}) {
-    /** @type {Record<string, any>} */
-    const patch = {};
+export function dynamicValues(specs, stateOf, { cardEntity = null, element = null, evaluate } = {}) {
+    const out = [];
     for (const { path, mapRange, template } of specs) {
         const id = mapRange ? mapRangeEntity(mapRange, cardEntity) : null;
         const value = template !== undefined ? templateNumber(evaluate?.(template))
             : id && mapRange ? resolveMapRange(mapRange, stateOf(id), { element }) : undefined;
         if (value === undefined) continue;
+        const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);
+        out.push({ path, value, smooth: mapRange && typeof value === 'number' && Number.isFinite(ms) && ms > 0 ? ms : 0 });
+    }
+    return out;
+}
+
+/**
+ * A config-shaped patch of values at their paths.
+ * @param {{ path: string[], value: any }[]} values
+ * @returns {Record<string, any>}
+ */
+export function patchOf(values) {
+    /** @type {Record<string, any>} */
+    const patch = {};
+    for (const { path, value } of values) {
         let node = patch;
         for (const key of path.slice(0, -1)) node = (node[key] ??= {});
         node[path[path.length - 1]] = value;
     }
     return patch;
+}
+
+/**
+ * A number on its way from one value to another: eased out, so it settles.
+ * @param {number} from @param {number} to @param {number} t - 0 to 1
+ * @returns {number}
+ */
+export function glide(from, to, t) {
+    const k = t >= 1 ? 1 : t <= 0 ? 0 : 1 - (1 - t) ** 3;
+    return Math.round((from + (to - from) * k) * 10000) / 10000;
+}
+
+/**
+ * The config-shaped patch of the specs' current values.
+ * @param {DynamicSpec[]} specs
+ * @param {(entityId: string) => any} stateOf
+ * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any }} [options]
+ * @returns {Record<string, any>}
+ */
+export function dynamicPatch(specs, stateOf, options = {}) {
+    return patchOf(dynamicValues(specs, stateOf, options));
 }

@@ -187,6 +187,7 @@ tap_action:
 - Two numbers in `output` are mapped in between; two colours are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
 - In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
+- A followed number glides to its new value over 300 ms; set `smooth` for another time, or `0` to step.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
 - A number setting also takes a JavaScript template (`[[[ ... ]]]`) that returns the number, for anything a straight range cannot say: two fixed sizes by state, a sum of two entities.
 
@@ -251,6 +252,7 @@ style:
 - **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
 - **Templates on numbers:** only JavaScript templates, written as the whole value. The template runs again when the card's entity changes; for another entity it reads, list that entity under `triggers_update`. A result that is not a number leaves the setting's default. Jinja2 templates (`{{ }}`) are not taken on number settings.
 - **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
+- **What glides:** numbers that follow through `map_range`. Colours, numbers from a template and chart settings step. The first value after the card loads is set at once, and with reduced motion on nothing glides.
 :::
 
 | Key | Type | Default | Description |
@@ -260,6 +262,7 @@ style:
 | `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
 | `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
+| `map_range.smooth` | number | `300` | How long a number glides to a new value, in ms; `0` steps |
 
 ## Interaction with Presets and Rules
 

@@ -118,3 +118,21 @@ test('a JavaScript template on a number setting is a dynamic value; elsewhere it
     assert.equal(templateNumber(3), 3);
     assert.deepEqual(dynamicEntities(found.specs, 'light.x'), []);
 });
+
+test('smooth: a number through map_range glides (300 ms unless set), colours and templates step', async () => {
+    const { dynamicValues, glide, DEFAULT_SMOOTH } = await import('../../src/core/bindings/dynamic-values.js');
+    const state = () => ({ state: '50', attributes: {} });
+    const specs = [
+        { path: ['a'], mapRange: { input: [0, 100], output: [0, 10] } },
+        { path: ['b'], mapRange: { input: [0, 100], output: [0, 10], smooth: 0 } },
+        { path: ['c'], mapRange: { input: [0, 100], output: [0, 10], smooth: 800 } },
+        { path: ['d'], template: '[[[ return 4 ]]]' },
+    ];
+    const values = dynamicValues(specs, state, { cardEntity: 'sensor.x', evaluate: () => 4 });
+    assert.deepEqual(values.map((v) => [v.path[0], v.value, v.smooth]), [['a', 5, DEFAULT_SMOOTH], ['b', 5, 0], ['c', 5, 800], ['d', 4, 0]]);
+    assert.equal(DEFAULT_SMOOTH, 300);
+    assert.equal(glide(0, 10, 0), 0);
+    assert.equal(glide(0, 10, 1), 10);
+    assert.equal(glide(0, 10, 2), 10);
+    assert.ok(glide(0, 10, 0.5) > 5 && glide(0, 10, 0.5) < 10, 'eased out: past halfway at half time');
+});

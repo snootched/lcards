@@ -73,6 +73,8 @@ export class LCARdSChart extends LCARdSCard {
 
   /** A followed setting redraws the whole chart: at most four times a second */
   static DYNAMIC_VALUES_INTERVAL = 250;
+  /** A chart redraws whole for a followed setting: it steps, it does not glide. */
+  static DYNAMIC_VALUES_SMOOTH = false;
 
   static get properties() {
     return {

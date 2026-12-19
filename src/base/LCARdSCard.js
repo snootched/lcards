@@ -44,8 +44,9 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
-import { collectDynamicValues, dynamicPatch, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { collectDynamicValues, dynamicValues, patchOf, glide, dynamicEntities } from '../core/bindings/dynamic-values.js';
 import { isFollowedNumber } from '../cards/schemas/dynamic-values-schema.js';
+import { prefersReducedMotion } from '../utils/reduced-motion.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -384,6 +385,16 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._dynamicAppliedAt = 0;
         /** @type {ReturnType<typeof setTimeout> | null} */
         this._dynamicTimer = null;
+        /** @type {string | null} the values last aimed for, as JSON */
+        this._dynamicTargetKey = null;
+        /** @type {{ path: string[], value: any, smooth: number }[] | null} */
+        this._dynamicTarget = null;
+        /** @type {Map<string, number> | null} the numbers the card shows now, by path */
+        this._dynamicShown = null;
+        /** @type {Map<string, { from: number, to: number, start: number, duration: number }> | null} */
+        this._dynamicGlides = null;
+        /** @type {number | null} the next glide frame */
+        this._dynamicFrame = null;
         /** @type {Map<string, any> | null} results of the dynamic values' templates, until a tracked entity changes */
         this._dynamicTemplateResults = null;
         /** @type {any[] | null} the rules' last patch list, to apply again when a dynamic value changes */
@@ -1962,6 +1973,11 @@ export class LCARdSCard extends LCARdSNativeCard {
             ? collectDynamicValues(this.config, { isNumberSetting: schema ? (path) => isFollowedNumber(schema, path) : undefined })
             : null;
         this._dynamicTemplateResults = null;
+        // a new config's values apply at once: no glide from the old config's values
+        this._dynamicTargetKey = null;
+        this._dynamicShown = null;
+        this._dynamicGlides = null;
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; }
         this._dynamicSpecs = found ? found.specs : null;
         // a new config's values apply at once (no DYNAMIC_VALUES_INTERVAL wait)
         this._dynamicAppliedAt = 0;
@@ -1985,17 +2001,62 @@ export class LCARdSCard extends LCARdSNativeCard {
                 return;
             }
         }
-        const patch = this._dynamicSpecs
-            ? dynamicPatch(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
+        const values = this._dynamicSpecs
+            ? dynamicValues(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
                 cardEntity: this.config?.entity ?? null, element: this,
                 evaluate: (template) => this._evaluateDynamicTemplate(template),
             })
-            : {};
-        const next = Object.keys(patch).length ? patch : null;
-        if (JSON.stringify(next) === JSON.stringify(this._dynamicPatch)) return;
-        this._dynamicPatch = next;
-        this._dynamicAppliedAt = performance.now();
+            : [];
+        const key = JSON.stringify(values.map((v) => [v.path, v.value]));
+        if (key === this._dynamicTargetKey) return;
+        this._dynamicTargetKey = key;
+        // A number glides from what the card shows now to its new value (map_range.smooth).
+        // Not the first value, not under reduced motion, not on a card that opted out.
+        const now = performance.now();
+        const smooth = /** @type {any} */ (this.constructor).DYNAMIC_VALUES_SMOOTH !== false && !prefersReducedMotion();
+        /** @type {Map<string, { from: number, to: number, start: number, duration: number }>} */
+        const glides = new Map();
+        for (const v of values) {
+            const id = v.path.join('.');
+            const shown = this._dynamicShown?.get(id);
+            if (smooth && v.smooth > 0 && typeof v.value === 'number' && typeof shown === 'number' && shown !== v.value) {
+                glides.set(id, { from: shown, to: v.value, start: now, duration: v.smooth });
+            }
+        }
+        this._dynamicTarget = values;
+        this._dynamicGlides = glides;
+        this._applyDynamicFrame(now);
+    }
+
+    /**
+     * Apply the dynamic values as they are at this moment: each at its target,
+     * or on its way there while it glides. Asks for the next frame until every
+     * glide has arrived.
+     * @param {number} now
+     * @private
+     */
+    _applyDynamicFrame(now) {
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; }
+        const glides = this._dynamicGlides;
+        let moving = false;
+        const shown = new Map();
+        const values = (this._dynamicTarget ?? []).map((v) => {
+            const id = v.path.join('.');
+            const g = glides?.get(id);
+            let value = v.value;
+            if (g) {
+                const t = (now - g.start) / g.duration;
+                if (t < 1) { value = glide(g.from, g.to, t); moving = true; } else glides?.delete(id);
+            }
+            if (typeof value === 'number') shown.set(id, value);
+            return { path: v.path, value };
+        });
+        this._dynamicShown = shown;
+        const patch = patchOf(values);
+        this._dynamicPatch = Object.keys(patch).length ? patch : null;
+        this._dynamicAppliedAt = now;
         if (this._overlayId) this._applyRulePatches(this._ruleOverlayPatches ?? []);
+        if (moving && this.isConnected) this._dynamicFrame = requestAnimationFrame(() => this._applyDynamicFrame(performance.now()));
     }
 
     /**
@@ -4436,6 +4497,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         super._onDisconnected();
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
+        // a glide cut short carries on from where it is when the card is back
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; this._dynamicTargetKey = null; }
 
         // --- Jinja2 template subscriptions (closed a few seconds later unless it comes back) ---
         if (this._liveTemplates?.entries.size) {
