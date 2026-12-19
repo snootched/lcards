@@ -509,3 +509,34 @@ for (const [fixture, tag, path] of /** @type {const} */ ([
         await expectNoErrors(page);
     });
 }
+
+test('smooth: a followed colour glides along its blend, and smooth 0 steps', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '0');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        text: { name: { content: 'LEVEL', show: true } },
+        style: { card: { color: { background: BIND(['#000000', '#ffffff'], { smooth: 1200 }) } }, border: { color: BIND(['#000000', '#ffffff'], { smooth: 0 }), width: 4 } },
+    });
+    await expect.poll(() => at(page, 'style.card.color.background')).toBe('#000000');
+    const seen = await page.evaluate(async () => {
+        const card = /** @type {any} */ (window).__card;
+        window.__setState('sensor.demo_level', '100');
+        const out = [];
+        const start = performance.now();
+        while (performance.now() - start < 600) {
+            await new Promise((r) => requestAnimationFrame(r));
+            out.push([card.config.style?.card?.color?.background, card.config.style?.border?.color]);
+        }
+        return out;
+    });
+    // the share of the first colour in each blend on the way: falling, never back up
+    const shares = seen.map((s) => /^color-mix\(in srgb, #000000 ([\d.]+)%, #ffffff\)$/.exec(s[0])?.[1]).filter(Boolean).map(Number);
+    expect(shares.length, 'blends on the way').toBeGreaterThan(5);
+    expect(shares.every((v, i) => i === 0 || v <= shares[i - 1])).toBe(true);
+    expect(seen.at(-1)[0]).not.toBe('#ffffff');
+    // smooth 0: the border colour is the old or the new one, nothing between
+    expect(seen.map((s) => s[1]).filter((c) => c !== '#000000' && c !== '#ffffff')).toEqual([]);
+    await expect.poll(() => at(page, 'style.card.color.background'), { timeout: 4000 }).toBe('#ffffff');
+    await expectNoErrors(page);
+});

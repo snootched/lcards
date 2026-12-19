@@ -122,16 +122,16 @@ sections:
           - { trigger: on_tap, preset: pulse, duration: 600 }
         tap_action: { action: none }
         grid_options: { columns: 8, rows: 3 }
-      # a colour steps (colours do not glide): compare with the border beside it
+      # a colour glides along its blend, with the border
       - type: custom:lcards-button
         entity: input_number.lcards_test_value
         preset: lozenge
-        text: { name: { content: "COLOUR STEPS", show: true } }
+        text: { name: { content: "COLOUR GLIDES", show: true } }
         style:
           card:
             color:
               background:
-                map_range: { input: [0, 100], output: [var(--lcars-blue), var(--lcars-red)] }
+                map_range: { input: [0, 100], output: [var(--lcars-blue), var(--lcars-red)], smooth: 1500 }
           border:
             color: var(--lcars-orange)
             width:

@@ -144,6 +144,42 @@ export function mapRangeEntity(mapRange, cardEntity) {
 }
 
 /**
+ * Two colours as CSS, blended at t (0: all a, 1: all b). A CSS blend of the two
+ * as the card would write them, not a fixed colour, so palette variables stay
+ * live (an alert mode recolours it without the entity changing).
+ * @param {string} a @param {string} b @param {number} t
+ * @returns {string}
+ */
+export function blendColours(a, b, t) {
+    if (t <= 0) return a;
+    if (t >= 1) return b;
+    return `color-mix(in srgb, ${a} ${Math.round((1 - t) * 1000) / 10}%, ${b})`;
+}
+
+/**
+ * Where a `map_range` with two colours stands: the two colours as CSS and how
+ * far between them (0 to 1) the entity's number is.
+ * @param {Record<string, any>} mapRange
+ * @param {any} entity
+ * @param {{ element?: Element | null }} [options]
+ * @returns {{ a: string, b: string, t: number } | undefined} undefined when it cannot resolve, or they are not colours
+ */
+export function colourMix(mapRange, entity, { element = null } = {}) {
+    if (!entity || !Array.isArray(mapRange?.input) || mapRange.input.length !== 2
+        || !Array.isArray(mapRange?.output) || mapRange.output.length !== 2) return undefined;
+    const [from, to] = mapRange.output;
+    if (typeof from !== 'string' || typeof to !== 'string') return undefined;
+    const raw = mapRange.attribute ? entity.attributes?.[mapRange.attribute] : entity.state;
+    const value = Number(raw);
+    if (raw === null || raw === undefined || raw === '' || !Number.isFinite(value)) return undefined;
+    const [inMin, inMax] = mapRange.input.map(Number);
+    if (!Number.isFinite(inMin) || !Number.isFinite(inMax)) return undefined;
+    const t = linearMap(value, inMin, inMax, 0, 1, true);
+    if (interpolateColor(from, to, t, { element }) === null) return undefined;
+    return { a: resolveColor(from), b: resolveColor(to), t };
+}
+
+/**
  * A `map_range` resolved against an entity's state: two numbers map linearly
  * (clamped unless `clamp: false`), two colours blend.
  * @param {Record<string, any>} mapRange
@@ -161,15 +197,8 @@ export function resolveMapRange(mapRange, entity, { element = null } = {}) {
     if (!Number.isFinite(inMin) || !Number.isFinite(inMax)) return undefined;
     const [from, to] = mapRange.output;
     if (typeof from === 'string' && typeof to === 'string') {
-        // Two colours: a CSS blend of the two as the card would write them, not a
-        // fixed colour, so palette variables stay live (an alert mode recolours it
-        // without the entity changing). Not colours: no value.
-        const t = linearMap(value, inMin, inMax, 0, 1, true);
-        if (interpolateColor(from, to, t, { element }) === null) return undefined;
-        const [a, b] = [resolveColor(from), resolveColor(to)];
-        if (t <= 0) return a;
-        if (t >= 1) return b;
-        return `color-mix(in srgb, ${a} ${Math.round((1 - t) * 1000) / 10}%, ${b})`;
+        const mix = colourMix(mapRange, entity, { element });
+        return mix ? blendColours(mix.a, mix.b, mix.t) : undefined;
     }
     const out = mapRangeOutput(value, inMin, inMax, /** @type {[any, any]} */ (mapRange.output), mapRange.clamp !== false, { element });
     // no floating-point tails in a config value (1.2000000000000002)
@@ -191,12 +220,13 @@ export const DEFAULT_SMOOTH = 300;
 
 /**
  * The specs' current values. A spec that cannot resolve is left out, so the
- * setting's own default applies. `smooth` is the glide time of a number that
- * follows through `map_range` (0: it steps; templates and colours step).
+ * setting's own default applies. `smooth` is the glide time of a number or a
+ * colour that follows through `map_range` (0: it steps; templates and `when`
+ * step). A colour carries `mix`: its two colours and where it stands between them.
  * @param {DynamicSpec[]} specs
  * @param {(entityId: string) => any} stateOf
  * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any }} [options] - evaluate: runs a template spec
- * @returns {{ path: string[], value: number | string | boolean, smooth: number }[]}
+ * @returns {{ path: string[], value: number | string | boolean, smooth: number, mix?: { a: string, b: string, t: number } }[]}
  */
 export function dynamicValues(specs, stateOf, { cardEntity = null, element = null, evaluate } = {}) {
     const out = [];
@@ -207,7 +237,10 @@ export function dynamicValues(specs, stateOf, { cardEntity = null, element = nul
             : id && mapRange ? resolveMapRange(mapRange, stateOf(id), { element }) : undefined;
         if (value === undefined) continue;
         const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);
-        out.push({ path, value, smooth: mapRange && typeof value === 'number' && Number.isFinite(ms) && ms > 0 ? ms : 0 });
+        // a colour glides along its blend: where it stands between its two colours
+        const mix = mapRange && typeof value === 'string' ? colourMix(mapRange, stateOf(/** @type {string} */ (id)), { element }) : undefined;
+        const glides = mapRange && (typeof value === 'number' || mix) && Number.isFinite(ms) && ms > 0;
+        out.push({ path, value, smooth: glides ? ms : 0, ...(mix ? { mix } : {}) });
     }
     return out;
 }

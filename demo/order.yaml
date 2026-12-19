@@ -111,7 +111,7 @@ releases:
         summary: "Glide: a followed number moves to its new value (map_range.smooth), and animations on the card carry on through it"
         description:
           - "SET 0, SET 50 and SET 100 jump LCARdS Test Value; the slider drags it. DEFAULT 300 glides in 300 ms, STEP 0 jumps, SLOW 2000 takes two seconds."
-          - "PULSE has a looping pulse, a scrolling grid behind it and a templated text: its border, icon and text size glide while all three carry on. HOVER OR TAP: hover or tap it while its border glides. COLOUR STEPS: the background steps, the border glides."
+          - "PULSE has a looping pulse, a scrolling grid behind it and a templated text: its border, icon and text size glide while all three carry on. HOVER OR TAP: hover or tap it while its border glides. COLOUR GLIDES: the background moves from blue to red along with the border."
           - "The elbow's bar and the slider's corner radius glide too, each with a pulse loop."
         session: "Entity bindings 2026-12-19"
         docs: /core/styles#settings-that-follow-an-entity

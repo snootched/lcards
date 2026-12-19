@@ -140,7 +140,7 @@ export function renderFollowPanelWith(id, label, value, io) {
                 </div>
                 ${color ? nothing : selector('clamp', { boolean: {} }, mr.clamp !== false, 'Clamp',
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
-                ${!color && io.smooth ? selector('smooth', { number: { min: 0, max: 5000, step: 50, mode: 'box', unit_of_measurement: 'ms' } }, mr.smooth ?? DEFAULT_SMOOTH, 'Smooth',
+                ${io.smooth ? selector('smooth', { number: { min: 0, max: 5000, step: 50, mode: 'box', unit_of_measurement: 'ms' } }, mr.smooth ?? DEFAULT_SMOOTH, 'Smooth',
                     'How long the value glides to a new one. 0 steps.', (v) => {
                         const n = v === '' || v === null || v === undefined ? undefined : Number(v);
                         put('smooth', n === undefined || !Number.isFinite(n) || n === DEFAULT_SMOOTH ? undefined : n);

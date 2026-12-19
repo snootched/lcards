@@ -29,7 +29,7 @@ export const mapRangeValueSchema = {
         input: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'The range the entity\'s number moves over: [low, high].' },
         output: { type: 'array', minItems: 2, maxItems: 2, items: { type: ['number', 'string'] }, description: 'The setting\'s value at each end: [low, high]. Two numbers are mapped in between; two colours are blended.' },
         clamp: { type: 'boolean', default: true, description: 'Hold the value at the ends of output when the number leaves input. false lets it run on.' },
-        smooth: { type: 'number', minimum: 0, default: 300, description: 'A number glides to its new value over this many ms. 0 steps. Colours step.' }
+        smooth: { type: 'number', minimum: 0, default: 300, description: 'The value glides to its new one over this many ms (a colour along its blend). 0 steps.' }
     }
 };
 

@@ -187,7 +187,7 @@ tap_action:
 - Two numbers in `output` are mapped in between; two colours are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
 - In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
-- A followed number glides to its new value over 300 ms; set `smooth` for another time, or `0` to step.
+- A followed number or colour glides to its new value over 300 ms; set `smooth` for another time, or `0` to step.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
 - An on/off setting that shows part of a card (`show_icon`, a text field's `show`, a gauge's tick marks) follows through `when`: it is on while the entity meets the comparison, and off otherwise.
 - A number setting also takes a JavaScript template (`[[[ ... ]]]`) that returns the number, for anything a straight range cannot say: two fixed sizes by state, a sum of two entities.
@@ -277,7 +277,7 @@ text:
 - **On/off settings:** `when` takes `state`, `not_state`, `above`, `at_least`, `below` and `at_most`; give two bounds for a range. Every comparison given must hold. A numeric comparison is off while the entity has no number. The switches that take it are the ones that change what a card shows; the ones that change how it behaves (sounds, a slider's `control`) do not. An on/off setting also takes a JavaScript template that returns `true` or `false`.
 - **Or a rule:** following an entity is for one setting on one card. Use a [rule](rules/) when one condition changes several settings or cards, or combines conditions.
 - **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
-- **What glides:** numbers that follow through `map_range`. Colours, numbers from a template and chart settings step. The first value after the card loads is set at once, and with reduced motion on nothing glides.
+- **What glides:** numbers and colours that follow through `map_range` (a colour moves along the blend of its two colours). Values from a template, on/off settings and chart settings step. The first value after the card loads is set at once, and with reduced motion on nothing glides.
 :::
 
 | Key | Type | Default | Description |
@@ -287,7 +287,7 @@ text:
 | `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
 | `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
-| `map_range.smooth` | number | `300` | How long a number glides to a new value, in ms; `0` steps |
+| `map_range.smooth` | number | `300` | How long the value glides to a new one, in ms; `0` steps |
 | `when.entity` | string | the card's `entity` | The entity an on/off setting follows |
 | `when.attribute` | string | - | Compare this attribute instead of the state |
 | `when.state` | string | - | On while the state is this text |

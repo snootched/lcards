@@ -119,7 +119,7 @@ test('a JavaScript template on a number setting is a dynamic value; elsewhere it
     assert.deepEqual(dynamicEntities(found.specs, 'light.x'), []);
 });
 
-test('smooth: a number through map_range glides (300 ms unless set), colours and templates step', async () => {
+test('smooth: a number through map_range glides (300 ms unless set), a template steps', async () => {
     const { dynamicValues, glide, DEFAULT_SMOOTH } = await import('../../src/core/bindings/dynamic-values.js');
     const state = () => ({ state: '50', attributes: {} });
     const specs = [
@@ -167,4 +167,17 @@ test('when: an on/off setting follows a condition; a JavaScript template gives t
     assert.deepEqual(dynamicEntities(found.specs, 'light.x'), ['light.x']);
     const values = dynamicValues(found.specs, () => st('on'), { cardEntity: 'light.x', evaluate: () => 'true' });
     assert.deepEqual(values.map((v) => [v.path.join('.'), v.value, v.smooth]), [['show_icon', true, 0], ['text.name.show', true, 0]]);
+});
+
+test('smooth: a colour glides along its blend (mix: its two colours and where it stands)', async () => {
+    const { dynamicValues, blendColours } = await import('../../src/core/bindings/dynamic-values.js');
+    const specs = [{ path: ['c'], mapRange: { input: [0, 100], output: ['#000000', '#ffffff'] } }, { path: ['d'], mapRange: { input: [0, 100], output: ['#000000', '#ffffff'], smooth: 0 } }];
+    const [c, d] = dynamicValues(specs, () => ({ state: '25', attributes: {} }), { cardEntity: 'sensor.x' });
+    assert.equal(c.smooth, 300);
+    assert.equal(c.mix.t, 0.25);
+    assert.equal(c.value, blendColours(c.mix.a, c.mix.b, 0.25));
+    assert.match(c.value, /^color-mix\(in srgb, .+ 75%, .+\)$/);
+    assert.equal(d.smooth, 0);
+    assert.equal(blendColours('red', 'blue', 0), 'red');
+    assert.equal(blendColours('red', 'blue', 1), 'blue');
 });

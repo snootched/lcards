@@ -44,7 +44,7 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
-import { collectDynamicValues, dynamicValues, patchOf, glide, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities } from '../core/bindings/dynamic-values.js';
 import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 
@@ -387,9 +387,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._dynamicTimer = null;
         /** @type {string | null} the values last aimed for, as JSON */
         this._dynamicTargetKey = null;
-        /** @type {{ path: string[], value: any, smooth: number }[] | null} */
+        /** @type {{ path: string[], value: any, smooth: number, mix?: { a: string, b: string, t: number } }[] | null} */
         this._dynamicTarget = null;
-        /** @type {Map<string, number> | null} the numbers the card shows now, by path */
+        /** @type {Map<string, number> | null} what the card shows now, by path: a number, or how far along its blend a colour is */
         this._dynamicShown = null;
         /** @type {Map<string, { from: number, to: number, start: number, duration: number }> | null} */
         this._dynamicGlides = null;
@@ -2022,8 +2022,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         for (const v of values) {
             const id = v.path.join('.');
             const shown = this._dynamicShown?.get(id);
-            if (smooth && v.smooth > 0 && typeof v.value === 'number' && typeof shown === 'number' && shown !== v.value) {
-                glides.set(id, { from: shown, to: v.value, start: now, duration: v.smooth });
+            // a number glides to its value, a colour along its blend (0 to 1 between its two colours)
+            const to = v.mix ? v.mix.t : v.value;
+            if (smooth && v.smooth > 0 && typeof to === 'number' && typeof shown === 'number' && shown !== to) {
+                glides.set(id, { from: shown, to, start: now, duration: v.smooth });
             }
         }
         this._dynamicTarget = values;
@@ -2046,13 +2048,13 @@ export class LCARdSCard extends LCARdSNativeCard {
         const values = (this._dynamicTarget ?? []).map((v) => {
             const id = v.path.join('.');
             const g = glides?.get(id);
-            let value = v.value;
+            let at = v.mix ? v.mix.t : v.value;
             if (g) {
                 const t = (now - g.start) / g.duration;
-                if (t < 1) { value = glide(g.from, g.to, t); moving = true; } else glides?.delete(id);
+                if (t < 1) { at = glide(g.from, g.to, t); moving = true; } else glides?.delete(id);
             }
-            if (typeof value === 'number') shown.set(id, value);
-            return { path: v.path, value };
+            if (typeof at === 'number') shown.set(id, at);
+            return { path: v.path, value: v.mix ? blendColours(v.mix.a, v.mix.b, /** @type {number} */ (at)) : at };
         });
         this._dynamicShown = shown;
         const patch = patchOf(values);
