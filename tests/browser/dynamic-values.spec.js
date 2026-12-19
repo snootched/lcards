@@ -264,3 +264,26 @@ test('chart: a burst of changes is taken a few times, and ends on the last value
     expect(applied).toBeLessThanOrEqual(4);
     expect(await at(page, 'style.stroke.width')).toBe(9);
 });
+
+test('a JavaScript template on a number setting follows the entity; a rule still wins and a bad result leaves the default', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', show_icon: true,
+        text: { name: { content: '[[[ return entity.state.toUpperCase() ]]]', show: true } },
+        icon_style: { rotation: "[[[ return entity.state === 'on' ? 90 : 0 ]]]", size: '[[[ return "not a number" ]]]' },
+        style: { border: { width: "[[[ return entity.state === 'on' ? 8 : 2 ]]]" } },
+    });
+    await expect.poll(() => at(page, 'style.border.width')).toBe(8);
+    expect(await at(page, 'icon_style.rotation')).toBe(90);
+    expect(await at(page, 'icon_style.size')).toBeUndefined();
+    // a text template is not a setting that follows: it stays where it was
+    expect(await at(page, 'text.name.content')).toContain('[[[');
+    const drawn = () => page.evaluate(async () => { const c = /** @type {any} */ (window).__card; await c.updateComplete; return c.shadowRoot.innerHTML; });
+    const on = await drawn();
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(() => at(page, 'style.border.width')).toBe(2);
+    expect(await at(page, 'icon_style.rotation')).toBe(0);
+    await expect.poll(drawn).not.toBe(on);
+    await expectNoErrors(page);
+});

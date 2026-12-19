@@ -98,3 +98,23 @@ test('fixed settings (structure, timing, formatting) are not lifted', () => {
     const found = collectDynamicValues(config).specs.map((s) => s.path.join('.'));
     assert.deepEqual(found.sort(), ['grid.gap', 'style.stroke.width']);
 });
+
+test('a JavaScript template on a number setting is a dynamic value; elsewhere it stays in the config', async () => {
+    const { isJsTemplate, templateNumber } = await import('../../src/core/bindings/dynamic-values.js');
+    assert.equal(isJsTemplate('[[[ return 4 ]]]'), true);
+    assert.equal(isJsTemplate('x [[[ return 4 ]]]'), false);
+    assert.equal(isJsTemplate('{{ states("a.b") }}'), false);
+    const config = { style: { border: { width: '[[[ return 4 ]]]' } }, text: { name: { content: '[[[ return "A" ]]]' } } };
+    // without a schema nothing is lifted
+    assert.equal(collectDynamicValues(config), null);
+    const found = collectDynamicValues(config, { isNumberSetting: (path) => path.join('.') === 'style.border.width' });
+    assert.deepEqual(found.specs, [{ path: ['style', 'border', 'width'], template: '[[[ return 4 ]]]' }]);
+    assert.equal(found.config.style.border.width, undefined);
+    assert.equal(found.config.text.name.content, '[[[ return "A" ]]]');
+    assert.deepEqual(dynamicPatch(found.specs, () => undefined, { evaluate: () => '7.5' }), { style: { border: { width: 7.5 } } });
+    // not a number: left out, the setting's default applies
+    assert.deepEqual(dynamicPatch(found.specs, () => undefined, { evaluate: () => '[[[ return 4 ]]]' }), {});
+    assert.deepEqual(dynamicPatch(found.specs, () => undefined, { evaluate: () => '' }), {});
+    assert.equal(templateNumber(3), 3);
+    assert.deepEqual(dynamicEntities(found.specs, 'light.x'), []);
+});

@@ -38,8 +38,8 @@ import { html } from 'lit';
 import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
-import { withoutDynamicBranch } from '../../../cards/schemas/dynamic-values-schema.js';
-import { canFollow, isMapRangeValue, renderFollowButton, renderFollowPanel, renderFollowFor } from './follow-entity-field.js';
+import { withoutDynamicBranch, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
+import { canFollow, isMapRangeValue, isJsTemplate, renderFollowButton, renderFollowPanel, renderFollowFor, renderTemplatePanel } from './follow-entity-field.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -123,6 +123,8 @@ export class LCARdSFormFieldHelper {
         const configValue = editor._getConfigValue?.(path);
         if (!(/** @type {any} */ (options))._plain && options.value === undefined && !options.disabled && canFollow(editor, fullSchema)) {
             if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
+            // a number written as a template: its code, not a number box showing nothing
+            if (isJsTemplate(configValue) && followKind(fullSchema) === 'number') return renderTemplatePanel(editor, path, configValue, label);
             // (_plain: the field itself, this once without the button)
             return renderFollowButton(editor, path, fullSchema, configValue,
                 this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));

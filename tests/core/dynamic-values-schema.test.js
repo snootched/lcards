@@ -38,16 +38,16 @@ test('number settings gain the map_range form; everything else is as it was', ()
     const wide = withDynamicValues(before);
     assert.equal(JSON.stringify(before), snapshot, 'the input schema is not changed');
     const p = wide.properties;
-    assert.deepEqual(p.size.type, ['number', 'object']);
+    assert.deepEqual(p.size.type, ['number', 'string', 'object']);
     assert.equal(p.size.minimum, 0);
     assert.equal(p.size.properties.map_range, mapRangeValueSchema);
-    assert.deepEqual(p.count.type, ['integer', 'object']);
+    assert.deepEqual(p.count.type, ['integer', 'string', 'object']);
     assert.equal(p.length.oneOf.length, 3, 'alternatives gain one');
-    assert.deepEqual(p.nested.properties.deep.properties.width.type, ['number', 'object']);
-    assert.deepEqual(p.text.additionalProperties.properties.font_size.type, ['number', 'object'], 'named parts (text fields)');
-    assert.deepEqual(p.shape_texture.properties.opacity.type, ['number', 'object']);
+    assert.deepEqual(p.nested.properties.deep.properties.width.type, ['number', 'string', 'object']);
+    assert.deepEqual(p.text.additionalProperties.properties.font_size.type, ['number', 'string', 'object'], 'named parts (text fields)');
+    assert.deepEqual(p.shape_texture.properties.opacity.type, ['number', 'string', 'object']);
     // untouched: not numbers, already objects, lists, and what resolves map_range itself
-    assert.equal(p.sides.oneOf.length, 3, 'a closed object form (per side) takes the alternative too');
+    assert.equal(p.sides.oneOf.length, 4, 'a closed object form (per side) takes the alternative too, and the template string');
     assert.equal(p.open_sides.oneOf.length, 3, 'an open object form keeps its alternatives');
     assert.equal(p.open_sides.oneOf[2].properties.map_range, mapRangeValueSchema, 'and map_range becomes one of its keys');
     assert.equal(before.properties.open_sides.oneOf[2].properties.map_range, undefined);
@@ -140,4 +140,33 @@ test('fixed settings are not widened in any card schema', async () => {
         walk(e.schema ?? e, '');
     }
     assert.ok(widened > 100);
+});
+
+test('a number-only setting also takes a JavaScript template; the editor view and other strings do not', async () => {
+    const { isFollowedNumber, settingAt } = await import('../../src/cards/schemas/dynamic-values-schema.js');
+    const schema = withDynamicValues({ type: 'object', properties: {
+        size: { type: 'number', minimum: 0, description: 'Size' },
+        width: { oneOf: [{ type: 'number' }, { type: 'object', additionalProperties: false, properties: { top: { type: 'number' } } }] },
+        length: { type: ['number', 'string'], description: 'Length' },
+        name: { type: 'string' },
+        parts: { type: 'object', additionalProperties: { type: 'object', properties: { size: { type: 'number' } } } },
+    } });
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    const valid = ajv.compile(schema);
+    assert.equal(valid({ size: '[[[ return 3 ]]]' }), true);
+    assert.equal(valid({ size: 'big' }), false);
+    assert.equal(valid({ size: 3 }), true);
+    assert.equal(valid({ width: '[[[ return 3 ]]]' }), true);
+    assert.equal(valid({ width: 'wide' }), false);
+    assert.equal(valid({ width: { top: 1 } }), true);
+    // the editor sees the number it was
+    assert.deepEqual(withoutDynamicBranch(schema.properties.size), { type: 'number', minimum: 0, description: 'Size' });
+    assert.equal(withoutDynamicBranch(schema.properties.width).oneOf.length, 2);
+    // which settings a template is lifted from
+    assert.equal(isFollowedNumber(schema, ['size']), true);
+    assert.equal(isFollowedNumber(schema, ['width']), true);
+    assert.equal(isFollowedNumber(schema, ['length']), true);
+    assert.equal(isFollowedNumber(schema, ['name']), false);
+    assert.equal(isFollowedNumber(schema, ['parts', 'anything', 'size']), true);
+    assert.equal(settingAt(schema, ['nope', 'x']), null);
 });

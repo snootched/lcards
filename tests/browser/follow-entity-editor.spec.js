@@ -299,3 +299,20 @@ test('colour section: Delete, then confirm, takes the state out of the config an
     expect(await at(page, 'style.border.color')).toBeUndefined();
     expect(await titles()).toEqual([]);
 });
+
+test('a number written as a template shows its code in the editor, and unlink goes back to a number', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', height: '[[[ return 80 ]]]' });
+    await settle(page);
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="height"][data-follow-template]').length)).toBe(1);
+    expect(await page.evaluate(() => window.__deep('[data-follow-key="height~template"]')[0].value)).toBe('[[[ return 80 ]]]');
+    await page.evaluate(() => window.__deep('[data-follow-key="height~template"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: '[[[ return 90 ]]]' } })));
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 90 ]]]');
+    await page.evaluate(() => window.__deep('[data-follow-unlink="height"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'height')).toBeUndefined();
+    expect(await page.evaluate(() => window.__deep('[data-follow-link="height"]').length)).toBe(1);
+    expect(errors).toEqual([]);
+});

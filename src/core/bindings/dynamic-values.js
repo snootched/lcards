@@ -21,13 +21,36 @@ import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
  * @param {any} v
  * @returns {boolean}
  */
+const JS_TEMPLATE = /^\s*\[\[\[[\s\S]*\]\]\]\s*$/;
+
+/**
+ * A string that is one whole JavaScript template (`[[[ ... ]]]`).
+ * @param {any} v
+ * @returns {boolean}
+ */
+export function isJsTemplate(v) {
+    return typeof v === 'string' && JS_TEMPLATE.test(v);
+}
+
+/**
+ * A template's result as a number setting takes it: a number, or undefined
+ * (the setting's own default applies).
+ * @param {any} result
+ * @returns {number | undefined}
+ */
+export function templateNumber(result) {
+    if (typeof result === 'string' && result.trim() === '') return undefined;
+    const n = typeof result === 'number' ? result : typeof result === 'string' ? Number(result) : NaN;
+    return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : undefined;
+}
+
 export function isMapRangeValue(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1
         && !!v.map_range && typeof v.map_range === 'object' && !Array.isArray(v.map_range);
 }
 
 /**
- * @typedef {{ path: string[], mapRange: Record<string, any> }} DynamicSpec
+ * @typedef {{ path: string[], mapRange?: Record<string, any>, template?: string }} DynamicSpec - one of mapRange, template
  */
 
 /**
@@ -35,9 +58,10 @@ export function isMapRangeValue(v) {
  * never reads the descriptor). Values inside lists are left as they are: a
  * patch cannot address one list item.
  * @param {any} config
+ * @param {{ isNumberSetting?: (path: string[]) => boolean }} [options] - isNumberSetting: whether the setting at a path is a number that can follow (without it no template is lifted)
  * @returns {{ specs: DynamicSpec[], config: any } | null} null when there are none (the config is untouched)
  */
-export function collectDynamicValues(config) {
+export function collectDynamicValues(config, { isNumberSetting } = {}) {
     /** @type {DynamicSpec[]} */
     const specs = [];
     /** @param {any} node @param {string[]} path */
@@ -46,6 +70,8 @@ export function collectDynamicValues(config) {
         for (const [key, value] of Object.entries(node)) {
             if (skipsDynamicValues(key, path[path.length - 1])) continue;
             if (isMapRangeValue(value)) specs.push({ path: [...path, key], mapRange: value.map_range });
+            // a JavaScript template on a number setting (the card's schema says which those are)
+            else if (isJsTemplate(value)) { if (isNumberSetting?.([...path, key])) specs.push({ path: [...path, key], template: value }); }
             else find(value, [...path, key]);
         }
     };
@@ -112,7 +138,7 @@ export function resolveMapRange(mapRange, entity, { element = null } = {}) {
  * @returns {string[]}
  */
 export function dynamicEntities(specs, cardEntity) {
-    return [...new Set(specs.map((s) => mapRangeEntity(s.mapRange, cardEntity)).filter((id) => id !== null))];
+    return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange), cardEntity)).filter((id) => id !== null))]);
 }
 
 /**
@@ -120,15 +146,16 @@ export function dynamicEntities(specs, cardEntity) {
  * resolve is left out, so the setting's own default applies.
  * @param {DynamicSpec[]} specs
  * @param {(entityId: string) => any} stateOf
- * @param {{ cardEntity?: string | null, element?: Element | null }} [options]
+ * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any }} [options] - evaluate: runs a template spec
  * @returns {Record<string, any>}
  */
-export function dynamicPatch(specs, stateOf, { cardEntity = null, element = null } = {}) {
+export function dynamicPatch(specs, stateOf, { cardEntity = null, element = null, evaluate } = {}) {
     /** @type {Record<string, any>} */
     const patch = {};
-    for (const { path, mapRange } of specs) {
-        const id = mapRangeEntity(mapRange, cardEntity);
-        const value = id ? resolveMapRange(mapRange, stateOf(id), { element }) : undefined;
+    for (const { path, mapRange, template } of specs) {
+        const id = mapRange ? mapRangeEntity(mapRange, cardEntity) : null;
+        const value = template !== undefined ? templateNumber(evaluate?.(template))
+            : id && mapRange ? resolveMapRange(mapRange, stateOf(id), { element }) : undefined;
         if (value === undefined) continue;
         let node = patch;
         for (const key of path.slice(0, -1)) node = (node[key] ??= {});

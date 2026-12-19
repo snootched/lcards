@@ -58,6 +58,7 @@ FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select
 - Colour sections (`lcards-color-section-v2`) have the link button on each state and show the panel for a state, or the whole colour, that follows.
 - The border editor (width, radius) and the padding editor have the button and the panel too. A sub-editor that shows either calls `watchEditorConfig(this)` (and `unwatchEditorConfig` on disconnect): the card editor does not re-render a child whose properties stayed the same.
 - An editor that keeps its own config (the background and animation editors) uses `renderFollowFor(id, label, value, target, field)` with a `write`/`unlink` target; one that renders through FormField gives the target from `_followFor(path)`. An animation's `map_range` needs an entity (`entityRequired`).
+- A number setting written as a JavaScript template (`[[[ ]]]`, lifted by the card like `map_range`) shows `renderTemplatePanel`: its code and a button back to a number.
 - A colour section's Delete clears the map and writes what is left: the path setters merge, and a merge cannot take a key out. Tests: `tests/browser/follow-entity-editor.spec.js`.
 
 ---

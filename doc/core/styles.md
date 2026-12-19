@@ -188,6 +188,7 @@ tap_action:
 - Without `entity`, the card's own entity is followed.
 - In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
+- A number setting also takes a JavaScript template (`[[[ ... ]]]`) that returns the number, for anything a straight range cannot say: two fixed sizes by state, a sum of two entities.
 
 ```yaml live controls
 # Drag the slider: the icon turns from 0 to 360 degrees,
@@ -222,11 +223,33 @@ style:
         output: [2, 10]
 ```
 
+```yaml live controls
+# Toggle the switch: the template gives the border 12 px
+# while it is on and 2 px while it is off, and turns
+# the icon a quarter
+type: custom:lcards-button
+entity: input_boolean.lcards_test_toggle
+preset: lozenge
+show_icon: true
+icon: mdi:navigation
+text:
+  name:
+    content: BY TEMPLATE
+    show: true
+icon_style:
+  rotation: "[[[ return entity.state === 'on' ? 90 : 0 ]]]"
+style:
+  border:
+    color: var(--lcars-orange)
+    width: "[[[ return entity.state === 'on' ? 12 : 2 ]]]"
+```
+
 ::: details More about settings that follow an entity
 - **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
 - **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, on settings that are structure, timing or formatting (`grid_options`, `z_index`, a slider's `control`, tween and tracer durations, decimals, dash patterns, column and row counts), and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
 - **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
 - **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
+- **Templates on numbers:** only JavaScript templates, written as the whole value. The template runs again when the card's entity changes; for another entity it reads, list that entity under `triggers_update`. A result that is not a number leaves the setting's default. Jinja2 templates (`{{ }}`) are not taken on number settings.
 - **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
 :::
 

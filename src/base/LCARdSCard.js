@@ -45,6 +45,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
 import { collectDynamicValues, dynamicPatch, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { isFollowedNumber } from '../cards/schemas/dynamic-values-schema.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -383,6 +384,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._dynamicAppliedAt = 0;
         /** @type {ReturnType<typeof setTimeout> | null} */
         this._dynamicTimer = null;
+        /** @type {Map<string, any> | null} results of the dynamic values' templates, until a tracked entity changes */
+        this._dynamicTemplateResults = null;
         /** @type {any[] | null} the rules' last patch list, to apply again when a dynamic value changes */
         this._ruleOverlayPatches = null;
         this._overlayRegistered = false;  // Track if overlay is registered
@@ -1013,6 +1016,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             });
 
             if (hasChanges) {
+                // settings written as templates are worked out again
+                this._dynamicTemplateResults = null;
                 // Re-process templates when tracked entities change (the first hass has
                 // no rendered state to build on: a full pass, as for any other reason)
                 this._scheduleTemplateUpdate(oldHass ? 'hass' : undefined);
@@ -1952,7 +1957,11 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _takeDynamicValues() {
         const supported = /** @type {any} */ (this.constructor).DYNAMIC_VALUES !== false;
-        const found = supported && this.config ? collectDynamicValues(this.config) : null;
+        const schema = supported ? window.lcards?.core?.configManager?.getCardSchema?.(/** @type {any} */ (this.constructor).CARD_TYPE) : null;
+        const found = supported && this.config
+            ? collectDynamicValues(this.config, { isNumberSetting: schema ? (path) => isFollowedNumber(schema, path) : undefined })
+            : null;
+        this._dynamicTemplateResults = null;
         this._dynamicSpecs = found ? found.specs : null;
         // a new config's values apply at once (no DYNAMIC_VALUES_INTERVAL wait)
         this._dynamicAppliedAt = 0;
@@ -1977,13 +1986,45 @@ export class LCARdSCard extends LCARdSNativeCard {
             }
         }
         const patch = this._dynamicSpecs
-            ? dynamicPatch(this._dynamicSpecs, (id) => this.hass?.states?.[id], { cardEntity: this.config?.entity ?? null, element: this })
+            ? dynamicPatch(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
+                cardEntity: this.config?.entity ?? null, element: this,
+                evaluate: (template) => this._evaluateDynamicTemplate(template),
+            })
             : {};
         const next = Object.keys(patch).length ? patch : null;
         if (JSON.stringify(next) === JSON.stringify(this._dynamicPatch)) return;
         this._dynamicPatch = next;
         this._dynamicAppliedAt = performance.now();
         if (this._overlayId) this._applyRulePatches(this._ruleOverlayPatches ?? []);
+    }
+
+    /**
+     * A dynamic value's JavaScript template, evaluated now (no Jinja2: that needs
+     * a round trip). The result is kept until a tracked entity changes: a
+     * template is not run again on every Home Assistant update.
+     * @param {string} template
+     * @returns {any}
+     * @protected
+     */
+    _evaluateDynamicTemplate(template) {
+        if (!this.hass) return undefined;
+        const kept = (this._dynamicTemplateResults ??= new Map());
+        if (kept.has(template)) return kept.get(template);
+        let result;
+        try {
+            result = new UnifiedTemplateEvaluator({
+                hass: this.hass,
+                context: {
+                    entity: this._entity, config: this.config, hass: this.hass, states: this.hass?.states,
+                    variables: this.config?.variables || {}, theme: this._singletons?.themeManager?.getActiveTheme?.(),
+                },
+                dataSourceManager: window.lcards?.core?.dataSourceManager,
+            }).evaluateSync(template);
+        } catch (e) {
+            lcardsLog.warn('[LCARdSCard] A setting\'s template failed:', e);
+        }
+        kept.set(template, result);
+        return result;
     }
 
     /**

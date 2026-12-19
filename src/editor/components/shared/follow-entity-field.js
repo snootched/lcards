@@ -13,9 +13,9 @@ import { html, nothing } from 'lit';
 import './lcards-form-section.js';
 import './lcards-color-picker.js';
 import { takesMapRange, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
-import { isMapRangeValue } from '../../../core/bindings/dynamic-values.js';
+import { isMapRangeValue, isJsTemplate } from '../../../core/bindings/dynamic-values.js';
 
-export { isMapRangeValue };
+export { isMapRangeValue, isJsTemplate };
 
 /**
  * Whether the field at a schema can follow an entity in this editor.
@@ -221,4 +221,27 @@ export function watchEditorConfig(host, onChange) {
 export function unwatchEditorConfig(host) {
     watched.get(host)?.off();
     watched.delete(host);
+}
+
+/**
+ * The panel of a number setting written as a JavaScript template: the code, and
+ * a button back to a number.
+ * @param {any} editor @param {string} path @param {string} value @param {string} label
+ */
+export function renderTemplatePanel(editor, path, value, label) {
+    return html`
+        <lcards-form-section data-follow=${path} data-follow-template header=${`${label}: a template`} icon="mdi:code-braces" nested outlined ?expanded=${true}
+            description="A JavaScript template that returns the number. It runs again when the card's entity changes.">
+            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a number'} title="Back to a number"
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
+                <ha-icon icon="mdi:link-variant-off"></ha-icon>
+            </ha-icon-button>
+            <ha-code-editor data-follow-key=${`${path}~template`} mode="yaml" .hass=${editor.hass} .value=${value}
+                @value-changed=${(/** @type {CustomEvent} */ e) => {
+                    e.stopPropagation();
+                    const text = e.detail?.value;
+                    // kept a template while it is edited: anything else would turn the panel back into a number field
+                    if (isJsTemplate(text)) editor._setConfigValue(path, text);
+                }}></ha-code-editor>
+        </lcards-form-section>`;
 }

@@ -61,14 +61,38 @@ function isColourSetting(prop) {
  * @param {any} prop
  */
 function widened(prop) {
+    const types = typesOf(prop);
+    // a number-only setting also takes a JavaScript template (a string that is one)
+    const template = types.some((t) => NUMBER.has(t)) && !types.includes('string') && prop.pattern === undefined;
     return {
         ...prop,
-        type: [...typesOf(prop), 'object'],
+        type: [...types, ...(template ? ['string'] : []), 'object'],
+        ...(template ? { pattern: TEMPLATE_PATTERN } : {}),
         properties: { map_range: mapRangeValueSchema },
         additionalProperties: false,
         // marked, so an editor field gets the setting as it was (withoutDynamicBranch)
-        'x-ui-hints': { ...prop['x-ui-hints'], dynamic: true }
+        'x-ui-hints': { ...prop['x-ui-hints'], dynamic: true, ...(template ? { template: true } : {}) }
     };
+}
+
+/** A string that is one whole JavaScript template. */
+export const TEMPLATE_PATTERN = '^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$';
+
+/** The published form of "a JavaScript template" (scripts/lib/schema-publish.js). */
+export const templateValueSchema = { type: 'string', title: 'A JavaScript template', pattern: TEMPLATE_PATTERN };
+
+/** The alternative added to a setting written as alternatives, none of them a string. */
+const TEMPLATE_BRANCH = { ...templateValueSchema, 'x-ui-hints': { dynamic: 'branch' } };
+
+/**
+ * Alternatives plus the template string, when a number is among them and no string is.
+ * @param {any[]} branches
+ * @returns {any[]}
+ */
+function withTemplateBranch(branches) {
+    const number = branches.some((b) => typesOf(b).some((t) => NUMBER.has(t)));
+    const string = branches.some((b) => typesOf(b).includes('string'));
+    return number && !string ? [...branches, TEMPLATE_BRANCH] : branches;
 }
 
 /** @param {any} node @returns {string[]} */
@@ -142,7 +166,7 @@ function withMapRangeInObjectForm(prop) {
     const properties = { ...Object.fromEntries(Object.entries(form.properties).map(([k, v]) => [k, perState(v)])), map_range: mapRangeValueSchema };
     const widenedForm = { ...form, properties };
     if (isColourSetting(form.additionalProperties)) widenedForm.additionalProperties = widened(form.additionalProperties);
-    return { ...prop, [key]: branches.map((/** @type {any} */ b) => (b === form ? widenedForm : b)) };
+    return { ...prop, [key]: withTemplateBranch(branches.map((/** @type {any} */ b) => (b === form ? widenedForm : b))) };
 }
 
 /**
@@ -155,9 +179,11 @@ export function withoutDynamicBranch(schema) {
     // a widened number setting: its own type again, without the map_range object form
     if (schema?.['x-ui-hints']?.dynamic === true && schema.properties?.map_range) {
         const { properties: _p, additionalProperties: _a, ...rest } = schema;
-        const types = typesOf(schema).filter((t) => t !== 'object');
-        const { dynamic: _d, ...hints } = schema['x-ui-hints'];
+        const template = schema['x-ui-hints'].template === true;
+        const types = typesOf(schema).filter((t) => t !== 'object' && !(template && t === 'string'));
+        const { dynamic: _d, template: _t, ...hints } = schema['x-ui-hints'];
         const out = { ...rest, type: types.length === 1 ? types[0] : types };
+        if (template) delete out.pattern;
         if (Object.keys(hints).length) out['x-ui-hints'] = hints;
         else delete out['x-ui-hints'];
         return out;
@@ -169,7 +195,7 @@ export function withoutDynamicBranch(schema) {
         }
         // a per-side object form that took map_range as one more key
         if (Array.isArray(branches) && branches.some((b) => b?.properties?.map_range === mapRangeValueSchema)) {
-            return { ...schema, [key]: branches.map((b) => {
+            return { ...schema, [key]: branches.filter((b) => !b?.['x-ui-hints']?.dynamic).map((b) => {
                 if (b?.properties?.map_range !== mapRangeValueSchema) return b;
                 const { map_range: _m, ...rest } = b.properties;
                 // and each state's colour as it was
@@ -231,7 +257,7 @@ export function withDynamicValues(schema) {
                 const alternatives = skip ? null : numberAlternatives(prop);
                 const next = skip ? prop
                     : (isNumberSetting(prop) || isColourSetting(prop)) ? widened(prop)
-                    : alternatives ? { ...prop, [alternatives]: [...prop[alternatives], DYNAMIC_BRANCH] }
+                    : alternatives ? { ...prop, [alternatives]: [...withTemplateBranch(prop[alternatives]), DYNAMIC_BRANCH] }
                     : (withMapRangeInObjectForm(prop) ?? walk(prop, key));
                 props[key] = next;
                 if (next !== prop) changed = true;
@@ -245,4 +271,34 @@ export function withDynamicValues(schema) {
         return out;
     };
     return walk(schema, null);
+}
+
+/**
+ * The schema of the setting at a config path (through properties, named parts
+ * and alternatives), or null.
+ * @param {any} schema @param {string[]} path
+ * @returns {any}
+ */
+export function settingAt(schema, path) {
+    let node = schema;
+    for (const key of path) {
+        if (!node || typeof node !== 'object') return null;
+        const forms = [node, ...(node.oneOf ?? []), ...(node.anyOf ?? [])];
+        const next = forms.map((f) => f?.properties?.[key]).find((v) => v)
+            ?? forms.map((f) => f?.additionalProperties).find((v) => v && typeof v === 'object');
+        if (!next) return null;
+        node = next;
+    }
+    return node;
+}
+
+/**
+ * Whether the setting at a path is a number that can follow (so a JavaScript
+ * template written on it is a dynamic value).
+ * @param {any} schema - a card schema after withDynamicValues @param {string[]} path
+ * @returns {boolean}
+ */
+export function isFollowedNumber(schema, path) {
+    const node = settingAt(schema, path);
+    return takesMapRange(node) && followKind(node) === 'number';
 }

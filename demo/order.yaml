@@ -102,6 +102,7 @@ releases:
         description:
           - "A number or colour setting written as map_range takes its value from an entity. Move LCARdS Test Value and every card follows."
           - "RULE WINS: toggle it on and its rule sets the border to 24 px whatever the slider says; off, the followed value returns."
+          - "BY TEMPLATE: tap it. Its border width and icon rotation are JavaScript templates on number settings: 12 px and a quarter turn while on, 2 px and upright while off."
         session: "Entity bindings 2026-12-19"
         docs: /core/styles#settings-that-follow-an-entity
         public: true

@@ -74,6 +74,22 @@ sections:
                     border: { width: 24 }
         tap_action: { action: toggle }
         grid_options: { columns: 8, rows: 2 }
+      # numbers by JavaScript template (toggle it): border 12 or 2 px, icon a quarter turn
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        show_icon: true
+        icon: mdi:navigation
+        text:
+          name: { content: BY TEMPLATE, show: true }
+        icon_style:
+          rotation: "[[[ return entity.state === 'on' ? 90 : 0 ]]]"
+        style:
+          border:
+            color: var(--lcars-orange)
+            width: "[[[ return entity.state === 'on' ? 12 : 2 ]]]"
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 2 }
   - type: grid
     column_span: 4
     cards:
