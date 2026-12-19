@@ -32,8 +32,10 @@ import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { editorWidgetStyles } from './editor-widget-styles.js';
 import '../shared/lcards-form-section.js';
 import '../shared/lcards-color-picker.js';
+import '../shared/lcards-message.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../../utils/lcards-shared-helpers.js';
 import { resolveColor } from '../../../core/themes/resolve-color.js';
+import { isMapRangeValue, renderFollowPanel } from '../shared/follow-entity-field.js';
 
 export class LCARdSColorSectionV2 extends LitElement {
 
@@ -310,6 +312,10 @@ export class LCARdSColorSectionV2 extends LitElement {
             `;
         }
 
+        // the whole setting follows an entity: its panel, not a list of states
+        const whole = this.editor._getConfigValue(this.basePath);
+        if (isMapRangeValue(whole)) return this._renderFollows(this.basePath, whole, this.header);
+
         const currentStates = this._getCurrentStates();
         const stateCount = Object.keys(currentStates).length;
 
@@ -398,6 +404,12 @@ export class LCARdSColorSectionV2 extends LitElement {
      * @private
      */
     _renderColorStateItem(state, color) {
+        // one state follows an entity ({ map_range }): its panel in place of the picker
+        if (isMapRangeValue(color)) {
+            return html`<div class="editor-item" data-state-follows=${state}>
+                ${this._renderFollows(`${this.basePath}.${state}`, /** @type {any} */ (color), this._formatStateLabel(state), state.includes('.'))}
+            </div>`;
+        }
         const isExpanded = this._expandedStates.has(state);
         const isDefault = state === 'default';
 
@@ -857,8 +869,23 @@ export class LCARdSColorSectionV2 extends LitElement {
         return `rgb(${level}, ${Math.round(level * 0.97)}, ${Math.round(level * 0.85)})`;
     }
 
+    /**
+     * A value that follows an entity: the follow panel where this editor can
+     * write single keys, else a note (the value stays as it is in the YAML).
+     * @param {string} path @param {{ map_range: Record<string, any> }} value @param {string} label
+     * @param {boolean} [yamlOnly] - a state name the path setters cannot address
+     * @private
+     */
+    _renderFollows(path, value, label, yamlOnly = false) {
+        const ed = this.editor;
+        if (!yamlOnly && typeof ed._setConfigValue === 'function' && typeof ed._removeConfigPath === 'function') {
+            return renderFollowPanel(ed, path, null, value, label, this.valueKind === 'number' ? 'number' : 'color');
+        }
+        return html`<lcards-message type="info" .message=${`${label} follows an entity. Edit it on the YAML tab.`}></lcards-message>`;
+    }
+
     _resolveColorForPreview(color) {
-        if (!color) return 'transparent';
+        if (!color || typeof color !== 'string') return 'transparent';
 
         // Resolve match-light / match-brightness before any further parsing
         if (color === 'match-light') return this._resolveMatchLightColor();

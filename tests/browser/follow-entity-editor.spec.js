@@ -103,3 +103,28 @@ test('cards with their own bindings get no link buttons (master systems display)
     await settle(page);
     expect(await page.evaluate(() => window.__deep('[data-follow-link]').length)).toBe(0);
 });
+
+test('a colour that follows an entity shows its panel in the colour section, with no page error', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const follows = { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: ['var(--lcars-blue)', 'var(--lcars-red)'] } };
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        style: { card: { color: { background: follows } }, border: { color: { default: 'var(--lcars-orange)', active: follows } } },
+    });
+    // open every tab so the colour sections render
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    const panels = await page.evaluate(() => window.__deep('lcards-form-section[data-follow]').map((el) => el.getAttribute('data-follow')));
+    expect(panels).toContain('style.card.color.background');
+    expect(panels).toContain('style.border.color.active');
+    expect(errors).toEqual([]);
+
+    // the panel edits the colour in place, and unlinking one state leaves the others
+    await page.evaluate(() => window.__deep('[data-follow-unlink="style.border.color.active"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)' });
+    expect((await at(page, 'style.card.color.background')).map_range.output).toHaveLength(2);
+});

@@ -67,10 +67,11 @@ export function renderFollowButton(editor, path, schema, current, field) {
  * The panel of a setting that follows an entity.
  * @param {any} editor @param {string} path @param {any} schema @param {{ map_range: Record<string, any> }} value
  * @param {string} label
+ * @param {'number' | 'color'} [kind] - for a caller that knows it without a schema (a colour section)
  */
-export function renderFollowPanel(editor, path, schema, value, label) {
+export function renderFollowPanel(editor, path, schema, value, label, kind) {
     const mr = value.map_range ?? {};
-    const color = followKind(schema) === 'color';
+    const color = (kind ?? followKind(schema)) === 'color';
     const back = color ? 'Back to a colour' : 'Back to a number';
     /** @param {string} key @param {any} v - undefined takes the key out */
     const put = (key, v) => {
