@@ -128,3 +128,28 @@ test('a colour that follows an entity shows its panel in the colour section, wit
     expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)' });
     expect((await at(page, 'style.card.color.background')).map_range.output).toHaveLength(2);
 });
+
+test('a colour state links from the colour section: a state map keeps its other states, a plain colour follows whole', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        style: { card: { color: { background: 'var(--lcars-orange)' } }, border: { color: { default: 'var(--lcars-orange)', active: 'var(--lcars-blue)' } } },
+    });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    const click = (p) => page.evaluate((p) => window.__deep(`[data-follow-link="${p}"]`)[0].click(), p);
+    await click('style.border.color.active');
+    await settle(page);
+    const border = await at(page, 'style.border.color');
+    expect(border.default).toBe('var(--lcars-orange)');
+    expect(border.active.map_range.output).toEqual(['var(--lcars-blue)', 'var(--lcars-red)']);
+
+    await click('style.card.color.background.default');
+    await settle(page);
+    expect(await at(page, 'style.card.color.background')).toEqual({ map_range: { input: [0, 100], output: ['var(--lcars-orange)', 'var(--lcars-red)'] } });
+    // unlink: back to no colour set
+    await page.evaluate(() => window.__deep('[data-follow-unlink="style.card.color.background"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'style.card.color.background')).toBeUndefined();
+});

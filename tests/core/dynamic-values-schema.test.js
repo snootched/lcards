@@ -122,3 +122,22 @@ test('colours: a colour setting and each state of a state map take map_range; th
     assert.equal(form.properties.default.type, 'string');
     assert.equal(form.additionalProperties.type, 'string');
 });
+
+test('fixed settings are not widened in any card schema', async () => {
+    const { takesMapRange } = await import('../../src/cards/schemas/dynamic-values-schema.js');
+    const fixed = /(^|\.)(grid_options\..+|z_index|cap_height_ratio|control\.(min|max|step)|value_tween\..+|release\.duration|tracer\.(duration|repeat)|decimals|dash_array|stroke_dash_array|max_items|split\.columns|grid\.(columns|rows)|wind_rose\.(directions|calm)|refresh_interval|refresh_cells)$/;
+    const entries = await getSchemaEntries();
+    let widened = 0;
+    for (const e of (Array.isArray(entries) ? entries : Object.values(entries))) {
+        const seen = new Set();
+        const walk = (n, path) => {
+            if (!n || typeof n !== 'object' || seen.has(n)) return;
+            seen.add(n);
+            if (path && takesMapRange(n)) { widened++; assert.ok(!fixed.test(path), `${path} takes map_range`); }
+            for (const [k, v] of Object.entries(n.properties ?? {})) if (k !== 'map_range') walk(v, path ? `${path}.${k}` : k);
+            for (const b of [...(n.oneOf ?? []), ...(n.anyOf ?? [])]) walk(b, path);
+        };
+        walk(e.schema ?? e, '');
+    }
+    assert.ok(widened > 100);
+});

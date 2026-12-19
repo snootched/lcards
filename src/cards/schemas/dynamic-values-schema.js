@@ -9,11 +9,12 @@
  * keeps everything it has (type, limits, hints) and gains "or an object holding
  * map_range". Nothing else changes, so every config that validated still does.
  * The walk leaves alone what the runtime leaves alone (the same list as
- * SKIP_KEYS there): animations, background animations, a shape texture's
+ * core/bindings/dynamic-skip.js): animations, background animations, a shape texture's
  * config, rules, data sources, other cards' configs, actions, and lists.
  *
  * @module cards/schemas/dynamic-values-schema
  */
+import { skipsDynamicValues } from '../../core/bindings/dynamic-skip.js';
 import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
 /** The value of `map_range` on a card setting. */
@@ -32,7 +33,6 @@ export const mapRangeValueSchema = {
 };
 
 /** Parts of a config that are not this card's own settings, or resolve map_range themselves (as in dynamic-values.js) */
-const SKIP_KEYS = new Set(['animations', 'background_animation', 'rules', 'data_sources', 'sources', 'card', 'cards', 'symbiont', 'msd', 'variables', 'custom_presets', 'triggers_update']);
 
 const NUMBER = new Set(['number', 'integer']);
 
@@ -227,9 +227,7 @@ export function withDynamicValues(schema) {
             const props = {};
             let changed = false;
             for (const [key, prop] of Object.entries(node.properties)) {
-                // style.card is the card's own surface; any other `card` is an embedded card's config
-                const ownSurface = key === 'card' && parentKey === 'style';
-                const skip = (SKIP_KEYS.has(key) && !ownSurface) || key.endsWith('_action') || (key === 'config' && parentKey === 'shape_texture');
+                const skip = skipsDynamicValues(key, parentKey);
                 const alternatives = skip ? null : numberAlternatives(prop);
                 const next = skip ? prop
                     : (isNumberSetting(prop) || isColourSetting(prop)) ? widened(prop)

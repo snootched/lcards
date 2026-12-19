@@ -91,3 +91,10 @@ test('style.card is the card\'s own surface (found); an embedded card\'s config 
     const found = collectDynamicValues({ style: { card: { color: { background: MR() } } }, symbiont: { card: { height: MR() } }, card: { height: MR() } });
     assert.deepEqual(found?.specs.map((s) => s.path.join('.')), ['style.card.color.background']);
 });
+
+test('fixed settings (structure, timing, formatting) are not lifted', () => {
+    const mr = { map_range: { input: [0, 100], output: [1, 9] } };
+    const config = { grid_options: { columns: mr }, z_index: mr, control: { max: mr }, value_tween: { duration: mr }, style: { stroke: { dash_array: mr, width: mr } }, grid: { columns: mr, gap: mr } };
+    const found = collectDynamicValues(config).specs.map((s) => s.path.join('.'));
+    assert.deepEqual(found.sort(), ['grid.gap', 'style.stroke.width']);
+});

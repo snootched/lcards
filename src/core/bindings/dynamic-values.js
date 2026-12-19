@@ -12,15 +12,9 @@
  *
  * @module core/bindings/dynamic-values
  */
+import { skipsDynamicValues } from './dynamic-skip.js';
 import { mapRangeOutput, linearMap } from '../../utils/linearMap.js';
 import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
-
-/**
- * Parts of a config the walk leaves alone: they resolve `map_range` themselves
- * (animations, background animations, a shape texture's config), hold other
- * cards' configs, or are not settings of this card.
- */
-const SKIP_KEYS = new Set(['animations', 'background_animation', 'rules', 'data_sources', 'sources', 'card', 'cards', 'symbiont', 'msd', 'variables', 'custom_presets', 'triggers_update']);
 
 /**
  * A value in the `map_range` form: an object whose only key is `map_range`.
@@ -50,11 +44,7 @@ export function collectDynamicValues(config) {
     const find = (node, path) => {
         if (!node || typeof node !== 'object' || Array.isArray(node)) return;
         for (const [key, value] of Object.entries(node)) {
-            // style.card is this card's own surface; any other `card` is an embedded card's config
-            const ownSurface = key === 'card' && path[path.length - 1] === 'style';
-            if ((SKIP_KEYS.has(key) && !ownSurface) || key.endsWith('_action')) continue;
-            // a shape texture resolves its own config (lcards-button.js)
-            if (key === 'config' && path[path.length - 1] === 'shape_texture') continue;
+            if (skipsDynamicValues(key, path[path.length - 1])) continue;
             if (isMapRangeValue(value)) specs.push({ path: [...path, key], mapRange: value.map_range });
             else find(value, [...path, key]);
         }

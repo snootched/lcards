@@ -35,7 +35,7 @@ import '../shared/lcards-color-picker.js';
 import '../shared/lcards-message.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../../utils/lcards-shared-helpers.js';
 import { resolveColor } from '../../../core/themes/resolve-color.js';
-import { isMapRangeValue, renderFollowPanel } from '../shared/follow-entity-field.js';
+import { canFollow, isMapRangeValue, renderFollowPanel } from '../shared/follow-entity-field.js';
 
 export class LCARdSColorSectionV2 extends LitElement {
 
@@ -432,6 +432,11 @@ export class LCARdSColorSectionV2 extends LitElement {
 
                     <!-- Actions -->
                     <div class="editor-item-actions">
+                        ${this._canFollow(state) ? html`
+                            <ha-icon-button data-follow-link=${`${this.basePath}.${state}`} .label=${'Follow an entity'} title="Follow an entity"
+                                @click=${(/** @type {Event} */ e) => this._followState(e, state, color)}>
+                                <ha-icon icon="mdi:link-variant"></ha-icon>
+                            </ha-icon-button>` : ''}
                         <ha-icon-button
                             .label=${'Delete'}
                             .path=${'M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z'}
@@ -882,6 +887,37 @@ export class LCARdSColorSectionV2 extends LitElement {
             return renderFollowPanel(ed, path, null, value, label, this.valueKind === 'number' ? 'number' : 'color');
         }
         return html`<lcards-message type="info" .message=${`${label} follows an entity. Edit it on the YAML tab.`}></lcards-message>`;
+    }
+
+    /**
+     * Whether a state of this section can follow an entity: the card schema
+     * takes map_range here and the editor can write single keys.
+     * @param {string} state
+     * @private
+     */
+    _canFollow(state) {
+        return !state.includes('.') && canFollow(this.editor, this.editor._getSchemaForPath?.(this.basePath));
+    }
+
+    /**
+     * Make one state follow an entity. A setting written as one plain value
+     * follows whole (the shape it has); a state map keeps its other states.
+     * @param {Event} e @param {string} state @param {any} current
+     * @private
+     */
+    _followState(e, state, current) {
+        e.stopPropagation();
+        const output = this.valueKind === 'number'
+            ? [0, typeof current === 'number' && current > 0 ? current : 100]
+            : [typeof current === 'string' && current ? current : 'var(--lcars-blue)', 'var(--lcars-red)'];
+        const follows = { map_range: { input: [0, 100], output } };
+        const whole = this.editor._getConfigValue(this.basePath);
+        if (whole === null || typeof whole !== 'object') {
+            this.editor._removeConfigPath(this.basePath);
+            this.editor._setConfigValue(this.basePath, follows);
+        } else {
+            this.editor._setConfigValue(`${this.basePath}.${state}`, follows);
+        }
     }
 
     _resolveColorForPreview(color) {

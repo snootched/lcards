@@ -224,7 +224,7 @@ style:
 
 ::: details More about settings that follow an entity
 - **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
-- **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
+- **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, on settings that are structure, timing or formatting (`grid_options`, `z_index`, a slider's `control`, tween and tracer durations, decimals, dash patterns, column and row counts), and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
 - **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
 - **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
 - **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.

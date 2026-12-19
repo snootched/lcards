@@ -52,9 +52,11 @@ FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select
 
 ## Fields That Follow an Entity
 
+- Settings that never follow (structure, timing, formatting) are listed once, in `src/core/bindings/dynamic-skip.js`, for the runtime and the schemas.
 - A number setting the card schema widens with `withDynamicValues()` gets a link button from `FormField.renderField()` and, while its value is `{ map_range }`, a panel instead of the field (`src/editor/components/shared/follow-entity-field.js`). Nothing to do per field.
 - The panel edits the keys of the `map_range` it finds and keeps the rest (`entity_id`, unknown keys): never rewrite a binding into another shape.
-- Not through FormField yet: colour sections, the background and animation editors. Tests: `tests/browser/follow-entity-editor.spec.js`.
+- Colour sections (`lcards-color-section-v2`) have the link button on each state and show the panel for a state, or the whole colour, that follows.
+- Not yet: the background and animation editors. Tests: `tests/browser/follow-entity-editor.spec.js`.
 
 ---
 
