@@ -106,6 +106,7 @@ const FORMATTED = [
   'doc/core/text-fields-style.md',
   'doc/core/text-fields-content.md',
   'doc/core/styles.md',
+  'doc/core/follow-an-entity.md',
   'doc/core/presets.md',
   'doc/core/actions.md',
   'doc/core/sounds.md',

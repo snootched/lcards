@@ -181,127 +181,13 @@ tap_action:
 
 ## Settings That Follow an Entity
 
-**Write a number or colour setting as `map_range` and it follows an entity: an icon that turns with a wind direction, a border that grows with a power reading, a background that warms with the temperature.** The entity's number is mapped from the range it moves over (`input`) onto the range the setting should take (`output`).
-
-- It works on the number and colour settings of the button, elbow, slider, chart, data grid and select menu, at any depth: `height`, `style.border.width`, a text field's `font_size`, `icon_style.rotation`, a chart's `style.stroke.width`.
-- Two numbers in `output` are mapped in between; two colours are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
-- Without `entity`, the card's own entity is followed.
-- In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
-- A followed number or colour glides to its new value over 300 ms; set `smooth` for another time, or `0` to step.
-- While the entity has no number (`unavailable`, say), the setting falls back to its default.
-- An on/off setting that shows part of a card (`show_icon`, a text field's `show`, a gauge's tick marks) follows through `when`: it is on while the entity meets the comparison, and off otherwise.
-- A number setting also takes a JavaScript template (`[[[ ... ]]]`) that returns the number, for anything a straight range cannot say: two fixed sizes by state, a sum of two entities.
-
-```yaml live controls
-# Drag the slider: the icon turns from 0 to 360 degrees,
-# the border grows from 2 to 10 px and the background
-# goes from blue to red
-type: custom:lcards-button
-entity: input_number.lcards_test_value
-preset: lozenge
-show_icon: true
-icon: mdi:navigation
-text:
-  name:
-    content: HEADING
-    show: true
-icon_style:
-  rotation:
-    map_range:
-      input: [0, 100]
-      output: [0, 360]
-style:
-  card:
-    color:
-      background:
-        map_range:
-          input: [0, 100]
-          output: [var(--lcars-blue), var(--lcars-red)]
-  border:
-    color: var(--lcars-orange)
-    width:
-      map_range:
-        input: [0, 100]
-        output: [2, 10]
-```
-
-```yaml live controls
-# Toggle the switch: the template gives the border 12 px
-# while it is on and 2 px while it is off, and turns
-# the icon a quarter
-type: custom:lcards-button
-entity: input_boolean.lcards_test_toggle
-preset: lozenge
-show_icon: true
-icon: mdi:navigation
-text:
-  name:
-    content: BY TEMPLATE
-    show: true
-icon_style:
-  rotation: "[[[ return entity.state === 'on' ? 90 : 0 ]]]"
-style:
-  border:
-    color: var(--lcars-orange)
-    width: "[[[ return entity.state === 'on' ? 12 : 2 ]]]"
-```
-
-```yaml live controls
-# Drag the slider: the icon shows above 50, and the
-# warning text shows between 70 and 100
-type: custom:lcards-button
-entity: input_number.lcards_test_value
-preset: lozenge
-icon: mdi:alert
-show_icon:
-  when:
-    above: 50
-text:
-  name:
-    content: LEVEL
-    show: true
-  warning:
-    content: TOO HIGH
-    position: top-right
-    show:
-      when:
-        above: 70
-```
-
-::: details More about settings that follow an entity
-- **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
-- **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, on settings that are structure, timing or formatting (`grid_options`, `z_index`, a slider's `control`, tween and tracer durations, decimals, dash patterns, column and row counts), and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
-- **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
-- **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
-- **Templates on numbers:** only JavaScript templates, written as the whole value. The template runs again when the card's entity changes; for another entity it reads, list that entity under `triggers_update`. A result that is not a number leaves the setting's default. Jinja2 templates (`{{ }}`) and tokens are not taken on number settings; the config checker warns about one.
-- **On/off settings:** `when` takes `state`, `not_state`, `above`, `at_least`, `below` and `at_most`; give two bounds for a range. Every comparison given must hold. A numeric comparison is off while the entity has no number. The switches that take it are the ones that change what a card shows; the ones that change how it behaves (sounds, a slider's `control`) do not, with one exception: a slider's `control.locked` takes it, so a slider can be read-only while a condition holds (a slider on a sensor is read-only whatever it says). An on/off setting also takes a JavaScript template that returns `true` or `false`.
-- **Or a rule:** following an entity is for one setting on one card. Use a [rule](rules/) when one condition changes several settings or cards, or combines conditions.
-- **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
-- **What glides:** numbers and colours that follow through `map_range` (a colour moves along the blend of its two colours). Values from a template, on/off settings and chart settings step. The first value after the card loads is set at once, and with reduced motion on nothing glides.
-:::
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `map_range.entity` | string | the card's `entity` | The entity to follow |
-| `map_range.attribute` | string | - | Follow this attribute instead of the state |
-| `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
-| `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
-| `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
-| `map_range.smooth` | number | `300` | How long the value glides to a new one, in ms; `0` steps |
-| `when.entity` | string | the card's `entity` | The entity an on/off setting follows |
-| `when.attribute` | string | - | Compare this attribute instead of the state |
-| `when.state` | string | - | On while the state is this text |
-| `when.not_state` | string | - | On while the state is not this text |
-| `when.above` | number | - | On while the number is above this |
-| `when.at_least` | number | - | On while the number is this or more |
-| `when.below` | number | - | On while the number is below this |
-| `when.at_most` | number | - | On while the number is this or less |
+**A number, colour or on/off setting on this page can take its value from an entity: a border that grows with a power reading, an icon that shows only while a door is open.** Click the link button beside the field in the editor, or write the setting as `map_range`, `when` or a JavaScript template. [Follow an Entity](follow-an-entity) has the whole of it.
 
 ## Interaction with Presets and Rules
 
 **A card's look is built in layers, and each layer wins over the one before it.** You only set the values that differ from the preset; anything you leave out comes from the layer below.
 
-- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, [settings that follow an entity](#settings-that-follow-an-entity), then [rule](rules/) patches while the dashboard runs.
+- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, [settings that follow an entity](follow-an-entity), then [rule](rules/) patches while the dashboard runs.
 - To see which layer set each value, open the card editor's [Main Engineering](../cards/main-engineering.md#provenance) tab and its **Provenance** panel.
 
 ```yaml live controls

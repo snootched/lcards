@@ -46,8 +46,10 @@ export function resolveWhen(when, entity) {
     const text = raw === undefined || raw === null ? '' : String(raw);
     let asked = false;
     let ok = true;
-    if (when.state !== undefined) { asked = true; ok = ok && text === String(when.state); }
-    if (when.not_state !== undefined) { asked = true; ok = ok && text !== String(when.not_state); }
+    // a bare on or off in YAML arrives as true or false (Home Assistant's editor reads YAML 1.1)
+    const word = (/** @type {any} */ v) => (v === true ? 'on' : v === false ? 'off' : String(v));
+    if (when.state !== undefined) { asked = true; ok = ok && text === word(when.state); }
+    if (when.not_state !== undefined) { asked = true; ok = ok && text !== word(when.not_state); }
     const bounds = /** @type {const} */ ([['above', (n, b) => n > b], ['at_least', (n, b) => n >= b], ['below', (n, b) => n < b], ['at_most', (n, b) => n <= b]]);
     for (const [key, holds] of bounds) {
         if (when[key] === undefined || when[key] === null) continue;

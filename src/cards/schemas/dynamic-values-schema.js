@@ -42,7 +42,7 @@ export const whenValueSchema = {
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
         attribute: { type: 'string', description: 'Compare this attribute instead of the state.' },
-        state: { type: ['string', 'number', 'boolean'], description: 'On while the state is this text.' },
+        state: { type: ['string', 'number', 'boolean'], description: 'On while the state is this text (true and false are read as on and off).' },
         not_state: { type: ['string', 'number', 'boolean'], description: 'On while the state is not this text.' },
         above: { type: 'number', description: 'On while the number is above this.' },
         at_least: { type: 'number', description: 'On while the number is this or more.' },

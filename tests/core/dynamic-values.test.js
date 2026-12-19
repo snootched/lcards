@@ -142,6 +142,10 @@ test('when: an on/off setting follows a condition; a JavaScript template gives t
     const st = (state, attributes = {}) => ({ state, attributes });
     assert.equal(resolveWhen({ state: 'on' }, st('on')), true);
     assert.equal(resolveWhen({ state: 'on' }, st('off')), false);
+    // a bare on / off in YAML arrives as true / false
+    assert.equal(resolveWhen({ state: true }, st('on')), true);
+    assert.equal(resolveWhen({ state: false }, st('on')), false);
+    assert.equal(resolveWhen({ not_state: false }, st('on')), true);
     assert.equal(resolveWhen({ not_state: 'unavailable' }, st('unavailable')), false);
     assert.equal(resolveWhen({ not_state: 'off' }, st('unavailable')), true);
     assert.equal(resolveWhen({ above: 50 }, st('51')), true);

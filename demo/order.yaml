@@ -105,7 +105,7 @@ releases:
           - "SHOWS WHEN: its icon shows while the value is above 50 and its TOO HIGH text above 70 (on/off settings written as when)."
           - "BY TEMPLATE: tap it. Its border width and icon rotation are JavaScript templates on number settings: 12 px and a quarter turn while on, 2 px and upright while off."
         session: "Entity bindings 2026-12-19"
-        docs: /core/styles#settings-that-follow-an-entity
+        docs: /core/follow-an-entity
         public: true
       - file: dynamic-glide
         summary: "Glide: a followed number moves to its new value (map_range.smooth), and animations on the card carry on through it"
@@ -114,7 +114,7 @@ releases:
           - "PULSE has a looping pulse, a scrolling grid behind it and a templated text: its border, icon and text size glide while all three carry on. HOVER OR TAP: hover or tap it while its border glides. COLOUR GLIDES: the background moves from blue to red along with the border."
           - "The elbow's bar and the slider's corner radius glide too, each with a pulse loop."
         session: "Entity bindings 2026-12-19"
-        docs: /core/styles#settings-that-follow-an-entity
+        docs: /core/follow-an-entity#gliding
         public: true
       - file: layout-entrance
         summary: "Layout entrance: the panels power up one after another when the view opens (CRT effect, outward), and a layout card flickers its own cells in"
