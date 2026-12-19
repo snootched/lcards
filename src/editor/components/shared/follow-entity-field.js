@@ -83,6 +83,21 @@ export function renderFollowButtonWith(id, field, link) {
 }
 
 /**
+ * A typed field of a panel (a number, or free text). It writes when the user is
+ * done with it (Enter, or leaving the field), not on each keystroke: a write
+ * re-renders the editor from the config, which would put a half-typed number
+ * (or the 0 an emptied field falls back to) back under the cursor.
+ * @param {string} dataKey - data-follow-key @param {string} label @param {string} hint
+ * @param {any} value @param {(v: string) => void} change @param {'number' | 'text'} [type]
+ */
+function typedField(dataKey, label, hint, value, change, type = 'number') {
+    return html`
+        <ha-input data-follow-key=${dataKey} type=${type} step="any" .label=${label} .hint=${hint} .value=${value === undefined || value === null ? '' : String(value)}
+            @change=${(/** @type {Event} */ e) => { e.stopPropagation(); change(/** @type {any} */ (e.target).value); }}
+            @value-changed=${(/** @type {Event} */ e) => e.stopPropagation()}></ha-input>`;
+}
+
+/**
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
@@ -104,7 +119,7 @@ export function renderFollowPanelWith(id, label, value, io) {
         io.writeKey(key, ends.map((x) => x ?? (color ? '' : 0)));
     };
     const number = (/** @type {'input' | 'output'} */ key, /** @type {number} */ i, /** @type {string} */ l, /** @type {string} */ h) =>
-        selector(`${key}${i}`, { number: { mode: 'box', step: 'any' } }, Array.isArray(mr[key]) ? mr[key][i] : undefined, l, h, (v) => {
+        typedField(`${id}~${key}${i}`, l, h, Array.isArray(mr[key]) ? mr[key][i] : undefined, (v) => {
             const n = v === '' || v === null || v === undefined ? undefined : Number(v);
             putEnd(key, i, Number.isFinite(n) ? n : undefined);
         });
@@ -141,10 +156,10 @@ export function renderFollowPanelWith(id, label, value, io) {
                 </div>
                 ${color ? nothing : selector('clamp', { boolean: {} }, mr.clamp !== false, 'Clamp',
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
-                ${io.smooth ? selector('smooth', { number: { min: 0, max: 5000, step: 50, mode: 'box', unit_of_measurement: 'ms' } }, mr.smooth ?? DEFAULT_SMOOTH, 'Smooth',
-                    'How long the value glides to a new one. 0 steps.', (v) => {
+                ${io.smooth ? typedField(`${id}~smooth`, 'Smooth (ms)',
+                    'How long the value glides to a new one. 0 changes it at once.', mr.smooth ?? DEFAULT_SMOOTH, (v) => {
                         const n = v === '' || v === null || v === undefined ? undefined : Number(v);
-                        put('smooth', n === undefined || !Number.isFinite(n) || n === DEFAULT_SMOOTH ? undefined : n);
+                        put('smooth', n === undefined || !Number.isFinite(n) || n < 0 || n === DEFAULT_SMOOTH ? undefined : n);
                     }) : nothing}
             </div>
         </lcards-form-section>`;
@@ -353,7 +368,7 @@ export function renderWhenPanel(editor, path, value, label) {
             @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); change(e.detail?.value); }}></ha-selector>`;
     const entityId = when.entity || editor.config?.entity || '';
     const num = (/** @type {any} */ v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
-    const number = (/** @type {string} */ key, /** @type {string} */ l) => selector(key, { number: { mode: 'box', step: 'any' } }, when[key], l, '', (v) => put(key, num(v)));
+    const number = (/** @type {string} */ key, /** @type {string} */ l) => typedField(`${path}~${key}`, l, '', when[key], (v) => put(key, num(v)));
     /** @param {string} to - the comparison chosen */
     const compare = (to) => {
         if (!to || to === comparison) return;
@@ -387,7 +402,9 @@ export function renderWhenPanel(editor, path, value, label) {
                     'Compare this attribute instead of the state.', (v) => put('attribute', v || undefined)) : nothing}
                 ${selector('comparison', { select: { mode: 'dropdown', options: COMPARISONS } }, comparison, 'On while it', '', compare)}
                 ${comparison === 'state' || comparison === 'not_state'
-                    ? selector(textKey, entityId && !when.attribute ? { state: { entity_id: entityId } } : { text: {} }, when[textKey] === undefined ? '' : String(when[textKey]), 'State', '', (v) => put(textKey, v))
+                    ? (entityId && !when.attribute
+                        ? selector(textKey, { state: { entity_id: entityId } }, when[textKey] === undefined ? '' : String(when[textKey]), 'State', '', (v) => put(textKey, v))
+                        : typedField(`${path}~${textKey}`, 'State', '', when[textKey], (v) => put(textKey, v), 'text'))
                     : comparison === 'between'
                         ? html`<div style=${row}>${number(lowKey, 'Above')}${number(highKey, 'Below')}</div>`
                         : number(comparison, 'Number')}

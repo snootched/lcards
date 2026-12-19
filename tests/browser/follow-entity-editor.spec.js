@@ -50,7 +50,8 @@ test('button editor: a field links to an entity, its panel edits the map_range, 
     expect(await page.evaluate((p) => window.__deep(`lcards-form-section[data-follow="${p}"]`).length, path)).toBe(1);
 
     const change = (key, value) => page.evaluate(({ p, key, value }) =>
-        window.__deep(`[data-follow-key="${p}~${key}"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value } })), { p: path, key, value });
+        // (typed fields are ha-input and write on change; pickers and switches fire value-changed)
+        ((el, value) => { if (el.tagName === 'HA-INPUT') { el.value = String(value); el.dispatchEvent(new Event('change')); } else el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } })); })(window.__deep(`[data-follow-key="${p}~${key}"]`)[0], value), { p: path, key, value });
     await change('entity', 'sensor.demo_level');
     await settle(page);
     await change('input1', 50);
@@ -79,7 +80,7 @@ test('a map_range written in YAML is edited in the shape it has (entity_id and u
     await settle(page);
     await page.evaluate((p) => window.__deep(`[data-follow-key="${p}~entity"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'light.demo' } })), path);
     await settle(page);
-    await page.evaluate((p) => window.__deep(`[data-follow-key="${p}~output1"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 9 } })), path);
+    await page.evaluate((p) => ((el, value) => { if (el.tagName === 'HA-INPUT') { el.value = String(value); el.dispatchEvent(new Event('change')); } else el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } })); })(window.__deep(`[data-follow-key="${p}~output1"]`)[0], 9), path);
     await settle(page);
     expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 100], output: [1, 9], note: 'mine' });
 });
@@ -381,7 +382,7 @@ test('a switch links to an entity: its panel edits the condition, a template sho
     expect(await at(page, 'show_icon')).toEqual({ when: { state: 'on' } });
     expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="show_icon"][data-follow-when]').length)).toBe(1);
     const change = async (key, value) => {
-        await page.evaluate(({ key, value }) => window.__deep(`[data-follow-key="show_icon~${key}"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value } })), { key, value });
+        await page.evaluate(({ key, value }) => ((el, value) => { if (el.tagName === 'HA-INPUT') { el.value = String(value); el.dispatchEvent(new Event('change')); } else el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } })); })(window.__deep(`[data-follow-key="show_icon~${key}"]`)[0], value), { key, value });
         await settle(page);
         await page.waitForTimeout(250);
     };
@@ -665,4 +666,26 @@ test('Zones tab: each bound of a zone links to an entity; unlink puts its number
     await settle(page);
     expect(await at(page, 'zones.badge.y_percent')).toBe(60);
     expect(errors).toEqual([]);
+});
+
+test('the panel\'s number fields write when the user is done with them, not on each keystroke', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        width: { map_range: { attribute: 'brightness', input: [0, 100], output: [0, 100] } },
+    });
+    await settle(page);
+    const field = () => page.evaluate(() => window.__deep('[data-follow-key="width~input1"]')[0]);
+    expect(await page.evaluate(() => window.__deep('[data-follow-key="width~input1"]')[0].tagName)).toBe('HA-INPUT');
+    // typing (input events) writes nothing: the config, and so the field, stay as they are
+    await page.evaluate(() => {
+        const el = window.__deep('[data-follow-key="width~input1"]')[0];
+        for (const v of ['', '2', '25', '255']) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true, composed: true })); el.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })); }
+    });
+    await settle(page);
+    expect((await at(page, 'width')).map_range.input).toEqual([0, 100]);
+    // done (change): written once, the other keys kept
+    await page.evaluate(() => window.__deep('[data-follow-key="width~input1"]')[0].dispatchEvent(new Event('change')));
+    await settle(page);
+    expect(await at(page, 'width')).toEqual({ map_range: { attribute: 'brightness', input: [0, 255], output: [0, 100] } });
+    void field;
 });
