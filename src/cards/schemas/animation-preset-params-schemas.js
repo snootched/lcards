@@ -18,6 +18,7 @@
  * @module cards/schemas/animation-preset-params-schemas
  */
 
+import { scoped } from './scoped.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
 /**
@@ -120,10 +121,10 @@ export const drawParamsSchema = {
   description: 'Params for the "draw" preset: SVG stroke reveal via anime.js createDrawable.',
   properties: {
     ..._CANONICAL_REDECLARED,
-    reverse: {
+    reverse: scoped({ key: 'draw', set: false }, {
       type: 'boolean', default: false,
       description: 'If true, draws from end to start. Only affects the default `draw` value: ignored if `draw` is explicitly supplied.'
-    },
+    }),
     draw: {
       oneOf: [
         { type: 'array', items: { type: 'string' }, description: "e.g. ['0 0', '0 1']" },
@@ -243,8 +244,8 @@ export const cascadeColorParamsSchema = {
     },
     // Read by lcards-data-grid, which runs one cascade per row (buildCascadeRowTimings).
     pattern: { type: 'string', enum: ['default', 'niagara', 'fast', 'custom'], description: 'Data grid: per-row timing pattern.' },
-    speed_multiplier: { type: 'number', exclusiveMinimum: 0, description: 'Data grid: 2 = twice as fast. Ignored when duration is set.' },
-    timing: {
+    speed_multiplier: scoped({ key: 'duration', set: false }, { type: 'number', exclusiveMinimum: 0, description: 'Data grid: 2 = twice as fast. Ignored when duration is set.' }),
+    timing: scoped({ key: 'pattern', equals: 'custom' }, {
       type: 'array',
       description: 'Data grid: per-row timing for pattern: custom (repeats for further rows).',
       items: {
@@ -254,7 +255,7 @@ export const cascadeColorParamsSchema = {
           delay: { type: 'number', minimum: 0, description: 'Row start delay in seconds' }
         }
       }
-    },
+    }),
     property: { type: 'string', default: 'color', description: "Passthrough key used inside keyframe objects. 'fill'/'stroke' for SVG shapes, 'color'/'background-color' only for plain HTML/CSS-rendered targets." },
     mode: {
       type: 'string', enum: ['css', 'animejs'],
@@ -265,11 +266,11 @@ export const cascadeColorParamsSchema = {
       type: 'string', enum: ['first', 'last', 'center', 'random'],
       description: "Stagger the targets from this end instead of starting them together (forces mode 'animejs')."
     },
-    stagger_delay: { type: 'number', minimum: 0, default: 100, description: 'Per-target stagger step in ms, with stagger_from.' },
-    axis: {
+    stagger_delay: scoped({ key: 'stagger_from', set: true }, { type: 'number', minimum: 0, default: 100, description: 'Per-target stagger step in ms, with stagger_from.' }),
+    axis: scoped({ key: 'stagger_from', set: true }, {
       type: 'string', enum: ['row', 'column'], default: 'row',
       description: "With stagger_from: 'row' follows target order; 'column' staggers by layout position, row by row downward (forces mode 'animejs')."
-    },
+    }),
     delay: { type: 'number', minimum: 0, default: 0, description: 'Row-level start delay: a legitimate use of the canonical start-offset meaning (unlike the stagger-* presets).' }
   },
   additionalProperties: 'warn'
@@ -359,6 +360,8 @@ export const bounceParamsSchema = {
   description: 'Params for the "bounce" preset.',
   properties: {
     ..._CANONICAL_REDECLARED,
+    // above one bounce the preset sets its own ease (outQuad)
+    ease: scoped({ key: 'bounces', in: [1] }, _CANONICAL_REDECLARED.ease),
     scale_max: { type: 'number', minimum: 1, maximum: 3, default: 1.2 },
     bounces: {
       type: 'number', minimum: 1, default: 3,
@@ -891,12 +894,12 @@ export const bootSequenceParamsSchema = {
     duration: { ..._CANONICAL_REDECLARED.duration, default: 1200, description: 'ms for the whole sequence.' },
     delay: { ..._CANONICAL_REDECLARED.delay, description: 'ms before the sequence starts.' },
     fill: { type: 'string', enum: ['flicker', 'sweep', 'fade'], default: 'flicker', description: "How filled shapes come on: 'flicker' (a panel powering up), 'sweep' (wipes in from the from side) or 'fade'." },
-    from: { type: 'string', enum: ['left', 'right', 'top', 'bottom'], default: 'left', description: 'The side a sweep starts from.' },
+    from: scoped({ key: 'fill', equals: 'sweep' }, { type: 'string', enum: ['left', 'right', 'top', 'bottom'], default: 'left', description: 'The side a sweep starts from.' }),
     draw: { type: 'boolean', default: true, description: 'Draw stroked shapes (borders, lines, rings) in.' },
     decode: { type: 'boolean', default: true, description: 'Decode the text from glyph noise. Off: the text just appears.' },
-    chars: { type: 'string', default: 'A-Z0-9', description: 'Decode glyphs, as in text-decode: a named set (uppercase, numbers, blocks, ...) or ranges.' },
+    chars: scoped({ key: 'decode', not_in: [false] }, { type: 'string', default: 'A-Z0-9', description: 'Decode glyphs, as in text-decode: a named set (uppercase, numbers, blocks, ...) or ranges.' }),
     stagger: { type: 'number', minimum: 0, default: 60, description: 'ms between one shape coming on and the next.' },
-    seed: { type: 'number', description: 'Any number: the same decode on every load.' }
+    seed: scoped({ key: 'decode', not_in: [false] }, { type: 'number', description: 'Any number: the same decode on every load.' })
   },
   additionalProperties: 'warn'
 };
@@ -917,10 +920,10 @@ export const sensorSweepParamsSchema = {
     angle: { type: 'number', minimum: 1, maximum: 359, default: 40, description: 'Wedge width, degrees.' },
     direction: { type: 'string', enum: ['cw', 'ccw'], default: 'cw', description: 'Clockwise or counter-clockwise.' },
     color: { ...simpleColorSchema, default: 'theme:colors.ui.primary', description: 'Wedge colour.' },
-    ring_color: { ...simpleColorSchema, description: 'Ping ring colour. Default: color.' },
+    ring_color: scoped({ key: 'ring', not_in: [false] }, { ...simpleColorSchema, description: 'Ping ring colour. Default: color.' }),
     opacity: { type: 'number', minimum: 0, maximum: 1, default: 0.35, description: 'Wedge opacity. The ring starts at 2.5 times this (at most 1) and fades out.' },
     ring: { type: 'boolean', default: true, description: 'Show the ping ring.' },
-    ring_width: { type: 'number', minimum: 0, default: 2, description: 'Ring stroke width, SVG units.' }
+    ring_width: scoped({ key: 'ring', not_in: [false] }, { type: 'number', minimum: 0, default: 2, description: 'Ring stroke width, SVG units.' })
   },
   additionalProperties: 'warn'
 };

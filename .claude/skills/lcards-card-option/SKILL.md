@@ -13,7 +13,7 @@ Never commit, stage or push unless the user asks. Never claim it works in Home A
 
 0. **Find every place the key lives.** Runtime reads, schema, editor and Studio dialogs, option lists, `CARD_PLUMBING_KEYS`, and on astrometrics `LIVE_TYPE_KEYS` / `WHOLE_NUMBER_KEYS`.
 1. **Check the name on every card** against the doc's "The vocabulary" table and every schema, before writing code. **When two names compete** (the right name differs from what exists, or two cards already disagree), **stop and ask the user** which to standardise on; don't pick one yourself. A newly settled shared word goes into the doc's table and a check in `tests/docs/schema-vocabulary.test.js`.
-2. **Schema.** Model exactly what the runtime accepts; a `description` on every property; `x-ui-hints` for the editor; no top-level `anyOf`/`oneOf` on an object.
+2. **Schema.** Model exactly what the runtime accepts; a `description` on every property; `x-ui-hints` for the editor; no top-level `anyOf`/`oneOf` on an object. Does the runtime ignore the key under another setting? Then `scoped(when, ...)` (`x-ui-hints.when`), and check the neighbouring keys the change touches too.
 3. **Runtime and editor.** The card's existing helpers; editor fields per `.claude/rules/editor.md` (`FormField`, commits through `_updateConfig`).
 4. **Renames, removals and new values.** Unreleased: rename outright everywhere, no alias. Released: `deprecated` + `x-replacement`, migration if needed.
 5. **Names that must exist.** Registry names, `registryIssues()` and a `config-validator.test.js` case for a new kind.

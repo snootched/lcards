@@ -661,7 +661,7 @@ export const BACKGROUND_PRESETS = {
         { key: 'wave_speed', default: 20, description: 'Primary wave speed.' },
         { key: 'wave_count', default: 4, description: 'Primary wave count across the width.' },
         { key: 'wave2_height', default: 0, description: 'Secondary wave amplitude in px (0 = disabled).' },
-        { key: 'slosh_amount', default: 0, description: 'Sloshing displacement amount (0 = disabled).' },
+        { key: 'slosh_amount', default: 0, description: 'Sloshing tilt, 0 to 1 (0 = disabled).' },
         { key: 'slosh_period', default: 3, description: 'Sloshing cycle period in seconds.' },
         { key: 'opacity', default: 1, description: 'Overall effect opacity.' }
       ],

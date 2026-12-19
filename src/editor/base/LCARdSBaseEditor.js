@@ -15,6 +15,7 @@ import { deepMerge } from '../../core/config-manager/merge-helpers.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { getAttributeOptions } from '../../utils/attribute-options.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { whenHolds, appliesAlong } from '../utils/applies-when.js';
 import '../components/sound/lcards-card-sound-tab.js';
 import '../components/lcards-zone-list-editor.js';
 import '../components/shared/lcards-form-section.js';
@@ -709,25 +710,31 @@ export class LCARdSBaseEditor extends LitElement {
     }
 
     /**
-     * Evaluate condition for visibility/disabled states
-     * Conditions can reference:
-     * - config (current config)
-     * - hass (Home Assistant instance)
-     *
-     * @param {string} condition - JavaScript expression to evaluate
-     * @returns {boolean} Evaluation result
+     * Whether the config field at `path` applies: its schema's
+     * `x-ui-hints.when` (as FormField reads it). For fields FormField does not
+     * draw, such as a colour section at a basePath.
+     * @param {string} path
+     * @returns {boolean}
      * @protected
      */
-    _evaluateCondition(condition) {
-        if (!condition) return true;
+    _pathApplies(path) {
+        return appliesAlong(path, (p) => this._getSchemaForPath(p), (p) => this._getConfigValue(p) ?? this._getSchemaForPath(p)?.default);
+    }
 
-        try {
-            const func = new Function('config', 'hass', `return ${condition};`);
-            return func(this.config, this.hass);
-        } catch (err) {
-            lcardsLog.warn('⚠️ [LCARdSBaseEditor] Condition evaluation failed:', condition, err);
-            return true; // Default to visible on error
-        }
+    /**
+     * Whether a declarative `when` (the `x-ui-hints.when` rule,
+     * src/editor/utils/applies-when.js) holds for this config: keys are read
+     * from the config root (a leading `/` is allowed), else their schema default.
+     * Tab items built by `_renderFromConfig` take one as `when`.
+     * @param {any} when
+     * @returns {boolean}
+     * @protected
+     */
+    _whenHolds(when) {
+        return whenHolds(when, (key) => {
+            const path = key.replace(/^\//, '');
+            return this._getConfigValue(path) ?? this._getSchemaForPath(path)?.default;
+        });
     }
 
     /**
@@ -802,8 +809,8 @@ export class LCARdSBaseEditor extends LitElement {
             return html`${config.map(item => this._renderFromConfig(item))}`;
         }
 
-        // Evaluate visibility condition
-        if (config.condition && !this._evaluateCondition(config.condition)) {
+        // x-ui-hints.when on a tab item: left out while it does not apply
+        if (config.when && !this._whenHolds(config.when)) {
             return html``;
         }
 
@@ -1045,6 +1052,8 @@ export class LCARdSBaseEditor extends LitElement {
      * @protected
      */
     _renderRangesAttributeSelector() {
+        // x-ui-hints.when: without the card's entity there is nothing to read
+        if (!this._pathApplies('ranges_attribute')) return html``;
         const entityId = this.config?.entity;
         const current = this.config?.ranges_attribute || '';
         const options = [
@@ -1100,6 +1109,8 @@ export class LCARdSBaseEditor extends LitElement {
      * @protected
      */
     _renderStateAttributeSelector() {
+        // x-ui-hints.when: without the card's entity there is nothing to read
+        if (!this._pathApplies('state_attribute')) return html``;
         const entityId = this.config?.entity;
         const current = this.config?.state_attribute || '';
         const options = entityId && this.hass?.states?.[entityId]
@@ -1138,6 +1149,8 @@ export class LCARdSBaseEditor extends LitElement {
      * @protected
      */
     _renderStateClassificationElseSelector() {
+        // x-ui-hints.when: without the card's entity there is nothing to read
+        if (!this._pathApplies('state_classification')) return html``;
         const current = this.config?.state_classification?.else ?? '__none__';
         const options = [
             { value: '__none__',  label: '(Inactive, default)' },

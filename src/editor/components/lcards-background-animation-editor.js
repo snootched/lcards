@@ -19,7 +19,7 @@
  * ```
  */
 
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { BACKGROUND_PRESETS } from '../../core/packs/backgrounds/presets/index.js';
 import { CANVAS_TEXTURE_PRESETS } from '../../core/packs/textures/presets/index.js';
@@ -29,7 +29,7 @@ import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-asset-source-picker.js';
 import { BACKGROUND_PRESET_DOCS_URL } from './shared/docs-links.js';
-import { SCHEMA_SECTIONS, GRID_PRESETS, GRID_VIEW_KEYS, schemaFields, withViewDefault } from './background-animation-fields.js';
+import { SCHEMA_SECTIONS, GRID_PRESETS, GRID_VIEW_KEYS, schemaFields, withViewDefault, fieldApplies, fieldDefault } from './background-animation-fields.js';
 import { infoGuideStyles } from './shared/info-guide-styles.js';
 import { renderInfoGuide } from './shared/info-guide.js';
 import { searchableSelectStyles } from './shared/searchable-select-styles.js';
@@ -750,6 +750,9 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    */
   _renderGridViewSection(preset, config, index) {
     const fields = schemaFields(preset, GRID_VIEW_KEYS).map((f) => withViewDefault(f, config));
+    // the whole group is WebGL only (renderer: canvas): no empty section
+    const effect = this._normalizedConfig.effects[index];
+    if (!fields.some((f) => fieldApplies(f, config, preset, effect))) return nothing;
     return html`
       <lcards-form-section header="View, surface and camera (WebGL)" icon="mdi:axis-arrow" ?expanded=${false}>
         <div class="param-grid">${fields.filter((f) => f.type !== 'color').map((f) => this._renderField(f, config, index))}</div>
@@ -765,6 +768,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    * @param {number} index
    */
   _renderColorSlot(slot, config, index) {
+    if (!fieldApplies(/** @type {any} */ (slot), config, this._normalizedConfig.effects[index]?.preset, this._normalizedConfig.effects[index])) return nothing;
     return html`
       <div style="margin-bottom: 12px;">
         <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
@@ -843,8 +847,8 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       fields.push(
         { key: 'line_width_minor', label: 'Minor Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 1 },
         { key: 'line_width_major', label: 'Major Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 2 },
-        { key: 'major_row_interval', label: 'Major Row Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 0 },
-        { key: 'major_col_interval', label: 'Major Col Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 0 }
+        { key: 'major_row_interval', label: 'Major Row Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 3 },
+        { key: 'major_col_interval', label: 'Major Col Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 3 }
       );
     }
 
@@ -1222,7 +1226,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
 
       <lcards-form-section header="Sloshing" icon="mdi:waves" ?expanded=${false}>
         <div class="param-grid">
-          ${this._renderField({ key: 'slosh_amount', label: 'Slosh Amount (px)', type: 'number', min: 0, max: 50, step: 1, default: 0, helper: '0 = no sloshing physics' }, config, index)}
+          ${this._renderField({ key: 'slosh_amount', label: 'Slosh Amount', type: 'number', min: 0, max: 1, step: 0.05, default: 0, helper: 'Tilt, 0 to 1 (0 = no sloshing)' }, config, index)}
           ${this._renderField({ key: 'slosh_period', label: 'Slosh Period (s)', type: 'number', min: 0.5, max: 10, step: 0.5, default: 3 }, config, index)}
         </div>
       </lcards-form-section>
@@ -1238,7 +1242,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           ></ha-selector>
           ${this._renderField({ key: 'edge_glow_width', label: 'Glow Width (px)', type: 'number', min: 1, max: 30, step: 1, default: 6 }, config, index)}
         </div>
-        <div style="margin-top:12px;">
+        ${fieldApplies({ key: 'edge_glow_color', label: 'Glow Colour', type: 'color' }, config, 'level', this._normalizedConfig.effects[index]) ? html`<div style="margin-top:12px;">
           <div style="font-size:var(--ha-font-size-m);font-weight:var(--ha-font-weight-medium);margin-bottom:8px;padding:2px 8px;">Glow Colour</div>
           <lcards-color-picker
             .hass=${this.hass}
@@ -1247,7 +1251,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
             ?showPreview=${true}
             @value-changed=${(e) => this._updateEffectConfig(index, 'edge_glow_color', e.detail.value)}
           ></lcards-color-picker>
-        </div>
+        </div>` : nothing}
       </lcards-form-section>
     `;
   }
@@ -1404,7 +1408,8 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
   }
 
   _renderField(field, config, index) {
-    const value = config[field.key] ?? field.default;
+    if (!fieldApplies(field, config, this._normalizedConfig.effects[index]?.preset, this._normalizedConfig.effects[index])) return nothing;
+    const value = config[field.key] ?? fieldDefault(field, this._normalizedConfig.effects[index]?.preset);
 
     if (field.type === 'color') {
       return html`
@@ -1582,101 +1587,6 @@ fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
       'helix':        'mdi:dna'
     };
     return icons[preset] || 'mdi:blur';
-  }
-
-  // ====================
-  // Preset Field Definitions
-  // ====================
-
-  _getPresetFields(preset, config) {
-    const commonFields = {
-      scrolling: [
-        { key: 'scroll_speed_x', label: 'Scroll Speed X (px/s)', type: 'number', min: -200, max: 200, step: 5, default: 20 },
-        { key: 'scroll_speed_y', label: 'Scroll Speed Y (px/s)', type: 'number', min: -200, max: 200, step: 5, default: 20 }
-      ],
-      styling: [
-        { key: 'color', label: 'Colour', type: 'color', default: 'rgba(255, 153, 102, 0.3)', fullWidth: true },
-        { key: 'show_border_lines', label: 'Show Border Lines', type: 'boolean', default: true }
-      ]
-    };
-
-    switch (preset) {
-      case 'grid':
-        return [
-          { key: 'line_spacing', label: 'Line Spacing (px)', type: 'number', min: 10, max: 200, step: 5, default: 40 },
-          { key: 'line_width', label: 'Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 1 },
-          { key: 'major_row_interval', label: 'Major Row Interval (0=off)', type: 'number', min: 0, max: 20, step: 1, default: 0 },
-          { key: 'major_col_interval', label: 'Major Col Interval (0=off)', type: 'number', min: 0, max: 20, step: 1, default: 0 },
-          { key: 'line_width_major', label: 'Major Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 2 },
-          { key: 'color_major', label: 'Major Line Colour', type: 'color', default: '', fullWidth: true, helper: 'Leave empty to use same as colour' },
-          { key: 'fill_color', label: 'Fill Colour', type: 'color', default: '', fullWidth: true, helper: 'Cell background fill (leave empty for transparent)' },
-          { key: 'pattern', label: 'Pattern', type: 'select', options: ['both', 'horizontal', 'vertical'], default: 'both' },
-          ...commonFields.scrolling,
-          ...commonFields.styling
-        ];
-
-      case 'grid-diagonal':
-        return [
-          { key: 'line_spacing', label: 'Line Spacing (px)', type: 'number', min: 10, max: 200, step: 5, default: 60 },
-          { key: 'line_width', label: 'Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 1 },
-          { key: 'fill_color', label: 'Fill Colour', type: 'color', default: '', fullWidth: true, helper: 'Cell background fill (leave empty for transparent)' },
-          ...commonFields.scrolling,
-          ...commonFields.styling
-        ];
-
-      case 'grid-hexagonal':
-        return [
-          { key: 'hex_radius', label: 'Hex Radius (px)', type: 'number', min: 10, max: 100, step: 5, default: 30 },
-          { key: 'line_width_minor', label: 'Minor Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 1 },
-          { key: 'line_width_major', label: 'Major Line Width', type: 'number', min: 0.5, max: 10, step: 0.5, default: 2 },
-          { key: 'major_row_interval', label: 'Major Row Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 0 },
-          { key: 'major_col_interval', label: 'Major Col Interval (0=off)', type: 'number', min: 0, max: 10, step: 1, default: 0 },
-          { key: 'color_major', label: 'Major Hex Colour', type: 'color', default: '', fullWidth: true, helper: 'Leave empty to use same as colour' },
-          { key: 'fill_color', label: 'Fill Colour', type: 'color', default: '', fullWidth: true, helper: 'Cell background fill (leave empty for transparent)' },
-          ...commonFields.scrolling,
-          ...commonFields.styling
-        ];
-
-      case 'starfield':
-        return [
-          { key: 'seed', label: 'Random Seed', type: 'number', min: 1, max: 1000000000, step: 1, default: Math.floor(Math.random() * 1e9), helper: 'Change for different star patterns' },
-          { key: 'count', label: 'Star Count', type: 'number', min: 50, max: 500, step: 10, default: 150 },
-          { key: 'min_radius', label: 'Min Star Radius (px)', type: 'number', min: 0.1, max: 5, step: 0.1, default: 0.5 },
-          { key: 'max_radius', label: 'Max Star Radius (px)', type: 'number', min: 0.5, max: 10, step: 0.5, default: 2 },
-          { key: 'min_opacity', label: 'Min Star Opacity', type: 'number', min: 0, max: 1, step: 0.1, default: 0.3 },
-          { key: 'max_opacity', label: 'Max Star Opacity', type: 'number', min: 0, max: 1, step: 0.1, default: 1.0 },
-          { key: 'color', label: 'Star Colour', type: 'color', default: '#ffffff', fullWidth: true },
-          { key: 'parallax_layers', label: 'Parallax Layers', type: 'number', min: 1, max: 5, step: 1, default: 3, helper: 'More layers = more depth' },
-          { key: 'depth_factor', label: 'Depth Factor', type: 'number', min: 0, max: 1, step: 0.1, default: 0.5, helper: 'Speed variation between layers' },
-          ...commonFields.scrolling
-        ];
-
-      case 'nebula':
-        return [
-          { key: 'seed', label: 'Random Seed', type: 'number', min: 1, max: 1000000000, step: 1, default: Math.floor(Math.random() * 1e9), helper: 'Change for different cloud patterns' },
-          { key: 'cloud_count', label: 'Cloud Count', type: 'number', min: 1, max: 10, step: 1, default: 4 },
-          { key: 'min_radius', label: 'Min Cloud Radius', type: 'number', min: 0.05, max: 0.5, step: 0.05, default: 0.15, helper: 'Fraction of canvas size (0-1)' },
-          { key: 'max_radius', label: 'Max Cloud Radius', type: 'number', min: 0.1, max: 1, step: 0.05, default: 0.4, helper: 'Fraction of canvas size (0-1)' },
-          { key: 'min_opacity', label: 'Min Cloud Opacity', type: 'number', min: 0, max: 1, step: 0.1, default: 0.3 },
-          { key: 'max_opacity', label: 'Max Cloud Opacity', type: 'number', min: 0, max: 1, step: 0.1, default: 0.8 },
-          { key: 'color', label: 'Cloud Colour', type: 'color', default: '#FF00FF', fullWidth: true },
-          { key: 'turbulence', label: 'Turbulence Intensity', type: 'number', min: 0, max: 1, step: 0.1, default: 0.5, helper: 'How much clouds distort (0=none, 1=max)' },
-          { key: 'noise_scale', label: 'Noise Scale', type: 'number', min: 0.001, max: 0.01, step: 0.001, default: 0.003, helper: 'Smaller = larger noise features' },
-          ...commonFields.scrolling
-        ];
-
-      case 'cascade':
-        return [
-          { key: 'num_rows', label: 'Rows', type: 'number', min: 1, max: 50, step: 1, default: null },
-          { key: 'num_cols', label: 'Columns', type: 'number', min: 1, max: 100, step: 1, default: null },
-          { key: 'format', label: 'Format', type: 'select', options: ['hex', 'digit', 'float', 'alpha', 'mixed'], default: 'hex' },
-          { key: 'pattern', label: 'Pattern', type: 'select', options: ['default', 'niagara', 'fast', 'custom'], default: 'default' },
-          { key: 'speed_multiplier', label: 'Speed Multiplier', type: 'number', min: 0.1, max: 10, step: 0.1, default: 1.0 }
-        ];
-
-      default:
-        return commonFields.styling;
-    }
   }
 
   _getFieldSelector(field) {

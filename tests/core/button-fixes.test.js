@@ -8,7 +8,7 @@ import { getButtonSchema } from '../../src/cards/schemas/button-schema.js';
 import { getElbowSchema } from '../../src/cards/schemas/elbow-schema.js';
 import { CANVAS_TEXTURE_PRESETS } from '../../src/core/packs/textures/presets/index.js';
 import { pulseAt } from '../../src/core/packs/textures/effects/PulseTextureEffect.js';
-import { COMPONENT_GRID, buttonGridOptions as grid, mergeSegmentLayers, spreadBorderShorthands } from '../../src/cards/button-config.js';
+import { COMPONENT_GRID, buttonGridOptions as grid, buttonIconArea, buttonShowsIcon, mergeSegmentLayers, spreadBorderShorthands } from '../../src/cards/button-config.js';
 
 test('components report the rows they draw to (they collapsed at 1 row in a sections view)', () => {
     assert.deepEqual(
@@ -150,4 +150,19 @@ test('the schema knows every style.text.default key the button reads (letter_spa
     assert.ok(read.includes('letter_spacing') && read.includes('text_transform'), read.join());
     const props = getButtonSchema({ availablePresets: [] }).properties.style.properties.text.properties.default.properties;
     assert.deepEqual(read.filter((k) => !props[k]), []);
+});
+
+test('buttonShowsIcon: icon_only, then the card, then the preset (the card and its Icon tab agree)', () => {
+  assert.equal(buttonShowsIcon({}, {}), false);
+  assert.equal(buttonShowsIcon({ show_icon: true }, {}), true);
+  assert.equal(buttonShowsIcon({}, { show_icon: true }), true, 'a preset that shows the icon');
+  assert.equal(buttonShowsIcon({ show_icon: false }, { show_icon: true }), false, 'the card wins over the preset');
+  assert.equal(buttonShowsIcon({ icon_only: true, show_icon: false }, {}), true, 'icon_only always draws it');
+  assert.equal(buttonShowsIcon({}, { icon_only: true }), true, 'icon_only from the preset');
+});
+
+test('buttonIconArea: the card, then the preset, then left', () => {
+  assert.equal(buttonIconArea({}, {}), 'left');
+  assert.equal(buttonIconArea({}, { icon_area: 'right' }), 'right');
+  assert.equal(buttonIconArea({ icon_area: 'none' }, { icon_area: 'right' }), 'none');
 });

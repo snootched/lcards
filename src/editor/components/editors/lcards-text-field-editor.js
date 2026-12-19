@@ -95,7 +95,8 @@ export class LCARdSTextFieldEditor extends LitElement {
      * and fold back to plain `fit: true`.
      */
     _renderFit() {
-        if (!this._has('fit')) return nothing;
+        // x-ui-hints.when: a field's own stretch wins over fit
+        if (!this._has('fit') || this.editor?._pathApplies?.(`${this.basePath}.fit`) === false) return nothing;
         const fit = this._value('fit');
         const on = fit === true || (fit && typeof fit === 'object');
         const opts = fit && typeof fit === 'object' ? fit : {};

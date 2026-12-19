@@ -24,10 +24,11 @@ import {
     stateClassificationSchema, triggersUpdateSchema, dataSourcesSchema
 } from './common-schemas.js';
 import {
-    SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, MODEL_MATERIALS,
+    SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
     WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
+import { scoped } from './scoped.js';
 import { RATE_PATTERN } from '../../core/astrometrics/clock.js';
 
 // ── Small building blocks ────────────────────────────────────────────────────
@@ -620,18 +621,18 @@ const pointSchema = {
         }),
         sky: { type: 'string', enum: [...SKY_BODIES], description: 'Follow the sun or moon on the dome named in object, from the time and the Home Assistant location (sun.sun when it exists). Updated every minute. With a clock, the scene date instead of now.' },
         body: { type: 'string', enum: [...BODY_NAMES], description: 'Where a real Sun, planet, dwarf planet or moon is at the scene clock\'s date (clock; JPL elements), on its tilted, elliptical orbit. The Sun sits at the origin of the point\'s frame (the scene, or its system), in that frame\'s units: name them (units: km or au) or au is assumed. A moon is placed from the Sun too (its planet plus its own orbit).' },
-        center: { type: 'string', enum: [...BODY_NAMES], description: 'body only: measure from this body instead of the Sun, so it sits at the origin (a Jupiter-centred scene of its moons).' },
+        center: scoped({ key: 'body', set: true }, { type: 'string', enum: [...BODY_NAMES], description: 'body only: measure from this body instead of the Sun, so it sits at the origin (a Jupiter-centred scene of its moons).' }),
         satellite: {
             type: ['string', 'integer'],
             examples: ['iss', 'tiangong', 'hubble', 'goes_east', 'goes_west', 'meteosat', 'himawari', 25544],
             description: `A real Earth satellite, round the Earth sphere named in object, at the scene clock's date: a built-in name (${SATELLITE_NAMES.join(', ')}) or a NORAD catalogue number. Built-in names, GPS and Galileo satellites come with orbits shipped in LCARdS (high orbits stay right for months; a low one such as the ISS keeps its orbit but not its place along it, so give it an entity). With entity, its latitude and longitude (or lat and long) are live fixes: the dot eases onto each one and moves on along the orbit between them, and a satellite LCARdS does not ship gets its orbit from two fixes. Satellite tracker integrations give such entities. Its height is measured in the sphere's radii (an Earth of 6371 km), so it works in any units.`
         },
-        heights: {
+        heights: scoped({ key: 'satellite', set: true }, {
             type: 'string',
             enum: [...SATELLITE_HEIGHTS],
             enumDescriptions: { real: 'Real heights over the sphere', diagram: 'Low orbits lifted clear of the surface, high ones brought in' },
             description: 'satellite only: real draws its height to scale (the ISS just over the surface, geostationary almost six Earth radii out); diagram lifts low orbits clear of the surface and brings high ones in, keeping their order. Default real. Give its orbit ring the same point, so they match.'
-        },
+        }),
         at: { type: 'string', description: 'Place it at another point (by id); add offset to move it from there.' },
         cell: { type: 'string', description: 'The centre of a sector map cell, such as AF3, on the grid named in object (a plane grid; its axis_labels say how cells are named).' },
         object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon (a sphere), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
@@ -656,7 +657,7 @@ const pointSchema = {
         fade: tuple(2, 'Distance fade [start, end], scene units from the camera: fully shown nearer than start, gone past end.'),
         min_distance: setting('Hidden when the camera is closer than this, scene units.', { minimum: 0 }),
         max_distance: setting('Hidden when the camera is farther than this, scene units (detail that appears as you zoom in).', { minimum: 0 }),
-        below_horizon: { type: 'string', enum: ['dim', 'hide', 'show'], description: 'altaz and sky points under the horizon: dim (default for sky), hide, or show (default for altaz).' },
+        below_horizon: scoped({ any: [{ key: 'altaz', set: true }, { key: 'sky', set: true }] }, { type: 'string', enum: ['dim', 'hide', 'show'], description: 'altaz and sky points under the horizon: dim (default for sky), hide, or show (default for altaz).' }),
         tap_action: sceneActionSchema,
         hold_action: sceneActionSchema,
         view: landingViewSchema,
@@ -730,21 +731,21 @@ const fillEffectSchema = {
                 terran: 'Oceans, land and ice caps'
             }
         },
-        type: { type: 'string', enum: [...FILL_EFFECTS], description: 'plasma, fluid, contour (the contour-field preset), bands (belts round the latitude, from the object\'s y axis) or swirl (gas spiralling in round the y axis, faster near the middle, streaked along the spiral with dark lanes, a rippled heart and a ragged edge: a whirlpool, an accretion disc, a wormhole\'s mouth on a disc or well grid). Default the preset\'s type, else plasma.' },
-        color_a: objectColor('plasma: first colour. Default var(--lcars-blue).'),
-        color_b: objectColor('plasma: second colour. Default var(--lcars-orange).'),
-        color: objectColor('fluid: wash colour (its alpha is how strong). Default var(--lcars-blue).'),
-        colors: {
+        type: { type: 'string', enum: [...FILL_EFFECTS], default: 'plasma', 'x-ui-hints': { default_by: { key: 'preset', values: FILL_PRESET_TYPES } }, description: 'plasma, fluid, contour (the contour-field preset), bands (belts round the latitude, from the object\'s y axis) or swirl (gas spiralling in round the y axis, faster near the middle, streaked along the spiral with dark lanes, a rippled heart and a ragged edge: a whirlpool, an accretion disc, a wormhole\'s mouth on a disc or well grid). Default the preset\'s type, else plasma.' },
+        color_a: scoped({ key: 'type', equals: 'plasma' }, objectColor('plasma: first colour. Default var(--lcars-blue).')),
+        color_b: scoped({ key: 'type', equals: 'plasma' }, objectColor('plasma: second colour. Default var(--lcars-orange).')),
+        color: scoped({ key: 'type', equals: 'fluid' }, objectColor('fluid: wash colour (its alpha is how strong). Default var(--lcars-blue).')),
+        colors: scoped({ key: 'type', equals: 'contour' }, {
             description: 'contour: one colour, or stops spread over the bands from low to high. bands: the belt colours, repeated from the south pole to the north. swirl: stops from the middle out to the rim. Default blue to orange.',
             oneOf: [objectColor('A colour.'), { type: 'array', items: objectColor('A colour.'), minItems: 1 }]
-        },
+        }),
         base_frequency: setting('Noise detail per scene unit: lower is larger features. Default about 3 noise cells across the radius.', { minimum: 0 }),
         num_octaves: wholeSetting('Layers of finer detail (1 smooth, 8 rough). Default plasma 3, fluid 4, contour 2.', { minimum: 1, maximum: 8 }),
-        num_bands: setting('contour: how many bands (low is bold steps, high is near smooth). bands: how many belts pole to pole.', { minimum: 2, maximum: 64, default: 5 }),
-        turbulence: setting('bands: how much the belt edges swirl, 0 (straight) to 1 (stormy). swirl: how much the gas clumps and how ragged its outer edge is (wisps trailing off).', { minimum: 0, maximum: 1, default: 0.3 }),
-        fill_level: setting('contour: flood the lowest bands, 0 to 0.95 (0: none).', { minimum: 0, maximum: 0.95, default: 0 }),
-        fill_color: objectColor('contour: colour over the flooded bands. Default see-through.'),
-        blend_colors: { type: 'boolean', default: true, description: 'contour and bands: colours fade between bands (false: flat bands with hard edges).' },
+        num_bands: scoped({ key: 'type', equals: 'contour' }, setting('contour: how many bands (low is bold steps, high is near smooth). bands: how many belts pole to pole.', { minimum: 2, maximum: 64, default: 5 })),
+        turbulence: scoped({ key: 'type', equals: 'bands' }, setting('bands: how much the belt edges swirl, 0 (straight) to 1 (stormy). swirl: how much the gas clumps and how ragged its outer edge is (wisps trailing off).', { minimum: 0, maximum: 1, default: 0.3 })),
+        fill_level: scoped({ key: 'type', equals: 'contour' }, setting('contour: flood the lowest bands, 0 to 0.95 (0: none).', { minimum: 0, maximum: 0.95, default: 0 })),
+        fill_color: scoped({ key: 'type', equals: 'contour' }, objectColor('contour: colour over the flooded bands. Default see-through.')),
+        blend_colors: scoped({ key: 'type', in: ['contour', 'bands'] }, { type: 'boolean', default: true, description: 'contour and bands: colours fade between bands (false: flat bands with hard edges).' }),
         speed: setting('How fast the pattern flows through the object, scene units per second (0: still). swirl: how fast the gas turns at the rim (faster toward the middle). Off under reduced motion.', { default: 0 }),
         opacity: setting('Fill opacity, 0 to 1.', { minimum: 0, maximum: 1, default: 1 })
     }
@@ -775,18 +776,18 @@ const deformSchema = {
     description: 'A deformation of the surface. Round the axis on a cylinder, sphere, dome or well; up and down on a plane or disc. The lines, the edges and the points on it move with it. Still unless period (or drift for noise) is set; holds still under reduced motion.',
     properties: {
         type: { type: 'string', enum: [...DEFORM_TYPES], description: 'wobble (bulges travelling round, or ripples across a flat grid), bend (the axis bends or sways; a flat grid curls), twist (turns more toward the far end; a flat grid swirls like a whirlpool) or noise (smooth random lumps).', enumDescriptions: { wobble: 'Travelling bulges or ripples', bend: 'Bending or swaying axis', twist: 'Twist or whirlpool', noise: 'Smooth random lumps' } },
-        amplitude: setting('wobble, bend, noise: how far the surface moves, as a fraction of the grid\'s size (its radius, or half a plane\'s longer side). Default wobble 0.08, bend 0.25, noise 0.05.'),
-        lobes: wholeSetting('wobble: bulges round the circumference (0: the whole ring swells at once; on a flat grid, ripples ring out from the centre).', { minimum: 0, default: 3 }),
-        waves: setting('wobble: waves along the axis (or out from the centre of a flat grid) between bulges, so they spiral.', { default: 1 }),
-        period: setting('wobble, bend, twist: seconds per cycle (a bulge travels round once, a sway goes to and fro, the bend turns once, the twist swings). 0: a still shape.', { minimum: 0, default: 0 }),
-        drift: setting('noise: how fast the lumps drift through the grid, scene units per second; 0 holds them still.', { default: 0 }),
-        bearing: setting('bend: direction the axis bends toward, degrees (0 north, clockwise from above).', { default: 0 }),
-        motion: { type: 'string', enum: [...BEND_MOTIONS], default: 'sway', description: 'bend: sway (bends to and fro), circle (the bend turns round, a tornado) or none (a still bend).', enumDescriptions: { sway: 'Bends to and fro', circle: 'The bend turns round', none: 'Still bend' } },
-        angle: setting('twist: degrees turned at the far end (at the centre of a flat grid). With a period the twist swings between plus and minus this.', { default: 90 }),
-        anchor: { type: 'string', enum: [...DEFORM_ANCHORS], default: 'bottom', description: 'bend, twist round an axis: the end that stays put (middle: both ends move).' },
-        base_frequency: setting('noise: detail per scene unit, lower is larger lumps (as on fill.effect). Default about 3 lumps across the grid\'s size.', { exclusiveMinimum: 0 }),
-        num_octaves: wholeSetting('noise: layers of finer detail (as on fill.effect).', { minimum: 1, maximum: 6, default: 2 }),
-        seed: number('noise: changes the pattern.', { default: 0 })
+        amplitude: scoped({ key: 'type', in: ['wobble', 'bend', 'noise'] }, setting('wobble, bend, noise: how far the surface moves, as a fraction of the grid\'s size (its radius, or half a plane\'s longer side). Default wobble 0.08, bend 0.25, noise 0.05.')),
+        lobes: scoped({ key: 'type', equals: 'wobble' }, wholeSetting('wobble: bulges round the circumference (0: the whole ring swells at once; on a flat grid, ripples ring out from the centre).', { minimum: 0, default: 3 })),
+        waves: scoped({ key: 'type', equals: 'wobble' }, setting('wobble: waves along the axis (or out from the centre of a flat grid) between bulges, so they spiral.', { default: 1 })),
+        period: scoped({ key: 'type', in: ['wobble', 'bend', 'twist'] }, setting('wobble, bend, twist: seconds per cycle (a bulge travels round once, a sway goes to and fro, the bend turns once, the twist swings). 0: a still shape.', { minimum: 0, default: 0 })),
+        drift: scoped({ key: 'type', equals: 'noise' }, setting('noise: how fast the lumps drift through the grid, scene units per second; 0 holds them still.', { default: 0 })),
+        bearing: scoped({ key: 'type', equals: 'bend' }, setting('bend: direction the axis bends toward, degrees (0 north, clockwise from above).', { default: 0 })),
+        motion: scoped({ key: 'type', equals: 'bend' }, { type: 'string', enum: [...BEND_MOTIONS], default: 'sway', description: 'bend: sway (bends to and fro), circle (the bend turns round, a tornado) or none (a still bend).', enumDescriptions: { sway: 'Bends to and fro', circle: 'The bend turns round', none: 'Still bend' } }),
+        angle: scoped({ key: 'type', equals: 'twist' }, setting('twist: degrees turned at the far end (at the centre of a flat grid). With a period the twist swings between plus and minus this.', { default: 90 })),
+        anchor: scoped({ key: 'type', in: ['bend', 'twist'] }, { type: 'string', enum: [...DEFORM_ANCHORS], default: 'bottom', description: 'bend, twist round an axis: the end that stays put (middle: both ends move).' }),
+        base_frequency: scoped({ key: 'type', equals: 'noise' }, setting('noise: detail per scene unit, lower is larger lumps (as on fill.effect). Default about 3 lumps across the grid\'s size.', { exclusiveMinimum: 0 })),
+        num_octaves: scoped({ key: 'type', equals: 'noise' }, wholeSetting('noise: layers of finer detail (as on fill.effect).', { minimum: 1, maximum: 6, default: 2 })),
+        seed: scoped({ key: 'type', equals: 'noise' }, number('noise: changes the pattern.', { default: 0 }))
     }
 };
 
@@ -800,14 +801,14 @@ const gridObject = {
         type: { type: 'string', const: 'grid', description: 'grid: a grid surface.' },
         shape: { type: 'string', enum: [...GRID_SHAPES], 'x-ui-hints': { widget: 'shape' }, default: 'plane', description: 'plane (size), disc (radius, or [inner, outer] for a hole in the middle), dome (a half sphere, radius), sphere (radius), cylinder (radius, height) or well (a funnel down from its rim: radius, depth, well).' ,
             enumDescriptions: { plane: 'Flat rectangle', disc: 'Flat circle', dome: 'Half sphere', sphere: 'Globe', cylinder: 'Tube', well: 'Funnel down from a rim' } },
-        size: settingOrPair('plane: width and depth [w, d], scene units (one number for a square). Default 200.'),
-        radius: {
+        size: scoped({ key: 'shape', equals: 'plane' }, settingOrPair('plane: width and depth [w, d], scene units (one number for a square). Default 200.')),
+        radius: scoped({ key: 'shape', in: ['disc', 'dome', 'sphere', 'cylinder', 'well'] }, {
             description: 'disc, dome, sphere, cylinder, well (its rim): radius, scene units. A disc also takes [inner, outer] for a hole in the middle. Default 100.',
             anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 2, maxItems: 2 }, settingBinding, settingTemplate]
-        },
-        height: setting('cylinder: height, scene units. Default the radius.', { exclusiveMinimum: 0 }),
-        depth: setting('well: depth below the rim, scene units (the rim is at the object\'s position). Follows an entity smoothly, in place. Default the radius.', { exclusiveMinimum: 0 }),
-        well: part('well: the funnel\'s profile from the rim down: a named shape and its throat, or any profile.', {
+        }),
+        height: scoped({ key: 'shape', equals: 'cylinder' }, setting('cylinder: height, scene units. Default the radius.', { exclusiveMinimum: 0 })),
+        depth: scoped({ key: 'shape', equals: 'well' }, setting('well: depth below the rim, scene units (the rim is at the object\'s position). Follows an entity smoothly, in place. Default the radius.', { exclusiveMinimum: 0 })),
+        well: scoped({ key: 'shape', equals: 'well' }, part('well: the funnel\'s profile from the rim down: a named shape and its throat, or any profile.', {
             shape: { type: 'string', enum: [...WELL_SHAPE_NAMES], default: 'trumpet', description: 'trumpet (a gravity well: flat at the rim, plunging to the throat), cone, bowl or wormhole (two trumpets throat to throat, the throat halfway down). profile replaces it.', enumDescriptions: { trumpet: 'Gravity well', cone: 'Straight sides', bowl: 'Rounded bottom', wormhole: 'Hourglass' } },
             throat: setting('Throat diameter as a fraction of the rim (shape).', { minimum: 0.02, maximum: 1, default: 0.15 }),
             profile: { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 2, maxItems: 32, description: 'Any profile: diameters as fractions of the rim from the rim down, evenly spaced along the depth; a smooth curve passes through each. [1, 0.4, 0.2, 0.15] is a trumpet, [1, 0.2, 1] an hourglass. Replaces shape.' },
@@ -822,22 +823,22 @@ const gridObject = {
                 }
             },
             morph: setting('How far the well has changed from its shape (0) to to (1). Follows an entity smoothly, in place (as depth does): a wormhole opening and closing.', { minimum: 0, maximum: 1, default: 0 })
-        }, { group: 'main' }),
+        }, { group: 'main' })),
         deform: { type: 'array', items: deformSchema, description: 'Deformations of the surface, applied in order: wobble, bend, twist, noise. A wobbling cylinder is jelly; a well with bend (motion: circle) and twist is a tornado; a disc with twist is a whirlpool.' },
-        line_spacing_deg: setting('disc: a spoke every N degrees; dome, sphere, cylinder, well: rings and meridians every N degrees (a whole number fits round). Default 15 on curved shapes.', { exclusiveMinimum: 0 }),
+        line_spacing_deg: scoped({ key: 'shape', in: ['disc', 'dome', 'sphere', 'cylinder', 'well'] }, setting('disc: a spoke every N degrees; dome, sphere, cylinder, well: rings and meridians every N degrees (a whole number fits round). Default 15 on curved shapes.', { exclusiveMinimum: 0 })),
         ...gridLook,
         fill: part('What fills the cells behind the lines: a colour, or an animated effect.', {
             color: objectColor('Fill colour. Default none.'),
             effect: fillEffectSchema
         }),
-        spoke_count: wholeSetting('pattern polar: spokes round the centre (meridians on a curved shape). Default 36 on a disc (line_spacing_deg wins there), 12 on a plane; on a dome, sphere, cylinder or well one meridian every line_spacing_deg (15 degrees by default) when left out.', { minimum: 0 }),
-        hex_radius: setting('pattern hexagonal: hexagon size, scene units. Default line_spacing.', { exclusiveMinimum: 0 }),
-        dot_radius: setting('pattern dots: dot radius, scene units. Default 8% of line_spacing.', { exclusiveMinimum: 0 }),
+        spoke_count: scoped({ key: 'pattern', equals: 'polar' }, wholeSetting('pattern polar: spokes round the centre (meridians on a curved shape). Default 36 on a disc (line_spacing_deg wins there), 12 on a plane; on a dome, sphere, cylinder or well one meridian every line_spacing_deg (15 degrees by default) when left out.', { minimum: 0 })),
+        hex_radius: scoped({ key: 'pattern', equals: 'hexagonal' }, setting('pattern hexagonal: hexagon size, scene units. Default line_spacing.', { exclusiveMinimum: 0 })),
+        dot_radius: scoped({ key: 'pattern', equals: 'dots' }, setting('pattern dots: dot radius, scene units. Default 8% of line_spacing.', { exclusiveMinimum: 0 })),
         edges: part('Outline the open edges: the rim of a disc, dome or well, the ends of a cylinder, the frame of a plane. true (default), false, or { width, color }.', {
             width: setting('Edge width, px. Default the major line width.', { minimum: 0 }),
             color: objectColor('Edge colour. Default major.color, else the grid\'s color.')
         }, { toggle: true }),
-        ring_labels: {
+        ring_labels: scoped({ key: 'shape', in: ['disc', 'dome', 'sphere', 'cylinder', 'well'] }, {
             type: 'object',
             description: 'disc, dome, sphere, cylinder, well: bearing labels round it (0, 10, 20, ...) in the object\'s level plane (alt raises them): the rim of a disc, dome or well, a sphere\'s equator, the middle of a cylinder.',
             properties: {
@@ -849,8 +850,8 @@ const gridObject = {
                 color: objectColor('Label colour.'),
                 text: generatedTextSchema
             }
-        },
-        axis_labels: {
+        }),
+        axis_labels: scoped({ key: 'shape', equals: 'plane' }, {
             type: 'object',
             description: 'plane: a lettered sector map. Column and row labels along the top and left edges, and cell names for cells and cell: placements (AF3 is column AF, row 3).',
             properties: {
@@ -865,8 +866,8 @@ const gridObject = {
                 color: color('Label colour.'),
                 text: generatedTextSchema
             }
-        },
-        cells: {
+        }),
+        cells: scoped([{ key: 'shape', equals: 'plane' }, { key: 'axis_labels', set: true }], {
             type: 'array',
             description: 'plane with axis_labels: filled cell ranges (territories), by cell name.',
             items: {
@@ -896,7 +897,7 @@ const gridObject = {
                     }
                 }
             }
-        }
+        })
     }
 };
 
@@ -910,29 +911,29 @@ const volumeObject = {
         type: { type: 'string', const: 'volume', description: 'volume: a see-through cell box.' },
         shape: { type: 'string', enum: [...VOLUME_SHAPES], 'x-ui-hints': { widget: 'shape' }, default: 'sector', description: 'sector: between two radii, two bearings and two heights round the centre. box: size centred on at. prism: the outline (any polygon, a territory\'s border) between two heights.' ,
             enumDescriptions: { sector: 'Wedge between radii, bearings and heights', box: 'Box', prism: 'Any outline between two heights' } },
-        outline: {
+        outline: scoped({ key: 'shape', equals: 'prism' }, {
             type: 'array',
             minItems: 3,
             items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
             description: 'prism: the border as [x, z] points in order, scene units from the object\'s position (z is south: -z north, as bearings 0). At least 3.'
-        },
-        radius: tuple(2, 'sector: inner and outer radius [r0, r1], scene units. Default [50, 100].'),
-        angle: tuple(2, 'sector: from and to bearing [a0, a1], degrees clockwise from north. Default [0, 90].'),
-        height: tuple(2, 'sector and prism: bottom and top [y0, y1], scene units. Default [0, 10].'),
-        size: {
+        }),
+        radius: scoped({ key: 'shape', equals: 'sector' }, tuple(2, 'sector: inner and outer radius [r0, r1], scene units. Default [50, 100].')),
+        angle: scoped({ key: 'shape', equals: 'sector' }, tuple(2, 'sector: from and to bearing [a0, a1], degrees clockwise from north. Default [0, 90].')),
+        height: scoped({ key: 'shape', in: ['sector', 'prism'] }, tuple(2, 'sector and prism: bottom and top [y0, y1], scene units. Default [0, 10].')),
+        size: scoped({ key: 'shape', equals: 'box' }, {
             description: 'box: [width, height, depth], scene units, or one number for a cube. Default 20.',
             anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
-        },
+        }),
         cells: {
             type: 'object',
             description: 'Grid cell size on the faces, per direction.',
             properties: {
-                ring: setting('sector: radial cell size, scene units. Default a quarter of the depth.', { exclusiveMinimum: 0 }),
-                angle: setting('sector: cell width round, degrees.', { exclusiveMinimum: 0, default: 10 }),
-                layer: setting('sector: cell height, scene units. Default half the height.', { exclusiveMinimum: 0 }),
-                width: setting('box and prism: cell size across (x, and along a prism\'s walls), scene units. Default a quarter of the width (an eighth of a prism\'s).', { exclusiveMinimum: 0 }),
-                height: setting('box and prism: cell size up (y), scene units. Default a quarter of the height (half a prism\'s).', { exclusiveMinimum: 0 }),
-                depth: setting('box and prism: cell size along z, scene units. Default a quarter of the depth (an eighth of a prism\'s).', { exclusiveMinimum: 0 })
+                ring: scoped({ key: '../shape', equals: 'sector' }, setting('sector: radial cell size, scene units. Default a quarter of the depth.', { exclusiveMinimum: 0 })),
+                angle: scoped({ key: '../shape', equals: 'sector' }, setting('sector: cell width round, degrees.', { exclusiveMinimum: 0, default: 10 })),
+                layer: scoped({ key: '../shape', equals: 'sector' }, setting('sector: cell height, scene units. Default half the height.', { exclusiveMinimum: 0 })),
+                width: scoped({ key: '../shape', in: ['box', 'prism'] }, setting('box and prism: cell size across (x, and along a prism\'s walls), scene units. Default a quarter of the width (an eighth of a prism\'s).', { exclusiveMinimum: 0 })),
+                height: scoped({ key: '../shape', in: ['box', 'prism'] }, setting('box and prism: cell size up (y), scene units. Default a quarter of the height (half a prism\'s).', { exclusiveMinimum: 0 })),
+                depth: scoped({ key: '../shape', in: ['box', 'prism'] }, setting('box and prism: cell size along z, scene units. Default a quarter of the depth (an eighth of a prism\'s).', { exclusiveMinimum: 0 }))
             }
         },
         color: objectColor('Colour of the faces (and the edges, unless edges.color). Default var(--lcars-blue).'),
@@ -960,6 +961,9 @@ const sphereObject = {
     allOf: [objectCommonSchema],
     description: 'A planet or globe: latitude and longitude lines over a solid body that hides what is behind it (labels too), with an optional map image. For a see-through wireframe ball use a grid with shape: sphere.',
     properties: {
+        // body turns it (bodyTurn): its own rotation and spin do not apply
+        rotation: scoped({ key: 'body', set: false }, objectCommon.rotation),
+        spin: scoped({ key: 'body', set: false }, objectCommon.spin),
         type: { type: 'string', const: 'sphere', description: 'sphere: a planet or globe.' },
         radius: setting('Radius, scene units.', { exclusiveMinimum: 0, default: 10 }),
         line_spacing_deg: setting('A latitude and a longitude line every N degrees (longitude rounded to fit round), as on curved grids.', { minimum: 1, default: 15 }),
@@ -972,8 +976,8 @@ const sphereObject = {
             effect: fillEffectSchema
         }),
         image: {
-            description: 'A map on the body instead of fill: the image, or { src, opacity }.',
-            'x-ui-hints': { group: 'appearance' },
+            description: 'A map on the body instead of fill: the image, or { src, opacity }. Not drawn with a fill.effect, which paints the body instead.',
+            'x-ui-hints': { group: 'appearance', when: { key: 'fill.effect', set: false } },
             anyOf: [imageSrc, {
                 type: 'object',
                 additionalProperties: false,
@@ -1053,6 +1057,9 @@ const ringObject = {
     allOf: [objectCommonSchema],
     description: 'A circle or ellipse: an orbit, a rim, a range ring. at is its centre (a point id: the ring follows it).',
     properties: {
+        // body turns it (bodyTurn): its own rotation and spin do not apply
+        rotation: scoped({ key: 'body', set: false }, objectCommon.rotation),
+        spin: scoped({ key: 'body', set: false }, objectCommon.spin),
         type: { type: 'string', const: 'ring', description: 'ring: a circle or ellipse.' },
         radius: settingOrPair('Radius, scene units, or [a, b] for an ellipse (a along the line of nodes). Default 100.'),
         inclination: setting('Tilt of the ring\'s plane, degrees, about the line of nodes.', { default: 0 }),
@@ -1085,9 +1092,9 @@ const pathObject = {
         to: pointRef('End (instead of points).'),
         arc: setting('Arch each leg upward by this height at its middle, scene units (0: straight).', { default: 0 }),
         sky: { type: 'string', enum: [...SKY_BODIES], description: 'Draw today\'s track of the sun or moon on the dome named in object, split where it goes under the horizon.' },
-        object: { type: 'string', description: 'sky: the dome grid the track is drawn on.' },
-        span: { type: 'string', enum: ['today'], description: 'sky: which track (only today, midnight to midnight local time).' },
-        alt: setting('sky: height above the dome, scene units.', { default: 0 }),
+        object: scoped({ key: 'sky', set: true }, { type: 'string', description: 'sky: the dome grid the track is drawn on.' }),
+        span: scoped({ key: 'sky', set: true }, { type: 'string', enum: ['today'], description: 'sky: which track (only today, midnight to midnight local time).' }),
+        alt: scoped({ key: 'sky', set: true }, setting('sky: height above the dome, scene units.', { default: 0 })),
         ...lineCommon,
         color: objectColor('Line colour. Default var(--lcars-orange).')
     }
@@ -1122,16 +1129,16 @@ const cubeObject = {
             description: 'Its size, scene units: one number for a cube, or [x, y, z] for a box. Default 20.',
             anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
         },
-        color: objectColor('borg: the light from inside and the tint of the hull (default var(--lcards-green-medium)). box: the box colour (default var(--lcards-gray-medium)).'),
-        glow: part('borg: the glow spots.', {
+        color: scoped({ key: 'shape', equals: 'borg' }, objectColor('borg: the light from inside and the tint of the hull (default var(--lcards-green-medium)). box: the box colour (default var(--lcards-gray-medium)).')),
+        glow: scoped({ key: 'shape', equals: 'borg' }, part('borg: the glow spots.', {
             color: objectColor('Glow spot colour. Default var(--lcards-green-lightest).')
-        }),
-        detail: { type: 'boolean', default: true, description: 'borg: true (default) carves the machinery into the faces (ray-marched, about as costly as the screen effect\'s cube); false draws flat faces with the lattice, for slow graphics hardware.' },
-        seed: { type: 'integer', default: 1, description: 'borg: where the glow spots sit. A different number moves them.' },
-        edges: part('box: draw the edges: true (default), false, or { color }.', {
+        })),
+        detail: scoped({ key: 'shape', equals: 'borg' }, { type: 'boolean', default: true, description: 'borg: true (default) carves the machinery into the faces (ray-marched, about as costly as the screen effect\'s cube); false draws flat faces with the lattice, for slow graphics hardware.' }),
+        seed: scoped({ key: 'shape', equals: 'borg' }, { type: 'integer', default: 1, description: 'borg: where the glow spots sit. A different number moves them.' }),
+        edges: scoped({ key: 'shape', equals: 'box' }, part('box: draw the edges: true (default), false, or { color }.', {
             color: objectColor('Edge colour. Default theme:colors.ui.secondary.')
-        }, { toggle: true }),
-        opacity: setting('box: opacity, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
+        }, { toggle: true })),
+        opacity: scoped({ key: 'shape', equals: 'box' }, setting('box: opacity, 0 to 1.', { minimum: 0, maximum: 1, default: 1 })),
         occlude: { type: 'boolean', default: true, description: 'Hide labels and cards behind it.' }
     }
 };
@@ -1329,8 +1336,8 @@ const lightningLook = {
         width: setting('How wide the glow is, times the bolt\'s width.', { minimum: 0, default: 6 })
     }, { toggle: true }),
     width: setting('The bolt\'s width, px (its branches are about half as wide).', { minimum: 0.5, default: 2 }),
-    rate: setting('strike: about how many strikes a second (the pauses vary round it). 0: none. Off under reduced motion.', { minimum: 0, default: 0.5 }),
-    flash: setting('strike: how long a strike shows, ms: a quick rise, a fade and a weaker second stroke.', { minimum: 30, default: 150 }),
+    rate: scoped({ key: 'mode', equals: 'strike' }, setting('strike: about how many strikes a second (the pauses vary round it). 0: none. Off under reduced motion.', { minimum: 0, default: 0.5 })),
+    flash: scoped({ key: 'mode', equals: 'strike' }, setting('strike: how long a strike shows, ms: a quick rise, a fade and a weaker second stroke.', { minimum: 30, default: 150 })),
     jaggedness: setting('How far the channel zigzags, 0 (straight) to 1. Default 0.5 for a strike, 0.25 for a column.', { minimum: 0, maximum: 1 }),
     branches: wholeSetting('Forks off the main channel (each may fork once more). Default 3 for a strike, 1 for a column.', { minimum: 0, maximum: 8 }),
     brightness: setting('How strongly it lights the gas of a volume nebula, 0 (not at all) to 2.', { minimum: 0, maximum: 2, default: 1 }),
@@ -1357,8 +1364,8 @@ const lightningObject = {
             description: 'Or a box [width, height, depth] (one number for a cube), scene units. Replaces radius.',
             anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
         },
-        count: wholeSetting('column: how many columns, spread over the region.', { minimum: 1, maximum: 10, default: 1 }),
-        speed: setting('column: how fast the held bolts crawl (take a new shape) and flicker: 1 (default) as drawn, 0.5 half as fast, 0 still. Strikes are timed by rate and flash.', { minimum: 0, default: 1 }),
+        count: scoped({ key: 'mode', equals: 'column' }, wholeSetting('column: how many columns, spread over the region.', { minimum: 1, maximum: 10, default: 1 })),
+        speed: scoped({ key: 'mode', equals: 'column' }, setting('column: how fast the held bolts crawl (take a new shape) and flicker: 1 (default) as drawn, 0.5 half as fast, 0 still. Strikes are timed by rate and flash.', { minimum: 0, default: 1 })),
         lights: { type: 'boolean', default: true, description: 'Light the gas of every volume nebula a bolt is inside (true, default). false: the bolts only.' },
         ...lightningLook
     }
@@ -1385,39 +1392,39 @@ const nebulaObject = {
             enumDescriptions: { puffs: 'Soft puffs facing the camera', volume: 'One body of gas you can fly into' },
             description: 'How the gas is drawn. puffs (default): a few soft puffs a cloud, facing the camera. volume: the same clouds as one body of gas filling the region, fading out at its edges; seen from inside, there is gas all round.'
         },
-        density: setting('render: volume only: how thick the gas is (1 default; 2 twice as thick).', { minimum: 0, default: 1 }),
-        shape: {
+        density: scoped({ key: 'render', equals: 'volume' }, setting('render: volume only: how thick the gas is (1 default; 2 twice as thick).', { minimum: 0, default: 1 })),
+        shape: scoped({ key: 'render', equals: 'volume' }, {
             type: 'string',
             enum: [...NEBULA_SHAPES],
             'x-ui-hints': { widget: 'shape' },
             default: 'clouds',
             enumDescriptions: { clouds: 'Clouds', shell: 'A hollow sphere', bipolar: 'An hourglass', filaments: 'Thin strands', cavity: 'A hollow open on one side', layers: 'A floor and a ceiling with a gap', wake: 'A ribbon trailing a sheet of gas', whirlpool: 'A swirling disc wound into spiral arms' },
             description: 'render: volume only: the form of the gas. clouds (default): the clouds themselves. shell: a thin hollow sphere (the Ring nebula). bipolar: an hourglass along the object\'s y axis, two hollow lobes joined at a narrow waist (the Butterfly). filaments: long thin strands running along the object\'s x axis (the Veil). cavity: a thick cup round a hollow that opens on the object\'s +z side (a blister, as in Orion). layers: a floor and a ceiling of gas across the region with a gap between (the Badlands): colors run from each sheet\'s surface into its depth; gap, veins, band and columns shape it. wake: a bright ribbon waving along the object\'s x axis near the bottom of the region and a sheet of gas trailing it upward (the Nexus): colors run from the ribbon out; ribbon and wake shape it. In every shape but clouds the clouds give the clumps and colours inside the form; turn it with rotation.'
-        },
-        arms: part('shape: whirlpool only: the spiral arms the gas is wound into.', {
+        }),
+        arms: scoped({ key: 'shape', equals: 'whirlpool' }, part('shape: whirlpool only: the spiral arms the gas is wound into.', {
             count: wholeSetting('How many arms.', { minimum: 1, maximum: 8, default: 3 }),
             pitch: setting('How tightly the arms wind, degrees (smaller winds them tighter).', { minimum: 5, maximum: 60, default: 20 })
-        }, { group: 'main' }),
-        thickness: setting('shape: whirlpool only: the disc\'s thickness as a fraction of the radius (it swells at the middle).', { minimum: 0.01, maximum: 0.5, default: 0.12 }),
-        gap: setting('shape: layers only: how much of the height is open between the floor and the ceiling, 0 (they touch) to 0.9. whirlpool: a flat disc of gas round the object\'s y axis wound into spiral arms (arms, thickness), brightest at its middle, its colours running from the middle out (the Bajoran wormhole\'s mouth); spin turns it.', { minimum: 0, maximum: 0.9, default: 0.56 }),
-        veins: setting('shape: layers only: bright fine veins in the sheets\' surfaces with darker gas between (liquid fire), 0 (none) to 1.', { minimum: 0, maximum: 1, default: 0 }),
-        band: part('shape: layers only: a band of light glowing in the gap, brightest in a thin sheet at its middle: true, false (default), or { brightness, width, color }.', {
+        }, { group: 'main' })),
+        thickness: scoped({ key: 'shape', equals: 'whirlpool' }, setting('shape: whirlpool only: the disc\'s thickness as a fraction of the radius (it swells at the middle).', { minimum: 0.01, maximum: 0.5, default: 0.12 })),
+        gap: scoped({ key: 'shape', equals: 'layers' }, setting('shape: layers only: how much of the height is open between the floor and the ceiling, 0 (they touch) to 0.9. whirlpool: a flat disc of gas round the object\'s y axis wound into spiral arms (arms, thickness), brightest at its middle, its colours running from the middle out (the Bajoran wormhole\'s mouth); spin turns it.', { minimum: 0, maximum: 0.9, default: 0.56 })),
+        veins: scoped({ key: 'shape', equals: 'layers' }, setting('shape: layers only: bright fine veins in the sheets\' surfaces with darker gas between (liquid fire), 0 (none) to 1.', { minimum: 0, maximum: 1, default: 0 })),
+        band: scoped({ key: 'shape', equals: 'layers' }, part('shape: layers only: a band of light glowing in the gap, brightest in a thin sheet at its middle: true, false (default), or { brightness, width, color }.', {
             brightness: setting('How bright, 0 to 3.', { minimum: 0, maximum: 3, default: 1 }),
             width: setting('How far its glow reaches from the middle, a fraction of half the height.', { minimum: 0.01, maximum: 0.5, default: 0.08 }),
             color: objectColor('Its colour. Default var(--lcards-moonlight).')
-        }, { toggle: true }),
-        columns: part('shape: layers only: columns standing from the floor to the ceiling, spread over the region.', {
+        }, { toggle: true })),
+        columns: scoped({ key: 'shape', equals: 'layers' }, part('shape: layers only: columns standing from the floor to the ceiling, spread over the region.', {
             count: wholeSetting('How many.', { minimum: 1, maximum: 10, default: 4 }),
             kind: { type: 'string', enum: [...COLUMN_KINDS], default: 'fire', enumDescriptions: { fire: 'Rising flame', vortex: 'A twisting funnel', lightning: 'A held bolt' }, description: 'fire (default): rising flame, wide at the foot with a splash ring on the floor. vortex: a twisting funnel, narrow at its middle (waist), dark at its rim. lightning: a held, crawling bolt that lights the gas round it.' },
-            width: settingOrPair('fire and vortex: how thick, times the usual: one number, or [thinnest, thickest] and each column gets its own width between them (thick columns and thin strands together). Default 1.'),
-            waist: setting('vortex: how wide the middle is against the ends, 0.05 (two funnels meeting at a point) to 1 (one straight column).', { minimum: 0.05, maximum: 1, default: 0.2 }),
+            width: scoped({ key: 'kind', in: ['fire', 'vortex'] }, settingOrPair('fire and vortex: how thick, times the usual: one number, or [thinnest, thickest] and each column gets its own width between them (thick columns and thin strands together). Default 1.')),
+            waist: scoped({ key: 'kind', equals: 'vortex' }, setting('vortex: how wide the middle is against the ends, 0.05 (two funnels meeting at a point) to 1 (one straight column).', { minimum: 0.05, maximum: 1, default: 0.2 })),
             color: objectColor('Their colour: the fire\'s white-hot heart (its edge takes the sheets\' surface colour), the vortex, or the bolt. Default var(--lcards-moonlight).'),
-            speed: setting('lightning: how fast the bolts crawl and flicker: 1 (default) as drawn, 0.5 half as fast, 0 still.', { minimum: 0, default: 1 }),
-            glow: part('lightning: the glow round the bolts.', {
+            speed: scoped({ key: 'kind', equals: 'lightning' }, setting('lightning: how fast the bolts crawl and flicker: 1 (default) as drawn, 0.5 half as fast, 0 still.', { minimum: 0, default: 1 })),
+            glow: scoped({ key: 'kind', equals: 'lightning' }, part('lightning: the glow round the bolts.', {
                 color: objectColor('Glow colour. Default the column colour.')
-            })
-        }),
-        ribbon: part('shape: wake only: the bright line the wake trails, and the curve it follows: true (default), false (the gas only), or { waves, amplitude, speed, width, color, glow }.', {
+            }))
+        })),
+        ribbon: scoped({ key: 'shape', equals: 'wake' }, part('shape: wake only: the bright line the wake trails, and the curve it follows: true (default), false (the gas only), or { waves, amplitude, speed, width, color, glow }.', {
             waves: setting('How many waves along it, end to end.', { minimum: 0, default: 2.5 }),
             amplitude: setting('How far it waves, a fraction of half the region\'s height (a little less in depth).', { minimum: 0, maximum: 0.5, default: 0.2 }),
             speed: setting('How fast the waves run along it, scene units a second (the wake streams out from it as fast); negative runs the other way. Default 0: still. Off under reduced motion.', { default: 0 }),
@@ -1427,27 +1434,27 @@ const nebulaObject = {
                 color: objectColor('Glow colour. Default the first of colors.'),
                 width: setting('How wide the outer glow is, times the line\'s width.', { minimum: 0, default: 8 })
             }, { toggle: true })
-        }, { toggle: true }),
-        wake: part('shape: wake only: the sheet of gas trailing the ribbon.', {
+        }, { toggle: true })),
+        wake: scoped({ key: 'shape', equals: 'wake' }, part('shape: wake only: the sheet of gas trailing the ribbon.', {
             side: { type: 'string', enum: ['up', 'down'], default: 'up', enumDescriptions: { up: 'Above the ribbon', down: 'Below the ribbon' }, description: 'Which way it trails: up (default, the ribbon near the bottom of the region) or down (the ribbon near the top). Turn the whole object with rotation to trail it another way.' },
             lean: setting('How far it leans along the ribbon as it goes out, -1 to 1 (a fan trailing to one side seen from afar). Default 0: straight out.', { minimum: -1, maximum: 1, default: 0 })
-        }),
-        lightning: part('render: volume only: lightning in the gas, lighting it: true (default settings), false (default), or the settings of a lightning object\'s strikes; with shape: wake, mode: crawl sets discharges crawling off the ribbon instead.', {
+        })),
+        lightning: scoped({ key: 'render', equals: 'volume' }, part('render: volume only: lightning in the gas, lighting it: true (default settings), false (default), or the settings of a lightning object\'s strikes; with shape: wake, mode: crawl sets discharges crawling off the ribbon instead.', {
             mode: { type: 'string', enum: ['strike', 'crawl'], default: 'strike', enumDescriptions: { strike: 'Bolts that flash and go', crawl: 'Discharges crawling off the ribbon' }, description: 'strike (default): bolts flash at random places in the gas. crawl (shape: wake only): count short bolts and small loops stand off the ribbon, flicker and jump along it.' },
-            count: wholeSetting('crawl: how many discharges at once.', { minimum: 1, maximum: 40, default: 6 }),
-            reach: setting('crawl: how far they stand off the ribbon, a fraction of half the region\'s height.', { minimum: 0.01, maximum: 1, default: 0.35 }),
-            speed: setting('crawl: how fast they flicker, reshape and jump: 1 (default) as drawn, 0.5 half as fast.', { minimum: 0, default: 1 }),
+            count: scoped({ key: 'mode', equals: 'crawl' }, wholeSetting('crawl: how many discharges at once.', { minimum: 1, maximum: 40, default: 6 })),
+            reach: scoped({ key: 'mode', equals: 'crawl' }, setting('crawl: how far they stand off the ribbon, a fraction of half the region\'s height.', { minimum: 0.01, maximum: 1, default: 0.35 })),
+            speed: scoped({ key: 'mode', equals: 'crawl' }, setting('crawl: how fast they flicker, reshape and jump: 1 (default) as drawn, 0.5 half as fast.', { minimum: 0, default: 1 })),
             ...lightningLook
-        }, { toggle: true }),
+        }, { toggle: true })),
         stretch: setting('Seeded clouds: how drawn out each one is, 0 (round, default) to 1 (long and flat), each turned its own way. Hand-placed clouds take size and rotation instead.', { minimum: 0, maximum: 1, default: 0 }),
         core: part('The gas deep inside (in a shape other than clouds: near its middle).', {
             color: objectColor('Colour there, running out to the cloud colours at the edges. Default none: the cloud colours throughout.')
         }),
-        dust: part('render: volume only: dark dust clouds that hide the gas behind them.', {
+        dust: scoped({ key: 'render', equals: 'volume' }, part('render: volume only: dark dust clouds that hide the gas behind them.', {
             amount: setting('How dark they are, 0 to 1.', { minimum: 0, maximum: 1, default: 0.8 }),
             count: wholeSetting('How many the seed lays across the gas clouds (their own seed stream: adding dust moves no gas cloud).', { minimum: 0, maximum: 4, default: 0 }),
             color: objectColor('Their colour. Default black. With blend: add the dust darkens only this nebula\'s gas behind it; with blend: normal it also hides what is behind the nebula.')
-        }),
+        })),
         radius: setting('The clouds sit inside a ball this big round the object, scene units. Default 100.', { exclusiveMinimum: 0 }),
         size: {
             description: 'Or inside a box [width, height, depth] (one number for a cube), scene units. Replaces radius.',
@@ -1468,7 +1475,7 @@ const nebulaObject = {
                     opacity: setting('Opacity, 0 to 1. Default the middle of brightness.', { minimum: 0, maximum: 1 }),
                     size: tuple(3, 'Or an ellipsoid [width, height, depth], scene units (replaces radius).'),
                     rotation: tuple(3, 'Turn the ellipsoid [x, y, z] in degrees, as an object\'s rotation.'),
-                    dust: { type: 'boolean', default: false, description: 'render: volume only: a dark dust cloud that hides the gas behind it (dust.amount, dust.color) instead of glowing.' }
+                    dust: scoped({ key: '../render', equals: 'volume' }, { type: 'boolean', default: false, description: 'render: volume only: a dark dust cloud that hides the gas behind it (dust.amount, dust.color) instead of glowing.' })
                 }
             }
         },
@@ -1501,15 +1508,15 @@ const modelObject = {
         length: { type: 'number', exclusiveMinimum: 0, 'x-ui-hints': { label: 'Length (m)' }, description: 'The real length in metres (the model\'s largest extent), for a file not made at its true scale (many downloads): drawn that long, whatever the file measures, in the scene\'s units. size, when set, wins; a scene without units draws it at 50.' },
         file_units: { type: 'string', enum: [...FILE_UNIT_NAMES], default: 'm', description: 'The units the file was made in, for its real size (no size or length set): m (default; glTF files and the built-in models are in metres), cm, mm, km, ft or in.' },
         material: { type: 'string', enum: [...MODEL_MATERIALS], default: 'hologram', description: 'hologram (default): a glow with a bright rim and scanlines. original: the file\'s materials, lit.' },
-        color: objectColor('Hologram body colour. Default var(--lcars-blue).'),
-        rim: part('The hologram\'s bright rim.', {
+        color: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, objectColor('Hologram body colour. Default var(--lcars-blue).')),
+        rim: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, part('The hologram\'s bright rim.', {
             color: objectColor('Rim colour. Default var(--lcards-moonlight).')
-        }),
+        })),
         opacity: setting('Opacity, 0 to 1 (a hologram\'s brightness).', { minimum: 0, maximum: 1, default: 0.85 }),
-        scanlines: setting('Scanline strength, 0 (none) to 1.', { minimum: 0, maximum: 1, default: 0.5 }),
-        scan: scanPart('It sweeps along the model.'),
-        solid: { type: 'boolean', default: true, description: 'false: see-through.' },
-        blend: { type: 'string', enum: ['add', 'normal'], default: 'add', description: 'Hologram blending: add (default) or normal.' },
+        scanlines: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, setting('Scanline strength, 0 (none) to 1.', { minimum: 0, maximum: 1, default: 0.5 })),
+        scan: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, scanPart('It sweeps along the model.')),
+        solid: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, { type: 'boolean', default: true, description: 'false: see-through.' }),
+        blend: scoped({ any: [{ key: 'material', not_in: ['original'] }, { key: 'look', not_in: ['realistic'] }] }, { type: 'string', enum: ['add', 'normal'], default: 'add', description: 'Hologram blending: add (default) or normal.' }),
         edges: part('Feature edges: true, false, or { angle, width, color }. Default on for hologram, except on a model over 250,000 triangles (working them out freezes the page for seconds); true or an object draws them anyway.', {
             angle: setting('Edges where faces meet at more than this angle, degrees.', { minimum: 0, maximum: 180, default: 30 }),
             width: number('Edge width, px. Above 1 the edges draw as thick lines that hold their width on any screen (1: thin hairlines, the cheapest on detailed models).', { minimum: 1, default: 1 }),
@@ -1530,6 +1537,11 @@ const satellitesObject = {
     allOf: [objectCommonSchema],
     description: 'Real Earth satellites round the Earth sphere named in object, at the scene clock\'s date, from orbits shipped in LCARdS: a dot for each, and their orbits with orbits. For one satellite with a label, a live entity or a card, use a point with satellite. Its satellites are points named <id>.<NORAD id> (views and fly-to can name them), their orbits rings named <id>.<NORAD id>.orbit. visible, look, opacity, fade, min_distance, max_distance, hide_in_systems and the actions apply to each satellite (and visible, look and the distances to the orbits); at, rotation, spin and face do not apply.',
     properties: {
+        // placed by their orbits: the object keys that place or turn it do not apply
+        at: scoped({ key: 'type', not_in: ['satellites'] }, objectCommon.at),
+        rotation: scoped({ key: 'type', not_in: ['satellites'] }, objectCommon.rotation),
+        spin: scoped({ key: 'type', not_in: ['satellites'] }, objectCommon.spin),
+        face: scoped({ key: 'type', not_in: ['satellites'] }, objectCommon.face),
         type: { type: 'string', const: 'satellites', description: 'satellites: real Earth satellites round an Earth sphere.' },
         object: { type: 'string', description: 'The Earth sphere they go round (a sphere id; body: earth turns it as Earth really turns, so they sit over the right places).' },
         group: {

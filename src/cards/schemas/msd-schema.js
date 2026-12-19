@@ -8,6 +8,7 @@
  * @module cards/schemas/msd-schema
  */
 
+import { scoped } from './scoped.js';
 import {
     filterSchema,
     cardIdSchema,
@@ -444,18 +445,18 @@ export function getMsdSchema() {
                 ]
               }
             },
-            route_hint: {
+            route_hint: scoped({ key: 'route', in: ['auto', 'smart', 'grid', 'manhattan'] }, {
               type: 'string',
               enum: ['', 'xy', 'yx'],
               optional: true,
               description: 'Initial segment direction hint: empty/auto (geometry-based), xy = horizontal first, yx = vertical first'
-            },
-            route_hint_last: {
+            }),
+            route_hint_last: scoped({ key: 'route', in: ['auto', 'smart', 'grid', 'manhattan'] }, {
               type: 'string',
               enum: ['', 'xy', 'yx'],
               optional: true,
               description: 'Final segment direction hint: empty/auto (same as route_hint), xy = vertical last, yx = horizontal last'
-            },
+            }),
             route_channels: {
               type: 'array',
               items: { type: 'string' },
@@ -468,62 +469,62 @@ export function getMsdSchema() {
               optional: true,
               description: 'Minimum clearance around obstacles in viewBox units (overrides global default)'
             },
-            corner_style: {
+            corner_style: scoped({ key: 'route', not_in: ['direct'] }, {
               type: 'string',
               enum: ['miter', 'round', 'bevel'],
               optional: true,
               default: 'round',
               description: 'Line overlays, or shape overlays (kind: polyline): how corners are rendered. For shape kind: rect, maps to rx/ry (round only); no effect on circle/ellipse.'
-            },
-            corner_radius: {
+            }),
+            corner_radius: scoped([{ key: 'route', not_in: ['direct'] }, { key: 'corner_style', in: ['round', 'bevel'] }], {
               type: 'number',
               min: 0,
               optional: true,
               default: 34,
               description: 'Line overlays, or shape overlays (kind: polyline): corner cut size in viewBox units: arc radius for round corners, or diagonal chamfer size for bevel corners. For shape kind: rect, sets rx/ry directly.'
-            },
-            corner_radius_mode: {
+            }),
+            corner_radius_mode: scoped([{ key: 'route', not_in: ['direct'] }, { key: 'corner_style', in: ['round', 'bevel'] }], {
               type: 'string',
               enum: ['auto', 'forced'],
               optional: true,
               default: 'auto',
               description: 'Line overlays only (routing behavior, not shape overlay rendering): whether corner_radius is a target or a hard requirement for round/bevel corners. auto (default): corner size may shrink so the router stays free to avoid forcing a detour or an unnecessary line crossing near tight geometry. forced: always reserves room for the full configured radius, matching pre-2026.07 behavior; can force routing detours or crossings.'
-            },
-            corner_room_weight: {
+            }),
+            corner_room_weight: scoped([{ key: 'route', not_in: ['direct'] }, { key: 'corner_style', in: ['round', 'bevel'] }], {
               type: 'number',
               min: 0,
               optional: true,
               description: 'Line overlays only, round/bevel corner_style: how strongly the smart-routing refinement pass tries to recover this line\'s full corner_radius when a tight detour would otherwise shrink it. On by default (card-wide default in routing.corner_room_weight); a route that leaves more room for the configured corner is preferred over the plain-cheapest route, when the difference is small. Set to 0 on a line to opt it out.'
-            },
-            corner_angle: {
+            }),
+            corner_angle: scoped([{ key: 'route', not_in: ['direct'] }, { key: 'corner_style', equals: 'bevel' }], {
               type: 'number',
               min: 0,
               max: 90,
               optional: true,
               default: 45,
               description: 'Bevel corners only (line overlays, or shape overlays of kind: polyline): angle of the diagonal cut in degrees (0=cut flush with incoming edge, 90=flush with outgoing edge, 45=symmetric diagonal), matching the elbow card\'s diagonal-cap angle'
-            },
+            }),
             stub_length: {
               type: 'number',
               min: 0,
               optional: true,
               description: 'Line overlays only: overrides the mandatory cardinal stub length (viewBox units) departing/arriving anchor_side or attach_side, instead of the router\'s own auto-computed floor (which scales with grid_resolution and can force a longer straight lead-out than a specific line\'s own geometry needs). Leave unset for the default. Going below one grid cell risks re-triggering an internal same-cell short-circuit; use window.lcards.debug.msd.routing.inspect(id).meta.debug to see the router\'s own resolved value first.'
             },
-            smoothing_mode: {
+            smoothing_mode: scoped({ key: 'route', not_in: ['direct'] }, {
               type: 'string',
               enum: ['none', 'chaikin'],
               optional: true,
               default: 'none',
               description: 'Line overlays, or shape overlays (kind: polyline) only: path smoothing algorithm'
-            },
-            smoothing_iterations: {
+            }),
+            smoothing_iterations: scoped([{ key: 'route', not_in: ['direct'] }, { key: 'smoothing_mode', equals: 'chaikin' }], {
               type: 'number',
               min: 0,
               max: 5,
               optional: true,
               default: 1,
               description: 'Line overlays, or shape overlays (kind: polyline) only: number of smoothing iterations to apply (1 when a smoothing mode is set and this is left out)'
-            }
+            })
           }
         },
         'x-ui': {

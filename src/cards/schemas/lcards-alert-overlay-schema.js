@@ -5,6 +5,8 @@
  * Uses shared schema components from common-schemas.js for consistency.
  */
 
+import { scoped } from './scoped.js';
+
 /** How an alert shows: the modal overlay or the band across the screen. */
 const displaySchema = {
     type: 'string',
@@ -44,43 +46,43 @@ const bandSchema = {
             description: 'Dash corner radius in px, or pill for fully rounded ends',
             examples: [2, 'pill'],
         },
-        grow: {
+        grow: scoped({ key: 'animation', not_in: ['none'] }, {
             type: 'number',
             minimum: 1,
             maximum: 4,
             default: 1,
             description: 'Peak dash height as a multiple of the band height, following the animation: the dashes swell as the sweep passes (or all together with flash). 1 = no growth',
             examples: [1.5, 2],
-        },
+        }),
         emblem: { type: 'boolean', default: true, description: 'Show the alert symbol (or the content card) in the middle of the band. Without it, only auto-dismiss or the alert mode changing hides the band' },
-        emblem_scale: { type: 'number', minimum: 1, maximum: 10, default: 4, description: 'Height of the symbol as a multiple of the band height' },
+        emblem_scale: scoped({ key: 'emblem', not_in: [false] }, { type: 'number', minimum: 1, maximum: 10, default: 4, description: 'Height of the symbol as a multiple of the band height' }),
         animation: {
             type: 'string',
             enum: ['sweep', 'flash', 'none'],
             default: 'sweep',
             description: 'sweep = a flash runs outward from the symbol; flash = all dashes pulse together; none = still. Reduced-motion settings turn it off',
         },
-        direction: {
+        direction: scoped({ key: 'animation', equals: 'sweep' }, {
             type: 'string',
             enum: ['outward', 'inward'],
             default: 'outward',
             description: 'Sweep direction: outward from the symbol, or inward from the screen edges',
-        },
-        speed: {
+        }),
+        speed: scoped({ any: [{ key: 'animation', not_in: ['none'] }, { key: 'emblem', not_in: [false] }] }, {
             type: 'number',
             minimum: 0.25,
             maximum: 4,
             default: 1,
             description: 'Animation speed multiplier (2 = twice as fast). The alert symbol bars follow it unless alert_button.speed is set',
             examples: [0.5, 2],
-        },
-        phase: {
+        }),
+        phase: scoped([{ key: 'animation', not_in: ['none'] }, { key: 'emblem', not_in: [false] }], {
             type: 'number',
             minimum: 0,
             maximum: 360,
             description: 'Lock the band animation to the alert symbol bar sweep, this many degrees later (the symbol innermost bars light at 150, so 180 makes an outward sweep carry on out of the symbol). Unset = not locked. Needs the symbol and the same speed for both',
             examples: [180],
-        },
+        }),
         color: { type: 'string', description: 'Dash colour (default: the condition alert colour from the theme)', examples: ['theme:colors.alert.red', 'var(--lcars-orange)'] },
     },
     additionalProperties: false,

@@ -9,7 +9,7 @@ User config (YAML, templates, SVG files, URLs) reaches the DOM and Home Assistan
 
 ## Evaluating user code
 
-- JavaScript templates (`[[[ ]]]`) run only through the template evaluators (`UnifiedTemplateEvaluator`, `LCARdSCardTemplateEvaluator`). The other `new Function` sites are the rules engine conditions (`compileConditions.js`), the `expression` processor (`ExpressionProcessor.js`), the editor's declarative `condition` (`LCARdSBaseEditor.js`) and `lcards-anim-helpers.js`. Don't add another: route new code through an evaluator. (The slider's own `[[[ ]]]` evaluator, `lcards-slider.js` `new Function('hass', 'entity', 'states', ...)`, predates this rule.)
+- JavaScript templates (`[[[ ]]]`) run only through the template evaluators (`UnifiedTemplateEvaluator`, `LCARdSCardTemplateEvaluator`). The other `new Function` sites are the rules engine conditions (`compileConditions.js`), the `expression` processor (`ExpressionProcessor.js`) and `lcards-anim-helpers.js`. Don't add another: route new code through an evaluator. (The slider's own `[[[ ]]]` evaluator, `lcards-slider.js` `new Function('hass', 'entity', 'states', ...)`, predates this rule.)
 - Never `eval()`.
 
 ## Writing to the DOM

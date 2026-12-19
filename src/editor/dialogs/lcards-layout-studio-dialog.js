@@ -27,7 +27,7 @@ import {
     pruneAreaSettings,
 } from '../../views/layout-grid-utils.js';
 import { showConfirmDeleteDialog, showInfoDialog } from '../../views/layout-edit-dialogs.js';
-import { measureGridFrame } from '../../views/layout-render.js';
+import { measureGridFrame, AREA_BORDER_DRAWS } from '../../views/layout-render.js';
 import { renderEntranceSettings, entranceSettingsStyles } from '../../views/layout-entrance-settings.js';
 import { EDIT_DOCK_WIDTH, DOCK_SHEET_BREAKPOINT, followDockWidth } from '../../views/layout-edit-chrome.js';
 import '../components/shared/lcards-form-section.js';
@@ -38,6 +38,7 @@ import '../components/yaml/lcards-studio-yaml-tab.js';
 // a layout view was edited earlier on the page.
 import '../../views/lcards-grid-edit-overlay.js';
 import { layoutCardSchema } from '../../cards/schemas/layout-card-schema.js';
+import { whenHolds } from '../utils/applies-when.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 
 const ALIGN_V_OPTIONS = [
@@ -544,18 +545,19 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                             .value=${s['background-repeat'] ?? 'no-repeat'}
                             @value-changed=${(e) => set('background-repeat', e.detail.value === 'no-repeat' ? undefined : e.detail.value)}></ha-selector>
                     ` : nothing}
-                    <label>Border color</label>
-                    <lcards-color-picker .hass=${this.hass} .value=${s['border-color'] ?? ''}
-                        ?showPreview=${true} ?showBuilder=${true}
-                        @value-changed=${(e) => set('border-color', e.detail.value || undefined)}></lcards-color-picker>
                     <label>Border</label>
-                    <div class="inline2">
+                    <ha-selector .hass=${this.hass} .selector=${{ select: { mode: 'dropdown', options: BORDER_STYLE_OPTIONS } }}
+                        .value=${s['border-style'] ?? 'none'}
+                        @value-changed=${(e) => set('border-style', e.detail.value === 'none' ? undefined : e.detail.value)}></ha-selector>
+                    ${whenHolds(AREA_BORDER_DRAWS, (k) => s[k]) ? html`
+                        <label>Border width</label>
                         <ha-input .value=${s['border-width'] ?? ''} placeholder="2px"
                             @change=${(e) => set('border-width', e.target.value || undefined)}></ha-input>
-                        <ha-selector .hass=${this.hass} .selector=${{ select: { mode: 'dropdown', options: BORDER_STYLE_OPTIONS } }}
-                            .value=${s['border-style'] ?? 'none'}
-                            @value-changed=${(e) => set('border-style', e.detail.value === 'none' ? undefined : e.detail.value)}></ha-selector>
-                    </div>
+                        <label>Border color</label>
+                        <lcards-color-picker .hass=${this.hass} .value=${s['border-color'] ?? ''}
+                            ?showPreview=${true} ?showBuilder=${true}
+                            @value-changed=${(e) => set('border-color', e.detail.value || undefined)}></lcards-color-picker>
+                    ` : nothing}
                     <label>Radius</label>
                     <ha-input .value=${s['border-radius'] ?? ''} placeholder="0"
                         @change=${(e) => set('border-radius', e.target.value || undefined)}></ha-input>

@@ -25,6 +25,7 @@ import './shared/lcards-color-picker.js';
 import './shared/lcards-form-section.js';
 import { LCARdSFormFieldHelper as FormField } from './shared/lcards-form-field.js';
 import { ANIMATION_PRESET_PARAMS_SCHEMAS, _CANONICAL_REDECLARED } from '../../cards/schemas/animation-preset-params-schemas.js';
+import { whenHolds } from '../utils/applies-when.js';
 import { ANIMATION_PRESET_DOCS_URL } from './shared/docs-links.js';
 import { infoGuideStyles } from './shared/info-guide-styles.js';
 import { renderInfoGuide } from './shared/info-guide.js';
@@ -966,7 +967,13 @@ export class LCARdSAnimationEditor extends LitElement {
   _renderPresetParams(preset, params, index) {
     // Common timing parameters shown for all presets — confirmed-non-functional
     // ones are hidden per-preset via PRESET_HIDDEN_CANONICAL_FIELDS.
-    const commonParamOpts = PRESET_HIDDEN_CANONICAL_FIELDS[preset] || {};
+    const commonParamOpts = { ...(PRESET_HIDDEN_CANONICAL_FIELDS[preset] || {}) };
+    // ...and those the preset's schema says do nothing now (x-ui-hints.when: bounce's ease above one bounce)
+    const props = ANIMATION_PRESET_PARAMS_SCHEMAS[preset]?.properties ?? {};
+    const valueOf = (/** @type {string} */ k) => params?.[k] ?? props[k]?.default;
+    for (const [key, opt] of /** @type {const} */ ([['duration', 'hideDuration'], ['ease', 'hideEasing'], ['loop', 'hideLoop'], ['alternate', 'hideAlternate'], ['delay', 'hideStartDelay']])) {
+      if (!whenHolds(props[key]?.['x-ui-hints']?.when, valueOf)) /** @type {any} */ (commonParamOpts)[opt] = true;
+    }
     const commonParams = this._renderCommonParams(params, index, commonParamOpts);
 
     if (SCHEMA_DRIVEN_PRESETS.has(preset)) {

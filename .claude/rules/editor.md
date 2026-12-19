@@ -43,6 +43,13 @@ export class MyCardEditor extends LCARdSBaseEditor {
 FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select the entity to control', required: true })
 ```
 
+## Fields That Apply Only Sometimes
+
+- A field the runtime ignores under another setting is hidden by `x-ui-hints.when` (`src/editor/utils/applies-when.js`; in a schema `scoped(when, schema)` from `src/cards/schemas/scoped.js`). Never a hand-written ternary for it, never a JavaScript string.
+- Conditions: `{ key, equals }`, `{ key, in: [...] }`, `{ key, not_in: [...] }`, `{ key, set: true|false }`, a list (all), `{ any: [...] }`. Keys are read next to the field, `../key` from the parent object, `/key` from the config root; unset reads the key's schema default.
+- Hidden even when the field has a value (the YAML keeps it).
+- FormField, the base editor's tab items, the background effect fields (`fieldApplies()`), screen effect params (`visibleParamSpecs()`) and the Astrometrics form honour it; a card editor uses `this._pathApplies(path)` for colour sections and whole sections; a hand-written field calls `whenHolds()`. Guard: `tests/editor/schema-when-guard.test.js`. Details: `doc/development/building-an-editor.md#fields-that-apply-only-sometimes`.
+
 ---
 
 ## Approved Shared Components

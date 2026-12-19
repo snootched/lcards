@@ -11,8 +11,9 @@ import { readFileSync } from 'node:fs';
 import { objectSchema, astrometricsSchema } from '../../src/cards/schemas/astrometrics-schema.js';
 import { OBJECT_TYPES, TYPE_GUIDE } from '../../src/core/astrometrics/names.js';
 import { modelSizeReadout, fitToViewSize, roundLength, shortNumber } from '../../src/editor/dialogs/astro-studio/model-size.js';
+import { whenHolds, defaultFor } from '../../src/editor/utils/applies-when.js';
 import {
-  fieldKind, shorthandKey, objectBranch, scopeOf, appliesTo, tupleLabels, helperText, labelFor, withKey, parseNumbers, freshId, objectSummary, newObject, viewScale, reshape,
+  fieldKind, shorthandKey, objectBranch, tupleLabels, helperText, labelFor, withKey, parseNumbers, freshId, objectSummary, newObject, viewScale, reshape,
   choiceOptions, choiceValue, numberSelector, unitsLabel, groupOf, sectionIcon, OBJECT_GROUPS, COMMON_GROUPS, bindingBranch, isTour, isTemplateValue
 } from '../../src/editor/dialogs/astro-studio/schema-fields.js';
 
@@ -108,29 +109,42 @@ test('field kinds for the shapes the schema uses', () => {
   assert.equal(fieldKind(ring.own.pulse, 'pulse'), 'boolOrObject');
 });
 
-test('scopes: keys for other shapes hide until set', () => {
+test('scopes: keys for other shapes carry x-ui-hints.when and hide until it holds', () => {
   const grid = objectBranch(objectSchema, 'grid');
   const props = { ...grid.common, ...grid.own };
-  assert.deepEqual(scopeOf(props.size.description, props), { key: 'shape', values: ['plane'] });
-  // "disc: ...; dome, sphere, cylinder, well: ..." covers every segment
-  assert.deepEqual(scopeOf(props.line_spacing_deg.description, props)?.values?.sort(), ['cylinder', 'disc', 'dome', 'sphere', 'well']);
-  assert.deepEqual(scopeOf(props.hex_radius.description, props), { key: 'pattern', values: ['hexagonal'] });
+  /** @param {string} key @param {Record<string, any>} value @param {Record<string, any>} [p] */
+  const applies = (key, value, p = props) => whenHolds(p[key]['x-ui-hints']?.when, (k) => value[k] ?? defaultFor(p[k], (s) => value[s]));
+  assert.deepEqual(props.size['x-ui-hints'].when, { key: 'shape', equals: 'plane' });
+  assert.deepEqual(props.hex_radius['x-ui-hints'].when, { key: 'pattern', equals: 'hexagonal' });
   // plane is the default shape: size shows, radius does not
-  assert.equal(appliesTo('size', props, {}), true);
-  assert.equal(appliesTo('radius', props, {}), false);
-  assert.equal(appliesTo('radius', props, { shape: 'disc' }), true);
-  assert.equal(appliesTo('depth', props, { shape: 'disc' }), false);
-  assert.equal(appliesTo('depth', props, { shape: 'disc', depth: 4 }), true, 'a set key always shows');
+  assert.equal(applies('size', {}), true);
+  assert.equal(applies('radius', {}), false);
+  assert.equal(applies('radius', { shape: 'disc' }), true);
+  assert.equal(applies('depth', { shape: 'disc' }), false);
+  assert.equal(applies('depth', { shape: 'disc', depth: 4 }), false, 'hidden even when set (the YAML keeps it)');
   // path: object, span and alt only with sky
   const path = objectBranch(objectSchema, 'path');
   const pp = { ...path.common, ...path.own };
-  assert.equal(appliesTo('span', pp, {}), false);
-  assert.equal(appliesTo('span', pp, { sky: 'sun' }), true);
-  // a scope key with no value or default (fill.effect type) shows everything
+  assert.equal(applies('span', {}, pp), false);
+  assert.equal(applies('span', { sky: 'sun' }, pp), true);
+  // the fill effect's type follows its preset, else plasma
   const fill = grid.own.fill.properties.effect.properties;
-  assert.equal(appliesTo('num_bands', fill, {}), true);
-  assert.equal(appliesTo('num_bands', fill, { type: 'plasma' }), false);
-  assert.equal(appliesTo('num_bands', fill, { type: 'contour' }), true);
+  assert.equal(applies('color_a', {}, fill), true, 'plasma by default');
+  assert.equal(applies('num_bands', {}, fill), false);
+  assert.equal(applies('num_bands', { preset: 'lava' }, fill), true, 'lava is a contour preset');
+  assert.equal(applies('turbulence', { preset: 'gas_giant' }, fill), true, 'gas_giant gives bands');
+  assert.equal(applies('num_bands', { preset: 'lava', type: 'plasma' }, fill), false, 'the type set wins');
+  // render: volume only (the old description parser read these as "while render is set")
+  const nebula = objectBranch(objectSchema, 'nebula');
+  const np = { ...nebula.common, ...nebula.own };
+  assert.equal(applies('dust', {}, np), false);
+  assert.equal(applies('dust', { render: 'volume' }, np), true);
+  // a sphere's image is not drawn under a fill effect (the guard checks the key; the form reads it dotted)
+  const sphere = objectBranch(objectSchema, 'sphere');
+  assert.deepEqual(sphere.own.image['x-ui-hints'].when, { key: 'fill.effect', set: false });
+  const dotted = (/** @type {Record<string, any>} */ v) => whenHolds(sphere.own.image['x-ui-hints'].when, (k) => k.split('.').reduce((/** @type {any} */ o, p) => o?.[p], v));
+  assert.equal(dotted({}), true);
+  assert.equal(dotted({ fill: { effect: { preset: 'lava' } } }), false);
 });
 
 test('labels, helpers and small helpers', () => {

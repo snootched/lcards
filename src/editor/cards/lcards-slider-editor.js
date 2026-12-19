@@ -719,8 +719,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     })}
                 </lcards-grid-layout>
 
-                ${this.config?.value_tween?.enabled !== false ? html`
-                    <lcards-grid-layout columns="2">
+                <lcards-grid-layout columns="2">
                         <!--
                             "track" always applies (it covers whichever value
                             representation the current track type has: gauge/shaped
@@ -735,7 +734,6 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                             label: 'Markers'
                         }) : ''}
                     </lcards-grid-layout>
-                ` : ''}
             </lcards-form-section>
 
             <!-- Live Drag-Value Badge -->
@@ -758,6 +756,8 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
         const backgroundEnabled = this.config?.drag_badge?.background?.enabled !== false;
         const borderEnabled = this.config?.drag_badge?.border?.enabled !== false;
         const releaseBehavior = this.config?.drag_badge?.release?.behavior ?? 'fade';
+        // a locked slider never drags: the badge does nothing (x-ui-hints.when on drag_badge.enabled)
+        if (!this._pathApplies('drag_badge.enabled')) return html``;
 
         return html`
             <lcards-form-section
@@ -1672,7 +1672,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 </lcards-form-section>
 
                 <!-- State-aware color sections for ticks -->
-                <lcards-color-section-v2
+                ${this._pathApplies('style.gauge.scale.tick_marks.major.color') ? html`<lcards-color-section-v2
                     .editor=${this}
                     .entityId=${this.config?.entity || ''}
                     basePath="style.gauge.scale.tick_marks.major.color"
@@ -1681,9 +1681,9 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     .suggestedStates=${['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero']}
                     ?allowCustomStates=${true}
                     ?expanded=${false}>
-                </lcards-color-section-v2>
+                </lcards-color-section-v2>` : ''}
 
-                <lcards-color-section-v2
+                ${this._pathApplies('style.gauge.scale.tick_marks.minor.color') ? html`<lcards-color-section-v2
                     .editor=${this}
                     .entityId=${this.config?.entity || ''}
                     basePath="style.gauge.scale.tick_marks.minor.color"
@@ -1692,10 +1692,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     .suggestedStates=${['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero']}
                     ?allowCustomStates=${true}
                     ?expanded=${false}>
-                </lcards-color-section-v2>
+                </lcards-color-section-v2>` : ''}
 
                 <!-- Scale Labels Subsection with INLINE COLOR -->
-                <lcards-form-section
+                ${this._pathApplies('style.gauge.scale.labels.enabled') ? html`<lcards-form-section
                     header="Scale Labels"
                     description="Numeric labels on scale"
                     icon="mdi:format-text"
@@ -1713,10 +1713,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                             helper: 'Show unit suffix on labels. Disable to hide even when entity has a unit.'
                         })}
 
-                        ${(this.config?.style?.gauge?.scale?.labels?.show_unit ?? true) ? FormField.renderField(this, 'style.gauge.scale.labels.unit', {
+                        ${FormField.renderField(this, 'style.gauge.scale.labels.unit', {
                             label: 'Unit',
                             helper: 'Unit to append to values (e.g. °C, %, W). Leave empty to use entity unit.'
-                        }) : html``}
+                        })}
 
                         ${FormField.renderField(this, 'style.gauge.scale.labels.font_size', {
                         label: 'Font Size',
@@ -1735,7 +1735,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     </lcards-grid-layout>
 
                     <!-- State-aware label colors -->
-                    <lcards-color-section-v2
+                    ${this._pathApplies('style.gauge.scale.labels.color') ? html`<lcards-color-section-v2
                         .editor=${this}
                         .entityId=${this.config?.entity || ''}
                         basePath="style.gauge.scale.labels.color"
@@ -1744,8 +1744,8 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         .suggestedStates=${['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero']}
                         ?allowCustomStates=${true}
                         ?expanded=${false}>
-                    </lcards-color-section-v2>
-                </lcards-form-section>
+                    </lcards-color-section-v2>` : ''}
+                </lcards-form-section>` : ''}
             </lcards-form-section>
 
             <!-- Value Indicator with INLINE COLORS -->
@@ -1803,7 +1803,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 })}
 
                 <!-- INLINE: Indicator colors -->
-                <lcards-color-section-v2
+                ${this._pathApplies('style.gauge.indicator.color') ? html`<lcards-color-section-v2
                     .editor=${this}
                     .entityId=${this.config?.entity || ''}
                     basePath="style.gauge.indicator.color"
@@ -1812,9 +1812,9 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     .suggestedStates=${['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero']}
                     ?allowCustomStates=${true}
                     ?expanded=${false}>
-                </lcards-color-section-v2>
+                </lcards-color-section-v2>` : ''}
 
-                <lcards-color-section-v2
+                ${this._pathApplies('style.gauge.indicator.border.color') ? html`<lcards-color-section-v2
                     .editor=${this}
                     .entityId=${this.config?.entity || ''}
                     basePath="style.gauge.indicator.border.color"
@@ -1823,7 +1823,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     .suggestedStates=${['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero']}
                     ?allowCustomStates=${true}
                     ?expanded=${false}>
-                </lcards-color-section-v2>
+                </lcards-color-section-v2>` : ''}
             </lcards-form-section>
         `;
     }
@@ -2013,6 +2013,21 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 ${FormField.renderField(this, 'style.shaped.radius', {
                     label: 'Corner Radius (px)',
                     helper: 'Override auto radius: lozenge defaults to min(w,h)/2, rounded defaults to 8'
+                })}
+
+                ${FormField.renderField(this, 'style.shaped.polygon.points', {
+                    label: 'Polygon points',
+                    helper: 'A list of [x, y] pairs from 0 to 1, across and down the shape'
+                })}
+
+                ${FormField.renderField(this, 'style.shaped.path.d', {
+                    label: 'SVG path',
+                    helper: 'The path\'s d attribute, absolute coordinates'
+                })}
+
+                ${FormField.renderField(this, 'style.shaped.path.translate', {
+                    label: 'Relative to the shape',
+                    helper: 'Move the path to the shape body\'s origin'
                 })}
             </lcards-form-section>
 

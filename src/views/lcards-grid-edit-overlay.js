@@ -17,6 +17,8 @@
 
 import { LitElement, html, css, nothing } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { AREA_BORDER_DRAWS } from './layout-render.js';
+import { whenHolds } from '../editor/utils/applies-when.js';
 import {
     parseTrackValue,
     isResizableTrack,
@@ -2020,15 +2022,15 @@ export class LCARdSGridEditOverlay extends LitElement {
                             </div>
                         ` : nothing}
                         <div class="ap-field">
-                            <label>Border color</label>
-                            <lcards-color-picker
+                            <label>Border style</label>
+                            <ha-selector
                                 .hass=${this.hass}
-                                .value=${s['border-color'] ?? ''}
-                                ?showPreview=${true}
-                                ?showBuilder=${true}
-                                @value-changed=${(e) => set('border-color', e.detail.value || undefined)}
-                            ></lcards-color-picker>
+                                .selector=${{ select: { mode: 'dropdown', options: AREA_BORDER_STYLE_OPTIONS } }}
+                                .value=${s['border-style'] ?? 'none'}
+                                @value-changed=${(e) => set('border-style', e.detail.value === 'none' ? undefined : e.detail.value)}
+                            ></ha-selector>
                         </div>
+                        ${whenHolds(AREA_BORDER_DRAWS, (k) => s[k]) ? html`
                         <div class="ap-field">
                             <label>Border width</label>
                             <ha-input
@@ -2038,14 +2040,16 @@ export class LCARdSGridEditOverlay extends LitElement {
                             ></ha-input>
                         </div>
                         <div class="ap-field">
-                            <label>Border style</label>
-                            <ha-selector
+                            <label>Border color</label>
+                            <lcards-color-picker
                                 .hass=${this.hass}
-                                .selector=${{ select: { mode: 'dropdown', options: AREA_BORDER_STYLE_OPTIONS } }}
-                                .value=${s['border-style'] ?? 'none'}
-                                @value-changed=${(e) => set('border-style', e.detail.value === 'none' ? undefined : e.detail.value)}
-                            ></ha-selector>
+                                .value=${s['border-color'] ?? ''}
+                                ?showPreview=${true}
+                                ?showBuilder=${true}
+                                @value-changed=${(e) => set('border-color', e.detail.value || undefined)}
+                            ></lcards-color-picker>
                         </div>
+                        ` : nothing}
                         <div class="ap-field">
                             <label>Radius</label>
                             <ha-input

@@ -14,6 +14,8 @@
  * ```
  */
 
+import { BACKGROUND_ANIMATION_PARAMS_SCHEMAS } from '../../cards/schemas/background-animation-params-schemas.js';
+import { whenHolds } from '../utils/applies-when.js';
 import { LitElement, html, css } from 'lit';
 import { CANVAS_TEXTURE_PRESETS } from '../../core/packs/textures/presets/index.js';
 import './shared/lcards-color-picker.js';
@@ -47,6 +49,17 @@ export class LCARdSShapeTextureEditor extends LitElement {
             hass:          { type: Object },
             config:        { type: Object },
         };
+    }
+
+    /**
+     * Whether a level texture key does something (x-ui-hints.when on the shared
+     * level effect schema): the texture's value, else its preset's default.
+     * @param {string} key @param {Record<string, any>} cfg @param {Record<string, any>} defaults
+     * @returns {boolean}
+     */
+    _levelApplies(key, cfg, defaults) {
+        const props = /** @type {any} */ (BACKGROUND_ANIMATION_PARAMS_SCHEMAS.level).properties;
+        return whenHolds(props[key]?.['x-ui-hints']?.when, (k) => cfg?.[k] ?? defaults?.[k] ?? props[k]?.default);
     }
 
     static get styles() {
@@ -219,7 +232,7 @@ export class LCARdSShapeTextureEditor extends LitElement {
                                 @value-changed=${(e) => this._updatePresetConfig('color_b', e.detail.value || null)}
                             ></lcards-color-picker>
                         </div>
-                        <div class="row">
+                        ${this._levelApplies('gradient_crossover', presetConfig, defaults) ? html`<div class="row">
                             <ha-selector .hass=${this.hass}
                                 .selector=${{ number: { min: 0, max: 100, step: 1, mode: 'slider' } }}
                                 .value=${presetConfig.gradient_crossover ?? defaults.gradient_crossover ?? 80}
@@ -227,7 +240,7 @@ export class LCARdSShapeTextureEditor extends LitElement {
                                 .helper=${'How far from the wave the colour blend starts · only active when Edge Tint is set'}
                                 @value-changed=${(e) => this._updatePresetConfig('gradient_crossover', e.detail.value)}
                             ></ha-selector>
-                        </div>
+                        </div>` : ''}
                     ` : ''}
 
                     <!-- Opacity -->
@@ -677,12 +690,12 @@ export class LCARdSShapeTextureEditor extends LitElement {
                             .helper=${'0 = disabled'}
                             @value-changed=${(e) => this._updatePresetConfig('wave2_height', e.detail.value)}
                         ></ha-selector></div>
-                        <div class="row"><ha-selector .hass=${this.hass}
+                        ${this._levelApplies('wave2_count', cfg, defaults) ? html`<div class="row"><ha-selector .hass=${this.hass}
                             .selector=${{ number: { min: 1, max: 20, step: 1, mode: 'slider' } }}
                             .value=${cfg.wave2_count ?? defaults.wave2_count ?? 5}
                             .label=${'Count'}
                             @value-changed=${(e) => this._updatePresetConfig('wave2_count', e.detail.value)}
-                        ></ha-selector></div>
+                        ></ha-selector></div>` : ''}
                     </lcards-form-section>
 
                     <lcards-form-section header="Sloshing" ?expanded=${false} .nested=${true}>
@@ -693,13 +706,13 @@ export class LCARdSShapeTextureEditor extends LitElement {
                             .helper=${'0 = disabled · fluid tilts side-to-side as if in a vessel'}
                             @value-changed=${(e) => this._updatePresetConfig('slosh_amount', e.detail.value)}
                         ></ha-selector></div>
-                        <div class="row"><ha-selector .hass=${this.hass}
+                        ${this._levelApplies('slosh_period', cfg, defaults) ? html`<div class="row"><ha-selector .hass=${this.hass}
                             .selector=${{ number: { min: 0.5, max: 10, step: 0.5, mode: 'slider' } }}
                             .value=${cfg.slosh_period ?? defaults.slosh_period ?? 3}
                             .label=${'Period (s)'}
                             .helper=${'Seconds per complete slosh cycle'}
                             @value-changed=${(e) => this._updatePresetConfig('slosh_period', e.detail.value)}
-                        ></ha-selector></div>
+                        ></ha-selector></div>` : ''}
                     </lcards-form-section>
 
                     <lcards-form-section header="Edge Glow" ?expanded=${false} .nested=${true}>
@@ -709,19 +722,19 @@ export class LCARdSShapeTextureEditor extends LitElement {
                             .label=${'Enable'}
                             @value-changed=${(e) => this._updatePresetConfig('edge_glow', e.detail.value)}
                         ></ha-selector></div>
-                        <div class="row">
+                        ${this._levelApplies('edge_glow_color', cfg, defaults) ? html`<div class="row">
                             <lcards-color-picker .hass=${this.hass} .label=${'Glow Colour'}
                                 .value=${cfg.edge_glow_color ?? defaults.edge_glow_color ?? 'rgba(255,255,255,0.7)'}
                                 @value-changed=${(e) => this._updatePresetConfig('edge_glow_color', e.detail.value)}
                             ></lcards-color-picker>
-                        </div>
-                        <div class="row"><ha-selector .hass=${this.hass}
+                        </div>` : ''}
+                        ${this._levelApplies('edge_glow_width', cfg, defaults) ? html`<div class="row"><ha-selector .hass=${this.hass}
                             .selector=${{ number: { min: 1, max: 24, step: 0.5, mode: 'slider' } }}
                             .value=${cfg.edge_glow_width ?? defaults.edge_glow_width ?? 6}
                             .label=${'Glow Width (px)'}
                             .helper=${'Bloom spread radius · colour alpha controls intensity'}
                             @value-changed=${(e) => this._updatePresetConfig('edge_glow_width', e.detail.value)}
-                        ></ha-selector></div>
+                        ></ha-selector></div>` : ''}
                     </lcards-form-section>`;
 
             case 'pulse':

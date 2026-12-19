@@ -20,6 +20,7 @@ Adding or changing a config key follows the `lcards-card-option` project skill (
 - Shared card-level keys live in `cardLevelProperties` (`src/cards/schemas/common-schemas.js`). When a doc example needs a key the schema doesn't declare, add it there or to the card's schema; never mark the block `no-validate`.
 - Keep names consistent across cards (`tests/docs/schema-vocabulary.test.js` guards the entity mapping words and astrometrics nesting); the vocabulary table is in `doc/development/adding-a-card-option.md`.
 - No top-level `anyOf`/`oneOf` on an object schema: CoreValidationService then checks only the branches and skips `properties`. Put "one of these keys is required" in `config-validator.js` instead.
+- A key the runtime ignores under another setting carries `x-ui-hints.when` (`scoped(when, schema)`, `src/cards/schemas/scoped.js`); editors hide it then. `tests/editor/schema-when-guard.test.js` checks every `when` names a real key and value. `x-ui-hints` never reaches the published schemas or the skill's checker (`stripSchema()`, `scripts/build-validator.js`).
 - Template strings (`{{ }}`, `[[[ ]]]`) bypass `pattern` both in ajv and CoreValidationService; never add a pattern that rejects them.
 
 ## Publishing

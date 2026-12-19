@@ -260,7 +260,7 @@ export class LCARdSCardSoundTab extends LitElement {
                 </tr>
               </thead>
               <tbody>
-                ${this.events.map(evtKey => {
+                ${this.events.filter((evtKey) => window.lcards?.core?.soundManager?.eventCategoryOn?.(evtKey) !== false).map(evtKey => {
                   const label = SOUND_EVENT_LABELS[evtKey] || evtKey;
                   const overrideValue = this._overrideValueFor(evtKey);
                   const isCustom = overrideValue !== '__scheme__';

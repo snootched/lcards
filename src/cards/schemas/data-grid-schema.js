@@ -9,6 +9,7 @@
  * @see doc/cards/data-grid/
  */
 
+import { scoped } from './scoped.js';
 import {
     animationSchema, glideChangesSchema, filterSchema, actionSchema, stateColorSchema, dataSourcesSchema,
     gridOptionsSchema, triggersUpdateSchema, cardIdSchema, tagsSchema,
@@ -127,13 +128,13 @@ export const dataGridSchema = {
             default: 0,
             description: 'Regenerate values every N ms (0 = never)'
         },
-        refresh_cells: {
+        refresh_cells: scoped({ key: 'refresh_interval', not_in: [0] }, {
             type: 'number',
             minimum: 0,
             maximum: 1,
             default: 1,
-            description: 'Fraction of cells that change on each refresh (1 = all)'
-        },
+            description: 'Fraction of cells that change on each refresh (1 = all); with a refresh_interval'
+        }),
 
         // ── Data mode ───────────────────────────────────────────────────────
         rows: {
@@ -247,7 +248,7 @@ export const dataGridSchema = {
             description: 'Card animations. preset: cascade-color runs row by row (params: pattern, speed_multiplier, duration, timing, colors).',
             items: animationSchema
         },
-        highlight_changes: {
+        highlight_changes: scoped({ any: [{ key: 'data_mode', equals: 'data' }, { key: 'refresh_interval', not_in: [0] }] }, {
             oneOf: [
                 { type: 'boolean', description: 'Pulse cells when their value changes' },
                 {
@@ -262,7 +263,7 @@ export const dataGridSchema = {
                     }
                 }
             ]
-        },
+        }),
         glide_changes: {
             ...glideChangesSchema,
             description: 'Rows that move (rows from a Home Assistant target sorted by state) glide to their new place instead of jumping: true (default), false, or { duration, ease }'
