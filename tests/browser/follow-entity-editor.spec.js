@@ -621,3 +621,48 @@ test('slider editor: the track margin, the corner radius and the gauge bar radiu
     expect(await at(page, 'style.track.margin')).toEqual({ top: 4, left: 6 });
     expect(errors).toEqual([]);
 });
+
+test('Zones tab: each bound of a zone links to an entity; unlink puts its number back; a unit change keeps the link', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const follows = { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [10, 60] } };
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        zones: { badge: { x: 4, y: follows, width: 80, height: 30 } },
+    });
+    const count = (sel) => page.evaluate((s) => window.__deep(s).length, sel);
+    await page.evaluate(async () => {
+        const tab = window.__deep('ha-tab-group-tab').find((t) => t.textContent.trim() === 'Zones');
+        tab.click();
+        await window.__editor.updateComplete;
+        await new Promise((r) => setTimeout(r, 150));
+        window.__deep('lcards-zone-list-editor')[0].shadowRoot.querySelector('.editor-item-header').click();
+    });
+    await settle(page);
+    // the bound written in YAML shows its panel (with Smooth: a card setting glides); the others have the button
+    expect(await count('lcards-form-section[data-follow="zones.badge.y"]')).toBe(1);
+    expect(await count('[data-follow-key="zones.badge.y~smooth"]')).toBe(1);
+    for (const key of ['x', 'width', 'height']) expect(await count(`[data-follow-link="zones.badge.${key}"]`), key).toBe(1);
+    expect(await page.evaluate(() => window.__deep('.editor-item-subtitle')[0].textContent)).toBe('x:4px y:follows w:80px h:30px');
+    // link x here, then unlink: its 4 comes back
+    await page.evaluate(() => window.__deep('[data-follow-link="zones.badge.x"]')[0].click());
+    await settle(page);
+    expect((await at(page, 'zones.badge.x')).map_range.output).toEqual([0, 4]);
+    expect(await count('lcards-form-section[data-follow="zones.badge.x"]')).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="zones.badge.x"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'zones.badge.x')).toBe(4);
+    // percent units: the followed bound keeps its link under the percent key, the numbers convert
+    await page.evaluate(() => window.__deep('lcards-zone-list-editor')[0]._toggleUnits(0, true));
+    await settle(page);
+    const zone = await at(page, 'zones.badge');
+    expect(zone.y_percent).toEqual(follows);
+    expect(zone.x_percent).toBe(0.8);
+    expect(zone.y).toBeUndefined();
+    expect(await count('lcards-form-section[data-follow="zones.badge.y_percent"]')).toBe(1);
+    // unlinking a bound that came linked: a zone needs every bound, so it gets the top of its range
+    await page.evaluate(() => window.__deep('[data-follow-unlink="zones.badge.y_percent"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'zones.badge.y_percent')).toBe(60);
+    expect(errors).toEqual([]);
+});

@@ -15,6 +15,7 @@ import { deepMerge } from '../../core/config-manager/merge-helpers.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { getAttributeOptions } from '../../utils/attribute-options.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { canFollow } from '../components/shared/follow-entity-field.js';
 import { whenHolds, appliesAlong } from '../utils/applies-when.js';
 import '../components/sound/lcards-card-sound-tab.js';
 import '../components/lcards-zone-list-editor.js';
@@ -1516,6 +1517,9 @@ export class LCARdSBaseEditor extends LitElement {
                 ?expanded=${true}>
                 <lcards-zone-list-editor
                     .zones=${zones}
+                    .hass=${this.hass}
+                    .cardEntity=${this.config?.entity}
+                    .canFollow=${canFollow(this, this._getSchemaForPath('zones._.x'))}
                     @zones-changed=${(e) => {
                         // CRITICAL: Replace zones entirely — deepMerge would re-add stripped
                         // px/percent fields after a unit-mode toggle in the editor.

@@ -46,6 +46,7 @@ export function startMapRange(schema, current) {
  * @property {any} hass
  * @property {string} [cardEntity] - the entity an empty Entity field means
  * @property {boolean} [entityRequired] - the runtime has no default entity here
+ * @property {boolean} [smooth] - the value glides (a card setting): the panel has the Smooth field
  * @property {(value: any) => void} write - the field's whole new value (a number, a colour or `{ map_range }`)
  * @property {() => void} unlink - back to a plain value
  * @property {number} [low] @property {number} [high] - the range a new link starts with
@@ -161,6 +162,7 @@ export function renderFollowFor(id, label, value, target, field) {
     }
     return renderFollowPanelWith(id, label, value, {
         kind: target.kind, hass: target.hass, cardEntity: target.cardEntity, entityRequired: target.entityRequired,
+        smooth: target.smooth,
         unlink: target.unlink,
         writeKey: (key, v) => {
             const next = { ...value.map_range };

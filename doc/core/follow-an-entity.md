@@ -33,7 +33,8 @@ Open any button in the editor, go to the Config tab and click the link button be
 - A number or a colour shows the entity, the range the entity moves over, and the setting's value at each end of that range.
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
 - Leave the entity empty to follow the card's own entity.
-- The link button appears on the fields of the card editors, on colour states, borders and paddings, in the Chart Studio, and on the parameters of animations and background effects.
+- The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, in the Chart Studio, and on the parameters of animations and background effects.
+- Unlinking puts back the value the field had before you linked it.
 
 ## Numbers and Colours
 
