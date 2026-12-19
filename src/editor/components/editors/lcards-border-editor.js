@@ -17,7 +17,7 @@
 import { LitElement, html, css, svg } from 'lit';
 import '../shared/lcards-form-section.js';
 import './lcards-color-section-v2.js';
-import { canFollow, isMapRangeValue, renderFollowButton, renderFollowPanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
+import { canFollow, isMapRangeValue, isJsTemplate, renderFollowButton, renderFollowPanel, renderTemplatePanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSBorderEditor extends LitElement {
 
@@ -256,7 +256,8 @@ export class LCARdSBorderEditor extends LitElement {
                 ?outlined=${true}
                 headerLevel="5">
 
-                ${isMapRangeValue(this._borderConfig.width) ? this._followPanel('width', 'Border width') : html`
+                ${isMapRangeValue(this._borderConfig.width) ? this._followPanel('width', 'Border width')
+                    : isJsTemplate(this._borderConfig.width) ? renderTemplatePanel(this.editor, `${this.path}.width`, this._borderConfig.width, 'Border width') : html`
                 <ha-selector
                     .hass=${this.editor?.hass}
                     .selector=${{ boolean: {} }}
@@ -389,7 +390,8 @@ export class LCARdSBorderEditor extends LitElement {
                 ?outlined=${true}
                 headerLevel="5">
 
-                ${isMapRangeValue(this._borderConfig.radius) ? this._followPanel('radius', 'Border radius') : html`
+                ${isMapRangeValue(this._borderConfig.radius) ? this._followPanel('radius', 'Border radius')
+                    : isJsTemplate(this._borderConfig.radius) ? renderTemplatePanel(this.editor, `${this.path}.radius`, this._borderConfig.radius, 'Border radius') : html`
                 <ha-selector
                     .hass=${this.editor?.hass}
                     .selector=${{ boolean: {} }}

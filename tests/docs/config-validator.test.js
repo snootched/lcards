@@ -693,3 +693,15 @@ test('jinja-state: a plain {{ states() }} read in text suggests a token (info)',
     assert.equal(hints({ type: 'custom:lcards-button', text: { a: { content: "{% if is_state('a.b', 'on') %}{{ states('sensor.t') }}{% endif %}" } } }).length, 0);
     assert.equal(hints({ type: 'custom:lcards-data-grid', text: { a: { content: "{{ states('sensor.t') }}" } } }).length, 0);
 });
+
+test('a Jinja2 or token template on a number setting warns (only a JavaScript template is taken there)', () => {
+    const base = { type: 'custom:lcards-button', entity: 'light.x', preset: 'lozenge' };
+    const codes = (config) => check(config).filter(i => i.code === 'number-template').map(i => i.path);
+    assert.deepEqual(codes({ ...base, style: { border: { width: '{{ states("sensor.a") }}' } } }), ['style.border.width']);
+    assert.deepEqual(codes({ ...base, icon_style: { rotation: '{entity.state}' } }), ['icon_style.rotation']);
+    // a JavaScript template, a number and map_range are what the setting takes
+    assert.deepEqual(codes({ ...base, style: { border: { width: '[[[ return 4 ]]]' } }, icon_style: { rotation: 90, size: { map_range: { input: [0, 1], output: [1, 2] } } } }), []);
+    // text and colours take every kind of template
+    assert.deepEqual(codes({ ...base, text: { name: { content: '{{ states("sensor.a") }}', color: '{{ "red" }}' } } }), []);
+    assert.equal(check({ ...base, style: { border: { width: '[[[ return 4 ]]]' } }, icon_style: { rotation: '[[[ return 4 ]]]' } }).filter(i => i.severity === 'error').length, 0);
+});

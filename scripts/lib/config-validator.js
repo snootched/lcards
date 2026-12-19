@@ -23,7 +23,8 @@
  */
 
 import Ajv from 'ajv';
-import { isTemplateString } from '../../src/utils/template-string.js';
+import { isTemplateString, isJsTemplate } from '../../src/utils/template-string.js';
+import { isFollowedNumber } from '../../src/cards/schemas/dynamic-values-schema.js';
 import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
 import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 import { normalizeChartSources, longHistoryHint } from '../../src/charts/chart-sources.js';
@@ -469,6 +470,24 @@ export function cutValueIssues(node) {
     const unclosed = /^[a-z][a-z0-9-]*\(/i.test(text) && (text.match(/\(/g) ?? []).length > (text.match(/\)/g) ?? []).length;
     if (!text.endsWith(',') && !unclosed) return;
     out.push({ path, message: `"${text}" looks cut off: in YAML a # after a space starts a comment, so the rest of the value was dropped. Put the whole value in quotes, e.g. "var(--name, #cc0000)"` });
+  });
+  return out;
+}
+
+/**
+ * A template on a number setting that is not a JavaScript one: a number setting
+ * takes `[[[ ]]]` written as the whole value (and `map_range`); a Jinja2 or
+ * token template there passes the schema and is then ignored.
+ * @param {any} node @param {any} schema - the card's schema
+ * @returns {{path: string, message: string}[]}
+ */
+export function numberTemplateIssues(node, schema) {
+  const out = [];
+  if (!schema) return out;
+  walk(node, '', (value, path) => {
+    if (typeof value !== 'string' || !isTemplateString(value) || isJsTemplate(value) || path.includes('[')) return;
+    if (!isFollowedNumber(schema, path.split('.'))) return;
+    out.push({ path, message: 'a number setting takes a JavaScript template written as the whole value ("[[[ return 4 ]]]") or map_range; this template is ignored and the default applies' });
   });
   return out;
 }
@@ -1043,6 +1062,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const r of msdRulePatchIssues(node, tag)) add('warning', 'rule-patch', r.path, r.message);
     for (const r of animationParamIssues(node)) add('warning', 'missing-param', r.path, r.message);
     for (const r of cutValueIssues(node)) add('warning', 'cut-value', r.path, r.message);
+    for (const r of numberTemplateIssues(node, raw.get(tag))) add('warning', 'number-template', r.path, r.message);
     for (const r of plainJinjaStateIssues(node, tag)) add('info', 'jinja-state', r.path, r.message);
     for (const r of legacyActionIssues(node)) add('warning', 'legacy-action', r.path, r.message);
     for (const r of gridAreaIssues(node)) add('error', 'grid-areas', r.path, r.message);

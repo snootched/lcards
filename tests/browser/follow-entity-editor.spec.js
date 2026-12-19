@@ -316,3 +316,42 @@ test('a number written as a template shows its code in the editor, and unlink go
     expect(await page.evaluate(() => window.__deep('[data-follow-link="height"]').length)).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('hand-written animation presets (rotate, bounce, skew) link their own parameters; border and padding show a template\'s code', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const openAll = () => page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+        for (let pass = 0; pass < 3; pass++) {
+            for (const el of window.__deep('.editor-item-header, .effect-header, .animation-header')) if (!el.dataset.opened) { el.dataset.opened = '1'; el.click(); }
+            for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 150));
+        }
+        return window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link'));
+    });
+    const base = { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', text: { default: { padding: '[[[ return 6 ]]]' } }, style: { border: { width: '[[[ return 4 ]]]' } } };
+    for (const [animation, keys] of /** @type {const} */ ([
+        [{ trigger: 'on_load', preset: 'bounce' }, ['scale_max', 'bounces']],
+        [{ trigger: 'on_load', preset: 'skew' }, ['skewX', 'skewY', 'from_skewX', 'from_skewY']],
+        [{ trigger: 'on_load', preset: 'rotate', params: { from: 0, to: 90 } }, ['from', 'to']],
+    ])) {
+        await page.evaluate(() => window.__editor?.parentNode?.host?.remove());
+        await mountEditor(page, 'lcards-button', { ...base, animations: [animation] });
+        const links = await openAll();
+        for (const key of keys) expect(links, `${animation.preset}: ${key}`).toContain(key);
+        const key = keys[0];
+        await page.evaluate((k) => window.__deep(`[data-follow-link="${k}"]`)[0].click(), key);
+        await settle(page);
+        await page.waitForTimeout(300);
+        expect(Object.keys((await at(page, 'animations'))[0].params[key])).toEqual(['map_range']);
+        await page.evaluate((k) => window.__deep(`[data-follow-unlink="${k}"]`)[0].click(), key);
+        await settle(page);
+        await page.waitForTimeout(300);
+        expect(key in ((await at(page, 'animations'))[0].params ?? {})).toBe(false);
+    }
+    // templates: the code, not a number box
+    const panels = await page.evaluate(() => window.__deep('lcards-form-section[data-follow-template]').map((el) => el.getAttribute('data-follow')));
+    expect(panels).toContain('style.border.width');
+    expect(panels).toContain('text.default.padding');
+    expect(errors).toEqual([]);
+});

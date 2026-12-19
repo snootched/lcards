@@ -16,3 +16,15 @@ const TEMPLATE_RE = /\[\[\[[\s\S]*\]\]\]|\{\{[\s\S]*\}\}|\{%|\{[a-zA-Z_][\w.:-]*
 export function isTemplateString(value) {
     return typeof value === 'string' && TEMPLATE_RE.test(value);
 }
+
+const JS_TEMPLATE = /^\s*\[\[\[[\s\S]*\]\]\]\s*$/;
+
+/**
+ * A string that is one whole JavaScript template (`[[[ ... ]]]`): the form a
+ * number setting takes (src/core/bindings/dynamic-values.js).
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isJsTemplate(value) {
+    return typeof value === 'string' && JS_TEMPLATE.test(value);
+}

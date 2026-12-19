@@ -13,6 +13,9 @@
  * @module core/bindings/dynamic-values
  */
 import { skipsDynamicValues } from './dynamic-skip.js';
+import { isJsTemplate } from '../../utils/template-string.js';
+
+export { isJsTemplate };
 import { mapRangeOutput, linearMap } from '../../utils/linearMap.js';
 import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
 
@@ -21,17 +24,6 @@ import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
  * @param {any} v
  * @returns {boolean}
  */
-const JS_TEMPLATE = /^\s*\[\[\[[\s\S]*\]\]\]\s*$/;
-
-/**
- * A string that is one whole JavaScript template (`[[[ ... ]]]`).
- * @param {any} v
- * @returns {boolean}
- */
-export function isJsTemplate(v) {
-    return typeof v === 'string' && JS_TEMPLATE.test(v);
-}
-
 /**
  * A template's result as a number setting takes it: a number, or undefined
  * (the setting's own default applies).

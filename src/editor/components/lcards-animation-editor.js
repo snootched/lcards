@@ -1024,20 +1024,20 @@ export class LCARdSAnimationEditor extends LitElement {
               @value-changed=${(e) => this._updateParam(index, 'direction', e.detail.value)}>
             </ha-selector>
             ${useCustomRange ? html`
-              <ha-selector
+              ${this._paramFollow(index, 'from', 'From', params.from, html`<ha-selector
                 .hass=${this.hass}
                 .selector=${{ number: { min: -720, max: 720, step: 15, mode: 'box' } }}
                 .value=${params.from ?? 0}
                 .label=${'From (degrees)'}
                 @value-changed=${(e) => this._updateParam(index, 'from', e.detail.value)}>
-              </ha-selector>
-              <ha-selector
+              </ha-selector>`)}
+              ${this._paramFollow(index, 'to', 'To', params.to, html`<ha-selector
                 .hass=${this.hass}
                 .selector=${{ number: { min: -720, max: 720, step: 15, mode: 'box' } }}
                 .value=${params.to ?? 360}
                 .label=${'To (degrees)'}
                 @value-changed=${(e) => this._updateParam(index, 'to', e.detail.value)}>
-              </ha-selector>
+              </ha-selector>`)}
             ` : ''}
           </div>
         `;
@@ -1051,21 +1051,21 @@ export class LCARdSAnimationEditor extends LitElement {
         // read anywhere in the factory; that slider did nothing.
         specificParams = html`
           <div class="param-grid">
-            <ha-selector
+            ${this._paramFollow(index, 'scale_max', 'Max Scale', params.scale_max, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: 0.1, max: 3, step: 0.1, mode: 'slider' } }}
               .value=${params.scale_max ?? 1.2}
               .label=${'Max Scale'}
               @value-changed=${(e) => this._updateParam(index, 'scale_max', e.detail.value)}>
-            </ha-selector>
-            <ha-selector
+            </ha-selector>`)}
+            ${this._paramFollow(index, 'bounces', 'Number of Bounces', params.bounces, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: 1, max: 10, step: 1, mode: 'slider' } }}
               .value=${params.bounces ?? 3}
               .label=${'Number of Bounces'}
               .helper=${'When > 1, this preset forces outQuad easing and multiplies duration by this count; see the info guide above.'}
               @value-changed=${(e) => this._updateParam(index, 'bounces', e.detail.value)}>
-            </ha-selector>
+            </ha-selector>`)}
           </div>
         `;
         break;
@@ -1081,36 +1081,36 @@ export class LCARdSAnimationEditor extends LitElement {
         // "explicit start → target") that it doesn't need to stay hidden.
         specificParams = html`
           <div class="param-grid">
-            <ha-selector
+            ${this._paramFollow(index, 'skewX', 'Skew X', params.skewX, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: -45, max: 45, step: 1, mode: 'box' } }}
               .value=${params.skewX ?? 0}
               .label=${'Skew X (degrees)'}
               @value-changed=${(e) => this._updateParam(index, 'skewX', e.detail.value)}>
-            </ha-selector>
-            <ha-selector
+            </ha-selector>`)}
+            ${this._paramFollow(index, 'skewY', 'Skew Y', params.skewY, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: -45, max: 45, step: 1, mode: 'box' } }}
               .value=${params.skewY ?? 0}
               .label=${'Skew Y (degrees)'}
               @value-changed=${(e) => this._updateParam(index, 'skewY', e.detail.value)}>
-            </ha-selector>
-            <ha-selector
+            </ha-selector>`)}
+            ${this._paramFollow(index, 'from_skewX', 'From Skew X', params.from_skewX, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: -45, max: 45, step: 1, mode: 'box' } }}
               .value=${params.from_skewX ?? 0}
               .label=${'From Skew X (degrees)'}
               .helper=${'Optional starting X skew: if either From field is set, the animation goes from these values to Skew X/Y above instead of from 0'}
               @value-changed=${(e) => this._updateParam(index, 'from_skewX', e.detail.value)}>
-            </ha-selector>
-            <ha-selector
+            </ha-selector>`)}
+            ${this._paramFollow(index, 'from_skewY', 'From Skew Y', params.from_skewY, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: -45, max: 45, step: 1, mode: 'box' } }}
               .value=${params.from_skewY ?? 0}
               .label=${'From Skew Y (degrees)'}
               .helper=${'Optional starting Y skew: see From Skew X'}
               @value-changed=${(e) => this._updateParam(index, 'from_skewY', e.detail.value)}>
-            </ha-selector>
+            </ha-selector>`)}
           </div>
         `;
         break;
@@ -1347,6 +1347,20 @@ export class LCARdSAnimationEditor extends LitElement {
         ${fieldSchema.description ? html`<div class="help-text">${fieldSchema.description}</div>` : ''}
       </div>
     `;
+  }
+
+  /**
+   * A hand-written preset parameter (rotate, bounce, skew) with the "Follow an
+   * entity" button, or its panel.
+   * @param {number} index @param {string} key @param {string} label @param {any} raw @param {any} field
+   * @private
+   */
+  _paramFollow(index, key, label, raw, field) {
+    return renderFollowFor(key, label, raw, {
+      kind: 'number', hass: this.hass, entityRequired: true,
+      write: (v) => this._updateParam(index, key, v),
+      unlink: () => this._writeParamPath(index, key, undefined),
+    }, field);
   }
 
   /**
