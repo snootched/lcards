@@ -202,6 +202,30 @@ export class LCARdSElbow extends LCARdSButton {
         this._elbowSegmentEntities = new Map();
         /** @type {Function[]} */
         this._segmentActionCleanups = [];
+        /** a rule patch on `elbow` is in effect (its removal recomputes the geometry too) */
+        this._elbowPatched = false;
+    }
+
+    /**
+     * A rule (or a setting that follows an entity) changed `elbow`: the geometry is
+     * computed from the config, so compute it again; also when the patch goes away.
+     * @protected
+     */
+    _onRulePatchesChanged() {
+        super._onRulePatchesChanged();
+        const patched = !!this._lastRulePatches?.elbow;
+        if ((patched || this._elbowPatched) && this.config?.elbow) {
+            this._elbowConfig = this._validateElbowConfig(this.config.elbow);
+            this._elbowGeometry = this._elbowConfig.type === 'frame' ? this._calculateFrameGeometry(this._elbowConfig)
+                : this._elbowConfig.style === 'segmented' ? this._calculateSegmentedGeometry(this._elbowConfig)
+                : this._calculateSimpleElbowGeometry(this._elbowConfig);
+            const bgConfig = this.config?.background_animation;
+            if (this._backgroundRenderer && bgConfig && !Array.isArray(bgConfig) && bgConfig.inset === 'auto') {
+                this._backgroundRenderer.updateInset(this._resolveBackgroundAnimationInset('auto'));
+            }
+            this.requestUpdate();
+        }
+        this._elbowPatched = patched;
     }
 
     /**

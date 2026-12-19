@@ -5293,8 +5293,12 @@ export class LCARdSButton extends LCARdSCard {
             // font_size: 16) into this.config before _resolveTextConfiguration runs,
             // so fieldConfig.font_size is always 16 regardless of what the user wrote.
             // _rawUserComponentText is captured before that merge.
-            const _rawUserField    = this._rawUserComponentText?.[fieldId] || {};
-            const _rawUserDefaults = this._rawUserComponentText?.default   || {};
+            // A patched value (a rule, a setting that follows an entity) counts as written
+            // by the user too: it must win over the preset's size like a YAML value does
+            // (the patch is merged into this.config.text, which the preset values share).
+            const _patchedText = this._lastRulePatches?.text;
+            const _rawUserField    = { ...(this._rawUserComponentText?.[fieldId] || {}), ...(_patchedText?.[fieldId] || {}) };
+            const _rawUserDefaults = { ...(this._rawUserComponentText?.default   || {}), ...(_patchedText?.default   || {}) };
             const _userExplicitFontSize = _rawUserField.font_size || _rawUserField.size
                 || _rawUserDefaults.font_size || null;
             const _rawFsp = _rawUserField.font_size_percent != null ? _rawUserField.font_size_percent

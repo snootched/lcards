@@ -25,7 +25,7 @@ Adding or changing a config key follows the `lcards-card-option` project skill (
 
 ## Publishing
 
-- `generate-llm-schema.js` (packing in `scripts/lib/schema-publish.js`) writes the full bundle plus per-card files under `schema/`, big subsystems in `schema/shared/`. `tests/docs/schema-publish.test.js` proves the packing lossless, compiles every file in ajv and holds the size budgets (card files under 100 KB).
+- `generate-llm-schema.js` (packing in `scripts/lib/schema-publish.js`) writes the full bundle plus per-card files under `schema/`, big subsystems in `schema/shared/`. `tests/docs/schema-publish.test.js` proves the packing lossless, compiles every file in ajv and holds the size budgets (card files under 110 KB).
 - The published files (`doc/public/lcards-schema.json`, `doc/public/schema/`) are generated and gitignored: fix the source.
 
 ## Config checker

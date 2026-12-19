@@ -1,0 +1,103 @@
+/**
+ * The schema side of dynamic values (src/cards/schemas/dynamic-values-schema.js):
+ * number settings also accept { map_range }, nothing that validated stops
+ * validating, and an editor field sees each setting as it was.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Ajv from 'ajv';
+import { withDynamicValues, withoutDynamicBranch, mapRangeValueSchema } from '../../src/cards/schemas/dynamic-values-schema.js';
+import { getSchemaEntries } from '../../scripts/lib/card-schemas.js';
+import { getButtonSchema } from '../../src/cards/schemas/button-schema.js';
+
+const MR = { map_range: { entity: 'sensor.a', input: [0, 100], output: [1, 9] } };
+const base = () => ({
+    type: 'object',
+    properties: {
+        size: { type: 'number', minimum: 0, description: 'Size', 'x-ui-hints': { selector: { number: { min: 0, max: 9 } } } },
+        count: { type: 'integer' },
+        length: { oneOf: [{ type: 'number' }, { type: 'string', pattern: '^\\d+px$' }] },
+        show: { type: 'boolean' },
+        name: { type: 'string' },
+        colour: { oneOf: [{ type: 'string' }, { type: 'object', properties: { default: { type: 'string' } } }] },
+        sides: { oneOf: [{ type: 'number' }, { type: 'object', properties: { top: { type: 'number' } }, additionalProperties: false }] },
+        by_state: { oneOf: [{ type: 'number' }, { type: 'object', additionalProperties: { type: 'number' } }] },
+        open_sides: { oneOf: [{ type: 'number' }, { type: 'string' }, { type: 'object', properties: { top: { type: 'number' } } }] },
+        list: { type: 'array', items: { type: 'object', properties: { n: { type: 'number' } } } },
+        animations: { type: 'array', items: { type: 'object', properties: { duration: { type: 'number' } } } },
+        tap_action: { type: 'object', properties: { delay: { type: 'number' } } },
+        shape_texture: { type: 'object', properties: { opacity: { type: 'number' }, config: { type: 'object', properties: { fill_pct: { type: 'number' } } } } },
+        text: { type: 'object', additionalProperties: { type: 'object', properties: { font_size: { type: 'number' } } } },
+        nested: { type: 'object', properties: { deep: { type: 'object', properties: { width: { type: 'number' } } } } },
+    },
+});
+
+test('number settings gain the map_range form; everything else is as it was', () => {
+    const before = base();
+    const snapshot = JSON.stringify(before);
+    const wide = withDynamicValues(before);
+    assert.equal(JSON.stringify(before), snapshot, 'the input schema is not changed');
+    const p = wide.properties;
+    assert.deepEqual(p.size.type, ['number', 'object']);
+    assert.equal(p.size.minimum, 0);
+    assert.equal(p.size.properties.map_range, mapRangeValueSchema);
+    assert.deepEqual(p.count.type, ['integer', 'object']);
+    assert.equal(p.length.oneOf.length, 3, 'alternatives gain one');
+    assert.deepEqual(p.nested.properties.deep.properties.width.type, ['number', 'object']);
+    assert.deepEqual(p.text.additionalProperties.properties.font_size.type, ['number', 'object'], 'named parts (text fields)');
+    assert.deepEqual(p.shape_texture.properties.opacity.type, ['number', 'object']);
+    // untouched: not numbers, already objects, lists, and what resolves map_range itself
+    assert.equal(p.sides.oneOf.length, 3, 'a closed object form (per side) takes the alternative too');
+    assert.equal(p.open_sides.oneOf.length, 3, 'an open object form keeps its alternatives');
+    assert.equal(p.open_sides.oneOf[2].properties.map_range, mapRangeValueSchema, 'and map_range becomes one of its keys');
+    assert.equal(before.properties.open_sides.oneOf[2].properties.map_range, undefined);
+    for (const key of ['show', 'name', 'colour', 'by_state', 'list', 'animations', 'tap_action']) assert.equal(p[key], before.properties[key], key);
+    assert.equal(p.shape_texture.properties.config, before.properties.shape_texture.properties.config);
+});
+
+test('what validated before still validates, and map_range validates where a number did', () => {
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    const narrow = ajv.compile(base());
+    const wide = ajv.compile(withDynamicValues(base()));
+    const good = [{ size: 4 }, { count: 3, length: '12px', show: true }, { length: 5 }, { sides: 4 }, { sides: { top: 2 } }, { open_sides: { top: 2 } }, { open_sides: '2px' }, { by_state: { default: 1, active: 2 } }, { text: { name: { font_size: 20 } } }, { nested: { deep: { width: 2 } } }, {}];
+    for (const config of good) {
+        assert.equal(narrow(config), true, JSON.stringify(config));
+        assert.equal(wide(config), true, JSON.stringify(config));
+    }
+    for (const config of [{ size: MR }, { length: MR }, { sides: MR }, { text: { name: { font_size: MR } } }, { nested: { deep: { width: MR } } }]) {
+        assert.equal(narrow(config), false, 'not before');
+        assert.equal(wide(config), true, JSON.stringify(wide.errors));
+    }
+    // still wrong: a bad value, a bad descriptor, map_range where it is not taken
+    for (const config of [{ size: 'big' }, { size: -1 }, { size: { map_range: { input: [0, 1] } } }, { size: { map_range: MR.map_range, extra: 1 } }, { show: MR }, { name: MR }]) {
+        assert.equal(wide(config), false, JSON.stringify(config));
+    }
+});
+
+test('an editor field sees the setting as it was', () => {
+    const before = base();
+    const wide = withDynamicValues(before).properties;
+    assert.deepEqual(withoutDynamicBranch(wide.size), before.properties.size);
+    assert.deepEqual(withoutDynamicBranch(wide.count), before.properties.count);
+    assert.deepEqual(withoutDynamicBranch(wide.length), before.properties.length);
+    assert.equal(withoutDynamicBranch(wide.name), wide.name);
+    assert.equal(withoutDynamicBranch(undefined), undefined);
+    // the added alternative itself is not a widened setting (publishing once took it for one and dropped its type)
+    const branch = wide.length.oneOf[2];
+    assert.equal(withoutDynamicBranch(branch), branch);
+    assert.equal(branch.type, 'object');
+});
+
+test('the real card schemas: the cards that take dynamic values have widened settings, the others none', () => {
+    const count = (schema) => { let n = 0; const seen = new Set(); const walk = (x) => { if (!x || typeof x !== 'object' || seen.has(x)) return; seen.add(x); if (x['x-ui-hints']?.dynamic) n++; Object.values(x).forEach(walk); }; walk(schema); return n; };
+    const by = Object.fromEntries(getSchemaEntries().map((e) => [e.tag, count(e.schema)]));
+    for (const tag of ['lcards-button', 'lcards-elbow', 'lcards-slider', 'lcards-chart', 'lcards-data-grid', 'lcards-select-menu']) assert.ok(by[tag] > 0, `${tag}: ${by[tag]}`);
+    for (const tag of ['lcards-msd-card', 'lcards-astrometrics-card', 'lcards-layout-card', 'lcards-alert-overlay']) assert.equal(by[tag], 0, tag);
+});
+
+test('an editor field sees a per-side setting without map_range among its sides', () => {
+    const radius = getButtonSchema().properties.style.properties.border.properties.radius;
+    const sides = (/** @type {any} */ s) => Object.keys(s.oneOf.find((/** @type {any} */ b) => b.type === 'object').properties);
+    assert.ok(sides(radius).includes('map_range'));
+    assert.deepEqual(sides(withoutDynamicBranch(radius)), ['top_left', 'top_right', 'bottom_right', 'bottom_left']);
+});

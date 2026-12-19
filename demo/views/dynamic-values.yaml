@@ -1,0 +1,111 @@
+# Settings that follow an entity (2026-12-19): a number setting written as map_range
+# takes its value from an entity. One slider (LCARdS Test Value) drives every card
+# here: an icon that turns, a border that grows, a text that swells, an elbow whose
+# bar widens, a gauge whose ticks change, a chart whose line thickens.
+title: Follow an entity
+path: dynamic-values
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # the driver
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 12, rows: 1 }
+      # an icon that turns with the value, a border that grows
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        show_icon: true
+        icon: mdi:navigation
+        text:
+          name: { content: HEADING, show: true }
+        icon_style:
+          rotation:
+            map_range: { input: [0, 100], output: [0, 360] }
+        style:
+          border:
+            color: var(--lcars-ui-tertiary)
+            width:
+              map_range: { input: [0, 100], output: [2, 10] }
+        grid_options: { columns: 8, rows: 2 }
+      # a text that swells, following another card's entity by name
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name:
+            content: VOLUME
+            show: true
+            font_size:
+              map_range: { entity: input_number.lcards_test_value, input: [0, 100], output: [12, 40] }
+        grid_options: { columns: 8, rows: 2 }
+      # a rule on the same setting wins while it matches (toggle LCARdS Test Toggle)
+      - type: custom:lcards-button
+        id: dyn-rule-demo
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name: { content: RULE WINS, show: true }
+        style:
+          border:
+            color: var(--lcars-ui-tertiary)
+            width:
+              map_range: { entity: input_number.lcards_test_value, input: [0, 100], output: [0, 12] }
+        rules:
+          - id: dyn-rule-demo-wide
+            when: { entity: input_boolean.lcards_test_toggle, state: "on" }
+            apply:
+              overlays:
+                dyn-rule-demo:
+                  style:
+                    border: { width: 24 }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 2 }
+  - type: grid
+    column_span: 4
+    cards:
+      # an elbow whose bar widens
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: header-left
+          segment:
+            bar_width:
+              map_range: { input: [0, 100], output: [40, 160] }
+            bar_height: 24
+        text:
+          name: { content: BAR WIDTH, show: true }
+        grid_options: { columns: 6, rows: 3 }
+      # a gauge whose major ticks get denser
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: gauge-basic
+        text:
+          name: { content: TICKS, show: true }
+        style:
+          gauge:
+            scale:
+              tick_marks:
+                major:
+                  interval:
+                    map_range: { input: [0, 100], output: [25, 5] }
+        grid_options: { columns: 6, rows: 2 }
+      # a chart whose line thickens (a chart is drawn again on each change)
+      - type: custom:lcards-chart
+        chart_type: line
+        graph_span: 3h
+        sources:
+          - entity: sensor.desk_sensor_temperature
+            name: Temperature
+        style:
+          stroke:
+            width:
+              map_range: { entity: input_number.lcards_test_value, input: [0, 100], output: [1, 8] }
+        grid_options: { columns: 12, rows: 4 }

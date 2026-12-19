@@ -44,6 +44,7 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
+import { collectDynamicValues, dynamicPatch, dynamicEntities } from '../core/bindings/dynamic-values.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -371,6 +372,15 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._rulesCallbackIndex = null;  // Callback index from RulesEngine (SINGLE callback)
         this._lastRulePatches = null;     // Cache of last applied patches
         this._baseConfig = null;          // Snapshot of config before first patch (for revert)
+        // Dynamic values (core/bindings/dynamic-values.js): settings written as
+        // { map_range } are lifted out of the config; their mapped values come back
+        // as the lowest patch in _applyRulePatches
+        /** @type {import('../core/bindings/dynamic-values.js').DynamicSpec[] | null} */
+        this._dynamicSpecs = null;
+        /** @type {Record<string, any> | null} */
+        this._dynamicPatch = null;
+        /** @type {any[] | null} the rules' last patch list, to apply again when a dynamic value changes */
+        this._ruleOverlayPatches = null;
         this._overlayRegistered = false;  // Track if overlay is registered
         this._rulesRegistration = null;   // Last _registerOverlayForRules() args, for re-registering on reconnect
         this._hasRulesToLoad = false;     // Flag to defer rule loading until singletons are ready
@@ -563,7 +573,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // Update internal config; active rule patches stay applied on
                 // the new merged config (theme override, alert mode re-process)
                 this.config = result.mergedConfig;
+                this._takeDynamicValues();
                 this._rebaseRulePatches();
+                this._refreshDynamicValues();
 
                 // Re-scan tracked entities now that we have the final merged config.
                 // This is the authoritative call for all card types — it covers primary
@@ -1015,6 +1027,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (hassFormattersChanged(newHass, oldHass)) {
             this._scheduleTemplateUpdate();
         }
+
+        // Dynamic values follow their entities (nothing to do for a card without any)
+        this._refreshDynamicValues();
 
         // Call card-specific HASS handler
         if (typeof this._handleHassUpdate === 'function') {
@@ -1846,6 +1861,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._rulesCallback = callback; // Store function reference for cleanup
 
         this._overlayRegistered = true;
+        // dynamic values wait for the overlay id (their patch is addressed to it): a
+        // patch worked out before now was stored, not applied
+        this._refreshDynamicValues();
+        if (this._dynamicPatch) this._applyRulePatches(this._ruleOverlayPatches ?? []);
 
         lcardsLog.debug(`[LCARdSCard] Registered overlay for rules: ${this._overlayId}`, {
             tags: this._overlayTags,
@@ -1901,7 +1920,53 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._overlayId = null;
         this._overlayTags = [];
         this._lastRulePatches = null;
+        this._ruleOverlayPatches = null;
+        // worked out again (and applied) at the next registration
+        this._dynamicPatch = null;
         this._overlayRegistered = false;
+    }
+
+    /**
+     * Before `_onConfigSet`: lift the dynamic values out of this.config, and hand
+     * the subclasses that config when it had any (so their own snapshots of the
+     * config never hold a descriptor). A config without any is handed on as it was.
+     * @param {Object} config
+     * @returns {Object}
+     * @protected
+     * @override
+     */
+    _prepareConfig(config) {
+        this._takeDynamicValues();
+        return this._dynamicSpecs ? this.config : config;
+    }
+
+    /**
+     * Lift the dynamic values ({ map_range } settings) out of this.config, so no
+     * renderer reads a descriptor; they are applied as a patch. A config without
+     * any is not touched. Called whenever this.config was replaced by a new one.
+     * @protected
+     */
+    _takeDynamicValues() {
+        const supported = /** @type {any} */ (this.constructor).DYNAMIC_VALUES !== false;
+        const found = supported && this.config ? collectDynamicValues(this.config) : null;
+        this._dynamicSpecs = found ? found.specs : null;
+        if (found) this.config = found.config;
+    }
+
+    /**
+     * Work out the dynamic values again and, when one changed, apply the patches
+     * again (the rules' last ones with the dynamic values beneath them).
+     * @protected
+     */
+    _refreshDynamicValues() {
+        if (!this._dynamicSpecs && !this._dynamicPatch) return;
+        const patch = this._dynamicSpecs
+            ? dynamicPatch(this._dynamicSpecs, (id) => this.hass?.states?.[id], { cardEntity: this.config?.entity ?? null, element: this })
+            : {};
+        const next = Object.keys(patch).length ? patch : null;
+        if (JSON.stringify(next) === JSON.stringify(this._dynamicPatch)) return;
+        this._dynamicPatch = next;
+        if (this._overlayId) this._applyRulePatches(this._ruleOverlayPatches ?? []);
     }
 
     /**
@@ -1956,6 +2021,13 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Find patches for this card's overlay
         const myPatches = overlayPatches.filter(patch => patch.id === this._overlayId);
+        // The dynamic values go in as the lowest patch (the list is highest priority
+        // first), so a rule on the same setting wins. Kept for _refreshDynamicValues.
+        this._ruleOverlayPatches = overlayPatches;
+        if (this._dynamicPatch) {
+            // (no `id`: the merged patch goes into the config, and must not replace the card's own id)
+            myPatches.push({ ...this._dynamicPatch, ruleId: 'dynamic-values', ruleCondition: 'follows an entity' });
+        }
 
         if (myPatches.length === 0) {
             // No patches for this overlay - clear cached patches if any existed
@@ -2822,6 +2894,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         // the entity change never reaches AnimationManager's live speed-adjust
         // binding (Phase 10) at all — not a bug in that binding itself, just
         // nothing telling the core singleton a relevant entity changed.
+        // dynamic values were lifted out of this.config: their entities are tracked from the specs
+        if (this._dynamicSpecs) dynamicEntities(this._dynamicSpecs, this.config?.entity).forEach((id) => trackedEntities.add(id));
         this._extractMapRangeEntities(this.config).forEach(entityId => {
             trackedEntities.add(entityId);
         });

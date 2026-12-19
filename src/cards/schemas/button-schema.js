@@ -8,6 +8,7 @@
  * Editor UI is defined separately in lcards-button-editor.js config.
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, stateIconSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties, letterSpacingSchema } from './common-schemas.js';
@@ -1115,5 +1116,6 @@ export function getButtonSchema(options = {}) {
             },
         };
     }
-    return schema;
+    // number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+    return withDynamicValues(schema);
 }

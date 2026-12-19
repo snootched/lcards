@@ -1,0 +1,86 @@
+/**
+ * Dynamic values (src/core/bindings/dynamic-values.js): a card setting written as
+ * { map_range } is lifted out of the config and comes back as a patch of its
+ * mapped value. A config without one is left untouched.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities } from '../../src/core/bindings/dynamic-values.js';
+
+const MR = (extra = {}) => ({ map_range: { entity: 'sensor.level', input: [0, 100], output: [2, 12], ...extra } });
+const states = {
+    'sensor.level': { state: '50', attributes: { raw: 25 } },
+    'light.desk': { state: 'on', attributes: { brightness: 255 } },
+    'sensor.bad': { state: 'unavailable', attributes: {} },
+};
+const stateOf = (id) => states[id];
+
+test('a config without dynamic values is left alone (null: the card takes its usual path)', () => {
+    const config = { type: 'custom:lcards-button', entity: 'light.desk', style: { border: { width: 4 } }, text: { name: { content: 'A' } } };
+    assert.equal(collectDynamicValues(config), null);
+    assert.equal(collectDynamicValues({}), null);
+});
+
+test('only the exact { map_range } form counts', () => {
+    assert.equal(isMapRangeValue(MR()), true);
+    assert.equal(isMapRangeValue({ map_range: {}, other: 1 }), false, 'another key beside it');
+    assert.equal(isMapRangeValue({ entity: 'sensor.level', input: [0, 1], output: [0, 1] }), false, 'the bare form is not taken on cards');
+    assert.equal(isMapRangeValue({ map_range: [1, 2] }), false);
+    assert.equal(isMapRangeValue('x'), false);
+});
+
+test('dynamic values are found by path and lifted out; the input is not mutated', () => {
+    const config = Object.freeze({ entity: 'light.desk', height: MR(), style: Object.freeze({ border: Object.freeze({ width: MR({ output: [1, 9] }), radius: 8 }) }) });
+    const found = collectDynamicValues(config);
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')).sort(), ['height', 'style.border.width']);
+    assert.deepEqual(found.config, { entity: 'light.desk', style: { border: { radius: 8 } } });
+    assert.ok(isMapRangeValue(config.height), 'the original still holds it');
+});
+
+test('parts that resolve map_range themselves, hold other cards or are lists are not touched', () => {
+    const config = {
+        animations: [{ preset: 'pulse', duration: MR() }],
+        background_animation: [{ preset: 'grid', config: { line_spacing: MR() } }],
+        shape_texture: { preset: 'level', opacity: MR(), config: { fill_pct: MR() } },
+        rules: [{ apply: { overlays: { x: { style: { opacity: MR() } } } } }],
+        tap_action: { action: 'call-service', data: { v: MR() } },
+        card: { type: 'tile', x: MR() },
+        style: { ranges: [{ min: MR() }] },
+    };
+    const found = collectDynamicValues(config);
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')), ['shape_texture.opacity'], 'only the texture\'s own opacity (its config resolves itself)');
+    assert.ok(isMapRangeValue(found.config.animations[0].duration));
+    assert.ok(isMapRangeValue(found.config.shape_texture.config.fill_pct));
+    assert.ok(isMapRangeValue(found.config.style.ranges[0].min), 'a list item is left as it was');
+});
+
+test('resolveMapRange: numbers map and clamp, colours blend, attribute, failures are undefined', () => {
+    assert.equal(resolveMapRange(MR().map_range, states['sensor.level']), 7);
+    assert.equal(resolveMapRange({ entity: 'x', input: [0, 25], output: [0, 10] }, states['sensor.level']), 10, 'clamped by default');
+    assert.equal(resolveMapRange({ entity: 'x', input: [0, 25], output: [0, 10], clamp: false }, states['sensor.level']), 20);
+    assert.equal(resolveMapRange({ attribute: 'raw', input: [0, 100], output: [0, 1] }, states['sensor.level']), 0.25);
+    assert.equal(resolveMapRange({ attribute: 'brightness', input: [0, 255], output: [0, 100] }, states['light.desk']), 100);
+    assert.equal(resolveMapRange(MR().map_range, states['sensor.bad']), undefined, 'not a number');
+    assert.equal(resolveMapRange(MR().map_range, undefined), undefined, 'no entity');
+    assert.equal(resolveMapRange({ input: [0], output: [0, 1] }, states['sensor.level']), undefined, 'a bad range');
+    assert.equal(resolveMapRange({ attribute: 'missing', input: [0, 1], output: [0, 1] }, states['sensor.level']), undefined, 'a missing attribute is not 0');
+    const colour = resolveMapRange({ input: [0, 100], output: ['#000000', '#ffffff'] }, states['sensor.level']);
+    assert.match(String(colour), /^(#7f7f7f|#808080|rgb)/i);
+});
+
+test('dynamicPatch: config-shaped, unresolved values left out, the card entity as the default', () => {
+    const { specs } = collectDynamicValues({
+        entity: 'sensor.level',
+        height: { map_range: { input: [0, 100], output: [40, 140] } },
+        style: { border: { width: MR({ entity: 'sensor.bad' }) }, opacity: MR({ output: [0, 1] }) },
+    });
+    assert.deepEqual(dynamicPatch(specs, stateOf, { cardEntity: 'sensor.level' }), { height: 90, style: { opacity: 0.5 } });
+    assert.deepEqual(dynamicEntities(specs, 'sensor.level').sort(), ['sensor.bad', 'sensor.level']);
+    assert.deepEqual(dynamicPatch(specs, stateOf, {}), { style: { opacity: 0.5 } }, 'no entity anywhere: left out');
+});
+
+test('a mapped number carries no floating-point tail', () => {
+    const mr = { input: [0, 100], output: [0, 12] };
+    assert.equal(resolveMapRange(mr, { state: '10', attributes: {} }), 1.2);
+    assert.equal(resolveMapRange({ input: [0, 100], output: [1, 8] }, { state: '10', attributes: {} }), 1.7);
+});

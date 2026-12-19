@@ -179,11 +179,60 @@ tap_action:
 | `min_height` | number / string | the button's preset: the theme's button height | Smallest height (a number is px). Ignored when `height` is set |
 | [More sizing keys](/cards/common#sizing) | | | `min_width`, `max_height`, `max_width` and how sizes work in a sections grid |
 
+## Settings That Follow an Entity
+
+**Write a number setting as `map_range` and it follows an entity: an icon that turns with a wind direction, a border that grows with a power reading, a text that swells with the volume.** The entity's number is mapped from the range it moves over (`input`) onto the range the setting should take (`output`).
+
+- It works on the number settings of the button, elbow, slider, chart, data grid and select menu, at any depth: `height`, `style.border.width`, a text field's `font_size`, `icon_style.rotation`, a chart's `style.stroke.width`.
+- Without `entity`, the card's own entity is followed.
+- While the entity has no number (`unavailable`, say), the setting falls back to its default.
+
+```yaml live controls
+# Drag the slider: the icon turns from 0 to 360 degrees
+# and the border grows from 2 to 10 px
+type: custom:lcards-button
+entity: input_number.lcards_test_value
+preset: lozenge
+show_icon: true
+icon: mdi:navigation
+text:
+  name:
+    content: HEADING
+    show: true
+icon_style:
+  rotation:
+    map_range:
+      input: [0, 100]
+      output: [0, 360]
+style:
+  border:
+    color: var(--lcars-orange)
+    width:
+      map_range:
+        input: [0, 100]
+        output: [2, 10]
+```
+
+::: details More about settings that follow an entity
+- **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
+- **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
+- **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
+- **Charts:** a chart is drawn again each time a followed setting changes, so prefer an entity that changes now and then to one that changes every second.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `map_range.entity` | string | the card's `entity` | The entity to follow |
+| `map_range.attribute` | string | - | Follow this attribute instead of the state |
+| `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
+| `map_range.output` | `[low, high]` | required | The setting's value at each end of `input` |
+| `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
+
 ## Interaction with Presets and Rules
 
 **A card's look is built in layers, and each layer wins over the one before it.** You only set the values that differ from the preset; anything you leave out comes from the layer below.
 
-- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, then [rule](rules/) patches while the dashboard runs.
+- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, [settings that follow an entity](#settings-that-follow-an-entity), then [rule](rules/) patches while the dashboard runs.
 - To see which layer set each value, open the card editor's [Main Engineering](../cards/main-engineering.md#provenance) tab and its **Provenance** panel.
 
 ```yaml live controls

@@ -8,6 +8,7 @@
  * Editor UI is defined in lcards-select-menu-editor.js.
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import {
     dataSourcesSchema,
@@ -249,7 +250,8 @@ export function getSelectMenuSchema(options = {}) {
     };
 
     // ── Main schema ────────────────────────────────────────────────────────
-    return {
+    // number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+    return withDynamicValues({
         $schema: 'http://json-schema.org/draft-07/schema#',
         $id: 'https://github.com/snootched/lcards/schemas/select-menu-schema',
         title: 'LCARdS Select Menu Card Configuration',
@@ -359,5 +361,5 @@ export function getSelectMenuSchema(options = {}) {
             grid_options: gridOptionsSchema
         },
         additionalProperties: true
-    };
+    });
 }

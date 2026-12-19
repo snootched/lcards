@@ -38,6 +38,7 @@ import { html } from 'lit';
 import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
+import { withoutDynamicBranch } from '../../../cards/schemas/dynamic-values-schema.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -79,7 +80,8 @@ export class LCARdSFormFieldHelper {
             `;
         }
 
-        const schema = editor._getSchemaForPath?.(path);
+        // without the "follows an entity" alternative of a number setting: it is not one of the field's choices
+        const schema = withoutDynamicBranch(editor._getSchemaForPath?.(path));
         if (!schema) {
             return html`
                 <ha-alert alert-type="warning">
@@ -351,7 +353,7 @@ export class LCARdSFormFieldHelper {
                     mode: schema.maximum && schema.maximum <= 100 ? 'slider' : 'box',
                     min: schema.minimum,
                     max: schema.maximum,
-                    step: schema.type === 'integer' ? 1 : (schema.multipleOf || 0.1)
+                    step: isType(schema, 'integer') ? 1 : (schema.multipleOf || 0.1)
                 }
             };
         }
