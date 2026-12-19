@@ -399,3 +399,122 @@ test('a switch links to an entity: its panel edits the condition, a template sho
     expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="text.name.show"][data-follow-template]').length)).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('Chart Studio: a style number and a switch link to an entity there; unlinking takes only that key out', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.evaluate(async () => { await customElements.whenDefined('lcards-chart'); await customElements.get('lcards-chart').getConfigElement(); await customElements.whenDefined('lcards-chart-studio-dialog'); });
+    const open = (config) => page.evaluate(async (config) => {
+        document.querySelector('lcards-chart-studio-dialog')?.remove();
+        const studio = /** @type {any} */ (document.createElement('lcards-chart-studio-dialog'));
+        studio.hass = window.__hass;
+        studio.config = config;
+        window.__saved = null;
+        studio.addEventListener('config-changed', (e) => { window.__saved = e.detail?.config ?? e.detail?.value ?? e.detail; });
+        document.body.appendChild(studio);
+        await studio.updateComplete;
+        window.__studio = studio;
+        window.__sdeep = (selector) => { const out = []; const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.matches(selector)) out.push(el); if (el.shadowRoot) walk(el.shadowRoot); } }; walk(studio.shadowRoot); return out; };
+        const links = new Set();
+        for (const tab of window.__sdeep('ha-tab-group-tab')) {
+            studio._activeTab = tab.getAttribute('value'); studio.requestUpdate(); await studio.updateComplete; await new Promise((r) => setTimeout(r, 150));
+            for (const s of window.__sdeep('lcards-form-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 150));
+            for (const el of window.__sdeep('[data-follow-link]')) links.add(el.getAttribute('data-follow-link'));
+        }
+        return [...links];
+    }, config);
+    const config = { type: 'custom:lcards-chart', chart_type: 'line', sources: [{ entity: 'sensor.demo_level' }], style: { grid: { show: true }, legend: { show: true } } };
+    const links = await open(config);
+    expect(links).toContain('style.stroke.width');
+    expect(links).toContain('style.grid.show');
+    // fixed settings have none
+    expect(links).not.toContain('style.yaxis.decimals');
+    // link a number and a switch (each on the tab that has it)
+    const click = async (sel) => {
+        await page.evaluate(async (sel) => {
+            const s = window.__studio;
+            for (const tab of window.__sdeep('ha-tab-group-tab')) {
+                s._activeTab = tab.getAttribute('value'); s.requestUpdate(); await s.updateComplete; await new Promise((r) => setTimeout(r, 150));
+                for (const sec of window.__sdeep('lcards-form-section')) sec.expanded = true;
+                await new Promise((r) => setTimeout(r, 100));
+                const el = window.__sdeep(sel)[0];
+                if (el) { el.click(); await s.updateComplete; await new Promise((r) => setTimeout(r, 150)); return; }
+            }
+            throw new Error(`not found: ${sel}`);
+        }, sel);
+    };
+    /** Go to the tab that shows an element (false: none does) */
+    const show = (sel) => page.evaluate(async (sel) => {
+        const s = window.__studio;
+        for (const tab of window.__sdeep('ha-tab-group-tab')) {
+            s._activeTab = tab.getAttribute('value'); s.requestUpdate(); await s.updateComplete; await new Promise((r) => setTimeout(r, 150));
+            for (const sec of window.__sdeep('lcards-form-section')) sec.expanded = true;
+            await new Promise((r) => setTimeout(r, 100));
+            if (window.__sdeep(sel)[0]) return true;
+        }
+        return false;
+    }, sel);
+    await click('[data-follow-link="style.stroke.width"]');
+    await click('[data-follow-link="style.grid.show"]');
+    const working = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__studio._workingConfig.style)));
+    expect(Object.keys((await working()).stroke.width)).toEqual(['map_range']);
+    expect((await working()).grid.show).toEqual({ when: { state: 'on' } });
+    // the number's panel: no Smooth field on a chart; its entity is written
+    expect(await show('lcards-form-section[data-follow="style.stroke.width"]')).toBe(true);
+    expect(await page.evaluate(() => window.__sdeep('[data-follow-key="style.stroke.width~smooth"]').length)).toBe(0);
+    await page.evaluate(() => window.__sdeep('[data-follow-key="style.stroke.width~entity"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'sensor.demo_level' } })));
+    await page.waitForTimeout(200);
+    expect((await working()).stroke.width.map_range.entity).toBe('sensor.demo_level');
+    // unlink the switch: the key is gone, and so is nothing else
+    await click('[data-follow-unlink="style.grid.show"]');
+    const style = await working();
+    expect(style.grid?.show).toBeUndefined();
+    expect(style.legend).toEqual({ show: true });
+    // the preview card took the followed value without an error
+    await page.waitForTimeout(1500);
+    expect(errors).toEqual([]);
+});
+
+test('switches that had no editor field: the elbow\'s inner ring sides and a slider component\'s options link to an entity', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const openAll = () => page.evaluate(async () => {
+        const links = new Set();
+        for (const tab of window.__deep('ha-tab-group-tab')) {
+            tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 120));
+            for (let pass = 0; pass < 2; pass++) { for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true; await new Promise((r) => setTimeout(r, 120)); }
+            for (const el of window.__deep('[data-follow-link]')) links.add(el.getAttribute('data-follow-link'));
+        }
+        return [...links];
+    });
+    const clickOnItsTab = (sel) => page.evaluate(async (sel) => {
+        for (const tab of window.__deep('ha-tab-group-tab')) {
+            tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 120));
+            for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 120));
+            const el = window.__deep(sel)[0];
+            if (el) { el.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 200)); return true; }
+        }
+        return false;
+    }, sel);
+
+    // elbow: a segmented frame's inner ring
+    await mountEditor(page, 'lcards-elbow', { type: 'custom:lcards-elbow', entity: 'light.demo', elbow: { type: 'frame', style: 'segmented' } });
+    const elbow = await openAll();
+    for (const side of ['top', 'bottom', 'left', 'right']) expect(elbow, side).toContain(`elbow.frame.segments.inner_frame.${side}.enabled`);
+    expect(await clickOnItsTab('[data-follow-link="elbow.frame.segments.inner_frame.top.enabled"]')).toBe(true);
+    await settle(page);
+    expect(await at(page, 'elbow.frame.segments.inner_frame.top.enabled')).toEqual({ when: { state: 'on' } });
+
+    // slider: the demo component's own options (a switch and a number)
+    await page.evaluate(() => window.__editor?.parentNode?.host?.remove());
+    await mountEditor(page, 'lcards-slider', { type: 'custom:lcards-slider', entity: 'input_number.demo', component: 'demo' });
+    const slider = await openAll();
+    for (const key of ['show_decorations', 'show_animation', 'show_grid', 'show_zone_markers']) expect(slider, key).toContain(key);
+    expect(await clickOnItsTab('[data-follow-link="show_grid"]')).toBe(true);
+    await settle(page);
+    expect(await at(page, 'show_grid')).toEqual({ when: { state: 'on' } });
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="show_grid"][data-follow-when]').length)).toBe(1);
+    expect(errors).toEqual([]);
+});

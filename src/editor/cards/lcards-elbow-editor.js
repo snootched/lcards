@@ -763,6 +763,12 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
 
                     ${lengthField('elbow.frame.segments.gap', 'Gap between rings (px)', segGap, { min: 0, max: 50, mode: 'box' })}
 
+                    <!-- the inner ring's sides, as the frame's own above -->
+                    <lcards-grid-layout columns="2">
+                        ${[['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']].map(([key, label]) =>
+                            FormField.renderField(this, `elbow.frame.segments.inner_frame.${key}.enabled`, { label: `Inner ${label.toLowerCase()} side`, value: (innerFc[key] || {}).enabled !== false }))}
+                    </lcards-grid-layout>
+
                     ${lengthField('elbow.frame.segments.inner_frame.bar_width', 'Inner ring width (left/right)', iDefBW, { min: 1, max: 500, mode: 'slider' })}
 
                     ${lengthField('elbow.frame.segments.inner_frame.bar_height', 'Inner ring height (top/bottom)', iDefBH, { min: 1, max: 500, mode: 'slider' })}

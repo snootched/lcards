@@ -14,6 +14,7 @@ import { escapeHtml } from '../../utils/StringUtils.js';
 import { fireEvent } from 'custom-card-helpers';
 import { dropStrayRangeLabels } from '../utils/slider-config-cleanup.js';
 import { controlSetter, settableAttributes } from '../../cards/slider-control.js';
+import { takesMapRange, takesWhen } from '../../cards/schemas/dynamic-values-schema.js';
 
 // Import shared form components
 import '../components/editors/lcards-color-section-v2.js';
@@ -2605,7 +2606,18 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
         const originalMethod = this._getSchemaForPath;
         this._getSchemaForPath = (path) => {
             if (path === key) {
-                return option;
+                // the option as the component describes it, plus what the card schema
+                // says the setting can follow (map_range, when), so it gets the link control
+                const real = originalMethod?.call(this, path);
+                if (!takesMapRange(real) && !takesWhen(real)) return option;
+                return {
+                    ...option,
+                    type: real.type,
+                    ...(real.pattern ? { pattern: real.pattern } : {}),
+                    properties: real.properties,
+                    additionalProperties: real.additionalProperties,
+                    'x-ui-hints': { ...option['x-ui-hints'], dynamic: true, ...(real['x-ui-hints']?.template ? { template: true } : {}) },
+                };
             }
             return originalMethod?.call(this, path);
         };

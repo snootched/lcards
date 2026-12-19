@@ -42,7 +42,8 @@ export function skipsDynamicValues(key, parentKey) {
 /** On/off settings that follow by name alone. */
 const WHEN_KEYS = new Set(['show_icon', 'show_animation', 'show_decorations', 'show_grid', 'show_zone_markers', 'show_legend', 'zero_line']);
 /** An `enabled` switch follows under these (what the card draws)... */
-const WHEN_ENABLED_UNDER = new Set(['gauge', 'ring', 'segments', 'border', 'frame']);
+// (not a slider's style.track.segments.enabled: the card never reads that key)
+const WHEN_ENABLED_UNDER = new Set(['gauge', 'ring', 'border', 'frame']);
 /** ...and nothing on/off follows under these (how the card behaves). */
 const WHEN_NEVER_UNDER = new Set(['sounds', 'control', 'value_tween', 'drag_badge', 'animation', 'entrance', 'display', 'theme', 'split', 'svg']);
 

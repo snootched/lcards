@@ -189,6 +189,7 @@ test('when: the on/off settings that change what a card shows take it; the ones 
     assert.equal(isFollowedBoolean(button, ['sounds', 'enabled']), false);
     assert.equal(isFollowedBoolean(button, ['interactive']), false);
     assert.equal(isFollowedBoolean(by['lcards-slider'], ['show_grid']), true);
+    assert.equal(isFollowedBoolean(by['lcards-slider'], ['style', 'track', 'segments', 'enabled']), false, 'a key the card never reads');
     assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'locked']), true, 'read-only while a condition holds');
     assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'live_update']), false);
     assert.equal(isFollowedBoolean(by['lcards-chart'], ['style', 'legend', 'show']), true);

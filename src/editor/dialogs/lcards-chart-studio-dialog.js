@@ -135,6 +135,8 @@ export class LCARdSChartStudioDialog extends LitElement {
         this.hass = null;
         this._initialConfig = null;
         this._workingConfig = {};
+        /** Read by the follow panel: a chart's followed settings step (no Smooth field) */
+        this.cardType = 'chart';
         this._activeTab = 'data';
 
         // Create ref for preview container
@@ -293,6 +295,26 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _setConfigValue(path, value) {
         this._updateConfig(path, value);
+    }
+
+    /**
+     * Take a key out of the config, and the objects it leaves empty (FormField's
+     * "Follow an entity" control needs it: unlinking a setting removes it).
+     * @param {string} path - Config path
+     * @private
+     */
+    _removeConfigPath(path) {
+        this._updateConfig(path, undefined);
+        const parts = path.split('.');
+        for (let depth = parts.length - 1; depth > 0; depth--) {
+            const above = parts.slice(0, depth);
+            let node = /** @type {any} */ (this._workingConfig);
+            for (const part of above.slice(0, -1)) node = node?.[part];
+            const key = above[above.length - 1];
+            const value = node?.[key];
+            if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length) break;
+            delete node[key];
+        }
     }
 
     disconnectedCallback() {

@@ -560,3 +560,29 @@ test('when, slider: control.locked follows a condition; a slider on a sensor sta
     expect(await locked()).toBe(true);
     await expectNoErrors(page);
 });
+
+for (const [name, fixture, config, path] of /** @type {const} */ ([
+    ['elbow inner ring side', 'elbow-frame', { type: 'custom:lcards-elbow', entity: 'light.demo', elbow: { type: 'frame', style: 'segmented', frame: { segments: { inner_frame: { top: { enabled: WHEN({ above: 50 }) } } } } } }, 'elbow.frame.segments.inner_frame.top.enabled'],
+    ['slider demo component grid', 'slider-gauge', { type: 'custom:lcards-slider', entity: 'input_number.demo', component: 'demo', show_animation: false, show_grid: WHEN({ above: 50 }) }, 'show_grid'],
+    ['slider demo component decorations', 'slider-gauge', { type: 'custom:lcards-slider', entity: 'input_number.demo', component: 'demo', show_animation: false, show_decorations: WHEN({ above: 50 }) }, 'show_decorations'],
+])) {
+    test(`when, ${name}: ${path} follows the condition, and the drawing with it`, async ({ page }) => {
+        await mountCase(page, fixture, { width: '400', height: '300' });
+        await setLevel(page, '0');
+        await page.evaluate((c) => window.__reconfigure(c), config);
+        await expect.poll(() => at(page, path), { timeout: 10_000 }).toBe(false);
+        // one cycle first: a slider whose config was swapped for another component draws its
+        // pills the other way round until its next style pass (older than this; in the backlog)
+        await setLevel(page, '100');
+        await expect.poll(() => at(page, path)).toBe(true);
+        await setLevel(page, '0');
+        await expect.poll(() => at(page, path)).toBe(false);
+        const off = await drawingOf(page);
+        await setLevel(page, '100');
+        await expect.poll(() => at(page, path)).toBe(true);
+        await expect.poll(() => drawingOf(page), { timeout: 10_000 }).not.toBe(off);
+        await setLevel(page, '0');
+        await expect.poll(() => drawingOf(page), { timeout: 10_000 }).toBe(off);
+        await expectNoErrors(page);
+    });
+}
