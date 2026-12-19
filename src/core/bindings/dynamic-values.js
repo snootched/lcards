@@ -92,8 +92,21 @@ export function isMapRangeValue(v) {
 }
 
 /**
- * @typedef {{ path: string[], mapRange?: Record<string, any>, when?: Record<string, any>, template?: string, boolean?: boolean }} DynamicSpec - one of mapRange, when, template (boolean: the template gives on/off)
+ * @typedef {{ path: string[], mapRange?: Record<string, any>, when?: Record<string, any>, template?: string, boolean?: boolean, merged?: boolean }} DynamicSpec - one of mapRange, when, template (boolean: the template gives on/off)
  */
+
+/**
+ * A `map_range` beside other keys: a setting written as `{ map_range }` over a
+ * preset that has an object there (a colour per state, a padding per side).
+ * The config merge keeps the preset's keys, so the value is no longer only
+ * `map_range`; the setting still follows as a whole.
+ * @param {any} v
+ * @returns {boolean}
+ */
+function isMergedMapRange(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 1
+        && !!v.map_range && typeof v.map_range === 'object' && Array.isArray(v.map_range.input) && Array.isArray(v.map_range.output);
+}
 
 /**
  * The dynamic values of a config, and the config without them (so a renderer
@@ -112,6 +125,8 @@ export function collectDynamicValues(config, { isNumberSetting, isBooleanSetting
         for (const [key, value] of Object.entries(node)) {
             if (skipsDynamicValues(key, path[path.length - 1])) continue;
             if (isMapRangeValue(value)) specs.push({ path: [...path, key], mapRange: value.map_range });
+            // the same, merged into what a preset has for the setting (a colour per state, a padding per side)
+            else if (isMergedMapRange(value)) specs.push({ path: [...path, key], mapRange: value.map_range, merged: true });
             // an on/off setting written as a condition (the card's schema says which settings take one)
             else if (isWhenValue(value) && isBooleanSetting?.([...path, key])) specs.push({ path: [...path, key], when: value.when });
             // a JavaScript template on a number or on/off setting
@@ -125,10 +140,12 @@ export function collectDynamicValues(config, { isNumberSetting, isBooleanSetting
     find(config, []);
     if (!specs.length) return null;
     const copy = JSON.parse(JSON.stringify(config));
-    for (const { path } of specs) {
+    for (const { path, merged } of specs) {
         let node = copy;
         for (const key of path.slice(0, -1)) node = node[key];
-        delete node[path[path.length - 1]];
+        // the preset's own value stays as the setting's default
+        if (merged) delete node[path[path.length - 1]].map_range;
+        else delete node[path[path.length - 1]];
     }
     return { specs, config: copy };
 }

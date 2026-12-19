@@ -185,3 +185,21 @@ test('smooth: a colour glides along its blend (mix: its two colours and where it
     assert.equal(blendColours('red', 'blue', 0), 'red');
     assert.equal(blendColours('red', 'blue', 1), 'blue');
 });
+
+test('a map_range merged into a preset\'s object value follows as a whole, and the preset\'s keys stay as the default', () => {
+    const mapRange = { input: [0, 100], output: ['var(--lcars-blue)', 'var(--lcars-red)'] };
+    // what the config merge gives for `text.default.color: { map_range }` over a preset's colour per state,
+    // and for `padding: { map_range }` over a preset's padding per side
+    const config = {
+        text: { default: { color: { default: 'black', active: 'white', map_range: mapRange } }, name: { padding: { left: 0, right: 24, map_range: { input: [0, 100], output: [2, 30] } } } },
+        // not a range: left alone
+        other: { map_range: { speed: 2 }, size: 4 }
+    };
+    const found = collectDynamicValues(config);
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')), ['text.default.color', 'text.name.padding']);
+    assert.deepEqual(found.config.text.default.color, { default: 'black', active: 'white' });
+    assert.deepEqual(found.config.text.name.padding, { left: 0, right: 24 });
+    assert.deepEqual(found.config.other, config.other);
+    const patch = dynamicPatch(found.specs.filter((s) => s.path.at(-1) === 'padding'), () => ({ state: '50' }), { cardEntity: 'sensor.level' });
+    assert.equal(patch.text.name.padding, 16);
+});

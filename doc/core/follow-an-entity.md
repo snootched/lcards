@@ -28,7 +28,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 
 ## In the Editor
 
-**Every field that can follow an entity has a link button beside it: a chain-link icon to the right of the field.** Click it and the field turns into a small panel; click the unlink button (a crossed-out link) in the panel's header to go back to a plain value. What the panel writes is the YAML described in the sections below.
+**A field that can follow an entity has a link button beside it: a chain-link icon to the right of the field.** Click it and the field turns into a small panel; click the unlink button (a crossed-out link) in the panel's header to go back to a plain value. What the panel writes is the YAML described in the sections below.
 
 - A number or a colour shows the entity, the range the entity moves over, and the setting's value at each end of that range.
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
@@ -127,7 +127,7 @@ text:
 ```
 
 ::: details More about when
-- **Which switches:** the ones that change what a card shows: `show_icon`, a text field's `show`, a slider's tick marks, scale labels and border caps, an elbow frame's sides, a chart's grid, legend, data labels and axis parts.
+- **Which switches:** the ones that change what a card shows: `show_icon`, a text field's `show`, a slider's tick marks, scale labels, border caps and indicator borders, the decorations of a slider component, an elbow frame's sides, a chart's grid, legend, data labels, axis parts and zero line.
 - **Which do not:** the ones that change how a card behaves (sounds, tweens, the slider's drag badge), with one exception: a slider's `control.locked` takes `when`, so a slider can be read-only while a condition holds. A slider on a sensor is always read-only, whatever the condition gives.
 :::
 

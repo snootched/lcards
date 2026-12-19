@@ -121,15 +121,16 @@ export class LCARdSFormFieldHelper {
         // A setting that can follow an entity: its panel while it does, else the
         // field with the link button beside it
         const configValue = editor._getConfigValue?.(path);
-        // (a caller's own value for a switch, such as "on once its block exists", does not stop it following)
-        if (!(/** @type {any} */ (options))._plain && (options.value === undefined || followKind(fullSchema) === 'boolean') && !options.disabled && canFollow(editor, fullSchema)) {
+        // (a caller's own value is what the field shows while the setting is unset, such as the card's
+        // default or "on once its block exists": it does not stop the setting following)
+        if (!(/** @type {any} */ (options))._plain && !options.disabled && canFollow(editor, fullSchema)) {
             if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
             // a number written as a template: its code, not a number box showing nothing
             const kind = followKind(fullSchema);
             if (isWhenValue(configValue) && kind === 'boolean') return renderWhenPanel(editor, path, configValue, label);
             if (isJsTemplate(configValue) && kind !== 'color') return renderTemplatePanel(editor, path, configValue, label, kind);
             // (_plain: the field itself, this once without the button)
-            return renderFollowButton(editor, path, fullSchema, configValue,
+            return renderFollowButton(editor, path, fullSchema, configValue ?? options.value,
                 this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
         }
 

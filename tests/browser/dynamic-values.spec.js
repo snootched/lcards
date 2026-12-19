@@ -47,6 +47,31 @@ test('button: the drawing changes with the bound value', async ({ page }) => {
     await expect.poll(svg).not.toBe(low);
 });
 
+test('a setting written as map_range over a preset\'s object (a colour per state, a padding per side) follows as a whole', async ({ page }) => {
+    // the lozenge preset has text.default.color per state and a text padding per side: the config
+    // merge puts map_range beside the preset's keys
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '50');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        text: { default: { color: BIND(['#000000', '#ffffff'], { smooth: 0 }) }, name: { content: 'LEVEL', show: true, padding: BIND([2, 30], { smooth: 0 }) } },
+    });
+    await expect.poll(() => at(page, 'text.name.padding')).toBe(16);
+    expect(typeof await at(page, 'text.default.color')).toBe('string');
+    const svg = () => page.evaluate(async () => { const c = /** @type {any} */ (window).__card; await c.updateComplete; return c.shadowRoot.innerHTML; });
+    const mid = await svg();
+    expect(mid).not.toContain('[object Object]');
+    await setLevel(page, '100');
+    await expect.poll(() => at(page, 'text.name.padding')).toBe(30);
+    await expect.poll(svg).not.toBe(mid);
+    // no number: the preset's own value is the default again
+    await setLevel(page, 'unavailable');
+    await expect.poll(async () => typeof await at(page, 'text.name.padding')).toBe('object');
+    expect(typeof await at(page, 'text.default.color')).toBe('object');
+    expect(JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).__card.config))).not.toContain('map_range');
+    await expectNoErrors(page);
+});
+
 test('an entity with no number leaves the default; its number brings the value back', async ({ page }) => {
     await mountCase(page, 'button-lozenge');
     await setLevel(page, 'unavailable');

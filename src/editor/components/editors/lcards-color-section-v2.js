@@ -898,7 +898,12 @@ export class LCARdSColorSectionV2 extends LitElement {
     _renderFollows(path, value, label, yamlOnly = false) {
         const ed = this.editor;
         if (!yamlOnly && typeof ed._setConfigValue === 'function' && typeof ed._removeConfigPath === 'function') {
-            return renderFollowPanel(ed, path, null, value, label, this.valueKind === 'number' ? 'number' : 'color');
+            // back to the colour it had (the range's first end): removing it would take the state, or the colour, away
+            const first = value?.map_range?.output?.[0];
+            const unlink = (typeof first === 'string' || typeof first === 'number')
+                ? () => { ed._removeConfigPath(path); ed._setConfigValue(path, first); }
+                : undefined;
+            return renderFollowPanel(ed, path, null, value, label, this.valueKind === 'number' ? 'number' : 'color', unlink);
         }
         return html`<lcards-message type="info" .message=${`${label} follows an entity. Edit it on the YAML tab.`}></lcards-message>`;
     }

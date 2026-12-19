@@ -122,12 +122,14 @@ test('a colour that follows an entity shows its panel in the colour section, wit
     expect(panels).toContain('style.border.color.active');
     expect(errors).toEqual([]);
 
-    // the panel edits the colour in place, and unlinking one state leaves the others
+    // the panel edits the colour in place; unlinking one state leaves the others, and the state
+    // goes back to the first colour of its range (it does not vanish from the list)
     await page.evaluate(() => window.__deep('[data-follow-unlink="style.border.color.active"]')[0].click());
     await settle(page);
-    expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)' });
-    // and the section shows it: that state's panel is gone
+    expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)', active: 'var(--lcars-blue)' });
+    // and the section shows it: that state's panel is gone, its link button is back
     expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="style.border.color.active"]').length)).toBe(0);
+    expect(await page.evaluate(() => window.__deep('[data-follow-link="style.border.color.active"]').length)).toBe(1);
     expect((await at(page, 'style.card.color.background')).map_range.output).toHaveLength(2);
 });
 
@@ -151,10 +153,10 @@ test('a colour state links from the colour section: a state map keeps its other 
     await click('style.card.color.background.default');
     await settle(page);
     expect(await at(page, 'style.card.color.background')).toEqual({ map_range: { input: [0, 100], output: ['var(--lcars-orange)', 'var(--lcars-red)'] } });
-    // unlink: back to no colour set
+    // unlink: back to the colour it had
     await page.evaluate(() => window.__deep('[data-follow-unlink="style.card.color.background"]')[0].click());
     await settle(page);
-    expect(await at(page, 'style.card.color.background')).toBeUndefined();
+    expect(await at(page, 'style.card.color.background')).toBe('var(--lcars-orange)');
 });
 
 test('border width and radius, and a text padding, link from their own editors and show the panel', async ({ page }) => {
@@ -516,5 +518,38 @@ test('switches that had no editor field: the elbow\'s inner ring sides and a sli
     await settle(page);
     expect(await at(page, 'show_grid')).toEqual({ when: { state: 'on' } });
     expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="show_grid"][data-follow-when]').length)).toBe(1);
+    expect(errors).toEqual([]);
+});
+
+test('a field that shows a default (the elbow frame\'s bar sizes) and the divider colour have the link button and the panel', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-elbow', { type: 'custom:lcards-elbow', entity: 'light.demo', elbow: { type: 'frame' } });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    // the field shows the card's default (90) while the setting is unset: it can still follow
+    expect(await page.evaluate(() => window.__deep('[data-follow-link="elbow.frame.bar_width"]').length)).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-link="elbow.frame.bar_width"]')[0].click());
+    await settle(page);
+    expect((await at(page, 'elbow.frame.bar_width')).map_range.input).toEqual([0, 100]);
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="elbow.frame.bar_width"]').length)).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="elbow.frame.bar_width"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'elbow.frame.bar_width')).toBeUndefined();
+
+    // the divider colour is a colour picker of its own: a followed value shows the panel, not a broken picker
+    const follows = { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: ['var(--lcars-blue)', 'var(--lcars-red)'] } };
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', show_icon: true, icon: 'mdi:alert', divider: { width: 4, color: follows } });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="divider.color"]').length)).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="divider.color"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'divider.color')).toBeUndefined();
+    expect(await page.evaluate(() => window.__deep('[data-follow-link="divider.color"]').length)).toBe(1);
     expect(errors).toEqual([]);
 });

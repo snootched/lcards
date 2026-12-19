@@ -188,19 +188,36 @@ export function renderFollowButton(editor, path, schema, current, field) {
  * @param {any} editor @param {string} path @param {any} schema @param {{ map_range: Record<string, any> }} value
  * @param {string} label
  * @param {'number' | 'color'} [kind] - for a caller that knows it without a schema (a colour section)
+ * @param {() => void} [unlink] - what "back to a plain value" does, when it is not "remove the setting"
  */
-export function renderFollowPanel(editor, path, schema, value, label, kind) {
+export function renderFollowPanel(editor, path, schema, value, label, kind, unlink) {
     return renderFollowPanelWith(path, label, value, {
         kind: kind ?? (followKind(schema) === 'color' ? 'color' : 'number'), hass: editor.hass, cardEntity: editor.config?.entity,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
-        unlink: () => editor._removeConfigPath(path),
+        unlink: unlink ?? (() => editor._removeConfigPath(path)),
         writeKey: (key, v) => {
             // a list is replaced whole (a merge of lists is not by index)
             if (v === undefined || Array.isArray(v)) editor._removeConfigPath(`${path}.map_range.${key}`);
             if (v !== undefined) editor._setConfigValue(`${path}.map_range.${key}`, v);
         },
     });
+}
+
+/**
+ * A hand-written field of a card editor setting (one not drawn by FormField):
+ * its panel while the setting follows an entity, else the field with the link
+ * button beside it. A setting that cannot follow gets the field as it is.
+ * @param {any} editor - the card editor @param {string} path @param {string} label
+ * @param {any} field - the field's template @param {any} [shown] - the value the field shows while the setting is unset
+ */
+export function renderFollowable(editor, path, label, field, shown) {
+    const schema = editor?._getSchemaForPath?.(path);
+    if (!canFollow(editor, schema)) return field;
+    const value = editor._getConfigValue?.(path);
+    if (isMapRangeValue(value)) return renderFollowPanel(editor, path, schema, value, label);
+    if (isJsTemplate(value) && followKind(schema) === 'number') return renderTemplatePanel(editor, path, value, label, 'number');
+    return renderFollowButton(editor, path, schema, value ?? shown, field);
 }
 
 /** @type {WeakMap<any, { editor: any, off: () => void }>} */
