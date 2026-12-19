@@ -17,7 +17,7 @@
  */
 
 import * as commonSchemas from '../../src/cards/schemas/common-schemas.js';
-import { withoutDynamicBranch, dynamicValueSchema, templateValueSchema } from '../../src/cards/schemas/dynamic-values-schema.js';
+import { withoutDynamicBranch, dynamicValueSchema, numberFollowsSchema, onOffFollowsSchema, takesWhen } from '../../src/cards/schemas/dynamic-values-schema.js';
 import { objectSchema as astrometricsObjectSchema, sceneActionSchema as astrometricsActionSchema } from '../../src/cards/schemas/astrometrics-schema.js';
 
 /** Subsystems published as their own files: [file name, source schema]. */
@@ -56,8 +56,11 @@ export function stripSchema(node) {
   // type list plus properties.map_range): published as "the setting as it was, or
   // the shared dynamic value", which validates the same in about half the bytes
   // (the dynamic value becomes one $ref).
+  if (takesWhen(node)) {
+    return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(onOffFollowsSchema)] };
+  }
   if (node['x-ui-hints']?.dynamic === true && node.properties?.map_range) {
-    return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(dynamicValueSchema), ...(node['x-ui-hints'].template ? [stripSchema(templateValueSchema)] : [])] };
+    return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(node['x-ui-hints'].template ? numberFollowsSchema : dynamicValueSchema)] };
   }
   const out = {};
   // Home Assistant's older names (`x-legacy-values` on an enum: call-service) still
@@ -96,7 +99,8 @@ const keyOf = (node) => JSON.stringify(node);
 function exportNames() {
   const names = new Map();
   names.set(keyOf(stripSchema(dynamicValueSchema)), 'dynamic_value');
-  names.set(keyOf(stripSchema(templateValueSchema)), 'template_value');
+  names.set(keyOf(stripSchema(numberFollowsSchema)), 'number_follows');
+  names.set(keyOf(stripSchema(onOffFollowsSchema)), 'on_off_follows');
   for (const [name, value] of Object.entries(commonSchemas)) {
     if (value && typeof value === 'object') {
       const key = keyOf(stripSchema(value));

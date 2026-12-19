@@ -136,3 +136,35 @@ test('smooth: a number through map_range glides (300 ms unless set), colours and
     assert.equal(glide(0, 10, 2), 10);
     assert.ok(glide(0, 10, 0.5) > 5 && glide(0, 10, 0.5) < 10, 'eased out: past halfway at half time');
 });
+
+test('when: an on/off setting follows a condition; a JavaScript template gives true or false', async () => {
+    const { resolveWhen, templateBoolean, isWhenValue, dynamicValues } = await import('../../src/core/bindings/dynamic-values.js');
+    const st = (state, attributes = {}) => ({ state, attributes });
+    assert.equal(resolveWhen({ state: 'on' }, st('on')), true);
+    assert.equal(resolveWhen({ state: 'on' }, st('off')), false);
+    assert.equal(resolveWhen({ not_state: 'unavailable' }, st('unavailable')), false);
+    assert.equal(resolveWhen({ not_state: 'off' }, st('unavailable')), true);
+    assert.equal(resolveWhen({ above: 50 }, st('51')), true);
+    assert.equal(resolveWhen({ above: 50 }, st('50')), false);
+    assert.equal(resolveWhen({ at_least: 50 }, st('50')), true);
+    assert.equal(resolveWhen({ above: 20, below: 80 }, st('50')), true);
+    assert.equal(resolveWhen({ above: 20, below: 80 }, st('90')), false);
+    assert.equal(resolveWhen({ at_most: 5 }, st('unavailable')), false, 'no number: a numeric comparison does not hold');
+    assert.equal(resolveWhen({ attribute: 'brightness', above: 100 }, st('on', { brightness: 200 })), true);
+    assert.equal(resolveWhen({ state: 'on' }, undefined), undefined, 'no entity: the default applies');
+    assert.equal(resolveWhen({ entity: 'a.b' }, st('on')), undefined, 'no comparison: the default applies');
+    assert.equal(templateBoolean(true), true);
+    assert.equal(templateBoolean(' False '), false);
+    assert.equal(templateBoolean('yes'), undefined);
+    assert.equal(isWhenValue({ when: { state: 'on' } }), true);
+    assert.equal(isWhenValue({ when: { state: 'on' }, x: 1 }), false);
+
+    const config = { show_icon: { when: { state: 'on' } }, text: { name: { show: '[[[ return true ]]]' } }, sounds: { enabled: { when: { state: 'on' } } } };
+    assert.equal(collectDynamicValues(config), null, 'without a schema nothing is lifted');
+    const found = collectDynamicValues(config, { isBooleanSetting: (path) => ['show_icon', 'text.name.show'].includes(path.join('.')) });
+    assert.deepEqual(found.specs.map((s) => s.path.join('.')), ['show_icon', 'text.name.show']);
+    assert.deepEqual(found.config.sounds.enabled, { when: { state: 'on' } }, 'a setting that does not follow keeps what was written');
+    assert.deepEqual(dynamicEntities(found.specs, 'light.x'), ['light.x']);
+    const values = dynamicValues(found.specs, () => st('on'), { cardEntity: 'light.x', evaluate: () => 'true' });
+    assert.deepEqual(values.map((v) => [v.path.join('.'), v.value, v.smooth]), [['show_icon', true, 0], ['text.name.show', true, 0]]);
+});

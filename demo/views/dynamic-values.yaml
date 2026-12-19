@@ -74,6 +74,22 @@ sections:
                     border: { width: 24 }
         tap_action: { action: toggle }
         grid_options: { columns: 8, rows: 2 }
+      # on/off settings by when: the icon shows above 50, the warning text above 70
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        icon: mdi:alert
+        show_icon:
+          when: { above: 50 }
+        text:
+          name: { content: SHOWS WHEN, show: true }
+          warning:
+            content: TOO HIGH
+            position: top-right
+            show:
+              when: { above: 70 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
       # numbers by JavaScript template (toggle it): border 12 or 2 px, icon a quarter turn
       - type: custom:lcards-button
         entity: input_boolean.lcards_test_toggle

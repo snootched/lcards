@@ -25,6 +25,54 @@ import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
  * @returns {boolean}
  */
 /**
+ * A value in the `when` form: an object whose only key is `when`.
+ * @param {any} v
+ * @returns {boolean}
+ */
+export function isWhenValue(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1
+        && !!v.when && typeof v.when === 'object' && !Array.isArray(v.when);
+}
+
+/**
+ * A `when` resolved against an entity's state: every comparison it gives must hold.
+ * @param {Record<string, any>} when
+ * @param {any} entity - the Home Assistant state object, or undefined
+ * @returns {boolean | undefined} undefined when it cannot resolve (no entity, no comparison)
+ */
+export function resolveWhen(when, entity) {
+    if (!entity || !when) return undefined;
+    const raw = when.attribute ? entity.attributes?.[when.attribute] : entity.state;
+    const text = raw === undefined || raw === null ? '' : String(raw);
+    let asked = false;
+    let ok = true;
+    if (when.state !== undefined) { asked = true; ok = ok && text === String(when.state); }
+    if (when.not_state !== undefined) { asked = true; ok = ok && text !== String(when.not_state); }
+    const bounds = /** @type {const} */ ([['above', (n, b) => n > b], ['at_least', (n, b) => n >= b], ['below', (n, b) => n < b], ['at_most', (n, b) => n <= b]]);
+    for (const [key, holds] of bounds) {
+        if (when[key] === undefined || when[key] === null) continue;
+        asked = true;
+        const n = text.trim() === '' ? NaN : Number(text);
+        const bound = Number(when[key]);
+        // no number (unavailable, a text state): a numeric comparison does not hold
+        ok = ok && Number.isFinite(n) && Number.isFinite(bound) && holds(n, bound);
+    }
+    return asked ? ok : undefined;
+}
+
+/**
+ * A template's result as an on/off setting takes it: true or false, or
+ * undefined (the setting's own default applies).
+ * @param {any} result
+ * @returns {boolean | undefined}
+ */
+export function templateBoolean(result) {
+    if (typeof result === 'boolean') return result;
+    const text = typeof result === 'string' ? result.trim().toLowerCase() : '';
+    return text === 'true' ? true : text === 'false' ? false : undefined;
+}
+
+/**
  * A template's result as a number setting takes it: a number, or undefined
  * (the setting's own default applies).
  * @param {any} result
@@ -42,7 +90,7 @@ export function isMapRangeValue(v) {
 }
 
 /**
- * @typedef {{ path: string[], mapRange?: Record<string, any>, template?: string }} DynamicSpec - one of mapRange, template
+ * @typedef {{ path: string[], mapRange?: Record<string, any>, when?: Record<string, any>, template?: string, boolean?: boolean }} DynamicSpec - one of mapRange, when, template (boolean: the template gives on/off)
  */
 
 /**
@@ -50,10 +98,10 @@ export function isMapRangeValue(v) {
  * never reads the descriptor). Values inside lists are left as they are: a
  * patch cannot address one list item.
  * @param {any} config
- * @param {{ isNumberSetting?: (path: string[]) => boolean }} [options] - isNumberSetting: whether the setting at a path is a number that can follow (without it no template is lifted)
+ * @param {{ isNumberSetting?: (path: string[]) => boolean, isBooleanSetting?: (path: string[]) => boolean }} [options] - whether the setting at a path is a number, or an on/off setting, that can follow (without them no template and no `when` is lifted)
  * @returns {{ specs: DynamicSpec[], config: any } | null} null when there are none (the config is untouched)
  */
-export function collectDynamicValues(config, { isNumberSetting } = {}) {
+export function collectDynamicValues(config, { isNumberSetting, isBooleanSetting } = {}) {
     /** @type {DynamicSpec[]} */
     const specs = [];
     /** @param {any} node @param {string[]} path */
@@ -62,8 +110,13 @@ export function collectDynamicValues(config, { isNumberSetting } = {}) {
         for (const [key, value] of Object.entries(node)) {
             if (skipsDynamicValues(key, path[path.length - 1])) continue;
             if (isMapRangeValue(value)) specs.push({ path: [...path, key], mapRange: value.map_range });
-            // a JavaScript template on a number setting (the card's schema says which those are)
-            else if (isJsTemplate(value)) { if (isNumberSetting?.([...path, key])) specs.push({ path: [...path, key], template: value }); }
+            // an on/off setting written as a condition (the card's schema says which settings take one)
+            else if (isWhenValue(value) && isBooleanSetting?.([...path, key])) specs.push({ path: [...path, key], when: value.when });
+            // a JavaScript template on a number or on/off setting
+            else if (isJsTemplate(value)) {
+                if (isNumberSetting?.([...path, key])) specs.push({ path: [...path, key], template: value });
+                else if (isBooleanSetting?.([...path, key])) specs.push({ path: [...path, key], template: value, boolean: true });
+            }
             else find(value, [...path, key]);
         }
     };
@@ -130,7 +183,7 @@ export function resolveMapRange(mapRange, entity, { element = null } = {}) {
  * @returns {string[]}
  */
 export function dynamicEntities(specs, cardEntity) {
-    return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange), cardEntity)).filter((id) => id !== null))]);
+    return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange || s.when).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange ?? s.when), cardEntity)).filter((id) => id !== null))]);
 }
 
 /** How long a followed number glides to a new value when `map_range.smooth` is not set, in ms. */
@@ -143,13 +196,14 @@ export const DEFAULT_SMOOTH = 300;
  * @param {DynamicSpec[]} specs
  * @param {(entityId: string) => any} stateOf
  * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any }} [options] - evaluate: runs a template spec
- * @returns {{ path: string[], value: number | string, smooth: number }[]}
+ * @returns {{ path: string[], value: number | string | boolean, smooth: number }[]}
  */
 export function dynamicValues(specs, stateOf, { cardEntity = null, element = null, evaluate } = {}) {
     const out = [];
-    for (const { path, mapRange, template } of specs) {
-        const id = mapRange ? mapRangeEntity(mapRange, cardEntity) : null;
-        const value = template !== undefined ? templateNumber(evaluate?.(template))
+    for (const { path, mapRange, when, template, boolean } of specs) {
+        const id = mapRange || when ? mapRangeEntity(/** @type {any} */ (mapRange ?? when), cardEntity) : null;
+        const value = template !== undefined ? (boolean ? templateBoolean(evaluate?.(template)) : templateNumber(evaluate?.(template)))
+            : id && when ? resolveWhen(when, stateOf(id))
             : id && mapRange ? resolveMapRange(mapRange, stateOf(id), { element }) : undefined;
         if (value === undefined) continue;
         const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);

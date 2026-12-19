@@ -355,3 +355,47 @@ test('hand-written animation presets (rotate, bounce, skew) link their own param
     expect(panels).toContain('text.default.padding');
     expect(errors).toEqual([]);
 });
+
+test('a switch links to an entity: its panel edits the condition, a template shows its code, unlink goes back to a switch', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', icon: 'mdi:alert', show_icon: true, text: { name: { content: 'X', show: '[[[ return true ]]]' } } });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+        for (let pass = 0; pass < 3; pass++) {
+            for (const el of window.__deep('.editor-item-header')) if (!el.dataset.opened) { el.dataset.opened = '1'; el.click(); }
+            for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 150));
+        }
+    });
+    const links = await page.evaluate(() => window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link')));
+    expect(links).toContain('show_icon');
+    // settings that change how the card behaves have no link button
+    for (const no of ['sounds.enabled', 'interactive', 'debug_zones']) expect(links, no).not.toContain(no);
+    await page.evaluate(() => window.__deep('[data-follow-link="show_icon"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect(await at(page, 'show_icon')).toEqual({ when: { state: 'on' } });
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="show_icon"][data-follow-when]').length)).toBe(1);
+    const change = async (key, value) => {
+        await page.evaluate(({ key, value }) => window.__deep(`[data-follow-key="show_icon~${key}"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value } })), { key, value });
+        await settle(page);
+        await page.waitForTimeout(250);
+    };
+    await change('entity', 'sensor.demo_level');
+    await change('comparison', 'above');
+    expect(await at(page, 'show_icon')).toEqual({ when: { entity: 'sensor.demo_level', above: 50 } });
+    await change('above', 70);
+    await change('comparison', 'between');
+    expect(await at(page, 'show_icon')).toEqual({ when: { entity: 'sensor.demo_level', above: 70, below: 100 } });
+    await change('below', 90);
+    await change('comparison', 'not_state');
+    expect(await at(page, 'show_icon')).toEqual({ when: { entity: 'sensor.demo_level', not_state: 'on' } });
+    await page.evaluate(() => window.__deep('[data-follow-unlink="show_icon"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect(await at(page, 'show_icon')).toBeUndefined();
+    // a template on a switch: its code
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="text.name.show"][data-follow-template]').length)).toBe(1);
+    expect(errors).toEqual([]);
+});

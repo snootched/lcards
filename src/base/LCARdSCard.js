@@ -45,7 +45,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
 import { collectDynamicValues, dynamicValues, patchOf, glide, dynamicEntities } from '../core/bindings/dynamic-values.js';
-import { isFollowedNumber } from '../cards/schemas/dynamic-values-schema.js';
+import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 
 /**
@@ -1970,7 +1970,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         const supported = /** @type {any} */ (this.constructor).DYNAMIC_VALUES !== false;
         const schema = supported ? window.lcards?.core?.configManager?.getCardSchema?.(/** @type {any} */ (this.constructor).CARD_TYPE) : null;
         const found = supported && this.config
-            ? collectDynamicValues(this.config, { isNumberSetting: schema ? (path) => isFollowedNumber(schema, path) : undefined })
+            ? collectDynamicValues(this.config, {
+                isNumberSetting: schema ? (path) => isFollowedNumber(schema, path) : undefined,
+                isBooleanSetting: schema ? (path) => isFollowedBoolean(schema, path) : undefined,
+            })
             : null;
         this._dynamicTemplateResults = null;
         // a new config's values apply at once: no glide from the old config's values

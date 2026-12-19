@@ -38,3 +38,25 @@ export function skipsDynamicValues(key, parentKey) {
     if (key === 'config' && parentKey === 'shape_texture') return true;
     return FIXED_SETTINGS.has(key) || FIXED_SETTINGS.has(`${parentKey}.${key}`);
 }
+
+/** On/off settings that follow by name alone. */
+const WHEN_KEYS = new Set(['show_icon', 'show_animation', 'show_decorations', 'show_grid', 'show_zone_markers', 'show_legend', 'zero_line']);
+/** An `enabled` switch follows under these (what the card draws)... */
+const WHEN_ENABLED_UNDER = new Set(['gauge', 'ring', 'segments', 'border', 'frame']);
+/** ...and nothing on/off follows under these (how the card behaves). */
+const WHEN_NEVER_UNDER = new Set(['sounds', 'control', 'value_tween', 'drag_badge', 'animation', 'entrance', 'display', 'theme', 'split', 'svg']);
+
+/**
+ * Whether the on/off setting at a path can follow an entity (`{ when }`, or a
+ * JavaScript template): the switches that change what a card shows. The ones
+ * that change how it behaves (sounds, a slider's control, tweens) do not.
+ * @param {string[]} path - the config path; a named part (a text field) counts as any name
+ * @returns {boolean}
+ */
+export function followsWhen(path) {
+    const key = path[path.length - 1];
+    const above = path.slice(0, -1);
+    if (above.some((k, i) => skipsDynamicValues(k, above[i - 1]) || WHEN_NEVER_UNDER.has(k))) return false;
+    if (key === 'show' || WHEN_KEYS.has(key)) return true;
+    return key === 'enabled' && above.some((k) => WHEN_ENABLED_UNDER.has(k));
+}

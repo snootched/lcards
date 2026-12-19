@@ -12,10 +12,10 @@
 import { html, nothing } from 'lit';
 import './lcards-form-section.js';
 import './lcards-color-picker.js';
-import { takesMapRange, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
-import { isMapRangeValue, isJsTemplate, DEFAULT_SMOOTH } from '../../../core/bindings/dynamic-values.js';
+import { takesMapRange, takesWhen, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
+import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH } from '../../../core/bindings/dynamic-values.js';
 
-export { isMapRangeValue, isJsTemplate };
+export { isMapRangeValue, isWhenValue, isJsTemplate };
 
 /**
  * Whether the field at a schema can follow an entity in this editor.
@@ -24,7 +24,7 @@ export { isMapRangeValue, isJsTemplate };
  * @returns {boolean}
  */
 export function canFollow(editor, schema) {
-    return typeof editor?._setConfigValue === 'function' && typeof editor?._removeConfigPath === 'function' && takesMapRange(schema);
+    return typeof editor?._setConfigValue === 'function' && typeof editor?._removeConfigPath === 'function' && (takesMapRange(schema) || takesWhen(schema));
 }
 
 /**
@@ -34,7 +34,9 @@ export function canFollow(editor, schema) {
  * @returns {{ map_range: Record<string, any> }}
  */
 export function startMapRange(schema, current) {
-    return startFollow(followKind(schema), current, { low: schema?.minimum, high: schema?.maximum });
+    // an on/off setting starts as "on while the entity is on"
+    if (takesWhen(schema)) return /** @type {any} */ ({ when: { state: 'on' } });
+    return startFollow(followKind(schema) === 'color' ? 'color' : 'number', current, { low: schema?.minimum, high: schema?.maximum });
 }
 
 /**
@@ -189,7 +191,7 @@ export function renderFollowButton(editor, path, schema, current, field) {
  */
 export function renderFollowPanel(editor, path, schema, value, label, kind) {
     return renderFollowPanelWith(path, label, value, {
-        kind: kind ?? followKind(schema), hass: editor.hass, cardEntity: editor.config?.entity,
+        kind: kind ?? (followKind(schema) === 'color' ? 'color' : 'number'), hass: editor.hass, cardEntity: editor.config?.entity,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
         unlink: () => editor._removeConfigPath(path),
@@ -234,12 +236,15 @@ export function unwatchEditorConfig(host) {
  * The panel of a number setting written as a JavaScript template: the code, and
  * a button back to a number.
  * @param {any} editor @param {string} path @param {string} value @param {string} label
+ * @param {'number' | 'boolean'} [kind]
  */
-export function renderTemplatePanel(editor, path, value, label) {
+export function renderTemplatePanel(editor, path, value, label, kind = 'number') {
+    const back = kind === 'boolean' ? 'Back to a switch' : 'Back to a number';
+    const what = kind === 'boolean' ? 'true or false' : 'the number';
     return html`
         <lcards-form-section data-follow=${path} data-follow-template header=${`${label}: a template`} icon="mdi:code-braces" nested outlined ?expanded=${true}
-            description="A JavaScript template that returns the number. It runs again when the card's entity changes.">
-            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a number'} title="Back to a number"
+            description=${`A JavaScript template that returns ${what}. It runs again when the card's entity changes.`}>
+            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${back} title=${back}
                 @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
@@ -250,5 +255,94 @@ export function renderTemplatePanel(editor, path, value, label) {
                     // kept a template while it is edited: anything else would turn the panel back into a number field
                     if (isJsTemplate(text)) editor._setConfigValue(path, text);
                 }}></ha-code-editor>
+        </lcards-form-section>`;
+}
+
+const COMPARISONS = [
+    { value: 'state', label: 'is' },
+    { value: 'not_state', label: 'is not' },
+    { value: 'above', label: 'is above' },
+    { value: 'at_least', label: 'is at least' },
+    { value: 'below', label: 'is below' },
+    { value: 'at_most', label: 'is at most' },
+    { value: 'between', label: 'is between' },
+];
+
+/**
+ * The comparison a `when` makes, as the panel offers it (two bounds: between).
+ * @param {Record<string, any>} when
+ * @returns {string}
+ */
+export function comparisonOf(when) {
+    const low = when.above !== undefined ? 'above' : when.at_least !== undefined ? 'at_least' : null;
+    const high = when.below !== undefined ? 'below' : when.at_most !== undefined ? 'at_most' : null;
+    if (low && high) return 'between';
+    return when.state !== undefined ? 'state' : when.not_state !== undefined ? 'not_state' : low ?? high ?? 'state';
+}
+
+/**
+ * The panel of an on/off setting that follows an entity (`{ when }`): the
+ * entity, what to compare and with what. Keys it does not show stay.
+ * @param {any} editor @param {string} path @param {{ when: Record<string, any> }} value @param {string} label
+ */
+export function renderWhenPanel(editor, path, value, label) {
+    const when = value.when ?? {};
+    const comparison = comparisonOf(when);
+    /** @param {Record<string, any>} next - the whole new condition */
+    const write = (next) => {
+        editor._removeConfigPath(`${path}.when`);
+        editor._setConfigValue(`${path}.when`, next);
+    };
+    const put = (/** @type {string} */ key, /** @type {any} */ v) => {
+        const next = { ...when };
+        if (v === undefined || v === null || v === '') delete next[key];
+        else next[key] = v;
+        // a condition needs one comparison: an emptied one goes back to "is on"
+        write(['state', 'not_state', 'above', 'at_least', 'below', 'at_most'].some((k) => next[k] !== undefined) ? next : { ...next, state: 'on' });
+    };
+    const selector = (/** @type {string} */ key, /** @type {any} */ sel, /** @type {any} */ v, /** @type {string} */ fieldLabel, /** @type {string} */ fieldHelper, /** @type {(v: any) => void} */ change) => html`
+        <ha-selector data-follow-key=${`${path}~${key}`} .hass=${editor.hass} .selector=${sel} .value=${v} .label=${fieldLabel} .helper=${fieldHelper} .required=${key === 'comparison'}
+            @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); change(e.detail?.value); }}></ha-selector>`;
+    const entityId = when.entity || editor.config?.entity || '';
+    const num = (/** @type {any} */ v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
+    const number = (/** @type {string} */ key, /** @type {string} */ l) => selector(key, { number: { mode: 'box', step: 'any' } }, when[key], l, '', (v) => put(key, num(v)));
+    /** @param {string} to - the comparison chosen */
+    const compare = (to) => {
+        if (!to || to === comparison) return;
+        const { state: _s, not_state: _n, above, at_least, below, at_most, ...rest } = when;
+        const lowWas = above ?? at_least;
+        const highWas = below ?? at_most;
+        const text = when.state ?? when.not_state ?? 'on';
+        if (to === 'state' || to === 'not_state') write({ ...rest, [to]: text });
+        else if (to === 'between') write({ ...rest, above: lowWas ?? 0, below: highWas ?? 100 });
+        else write({ ...rest, [to]: (to === 'above' || to === 'at_least' ? lowWas ?? highWas : highWas ?? lowWas) ?? 50 });
+    };
+    const textKey = comparison === 'not_state' ? 'not_state' : 'state';
+    const lowKey = when.at_least !== undefined ? 'at_least' : 'above';
+    const highKey = when.at_most !== undefined ? 'at_most' : 'below';
+    const row = 'display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-3);';
+    return html`
+        <lcards-form-section data-follow=${path} data-follow-when header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}
+            description="On while the entity meets the condition, off otherwise.">
+            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a switch'} title="Back to a switch"
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
+                <ha-icon icon="mdi:link-variant-off"></ha-icon>
+            </ha-icon-button>
+            <div style="display: grid; gap: var(--ha-space-3);">
+                ${selector('entity', { entity: {} }, when.entity || undefined, 'Entity', 'Empty: the card\'s own entity.', (v) => {
+                    const next = { ...when };
+                    if (v) next.entity = v; else delete next.entity;
+                    delete next.attribute;
+                    write(next);
+                })}
+                ${entityId ? selector('attribute', { attribute: { entity_id: entityId } }, when.attribute, 'Attribute',
+                    'Compare this attribute instead of the state.', (v) => put('attribute', v || undefined)) : nothing}
+                ${selector('comparison', { select: { mode: 'dropdown', options: COMPARISONS } }, comparison, 'On while it', '', compare)}
+                ${comparison === 'state' || comparison === 'not_state'
+                    ? selector(textKey, entityId && !when.attribute ? { state: { entity_id: entityId } } : { text: {} }, when[textKey] === undefined ? '' : String(when[textKey]), 'State', '', (v) => put(textKey, v))
+                    : comparison === 'between'
+                        ? html`<div style=${row}>${number(lowKey, 'Above')}${number(highKey, 'Below')}</div>`
+                        : number(comparison, 'Number')}
+            </div>
         </lcards-form-section>`;
 }

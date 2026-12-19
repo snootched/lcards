@@ -51,7 +51,8 @@ test('number settings gain the map_range form; everything else is as it was', ()
     assert.equal(p.open_sides.oneOf.length, 3, 'an open object form keeps its alternatives');
     assert.equal(p.open_sides.oneOf[2].properties.map_range, mapRangeValueSchema, 'and map_range becomes one of its keys');
     assert.equal(before.properties.open_sides.oneOf[2].properties.map_range, undefined);
-    for (const key of ['show', 'name', 'colour', 'by_state', 'list', 'animations', 'tap_action']) assert.equal(p[key], before.properties[key], key);
+    for (const key of ['name', 'colour', 'by_state', 'list', 'animations', 'tap_action']) assert.equal(p[key], before.properties[key], key);
+    assert.deepEqual(p.show.type, ['boolean', 'string', 'object'], 'an on/off setting that shows something takes when and a template');
     assert.equal(p.shape_texture.properties.config, before.properties.shape_texture.properties.config);
 });
 
@@ -169,4 +170,41 @@ test('a number-only setting also takes a JavaScript template; the editor view an
     assert.equal(isFollowedNumber(schema, ['name']), false);
     assert.equal(isFollowedNumber(schema, ['parts', 'anything', 'size']), true);
     assert.equal(settingAt(schema, ['nope', 'x']), null);
+});
+
+test('when: the on/off settings that change what a card shows take it; the ones that change how it behaves do not', async () => {
+    const { isFollowedBoolean, takesWhen, followKind, settingAt } = await import('../../src/cards/schemas/dynamic-values-schema.js');
+    const { followsWhen } = await import('../../src/core/bindings/dynamic-skip.js');
+    assert.equal(followsWhen(['text', '*', 'show']), true);
+    assert.equal(followsWhen(['show_icon']), true);
+    assert.equal(followsWhen(['style', 'gauge', 'indicator', 'enabled']), true);
+    assert.equal(followsWhen(['elbow', 'frame', 'top', 'enabled']), true);
+    for (const no of [['sounds', 'enabled'], ['control', 'locked'], ['drag_badge', 'enabled'], ['value_tween', 'enabled'], ['style', 'display', 'tooltip', 'show'], ['debug_zones'], ['interactive'], ['text', '*', 'fit'], ['style', 'animation', 'value_tween', 'enabled'], ['animations', 'enabled']]) {
+        assert.equal(followsWhen(no), false, no.join('.'));
+    }
+    const by = Object.fromEntries(getSchemaEntries().map((e) => [e.tag, e.schema]));
+    const button = by['lcards-button'];
+    assert.equal(isFollowedBoolean(button, ['show_icon']), true);
+    assert.equal(isFollowedBoolean(button, ['text', 'name', 'show']), true);
+    assert.equal(isFollowedBoolean(button, ['sounds', 'enabled']), false);
+    assert.equal(isFollowedBoolean(button, ['interactive']), false);
+    assert.equal(isFollowedBoolean(by['lcards-slider'], ['show_grid']), true);
+    assert.equal(isFollowedBoolean(by['lcards-slider'], ['control', 'locked']), false);
+    assert.equal(isFollowedBoolean(by['lcards-chart'], ['style', 'legend', 'show']), true);
+    assert.equal(isFollowedBoolean(by['lcards-chart'], ['show_legend']), false, 'a deprecated key is left as it is');
+    assert.equal(isFollowedBoolean(by['lcards-msd-card'], ['show_icon']), false);
+    const node = settingAt(button, ['show_icon']);
+    assert.equal(takesWhen(node), true);
+    assert.equal(followKind(node), 'boolean');
+    // the editor sees the switch it was
+    assert.equal(withoutDynamicBranch(node).type, 'boolean');
+    assert.equal(withoutDynamicBranch(node).pattern, undefined);
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    const valid = ajv.compile({ type: 'object', properties: { show_icon: node } });
+    assert.equal(valid({ show_icon: true }), true);
+    assert.equal(valid({ show_icon: { when: { entity: 'sensor.a', above: 5 } } }), true);
+    assert.equal(valid({ show_icon: '[[[ return true ]]]' }), true);
+    assert.equal(valid({ show_icon: 'yes' }), false);
+    assert.equal(valid({ show_icon: { when: {} } }), false);
+    assert.equal(valid({ show_icon: { when: { state: 'on', sometimes: 1 } } }), false);
 });

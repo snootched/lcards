@@ -189,6 +189,7 @@ tap_action:
 - In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
 - A followed number glides to its new value over 300 ms; set `smooth` for another time, or `0` to step.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
+- An on/off setting that shows part of a card (`show_icon`, a text field's `show`, a gauge's tick marks) follows through `when`: it is on while the entity meets the comparison, and off otherwise.
 - A number setting also takes a JavaScript template (`[[[ ... ]]]`) that returns the number, for anything a straight range cannot say: two fixed sizes by state, a sum of two entities.
 
 ```yaml live controls
@@ -245,12 +246,36 @@ style:
     width: "[[[ return entity.state === 'on' ? 12 : 2 ]]]"
 ```
 
+```yaml live controls
+# Drag the slider: the icon shows above 50, and the
+# warning text shows between 70 and 100
+type: custom:lcards-button
+entity: input_number.lcards_test_value
+preset: lozenge
+icon: mdi:alert
+show_icon:
+  when:
+    above: 50
+text:
+  name:
+    content: LEVEL
+    show: true
+  warning:
+    content: TOO HIGH
+    position: top-right
+    show:
+      when:
+        above: 70
+```
+
 ::: details More about settings that follow an entity
 - **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
 - **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, on settings that are structure, timing or formatting (`grid_options`, `z_index`, a slider's `control`, tween and tracer durations, decimals, dash patterns, column and row counts), and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
 - **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
 - **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
 - **Templates on numbers:** only JavaScript templates, written as the whole value. The template runs again when the card's entity changes; for another entity it reads, list that entity under `triggers_update`. A result that is not a number leaves the setting's default. Jinja2 templates (`{{ }}`) and tokens are not taken on number settings; the config checker warns about one.
+- **On/off settings:** `when` takes `state`, `not_state`, `above`, `at_least`, `below` and `at_most`; give two bounds for a range. Every comparison given must hold. A numeric comparison is off while the entity has no number. The switches that take it are the ones that change what a card shows; the ones that change how it behaves (sounds, a slider's `control`) do not. An on/off setting also takes a JavaScript template that returns `true` or `false`.
+- **Or a rule:** following an entity is for one setting on one card. Use a [rule](rules/) when one condition changes several settings or cards, or combines conditions.
 - **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
 - **What glides:** numbers that follow through `map_range`. Colours, numbers from a template and chart settings step. The first value after the card loads is set at once, and with reduced motion on nothing glides.
 :::
@@ -263,6 +288,14 @@ style:
 | `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
 | `map_range.smooth` | number | `300` | How long a number glides to a new value, in ms; `0` steps |
+| `when.entity` | string | the card's `entity` | The entity an on/off setting follows |
+| `when.attribute` | string | - | Compare this attribute instead of the state |
+| `when.state` | string | - | On while the state is this text |
+| `when.not_state` | string | - | On while the state is not this text |
+| `when.above` | number | - | On while the number is above this |
+| `when.at_least` | number | - | On while the number is this or more |
+| `when.below` | number | - | On while the number is below this |
+| `when.at_most` | number | - | On while the number is this or less |
 
 ## Interaction with Presets and Rules
 

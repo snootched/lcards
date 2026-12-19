@@ -39,7 +39,7 @@ import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
 import { withoutDynamicBranch, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
-import { canFollow, isMapRangeValue, isJsTemplate, renderFollowButton, renderFollowPanel, renderFollowFor, renderTemplatePanel } from './follow-entity-field.js';
+import { canFollow, isMapRangeValue, isWhenValue, isJsTemplate, renderFollowButton, renderFollowPanel, renderFollowFor, renderTemplatePanel, renderWhenPanel } from './follow-entity-field.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -121,10 +121,13 @@ export class LCARdSFormFieldHelper {
         // A setting that can follow an entity: its panel while it does, else the
         // field with the link button beside it
         const configValue = editor._getConfigValue?.(path);
-        if (!(/** @type {any} */ (options))._plain && options.value === undefined && !options.disabled && canFollow(editor, fullSchema)) {
+        // (a caller's own value for a switch, such as "on once its block exists", does not stop it following)
+        if (!(/** @type {any} */ (options))._plain && (options.value === undefined || followKind(fullSchema) === 'boolean') && !options.disabled && canFollow(editor, fullSchema)) {
             if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
             // a number written as a template: its code, not a number box showing nothing
-            if (isJsTemplate(configValue) && followKind(fullSchema) === 'number') return renderTemplatePanel(editor, path, configValue, label);
+            const kind = followKind(fullSchema);
+            if (isWhenValue(configValue) && kind === 'boolean') return renderWhenPanel(editor, path, configValue, label);
+            if (isJsTemplate(configValue) && kind !== 'color') return renderTemplatePanel(editor, path, configValue, label, kind);
             // (_plain: the field itself, this once without the button)
             return renderFollowButton(editor, path, fullSchema, configValue,
                 this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));

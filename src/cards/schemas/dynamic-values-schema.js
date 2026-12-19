@@ -14,7 +14,7 @@
  *
  * @module cards/schemas/dynamic-values-schema
  */
-import { skipsDynamicValues } from '../../core/bindings/dynamic-skip.js';
+import { skipsDynamicValues, followsWhen } from '../../core/bindings/dynamic-skip.js';
 import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
 /** The value of `map_range` on a card setting. */
@@ -32,6 +32,50 @@ export const mapRangeValueSchema = {
         smooth: { type: 'number', minimum: 0, default: 300, description: 'A number glides to its new value over this many ms. 0 steps. Colours step.' }
     }
 };
+
+/** The value of `when` on an on/off setting. */
+export const whenValueSchema = {
+    type: 'object',
+    description: 'The setting is on while the entity meets every comparison given here.',
+    additionalProperties: false,
+    minProperties: 1,
+    properties: {
+        entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
+        attribute: { type: 'string', description: 'Compare this attribute instead of the state.' },
+        state: { type: ['string', 'number', 'boolean'], description: 'On while the state is this text.' },
+        not_state: { type: ['string', 'number', 'boolean'], description: 'On while the state is not this text.' },
+        above: { type: 'number', description: 'On while the number is above this.' },
+        at_least: { type: 'number', description: 'On while the number is this or more.' },
+        below: { type: 'number', description: 'On while the number is below this.' },
+        at_most: { type: 'number', description: 'On while the number is this or less.' }
+    }
+};
+
+/** The published form of "on while a condition holds" (scripts/lib/schema-publish.js). */
+export const whenSettingSchema = { type: 'object', title: 'Follows an entity', properties: { when: whenValueSchema }, required: ['when'], additionalProperties: false };
+
+/**
+ * An on/off setting that also accepts `{ when: {...} }` and a JavaScript template.
+ * @param {any} prop
+ */
+function widenedBoolean(prop) {
+    return {
+        ...prop,
+        type: ['boolean', 'string', 'object'],
+        pattern: TEMPLATE_PATTERN,
+        properties: { when: whenValueSchema },
+        additionalProperties: false,
+        'x-ui-hints': { ...prop['x-ui-hints'], dynamic: true, template: true }
+    };
+}
+
+/**
+ * A plain on/off setting.
+ * @param {any} prop
+ */
+function isBooleanSetting(prop) {
+    return !!prop && typeof prop === 'object' && prop.type === 'boolean' && !prop.oneOf && !prop.anyOf && !prop.allOf && !prop.properties && !prop.deprecated;
+}
 
 /** Parts of a config that are not this card's own settings, or resolve map_range themselves (as in dynamic-values.js) */
 
@@ -178,7 +222,7 @@ function withMapRangeInObjectForm(prop) {
  */
 export function withoutDynamicBranch(schema) {
     // a widened number setting: its own type again, without the map_range object form
-    if (schema?.['x-ui-hints']?.dynamic === true && schema.properties?.map_range) {
+    if (schema?.['x-ui-hints']?.dynamic === true && (schema.properties?.map_range || schema.properties?.when === whenValueSchema)) {
         const { properties: _p, additionalProperties: _a, ...rest } = schema;
         const template = schema['x-ui-hints'].template === true;
         const types = typesOf(schema).filter((t) => t !== 'object' && !(template && t === 'string'));
@@ -224,11 +268,21 @@ export function takesMapRange(schema) {
 }
 
 /**
+ * Whether an on/off setting (after withDynamicValues) takes `{ when }`.
+ * @param {any} schema
+ * @returns {boolean}
+ */
+export function takesWhen(schema) {
+    return !!schema && typeof schema === 'object' && schema['x-ui-hints']?.dynamic === true && schema.properties?.when === whenValueSchema;
+}
+
+/**
  * What a setting that takes `{ map_range }` maps onto: numbers or colours.
  * @param {any} schema
- * @returns {'number' | 'color'}
+ * @returns {'number' | 'color' | 'boolean'}
  */
 export function followKind(schema) {
+    if (takesWhen(schema)) return 'boolean';
     const plain = withoutDynamicBranch(schema);
     if (isColourSetting(plain) || plain?.['x-ui-hints']?.widget === 'lcards-color-picker') return 'color';
     const branches = plain?.oneOf ?? plain?.anyOf;
@@ -244,8 +298,8 @@ export function followKind(schema) {
  * @returns {T}
  */
 export function withDynamicValues(schema) {
-    /** @param {any} node @param {string | null} parentKey */
-    const walk = (node, parentKey) => {
+    /** @param {any} node @param {string | null} parentKey @param {string[]} path */
+    const walk = (node, parentKey, path) => {
         if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
         let out = node;
         const set = (/** @type {string} */ k, /** @type {any} */ v) => { if (v !== node[k]) { if (out === node) out = { ...node }; out[k] = v; } };
@@ -259,7 +313,8 @@ export function withDynamicValues(schema) {
                 const next = skip ? prop
                     : (isNumberSetting(prop) || isColourSetting(prop)) ? widened(prop)
                     : alternatives ? { ...prop, [alternatives]: [...withTemplateBranch(prop[alternatives]), DYNAMIC_BRANCH] }
-                    : (withMapRangeInObjectForm(prop) ?? walk(prop, key));
+                    : isBooleanSetting(prop) ? (followsWhen([...path, key]) ? widenedBoolean(prop) : prop)
+                    : (withMapRangeInObjectForm(prop) ?? walk(prop, key, [...path, key]));
                 props[key] = next;
                 if (next !== prop) changed = true;
             }
@@ -267,11 +322,11 @@ export function withDynamicValues(schema) {
         }
         // a map of named parts (text fields, zones): each part's settings
         if (node.additionalProperties && typeof node.additionalProperties === 'object') {
-            set('additionalProperties', walk(node.additionalProperties, parentKey));
+            set('additionalProperties', walk(node.additionalProperties, parentKey, [...path, '*']));
         }
         return out;
     };
-    return walk(schema, null);
+    return walk(schema, null, []);
 }
 
 /**
@@ -303,3 +358,18 @@ export function isFollowedNumber(schema, path) {
     const node = settingAt(schema, path);
     return takesMapRange(node) && followKind(node) === 'number';
 }
+
+/**
+ * Whether the setting at a path is an on/off setting that can follow (`{ when }`
+ * or a JavaScript template on it is a dynamic value).
+ * @param {any} schema - a card schema after withDynamicValues @param {string[]} path
+ * @returns {boolean}
+ */
+export function isFollowedBoolean(schema, path) {
+    return takesWhen(settingAt(schema, path));
+}
+
+/** Published once (scripts/lib/schema-publish.js): what a followed number takes besides its own value. */
+export const numberFollowsSchema = { anyOf: [dynamicValueSchema, templateValueSchema] };
+/** Published once: what a followed on/off setting takes besides true and false. */
+export const onOffFollowsSchema = { anyOf: [whenSettingSchema, templateValueSchema] };

@@ -413,3 +413,99 @@ for (const [name, config] of Object.entries(GLIDE_CARDS)) {
         await expectNoErrors(page);
     });
 }
+
+// when: an on/off setting follows a condition
+const WHEN = (cond) => ({ when: { entity: 'sensor.demo_level', ...cond } });
+/** A hash of what the card draws (its DOM and canvases). */
+const drawingOf = (page, canvasOnly = false) => page.evaluate(async (canvasOnly) => {
+    const card = /** @type {any} */ (document.querySelector('#mount > *'));
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 400));
+    const parts = [];
+    const walk = (/** @type {any} */ root) => {
+        if (!canvasOnly) parts.push(root.innerHTML.replace(/data-render-time="\d+"/g, ''));
+        for (const el of root.querySelectorAll('*')) { if (el.tagName === 'CANVAS') parts.push(el.toDataURL()); if (el.shadowRoot) walk(el.shadowRoot); }
+    };
+    walk(card.shadowRoot);
+    let h = 0;
+    for (const ch of parts.join('|')) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    return h;
+}, canvasOnly);
+
+test('when, button: the icon and a text field show while the condition holds; a rule wins; no number is off', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '10');
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await page.evaluate((c) => window.__reconfigure({
+        ...c,
+        rules: [{ id: 'when-rule', when: { entity: 'light.demo', state: 'on' }, apply: { overlays: { [/** @type {any} */ (window).__card._overlayId]: { show_icon: true } } } }],
+    }), {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', icon: 'mdi:alert',
+        show_icon: WHEN({ above: 50 }),
+        text: { name: { content: 'NAME', show: true }, warn: { content: 'TOO HOT', show: WHEN({ above: 20, below: 80 }) }, flag: { content: 'FLAG', show: "[[[ return states['sensor.demo_level'].state === '60' ]]]" } },
+        triggers_update: ['sensor.demo_level'],
+    });
+    const texts = () => page.evaluate(async () => { const c = /** @type {any} */ (window).__card; await c.updateComplete; return [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.trim()).filter(Boolean); });
+    const hasIcon = () => page.evaluate(async () => { const c = /** @type {any} */ (window).__card; await c.updateComplete; return !!c.shadowRoot.querySelector('ha-icon, ha-state-icon, .button-icon, [class*="icon"]'); });
+    await expect.poll(() => at(page, 'show_icon')).toBe(false);
+    expect(await at(page, 'text.warn.show')).toBe(false);
+    await expect.poll(texts).toEqual(['NAME']);
+    const iconOff = await hasIcon();
+    await setLevel(page, '60');
+    await expect.poll(() => at(page, 'show_icon')).toBe(true);
+    expect(await at(page, 'text.warn.show')).toBe(true);
+    await expect.poll(() => at(page, 'text.flag.show')).toBe(true);
+    await expect.poll(async () => (await texts()).sort()).toEqual(['FLAG', 'NAME', 'TOO HOT']);
+    expect(await hasIcon(), 'the icon is drawn').toBe(true);
+    expect(iconOff, 'and was not before').toBe(false);
+    await setLevel(page, '90');
+    await expect.poll(async () => (await texts()).sort()).toEqual(['NAME']);
+    expect(await at(page, 'show_icon')).toBe(true);
+    // no number: a numeric comparison does not hold
+    await setLevel(page, 'unavailable');
+    await expect.poll(() => at(page, 'show_icon')).toBe(false);
+    // a rule on the same setting wins
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await expect.poll(() => at(page, 'show_icon')).toBe(true);
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(() => at(page, 'show_icon')).toBe(false);
+    expect(JSON.stringify(await page.evaluate(() => /** @type {any} */ (window).__card.config))).not.toContain('"when":{"entity":"sensor.demo_level"');
+    await expectNoErrors(page);
+});
+
+for (const [fixture, tag, path] of /** @type {const} */ ([
+    ['slider-gauge', 'lcards-slider', 'style.gauge.scale.labels.enabled'],
+    ['slider-gauge', 'lcards-slider', 'style.gauge.scale.tick_marks.minor.enabled'],
+    ['chart-line', 'lcards-chart', 'style.grid.show'],
+    ['chart-line', 'lcards-chart', 'style.legend.show'],
+])) {
+    test(`when, ${tag}: ${path} follows the condition, and the drawing with it`, async ({ page }) => {
+        await mountCase(page, fixture, { width: '400', height: '300' });
+        await setLevel(page, '0');
+        await page.evaluate(({ path }) => {
+            const cfg = JSON.parse(JSON.stringify(/** @type {any} */ (window).__card._rawConfig ?? /** @type {any} */ (window).__card.config));
+            const keys = path.split('.');
+            let node = cfg;
+            for (const k of keys.slice(0, -1)) node = (node[k] ??= {});
+            node[keys[keys.length - 1]] = { when: { entity: 'sensor.demo_level', above: 50 } };
+            return window.__reconfigure(cfg);
+        }, { path });
+        await expect.poll(() => at(page, path), { timeout: 10_000 }).toBe(false);
+        // (a chart: its canvas only; the markup around it carries an instance id that changes on a redraw)
+        // the baseline once the drawing holds still (a chart draws itself in)
+        let off = await drawingOf(page, tag === 'lcards-chart');
+        for (let i = 0; i < 12; i++) {
+            const again = await drawingOf(page, tag === 'lcards-chart');
+            if (again === off) break;
+            off = again;
+        }
+        await setLevel(page, '100');
+        await expect.poll(() => at(page, path)).toBe(true);
+        await expect.poll(() => drawingOf(page, tag === 'lcards-chart'), { timeout: 10_000 }).not.toBe(off);
+        await setLevel(page, '0');
+        await expect.poll(() => at(page, path)).toBe(false);
+        // and back to what it drew before
+        await expect.poll(() => drawingOf(page, tag === 'lcards-chart'), { timeout: 10_000 }).toBe(off);
+        await expectNoErrors(page);
+    });
+}
