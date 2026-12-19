@@ -146,3 +146,29 @@ test('the slider editor hides what a locked slider and a gauge without major tic
     expect(noUnit['style.gauge.scale.labels.unit']).toBe(false);
     expect(noUnit['style.gauge.scale.labels.font_size']).toBe(true);
 });
+
+// The default range comes from the entity's own attributes (an input_number's min/max)
+// and follows them (_updateControlConfig on every state change)
+test('a slider follows its entity\'s own range when the entity changes it', async ({ page }) => {
+    const card = await mountCase(page, 'slider-gauge', { width: '400', height: '60' });
+    await page.evaluate(() => window.__reconfigure({ type: 'custom:lcards-slider', entity: 'input_number.demo_level' }));
+    await page.evaluate(() => window.__setState('input_number.demo_level', { state: '20', attributes: { min: 0, max: 50, step: 1 } }));
+    await expect.poll(() => card.evaluate((el) => /** @type {any} */ (el)._controlConfig.max)).toBe(50);
+    await page.evaluate(() => window.__setState('input_number.demo_level', { state: '20', attributes: { min: 0, max: 200, step: 5 } }));
+    await expect.poll(() => card.evaluate((el) => /** @type {any} */ (el)._controlConfig.max)).toBe(200);
+    expect(await card.evaluate((el) => /** @type {any} */ (el)._controlConfig.step)).toBe(5);
+    await expectNoErrors(page);
+});
+
+// 2026-12-19: a rule patch on a slider's own style (track, gauge) had no effect: the
+// inherited handler re-resolved the button style only
+test('a rule patch on a slider\'s gauge style is applied, and lets go again', async ({ page }) => {
+    const card = await mountCase(page, 'slider-gauge', { width: '400', height: '60' });
+    const interval = () => card.evaluate((el) => /** @type {any} */ (el)._sliderStyle?.gauge?.scale?.tick_marks?.major?.interval);
+    const before = await interval();
+    await card.evaluate((el) => { const c = /** @type {any} */ (el); c._applyRulePatches([{ id: c._overlayId, style: { gauge: { scale: { tick_marks: { major: { interval: 2.5 } } } } } }]); });
+    await expect.poll(interval).toBe(2.5);
+    await card.evaluate((el) => /** @type {any} */ (el)._applyRulePatches([]));
+    await expect.poll(interval).toBe(before);
+    await expectNoErrors(page);
+});

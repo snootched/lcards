@@ -566,6 +566,20 @@ export class RulesEngine extends BaseService {
       // Compilation problems are reported by _compileRules().
     }
 
+    // What the patch itself reads: a map_range in a patch value (shape_texture.config)
+    // names an entity too, and the patch must follow it (until 2026-12-19 it only
+    // refreshed when a condition's entity changed). Animations are left out: their
+    // map_range is read when they start, and a live duration is the animation manager's.
+    const walk = (/** @type {any} */ node, /** @type {string} */ key) => {
+      if (!node || typeof node !== 'object' || key === 'animations') return;
+      if (Array.isArray(node)) { node.forEach((v) => walk(v, key)); return; }
+      const mr = node.map_range;
+      const id = mr && typeof mr === 'object' ? (mr.entity || mr.entity_id) : null;
+      if (typeof id === 'string') entities.add(id);
+      for (const [k, v] of Object.entries(node)) walk(v, k);
+    };
+    walk(rule.apply, 'apply');
+
     return Array.from(entities);
   }
 

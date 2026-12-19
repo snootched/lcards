@@ -262,6 +262,7 @@ rules:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `entity` | string | required | The entity whose state is mapped |
+| `attribute` | string | - | Map this attribute instead of the state |
 | `input` | `[min, max]` | required | The range of the raw value |
 | `output` | `[min, max]` | required | The range it is mapped onto |
 | `clamp` | boolean | `true` | Keep the mapped value inside `output` when the raw value leaves `input` |
