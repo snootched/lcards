@@ -1,0 +1,169 @@
+# Glide (2026-12-19): a followed number moves to its new value over map_range.smooth
+# (300 ms unless set, 0 steps). The buttons in the first row jump LCARdS Test Value
+# so the glide shows; the cards under them follow it. Cards that also animate (a
+# pulse loop, a background grid, hover and tap animations) carry on through a glide.
+title: Glide
+path: dynamic-glide
+type: sections
+max_columns: 4
+sections:
+  # the controls: jump the value, or drag it
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "SET 0", show: true } }
+        tap_action: { action: perform-action, perform_action: input_number.set_value, target: { entity_id: input_number.lcards_test_value }, data: { value: 0 } }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "SET 50", show: true } }
+        tap_action: { action: perform-action, perform_action: input_number.set_value, target: { entity_id: input_number.lcards_test_value }, data: { value: 50 } }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: "SET 100", show: true } }
+        tap_action: { action: perform-action, perform_action: input_number.set_value, target: { entity_id: input_number.lcards_test_value }, data: { value: 100 } }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: VALUE } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        grid_options: { columns: 12, rows: 1 }
+  # the same border three ways: the default glide, a step, a slow glide
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text: { name: { content: "DEFAULT 300", show: true } }
+        style:
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [0, 20] }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text: { name: { content: "STEP 0", show: true } }
+        style:
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [0, 20], smooth: 0 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text: { name: { content: "SLOW 2000", show: true } }
+        style:
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [0, 20], smooth: 2000 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+  # cards that animate while they glide
+  - type: grid
+    column_span: 4
+    cards:
+      # a pulse loop, a scrolling grid behind, a templated text whose size glides, an icon that turns
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        show_icon: true
+        icon: mdi:navigation
+        text:
+          name:
+            content: "[[[ return 'PULSE ' + Math.round(entity.state) ]]]"
+            show: true
+            color: var(--lcars-orange)
+            font_size:
+              map_range: { input: [0, 100], output: [12, 28], smooth: 1500 }
+        icon_style:
+          color: var(--lcars-orange)
+          rotation:
+            map_range: { input: [0, 100], output: [0, 360], smooth: 1500 }
+        style:
+          card:
+            color:
+              background: transparent
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [2, 8], smooth: 1500 }
+        background_animation:
+          - preset: grid
+            config: { scroll_speed_x: 40 }
+        animations:
+          - { trigger: on_load, preset: pulse, duration: 2000, loop: true, alternate: true, params: { max_scale: 1 } }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 3 }
+      # hover it (it glows) or tap it (it pulses once) while the border glides
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text: { name: { content: "HOVER OR TAP", show: true } }
+        style:
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [2, 24], smooth: 2000 }
+        animations:
+          - { trigger: on_hover, preset: glow, loop: true }
+          - { trigger: on_leave, preset: fade, params: { from: 0.7, to: 1 } }
+          - { trigger: on_tap, preset: pulse, duration: 600 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 3 }
+      # a colour steps (colours do not glide): compare with the border beside it
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text: { name: { content: "COLOUR STEPS", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { input: [0, 100], output: [var(--lcars-blue), var(--lcars-red)] }
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { input: [0, 100], output: [2, 16], smooth: 1500 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 3 }
+  # the elbow and the slider glide too, each with a pulse loop
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: header-left
+          segment:
+            bar_width:
+              map_range: { input: [0, 100], output: [40, 200], smooth: 1500 }
+            bar_height:
+              map_range: { input: [0, 100], output: [12, 60], smooth: 1500 }
+        animations:
+          - { trigger: on_load, preset: pulse, duration: 2000, loop: true, alternate: true, params: { max_scale: 1 } }
+        grid_options: { columns: 12, rows: 4 }
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: RADIUS } }
+        style:
+          shaped:
+            radius:
+              map_range: { input: [0, 100], output: [0, 28], smooth: 1500 }
+            text_bands: { left: { size: 120 } }
+        animations:
+          - { trigger: on_load, preset: pulse, duration: 2000, loop: true, alternate: true, params: { max_scale: 1 } }
+        grid_options: { columns: 24, rows: 1 }

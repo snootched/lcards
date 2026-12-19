@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, dynamic-values, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -103,6 +103,15 @@ releases:
           - "A number or colour setting written as map_range takes its value from an entity. Move LCARdS Test Value and every card follows."
           - "RULE WINS: toggle it on and its rule sets the border to 24 px whatever the slider says; off, the followed value returns."
           - "BY TEMPLATE: tap it. Its border width and icon rotation are JavaScript templates on number settings: 12 px and a quarter turn while on, 2 px and upright while off."
+        session: "Entity bindings 2026-12-19"
+        docs: /core/styles#settings-that-follow-an-entity
+        public: true
+      - file: dynamic-glide
+        summary: "Glide: a followed number moves to its new value (map_range.smooth), and animations on the card carry on through it"
+        description:
+          - "SET 0, SET 50 and SET 100 jump LCARdS Test Value; the slider drags it. DEFAULT 300 glides in 300 ms, STEP 0 jumps, SLOW 2000 takes two seconds."
+          - "PULSE has a looping pulse, a scrolling grid behind it and a templated text: its border, icon and text size glide while all three carry on. HOVER OR TAP: hover or tap it while its border glides. COLOUR STEPS: the background steps, the border glides."
+          - "The elbow's bar and the slider's corner radius glide too, each with a pulse loop."
         session: "Entity bindings 2026-12-19"
         docs: /core/styles#settings-that-follow-an-entity
         public: true
