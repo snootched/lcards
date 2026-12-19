@@ -39,6 +39,7 @@ import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
 import { withoutDynamicBranch } from '../../../cards/schemas/dynamic-values-schema.js';
+import { canFollow, isMapRangeValue, renderFollowButton, renderFollowPanel } from './follow-entity-field.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -81,7 +82,8 @@ export class LCARdSFormFieldHelper {
         }
 
         // without the "follows an entity" alternative of a number setting: it is not one of the field's choices
-        const schema = withoutDynamicBranch(editor._getSchemaForPath?.(path));
+        const fullSchema = editor._getSchemaForPath?.(path);
+        const schema = withoutDynamicBranch(fullSchema);
         if (!schema) {
             return html`
                 <ha-alert alert-type="warning">
@@ -115,6 +117,16 @@ export class LCARdSFormFieldHelper {
         // Get label/helper (priority: override > x-ui-hints > generated)
         const label = options.label || hints.label || getEffectiveLabel(schema, path, '');
         const helper = options.helper || hints.helper || schema?.description || '';
+
+        // A setting that can follow an entity: its panel while it does, else the
+        // field with the link button beside it
+        const configValue = editor._getConfigValue?.(path);
+        if (!(/** @type {any} */ (options))._plain && options.value === undefined && !options.disabled && canFollow(editor, fullSchema)) {
+            if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
+            // (_plain: the field itself, this once without the button)
+            return renderFollowButton(editor, path, fullSchema, configValue,
+                this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
+        }
 
         // Check if we need special rendering (format-specific components)
         if (hasFormat(schema, 'font-family')) {

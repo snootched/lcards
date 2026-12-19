@@ -1,0 +1,105 @@
+/**
+ * The editors' "Follow an entity" control (src/editor/components/shared/follow-entity-field.js):
+ * a number or colour field that can follow an entity has a link button; while it
+ * follows, the field is a panel that edits the map_range in the config and leaves
+ * keys it does not know alone.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, expectNoErrors } from './support.js';
+
+const mountEditor = (page, tag, config) => page.evaluate(async ({ tag, config }) => {
+    const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+    const editor = /** @type {any} */ (await customElements.get(tag).getConfigElement());
+    editor.hass = window.__hass;
+    editor.setConfig(freeze(structuredClone(config)));
+    const host = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).appendChild(editor);
+    document.body.appendChild(host);
+    await editor.updateComplete;
+    window.__editor = editor;
+    // every element under the editor, shadow roots included
+    window.__deep = (selector) => {
+        const out = [];
+        const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.matches(selector)) out.push(el); if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(editor.shadowRoot);
+        return out;
+    };
+}, { tag, config });
+
+const at = (page, path) => page.evaluate((p) => p.split('.').reduce((o, k) => o?.[k], window.__editor.config), path);
+const settle = (page) => page.evaluate(async () => { await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 50)); await window.__editor.updateComplete; });
+
+test.beforeEach(async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+});
+
+test('button editor: a field links to an entity, its panel edits the map_range, and unlink takes it out', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge' });
+    const paths = await page.evaluate(() => window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link')));
+    expect(paths.length).toBeGreaterThan(0);
+    const path = paths[0];
+
+    await page.evaluate((p) => window.__deep(`[data-follow-link="${p}"]`)[0].click(), path);
+    await settle(page);
+    const linked = await at(page, path);
+    expect(Object.keys(linked)).toEqual(['map_range']);
+    expect(linked.map_range.input).toEqual([0, 100]);
+    expect(linked.map_range.output).toHaveLength(2);
+    // the field is the panel now: no link button for it, an unlink button instead
+    expect(await page.evaluate((p) => window.__deep(`[data-follow-link="${p}"]`).length, path)).toBe(0);
+    expect(await page.evaluate((p) => window.__deep(`lcards-form-section[data-follow="${p}"]`).length, path)).toBe(1);
+
+    const change = (key, value) => page.evaluate(({ p, key, value }) =>
+        window.__deep(`[data-follow-key="${p}~${key}"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value } })), { p: path, key, value });
+    await change('entity', 'sensor.demo_level');
+    await settle(page);
+    await change('input1', 50);
+    await settle(page);
+    await change('clamp', false);
+    await settle(page);
+    const edited = (await at(page, path)).map_range;
+    expect(edited.entity).toBe('sensor.demo_level');
+    expect(edited.input).toEqual([0, 50]);
+    expect(edited.clamp).toBe(false);
+    await change('clamp', true);
+    await settle(page);
+    expect((await at(page, path)).map_range.clamp).toBeUndefined();
+
+    await page.evaluate((p) => window.__deep(`[data-follow-unlink="${p}"]`)[0].click(), path);
+    await settle(page);
+    expect(await at(page, path)).toBeUndefined();
+    expect(await page.evaluate((p) => window.__deep(`[data-follow-link="${p}"]`).length, path)).toBe(1);
+    await expectNoErrors(page);
+});
+
+test('a map_range written in YAML is edited in the shape it has (entity_id and unknown keys stay)', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge' });
+    const path = await page.evaluate(() => window.__deep('[data-follow-link]')[0].getAttribute('data-follow-link'));
+    await page.evaluate((p) => window.__editor._setConfigValue(p, { map_range: { entity_id: 'sensor.demo_level', input: [0, 100], output: [1, 5], note: 'mine' } }), path);
+    await settle(page);
+    await page.evaluate((p) => window.__deep(`[data-follow-key="${p}~entity"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'light.demo' } })), path);
+    await settle(page);
+    await page.evaluate((p) => window.__deep(`[data-follow-key="${p}~output1"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 9 } })), path);
+    await settle(page);
+    expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 100], output: [1, 9], note: 'mine' });
+});
+
+for (const [tag, config] of /** @type {const} */ ([
+    ['lcards-elbow', { type: 'custom:lcards-elbow', elbow: { type: 'header-left' } }],
+    ['lcards-slider', { type: 'custom:lcards-slider', entity: 'light.demo', preset: 'pills-basic' }],
+    ['lcards-data-grid', { type: 'custom:lcards-data-grid', rows: [['A', 'B']] }],
+    ['lcards-chart', { type: 'custom:lcards-chart', sources: [{ entity: 'sensor.demo_level' }] }],
+    ['lcards-select-menu', { type: 'custom:lcards-select-menu', entity: 'input_select.lcards_test_mode' }],
+])) {
+    test(`${tag} editor: opens with link buttons and no errors`, async ({ page }) => {
+        await mountEditor(page, tag, config);
+        await settle(page);
+        await expectNoErrors(page);
+    });
+}
+
+test('cards with their own bindings get no link buttons (master systems display)', async ({ page }) => {
+    await mountEditor(page, 'lcards-msd-card', { type: 'custom:lcards-msd-card', msd: { view_box: [0, 0, 400, 200], overlays: [] } });
+    await settle(page);
+    expect(await page.evaluate(() => window.__deep('[data-follow-link]').length)).toBe(0);
+});

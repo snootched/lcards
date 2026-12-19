@@ -186,6 +186,7 @@ tap_action:
 - It works on the number and colour settings of the button, elbow, slider, chart, data grid and select menu, at any depth: `height`, `style.border.width`, a text field's `font_size`, `icon_style.rotation`, a chart's `style.stroke.width`.
 - Two numbers in `output` are mapped in between; two colours are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
+- In a card editor, the link button beside a number field does the same: the field becomes a panel with the entity, its range and the setting's range, and the unlink button in the panel's header goes back to a plain number.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
 
 ```yaml live controls

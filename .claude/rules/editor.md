@@ -50,6 +50,12 @@ FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select
 - Hidden even when the field has a value (the YAML keeps it).
 - FormField, the base editor's tab items, the background effect fields (`fieldApplies()`), screen effect params (`visibleParamSpecs()`) and the Astrometrics form honour it; a card editor uses `this._pathApplies(path)` for colour sections and whole sections; a hand-written field calls `whenHolds()`. Guard: `tests/editor/schema-when-guard.test.js`. Details: `doc/development/building-an-editor.md#fields-that-apply-only-sometimes`.
 
+## Fields That Follow an Entity
+
+- A number setting the card schema widens with `withDynamicValues()` gets a link button from `FormField.renderField()` and, while its value is `{ map_range }`, a panel instead of the field (`src/editor/components/shared/follow-entity-field.js`). Nothing to do per field.
+- The panel edits the keys of the `map_range` it finds and keeps the rest (`entity_id`, unknown keys): never rewrite a binding into another shape.
+- Not through FormField yet: colour sections, the background and animation editors. Tests: `tests/browser/follow-entity-editor.spec.js`.
+
 ---
 
 ## Approved Shared Components
