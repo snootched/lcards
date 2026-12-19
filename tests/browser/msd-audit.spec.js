@@ -243,3 +243,23 @@ test('a control hears an attribute-only change of its entity, and not changes of
     expect(await page.evaluate(() => /** @type {any} */ (window).__ctlUpdates)).toBe(1);
     await expectNoErrors(page);
 });
+
+// 2026-12-19: a rule's style-only patch goes straight onto the drawn line; dash_offset,
+// line_join, miter_limit and fill_opacity had no SVG attribute there and were dropped
+test('a rule that changes dash_offset and line_join on a drawn MSD line applies them', async ({ page }) => {
+    await mountCase(page, 'msd-rule-at-load', { width: '800' });
+    await expect.poll(() => attr(page, '#line_a .line-path', 'stroke'), { timeout: 10000 }).toMatch(/#ff0000|rgb\(255, 0, 0\)/i);
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(() => attr(page, '#line_a .line-path', 'stroke'), { timeout: 5000 }).toMatch(/#ff9900|rgb\(255, 153, 0\)/i);
+    // the same rule, now with the keys that were dropped
+    await page.evaluate(() => {
+        const cfg = JSON.parse(JSON.stringify(window.__card.config));
+        cfg.rules[0].apply.overlays['tag:power'].style = { color: '#ff0000', dash_offset: 7, line_join: 'bevel' };
+        return window.__reconfigure(cfg);
+    });
+    await expect.poll(() => attr(page, '#line_a .line-path', 'stroke'), { timeout: 10000 }).toMatch(/#ff9900|rgb\(255, 153, 0\)/i);
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await expect.poll(() => attr(page, '#line_a .line-path', 'stroke-dashoffset'), { timeout: 5000 }).toBe('7');
+    expect(await attr(page, '#line_a .line-path', 'stroke-linejoin')).toBe('bevel');
+    await expectNoErrors(page);
+});

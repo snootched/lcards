@@ -426,7 +426,8 @@ function evalTarget(node, ctx) {
 function evalMapRangeCond(c, ctx) {
   const ent = getEntity(c, ctx);
   if (!ent) return false;
-  const val = Number(ent.state);
+  // `attribute` reads that attribute, as map_range does everywhere else (ignored until 2026-12-19)
+  const val = Number(c.attribute != null ? ent.attributes?.[c.attribute] : ent.state);
   if (!Number.isFinite(val)) return false;
   const [inA, inB] = c.input || [];
   const [outA, outB] = c.output || [];

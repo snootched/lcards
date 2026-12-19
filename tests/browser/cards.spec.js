@@ -772,3 +772,24 @@ test('button-interactive: a button with no entity and no action is decorative (a
     expect(live.before.cursor).toBe('pointer');
     await expectNoErrors(page);
 });
+
+// 2026-12-19: a chart's style templates were evaluated and never applied
+test('chart: a JavaScript template in style reaches the chart, and a changed result redraws it', async ({ page }) => {
+    const card = await mountCase(page, 'chart-line', { height: '300' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-chart', chart_type: 'line', graph_span: '3h',
+        sources: [{ entity: 'sensor.demo_temperature', name: 'Inside' }],
+        triggers_update: ['light.demo'],
+        style: { colors: { series: ["[[[ return states['light.demo'].state === 'on' ? '#00ff00' : '#ff0000' ]]]"] } }
+    }));
+    await chartReady(card);
+    // the whole option as text: the template itself must be gone, its result in
+    const option = async () => JSON.stringify(await chartOption(card));
+    await expect.poll(option, { timeout: 10_000 }).toMatch(/#00ff00|rgb\(0, ?255, ?0\)/i);
+    expect(await option()).not.toContain('[[[');
+    expect(await option()).not.toMatch(/#ff0000|rgb\(255, ?0, ?0\)/i);
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(option, { timeout: 10_000 }).toMatch(/#ff0000|rgb\(255, ?0, ?0\)/i);
+    expect(await option()).not.toMatch(/#00ff00|rgb\(0, ?255, ?0\)/i);
+    await expectNoErrors(page);
+});

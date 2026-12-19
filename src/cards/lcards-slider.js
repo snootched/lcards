@@ -1000,6 +1000,20 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * A rule patch changed the config: the slider's own style and control range are
+     * resolved again (the button's handler re-resolves only the button style, so a
+     * rule on a slider's track, gauge or range had no effect until 2026-12-19).
+     * @protected
+     * @override
+     */
+    _onRulePatchesChanged() {
+        super._onRulePatchesChanged();
+        this._resolveSliderStyleSync();
+        this._updateEntityContext();
+        this.requestUpdate();
+    }
+
+    /**
      * Update entity context and determine track visual style
      * @private
      */
