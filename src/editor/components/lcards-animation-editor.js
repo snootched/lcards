@@ -26,6 +26,7 @@ import './shared/lcards-form-section.js';
 import { LCARdSFormFieldHelper as FormField } from './shared/lcards-form-field.js';
 import { ANIMATION_PRESET_PARAMS_SCHEMAS, _CANONICAL_REDECLARED } from '../../cards/schemas/animation-preset-params-schemas.js';
 import { whenHolds } from '../utils/applies-when.js';
+import { renderFollowFor } from './shared/follow-entity-field.js';
 import { ANIMATION_PRESET_DOCS_URL } from './shared/docs-links.js';
 import { infoGuideStyles } from './shared/info-guide-styles.js';
 import { renderInfoGuide } from './shared/info-guide.js';
@@ -1223,6 +1224,52 @@ export class LCARdSAnimationEditor extends LitElement {
     return presetSchema.properties[path] ?? null;
   }
 
+  /**
+   * @private - adapter for FormField.renderField(): a number or colour param can
+   * follow an entity (resolveAnimParams.js resolves map_range on any param; the
+   * entity is required there). The index is taken now: the render context has
+   * moved on by the time a click arrives.
+   * @param {string} path
+   * @returns {import('./shared/follow-entity-field.js').FollowTarget | null}
+   */
+  _followFor(path) {
+    const schema = this._resolveNestedFieldSchema(path);
+    const index = this._schemaRenderCtx?.index;
+    if (!schema || index === undefined) return null;
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const kind = schema['x-ui-hints']?.widget === 'lcards-color-picker' ? 'color'
+      : (types.includes('number') || types.includes('integer')) && !schema.enum ? 'number' : null;
+    if (!kind) return null;
+    return {
+      kind, hass: this.hass, entityRequired: true, low: schema.minimum, high: schema.maximum,
+      write: (v) => this._writeParamPath(index, path, v),
+      unlink: () => this._writeParamPath(index, path, undefined),
+    };
+  }
+
+  /**
+   * Write one param by its "key" or "parent.sub" path; undefined takes it out.
+   * @param {number} index @param {string} path @param {any} value
+   * @private
+   */
+  _writeParamPath(index, path, value) {
+    const drop = (/** @type {Record<string, any>} */ obj, /** @type {string} */ k) => { const { [k]: _gone, ...rest } = obj; return rest; };
+    const [key, sub] = path.split('.');
+    if (sub !== undefined) {
+      const parent = this.animations[index]?.params?.[key];
+      const base = parent && typeof parent === 'object' ? parent : {};
+      this._updateParam(index, key, value === undefined ? drop(base, sub) : { ...base, [sub]: value });
+      return;
+    }
+    if (value !== undefined) { this._updateParam(index, key, value); return; }
+    // taken out where it is: at the top level (a canonical field) or in params
+    const updated = [...this.animations];
+    const current = updated[index];
+    updated[index] = key in (current.params ?? {}) ? { ...current, params: drop(current.params, key) } : drop(current, key);
+    this._workingAnimations = updated;
+    this._fireChange();
+  }
+
   /** @private — adapter for FormField.renderField(), see _renderSchemaDrivenParams() */
   _getSchemaForPath(path) {
     return this._resolveNestedFieldSchema(path);
@@ -1302,6 +1349,19 @@ export class LCARdSAnimationEditor extends LitElement {
     `;
   }
 
+  /**
+   * Duration or start delay with the "Follow an entity" button, or its panel.
+   * @param {number} index @param {'duration' | 'delay'} key @param {string} label @param {any} raw @param {any} field
+   * @private
+   */
+  _timingFollow(index, key, label, raw, field) {
+    return renderFollowFor(`animation.${index}.${key}`, label, raw, {
+      kind: 'number', hass: this.hass, entityRequired: true, low: 0, high: key === 'duration' ? 1000 : 500,
+      write: (v) => this._updateParam(index, key, v),
+      unlink: () => this._writeParamPath(index, key, undefined),
+    }, field);
+  }
+
   _renderCommonParams(params, index, options = {}) {
     const showTimingSection = !(options.hideDuration && options.hideStartDelay && options.hideLoop && options.hideAlternate);
     return html`
@@ -1310,24 +1370,24 @@ export class LCARdSAnimationEditor extends LitElement {
         icon="mdi:timer-outline"
         ?expanded=${true}>
         <div class="param-grid">
-          ${!options.hideDuration ? html`<ha-input
+          ${!options.hideDuration ? this._timingFollow(index, 'duration', 'Duration', params.duration, html`<ha-input
             type="number"
             label="Duration (ms)"
-            .value=${params.duration ?? 1000}
+            .value=${typeof params.duration === 'number' ? params.duration : 1000}
             min="0"
             step="100"
             @input=${(e) => this._updateParam(index, 'duration', Number(e.target.value))}>
-          </ha-input>` : ''}
+          </ha-input>`) : ''}
 
-          ${!options.hideStartDelay ? html`<ha-input
+          ${!options.hideStartDelay ? this._timingFollow(index, 'delay', 'Start delay', params.delay, html`<ha-input
             type="number"
             label="Start Delay (ms)"
-            .value=${params.delay ?? 0}
+            .value=${typeof params.delay === 'number' ? params.delay : 0}
             min="0"
             step="100"
             hint="Delay before animation starts"
             @input=${(e) => this._updateParam(index, 'delay', Number(e.target.value))}>
-          </ha-input>` : ''}
+          </ha-input>`) : ''}
 
           ${!options.hideLoop ? html`
             <ha-selector
@@ -2046,7 +2106,8 @@ export class LCARdSAnimationEditor extends LitElement {
     const parts = [];
 
     // Show duration if set
-    if (params.duration) parts.push(`${params.duration}ms`);
+    if (typeof params.duration === 'object') parts.push('duration follows an entity');
+    else if (params.duration) parts.push(`${params.duration}ms`);
 
     // Show ease if set
     if (params.ease && params.ease !== 'inOutQuad') parts.push(params.ease);
@@ -2056,7 +2117,7 @@ export class LCARdSAnimationEditor extends LitElement {
     else if (typeof params.loop === 'number' && params.loop > 0) parts.push(`loop: ${params.loop}×`);
 
     // Show delay if set
-    if (params.delay) parts.push(`delay: ${params.delay}ms`);
+    if (typeof params.delay === 'number' && params.delay) parts.push(`delay: ${params.delay}ms`);
 
     // Show alternate if set
     if (params.alternate) parts.push('alternate');
@@ -2264,7 +2325,7 @@ export class LCARdSAnimationEditor extends LitElement {
   _renderMapRangeNote() {
     return html`
       <p class="info-guide-tip"><strong>Follow an entity:</strong> <code>duration</code>, <code>delay</code> and any param above
-        can track an entity's value instead of a fixed number (in this animation's YAML). <code>output</code> can also be two
+        can track an entity's value instead of a fixed number: use the link button beside a number or colour, or write it in this animation's YAML. <code>output</code> can also be two
         colours, to blend between them.</p>
       <pre class="info-guide-example">speed: { map_range: { entity: sensor.grid_power, input: [0, 5000], output: [8, 0.5] } }</pre>
     `;

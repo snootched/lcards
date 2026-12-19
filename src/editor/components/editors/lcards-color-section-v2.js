@@ -852,7 +852,9 @@ export class LCARdSColorSectionV2 extends LitElement {
         const currentStates = this._getCurrentStates();
         delete currentStates[state];
 
-        this.editor._setConfigValue(this.basePath, currentStates);
+        // the setter merges, which cannot take a key out: clear the map, then write what is left
+        if (typeof this.editor._removeConfigPath === 'function') this.editor._removeConfigPath(this.basePath);
+        if (Object.keys(currentStates).length) this.editor._setConfigValue(this.basePath, currentStates);
         this._expandedStates.delete(state);
         this.requestUpdate();
 

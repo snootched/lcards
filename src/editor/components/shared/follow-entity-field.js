@@ -34,60 +34,71 @@ export function canFollow(editor, schema) {
  * @returns {{ map_range: Record<string, any> }}
  */
 export function startMapRange(schema, current) {
-    if (followKind(schema) === 'color') {
+    return startFollow(followKind(schema), current, { low: schema?.minimum, high: schema?.maximum });
+}
+
+/**
+ * What an editor that keeps its own config gives for a field that can follow.
+ * @typedef {Object} FollowTarget
+ * @property {'number' | 'color'} kind
+ * @property {any} hass
+ * @property {string} [cardEntity] - the entity an empty Entity field means
+ * @property {boolean} [entityRequired] - the runtime has no default entity here
+ * @property {(value: any) => void} write - the field's whole new value (a number, a colour or `{ map_range }`)
+ * @property {() => void} unlink - back to a plain value
+ * @property {number} [low] @property {number} [high] - the range a new link starts with
+ */
+
+/**
+ * The `map_range` a field starts with when it is linked.
+ * @param {'number' | 'color'} kind @param {any} current @param {{ low?: number, high?: number }} [range]
+ * @returns {{ map_range: Record<string, any> }}
+ */
+export function startFollow(kind, current, range = {}) {
+    if (kind === 'color') {
         const from = typeof current === 'string' && current ? current : 'var(--lcars-blue)';
         return { map_range: { input: [0, 100], output: [from, 'var(--lcars-red)'] } };
     }
     const num = typeof current === 'number' && Number.isFinite(current) ? current : null;
-    const low = Number.isFinite(schema?.minimum) ? schema.minimum : 0;
-    const high = num !== null && num > low ? num : Number.isFinite(schema?.maximum) ? schema.maximum : 100;
+    const low = Number.isFinite(range.low) ? /** @type {number} */ (range.low) : 0;
+    const high = num !== null && num > low ? num : Number.isFinite(range.high) ? /** @type {number} */ (range.high) : 100;
     return { map_range: { input: [0, 100], output: [low, high] } };
 }
 
 /**
  * A field with the "Follow an entity" button beside it.
- * @param {any} editor @param {string} path @param {any} schema @param {any} current @param {any} field - the field's template
+ * @param {string} id - names the field (data-follow-link) @param {any} field - the field's template @param {() => void} link
  */
-export function renderFollowButton(editor, path, schema, current, field) {
-    const link = () => {
-        // an object value (a width per side) goes first: a merge would keep its keys beside map_range
-        if (current && typeof current === 'object') editor._removeConfigPath(path);
-        editor._setConfigValue(path, startMapRange(schema, current));
-    };
+export function renderFollowButtonWith(id, field, link) {
     return html`
-        <div class="follow-field" data-follow=${path} style="display: flex; align-items: flex-start; gap: var(--ha-space-1);">
+        <div class="follow-field" data-follow=${id} style="display: flex; align-items: flex-start; gap: var(--ha-space-1);">
             <div style="flex: 1; min-width: 0;">${field}</div>
-            <ha-icon-button data-follow-link=${path} .label=${'Follow an entity'} title="Follow an entity" @click=${link}>
+            <ha-icon-button data-follow-link=${id} .label=${'Follow an entity'} title="Follow an entity" @click=${(/** @type {Event} */ e) => { e.stopPropagation(); link(); }}>
                 <ha-icon icon="mdi:link-variant"></ha-icon>
             </ha-icon-button>
         </div>`;
 }
 
 /**
- * The panel of a setting that follows an entity.
- * @param {any} editor @param {string} path @param {any} schema @param {{ map_range: Record<string, any> }} value
- * @param {string} label
- * @param {'number' | 'color'} [kind] - for a caller that knows it without a schema (a colour section)
+ * The panel of a field that follows an entity. Every edit writes the whole
+ * `map_range` back with the keys it had (entity_id, unknown keys stay).
+ * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
+ *   writeKey(key, undefined) takes the key out
  */
-export function renderFollowPanel(editor, path, schema, value, label, kind) {
+export function renderFollowPanelWith(id, label, value, io) {
     const mr = value.map_range ?? {};
-    const color = (kind ?? followKind(schema)) === 'color';
+    const color = io.kind === 'color';
     const back = color ? 'Back to a colour' : 'Back to a number';
-    /** @param {string} key @param {any} v - undefined takes the key out */
-    const put = (key, v) => {
-        if (v === undefined || v === null || v === '') editor._removeConfigPath(`${path}.map_range.${key}`);
-        else editor._setConfigValue(`${path}.map_range.${key}`, v);
-    };
+    const put = (/** @type {string} */ key, /** @type {any} */ v) => io.writeKey(key, v === undefined || v === null || v === '' ? undefined : v);
     const selector = (/** @type {string} */ key, /** @type {any} */ sel, /** @type {any} */ v, /** @type {string} */ fieldLabel, /** @type {string} */ fieldHelper, /** @type {(v: any) => void} */ change) => html`
-        <ha-selector data-follow-key=${`${path}~${key}`} .hass=${editor.hass} .selector=${sel} .value=${v} .label=${fieldLabel} .helper=${fieldHelper} .required=${false}
+        <ha-selector data-follow-key=${`${id}~${key}`} .hass=${io.hass} .selector=${sel} .value=${v} .label=${fieldLabel} .helper=${fieldHelper} .required=${false}
             @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); change(e.detail?.value); }}></ha-selector>`;
     /** @param {'input' | 'output'} key @param {number} i @param {any} v */
     const putEnd = (key, i, v) => {
         const ends = Array.isArray(mr[key]) ? [...mr[key]] : (key === 'input' ? [0, 100] : [undefined, undefined]);
         ends[i] = v;
-        // the list is replaced whole (a merge of lists is not by index)
-        editor._removeConfigPath(`${path}.map_range.${key}`);
-        editor._setConfigValue(`${path}.map_range.${key}`, ends.map((x) => x ?? (color ? '' : 0)));
+        io.writeKey(key, ends.map((x) => x ?? (color ? '' : 0)));
     };
     const number = (/** @type {'input' | 'output'} */ key, /** @type {number} */ i, /** @type {string} */ l, /** @type {string} */ h) =>
         selector(`${key}${i}`, { number: { mode: 'box', step: 'any' } }, Array.isArray(mr[key]) ? mr[key][i] : undefined, l, h, (v) => {
@@ -95,22 +106,22 @@ export function renderFollowPanel(editor, path, schema, value, label, kind) {
             putEnd(key, i, Number.isFinite(n) ? n : undefined);
         });
     const colour = (/** @type {number} */ i, /** @type {string} */ l) => html`
-        <div data-follow-key=${`${path}~output${i}`}>
+        <div data-follow-key=${`${id}~output${i}`}>
             <label class="field-label">${l}</label>
-            <lcards-color-picker .hass=${editor.hass} .value=${Array.isArray(mr.output) ? (mr.output[i] ?? '') : ''}
+            <lcards-color-picker .hass=${io.hass} .value=${Array.isArray(mr.output) ? (mr.output[i] ?? '') : ''}
                 @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); putEnd('output', i, e.detail?.value || undefined); }}></lcards-color-picker>
         </div>`;
     const row = 'display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-3);';
-    const entityId = mr.entity || mr.entity_id || editor.config?.entity || '';
+    const entityId = mr.entity || mr.entity_id || io.cardEntity || '';
     return html`
-        <lcards-form-section data-follow=${path} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
-            <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${back} title=${back}
-                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
+        <lcards-form-section data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
+            <ha-icon-button slot="header-icons" data-follow-unlink=${id} .label=${back} title=${back}
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); io.unlink(); }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
             <div style="display: grid; gap: var(--ha-space-3);">
                 ${selector('entity', { entity: {} }, mr.entity || mr.entity_id || undefined, 'Entity',
-                    'Empty: the card\'s own entity.', (v) => {
+                    io.entityRequired ? 'The entity to follow.' : 'Empty: the card\'s own entity.', (v) => {
                         // written under the key the config already uses
                         put(mr.entity_id !== undefined && mr.entity === undefined ? 'entity_id' : 'entity', v || undefined);
                         if (mr.attribute !== undefined) put('attribute', undefined);
@@ -129,6 +140,58 @@ export function renderFollowPanel(editor, path, schema, value, label, kind) {
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
             </div>
         </lcards-form-section>`;
+}
+
+/**
+ * The button or the panel for a field of an editor that keeps its own config
+ * (the background and animation editors).
+ * @param {string} id @param {string} label @param {any} value - the field's value as configured
+ * @param {FollowTarget} target @param {any} field - the plain field's template
+ */
+export function renderFollowFor(id, label, value, target, field) {
+    if (!isMapRangeValue(value)) {
+        return renderFollowButtonWith(id, field, () => target.write(startFollow(target.kind, value, target)));
+    }
+    return renderFollowPanelWith(id, label, value, {
+        kind: target.kind, hass: target.hass, cardEntity: target.cardEntity, entityRequired: target.entityRequired,
+        unlink: target.unlink,
+        writeKey: (key, v) => {
+            const next = { ...value.map_range };
+            if (v === undefined) delete next[key];
+            else next[key] = v;
+            target.write({ map_range: next });
+        },
+    });
+}
+
+/**
+ * A card editor field with the "Follow an entity" button beside it.
+ * @param {any} editor @param {string} path @param {any} schema @param {any} current @param {any} field - the field's template
+ */
+export function renderFollowButton(editor, path, schema, current, field) {
+    return renderFollowButtonWith(path, field, () => {
+        // an object value (a width per side) goes first: a merge would keep its keys beside map_range
+        if (current && typeof current === 'object') editor._removeConfigPath(path);
+        editor._setConfigValue(path, startMapRange(schema, current));
+    });
+}
+
+/**
+ * The panel of a card editor setting that follows an entity.
+ * @param {any} editor @param {string} path @param {any} schema @param {{ map_range: Record<string, any> }} value
+ * @param {string} label
+ * @param {'number' | 'color'} [kind] - for a caller that knows it without a schema (a colour section)
+ */
+export function renderFollowPanel(editor, path, schema, value, label, kind) {
+    return renderFollowPanelWith(path, label, value, {
+        kind: kind ?? followKind(schema), hass: editor.hass, cardEntity: editor.config?.entity,
+        unlink: () => editor._removeConfigPath(path),
+        writeKey: (key, v) => {
+            // a list is replaced whole (a merge of lists is not by index)
+            if (v === undefined || Array.isArray(v)) editor._removeConfigPath(`${path}.map_range.${key}`);
+            if (v !== undefined) editor._setConfigValue(`${path}.map_range.${key}`, v);
+        },
+    });
 }
 
 /** @type {WeakMap<any, { editor: any, off: () => void }>} */

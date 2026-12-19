@@ -39,7 +39,7 @@ import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
 import { withoutDynamicBranch } from '../../../cards/schemas/dynamic-values-schema.js';
-import { canFollow, isMapRangeValue, renderFollowButton, renderFollowPanel } from './follow-entity-field.js';
+import { canFollow, isMapRangeValue, renderFollowButton, renderFollowPanel, renderFollowFor } from './follow-entity-field.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -125,6 +125,13 @@ export class LCARdSFormFieldHelper {
             if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
             // (_plain: the field itself, this once without the button)
             return renderFollowButton(editor, path, fullSchema, configValue,
+                this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
+        }
+
+        // an editor that keeps its own config (the animation editor) says so itself
+        const target = !(/** @type {any} */ (options))._plain && options.value === undefined && !options.disabled ? editor._followFor?.(path) : null;
+        if (target) {
+            return renderFollowFor(path, label, configValue, target,
                 this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
         }
 

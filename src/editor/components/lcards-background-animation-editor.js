@@ -29,6 +29,7 @@ import './shared/lcards-form-section.js';
 import './shared/lcards-message.js';
 import './shared/lcards-asset-source-picker.js';
 import { BACKGROUND_PRESET_DOCS_URL } from './shared/docs-links.js';
+import { renderFollowFor, isMapRangeValue } from './shared/follow-entity-field.js';
 import { SCHEMA_SECTIONS, GRID_PRESETS, GRID_VIEW_KEYS, schemaFields, withViewDefault, fieldApplies, fieldDefault } from './background-animation-fields.js';
 import { infoGuideStyles } from './shared/info-guide-styles.js';
 import { renderInfoGuide } from './shared/info-guide.js';
@@ -541,14 +542,14 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       <lcards-form-section header="Timing" icon="mdi:timer-outline" ?expanded=${false}>
         <div class="param-grid">
           ${hasSpeed ? html`
-            <ha-selector
+            ${this._withFollow(index, 'speed', 'number', 'Speed', config.speed, html`<ha-selector
               .hass=${this.hass}
               .selector=${{ number: { min: 0, max: 10, step: 0.1, mode: 'slider' } }}
               .value=${speed}
               .label=${'Speed'}
               .helper=${'Time multiplier for the whole effect: 2 is twice as fast, 0 freezes it'}
               @value-changed=${(e) => this._updateEffectConfig(index, 'speed', e.detail.value)}
-            ></ha-selector>
+            ></ha-selector>`, { min: 0, max: 10 })}
           ` : ''}
           <ha-selector
             .hass=${this.hass}
@@ -769,19 +770,20 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
    */
   _renderColorSlot(slot, config, index) {
     if (!fieldApplies(/** @type {any} */ (slot), config, this._normalizedConfig.effects[index]?.preset, this._normalizedConfig.effects[index])) return nothing;
-    return html`
+    // the label stays the picker's previous sibling; the link button sits beside the whole slot
+    return this._withFollow(index, slot.key, 'color', slot.label, config[slot.key], html`
       <div style="margin-bottom: 12px;">
         <div style="font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); margin-bottom: 8px; padding: 2px 8px;">${slot.label}</div>
         <lcards-color-picker
           .hass=${this.hass}
-          .value=${config[slot.key] || ''}
+          .value=${isMapRangeValue(config[slot.key]) ? '' : (config[slot.key] || '')}
           .variablePrefixes=${['--lcards-', '--lcars-', '--cblcars-']}
           ?showPreview=${true}
           @value-changed=${(e) => this._updateEffectConfig(index, slot.key, e.detail.value)}>
         </lcards-color-picker>
         ${slot.helper ? html`<div style="font-size: var(--ha-font-size-s); color: var(--secondary-text-color); margin-top: 4px; padding: 0 8px;">${slot.helper}</div>` : ''}
       </div>
-    `;
+    `);
   }
 
   _renderPatternSection(preset, config, index) {
@@ -1407,12 +1409,26 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
     `;
   }
 
+  /**
+   * A parameter with the "Follow an entity" button, or its panel while it follows.
+   * @param {number} index @param {string} key @param {'number' | 'color'} kind @param {string} label
+   * @param {any} raw - the parameter as configured @param {any} field - the plain field
+   * @param {{ min?: number, max?: number }} [range]
+   */
+  _withFollow(index, key, kind, label, raw, field, range = {}) {
+    return renderFollowFor(`background.${index}.${key}`, label, raw, {
+      kind, hass: this.hass, low: range.min, high: range.max,
+      write: (v) => this._updateEffectConfig(index, key, v),
+      unlink: () => this._updateEffectConfig(index, key, undefined),
+    }, field);
+  }
+
   _renderField(field, config, index) {
     if (!fieldApplies(field, config, this._normalizedConfig.effects[index]?.preset, this._normalizedConfig.effects[index])) return nothing;
     const value = config[field.key] ?? fieldDefault(field, this._normalizedConfig.effects[index]?.preset);
 
     if (field.type === 'color') {
-      return html`
+      return this._withFollow(index, field.key, 'color', field.label ?? field.key, config[field.key] ?? value, html`
         <lcards-color-picker
           .hass=${this.hass}
           .value=${value}
@@ -1420,7 +1436,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
           ?showPreview=${true}
           @value-changed=${(e) => this._updateEffectConfig(index, field.key, e.detail.value)}
         ></lcards-color-picker>
-      `;
+      `);
     }
 
     if (field.type === 'list') {
@@ -1441,7 +1457,7 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
       `;
     }
 
-    return html`
+    const plain = html`
       <ha-selector
         .hass=${this.hass}
         .selector=${this._getFieldSelector(field)}
@@ -1451,12 +1467,13 @@ export class LCARdSBackgroundAnimationEditor extends LitElement {
         @value-changed=${(e) => this._updateEffectConfig(index, field.key, e.detail.value)}
       ></ha-selector>
     `;
+    return field.type === 'number' ? this._withFollow(index, field.key, 'number', field.label ?? field.key, config[field.key] ?? value, plain, field) : plain;
   }
 
   _renderEntityBindingNote() {
     return html`
-      <p class="info-guide-tip"><strong>Follow an entity:</strong> any parameter can track an entity (speed to brightness,
-        say), in this card's YAML. <code>map_range</code> is the usual way; a template is the advanced one.</p>
+      <p class="info-guide-tip"><strong>Follow an entity:</strong> a number or colour parameter can track an entity (speed to brightness,
+        say): use the link button beside it, or write it in this card's YAML. <code>map_range</code> is the usual way; a template is the advanced one.</p>
       <pre class="info-guide-example">scroll_speed_x: { map_range: { attribute: brightness, input: [0, 255], output: [-200, 200] } }
 fill_pct: "[[[return entity.attributes.brightness / 2.55]]]"</pre>
     `;

@@ -198,3 +198,104 @@ test('border width and radius, and a text padding, link from their own editors a
     expect(await count(`lcards-form-section[data-follow="${pad}"]`)).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('background effect and animation parameters link to an entity from their editors', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        background_animation: [{ preset: 'grid', config: { line_width: 2 } }],
+        animations: [{ trigger: 'on_load', preset: 'pulse', duration: 800 }],
+    });
+    const openAll = () => page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+        for (let pass = 0; pass < 3; pass++) {
+            for (const el of window.__deep('.editor-item-header, .effect-header, .animation-header')) if (!el.dataset.opened) { el.dataset.opened = '1'; el.click(); }
+            for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 150));
+        }
+    });
+    await openAll();
+    const links = () => page.evaluate(() => window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link')));
+    const all = await links();
+    const bg = all.filter((l) => l.startsWith('background.0.'));
+    expect(bg.length).toBeGreaterThan(0);
+    expect(all).toContain('animation.0.duration');
+
+    // a background parameter
+    await page.evaluate((id) => window.__deep(`[data-follow-link="${id}"]`)[0].click(), bg[0]);
+    await settle(page);
+    await page.waitForTimeout(300);
+    const key = bg[0].split('.')[2];
+    const effect = (await at(page, 'background_animation'))[0] ?? (await at(page, 'background_animation.effects'))?.[0];
+    expect(Object.keys(effect.config[key])).toEqual(['map_range']);
+    expect(await page.evaluate((id) => window.__deep(`lcards-form-section[data-follow="${id}"]`).length, bg[0])).toBe(1);
+    // its panel writes the entity, and unlink takes the parameter out
+    await page.evaluate((id) => window.__deep(`[data-follow-key="${id}~entity"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'sensor.demo_level' } })), bg[0]);
+    await settle(page);
+    await page.waitForTimeout(300);
+    const after = (await at(page, 'background_animation'))[0] ?? (await at(page, 'background_animation.effects'))?.[0];
+    expect(after.config[key].map_range.entity).toBe('sensor.demo_level');
+
+    // the animation's duration
+    await page.evaluate(() => window.__deep('[data-follow-link="animation.0.duration"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect((await at(page, 'animations'))[0].duration).toEqual({ map_range: { input: [0, 100], output: [0, 800] } });
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="animation.0.duration"]').length)).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="animation.0.duration"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect('duration' in (await at(page, 'animations'))[0]).toBe(false);
+
+    // a preset parameter (schema-driven, through the field helper): written into params, entity required
+    expect(await links()).toContain('max_scale');
+    await page.evaluate(() => window.__deep('[data-follow-link="max_scale"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect(Object.keys((await at(page, 'animations'))[0].params.max_scale)).toEqual(['map_range']);
+    expect(await page.evaluate(() => window.__deep('[data-follow-key="max_scale~entity"]')[0].helper)).toBe('The entity to follow.');
+    await page.evaluate(() => window.__deep('[data-follow-unlink="max_scale"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(300);
+    expect('max_scale' in ((await at(page, 'animations'))[0].params ?? {})).toBe(false);
+    expect(errors).toEqual([]);
+});
+
+test('colour section: Delete, then confirm, takes the state out of the config and the list', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        style: { border: { color: { default: 'var(--lcars-orange)', active: 'var(--lcars-blue)' } } },
+    });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    const remove = async (state) => {
+        await page.evaluate((state) => {
+            const section = window.__deep('lcards-color-section-v2').find((el) => el.basePath === 'style.border.color');
+            const item = [...section.shadowRoot.querySelectorAll('.editor-item')].find((el) => el.querySelector('.editor-item-title')?.textContent.trim().toLowerCase() === state);
+            [...item.querySelectorAll('ha-icon-button')].find((b) => b.label === 'Delete').click();
+        }, state);
+        await page.waitForTimeout(300);
+        // the confirm dialog is mounted outside the editor
+        await page.evaluate(() => {
+            const all = [];
+            const find = (root) => { for (const el of root.querySelectorAll('*')) { if (el.tagName === 'HA-BUTTON' && el.getAttribute('variant') === 'danger') all.push(el); if (el.shadowRoot) find(el.shadowRoot); } };
+            find(document);
+            all[all.length - 1].click(); // the newest dialog (a closed one may still be in the page)
+        });
+        await settle(page);
+        await page.waitForTimeout(300);
+    };
+    await remove('active');
+    expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)' });
+    const titles = () => page.evaluate(() => {
+        const section = window.__deep('lcards-color-section-v2').find((el) => el.basePath === 'style.border.color');
+        return [...section.shadowRoot.querySelectorAll('.editor-item-title')].map((el) => el.textContent.trim().toLowerCase());
+    });
+    expect(await titles()).toEqual(['default']);
+    await remove('default');
+    expect(await at(page, 'style.border.color')).toBeUndefined();
+    expect(await titles()).toEqual([]);
+});
