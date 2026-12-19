@@ -1191,6 +1191,20 @@ export class LCARdSSlider extends LCARdSButton {
      * This method only needs to apply dynamic rule patches
      * @private
      */
+    /**
+     * A component that is drawn one way (Picard: vertical) gives the track its
+     * orientation when the config sets none. `auto` means the component follows
+     * style.track.orientation, so it sets nothing: written into the style it read
+     * as "not vertical" on the first render and was gone after the next style
+     * pass, and the pills turned round (2026-12-19).
+     * @private
+     */
+    _applyComponentOrientation() {
+        const orientation = this._componentMetadata?.orientation;
+        if (!orientation || orientation === 'auto' || this._sliderStyle?.track?.orientation) return;
+        this._sliderStyle = { ...(this._sliderStyle ?? {}), track: { ...(this._sliderStyle?.track ?? {}), orientation } };
+    }
+
     _resolveSliderStyleSync() {
         // Start with config.style (already has preset + component merged by CoreConfigManager)
         let style = this.config.style ? deepMerge({}, this.config.style) : {};
@@ -1208,6 +1222,9 @@ export class LCARdSSlider extends LCARdSButton {
         this._invertFill = !!invertFill;
 
         this._sliderStyle = style;
+        // the component's own orientation, on every pass (it used to be set only when the
+        // component loaded, and the next style pass dropped it)
+        this._applyComponentOrientation();
 
         // Extract border interaction styles (hover/pressed) from resolved style
         // Only for Default component borders - Advanced components have custom rendering
@@ -1562,16 +1579,7 @@ export class LCARdSSlider extends LCARdSButton {
                     this._componentLoadFailed = false;
 
                     // Set orientation from component metadata
-                    if (!this.config.style?.track?.orientation && component.metadata?.orientation) {
-                        if (!this._sliderStyle) {
-                            this._sliderStyle = {};
-                        }
-                        const existingTrack = this._sliderStyle.track || {};
-                        this._sliderStyle.track = {
-                            ...existingTrack,
-                            orientation: component.metadata.orientation
-                        };
-                    }
+                    this._applyComponentOrientation();
 
                     lcardsLog.debug(`[LCARdSSlider] Component loaded with render(), calculateZones: ${!!this._componentCalculateZones}`);
                     this.requestUpdate();

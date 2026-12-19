@@ -571,12 +571,6 @@ for (const [name, fixture, config, path] of /** @type {const} */ ([
         await setLevel(page, '0');
         await page.evaluate((c) => window.__reconfigure(c), config);
         await expect.poll(() => at(page, path), { timeout: 10_000 }).toBe(false);
-        // one cycle first: a slider whose config was swapped for another component draws its
-        // pills the other way round until its next style pass (older than this; in the backlog)
-        await setLevel(page, '100');
-        await expect.poll(() => at(page, path)).toBe(true);
-        await setLevel(page, '0');
-        await expect.poll(() => at(page, path)).toBe(false);
         const off = await drawingOf(page);
         await setLevel(page, '100');
         await expect.poll(() => at(page, path)).toBe(true);
@@ -586,3 +580,23 @@ for (const [name, fixture, config, path] of /** @type {const} */ ([
         await expectNoErrors(page);
     });
 }
+
+test('slider: a component keeps its pills the same way round through a style pass (auto and vertical components)', async ({ page }) => {
+    await mountCase(page, 'slider-gauge', { width: '400', height: '300' });
+    const pill = () => page.evaluate(async () => {
+        const c = /** @type {any} */ (window).__card;
+        await c.updateComplete;
+        await new Promise((r) => setTimeout(r, 400));
+        const p = c.shadowRoot.querySelector('#pill-0');
+        return { width: Number(p?.getAttribute('width')), height: Number(p?.getAttribute('height')) };
+    });
+    for (const component of ['demo', 'picard']) {
+        await page.evaluate((c) => window.__reconfigure(c), { type: 'custom:lcards-slider', entity: 'input_number.demo', component, show_animation: false });
+        const first = await pill();
+        // the pills of an upright track lie across it
+        expect(first.width, component).toBeGreaterThan(first.height);
+        await page.evaluate(() => { const c = /** @type {any} */ (window).__card; c._resolveSliderStyleSync(); c._updateEntityContext(); c.requestUpdate(); });
+        expect(await pill(), `${component}: the same after a style pass`).toEqual(first);
+    }
+    await expectNoErrors(page);
+});
