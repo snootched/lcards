@@ -71,6 +71,9 @@ let chartBuilder = null;
 export class LCARdSChart extends LCARdSCard {
   static CARD_TYPE = 'chart';
 
+  /** A followed setting redraws the whole chart: at most four times a second */
+  static DYNAMIC_VALUES_INTERVAL = 250;
+
   static get properties() {
     return {
       ...super.properties,

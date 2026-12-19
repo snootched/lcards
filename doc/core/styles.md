@@ -181,15 +181,17 @@ tap_action:
 
 ## Settings That Follow an Entity
 
-**Write a number setting as `map_range` and it follows an entity: an icon that turns with a wind direction, a border that grows with a power reading, a text that swells with the volume.** The entity's number is mapped from the range it moves over (`input`) onto the range the setting should take (`output`).
+**Write a number or colour setting as `map_range` and it follows an entity: an icon that turns with a wind direction, a border that grows with a power reading, a background that warms with the temperature.** The entity's number is mapped from the range it moves over (`input`) onto the range the setting should take (`output`).
 
-- It works on the number settings of the button, elbow, slider, chart, data grid and select menu, at any depth: `height`, `style.border.width`, a text field's `font_size`, `icon_style.rotation`, a chart's `style.stroke.width`.
+- It works on the number and colour settings of the button, elbow, slider, chart, data grid and select menu, at any depth: `height`, `style.border.width`, a text field's `font_size`, `icon_style.rotation`, a chart's `style.stroke.width`.
+- Two numbers in `output` are mapped in between; two colours are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
 - While the entity has no number (`unavailable`, say), the setting falls back to its default.
 
 ```yaml live controls
-# Drag the slider: the icon turns from 0 to 360 degrees
-# and the border grows from 2 to 10 px
+# Drag the slider: the icon turns from 0 to 360 degrees,
+# the border grows from 2 to 10 px and the background
+# goes from blue to red
 type: custom:lcards-button
 entity: input_number.lcards_test_value
 preset: lozenge
@@ -205,6 +207,12 @@ icon_style:
       input: [0, 100]
       output: [0, 360]
 style:
+  card:
+    color:
+      background:
+        map_range:
+          input: [0, 100]
+          output: [var(--lcars-blue), var(--lcars-red)]
   border:
     color: var(--lcars-orange)
     width:
@@ -217,7 +225,8 @@ style:
 - **Rules win:** a [rule](rules/) that sets the same setting takes over while it matches, and the followed value returns when the rule lets go.
 - **Where it does not apply:** inside lists (a slider's `ranges`, a chart's `sources`), in actions, and on the master systems display and astrometrics cards, which have [their own](/cards/astrometrics/data).
 - **Already there:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
-- **Charts:** a chart is drawn again each time a followed setting changes, so prefer an entity that changes now and then to one that changes every second.
+- **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
+- **Charts:** a chart is drawn again when a followed setting changes, at most four times a second.
 :::
 
 | Key | Type | Default | Description |
@@ -225,7 +234,7 @@ style:
 | `map_range.entity` | string | the card's `entity` | The entity to follow |
 | `map_range.attribute` | string | - | Follow this attribute instead of the state |
 | `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
-| `map_range.output` | `[low, high]` | required | The setting's value at each end of `input` |
+| `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
 
 ## Interaction with Presets and Rules

@@ -101,3 +101,24 @@ test('an editor field sees a per-side setting without map_range among its sides'
     assert.ok(sides(radius).includes('map_range'));
     assert.deepEqual(sides(withoutDynamicBranch(radius)), ['top_left', 'top_right', 'bottom_right', 'bottom_left']);
 });
+
+test('colours: a colour setting and each state of a state map take map_range; the real button schema agrees', () => {
+    const ajv = new Ajv({ strict: false, allowUnionTypes: true });
+    // (the setting's own schema: the whole card schema has lists filled in at run time)
+    const validate = ajv.compile({ type: 'object', properties: { style: { type: 'object', properties: { card: getButtonSchema().properties.style.properties.card } } } });
+    const C = { map_range: { entity: 'sensor.a', input: [0, 100], output: ['#000000', 'var(--lcars-orange)'] } };
+    const ok = (/** @type {any} */ style) => validate({ type: 'custom:lcards-button', style });
+    assert.ok(ok({ card: { color: { background: C } } }), JSON.stringify(validate.errors));
+    assert.ok(ok({ card: { color: { background: { default: C, active: '#ff9900', 'above:50': C } } } }), JSON.stringify(validate.errors));
+    assert.ok(ok({ card: { color: { background: '#ff9900' } } }));
+    assert.ok(ok({ card: { color: { background: { default: '#ff9900' } } } }));
+    assert.equal(ok({ card: { color: { background: { default: 12 } } } }), false, 'a state colour is still a colour');
+    assert.equal(ok({ card: { color: { background: { map_range: { input: [0, 1] } } } } }), false, 'map_range still needs output');
+    // an editor field sees the state map as it was
+    const bg = getButtonSchema().properties.style.properties.card.properties.color.properties.background;
+    const plain = withoutDynamicBranch(bg);
+    const form = plain.oneOf.find((/** @type {any} */ b) => b.type === 'object');
+    assert.equal(form.properties.map_range, undefined);
+    assert.equal(form.properties.default.type, 'string');
+    assert.equal(form.additionalProperties.type, 'string');
+});

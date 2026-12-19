@@ -45,6 +45,12 @@ sections:
             show: true
             font_size:
               map_range: { entity: input_number.lcards_test_value, input: [0, 100], output: [12, 40] }
+        # and a background that goes from blue to red with it
+        style:
+          card:
+            color:
+              background:
+                map_range: { entity: input_number.lcards_test_value, input: [0, 100], output: [var(--lcars-blue), var(--lcars-red)] }
         grid_options: { columns: 8, rows: 2 }
       # a rule on the same setting wins while it matches (toggle LCARdS Test Toggle)
       - type: custom:lcards-button

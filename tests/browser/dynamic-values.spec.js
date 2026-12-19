@@ -181,3 +181,86 @@ test('button: a followed font size is the size drawn, and no snapshot the card k
     });
     expect(held).toEqual([]);
 });
+
+// Colours: a colour setting follows an entity as a blend of two colours, and so
+// does one state's colour inside a state map
+for (const [name, background] of /** @type {const} */ ([
+    ['the whole colour', BIND(['#000000', '#ffffff'])],
+    // (a button without an entity counts as active)
+    ['one state of a state map', { active: BIND(['#000000', '#ffffff']), default: '#ff0000' }],
+])) {
+    test(`button: a background colour follows the entity (${name})`, async ({ page }) => {
+        await mountCase(page, 'button-lozenge');
+        await setLevel(page, '50');
+        await page.evaluate((c) => window.__reconfigure(c), {
+            type: 'custom:lcards-button', preset: 'lozenge',
+            text: { name: { content: 'TINT', show: true } },
+            style: { card: { color: { background } } },
+        });
+        const fills = () => page.evaluate(async () => {
+            const c = /** @type {any} */ (window).__card;
+            await c.updateComplete;
+            return [...c.shadowRoot.querySelectorAll('path, rect')].map((el) => getComputedStyle(el).fill);
+        });
+        // a CSS blend (Chromium reports color-mix() as color(srgb ...))
+        await expect.poll(fills, { timeout: 10_000 }).toContain('color(srgb 0.5 0.5 0.5)');
+        await setLevel(page, '100');
+        await expect.poll(fills, { timeout: 10_000 }).toContain('rgb(255, 255, 255)');
+        await setLevel(page, 'unavailable');
+        await expect.poll(fills, { timeout: 10_000 }).not.toContain('rgb(255, 255, 255)');
+        await expectNoErrors(page);
+    });
+}
+
+// A card that writes concrete colours (SVG attributes) resolves the blend, CSS variables included
+test('elbow: a segment colour follows the entity between a colour and a CSS variable', async ({ page }) => {
+    await mountCase(page, 'elbow-colour', { width: '400', height: '300' });
+    await setLevel(page, '0');
+    await page.evaluate((color) => {
+        const cfg = JSON.parse(JSON.stringify(/** @type {any} */ (window).__card._rawConfig ?? /** @type {any} */ (window).__card.config));
+        cfg.elbow.segment.color = color;
+        return window.__reconfigure(cfg);
+    }, BIND(['#000000', 'var(--test-orange)']));
+    const fill = () => page.evaluate(async () => {
+        const c = /** @type {any} */ (window).__card;
+        await c.updateComplete;
+        return getComputedStyle(c.shadowRoot.querySelector('path.elbow-bg')).fill;
+    });
+    await expect.poll(fill, { timeout: 10_000 }).toBe('rgb(0, 0, 0)');
+    await setLevel(page, '100');
+    const orange = await page.evaluate(() => { const d = document.createElement('div'); d.style.color = 'var(--test-orange)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    await expect.poll(fill, { timeout: 10_000 }).toBe(orange);
+    await setLevel(page, '50');
+    await expect.poll(fill, { timeout: 10_000 }).not.toBe(orange);
+    expect(await fill()).not.toBe('rgb(0, 0, 0)');
+    await expectNoErrors(page);
+});
+
+// The chart redraws whole on a followed value: a burst of changes costs few redraws,
+// and the last value is the one that stays
+test('chart: a burst of changes is taken a few times, and ends on the last value', async ({ page }) => {
+    await mountCase(page, 'chart-line', { width: '400', height: '300' });
+    await setLevel(page, '0');
+    await page.evaluate(() => {
+        const cfg = JSON.parse(JSON.stringify(/** @type {any} */ (window).__card._rawConfig ?? /** @type {any} */ (window).__card.config));
+        cfg.style = { ...cfg.style, stroke: { ...cfg.style?.stroke, width: { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [1, 9] } } } };
+        return window.__reconfigure(cfg);
+    });
+    await expect.poll(() => at(page, 'style.stroke.width'), { timeout: 10_000 }).toBe(1);
+    await page.waitForTimeout(400);
+    const applied = await page.evaluate(async () => {
+        const card = /** @type {any} */ (window).__card;
+        let n = 0;
+        const original = card._onRulePatchesChanged.bind(card);
+        card._onRulePatchesChanged = () => { n++; return original(); };
+        for (let i = 1; i <= 20; i++) {
+            /** @type {any} */ (window).__setState('sensor.demo_level', String(i * 5));
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        await new Promise((r) => setTimeout(r, 500));
+        return n;
+    });
+    expect(applied).toBeGreaterThanOrEqual(1);
+    expect(applied).toBeLessThanOrEqual(4);
+    expect(await at(page, 'style.stroke.width')).toBe(9);
+});

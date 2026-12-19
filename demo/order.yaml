@@ -100,7 +100,7 @@ releases:
       - file: dynamic-values
         summary: "Settings that follow an entity: one slider turns an icon, grows a border, swells a text, widens an elbow bar, changes a gauge's ticks and thickens a chart line"
         description:
-          - "A number setting written as map_range takes its value from an entity. Move LCARdS Test Value and every card follows."
+          - "A number or colour setting written as map_range takes its value from an entity. Move LCARdS Test Value and every card follows."
           - "RULE WINS: toggle it on and its rule sets the border to 24 px whatever the slider says; off, the followed value returns."
         session: "Entity bindings 2026-12-19"
         docs: /core/styles#settings-that-follow-an-entity

@@ -379,6 +379,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._dynamicSpecs = null;
         /** @type {Record<string, any> | null} */
         this._dynamicPatch = null;
+        /** when the dynamic values were last applied, and the timer of a held one (DYNAMIC_VALUES_INTERVAL) */
+        this._dynamicAppliedAt = 0;
+        /** @type {ReturnType<typeof setTimeout> | null} */
+        this._dynamicTimer = null;
         /** @type {any[] | null} the rules' last patch list, to apply again when a dynamic value changes */
         this._ruleOverlayPatches = null;
         this._overlayRegistered = false;  // Track if overlay is registered
@@ -1950,6 +1954,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         const supported = /** @type {any} */ (this.constructor).DYNAMIC_VALUES !== false;
         const found = supported && this.config ? collectDynamicValues(this.config) : null;
         this._dynamicSpecs = found ? found.specs : null;
+        // a new config's values apply at once (no DYNAMIC_VALUES_INTERVAL wait)
+        this._dynamicAppliedAt = 0;
         if (found) this.config = found.config;
     }
 
@@ -1960,12 +1966,23 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _refreshDynamicValues() {
         if (!this._dynamicSpecs && !this._dynamicPatch) return;
+        // A card whose redraw is costly (the chart) takes a followed value at most once
+        // per interval: the first change at once, the last one when the interval ends
+        const interval = /** @type {any} */ (this.constructor).DYNAMIC_VALUES_INTERVAL;
+        if (interval > 0 && this._dynamicPatch) {
+            const wait = this._dynamicAppliedAt + interval - performance.now();
+            if (wait > 0) {
+                this._dynamicTimer ??= setTimeout(() => { this._dynamicTimer = null; this._refreshDynamicValues(); }, wait);
+                return;
+            }
+        }
         const patch = this._dynamicSpecs
             ? dynamicPatch(this._dynamicSpecs, (id) => this.hass?.states?.[id], { cardEntity: this.config?.entity ?? null, element: this })
             : {};
         const next = Object.keys(patch).length ? patch : null;
         if (JSON.stringify(next) === JSON.stringify(this._dynamicPatch)) return;
         this._dynamicPatch = next;
+        this._dynamicAppliedAt = performance.now();
         if (this._overlayId) this._applyRulePatches(this._ruleOverlayPatches ?? []);
     }
 
@@ -4377,6 +4394,7 @@ export class LCARdSCard extends LCARdSNativeCard {
     _onDisconnected() {
         super._onDisconnected();
         CONNECTED_CARDS.delete(this);
+        if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
 
         // --- Jinja2 template subscriptions (closed a few seconds later unless it comes back) ---
         if (this._liveTemplates?.entries.size) {

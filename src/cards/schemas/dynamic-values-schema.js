@@ -14,6 +14,7 @@
  *
  * @module cards/schemas/dynamic-values-schema
  */
+import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
 /** The value of `map_range` on a card setting. */
 export const mapRangeValueSchema = {
@@ -44,6 +45,15 @@ function isNumberSetting(prop) {
     if (!prop || typeof prop !== 'object' || prop.oneOf || prop.anyOf || prop.allOf || prop.properties || prop.deprecated) return false;
     const types = typesOf(prop);
     return types.some((t) => NUMBER.has(t)) && !types.includes('object') && !types.includes('array');
+}
+
+/**
+ * A plain colour setting (one colour string).
+ * @param {any} prop
+ */
+function isColourSetting(prop) {
+    if (!prop || typeof prop !== 'object' || prop.oneOf || prop.anyOf || prop.allOf || prop.properties || prop.deprecated) return false;
+    return prop.type === 'string' && (prop.pattern === COLOR_VALUE_PATTERN || prop.pattern === FILL_VALUE_PATTERN);
 }
 
 /**
@@ -106,7 +116,7 @@ function numberAlternatives(prop) {
     // an object form of its own (a width per side) must be closed: an open one (a
     // state map) would match { map_range } too, and then two alternatives match
     if (branches.some((/** @type {any} */ b) => typesOf(b).includes('object') && b.additionalProperties !== false)) return null;
-    return branches.some((/** @type {any} */ b) => typesOf(b).some((t) => NUMBER.has(t))) ? key : null;
+    return branches.some((/** @type {any} */ b) => typesOf(b).some((t) => NUMBER.has(t)) || isColourSetting(b)) ? key : null;
 }
 
 /**
@@ -122,12 +132,17 @@ function withMapRangeInObjectForm(prop) {
     const key = Array.isArray(prop.oneOf) ? 'oneOf' : Array.isArray(prop.anyOf) ? 'anyOf' : null;
     if (!key) return null;
     const branches = prop[key];
-    if (!branches.some((/** @type {any} */ b) => typesOf(b).some((t) => NUMBER.has(t)))) return null;
+    if (!branches.some((/** @type {any} */ b) => typesOf(b).some((t) => NUMBER.has(t)) || isColourSetting(b))) return null;
     const objects = branches.filter((/** @type {any} */ b) => typesOf(b).includes('object'));
     if (objects.length !== 1) return null;
     const form = objects[0];
-    if (!form.properties || form.properties.map_range || form.additionalProperties === false || typeof form.additionalProperties === 'object') return null;
-    return { ...prop, [key]: branches.map((/** @type {any} */ b) => (b === form ? { ...b, properties: { ...b.properties, map_range: mapRangeValueSchema } } : b)) };
+    if (!form.properties || form.properties.map_range || form.additionalProperties === false || (typeof form.additionalProperties === 'object' && !isColourSetting(form.additionalProperties))) return null;
+    // a colour per state: each state's colour can follow an entity too
+    const perState = (/** @type {any} */ v) => (isColourSetting(v) ? widened(v) : v);
+    const properties = { ...Object.fromEntries(Object.entries(form.properties).map(([k, v]) => [k, perState(v)])), map_range: mapRangeValueSchema };
+    const widenedForm = { ...form, properties };
+    if (isColourSetting(form.additionalProperties)) widenedForm.additionalProperties = widened(form.additionalProperties);
+    return { ...prop, [key]: branches.map((/** @type {any} */ b) => (b === form ? widenedForm : b)) };
 }
 
 /**
@@ -156,12 +171,42 @@ export function withoutDynamicBranch(schema) {
         if (Array.isArray(branches) && branches.some((b) => b?.properties?.map_range === mapRangeValueSchema)) {
             return { ...schema, [key]: branches.map((b) => {
                 if (b?.properties?.map_range !== mapRangeValueSchema) return b;
-                const { map_range: _m, ...properties } = b.properties;
-                return { ...b, properties };
+                const { map_range: _m, ...rest } = b.properties;
+                // and each state's colour as it was
+                const properties = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, withoutDynamicBranch(v)]));
+                const plain = { ...b, properties };
+                if (b.additionalProperties && typeof b.additionalProperties === 'object') plain.additionalProperties = withoutDynamicBranch(b.additionalProperties);
+                return plain;
             }) };
         }
     }
     return schema;
+}
+
+/**
+ * Whether a setting (as a card schema has it after withDynamicValues) takes the
+ * `{ map_range }` form.
+ * @param {any} schema
+ * @returns {boolean}
+ */
+export function takesMapRange(schema) {
+    if (!schema || typeof schema !== 'object') return false;
+    if (schema['x-ui-hints']?.dynamic === true && schema.properties?.map_range) return true;
+    const branches = schema.oneOf ?? schema.anyOf;
+    return Array.isArray(branches) && branches.some((/** @type {any} */ b) => b?.['x-ui-hints']?.dynamic === 'branch' || b?.properties?.map_range === mapRangeValueSchema);
+}
+
+/**
+ * What a setting that takes `{ map_range }` maps onto: numbers or colours.
+ * @param {any} schema
+ * @returns {'number' | 'color'}
+ */
+export function followKind(schema) {
+    const plain = withoutDynamicBranch(schema);
+    if (isColourSetting(plain) || plain?.['x-ui-hints']?.widget === 'lcards-color-picker') return 'color';
+    const branches = plain?.oneOf ?? plain?.anyOf;
+    if (Array.isArray(branches) && branches.some(isColourSetting) && !branches.some((/** @type {any} */ b) => typesOf(b).some((t) => NUMBER.has(t)))) return 'color';
+    return 'number';
 }
 
 /**
@@ -182,10 +227,12 @@ export function withDynamicValues(schema) {
             const props = {};
             let changed = false;
             for (const [key, prop] of Object.entries(node.properties)) {
-                const skip = SKIP_KEYS.has(key) || key.endsWith('_action') || (key === 'config' && parentKey === 'shape_texture');
+                // style.card is the card's own surface; any other `card` is an embedded card's config
+                const ownSurface = key === 'card' && parentKey === 'style';
+                const skip = (SKIP_KEYS.has(key) && !ownSurface) || key.endsWith('_action') || (key === 'config' && parentKey === 'shape_texture');
                 const alternatives = skip ? null : numberAlternatives(prop);
                 const next = skip ? prop
-                    : isNumberSetting(prop) ? widened(prop)
+                    : (isNumberSetting(prop) || isColourSetting(prop)) ? widened(prop)
                     : alternatives ? { ...prop, [alternatives]: [...prop[alternatives], DYNAMIC_BRANCH] }
                     : (withMapRangeInObjectForm(prop) ?? walk(prop, key));
                 props[key] = next;

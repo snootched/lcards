@@ -65,7 +65,9 @@ test('resolveMapRange: numbers map and clamp, colours blend, attribute, failures
     assert.equal(resolveMapRange({ input: [0], output: [0, 1] }, states['sensor.level']), undefined, 'a bad range');
     assert.equal(resolveMapRange({ attribute: 'missing', input: [0, 1], output: [0, 1] }, states['sensor.level']), undefined, 'a missing attribute is not 0');
     const colour = resolveMapRange({ input: [0, 100], output: ['#000000', '#ffffff'] }, states['sensor.level']);
-    assert.match(String(colour), /^(#7f7f7f|#808080|rgb)/i);
+    assert.equal(colour, 'color-mix(in srgb, #000000 50%, #ffffff)', 'a live CSS blend, not a fixed colour');
+    assert.equal(resolveMapRange({ input: [0, 100], output: ['#000000', '#ffffff'] }, { state: '0', attributes: {} }), '#000000');
+    assert.equal(resolveMapRange({ input: [0, 100], output: ['nonsense', '#ffffff'] }, states['sensor.level']), undefined, 'not colours');
 });
 
 test('dynamicPatch: config-shaped, unresolved values left out, the card entity as the default', () => {
@@ -83,4 +85,9 @@ test('a mapped number carries no floating-point tail', () => {
     const mr = { input: [0, 100], output: [0, 12] };
     assert.equal(resolveMapRange(mr, { state: '10', attributes: {} }), 1.2);
     assert.equal(resolveMapRange({ input: [0, 100], output: [1, 8] }, { state: '10', attributes: {} }), 1.7);
+});
+
+test('style.card is the card\'s own surface (found); an embedded card\'s config is not', () => {
+    const found = collectDynamicValues({ style: { card: { color: { background: MR() } } }, symbiont: { card: { height: MR() } }, card: { height: MR() } });
+    assert.deepEqual(found?.specs.map((s) => s.path.join('.')), ['style.card.color.background']);
 });
