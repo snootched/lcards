@@ -130,3 +130,32 @@ export function renderFollowPanel(editor, path, schema, value, label, kind) {
             </div>
         </lcards-form-section>`;
 }
+
+/** @type {WeakMap<any, { editor: any, off: () => void }>} */
+const watched = new WeakMap();
+
+/**
+ * Re-render a sub-editor when its card editor's config changes. The follow
+ * button and panel write through the card editor, which does not re-render a
+ * child whose properties stayed the same. Call from `updated()` (the editor
+ * may be set after connect) and `unwatchEditorConfig()` on disconnect.
+ * @param {any} host - the sub-editor (has `editor`)
+ * @param {() => void} [onChange] - runs before the re-render (reload a copy of the config)
+ */
+export function watchEditorConfig(host, onChange) {
+    const editor = host.editor;
+    const now = watched.get(host);
+    if (now?.editor === editor) return;
+    now?.off();
+    watched.delete(host);
+    if (typeof editor?.addEventListener !== 'function') return;
+    const handler = () => { onChange?.(); host.requestUpdate(); };
+    editor.addEventListener('config-changed', handler);
+    watched.set(host, { editor, off: () => editor.removeEventListener('config-changed', handler) });
+}
+
+/** @param {any} host */
+export function unwatchEditorConfig(host) {
+    watched.get(host)?.off();
+    watched.delete(host);
+}

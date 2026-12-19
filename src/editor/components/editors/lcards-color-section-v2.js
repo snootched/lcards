@@ -35,7 +35,7 @@ import '../shared/lcards-color-picker.js';
 import '../shared/lcards-message.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../../utils/lcards-shared-helpers.js';
 import { resolveColor } from '../../../core/themes/resolve-color.js';
-import { canFollow, isMapRangeValue, renderFollowPanel } from '../shared/follow-entity-field.js';
+import { canFollow, isMapRangeValue, renderFollowPanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSColorSectionV2 extends LitElement {
 
@@ -301,6 +301,18 @@ export class LCARdSColorSectionV2 extends LitElement {
                 }
             `
         ];
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        watchEditorConfig(this);
+    }
+
+    updated() { watchEditorConfig(this); }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        unwatchEditorConfig(this);
     }
 
     render() {

@@ -126,6 +126,8 @@ test('a colour that follows an entity shows its panel in the colour section, wit
     await page.evaluate(() => window.__deep('[data-follow-unlink="style.border.color.active"]')[0].click());
     await settle(page);
     expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)' });
+    // and the section shows it: that state's panel is gone
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="style.border.color.active"]').length)).toBe(0);
     expect((await at(page, 'style.card.color.background')).map_range.output).toHaveLength(2);
 });
 
@@ -144,6 +146,7 @@ test('a colour state links from the colour section: a state map keeps its other 
     const border = await at(page, 'style.border.color');
     expect(border.default).toBe('var(--lcars-orange)');
     expect(border.active.map_range.output).toEqual(['var(--lcars-blue)', 'var(--lcars-red)']);
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="style.border.color.active"]').length)).toBe(1);
 
     await click('style.card.color.background.default');
     await settle(page);
@@ -152,4 +155,46 @@ test('a colour state links from the colour section: a state map keeps its other 
     await page.evaluate(() => window.__deep('[data-follow-unlink="style.card.color.background"]')[0].click());
     await settle(page);
     expect(await at(page, 'style.card.color.background')).toBeUndefined();
+});
+
+test('border width and radius, and a text padding, link from their own editors and show the panel', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        text: { name: { content: 'X', show: true, padding: 4 } }, style: { border: { width: 3, radius: { map_range: { input: [0, 100], output: [0, 20] } } } },
+    });
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+    });
+    await settle(page);
+    const count = (sel) => page.evaluate((sel) => window.__deep(sel).length, sel);
+    // the radius came following: its panel, and no per-corner fields
+    expect(await count('lcards-form-section[data-follow="style.border.radius"]')).toBe(1);
+    // the width links, keeps nothing of the number, and its panel shows
+    await page.evaluate(() => window.__deep('[data-follow-link="style.border.width"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(200);
+    expect(await at(page, 'style.border.width')).toEqual({ map_range: { input: [0, 100], output: [0, 3] } });
+    expect(await count('lcards-form-section[data-follow="style.border.width"]')).toBe(1);
+    expect((await at(page, 'style.border.radius')).map_range.output).toEqual([0, 20]);
+    // unlink: the field and its link button are back
+    await page.evaluate(() => window.__deep('[data-follow-unlink="style.border.width"]')[0].click());
+    await settle(page);
+    await page.waitForTimeout(200);
+    expect(await at(page, 'style.border.width')).toBeUndefined();
+    expect(await count('[data-follow-link="style.border.width"]')).toBe(1);
+
+    // a padding editor
+    const pads = await page.evaluate(() => window.__deep('lcards-padding-editor').map((el) => el.path));
+    const linkable = await page.evaluate(() => window.__deep('lcards-padding-editor').filter((el) => el.shadowRoot.querySelector('[data-follow-link]')).map((el) => el.path));
+    expect(pads.length).toBeGreaterThan(0);
+    expect(linkable.length).toBeGreaterThan(0);
+    const pad = linkable[0];
+    await page.evaluate((p) => window.__deep(`[data-follow-link="${p}"]`)[0].click(), pad);
+    await settle(page);
+    await page.waitForTimeout(200);
+    expect(Object.keys(await at(page, pad))).toEqual(['map_range']);
+    expect(await count(`lcards-form-section[data-follow="${pad}"]`)).toBe(1);
+    expect(errors).toEqual([]);
 });
