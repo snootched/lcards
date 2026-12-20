@@ -5,7 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities } from '../../src/core/bindings/dynamic-values.js';
+import { collectDynamicValues, isMapRangeValue, resolveMapRange, dynamicPatch, dynamicEntities, entityNumber } from '../../src/core/bindings/dynamic-values.js';
+import { ACTIVE_STATES, classifyState } from '../../src/utils/entity-states.js';
 
 const MR = (extra = {}) => ({ map_range: { entity: 'sensor.level', input: [0, 100], output: [2, 12], ...extra } });
 const states = {
@@ -202,4 +203,36 @@ test('a map_range merged into a preset\'s object value follows as a whole, and t
     assert.deepEqual(found.config.other, config.other);
     const patch = dynamicPatch(found.specs.filter((s) => s.path.at(-1) === 'padding'), () => ({ state: '50' }), { cardEntity: 'sensor.level' });
     assert.equal(patch.text.name.padding, 16);
+});
+
+test('an on/off entity reads as 1 while active and 0 while inactive; unavailable and unknown stay "no number"', () => {
+    const mr = { input: [0, 1], output: [100, 300] };
+    assert.equal(resolveMapRange(mr, { state: 'off', attributes: {} }), 100);
+    assert.equal(resolveMapRange(mr, { state: 'on', attributes: {} }), 300);
+    // every state of the cards' active list is on; any other text is off
+    for (const state of ACTIVE_STATES) assert.equal(resolveMapRange(mr, { state, attributes: {} }), 300, state);
+    for (const state of ['closed', 'idle', 'not_home', 'unlocked', 'disarmed', 'below_horizon']) assert.equal(resolveMapRange(mr, { state, attributes: {} }), 100, state);
+    for (const state of ['unavailable', 'unknown', '']) assert.equal(resolveMapRange(mr, { state, attributes: {} }), undefined, state);
+    // a number is still a number, and wins over the reading by state
+    assert.equal(resolveMapRange({ input: [0, 100], output: [0, 10] }, { state: '50', attributes: {} }), 5);
+    assert.deepEqual(entityNumber({}, { state: '50' }), { value: 50, onOff: false });
+    assert.deepEqual(entityNumber({}, { state: 'open' }), { value: 1, onOff: true });
+    // an attribute: a boolean, or text by the same list
+    assert.equal(resolveMapRange({ ...mr, attribute: 'charging' }, { state: '80', attributes: { charging: true } }), 300);
+    assert.equal(resolveMapRange({ ...mr, attribute: 'charging' }, { state: '80', attributes: { charging: false } }), 100);
+    assert.equal(resolveMapRange({ ...mr, attribute: 'hvac_action' }, { state: 'heat', attributes: { hvac_action: 'idle' } }), 100);
+    assert.equal(resolveMapRange({ ...mr, attribute: 'gone' }, { state: 'on', attributes: {} }), undefined);
+    assert.equal(classifyState('unknown'), 'unavailable');
+});
+
+test('the card\'s own state classification decides on and off for a followed entity', () => {
+    const mr = { input: [0, 1], output: [2, 12] };
+    const specs = [{ path: ['style', 'border', 'width'], mapRange: { ...mr, entity: 'vacuum.robot' } }];
+    const stateOf = () => ({ state: 'error', attributes: {} });
+    // by the plain list "error" is inactive
+    assert.deepEqual(dynamicPatch(specs, stateOf), { style: { border: { width: 2 } } });
+    // a card that classifies it as active
+    assert.deepEqual(dynamicPatch(specs, stateOf, { classify: () => 'active' }), { style: { border: { width: 12 } } });
+    // a custom bucket is neither: the setting keeps its default
+    assert.deepEqual(dynamicPatch(specs, stateOf, { classify: () => 'work_zone' }), {});
 });

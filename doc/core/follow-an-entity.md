@@ -31,6 +31,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 **A field that can follow an entity has a link button beside it: a chain-link icon to the right of the field.** Click it and the field turns into a small panel; click the unlink button (a crossed-out link) in the panel's header to go back to a plain value. What the panel writes is the YAML described in the sections below.
 
 - A number or a colour shows the entity, the range the entity moves over, and the setting's value at each end of that range.
+- For an entity that is on or off (a switch, a door, a media player), the panel asks for the value when off and the value when on in place of the range.
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
 - Leave the entity empty to follow the card's own entity.
 - The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, in the Chart Studio, and on the parameters of animations and background effects.
@@ -43,7 +44,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 - Two numbers in `output` are mapped in between: with `input: [0, 100]` and `output: [2, 10]`, an entity at 50 gives 6.
 - Two colours in `output` are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
-- While the entity has no number (`unavailable`, say), the setting falls back to its default.
+- While the entity has no number and is not on or off (`unavailable`, say), the setting falls back to its default.
 - To follow another entity than the card's own, add `entity: sensor.grid_power` inside `map_range`.
 
 ```yaml live controls
@@ -94,6 +95,40 @@ style:
 | `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
 | `map_range.smooth` | number | `300` | How long the value glides to a new one, in ms; `0` changes it at once. See [Gliding](#gliding) |
+
+### An Entity That Is On or Off
+
+**An entity with no number, such as a switch, a door or a media player, counts as 1 while it is on and 0 while it is off.** Give `input: [0, 1]`, and `output` is the setting's value when off and when on.
+
+- "On" is any active state: `on`, `open`, `playing`, `home`, `locked` and the like, the same list the [state colours](colours/state-maps) use. Every other state is off.
+- A card's own `state_classification` changes what counts as on for it.
+- `unavailable` and `unknown` are neither: the setting falls back to its default.
+- A number or colour still glides between the two values.
+
+```yaml live controls
+# Toggle the switch: the border goes from 2 to 10 px
+# and the background from blue to orange
+type: custom:lcards-button
+entity: input_boolean.lcards_test_toggle
+preset: lozenge
+text:
+  name:
+    content: BY SWITCH
+    show: true
+style:
+  card:
+    color:
+      background:
+        map_range:
+          input: [0, 1]
+          output: [var(--lcars-blue), var(--lcars-orange)]
+  border:
+    color: var(--lcars-red)
+    width:
+      map_range:
+        input: [0, 1]
+        output: [2, 10]
+```
 
 ## On and Off
 

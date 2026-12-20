@@ -13,7 +13,8 @@ import { html, nothing } from 'lit';
 import './lcards-form-section.js';
 import './lcards-color-picker.js';
 import { takesMapRange, takesWhen, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
-import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH } from '../../../core/bindings/dynamic-values.js';
+import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH, entityNumber } from '../../../core/bindings/dynamic-values.js';
+import './lcards-message.js';
 
 export { isMapRangeValue, isWhenValue, isJsTemplate };
 
@@ -47,6 +48,7 @@ export function startMapRange(schema, current) {
  * @property {string} [cardEntity] - the entity an empty Entity field means
  * @property {boolean} [entityRequired] - the runtime has no default entity here
  * @property {boolean} [smooth] - the value glides (a card setting): the panel has the Smooth field
+ * @property {boolean} [onOff] - a card setting: an on/off entity reads as 1 and 0, and the panel asks for the value when off and when on
  * @property {(value: any) => void} write - the field's whole new value (a number, a colour or `{ map_range }`)
  * @property {() => void} unlink - back to a plain value
  * @property {number} [low] @property {number} [high] - the range a new link starts with
@@ -108,7 +110,7 @@ function typedField(dataKey, label, hint, value, change, type = 'number') {
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
- * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
  *   writeKey(key, undefined) takes the key out
  */
 export function renderFollowPanelWith(id, label, value, io) {
@@ -130,14 +132,24 @@ export function renderFollowPanelWith(id, label, value, io) {
             const n = v === '' || v === null || v === undefined ? undefined : Number(v);
             putEnd(key, i, Number.isFinite(n) ? n : undefined);
         });
-    const colour = (/** @type {number} */ i, /** @type {string} */ l) => html`
+    const colour = (/** @type {number} */ i, /** @type {string} */ l, /** @type {string} */ h = '') => html`
         <div data-follow-key=${`${id}~output${i}`}>
             <label class="field-label">${l}</label>
+            ${h ? html`<div class="hint">${h}</div>` : nothing}
             <lcards-color-picker .hass=${io.hass} .value=${Array.isArray(mr.output) ? (mr.output[i] ?? '') : ''}
                 @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); putEnd('output', i, e.detail?.value || undefined); }}></lcards-color-picker>
         </div>`;
     const row = PANEL_PAIR;
     const entityId = mr.entity || mr.entity_id || io.cardEntity || '';
+    // An entity that is on or off (a switch, a door, a media player) has no number: it reads as 1
+    // while active and 0 while inactive, so the panel asks for the value when off and when on
+    // in place of a range. (Card settings only: animations and effects resolve their own.)
+    /** @param {string} eid @param {string | undefined} attribute */
+    const isOnOff = (eid, attribute) => !!io.onOff && !!entityNumber({ attribute }, io.hass?.states?.[eid])?.onOff;
+    const onOff = isOnOff(entityId, mr.attribute);
+    const fitted = onOff && Array.isArray(mr.input) && Number(mr.input[0]) === 0 && Number(mr.input[1]) === 1;
+    const OFF = 'Off, closed, idle and other inactive states';
+    const ON = 'On, open, playing, home and other active states';
     return html`
         <lcards-form-section style=${PANEL_ROW} data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
             <ha-icon-button slot="header-icons" data-follow-unlink=${id} .label=${back} title=${back}
@@ -150,16 +162,25 @@ export function renderFollowPanelWith(id, label, value, io) {
                         // written under the key the config already uses
                         put(mr.entity_id !== undefined && mr.entity === undefined ? 'entity_id' : 'entity', v || undefined);
                         if (mr.attribute !== undefined) put('attribute', undefined);
+                        // an on/off entity: its range is off to on
+                        if (isOnOff(v || io.cardEntity || '', undefined)) io.writeKey('input', [0, 1]);
                     })}
                 ${entityId ? selector('attribute', { attribute: { entity_id: entityId } }, mr.attribute, 'Attribute',
-                    'Follow this attribute instead of the state.', (v) => put('attribute', v || undefined)) : nothing}
+                    'Follow this attribute instead of the state.', (v) => {
+                        put('attribute', v || undefined);
+                        if (isOnOff(entityId, v || undefined)) io.writeKey('input', [0, 1]);
+                    }) : nothing}
+                ${fitted ? nothing : html`
+                    ${onOff ? html`
+                        <lcards-message data-follow-key=${`${id}~onoff-note`} type="info" .message=${'This entity is on or off. It counts as 1 while it is on and 0 while it is off.'}></lcards-message>
+                        <ha-button data-follow-key=${`${id}~onoff`} appearance="outlined" @click=${(/** @type {Event} */ e) => { e.stopPropagation(); io.writeKey('input', [0, 1]); }}>Set a value for off and for on</ha-button>` : nothing}
+                    <div style=${row}>
+                        ${number('input', 0, 'Entity low', 'The entity\'s number at the low end')}
+                        ${number('input', 1, 'Entity high', 'The entity\'s number at the high end')}
+                    </div>`}
                 <div style=${row}>
-                    ${number('input', 0, 'Entity low', 'The entity\'s number at the low end')}
-                    ${number('input', 1, 'Entity high', 'The entity\'s number at the high end')}
-                </div>
-                <div style=${row}>
-                    ${color ? colour(0, `${label} at entity low`) : number('output', 0, `${label} at entity low`, '')}
-                    ${color ? colour(1, `${label} at entity high`) : number('output', 1, `${label} at entity high`, '')}
+                    ${color ? colour(0, fitted ? `${label} when off` : `${label} at entity low`, fitted ? OFF : '') : number('output', 0, fitted ? `${label} when off` : `${label} at entity low`, fitted ? OFF : '')}
+                    ${color ? colour(1, fitted ? `${label} when on` : `${label} at entity high`, fitted ? ON : '') : number('output', 1, fitted ? `${label} when on` : `${label} at entity high`, fitted ? ON : '')}
                 </div>
                 ${color ? nothing : selector('clamp', { boolean: {} }, mr.clamp !== false, 'Clamp',
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
@@ -182,15 +203,17 @@ export function renderFollowFor(id, label, value, target, field) {
     if (!isMapRangeValue(value)) {
         return renderFollowButtonWith(id, field, () => target.write(startFollow(target.kind, value, target)));
     }
+    const next = { ...value.map_range };
     return renderFollowPanelWith(id, label, value, {
         kind: target.kind, hass: target.hass, cardEntity: target.cardEntity, entityRequired: target.entityRequired,
         smooth: target.smooth,
+        onOff: target.onOff,
         unlink: target.unlink,
+        // (kept across calls: one choice can write two keys, the entity and then its off-to-on range)
         writeKey: (key, v) => {
-            const next = { ...value.map_range };
             if (v === undefined) delete next[key];
             else next[key] = v;
-            target.write({ map_range: next });
+            target.write({ map_range: { ...next } });
         },
     });
 }
@@ -258,6 +281,7 @@ export function renderFollowPanel(editor, path, schema, value, label, kind, unli
         kind: kind ?? (followKind(schema) === 'color' ? 'color' : 'number'), hass: editor.hass, cardEntity: editor.config?.entity,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
+        onOff: true,
         unlink: unlink ?? (() => backToPlain(editor, path)),
         writeKey: (key, v) => {
             // written over the key: a list is replaced whole (a merge of lists is not by index)

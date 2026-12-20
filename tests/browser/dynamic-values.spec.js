@@ -72,6 +72,34 @@ test('a setting written as map_range over a preset\'s object (a colour per state
     await expectNoErrors(page);
 });
 
+test('an on/off entity counts as 1 and 0: a number steps between two values and a colour between two colours', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', preset: 'lozenge', text: { name: { content: 'SWITCH', show: true } },
+        style: { border: { width: { map_range: { entity: 'light.demo', input: [0, 1], output: [2, 10], smooth: 0 } } },
+            card: { color: { background: { map_range: { entity: 'light.demo', input: [0, 1], output: ['#000000', '#ffffff'], smooth: 0 } } } } },
+    });
+    await expect.poll(() => at(page, 'style.border.width')).toBe(2);
+    const off = await at(page, 'style.card.color.background');
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await expect.poll(() => at(page, 'style.border.width')).toBe(10);
+    expect(await at(page, 'style.card.color.background')).not.toBe(off);
+    // neither on nor off: the default again
+    await page.evaluate(() => window.__setState('light.demo', 'unavailable'));
+    await expect.poll(() => at(page, 'style.border.width')).not.toBe(10);
+    expect(typeof await at(page, 'style.border.width')).not.toBe('object');
+    // the card's own state_classification decides what counts as on
+    await page.evaluate(() => window.__setState('light.demo', 'standby'));
+    await expect.poll(() => at(page, 'style.border.width')).toBe(2);
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', preset: 'lozenge', state_classification: { active: ['standby'] },
+        style: { border: { width: { map_range: { entity: 'light.demo', input: [0, 1], output: [2, 10], smooth: 0 } } } },
+    });
+    await expect.poll(() => at(page, 'style.border.width')).toBe(10);
+    await expectNoErrors(page);
+});
+
 test('an entity with no number leaves the default; its number brings the value back', async ({ page }) => {
     await mountCase(page, 'button-lozenge');
     await setLevel(page, 'unavailable');

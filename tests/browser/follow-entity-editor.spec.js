@@ -91,7 +91,8 @@ test('a map_range written in YAML is edited in the shape it has (entity_id and u
     await settle(page);
     await page.evaluate((p) => ((el, value) => { if (el.tagName === 'HA-INPUT') { el.value = String(value); el.dispatchEvent(new Event('change')); } else el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } })); })(window.__deep(`[data-follow-key="${p}~output1"]`)[0], 9), path);
     await settle(page);
-    expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 100], output: [1, 9], note: 'mine' });
+    // (the light is on or off, so picking it also writes the off-to-on range)
+    expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 1], output: [1, 9], note: 'mine' });
 });
 
 for (const [tag, config] of /** @type {const} */ ([
@@ -703,4 +704,39 @@ test('the panel\'s number fields write when the user is done with them, not on e
     await settle(page);
     expect(await at(page, 'width')).toEqual({ map_range: { attribute: 'brightness', input: [0, 255], output: [0, 100] } });
     void field;
+});
+
+test('an on/off entity: the panel asks for the value when off and when on, and writes the off-to-on range', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', preset: 'lozenge',
+        width: { map_range: { input: [0, 100], output: [100, 300] } },
+    });
+    await settle(page);
+    const keys = () => page.evaluate(() => window.__deep('[data-follow-key^="width~"]').map((el) => `${el.getAttribute('data-follow-key').split('~')[1]}=${el.label ?? ''}`));
+    // a number entity (the card's own): the range
+    expect(await keys()).toContain('input1=Entity high');
+    expect(await keys()).toContain('output1=Width at entity high');
+    // pick a light (on or off, no number): its range is written, the range fields go
+    await page.evaluate(() => window.__deep('[data-follow-key="width~entity"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'light.demo' } })));
+    await settle(page);
+    expect(await at(page, 'width')).toEqual({ map_range: { input: [0, 1], output: [100, 300], entity: 'light.demo' } });
+    const fitted = await keys();
+    expect(fitted.some((k) => k.startsWith('input'))).toBe(false);
+    expect(fitted).toContain('output0=Width when off');
+    expect(fitted).toContain('output1=Width when on');
+    // an attribute with a number (the light's brightness): the range again
+    await page.evaluate(() => window.__deep('[data-follow-key="width~attribute"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'brightness' } })));
+    await settle(page);
+    expect(await keys()).toContain('input1=Entity high');
+    // written in YAML with another range: a note and a button that sets off and on
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', preset: 'lozenge',
+        width: { map_range: { entity: 'light.demo', input: [0, 100], output: [100, 300] } },
+    });
+    await settle(page);
+    expect(await page.evaluate(() => window.__deep('[data-follow-key="width~onoff-note"]').length)).toBe(1);
+    await page.evaluate(() => window.__deep('[data-follow-key="width~onoff"]')[0].click());
+    await settle(page);
+    expect((await at(page, 'width')).map_range.input).toEqual([0, 1]);
+    expect(await page.evaluate(() => window.__deep('[data-follow-key="width~onoff-note"]').length)).toBe(0);
 });

@@ -212,7 +212,7 @@ export class LCARdSZoneListEditor extends LitElement {
         const id = `zones.${zone.name}.${key}`;
         const memo = `${zone.name}.${key}`;
         return renderFollowFor(id, label, value, {
-            kind: 'number', hass: this.hass, cardEntity: this.cardEntity ?? undefined, smooth: true,
+            kind: 'number', hass: this.hass, cardEntity: this.cardEntity ?? undefined, smooth: true, onOff: true,
             low: 0, high: percent ? 100 : undefined,
             write: (v) => {
                 if (isMapRangeValue(v) && !isMapRangeValue(value)) this._plain.set(memo, value);

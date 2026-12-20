@@ -45,6 +45,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
 import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { ACTIVE_STATES } from '../utils/entity-states.js';
 import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 
@@ -2008,6 +2009,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             ? dynamicValues(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
                 cardEntity: this.config?.entity ?? null, element: this,
                 evaluate: (template) => this._evaluateDynamicTemplate(template),
+                // an on/off entity counts as 1 or 0, by this card's own state classification
+                classify: (entity) => this._classifyEntityState(entity),
             })
             : [];
         const key = JSON.stringify(values.map((v) => [v.path, v.value]));
@@ -3668,16 +3671,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             }
         }
 
-        // Comprehensive active states across all HA domains
-        const activeStates = [
-            'on', 'open', 'playing', 'home', 'heat', 'cool', 'auto',
-            'fan_only', 'dry', 'locked', 'armed_home', 'armed_away',
-            'armed_night', 'armed_vacation', 'armed_custom_bypass',
-            'cleaning', 'mowing', 'docked', 'returning', 'paused',
-            'active', 'above_horizon'
-        ];
-
-        if (activeStates.includes(state)) {
+        // The active states across all HA domains (one list: utils/entity-states.js)
+        if (ACTIVE_STATES.includes(state)) {
             return 'active';
         }
 
