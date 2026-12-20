@@ -6,6 +6,9 @@
  *   | { eval: 'js' } | { service: [domain, service, data] }
  *   | { type: [selector, text] } | { drag: [selector, from, to, ms] }
  *   | { tap: [selector, count, gap ms] }  (real mouse taps at its centre)
+ *   | { finger: true }  a touch ring that follows the pointer while it is pressed (drags)
+ *   | { dragTo: [from selector, to selector, ms] }  a real mouse drag between two elements' centres
+ *   | { dragY: [selector, from, to, ms] }  like drag, up and down (fractions of its height)
  *   | { goto: '/path' }  (dashboard-shots only cares that the page settles again)
  *   | { press: 'Control+Space' }  a key or chord on the focused element
  *   | { state: [entity_id, state, attributes?] }  a fake state in HA's state machine
@@ -50,6 +53,68 @@ export async function runSteps(page, client, steps = [], marks = null) {
                 await page.waitForTimeout(40);
             }
             await page.waitForTimeout(600);
+            await page.mouse.up();
+        }
+        else if (step.finger) {
+            // Headless recordings draw no cursor: a ring where the finger is, while it presses
+            await page.evaluate(() => {
+                if (document.getElementById('lcards-shot-finger')) return;
+                const ring = document.createElement('div');
+                ring.id = 'lcards-shot-finger';
+                ring.style.cssText = 'position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;display:none;'
+                    + 'border:3px solid rgba(255,255,255,0.9);background:rgba(255,255,255,0.3);pointer-events:none;z-index:2147483647';
+                document.body.appendChild(ring);
+                // a modal dialog sits in the top layer, above any z-index: the ring joins it as a popover
+                if (ring.showPopover) {
+                    ring.popover = 'manual';
+                    ring.style.cssText += ';inset:auto;left:0;top:0;padding:0;overflow:visible;box-sizing:border-box';
+                    ring.showPopover();
+                }
+                const at = (e) => { ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; };
+                window.addEventListener('pointerdown', (e) => { at(e); ring.style.display = 'block'; }, true);
+                window.addEventListener('pointermove', at, true);
+                for (const type of ['pointerup', 'pointercancel', 'dragend', 'drop']) window.addEventListener(type, () => { ring.style.display = 'none'; }, true);
+                // a native drag and drop cancels the pointer and sends drag events instead
+                window.addEventListener('dragover', (e) => { at(e); ring.style.display = 'block'; }, true);
+            });
+        }
+        else if (step.dragTo || step.dragY) {
+            let x0, y0, x1, y1, ms;
+            if (step.dragTo) {
+                // the target may only show once a drag is under way (drop rows of a board)
+                const [from, to, t = 1000] = step.dragTo;
+                const a = await page.locator(from).first().boundingBox();
+                await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+                await page.mouse.down();
+                await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, { steps: 4 });
+                await page.waitForTimeout(450);
+                const b = await page.locator(to).first().boundingBox();
+                const [x0, y0, x1, y1] = [a.x + a.width / 2 + 12, a.y + a.height / 2 + 12, b.x + b.width / 2, b.y + Math.min(b.height - 4, 16)];
+                const frames = Math.max(2, Math.round(t / 40));
+                for (let i = 1; i <= frames; i++) {
+                    await page.mouse.move(x0 + (x1 - x0) * (i / frames), y0 + (y1 - y0) * (i / frames));
+                    await page.waitForTimeout(40);
+                }
+                // the layout may have moved while dragging: end on the target as it is now
+                const end = await page.locator(to).first().boundingBox();
+                if (end) await page.mouse.move(end.x + end.width / 2, end.y + Math.min(end.height - 4, 16), { steps: 3 });
+                await page.waitForTimeout(400);
+                await page.mouse.up();
+                continue;
+            } else {
+                const [selector, from, to, t = 1000] = step.dragY;
+                const box = await page.locator(selector).first().boundingBox();
+                const x = box.x + box.width / 2;
+                [x0, y0, x1, y1, ms] = [x, box.y + box.height * from, x, box.y + box.height * to, t];
+            }
+            const frames = Math.max(2, Math.round(ms / 40));
+            await page.mouse.move(x0, y0);
+            await page.mouse.down();
+            for (let i = 1; i <= frames; i++) {
+                await page.mouse.move(x0 + (x1 - x0) * (i / frames), y0 + (y1 - y0) * (i / frames));
+                await page.waitForTimeout(40);
+            }
+            await page.waitForTimeout(500);
             await page.mouse.up();
         }
         else if (step.tap) {
