@@ -485,6 +485,12 @@ test('Chart Studio: a style number and a switch link to an entity there; unlinki
     const style = await working();
     expect(style.grid?.show).toBe(true);
     expect(style.legend).toEqual({ show: true });
+    // a setting that was unset goes back to unset: the studio shows this chart type's default for it,
+    // and unlink must not write that default into the config
+    await click('[data-follow-link="style.markers.size"]');
+    expect((await working()).markers.size.map_range.output).toHaveLength(2);
+    await click('[data-follow-unlink="style.markers.size"]');
+    expect((await working()).markers?.size).toBeUndefined();
     // a colour picker of the studio's own (not through FormField) links too: its panel, then back to unset
     expect(links).toContain('style.colors.grid');
     await click('[data-follow-link="style.colors.grid"]');

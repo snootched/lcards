@@ -216,7 +216,8 @@ const plainValues = new WeakMap();
 
 /** @param {any} editor @param {string} path */
 function rememberPlain(editor, path) {
-    const value = editor._getConfigValue?.(path);
+    // (what the config holds, not the default an editor shows for an unset setting: the Chart Studio's getter gives that)
+    const value = typeof editor._getRawConfigValue === 'function' ? editor._getRawConfigValue(path) : editor._getConfigValue?.(path);
     if (isMapRangeValue(value) || isWhenValue(value)) return;
     if (!plainValues.has(editor)) plainValues.set(editor, new Map());
     /** @type {Map<string, any>} */ (plainValues.get(editor)).set(path, value);

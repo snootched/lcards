@@ -289,6 +289,16 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * What the config holds at a path, undefined when unset (no default): what
+     * "unlink" puts back for a setting that was linked here.
+     * @param {string} path
+     * @returns {any}
+     */
+    _getRawConfigValue(path) {
+        return this._getNestedValue(path);
+    }
+
+    /**
      * Set config value at path (required for FormField)
      * @param {string} path - Config path
      * @param {*} value - New value
