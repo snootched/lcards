@@ -35,7 +35,7 @@ import '../shared/lcards-color-picker.js';
 import '../shared/lcards-message.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../../utils/lcards-shared-helpers.js';
 import { resolveColor } from '../../../core/themes/resolve-color.js';
-import { canFollow, isMapRangeValue, renderFollowPanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
+import { canFollow, isMapRangeValue, renderFollowPanel, setExact, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSColorSectionV2 extends LitElement {
 
@@ -852,9 +852,9 @@ export class LCARdSColorSectionV2 extends LitElement {
         const currentStates = this._getCurrentStates();
         delete currentStates[state];
 
-        // the setter merges, which cannot take a key out: clear the map, then write what is left
-        if (typeof this.editor._removeConfigPath === 'function') this.editor._removeConfigPath(this.basePath);
-        if (Object.keys(currentStates).length) this.editor._setConfigValue(this.basePath, currentStates);
+        // the setter merges, which cannot take a key out: what is left is written over the map
+        if (typeof this.editor._removeConfigPath === 'function') setExact(this.editor, this.basePath, Object.keys(currentStates).length ? currentStates : undefined);
+        else if (Object.keys(currentStates).length) this.editor._setConfigValue(this.basePath, currentStates);
         this._expandedStates.delete(state);
         this.requestUpdate();
 
@@ -901,7 +901,7 @@ export class LCARdSColorSectionV2 extends LitElement {
             // back to the colour it had (the range's first end): removing it would take the state, or the colour, away
             const first = value?.map_range?.output?.[0];
             const unlink = (typeof first === 'string' || typeof first === 'number')
-                ? () => { ed._removeConfigPath(path); ed._setConfigValue(path, first); }
+                ? () => setExact(ed, path, first)
                 : undefined;
             return renderFollowPanel(ed, path, null, value, label, this.valueKind === 'number' ? 'number' : 'color', unlink);
         }
@@ -932,8 +932,7 @@ export class LCARdSColorSectionV2 extends LitElement {
         const follows = { map_range: { input: [0, 100], output } };
         const whole = this.editor._getConfigValue(this.basePath);
         if (whole === null || typeof whole !== 'object') {
-            this.editor._removeConfigPath(this.basePath);
-            this.editor._setConfigValue(this.basePath, follows);
+            setExact(this.editor, this.basePath, follows);
         } else {
             this.editor._setConfigValue(`${this.basePath}.${state}`, follows);
         }

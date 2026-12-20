@@ -17,6 +17,15 @@ const mountEditor = (page, tag, config) => page.evaluate(async ({ tag, config })
     document.body.appendChild(host);
     await editor.updateComplete;
     window.__editor = editor;
+    // Home Assistant's card dialog hands every config the editor reports back to it through
+    // setConfig, after an await (hui-element-editor's _updateConfigElement). A write made in two
+    // steps (remove, then set) is undone by the hand-back of the first step unless the editor
+    // knows it is the older state. Without this the tests pass on edits the real dialog loses.
+    let value = config;
+    editor.addEventListener('config-changed', (e) => {
+        value = freeze(structuredClone(e.detail.config));
+        (async () => { await Promise.resolve(); await Promise.resolve(); editor.setConfig(value); })();
+    });
     // every element under the editor, shadow roots included
     window.__deep = (selector) => {
         const out = [];

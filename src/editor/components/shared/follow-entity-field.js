@@ -82,6 +82,13 @@ export function renderFollowButtonWith(id, field, link) {
         </div>`;
 }
 
+/** A panel takes the whole row of a grid of fields (the Sizing section's two columns): it does not fit one column. */
+const PANEL_ROW = 'grid-column: 1 / -1; min-width: 0;';
+/** The panel's fields, one under the other, and a pair side by side. minmax(0, ...): a column may be
+ * narrower than a field's own minimum width, so a panel in a narrow section keeps its fields inside. */
+const PANEL_STACK = 'display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-3);';
+const PANEL_PAIR = 'display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ha-space-3);';
+
 /**
  * A typed field of a panel (a number, or free text). It writes when the user is
  * done with it (Enter, or leaving the field), not on each keystroke: a write
@@ -129,15 +136,15 @@ export function renderFollowPanelWith(id, label, value, io) {
             <lcards-color-picker .hass=${io.hass} .value=${Array.isArray(mr.output) ? (mr.output[i] ?? '') : ''}
                 @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); putEnd('output', i, e.detail?.value || undefined); }}></lcards-color-picker>
         </div>`;
-    const row = 'display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-3);';
+    const row = PANEL_PAIR;
     const entityId = mr.entity || mr.entity_id || io.cardEntity || '';
     return html`
-        <lcards-form-section data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
+        <lcards-form-section style=${PANEL_ROW} data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
             <ha-icon-button slot="header-icons" data-follow-unlink=${id} .label=${back} title=${back}
                 @click=${(/** @type {Event} */ e) => { e.stopPropagation(); io.unlink(); }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
-            <div style="display: grid; gap: var(--ha-space-3);">
+            <div style=${PANEL_STACK}>
                 ${selector('entity', { entity: {} }, mr.entity || mr.entity_id || undefined, 'Entity',
                     io.entityRequired ? 'The entity to follow.' : 'Empty: the card\'s own entity.', (v) => {
                         // written under the key the config already uses
@@ -189,6 +196,17 @@ export function renderFollowFor(id, label, value, target, field) {
 }
 
 /**
+ * Write a value over what is at a path (no merge), in one commit where the
+ * editor can (the card editors); the studios take it as "remove, then set".
+ * @param {any} editor @param {string} path @param {any} value
+ */
+export function setExact(editor, path, value) {
+    if (typeof editor._setConfigExact === 'function') { editor._setConfigExact(path, value); return; }
+    editor._removeConfigPath(path);
+    if (value !== undefined) editor._setConfigValue(path, value);
+}
+
+/**
  * What each setting held before it was linked in this editor (while it is open):
  * unlink puts that back. A setting that came linked (from YAML, or an earlier
  * visit) has nothing remembered, and unlink takes it out.
@@ -212,8 +230,7 @@ function backToPlain(editor, path) {
     const kept = plainValues.get(editor);
     const previous = kept?.get(path);
     kept?.delete(path);
-    editor._removeConfigPath(path);
-    if (previous !== undefined) editor._setConfigValue(path, previous);
+    setExact(editor, path, previous);
 }
 
 /**
@@ -223,9 +240,8 @@ function backToPlain(editor, path) {
 export function renderFollowButton(editor, path, schema, current, field) {
     return renderFollowButtonWith(path, field, () => {
         rememberPlain(editor, path);
-        // an object value (a width per side) goes first: a merge would keep its keys beside map_range
-        if (current && typeof current === 'object') editor._removeConfigPath(path);
-        editor._setConfigValue(path, startMapRange(schema, current));
+        // written over the value, not merged into it: an object value (a width per side) would keep its keys beside map_range
+        setExact(editor, path, startMapRange(schema, current));
     });
 }
 
@@ -243,9 +259,8 @@ export function renderFollowPanel(editor, path, schema, value, label, kind, unli
         smooth: editor.cardType !== 'chart',
         unlink: unlink ?? (() => backToPlain(editor, path)),
         writeKey: (key, v) => {
-            // a list is replaced whole (a merge of lists is not by index)
-            if (v === undefined || Array.isArray(v)) editor._removeConfigPath(`${path}.map_range.${key}`);
-            if (v !== undefined) editor._setConfigValue(`${path}.map_range.${key}`, v);
+            // written over the key: a list is replaced whole (a merge of lists is not by index)
+            setExact(editor, `${path}.map_range.${key}`, v);
         },
     });
 }
@@ -305,7 +320,7 @@ export function renderTemplatePanel(editor, path, value, label, kind = 'number')
     const back = kind === 'boolean' ? 'Back to a switch' : 'Back to a number';
     const what = kind === 'boolean' ? 'true or false' : 'the number';
     return html`
-        <lcards-form-section data-follow=${path} data-follow-template header=${`${label}: a template`} icon="mdi:code-braces" nested outlined ?expanded=${true}
+        <lcards-form-section style=${PANEL_ROW} data-follow=${path} data-follow-template header=${`${label}: a template`} icon="mdi:code-braces" nested outlined ?expanded=${true}
             description=${`A JavaScript template that returns ${what}. It runs again when the card's entity changes.`}>
             <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${back} title=${back}
                 @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
@@ -353,8 +368,7 @@ export function renderWhenPanel(editor, path, value, label) {
     const comparison = comparisonOf(when);
     /** @param {Record<string, any>} next - the whole new condition */
     const write = (next) => {
-        editor._removeConfigPath(`${path}.when`);
-        editor._setConfigValue(`${path}.when`, next);
+        setExact(editor, `${path}.when`, next);
     };
     const put = (/** @type {string} */ key, /** @type {any} */ v) => {
         const next = { ...when };
@@ -383,15 +397,15 @@ export function renderWhenPanel(editor, path, value, label) {
     const textKey = comparison === 'not_state' ? 'not_state' : 'state';
     const lowKey = when.at_least !== undefined ? 'at_least' : 'above';
     const highKey = when.at_most !== undefined ? 'at_most' : 'below';
-    const row = 'display: grid; grid-template-columns: 1fr 1fr; gap: var(--ha-space-3);';
+    const row = PANEL_PAIR;
     return html`
-        <lcards-form-section data-follow=${path} data-follow-when header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}
+        <lcards-form-section style=${PANEL_ROW} data-follow=${path} data-follow-when header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}
             description="On while the entity meets the condition, off otherwise.">
             <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${'Back to a switch'} title="Back to a switch"
                 @click=${(/** @type {Event} */ e) => { e.stopPropagation(); backToPlain(editor, path); }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
-            <div style="display: grid; gap: var(--ha-space-3);">
+            <div style=${PANEL_STACK}>
                 ${selector('entity', { entity: {} }, when.entity || undefined, 'Entity', 'Empty: the card\'s own entity.', (v) => {
                     const next = { ...when };
                     if (v) next.entity = v; else delete next.entity;

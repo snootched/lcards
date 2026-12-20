@@ -63,7 +63,9 @@ FormField.renderField(this, 'entity', { label: 'Primary entity', helper: 'Select
 - A hand-written field (not through FormField) of a setting that can follow is wrapped in `renderFollowable(editor, path, label, field, shown)`: the button, and the panel while it follows. A field whose caller passes the value shown while unset (`value:`) still gets the button from FormField.
 - Unlink puts back the value the setting had before it was linked in this editor (kept while the editor is open); a setting that came linked is taken out. A colour state goes back to the first colour of its range, so it does not vanish from the list.
 - The Zones tab's list editor (`lcards-zone-list-editor`) keeps its own copy of the zones: each bound uses `renderFollowFor` with a write/unlink target, and the base editor gives it `hass`, `cardEntity` and `canFollow`. A zone needs every bound, so unlink always writes a number.
-- A real-editor sweep of every followed setting lives in `scripts/_tmp_follow_sweep_*.mjs` (local, dev Home Assistant); its report is `reports/follow-entity-sweep/report.md`.
+- Home Assistant's card dialog hands every config an editor reports back through `setConfig`, after an await. Never write in two commits ("remove, then set"): use `_setConfigExact(path, value)` (or `setExact()` from `follow-entity-field.js`) to put a value over what is there. The base editor also ignores a hand-back of what it last reported while a newer change waits.
+- A panel's typed fields (`typedField`: `ha-input`) write on change, not on each keystroke.
+- Test an editor change where the user meets it: `scripts/_tmp_follow_dialog_sweep.mjs` (local) opens Home Assistant's real card dialog on the dev instance and drives every link button with a mouse and keyboard, checking what the dialog would save. A standalone editor has no hand-back; `tests/browser/follow-entity-editor.spec.js` imitates it in `mountEditor`. Report: `reports/follow-entity-sweep/report.md`.
 - A colour section's Delete clears the map and writes what is left: the path setters merge, and a merge cannot take a key out. Tests: `tests/browser/follow-entity-editor.spec.js`.
 
 ---
