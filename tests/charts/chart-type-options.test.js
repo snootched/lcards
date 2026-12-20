@@ -24,8 +24,10 @@ function styleOptions() {
     const out = [];
     const walk = (node, path) => {
         if (!node || node.deprecated) return;
-        if (WHOLE.has(path) || !node.properties) return out.push(path);
-        for (const [key, child] of Object.entries(node.properties)) walk(child, `${path}.${key}`);
+        // map_range and when are how a setting follows an entity, not options of their own
+        const own = Object.entries(node.properties ?? {}).filter(([key]) => key !== 'map_range' && key !== 'when');
+        if (WHOLE.has(path) || !own.length) return out.push(path);
+        for (const [key, child] of own) walk(child, `${path}.${key}`);
     };
     walk(schema.properties.style, 'style');
     return out;
