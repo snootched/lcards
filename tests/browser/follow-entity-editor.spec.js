@@ -130,7 +130,17 @@ test('a colour that follows an entity shows its panel in the colour section, wit
     await settle(page);
     const panels = await page.evaluate(() => window.__deep('lcards-form-section[data-follow]').map((el) => el.getAttribute('data-follow')));
     expect(panels).toContain('style.card.color.background');
-    expect(panels).toContain('style.border.color.active');
+    // a state that follows is a row of the list like the others: unlink where the link button was,
+    // then Delete; closed until it is opened, and then it shows the follow fields
+    const row = () => page.evaluate(() => {
+        const item = window.__deep('.editor-item[data-state-follows="active"]')[0];
+        return item && { subtitle: item.querySelector('.editor-item-subtitle').textContent.trim(), actions: [...item.querySelectorAll('.editor-item-actions ha-icon-button')].map((b) => b.label), fields: item.querySelectorAll('[data-follow-bare]').length };
+    });
+    expect(await row()).toEqual({ subtitle: 'Follows sensor.demo_level', actions: ['Back to a colour', 'Delete'], fields: 0 });
+    await page.evaluate(() => window.__deep('.editor-item[data-state-follows="active"] .editor-item-header')[0].click());
+    await settle(page);
+    expect((await row()).fields).toBe(1);
+    expect(await page.evaluate(() => window.__deep('[data-follow="style.border.color.active"] [data-follow-key$="~entity"]').length)).toBe(1);
     expect(errors).toEqual([]);
 
     // the panel edits the colour in place; unlinking one state leaves the others, and the state
@@ -139,7 +149,7 @@ test('a colour that follows an entity shows its panel in the colour section, wit
     await settle(page);
     expect(await at(page, 'style.border.color')).toEqual({ default: 'var(--lcars-orange)', active: 'var(--lcars-blue)' });
     // and the section shows it: that state's panel is gone, its link button is back
-    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="style.border.color.active"]').length)).toBe(0);
+    expect(await page.evaluate(() => window.__deep('[data-follow="style.border.color.active"]').length)).toBe(0);
     expect(await page.evaluate(() => window.__deep('[data-follow-link="style.border.color.active"]').length)).toBe(1);
     expect((await at(page, 'style.card.color.background')).map_range.output).toHaveLength(2);
 });
@@ -159,7 +169,8 @@ test('a colour state links from the colour section: a state map keeps its other 
     const border = await at(page, 'style.border.color');
     expect(border.default).toBe('var(--lcars-orange)');
     expect(border.active.map_range.output).toEqual(['var(--lcars-blue)', 'var(--lcars-red)']);
-    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="style.border.color.active"]').length)).toBe(1);
+    // linked from its row: the row opens on the follow fields
+    expect(await page.evaluate(() => window.__deep('[data-follow="style.border.color.active"][data-follow-bare]').length)).toBe(1);
 
     await click('style.card.color.background.default');
     await settle(page);

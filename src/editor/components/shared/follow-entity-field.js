@@ -111,7 +111,7 @@ function typedField(dataKey, label, hint, value, change, type = 'number') {
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
- * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void, toTemplate?: (() => void) | null }} io
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void, toTemplate?: (() => void) | null, bare?: boolean }} io
  *   writeKey(key, undefined) takes the key out; toTemplate: the setting also takes a template (the Entity or Template choice)
  */
 export function renderFollowPanelWith(id, label, value, io) {
@@ -151,12 +151,7 @@ export function renderFollowPanelWith(id, label, value, io) {
     const fitted = onOff && Array.isArray(mr.input) && Number(mr.input[0]) === 0 && Number(mr.input[1]) === 1;
     const OFF = 'Off, closed, idle and other inactive states';
     const ON = 'On, open, playing, home and other active states';
-    return html`
-        <lcards-form-section style=${PANEL_ROW} data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
-            <ha-icon-button slot="header-icons" data-follow-unlink=${id} .label=${back} title=${back}
-                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); io.unlink(); }}>
-                <ha-icon icon="mdi:link-variant-off"></ha-icon>
-            </ha-icon-button>
+    const body = html`
             <div style=${PANEL_STACK}>
                 ${io.toTemplate ? renderModeChoice(id, 'entity', io.toTemplate) : nothing}
                 ${selector('entity', { entity: {} }, mr.entity || mr.entity_id || undefined, 'Entity',
@@ -191,7 +186,16 @@ export function renderFollowPanelWith(id, label, value, io) {
                         const n = v === '' || v === null || v === undefined ? undefined : Number(v);
                         put('smooth', n === undefined || !Number.isFinite(n) || n < 0 || n === DEFAULT_SMOOTH ? undefined : n);
                     }) : nothing}
-            </div>
+            </div>`;
+    // (bare: the fields alone, for a caller that draws its own row and unlink button, such as a colour state)
+    if (io.bare) return html`<div data-follow=${id} data-follow-bare style=${PANEL_ROW}>${body}</div>`;
+    return html`
+        <lcards-form-section style=${PANEL_ROW} data-follow=${id} header=${`${label}: follows an entity`} icon="mdi:link-variant" nested outlined ?expanded=${true}>
+            <ha-icon-button slot="header-icons" data-follow-unlink=${id} .label=${back} title=${back}
+                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); io.unlink(); }}>
+                <ha-icon icon="mdi:link-variant-off"></ha-icon>
+            </ha-icon-button>
+            ${body}
         </lcards-form-section>`;
 }
 
@@ -278,11 +282,12 @@ export function renderFollowButton(editor, path, schema, current, field) {
  * @param {string} label
  * @param {'number' | 'color'} [kind] - for a caller that knows it without a schema (a colour section)
  * @param {() => void} [unlink] - what "back to a plain value" does, when it is not "remove the setting"
+ * @param {boolean} [bare] - the fields alone: the caller draws the row and its unlink button
  */
-export function renderFollowPanel(editor, path, schema, value, label, kind, unlink) {
+export function renderFollowPanel(editor, path, schema, value, label, kind, unlink, bare = false) {
     const is = kind ?? (followKind(schema) === 'color' ? 'color' : 'number');
     return renderFollowPanelWith(path, label, value, {
-        kind: is, hass: editor.hass, cardEntity: editor.config?.entity,
+        kind: is, hass: editor.hass, cardEntity: editor.config?.entity, bare,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
         onOff: true,

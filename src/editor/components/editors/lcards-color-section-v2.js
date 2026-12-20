@@ -26,7 +26,7 @@
  * </lcards-color-section-v2>
  */
 
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, nothing } from 'lit';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { ColorUtils } from '../../../core/themes/ColorUtils.js';
 import { editorWidgetStyles } from './editor-widget-styles.js';
@@ -416,26 +416,36 @@ export class LCARdSColorSectionV2 extends LitElement {
      * @private
      */
     _renderColorStateItem(state, color) {
-        // one state follows an entity ({ map_range }): its panel in place of the picker
-        if (isMapRangeValue(color)) {
+        // one state follows an entity ({ map_range }): the same row as the others, with the
+        // follow fields in place of the picker and unlink in place of the link button
+        const follows = isMapRangeValue(color);
+        const path = `${this.basePath}.${state}`;
+        if (follows && (state.includes('.') || typeof this.editor._setConfigValue !== 'function' || typeof this.editor._removeConfigPath !== 'function')) {
             return html`<div class="editor-item" data-state-follows=${state}>
-                ${this._renderFollows(`${this.basePath}.${state}`, /** @type {any} */ (color), this._formatStateLabel(state), state.includes('.'))}
+                ${this._renderFollows(path, /** @type {any} */ (color), this._formatStateLabel(state), true)}
             </div>`;
         }
+        const range = follows ? /** @type {any} */ (color).map_range ?? {} : null;
+        const ends = Array.isArray(range?.output) ? range.output : [];
         const isExpanded = this._expandedStates.has(state);
         const isDefault = state === 'default';
 
         return html`
-            <div class="editor-item">
+            <div class="editor-item" data-state-follows=${follows ? state : nothing}>
                 <!-- Header (Clickable to Expand) -->
                 <div class="editor-item-header" @click=${() => this._toggleState(state)}>
                     <!-- State Info -->
                     <div class="editor-item-info">
                         <div class="editor-item-title">${this._formatStateLabel(state)}</div>
-                        <div class="editor-item-subtitle">${color === '' || color === undefined || color === null ? 'Not set' : String(color)}</div>
+                        <div class="editor-item-subtitle">${follows ? `Follows ${range.entity || range.entity_id || 'the card\'s entity'}`
+                            : color === '' || color === undefined || color === null ? 'Not set' : String(color)}</div>
 
-                        <!-- Color Preview Bar -->
-                        ${color && this.showPreview && this.valueKind !== 'number' ? html`
+                        <!-- Color Preview Bar (a followed colour: from one end of its range to the other) -->
+                        ${follows && this.showPreview && this.valueKind !== 'number' && typeof ends[0] === 'string' && typeof ends[1] === 'string' ? html`
+                            <div class="color-preview-bar"
+                                style="background: linear-gradient(to right, ${this._resolveColorForPreview(ends[0])}, ${this._resolveColorForPreview(ends[1])})">
+                            </div>
+                        ` : !follows && color && this.showPreview && this.valueKind !== 'number' ? html`
                             <div class="color-preview-bar"
                                 style="background: ${this._resolveColorForPreview(color)}">
                             </div>
@@ -444,7 +454,11 @@ export class LCARdSColorSectionV2 extends LitElement {
 
                     <!-- Actions -->
                     <div class="editor-item-actions">
-                        ${this._canFollow(state) ? html`
+                        ${follows ? html`
+                            <ha-icon-button data-follow-unlink=${path} .label=${this.valueKind === 'number' ? 'Back to a number' : 'Back to a colour'} title=${this.valueKind === 'number' ? 'Back to a number' : 'Back to a colour'}
+                                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); this._unlinkState(path, color); }}>
+                                <ha-icon icon="mdi:link-variant-off"></ha-icon>
+                            </ha-icon-button>` : this._canFollow(state) ? html`
                             <ha-icon-button data-follow-link=${`${this.basePath}.${state}`} .label=${'Follow an entity'} title="Follow an entity"
                                 @click=${(/** @type {Event} */ e) => this._followState(e, state, color)}>
                                 <ha-icon icon="mdi:link-variant"></ha-icon>
@@ -463,8 +477,12 @@ export class LCARdSColorSectionV2 extends LitElement {
                     </ha-icon>
                 </div>
 
-                <!-- Content (a number box, or the Color Picker) -->
-                ${isExpanded && this.valueKind === 'number' ? html`
+                <!-- Content (the follow fields, a number box, or the Color Picker) -->
+                ${isExpanded && follows ? html`
+                    <div class="editor-item-content">
+                        ${renderFollowPanel(this.editor, path, null, /** @type {any} */ (color), this._formatStateLabel(state), this.valueKind === 'number' ? 'number' : 'color', undefined, true)}
+                    </div>
+                ` : isExpanded && this.valueKind === 'number' ? html`
                     <div class="editor-item-content">
                         <ha-selector
                             .hass=${this.editor.hass}
@@ -909,6 +927,17 @@ export class LCARdSColorSectionV2 extends LitElement {
     }
 
     /**
+     * A state back to a plain value: the first end of its range (removing it
+     * would take the state out of the list).
+     * @param {string} path @param {any} value - the state's `{ map_range }`
+     * @private
+     */
+    _unlinkState(path, value) {
+        const first = value?.map_range?.output?.[0];
+        setExact(this.editor, path, typeof first === 'string' || typeof first === 'number' ? first : undefined);
+    }
+
+    /**
      * Whether a state of this section can follow an entity: the card schema
      * takes map_range here and the editor can write single keys.
      * @param {string} state
@@ -926,6 +955,8 @@ export class LCARdSColorSectionV2 extends LitElement {
      */
     _followState(e, state, current) {
         e.stopPropagation();
+        // open, so the fields to fill in are there
+        this._expandedStates.add(state);
         const output = this.valueKind === 'number'
             ? [0, typeof current === 'number' && current > 0 ? current : 100]
             : [typeof current === 'string' && current ? current : 'var(--lcars-blue)', 'var(--lcars-red)'];
