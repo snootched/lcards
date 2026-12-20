@@ -872,3 +872,47 @@ test('Entity or Template: a switch has the choice too, a template from YAML flip
     expect(await at(page, 'width')).toBe('[[[ return 150 ]]]');
     expect(errors).toEqual([]);
 });
+
+test('Elbow Design tab: the mode pickers have the link button; a followed size or curve shows the panel, the other fields still work out their numbers, and unlink brings the picker back', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const follows = { map_range: { entity: 'sensor.demo_level', input: [0, 100], output: [20, 120] } };
+    await mountEditor(page, 'lcards-elbow', {
+        type: 'custom:lcards-elbow', entity: 'light.demo',
+        elbow: { type: 'header-left', segment: { bar_width: 'theme', bar_height: 60, outer_curve: follows } },
+    });
+    const design = async () => {
+        await page.evaluate(async () => {
+            window.__deep('ha-tab-group-tab').find((t) => t.textContent.trim() === 'Elbow Design').click();
+            await window.__editor.updateComplete;
+            for (const s of window.__deep('lcards-form-section')) s.expanded = true;
+        });
+        await settle(page);
+    };
+    await design();
+    const links = () => page.evaluate(() => window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link')).filter((p) => p.startsWith('elbow.segment.') && !p.includes('.color')));
+    const texts = () => page.evaluate(() => window.__deep('ha-selector, lcards-message').map((el) => `${el.helper ?? ''} ${el.message ?? ''} ${el.textContent ?? ''}`).join(' '));
+    // the curve that came followed shows its panel; the others have the button
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="elbow.segment.outer_curve"]').length)).toBe(1);
+    expect((await links()).sort()).toEqual(['elbow.segment.bar_height', 'elbow.segment.bar_width', 'elbow.segment.inner_curve', 'elbow.segment.outer_curve_clamp']);
+    expect(await texts()).not.toMatch(/NaN|\[object Object\]/);
+
+    // a theme-bound width links, and unlink puts the binding back with its picker
+    await page.evaluate(() => window.__deep('[data-follow-link="elbow.segment.bar_width"]')[0].click());
+    await settle(page);
+    expect(Object.keys(await at(page, 'elbow.segment.bar_width'))).toEqual(['map_range']);
+    expect(await texts()).not.toMatch(/NaN|\[object Object\]/);
+    await page.evaluate(() => window.__deep('[data-follow-unlink="elbow.segment.bar_width"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'elbow.segment.bar_width')).toBe('theme');
+    expect(await links()).toContain('elbow.segment.bar_width');
+
+    // the segmented style: both segments' sizes, curves and the gap
+    await page.evaluate((c) => window.__editor.setConfig(c), { type: 'custom:lcards-elbow', entity: 'light.demo', elbow: { type: 'header-left', style: 'segmented', segments: { gap: follows } } });
+    await design();
+    const seg = await page.evaluate(() => window.__deep('[data-follow-link]').map((el) => el.getAttribute('data-follow-link')).filter((p) => p.startsWith('elbow.segments.') && !p.includes('.color')));
+    for (const p of ['outer_segment.bar_width', 'outer_segment.bar_height', 'outer_segment.outer_curve', 'outer_segment.inner_curve', 'outer_segment.outer_curve_clamp', 'inner_segment.bar_width', 'inner_segment.bar_height', 'inner_segment.outer_curve', 'inner_segment.inner_curve']) expect(seg).toContain(`elbow.segments.${p}`);
+    expect(await page.evaluate(() => window.__deep('lcards-form-section[data-follow="elbow.segments.gap"]').length)).toBe(1);
+    expect(await texts()).not.toMatch(/NaN|\[object Object\]/);
+    expect(errors).toEqual([]);
+});
