@@ -277,6 +277,17 @@ export function takesWhen(schema) {
 }
 
 /**
+ * Whether a setting (after withDynamicValues) takes a JavaScript template as a
+ * dynamic value: a number that can follow, or an on/off setting that can (what
+ * the card lifts: isFollowedNumber, isFollowedBoolean).
+ * @param {any} schema
+ * @returns {boolean}
+ */
+export function takesTemplate(schema) {
+    return takesWhen(schema) || (takesMapRange(schema) && followKind(schema) === 'number');
+}
+
+/**
  * What a setting that takes `{ map_range }` maps onto: numbers or colours.
  * @param {any} schema
  * @returns {'number' | 'color' | 'boolean'}
@@ -356,7 +367,7 @@ export function settingAt(schema, path) {
  */
 export function isFollowedNumber(schema, path) {
     const node = settingAt(schema, path);
-    return takesMapRange(node) && followKind(node) === 'number';
+    return !takesWhen(node) && takesTemplate(node);
 }
 
 /**

@@ -34,6 +34,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 - For an entity that is on or off (a switch, a door, a media player), the panel asks for the value when off and the value when on in place of the range.
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
 - Leave the entity empty to follow the card's own entity.
+- A number or a switch has two choices at the top of its panel, Entity and Template. Template swaps the fields for a code box holding a [JavaScript template](#templates), and you can go back and forth without losing either one. Emptying the code box gives the field its plain value back.
 - The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, in the Chart Studio, and on the parameters of animations and background effects.
 - Unlinking puts back the value the field had before you linked it.
 

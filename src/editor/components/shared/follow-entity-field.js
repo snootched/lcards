@@ -12,9 +12,10 @@
 import { html, nothing } from 'lit';
 import './lcards-form-section.js';
 import './lcards-color-picker.js';
-import { takesMapRange, takesWhen, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
+import { takesMapRange, takesWhen, takesTemplate, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
 import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH, entityNumber } from '../../../core/bindings/dynamic-values.js';
 import './lcards-message.js';
+import { renderFilterChips } from './filter-chips.js';
 
 export { isMapRangeValue, isWhenValue, isJsTemplate };
 
@@ -110,8 +111,8 @@ function typedField(dataKey, label, hint, value, change, type = 'number') {
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
- * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void }} io
- *   writeKey(key, undefined) takes the key out
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void, toTemplate?: (() => void) | null }} io
+ *   writeKey(key, undefined) takes the key out; toTemplate: the setting also takes a template (the Entity or Template choice)
  */
 export function renderFollowPanelWith(id, label, value, io) {
     const mr = value.map_range ?? {};
@@ -157,6 +158,7 @@ export function renderFollowPanelWith(id, label, value, io) {
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
             <div style=${PANEL_STACK}>
+                ${io.toTemplate ? renderModeChoice(id, 'entity', io.toTemplate) : nothing}
                 ${selector('entity', { entity: {} }, mr.entity || mr.entity_id || undefined, 'Entity',
                     io.entityRequired ? 'The entity to follow.' : 'Empty: the card\'s own entity.', (v) => {
                         // written under the key the config already uses
@@ -277,12 +279,14 @@ export function renderFollowButton(editor, path, schema, current, field) {
  * @param {() => void} [unlink] - what "back to a plain value" does, when it is not "remove the setting"
  */
 export function renderFollowPanel(editor, path, schema, value, label, kind, unlink) {
+    const is = kind ?? (followKind(schema) === 'color' ? 'color' : 'number');
     return renderFollowPanelWith(path, label, value, {
-        kind: kind ?? (followKind(schema) === 'color' ? 'color' : 'number'), hass: editor.hass, cardEntity: editor.config?.entity,
+        kind: is, hass: editor.hass, cardEntity: editor.config?.entity,
         // a card setting glides (map_range.smooth); a chart steps
         smooth: editor.cardType !== 'chart',
         onOff: true,
         unlink: unlink ?? (() => backToPlain(editor, path)),
+        toTemplate: is !== 'color' && takesTemplate(schema ?? editor._getSchemaForPath?.(path)) ? () => toTemplate(editor, path, value) : null,
         writeKey: (key, v) => {
             // written over the key: a list is replaced whole (a merge of lists is not by index)
             setExact(editor, `${path}.map_range.${key}`, v);
@@ -302,7 +306,7 @@ export function renderFollowable(editor, path, label, field, shown) {
     if (!canFollow(editor, schema)) return field;
     const value = editor._getConfigValue?.(path);
     if (isMapRangeValue(value)) return renderFollowPanel(editor, path, schema, value, label);
-    if (isJsTemplate(value) && followKind(schema) === 'number') return renderTemplatePanel(editor, path, value, label, 'number');
+    if (followKind(schema) === 'number' && showsTemplate(editor, path, value)) return renderTemplatePanel(editor, path, value, label, 'number');
     return renderFollowButton(editor, path, schema, value ?? shown, field);
 }
 
@@ -326,7 +330,9 @@ export function watchEditorConfig(host, onChange) {
     if (typeof editor?.addEventListener !== 'function') return;
     const handler = () => { onChange?.(); host.requestUpdate(); };
     editor.addEventListener('config-changed', handler);
-    watched.set(host, { editor, off: () => editor.removeEventListener('config-changed', handler) });
+    // (a panel's own state changed with no config write: a half-typed template)
+    editor.addEventListener(MODE_EVENT, handler);
+    watched.set(host, { editor, off: () => { editor.removeEventListener('config-changed', handler); editor.removeEventListener(MODE_EVENT, handler); } });
 }
 
 /** @param {any} host */
@@ -335,29 +341,161 @@ export function unwatchEditorConfig(host) {
     watched.delete(host);
 }
 
+/** Fired on the card editor when a panel changed its own state with no config write. */
+const MODE_EVENT = 'lcards-follow-mode-changed';
+
 /**
- * The panel of a number setting written as a JavaScript template: the code, and
- * a button back to a number.
- * @param {any} editor @param {string} path @param {string} value @param {string} label
- * @param {'number' | 'boolean'} [kind]
+ * What the template panel of a setting holds while the editor is open: that the
+ * panel is showing (the config may hold a plain value while the code box is
+ * empty), the text in the box, and the other mode's last value, so flipping
+ * between Entity and Template loses nothing.
+ * @typedef {{ template: boolean, text?: string, linked?: any, last?: string }} ModeState
+ * @type {WeakMap<any, Map<string, ModeState>>}
+ */
+const modes = new WeakMap();
+
+/** @param {any} editor @param {string} path @param {boolean} [create] @returns {ModeState | undefined} */
+function modeOf(editor, path, create = false) {
+    if (!editor || typeof editor !== 'object') return undefined;
+    let map = modes.get(editor);
+    if (!map) { if (!create) return undefined; map = new Map(); modes.set(editor, map); }
+    let state = map.get(path);
+    if (!state && create) { state = { template: false }; map.set(path, state); }
+    return state;
+}
+
+/** @param {any} editor */
+function modeChanged(editor) {
+    editor.requestUpdate?.();
+    editor.dispatchEvent?.(new Event(MODE_EVENT));
+}
+
+/**
+ * Whether a setting shows the template panel: its value is a template, or the
+ * panel is open on an empty or half-typed code box (the config then holds the
+ * plain value, or the last complete template).
+ * @param {any} editor @param {string} path @param {any} value - the setting's value as configured
+ * @returns {boolean}
+ */
+export function showsTemplate(editor, path, value) {
+    if (isJsTemplate(value)) return true;
+    const state = modeOf(editor, path);
+    if (!state?.template) return false;
+    // linked elsewhere (the YAML tab), or the template this panel wrote was replaced there: the config wins
+    if (isMapRangeValue(value) || isWhenValue(value) || isJsTemplate(state.text)) { state.template = false; return false; }
+    return true;
+}
+
+/** The value a setting had before it was linked in this editor (not forgotten: the panel stays open). */
+function plainOf(/** @type {any} */ editor, /** @type {string} */ path) {
+    return plainValues.get(editor)?.get(path);
+}
+
+/**
+ * From the Entity panel to the Template panel: the template typed before, else
+ * one that returns the value the setting had, so the card does not change.
+ * @param {any} editor @param {string} path @param {any} linked - the `{ map_range }` or `{ when }` to come back to
+ */
+function toTemplate(editor, path, linked) {
+    const state = /** @type {ModeState} */ (modeOf(editor, path, true));
+    state.linked = linked;
+    const plain = plainOf(editor, path);
+    const output = linked?.map_range?.output;
+    const start = typeof plain === 'number' || typeof plain === 'boolean' ? plain
+        : linked?.when ? true
+            : Array.isArray(output) && typeof output[1] === 'number' ? output[1] : 0;
+    state.text = state.last ?? `[[[ return ${start} ]]]`;
+    state.template = true;
+    setExact(editor, path, state.text);
+}
+
+/**
+ * From the Template panel to the Entity panel, whatever the code box holds: the
+ * link the setting had, else a new one. The template is kept for the way back.
+ * @param {any} editor @param {string} path @param {any} schema @param {string} text - the code box's text
+ */
+function toEntity(editor, path, schema, text) {
+    const state = /** @type {ModeState} */ (modeOf(editor, path, true));
+    // (a half-typed box: the last complete template is what the config still holds)
+    const now = editor._getConfigValue?.(path);
+    if (isJsTemplate(text)) state.last = text;
+    else if (isJsTemplate(now)) state.last = now;
+    state.template = false;
+    state.text = undefined;
+    setExact(editor, path, state.linked ?? (schema ? startMapRange(schema, plainOf(editor, path)) : startFollow('number', plainOf(editor, path))));
+}
+
+/**
+ * The Entity or Template choice at the top of a panel.
+ * @param {string} id @param {'entity' | 'template'} mode @param {() => void} flip - to the other mode
+ */
+function renderModeChoice(id, mode, flip) {
+    return html`
+        <div data-follow-mode=${id} data-mode=${mode} @click=${(/** @type {Event} */ e) => e.stopPropagation()}>
+            ${renderFilterChips({
+                options: [
+                    { value: 'entity', label: 'Entity', icon: 'mdi:link-variant', title: 'Follow an entity with a few fields' },
+                    { value: 'template', label: 'Template', icon: 'mdi:code-braces', title: 'Write a JavaScript template' },
+                ],
+                selected: mode,
+                onSelect: () => flip(),
+            })}
+        </div>`;
+}
+
+/**
+ * The panel of a number or on/off setting written as a JavaScript template: the
+ * code, the choice back to the Entity panel, and a button back to a plain value.
+ * The box may be empty or half typed: the config then holds the plain value
+ * (empty) or the last complete template (half typed), and the panel stays.
+ * @param {any} editor @param {string} path @param {any} value - the setting's value as configured
+ * @param {string} label @param {'number' | 'boolean'} [kind]
  */
 export function renderTemplatePanel(editor, path, value, label, kind = 'number') {
     const back = kind === 'boolean' ? 'Back to a switch' : 'Back to a number';
     const what = kind === 'boolean' ? 'true or false' : 'the number';
+    const held = modeOf(editor, path);
+    // what was typed, while it is not a complete template; else what the config holds
+    const text = held?.template && typeof held.text === 'string' && !isJsTemplate(held.text) ? held.text : (isJsTemplate(value) ? value : '');
+    const partial = text.trim() !== '' && !isJsTemplate(text);
+    const schema = editor._getSchemaForPath?.(path);
+    const entity = canFollow(editor, schema);
     return html`
         <lcards-form-section style=${PANEL_ROW} data-follow=${path} data-follow-template header=${`${label}: a template`} icon="mdi:code-braces" nested outlined ?expanded=${true}
             description=${`A JavaScript template that returns ${what}. It runs again when the card's entity changes.`}>
             <ha-icon-button slot="header-icons" data-follow-unlink=${path} .label=${back} title=${back}
-                @click=${(/** @type {Event} */ e) => { e.stopPropagation(); editor._removeConfigPath(path); }}>
+                @click=${(/** @type {Event} */ e) => {
+                    e.stopPropagation();
+                    const state = modeOf(editor, path);
+                    if (state) { state.template = false; state.text = undefined; }
+                    backToPlain(editor, path);
+                    modeChanged(editor);
+                }}>
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
-            <ha-code-editor data-follow-key=${`${path}~template`} mode="yaml" .hass=${editor.hass} .value=${value}
-                @value-changed=${(/** @type {CustomEvent} */ e) => {
-                    e.stopPropagation();
-                    const text = e.detail?.value;
-                    // kept a template while it is edited: anything else would turn the panel back into a number field
-                    if (isJsTemplate(text)) editor._setConfigValue(path, text);
-                }}></ha-code-editor>
+            <div style=${PANEL_STACK}>
+                ${entity ? renderModeChoice(path, 'template', () => toEntity(editor, path, schema, text)) : nothing}
+                <ha-code-editor data-follow-key=${`${path}~template`} mode="yaml" .hass=${editor.hass} .value=${text}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => {
+                        e.stopPropagation();
+                        const typed = typeof e.detail?.value === 'string' ? e.detail.value : '';
+                        const now = editor._getConfigValue?.(path);
+                        const state = /** @type {ModeState} */ (modeOf(editor, path, true));
+                        state.template = true;
+                        state.text = typed;
+                        if (isJsTemplate(typed)) {
+                            // a template over a template is the editor's ordinary write; over a plain value it replaces it whole
+                            if (isJsTemplate(now)) editor._setConfigValue(path, typed);
+                            else setExact(editor, path, typed);
+                        } else if (typed.trim() === '' && isJsTemplate(now)) {
+                            // emptied: no template, so the setting has its plain value again (the panel stays for a new one)
+                            setExact(editor, path, plainOf(editor, path));
+                        }
+                        modeChanged(editor);
+                    }}></ha-code-editor>
+                ${partial ? html`<lcards-message data-follow-key=${`${path}~template-note`} type="info"
+                    .message=${'Not a complete template yet: it starts with [[[ and ends with ]]]. Until it is, the card keeps what it had.'}></lcards-message>` : nothing}
+            </div>
         </lcards-form-section>`;
 }
 
@@ -431,6 +569,7 @@ export function renderWhenPanel(editor, path, value, label) {
                 <ha-icon icon="mdi:link-variant-off"></ha-icon>
             </ha-icon-button>
             <div style=${PANEL_STACK}>
+                ${takesTemplate(editor._getSchemaForPath?.(path)) ? renderModeChoice(path, 'entity', () => toTemplate(editor, path, value)) : nothing}
                 ${selector('entity', { entity: {} }, when.entity || undefined, 'Entity', 'Empty: the card\'s own entity.', (v) => {
                     const next = { ...when };
                     if (v) next.entity = v; else delete next.entity;

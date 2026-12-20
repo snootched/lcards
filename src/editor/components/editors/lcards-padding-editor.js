@@ -13,7 +13,7 @@
  */
 
 import { LitElement, html, css } from 'lit';
-import { canFollow, isMapRangeValue, isJsTemplate, renderFollowButton, renderFollowPanel, renderTemplatePanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
+import { canFollow, isMapRangeValue, showsTemplate, renderFollowButton, renderFollowPanel, renderTemplatePanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSPaddingEditor extends LitElement {
 
@@ -274,7 +274,7 @@ export class LCARdSPaddingEditor extends LitElement {
         const schema = this.path ? this.editor?._getSchemaForPath?.(this.path) : null;
         // the padding follows an entity: its panel, not the four sides
         if (isMapRangeValue(value)) return renderFollowPanel(this.editor, this.path, schema, value, this.label || 'Padding', 'number');
-        if (isJsTemplate(value)) return renderTemplatePanel(this.editor, this.path, value, this.label || 'Padding');
+        if (showsTemplate(this.editor, this.path, value)) return renderTemplatePanel(this.editor, this.path, value, this.label || 'Padding');
         const grid = this._renderGrid();
         return !this.disabled && canFollow(this.editor, schema) ? renderFollowButton(this.editor, this.path, schema, value, grid) : grid;
     }

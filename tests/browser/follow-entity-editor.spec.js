@@ -740,3 +740,124 @@ test('an on/off entity: the panel asks for the value when off and when on, and w
     expect((await at(page, 'width')).map_range.input).toEqual([0, 1]);
     expect(await page.evaluate(() => window.__deep('[data-follow-key="width~onoff-note"]').length)).toBe(0);
 });
+
+test('Entity or Template: the panel flips between the two and keeps each one\'s value; an empty code box is the plain value, a half-typed one keeps the last template', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', height: 72 });
+    await settle(page);
+    const count = (sel) => page.evaluate((s) => window.__deep(s).length, sel);
+    const pill = (path, i) => page.evaluate(({ path, i }) => window.__deep(`[data-follow-mode="${path}"] ha-button`)[i].click(), { path, i });
+    const mode = (path) => page.evaluate((p) => window.__deep(`[data-follow-mode="${p}"]`)[0]?.getAttribute('data-mode'), path);
+    const box = () => page.evaluate(() => window.__deep('[data-follow-key="height~template"]')[0]?.value);
+    const type = (text) => page.evaluate((t) => window.__deep('[data-follow-key="height~template"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: t } })), text);
+
+    // link, set the range, then to Template: the code starts as the value the field had
+    await page.evaluate(() => window.__deep('[data-follow-link="height"]')[0].click());
+    await settle(page);
+    expect(await mode('height')).toBe('entity');
+    await page.evaluate(() => { const el = window.__deep('[data-follow-key="height~input1"]')[0]; el.value = '255'; el.dispatchEvent(new Event('change')); });
+    await settle(page);
+    const linked = await at(page, 'height');
+    expect(linked.map_range.input).toEqual([0, 255]);
+    await pill('height', 1);
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 72 ]]]');
+    expect(await mode('height')).toBe('template');
+    expect(await box()).toBe('[[[ return 72 ]]]');
+
+    // a complete template is written; a half-typed one keeps the last complete one, with a note
+    await type('[[[ return 90 ]]]');
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 90 ]]]');
+    await type('[[[ return 9');
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 90 ]]]');
+    expect(await box()).toBe('[[[ return 9');
+    expect(await count('[data-follow-key="height~template-note"]')).toBe(1);
+
+    // emptied: the plain value again, and the panel stays for a new template
+    await type('');
+    await settle(page);
+    expect(await at(page, 'height')).toBe(72);
+    expect(await count('lcards-form-section[data-follow="height"][data-follow-template]')).toBe(1);
+    expect(await count('[data-follow-link="height"]')).toBe(0);
+    expect(await count('[data-follow-key="height~template-note"]')).toBe(0);
+
+    // back to Entity from the empty box: the link it had; Template again: the last complete template
+    await pill('height', 0);
+    await settle(page);
+    expect(await at(page, 'height')).toEqual(linked);
+    expect(await mode('height')).toBe('entity');
+    await pill('height', 1);
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 72 ]]]');
+    await type('[[[ return 55 ]]]');
+    await settle(page);
+    // to Entity from a full box, and back: the template typed is kept
+    await pill('height', 0);
+    await settle(page);
+    expect(await at(page, 'height')).toEqual(linked);
+    await pill('height', 1);
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 55 ]]]');
+    // to Entity from a half-typed box, and back: the last complete template
+    await type('[[[ return 55 ]]');
+    await settle(page);
+    await pill('height', 0);
+    await settle(page);
+    expect(await at(page, 'height')).toEqual(linked);
+    await pill('height', 1);
+    await settle(page);
+    expect(await at(page, 'height')).toBe('[[[ return 55 ]]]');
+    expect(await box()).toBe('[[[ return 55 ]]]');
+
+    // unlink from the Template panel: the number the field had
+    await page.evaluate(() => window.__deep('[data-follow-unlink="height"]')[0].click());
+    await settle(page);
+    expect(await at(page, 'height')).toBe(72);
+    expect(await count('[data-follow-link="height"]')).toBe(1);
+    expect(errors).toEqual([]);
+});
+
+test('Entity or Template: a switch has the choice too, a template from YAML flips to a new link, and a colour has no choice', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mountEditor(page, 'lcards-button', {
+        type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', width: '[[[ return 150 ]]]',
+        text: { name: { content: 'X', show: { when: { state: 'on' } } } },
+        style: { card: { color: { background: { map_range: { input: [0, 100], output: ['var(--lcars-blue)', 'var(--lcars-red)'] } } } } },
+    });
+    await settle(page);
+    // every tab and section, so the fields of all of them are there
+    await page.evaluate(async () => {
+        for (const tab of window.__deep('ha-tab-group-tab')) { tab.click(); await window.__editor.updateComplete; await new Promise((r) => setTimeout(r, 100)); }
+        for (let pass = 0; pass < 3; pass++) {
+            for (const el of window.__deep('.editor-item-header')) if (!el.dataset.opened) { el.dataset.opened = '1'; el.click(); }
+            for (const s of window.__deep('lcards-form-section, lcards-collapsible-section')) s.expanded = true;
+            await new Promise((r) => setTimeout(r, 150));
+        }
+    });
+    await settle(page);
+    const modes = await page.evaluate(() => window.__deep('[data-follow-mode]').map((el) => `${el.getAttribute('data-follow-mode')}=${el.getAttribute('data-mode')}`));
+    expect(modes).toContain('width=template');
+    expect(modes).toContain('text.name.show=entity');
+    expect(modes.some((m) => m.includes('color'))).toBe(false);
+
+    // a switch: to Template (true: it was on while linked), and back to its condition
+    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button')[1].click());
+    await settle(page);
+    expect(await at(page, 'text.name.show')).toBe('[[[ return true ]]]');
+    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button')[0].click());
+    await settle(page);
+    expect(await at(page, 'text.name.show')).toEqual({ when: { state: 'on' } });
+
+    // a template that came from YAML: Entity starts a new link, Template brings the code back
+    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button')[0].click());
+    await settle(page);
+    expect(Object.keys(await at(page, 'width'))).toEqual(['map_range']);
+    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button')[1].click());
+    await settle(page);
+    expect(await at(page, 'width')).toBe('[[[ return 150 ]]]');
+    expect(errors).toEqual([]);
+});
