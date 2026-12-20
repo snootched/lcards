@@ -35,7 +35,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
 - Leave the entity empty to follow the card's own entity.
 - A number or a switch has two choices at the top of its panel, Entity and Template. Template swaps the fields for a code box holding a [JavaScript template](#templates), and you can go back and forth without losing either one. Emptying the code box gives the field its plain value back.
-- The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, in the Chart Studio, and on the parameters of animations and background effects.
+- The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, on the segments and groups of a button's drawing (the Segments tab), in the Chart Studio, and on the parameters of animations and background effects.
 - Unlinking puts back the value the field had before you linked it.
 
 ## Numbers and Colours
@@ -271,6 +271,7 @@ style:
 |-------|---------|
 | Number and colour settings of those six cards | Yes: `map_range`, and a template on numbers |
 | The on/off settings that change what a card shows | Yes: `when`, and a template |
+| The parts of a button's drawing (a D-pad, brackets, a warp core or your own SVG): the fill and stroke colours of a segment or a group, the stroke width and opacity of a group, and those of a segment of your own SVG | Yes: `map_range` |
 | Inside lists (a slider's `ranges`, a chart's `sources`) | No |
 | Actions | No |
 | Structure, timing and formatting (`grid_options`, `z_index`, a slider's `control` range, tween and tracer durations, decimals, dash patterns, column and row counts) | No |

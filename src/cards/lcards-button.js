@@ -217,6 +217,8 @@ export class LCARdSButton extends LCARdSCard {
 
         // Segmented SVG support (Phase 2)
         this._processedSegments = null;
+        /** @type {string | null} the last patch on the drawing's parts (see _onRulePatchesChanged) */
+        this._partsPatchKey = null;
         this._segmentCleanups = [];
         this._segmentElements = new Map(); // Stores segment ID → { element, segment config }
         this._segmentEntityStates = new Map(); // Stores entity ID → last known state
@@ -566,6 +568,9 @@ export class LCARdSButton extends LCARdSCard {
             presetData?.segments,
             groupInfo?.layers.bindings,
             this._rawUserComponentSegments,
+            // what a rule, or a setting that follows an entity, gives a part now (the patch is
+            // merged into this.config, but the user's segments above are the raw snapshot)
+            this._lastRulePatches?.[componentName]?.segments,
             rangeColorSegments,
         ], (token) => this._resolveSegmentThemeTokens({ value: token }).value);
 
@@ -2587,6 +2592,17 @@ export class LCARdSButton extends LCARdSCard {
             this._processTemplates().then(() => {
                 lcardsLog.debug(`[LCARdSButton] Template reprocessing complete after rule patch`);
             });
+        }
+
+        // A patch on the drawing's parts (svg.segments, svg.groups, or a component's): the
+        // segments are worked out from the config once, so work them out again. Only when
+        // that part of the patch changed (a followed width gliding elsewhere leaves it alone).
+        const partsKey = this.config?.component || 'svg';
+        const partsPatch = this._lastRulePatches?.[partsKey];
+        const partsPatchKey = partsPatch ? JSON.stringify(partsPatch) : null;
+        if (partsPatchKey !== this._partsPatchKey) {
+            this._partsPatchKey = partsPatchKey;
+            this._processSvgConfig();
         }
 
         // Re-resolve button style to merge new rule patches

@@ -214,6 +214,10 @@ _resolveStyle() {
 
 ---
 
+A button's drawing parts (`svg.segments`, `svg.groups`, `<component>.segments`, `<component>.groups`) are worked out from the config once, so `LCARdSButton._onRulePatchesChanged()` calls `_processSvgConfig()` again when the patch on that key changes (a rule, or a setting that follows an entity). A component's user segments come from the raw snapshot (`_rawUserComponentSegments`), so the patch's segments are a layer of their own in `mergeSegmentLayers`. Test: `tests/browser/dynamic-values.spec.js` ("a part of a drawing").
+
+---
+
 ## Card Size
 
 Override `_getCardSize()` when the card is taller than 1 grid row. Compute it inline from the resolved pixel height (grid row ≈ 50px):

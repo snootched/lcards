@@ -653,3 +653,73 @@ test('slider: a component keeps its pills the same way round through a style pas
     }
     await expectNoErrors(page);
 });
+
+// The parts of a drawing: a component's (the D-pad) or a custom SVG's segments and groups
+const painted = (page, id, prop) => page.evaluate(async ({ id, prop }) => {
+    const card = /** @type {any} */ (document.querySelector('#mount > *'));
+    await card.updateComplete;
+    await new Promise((r) => setTimeout(r, 150));
+    const el = card.shadowRoot.querySelector(`.button-bg-svg svg [id="${id}"]`);
+    return el ? getComputedStyle(el)[prop] : null;
+}, { id, prop });
+
+test('a part of a drawing follows the entity: a D-pad segment\'s colour, a group\'s opacity, and a custom SVG part; the part is painted again on each change', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '0');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', component: 'dpad',
+        dpad: {
+            segments: { up: { style: { fill: BIND(['#0000ff', '#ff0000'], { smooth: 0 }) } }, down: { style: { fill: { default: BIND(['#0000ff', '#ff0000'], { smooth: 0 }) } } } },
+            groups: { sides: { segments: ['left', 'right'], style: { opacity: BIND([0.2, 1], { smooth: 0 }) } } },
+        },
+    });
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(0, 0, 255)');
+    expect(await painted(page, 'down', 'fill')).toBe('rgb(0, 0, 255)');
+    expect(Number(await painted(page, 'left', 'opacity'))).toBeCloseTo(0.2, 2);
+    // no descriptor in the config the card draws from
+    expect(JSON.stringify(await at(page, 'dpad'))).not.toContain('map_range');
+    await setLevel(page, '100');
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(255, 0, 0)');
+    expect(await painted(page, 'down', 'fill')).toBe('rgb(255, 0, 0)');
+    expect(Number(await painted(page, 'right', 'opacity'))).toBeCloseTo(1, 2);
+    // no number: the part's own colour again (not the last followed one)
+    await setLevel(page, 'unavailable');
+    await expect.poll(async () => ['rgb(255, 0, 0)', 'rgb(0, 0, 255)'].includes(await painted(page, 'up', 'fill'))).toBe(false);
+    await setLevel(page, '100');
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(255, 0, 0)');
+
+    // a custom SVG: a part's stroke width and a group's fill
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level',
+        svg: {
+            content: '<svg viewBox="0 0 100 40"><rect id="a" x="0" width="45" height="40" fill="#888"/><rect id="b" x="55" width="45" height="40" fill="#888"/></svg>',
+            segments: { a: { style: { stroke: '#ffffff', 'stroke-width': BIND([1, 9], { smooth: 0 }) } } },
+            groups: { both: { segments: ['a', 'b'], style: { fill: BIND(['#0000ff', '#ff0000'], { smooth: 0 }) } } },
+        },
+    });
+    await expect.poll(() => painted(page, 'a', 'strokeWidth')).toBe('9px');
+    expect(await painted(page, 'b', 'fill')).toBe('rgb(255, 0, 0)');
+    await setLevel(page, '0');
+    await expect.poll(() => painted(page, 'a', 'strokeWidth')).toBe('1px');
+    expect(await painted(page, 'b', 'fill')).toBe('rgb(0, 0, 255)');
+    await expectNoErrors(page);
+});
+
+test('a rule on a part of a drawing reaches it, and wins over a followed value', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await setLevel(page, '100');
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await page.evaluate((c) => window.__reconfigure({
+        ...c,
+        rules: [{ id: 'part-rule', when: { entity: 'light.demo', state: 'on' }, apply: { overlays: { [/** @type {any} */ (window).__card._overlayId]: { dpad: { segments: { up: { style: { fill: '#00ff00' } } } } } } } }],
+    }), {
+        type: 'custom:lcards-button', entity: 'sensor.demo_level', component: 'dpad',
+        dpad: { segments: { up: { style: { fill: BIND(['#0000ff', '#ff0000'], { smooth: 0 }) } } } },
+    });
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(255, 0, 0)');
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(0, 255, 0)');
+    await page.evaluate(() => window.__setState('light.demo', 'off'));
+    await expect.poll(() => painted(page, 'up', 'fill')).toBe('rgb(255, 0, 0)');
+    await expectNoErrors(page);
+});

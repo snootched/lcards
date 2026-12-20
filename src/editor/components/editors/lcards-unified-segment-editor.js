@@ -33,6 +33,7 @@ import './lcards-multi-action-editor.js';
 import './lcards-color-section-v2.js';
 import '../lcards-animation-editor.js';
 import { showPromptDialog } from '../../../views/layout-edit-dialogs.js';
+import { renderFollowable, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSUnifiedSegmentEditor extends LitElement {
     static get properties() {
@@ -461,14 +462,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                         ?expanded=${false}>
                     </lcards-color-section-v2>
 
-                    <ha-selector
-                        .hass=${this.hass}
-                        .label=${'Stroke Width'}
-                        .helper=${'SVG stroke width (number or string)'}
-                        .selector=${{ text: {} }}
-                        .value=${this.editor._getConfigValue(`${basePath}.style.stroke-width`) || ''}
-                        @value-changed=${(e) => this.editor._setConfigValue(`${basePath}.style.stroke-width`, e.detail.value)}>
-                    </ha-selector>
+                    ${this._renderStrokeWidth(basePath, 'SVG stroke width (number or string)')}
                 </lcards-form-section>
 
                 <!-- Default Animations -->
@@ -768,32 +762,61 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                     ?expanded=${false}>
                 </lcards-color-section-v2>
 
-                <ha-selector
-                    .hass=${this.hass}
-                    .label=${'Stroke Width'}
-                    .helper=${'SVG stroke width (overrides default)'}
-                    .selector=${{ text: {} }}
-                    .value=${this.editor._getConfigValue(`${basePath}.style.stroke-width`) || ''}
-                    @value-changed=${(e) => this.editor._setConfigValue(`${basePath}.style.stroke-width`, e.detail.value)}>
-                </ha-selector>
-
-                <ha-selector
-                    .hass=${this.hass}
-                    .label=${'Opacity'}
-                    .helper=${'SVG opacity (0.0 = transparent, 1.0 = opaque)'}
-                    .selector=${{
-                        number: {
-                            min: 0,
-                            max: 1,
-                            step: 0.1,
-                            mode: 'box'
-                        }
-                    }}
-                    .value=${this.editor._getConfigValue(`${basePath}.style.opacity`) || ''}
-                    @value-changed=${(e) => this.editor._setConfigValue(`${basePath}.style.opacity`, e.detail.value)}>
-                </ha-selector>
+                ${this._renderStrokeWidth(basePath, 'SVG stroke width (overrides default)')}
+                ${this._renderOpacity(basePath)}
             </lcards-form-section>
         `;
+    }
+
+    /**
+     * The stroke width of a segment, a group or the default: a text field (a number
+     * or a CSS length), with the link button where the setting can follow an entity.
+     * @param {string} basePath @param {string} helper
+     * @private
+     */
+    _renderStrokeWidth(basePath, helper) {
+        const path = `${basePath}.style.stroke-width`;
+        const value = this.editor._getConfigValue(path);
+        return renderFollowable(this.editor, path, 'Stroke width', html`
+            <ha-selector
+                .hass=${this.hass}
+                .label=${'Stroke Width'}
+                .helper=${helper}
+                .selector=${{ text: {} }}
+                .value=${typeof value === 'object' || value === undefined || value === null ? '' : value}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this.editor._setConfigValue(path, e.detail.value)}>
+            </ha-selector>`);
+    }
+
+    /**
+     * The opacity of a segment or a group, with the link button where it can follow an entity.
+     * @param {string} basePath
+     * @private
+     */
+    _renderOpacity(basePath) {
+        const path = `${basePath}.style.opacity`;
+        const value = this.editor._getConfigValue(path);
+        return renderFollowable(this.editor, path, 'Opacity', html`
+            <ha-selector
+                .hass=${this.hass}
+                .label=${'Opacity'}
+                .helper=${'SVG opacity (0.0 = transparent, 1.0 = opaque)'}
+                .selector=${{ number: { min: 0, max: 1, step: 0.1, mode: 'box' } }}
+                .value=${typeof value === 'number' ? value : ''}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this.editor._setConfigValue(path, e.detail.value)}>
+            </ha-selector>`);
+    }
+
+    /** @param {Map<string, any>} changed */
+    updated(changed) {
+        super.updated(changed);
+        // the follow button and panel write through the card editor, which does not re-render this child
+        watchEditorConfig(this);
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        unwatchEditorConfig(this);
     }
 }
 
