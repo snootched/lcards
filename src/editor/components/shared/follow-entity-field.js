@@ -73,12 +73,13 @@ export function startFollow(kind, current, range = {}) {
 /**
  * A field with the "Follow an entity" button beside it.
  * @param {string} id - names the field (data-follow-link) @param {any} field - the field's template @param {() => void} link
+ * @param {string} [title] - the button's tooltip
  */
-export function renderFollowButtonWith(id, field, link) {
+export function renderFollowButtonWith(id, field, link, title = 'Follow an entity') {
     return html`
         <div class="follow-field" data-follow=${id} style="display: flex; align-items: flex-start; gap: var(--ha-space-1);">
             <div style="flex: 1; min-width: 0;">${field}</div>
-            <ha-icon-button data-follow-link=${id} .label=${'Follow an entity'} title="Follow an entity" @click=${(/** @type {Event} */ e) => { e.stopPropagation(); link(); }}>
+            <ha-icon-button data-follow-link=${id} .label=${title} title=${title} @click=${(/** @type {Event} */ e) => { e.stopPropagation(); link(); }}>
                 <ha-icon icon="mdi:link-variant"></ha-icon>
             </ha-icon-button>
         </div>`;
@@ -132,13 +133,13 @@ export function renderFollowPanelWith(id, label, value, io) {
             const n = v === '' || v === null || v === undefined ? undefined : Number(v);
             putEnd(key, i, Number.isFinite(n) ? n : undefined);
         });
+    // each colour in a section of its own, one under the other: the heading reads as the picker's, and
+    // the picker (and its builder) has the panel's whole width in Home Assistant's narrow editor
     const colour = (/** @type {number} */ i, /** @type {string} */ l, /** @type {string} */ h = '') => html`
-        <div data-follow-key=${`${id}~output${i}`}>
-            <label class="field-label">${l}</label>
-            ${h ? html`<div class="hint">${h}</div>` : nothing}
+        <lcards-form-section data-follow-key=${`${id}~output${i}`} .label=${l} header=${l} description=${h} icon="mdi:palette" nested outlined noCollapse ?expanded=${true} style="min-width: 0;">
             <lcards-color-picker .hass=${io.hass} .value=${Array.isArray(mr.output) ? (mr.output[i] ?? '') : ''}
                 @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); putEnd('output', i, e.detail?.value || undefined); }}></lcards-color-picker>
-        </div>`;
+        </lcards-form-section>`;
     const row = PANEL_PAIR;
     const entityId = mr.entity || mr.entity_id || io.cardEntity || '';
     // An entity that is on or off (a switch, a door, a media player) has no number: it reads as 1
@@ -179,7 +180,7 @@ export function renderFollowPanelWith(id, label, value, io) {
                         ${number('input', 0, 'Entity low', 'The entity\'s number at the low end')}
                         ${number('input', 1, 'Entity high', 'The entity\'s number at the high end')}
                     </div>`}
-                <div style=${row}>
+                <div style=${color ? PANEL_STACK : row}>
                     ${color ? colour(0, fitted ? `${label} when off` : `${label} at entity low`, fitted ? OFF : '') : number('output', 0, fitted ? `${label} when off` : `${label} at entity low`, fitted ? OFF : '')}
                     ${color ? colour(1, fitted ? `${label} when on` : `${label} at entity high`, fitted ? ON : '') : number('output', 1, fitted ? `${label} when on` : `${label} at entity high`, fitted ? ON : '')}
                 </div>
@@ -267,7 +268,8 @@ export function renderFollowButton(editor, path, schema, current, field) {
         rememberPlain(editor, path);
         // written over the value, not merged into it: an object value (a width per side) would keep its keys beside map_range
         setExact(editor, path, startMapRange(schema, current));
-    });
+        // (the panel it opens also offers a template, where the setting takes one)
+    }, takesTemplate(schema ?? editor._getSchemaForPath?.(path)) ? 'Follow an entity or use a template' : 'Follow an entity');
 }
 
 /**
