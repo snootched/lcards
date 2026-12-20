@@ -188,3 +188,29 @@
     - wait: 1000
   selector: lcards-svg-parts-editor
   padding: 12
+
+# The button editor: the height follows the test slider (the panel with Entity or Template, the
+# entity and both ranges), and the fields beside it show the link button.
+- name: follow-entity-panel
+  card:
+    type: custom:lcards-button
+    preset: lozenge
+    entity: input_number.lcards_test_value
+    height:
+      map_range:
+        input: [0, 100]
+        output: [40, 120]
+  editor: true
+  viewport: [760, 1700]
+  steps:
+    - wait: 1500
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        for (const s of deep(document).filter((e) => e.localName === 'lcards-form-section')) if (s.querySelector('[data-follow], lcards-form-field') || s.hasAttribute('data-follow')) s.expanded = true;
+    - wait: 1200
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        deep(document).find((e) => e.getAttribute?.('data-follow') === 'height')?.scrollIntoView({ block: 'center' });
+    - wait: 600
+  selector: 'lcards-form-section[header="Sizing"]'
+  padding: 12
