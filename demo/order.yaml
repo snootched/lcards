@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, dynamic-values, dynamic-glide, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -115,6 +115,16 @@ releases:
           - "The elbow's bar and the slider's corner radius glide too, each with a pulse loop."
         session: "Entity bindings 2026-12-19"
         docs: /core/follow-an-entity#gliding
+        public: true
+      - file: dynamic-shapes
+        summary: "Shapes that follow an entity: an elbow's curves, cut angle, gap and bars, a D-pad arrow, a warp core group, and a card that follows a switch"
+        description:
+          - "Move LCARdS Test Value: CURVES tightens and opens its corner, ANGLE turns its diagonal cut, GAP AND INNER BAR opens the gap of a segmented elbow and widens its inner bar, SLANT leans the ends of a bar."
+          - "The D-pad's up arrow goes from blue to red and its side arrows fade in as one group; the warp core's matter stream fades in the same way."
+          - "OFF OR ON follows LCARdS Test Toggle: an on/off entity counts as 0 and 1, so the border is 2 px and blue while off, 14 px and red while on. Tap TOGGLE."
+          - "Open any of these cards in the editor: the link buttons are on the Elbow Design tab and the Segments tab."
+        session: "Entity bindings 2026-12-20"
+        docs: /core/follow-an-entity
         public: true
       - file: layout-entrance
         summary: "Layout entrance: the panels power up one after another when the view opens (CRT effect, outward), and a layout card flickers its own cells in"

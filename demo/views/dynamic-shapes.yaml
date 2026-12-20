@@ -1,0 +1,196 @@
+# Shapes that follow an entity (2026-12-20): the Elbow Design settings (curves, the
+# diagonal angle, the segmented gap and bars, the bar slant), the parts of a button's
+# drawing (a D-pad segment, a group, a warp core group) and an on/off entity. LCARdS
+# Test Value drives the numbers, LCARdS Test Toggle the on/off card. Open any card in
+# the editor to see its link buttons (Elbow Design tab, Segments tab).
+title: Follow an entity, shapes
+path: dynamic-shapes
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # the drivers
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text:
+          name:
+            content: VALUE
+        style:
+          shaped:
+            text_bands:
+              left:
+                size: 120
+        grid_options:
+          columns: 24
+          rows: 1
+      # the switch, and below it an on/off entity: 0 while off, 1 while on, so output is the value when off and when on
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name:
+            content: TOGGLE
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name:
+            content: OFF OR ON
+            show: true
+        style:
+          border:
+            color: var(--lcars-ui-tertiary)
+            width:
+              map_range:
+                input: [0, 1]
+                output: [2, 14]
+          card:
+            color:
+              background:
+                map_range:
+                  input: [0, 1]
+                  output: [var(--lcars-blue), var(--lcars-red)]
+        grid_options:
+          columns: 8
+          rows: 2
+      # an elbow whose corner curves tighten and open
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: header-left
+          segment:
+            bar_width: 90
+            bar_height: 40
+            outer_curve:
+              map_range:
+                input: [0, 100]
+                output: [5, 90]
+            inner_curve:
+              map_range:
+                input: [0, 100]
+                output: [2, 45]
+        text:
+          label:
+            content: CURVES
+            show: true
+            position: center
+            color: theme:colors.ui.tertiary
+        grid_options:
+          columns: 12
+          rows: 4
+      # a diagonal cap whose cut angle turns
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: diagonal-cap-left
+          segment:
+            bar_width: 90
+            bar_height: 40
+            diagonal_angle:
+              map_range:
+                input: [0, 100]
+                output: [20, 80]
+        text:
+          label:
+            content: ANGLE
+            show: true
+            position: center
+            color: theme:colors.ui.tertiary
+        grid_options:
+          columns: 12
+          rows: 4
+      # a segmented elbow: the gap opens and the inner bar widens
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: header-left
+          style: segmented
+          segments:
+            gap:
+              map_range:
+                input: [0, 100]
+                output: [2, 24]
+            outer_segment:
+              bar_width: 50
+              bar_height: 30
+            inner_segment:
+              bar_height: 20
+              bar_width:
+                map_range:
+                  input: [0, 100]
+                  output: [10, 70]
+        text:
+          label:
+            content: GAP AND INNER BAR
+            show: true
+            position: center
+            color: theme:colors.ui.tertiary
+        grid_options:
+          columns: 12
+          rows: 4
+      # a slanted bar whose ends lean
+      - type: custom:lcards-elbow
+        entity: input_number.lcards_test_value
+        elbow:
+          type: bar-slant-left
+          segment:
+            diagonal_angle:
+              map_range:
+                input: [0, 100]
+                output: [25, 90]
+        text:
+          label:
+            content: SLANT
+            show: true
+            position: center
+            color: theme:colors.ui.tertiary
+        grid_options:
+          columns: 12
+          rows: 2
+      # a D-pad: the up arrow's colour, and the side arrows fade in as a group
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        component: dpad
+        dpad:
+          segments:
+            up:
+              style:
+                fill:
+                  default:
+                    map_range:
+                      input: [0, 100]
+                      output: [var(--lcars-blue), var(--lcars-red)]
+          groups:
+            sides:
+              segments: [left, right]
+              style:
+                opacity:
+                  map_range:
+                    input: [0, 100]
+                    output: [0.15, 1]
+        grid_options:
+          columns: 12
+          rows: 6
+      # a warp core whose matter stream fades in
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        component: warp_core
+        warp_core:
+          groups:
+            matter:
+              style:
+                opacity:
+                  map_range:
+                    input: [0, 100]
+                    output: [0.15, 1]
+        grid_options:
+          columns: 12
+          rows: 6
