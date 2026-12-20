@@ -15,7 +15,6 @@ import './lcards-color-picker.js';
 import { takesMapRange, takesWhen, takesTemplate, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
 import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH, entityNumber } from '../../../core/bindings/dynamic-values.js';
 import './lcards-message.js';
-import { renderFilterChips } from './filter-chips.js';
 
 export { isMapRangeValue, isWhenValue, isJsTemplate };
 
@@ -426,20 +425,34 @@ function toEntity(editor, path, schema, text) {
 }
 
 /**
- * The Entity or Template choice at the top of a panel.
+ * The Entity or Template choice at the top of a panel: the joined pill bar the
+ * colour picker has for Picker / Text and Builder. (The style travels with it:
+ * the panel is drawn in many editors' shadow roots, and ::part() only reaches
+ * ha-button's base from the root the button is in.)
  * @param {string} id @param {'entity' | 'template'} mode @param {() => void} flip - to the other mode
  */
 function renderModeChoice(id, mode, flip) {
+    const pill = (/** @type {'entity' | 'template'} */ value, /** @type {string} */ label, /** @type {string} */ title) => html`
+        <ha-button iconTag="ha-svg-icon" variant="brand" size="s" role="radio" aria-checked=${mode === value ? 'true' : 'false'} title=${title}
+            .appearance=${mode === value ? 'accent' : 'filled'}
+            @click=${(/** @type {Event} */ e) => { e.stopPropagation(); if (mode !== value) flip(); }}>${label}</ha-button>`;
     return html`
-        <div data-follow-mode=${id} data-mode=${mode} @click=${(/** @type {Event} */ e) => e.stopPropagation()}>
-            ${renderFilterChips({
-                options: [
-                    { value: 'entity', label: 'Entity', icon: 'mdi:link-variant', title: 'Follow an entity with a few fields' },
-                    { value: 'template', label: 'Template', icon: 'mdi:code-braces', title: 'Write a JavaScript template' },
-                ],
-                selected: mode,
-                onSelect: () => flip(),
-            })}
+        <div class="follow-mode" data-follow-mode=${id} data-mode=${mode} role="radiogroup" style="display: flex; align-items: center; justify-content: flex-end;">
+            <style>
+                .follow-mode wa-button-group ha-button::part(base) { min-height: 28px; height: 28px; padding-block: 0; font-size: var(--ha-font-size-s); }
+                .follow-mode wa-button-group ha-button:first-child::part(base) {
+                    border-start-start-radius: var(--ha-border-radius-pill); border-end-start-radius: var(--ha-border-radius-pill);
+                    border-start-end-radius: 0; border-end-end-radius: 0; border-inline-end: none;
+                }
+                .follow-mode wa-button-group ha-button:last-child::part(base) {
+                    border-start-start-radius: 0; border-end-start-radius: 0;
+                    border-start-end-radius: var(--ha-border-radius-pill); border-end-end-radius: var(--ha-border-radius-pill);
+                }
+            </style>
+            <wa-button-group childSelector="ha-button">
+                ${pill('entity', 'Entity', 'Follow an entity with a few fields')}
+                ${pill('template', 'Template', 'Write a JavaScript template')}
+            </wa-button-group>
         </div>`;
 }
 
