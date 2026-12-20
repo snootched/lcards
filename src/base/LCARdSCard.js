@@ -44,6 +44,10 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
+import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { ACTIVE_STATES } from '../utils/entity-states.js';
+import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
+import { prefersReducedMotion } from '../utils/reduced-motion.js';
 
 /**
  * Base class for simple LCARdS cards
@@ -371,6 +375,31 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._rulesCallbackIndex = null;  // Callback index from RulesEngine (SINGLE callback)
         this._lastRulePatches = null;     // Cache of last applied patches
         this._baseConfig = null;          // Snapshot of config before first patch (for revert)
+        // Dynamic values (core/bindings/dynamic-values.js): settings written as
+        // { map_range } are lifted out of the config; their mapped values come back
+        // as the lowest patch in _applyRulePatches
+        /** @type {import('../core/bindings/dynamic-values.js').DynamicSpec[] | null} */
+        this._dynamicSpecs = null;
+        /** @type {Record<string, any> | null} */
+        this._dynamicPatch = null;
+        /** when the dynamic values were last applied, and the timer of a held one (DYNAMIC_VALUES_INTERVAL) */
+        this._dynamicAppliedAt = 0;
+        /** @type {ReturnType<typeof setTimeout> | null} */
+        this._dynamicTimer = null;
+        /** @type {string | null} the values last aimed for, as JSON */
+        this._dynamicTargetKey = null;
+        /** @type {{ path: string[], value: any, smooth: number, mix?: { a: string, b: string, t: number } }[] | null} */
+        this._dynamicTarget = null;
+        /** @type {Map<string, number> | null} what the card shows now, by path: a number, or how far along its blend a colour is */
+        this._dynamicShown = null;
+        /** @type {Map<string, { from: number, to: number, start: number, duration: number }> | null} */
+        this._dynamicGlides = null;
+        /** @type {number | null} the next glide frame */
+        this._dynamicFrame = null;
+        /** @type {Map<string, any> | null} results of the dynamic values' templates, until a tracked entity changes */
+        this._dynamicTemplateResults = null;
+        /** @type {any[] | null} the rules' last patch list, to apply again when a dynamic value changes */
+        this._ruleOverlayPatches = null;
         this._overlayRegistered = false;  // Track if overlay is registered
         this._rulesRegistration = null;   // Last _registerOverlayForRules() args, for re-registering on reconnect
         this._hasRulesToLoad = false;     // Flag to defer rule loading until singletons are ready
@@ -563,7 +592,9 @@ export class LCARdSCard extends LCARdSNativeCard {
                 // Update internal config; active rule patches stay applied on
                 // the new merged config (theme override, alert mode re-process)
                 this.config = result.mergedConfig;
+                this._takeDynamicValues();
                 this._rebaseRulePatches();
+                this._refreshDynamicValues();
 
                 // Re-scan tracked entities now that we have the final merged config.
                 // This is the authoritative call for all card types — it covers primary
@@ -997,6 +1028,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             });
 
             if (hasChanges) {
+                // settings written as templates are worked out again
+                this._dynamicTemplateResults = null;
                 // Re-process templates when tracked entities change (the first hass has
                 // no rendered state to build on: a full pass, as for any other reason)
                 this._scheduleTemplateUpdate(oldHass ? 'hass' : undefined);
@@ -1015,6 +1048,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (hassFormattersChanged(newHass, oldHass)) {
             this._scheduleTemplateUpdate();
         }
+
+        // Dynamic values follow their entities (nothing to do for a card without any)
+        this._refreshDynamicValues();
 
         // Call card-specific HASS handler
         if (typeof this._handleHassUpdate === 'function') {
@@ -1846,6 +1882,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._rulesCallback = callback; // Store function reference for cleanup
 
         this._overlayRegistered = true;
+        // dynamic values wait for the overlay id (their patch is addressed to it): a
+        // patch worked out before now was stored, not applied
+        this._refreshDynamicValues();
+        if (this._dynamicPatch) this._applyRulePatches(this._ruleOverlayPatches ?? []);
 
         lcardsLog.debug(`[LCARdSCard] Registered overlay for rules: ${this._overlayId}`, {
             tags: this._overlayTags,
@@ -1901,7 +1941,159 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._overlayId = null;
         this._overlayTags = [];
         this._lastRulePatches = null;
+        this._ruleOverlayPatches = null;
+        // worked out again (and applied) at the next registration
+        this._dynamicPatch = null;
         this._overlayRegistered = false;
+    }
+
+    /**
+     * Before `_onConfigSet`: lift the dynamic values out of this.config, and hand
+     * the subclasses that config when it had any (so their own snapshots of the
+     * config never hold a descriptor). A config without any is handed on as it was.
+     * @param {Object} config
+     * @returns {Object}
+     * @protected
+     * @override
+     */
+    _prepareConfig(config) {
+        this._takeDynamicValues();
+        return this._dynamicSpecs ? this.config : config;
+    }
+
+    /**
+     * Lift the dynamic values ({ map_range } settings) out of this.config, so no
+     * renderer reads a descriptor; they are applied as a patch. A config without
+     * any is not touched. Called whenever this.config was replaced by a new one.
+     * @protected
+     */
+    _takeDynamicValues() {
+        const supported = /** @type {any} */ (this.constructor).DYNAMIC_VALUES !== false;
+        const schema = supported ? window.lcards?.core?.configManager?.getCardSchema?.(/** @type {any} */ (this.constructor).CARD_TYPE) : null;
+        const found = supported && this.config
+            ? collectDynamicValues(this.config, {
+                isNumberSetting: schema ? (path) => isFollowedNumber(schema, path) : undefined,
+                isBooleanSetting: schema ? (path) => isFollowedBoolean(schema, path) : undefined,
+            })
+            : null;
+        this._dynamicTemplateResults = null;
+        // a new config's values apply at once: no glide from the old config's values
+        this._dynamicTargetKey = null;
+        this._dynamicShown = null;
+        this._dynamicGlides = null;
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; }
+        this._dynamicSpecs = found ? found.specs : null;
+        // a new config's values apply at once (no DYNAMIC_VALUES_INTERVAL wait)
+        this._dynamicAppliedAt = 0;
+        if (found) this.config = found.config;
+    }
+
+    /**
+     * Work out the dynamic values again and, when one changed, apply the patches
+     * again (the rules' last ones with the dynamic values beneath them).
+     * @protected
+     */
+    _refreshDynamicValues() {
+        if (!this._dynamicSpecs && !this._dynamicPatch) return;
+        // A card whose redraw is costly (the chart) takes a followed value at most once
+        // per interval: the first change at once, the last one when the interval ends
+        const interval = /** @type {any} */ (this.constructor).DYNAMIC_VALUES_INTERVAL;
+        if (interval > 0 && this._dynamicPatch) {
+            const wait = this._dynamicAppliedAt + interval - performance.now();
+            if (wait > 0) {
+                this._dynamicTimer ??= setTimeout(() => { this._dynamicTimer = null; this._refreshDynamicValues(); }, wait);
+                return;
+            }
+        }
+        const values = this._dynamicSpecs
+            ? dynamicValues(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
+                cardEntity: this.config?.entity ?? null, element: this,
+                evaluate: (template) => this._evaluateDynamicTemplate(template),
+                // an on/off entity counts as 1 or 0, by this card's own state classification
+                classify: (entity) => this._classifyEntityState(entity),
+            })
+            : [];
+        const key = JSON.stringify(values.map((v) => [v.path, v.value]));
+        if (key === this._dynamicTargetKey) return;
+        this._dynamicTargetKey = key;
+        // A number glides from what the card shows now to its new value (map_range.smooth).
+        // Not the first value, not under reduced motion, not on a card that opted out.
+        const now = performance.now();
+        const smooth = /** @type {any} */ (this.constructor).DYNAMIC_VALUES_SMOOTH !== false && !prefersReducedMotion();
+        /** @type {Map<string, { from: number, to: number, start: number, duration: number }>} */
+        const glides = new Map();
+        for (const v of values) {
+            const id = v.path.join('.');
+            const shown = this._dynamicShown?.get(id);
+            // a number glides to its value, a colour along its blend (0 to 1 between its two colours)
+            const to = v.mix ? v.mix.t : v.value;
+            if (smooth && v.smooth > 0 && typeof to === 'number' && typeof shown === 'number' && shown !== to) {
+                glides.set(id, { from: shown, to, start: now, duration: v.smooth });
+            }
+        }
+        this._dynamicTarget = values;
+        this._dynamicGlides = glides;
+        this._applyDynamicFrame(now);
+    }
+
+    /**
+     * Apply the dynamic values as they are at this moment: each at its target,
+     * or on its way there while it glides. Asks for the next frame until every
+     * glide has arrived.
+     * @param {number} now
+     * @private
+     */
+    _applyDynamicFrame(now) {
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; }
+        const glides = this._dynamicGlides;
+        let moving = false;
+        const shown = new Map();
+        const values = (this._dynamicTarget ?? []).map((v) => {
+            const id = v.path.join('.');
+            const g = glides?.get(id);
+            let at = v.mix ? v.mix.t : v.value;
+            if (g) {
+                const t = (now - g.start) / g.duration;
+                if (t < 1) { at = glide(g.from, g.to, t); moving = true; } else glides?.delete(id);
+            }
+            if (typeof at === 'number') shown.set(id, at);
+            return { path: v.path, value: v.mix ? blendColours(v.mix.a, v.mix.b, /** @type {number} */ (at)) : at };
+        });
+        this._dynamicShown = shown;
+        const patch = patchOf(values);
+        this._dynamicPatch = Object.keys(patch).length ? patch : null;
+        this._dynamicAppliedAt = now;
+        if (this._overlayId) this._applyRulePatches(this._ruleOverlayPatches ?? []);
+        if (moving && this.isConnected) this._dynamicFrame = requestAnimationFrame(() => this._applyDynamicFrame(performance.now()));
+    }
+
+    /**
+     * A dynamic value's JavaScript template, evaluated now (no Jinja2: that needs
+     * a round trip). The result is kept until a tracked entity changes: a
+     * template is not run again on every Home Assistant update.
+     * @param {string} template
+     * @returns {any}
+     * @protected
+     */
+    _evaluateDynamicTemplate(template) {
+        if (!this.hass) return undefined;
+        const kept = (this._dynamicTemplateResults ??= new Map());
+        if (kept.has(template)) return kept.get(template);
+        let result;
+        try {
+            result = new UnifiedTemplateEvaluator({
+                hass: this.hass,
+                context: {
+                    entity: this._entity, config: this.config, hass: this.hass, states: this.hass?.states,
+                    variables: this.config?.variables || {}, theme: this._singletons?.themeManager?.getActiveTheme?.(),
+                },
+                dataSourceManager: window.lcards?.core?.dataSourceManager,
+            }).evaluateSync(template);
+        } catch (e) {
+            lcardsLog.warn('[LCARdSCard] A setting\'s template failed:', e);
+        }
+        kept.set(template, result);
+        return result;
     }
 
     /**
@@ -1956,6 +2148,13 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Find patches for this card's overlay
         const myPatches = overlayPatches.filter(patch => patch.id === this._overlayId);
+        // The dynamic values go in as the lowest patch (the list is highest priority
+        // first), so a rule on the same setting wins. Kept for _refreshDynamicValues.
+        this._ruleOverlayPatches = overlayPatches;
+        if (this._dynamicPatch) {
+            // (no `id`: the merged patch goes into the config, and must not replace the card's own id)
+            myPatches.push({ ...this._dynamicPatch, ruleId: 'dynamic-values', ruleCondition: 'follows an entity' });
+        }
 
         if (myPatches.length === 0) {
             // No patches for this overlay - clear cached patches if any existed
@@ -2822,6 +3021,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         // the entity change never reaches AnimationManager's live speed-adjust
         // binding (Phase 10) at all — not a bug in that binding itself, just
         // nothing telling the core singleton a relevant entity changed.
+        // dynamic values were lifted out of this.config: their entities are tracked from the specs
+        if (this._dynamicSpecs) dynamicEntities(this._dynamicSpecs, this.config?.entity).forEach((id) => trackedEntities.add(id));
         this._extractMapRangeEntities(this.config).forEach(entityId => {
             trackedEntities.add(entityId);
         });
@@ -3470,16 +3671,8 @@ export class LCARdSCard extends LCARdSNativeCard {
             }
         }
 
-        // Comprehensive active states across all HA domains
-        const activeStates = [
-            'on', 'open', 'playing', 'home', 'heat', 'cool', 'auto',
-            'fan_only', 'dry', 'locked', 'armed_home', 'armed_away',
-            'armed_night', 'armed_vacation', 'armed_custom_bypass',
-            'cleaning', 'mowing', 'docked', 'returning', 'paused',
-            'active', 'above_horizon'
-        ];
-
-        if (activeStates.includes(state)) {
+        // The active states across all HA domains (one list: utils/entity-states.js)
+        if (ACTIVE_STATES.includes(state)) {
             return 'active';
         }
 
@@ -4303,6 +4496,9 @@ export class LCARdSCard extends LCARdSNativeCard {
     _onDisconnected() {
         super._onDisconnected();
         CONNECTED_CARDS.delete(this);
+        if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
+        // a glide cut short carries on from where it is when the card is back
+        if (this._dynamicFrame) { cancelAnimationFrame(this._dynamicFrame); this._dynamicFrame = null; this._dynamicTargetKey = null; }
 
         // --- Jinja2 template subscriptions (closed a few seconds later unless it comes back) ---
         if (this._liveTemplates?.entries.size) {

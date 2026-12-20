@@ -17,6 +17,7 @@
 import { LitElement, html, css, svg } from 'lit';
 import '../shared/lcards-form-section.js';
 import './lcards-color-section-v2.js';
+import { canFollow, isMapRangeValue, showsTemplate, renderFollowButton, renderFollowPanel, renderTemplatePanel, watchEditorConfig, unwatchEditorConfig } from '../shared/follow-entity-field.js';
 
 export class LCARdSBorderEditor extends LitElement {
 
@@ -108,6 +109,34 @@ export class LCARdSBorderEditor extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         this._loadBorderConfig();
+        watchEditorConfig(this, () => this._loadBorderConfig());
+    }
+
+    updated() { watchEditorConfig(this, () => this._loadBorderConfig()); }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        unwatchEditorConfig(this);
+    }
+
+    /**
+     * A width or radius field with the follow button, when the card's schema lets it follow.
+     * @param {'width' | 'radius'} key @param {any} field
+     * @private
+     */
+    _withFollow(key, field) {
+        const path = `${this.path}.${key}`;
+        const schema = this.editor?._getSchemaForPath?.(path);
+        return canFollow(this.editor, schema) ? renderFollowButton(this.editor, path, schema, this._borderConfig[key], field) : field;
+    }
+
+    /**
+     * The panel of a width or radius that follows an entity.
+     * @param {'width' | 'radius'} key @param {string} label
+     * @private
+     */
+    _followPanel(key, label) {
+        return renderFollowPanel(this.editor, `${this.path}.${key}`, null, this._borderConfig[key], label, 'number');
     }
 
     /**
@@ -121,14 +150,14 @@ export class LCARdSBorderEditor extends LitElement {
         this._borderConfig = borderValue || {};
 
         // Determine width mode
-        if (typeof this._borderConfig.width === 'object') {
+        if (typeof this._borderConfig.width === 'object' && !isMapRangeValue(this._borderConfig.width)) {
             this._widthMode = 'per-side';
         } else {
             this._widthMode = 'unified';
         }
 
         // Determine radius mode
-        if (typeof this._borderConfig.radius === 'object') {
+        if (typeof this._borderConfig.radius === 'object' && !isMapRangeValue(this._borderConfig.radius)) {
             this._radiusMode = 'per-corner';
         } else {
             this._radiusMode = 'unified';
@@ -227,6 +256,8 @@ export class LCARdSBorderEditor extends LitElement {
                 ?outlined=${true}
                 headerLevel="5">
 
+                ${isMapRangeValue(this._borderConfig.width) ? this._followPanel('width', 'Border width')
+                    : showsTemplate(this.editor, `${this.path}.width`, this._borderConfig.width) ? renderTemplatePanel(this.editor, `${this.path}.width`, this._borderConfig.width, 'Border width') : html`
                 <ha-selector
                     .hass=${this.editor?.hass}
                     .selector=${{ boolean: {} }}
@@ -239,7 +270,7 @@ export class LCARdSBorderEditor extends LitElement {
                     }}>
                 </ha-selector>
 
-                ${isUnified ? html`
+                ${isUnified ? this._withFollow('width', html`
                     <ha-selector
                         .hass=${this.hass}
                         .label=${'Width (px)'}
@@ -255,7 +286,7 @@ export class LCARdSBorderEditor extends LitElement {
                         .value=${typeof width === 'number' ? width : 2}
                         @value-changed=${(e) => this._updateBorderProperty('width', e.detail.value)}>
                     </ha-selector>
-                ` : html`
+                `) : html`
                     <div class="per-side-grid">
                         <ha-selector
                             .hass=${this.hass}
@@ -318,7 +349,7 @@ export class LCARdSBorderEditor extends LitElement {
                             @value-changed=${(e) => this._updateBorderProperty('width.left', e.detail.value)}>
                         </ha-selector>
                     </div>
-                `}
+                `}`}
             </lcards-form-section>
         `;
     }
@@ -359,6 +390,8 @@ export class LCARdSBorderEditor extends LitElement {
                 ?outlined=${true}
                 headerLevel="5">
 
+                ${isMapRangeValue(this._borderConfig.radius) ? this._followPanel('radius', 'Border radius')
+                    : showsTemplate(this.editor, `${this.path}.radius`, this._borderConfig.radius) ? renderTemplatePanel(this.editor, `${this.path}.radius`, this._borderConfig.radius, 'Border radius') : html`
                 <ha-selector
                     .hass=${this.editor?.hass}
                     .selector=${{ boolean: {} }}
@@ -371,7 +404,7 @@ export class LCARdSBorderEditor extends LitElement {
                     }}>
                 </ha-selector>
 
-                ${isUnified ? html`
+                ${isUnified ? this._withFollow('radius', html`
                     <ha-selector
                         .hass=${this.editor?.hass}
                         .label=${'Radius (px)'}
@@ -387,7 +420,7 @@ export class LCARdSBorderEditor extends LitElement {
                         .value=${typeof radius === 'number' ? radius : 12}
                         @value-changed=${(e) => this._updateBorderProperty('radius', e.detail.value)}>
                     </ha-selector>
-                ` : html`
+                `) : html`
                     <div class="per-side-grid">
                         <ha-selector
                             .hass=${this.editor?.hass}
@@ -450,7 +483,7 @@ export class LCARdSBorderEditor extends LitElement {
                             @value-changed=${(e) => this._updateBorderProperty('radius.bottom_left', e.detail.value)}>
                         </ha-selector>
                     </div>
-                `}
+                `}`}
             </lcards-form-section>
         `;
     }
@@ -554,7 +587,7 @@ export class LCARdSBorderEditor extends LitElement {
      * @private
      */
     _getEffectiveWidth() {
-        const width = this._borderConfig.width || 2;
+        const width = isMapRangeValue(this._borderConfig.width) ? 2 : (this._borderConfig.width || 2);
         if (typeof width === 'number') {
             return { top: width, right: width, bottom: width, left: width };
         }
@@ -572,7 +605,7 @@ export class LCARdSBorderEditor extends LitElement {
      * @private
      */
     _getEffectiveRadius() {
-        const radius = this._borderConfig.radius || 12;
+        const radius = isMapRangeValue(this._borderConfig.radius) ? 12 : (this._borderConfig.radius || 12);
         if (typeof radius === 'number') {
             return { top_left: radius, top_right: radius, bottom_right: radius, bottom_left: radius };
         }

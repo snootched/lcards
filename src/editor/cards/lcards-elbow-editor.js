@@ -22,6 +22,7 @@ import { configToYaml, yamlToConfig } from '../utils/yaml-utils.js';
 import { getElbowSchema } from '../../cards/schemas/elbow-schema.js';
 import { concentricInnerCurve, parseFrameConfig, segmentEntity } from '../../cards/elbow-config.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { renderFollowable, isMapRangeValue, isJsTemplate } from '../components/shared/follow-entity-field.js';
 import '../components/shared/lcards-message.js';
 import '../components/yaml/lcards-yaml-editor.js';
 // Import shared form components
@@ -763,6 +764,12 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
 
                     ${lengthField('elbow.frame.segments.gap', 'Gap between rings (px)', segGap, { min: 0, max: 50, mode: 'box' })}
 
+                    <!-- the inner ring's sides, as the frame's own above -->
+                    <lcards-grid-layout columns="2">
+                        ${[['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']].map(([key, label]) =>
+                            FormField.renderField(this, `elbow.frame.segments.inner_frame.${key}.enabled`, { label: `Inner ${label.toLowerCase()} side`, value: (innerFc[key] || {}).enabled !== false }))}
+                    </lcards-grid-layout>
+
                     ${lengthField('elbow.frame.segments.inner_frame.bar_width', 'Inner ring width (left/right)', iDefBW, { min: 1, max: 500, mode: 'slider' })}
 
                     ${lengthField('elbow.frame.segments.inner_frame.bar_height', 'Inner ring height (top/bottom)', iDefBH, { min: 1, max: 500, mode: 'slider' })}
@@ -817,6 +824,29 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
     }
 
     /**
+     * A design group's settings without the ones that follow an entity (or are a
+     * template): the mode pickers, helper texts and live previews work out sizes
+     * from these, and such a setting has no number of its own, so it counts as unset.
+     * @param {Record<string, any> | undefined} group
+     * @returns {Record<string, any>}
+     * @private
+     */
+    _plain(group) {
+        return Object.fromEntries(Object.entries(group || {}).filter(([, v]) => !isMapRangeValue(v) && !isJsTemplate(v)));
+    }
+
+    /**
+     * A design setting's mode picker and value, with the "Follow an entity" button
+     * beside them; the follow panel in their place while the setting follows.
+     * @param {string} path @param {string} label @param {any} field - the picker and the value
+     * @param {any} [shown] - the value the field shows while the setting is unset
+     * @private
+     */
+    _follow(path, label, field, shown) {
+        return renderFollowable(this, path, label, field, shown);
+    }
+
+    /**
      * Returns true when a dimension value is a CSS expression (clamp/calc/vw/vh/etc.)
      * set via YAML — distinct from 'theme', 'auto', or plain numbers.
      * @param {*} val
@@ -862,7 +892,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
      * @private
      */
     _renderSimpleDesign() {
-        const segment = this.config.elbow?.segment || {};
+        const segment = this._plain(this.config.elbow?.segment);
         // Preserve 'theme' strings - don't default them to numbers
         const barWidth = segment.bar_width !== undefined ? segment.bar_width : 90;
         const barHeight = segment.bar_height !== undefined ? segment.bar_height : (typeof barWidth === 'number' ? barWidth : 90);
@@ -935,6 +965,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                 ?expanded=${true}
                 ?outlined=${true}>
 
+                ${this._follow('elbow.segment.bar_width', 'Bar width', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Bar Width Mode (Vertical)'}
@@ -982,7 +1013,9 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             Create this helper in Home Assistant configuration to enable theme integration.
                         </lcards-message>
                     `}
+                `, numericBarWidth)}
 
+                ${this._follow('elbow.segment.bar_height', 'Bar height', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Bar Height Mode (Horizontal)'}
@@ -1030,6 +1063,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             Create this helper in Home Assistant configuration to enable theme integration.
                         </lcards-message>
                     `}
+                `, numericBarHeight)}
             </lcards-form-section>
 
             <lcards-form-section
@@ -1051,6 +1085,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                 </div>
 
                 <!-- Outer curve -->
+                ${this._follow('elbow.segment.outer_curve', 'Outer arc radius', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Outer Arc Radius'}
@@ -1085,8 +1120,10 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             @value-changed=${(e) => { this._liveOuterCurve = null; this._setConfigValue('elbow.segment.outer_curve', e.detail.value); }}>
                         </ha-selector>
                     ` : this._renderCurveModeMessage('outer', outerCurveModeValue, calculatedOuterCurve, numericBarWidth, numericBarHeight)}
+                `, Math.round(calculatedOuterCurve))}
 
                 <!-- Inner curve -->
+                ${this._follow('elbow.segment.inner_curve', 'Inner arc radius', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Inner Arc Radius'}
@@ -1122,8 +1159,10 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             @value-changed=${(e) => { this._liveInnerCurve = null; this._setConfigValue('elbow.segment.inner_curve', e.detail.value); }}>
                         </ha-selector>
                     ` : this._renderCurveModeMessage('inner', innerCurveModeValue, calculatedInnerCurve, numericBarWidth, numericBarHeight, calculatedOuterCurve)}
+                `, Math.round(calculatedInnerCurve))}
 
                 <!-- Curve clamp -->
+                ${this._follow('elbow.segment.outer_curve_clamp', 'Curve clamp', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Curve Clamp'}
@@ -1158,8 +1197,10 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             : 'The arc radius is clamped to min(card_width, card_height) at render time. Two elbows with the same config in differently-sized cards may render with different radii. Use none to prevent this.'}>
                     </lcards-message>
                 `}
+                `, isClampManual ? outerCurveClamp : Math.round(effectiveOuter))}
 
                 ${this._isDiagonalCapType() ? html`
+                    ${this._follow('elbow.segment.diagonal_angle', 'Diagonal angle', html`
                     <ha-selector
                         .hass=${this.hass}
                         .label=${'Diagonal Angle Mode'}
@@ -1202,6 +1243,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             Create this helper in Home Assistant configuration to enable theme integration.
                         </lcards-message>
                     `}
+                    `, typeof segment.diagonal_angle === 'number' ? segment.diagonal_angle : 45)}
                 ` : ''}
             </lcards-form-section>
             `}
@@ -1263,10 +1305,10 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
      * @private
      */
     _renderSegmentedDesign() {
-        const segments = this.config.elbow?.segments || {};
+        const segments = this._plain(this.config.elbow?.segments);
         const gap = segments.gap ?? 4;
-        const outerSegment = segments.outer_segment || {};
-        const innerSegment = segments.inner_segment || {};
+        const outerSegment = this._plain(segments.outer_segment);
+        const innerSegment = this._plain(segments.inner_segment);
         const CURVE_KEYWORDS = ['auto', 'arm_width', 'arm_height', 'arm_max', 'arm_min', 'arm_fill'];
 
         // ── Outer segment resolved values ──────────────────────────────────
@@ -1385,6 +1427,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                 ?expanded=${true}
                 ?outlined=${true}>
 
+                ${this._follow('elbow.segments.gap', 'Segment gap', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Segment Gap'}
@@ -1393,6 +1436,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     .value=${gap}
                     @value-changed=${(e) => this._setConfigValue('elbow.segments.gap', e.detail.value)}>
                 </ha-selector>
+                `, gap)}
             </lcards-form-section>
 
             <!-- ── Outer Segment ────────────────────────────────────────────── -->
@@ -1427,6 +1471,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     ${this._renderSegmentBar(outerSegment.bar_height, 'elbow.segments.outer_segment.bar_height', { label: 'Bar Height', helper: 'Horizontal bar thickness', shown: outerBW, fallback: 90, css: 'clamp(40px, 6vh, 90px)', theme: 'input_number.lcars_horizontal' })}
 
                     ${this._isDiagonalCapType() ? html`
+                        ${this._follow('elbow.segments.outer_segment.diagonal_angle', 'Diagonal angle', html`
                         <ha-selector .hass=${this.hass}
                             .label=${'Diagonal Angle Mode'}
                             .helper=${outerSegment.diagonal_angle === 'theme'
@@ -1451,6 +1496,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 Diagonal angle will dynamically follow <code>input_number.lcars_elbow_angle</code>.
                             </lcards-message>
                         `}
+                        `, typeof outerSegment.diagonal_angle === 'number' ? outerSegment.diagonal_angle : 45)}
                     ` : ''}
                 </lcards-form-section>
             </lcards-form-section>
@@ -1487,6 +1533,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     ${this._renderSegmentBar(innerSegment.bar_height, 'elbow.segments.inner_segment.bar_height', { label: 'Bar Height', helper: 'Horizontal bar thickness', shown: innerBW, fallback: 60, css: 'clamp(30px, 4vh, 60px)', theme: 'input_number.lcars_horizontal' })}
 
                     ${this._isDiagonalCapType() ? html`
+                        ${this._follow('elbow.segments.inner_segment.diagonal_angle', 'Diagonal angle', html`
                         <ha-selector .hass=${this.hass}
                             .label=${'Diagonal Angle Mode'}
                             .helper=${innerSegment.diagonal_angle === 'theme'
@@ -1511,6 +1558,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 Diagonal angle will dynamically follow <code>input_number.lcars_elbow_angle</code>.
                             </lcards-message>
                         `}
+                        `, typeof innerSegment.diagonal_angle === 'number' ? innerSegment.diagonal_angle : 45)}
                     ` : ''}
                 </lcards-form-section>
             </lcards-form-section>
@@ -1543,6 +1591,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     ?expanded=${true}
                     ?outlined=${false}>
 
+                    ${this._follow('elbow.segments.outer_segment.outer_curve', 'Outer arc radius', html`
                     <ha-selector .hass=${this.hass}
                         .label=${'Outer Arc Radius'}
                         .helper=${isCssOuterOC ? 'CSS expression: edit via YAML' : `→ ${outerOCPx.toFixed(1)} px`}
@@ -1568,7 +1617,9 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 @value-changed=${(e) => { this._liveSegOuterOC = null; this._setConfigValue('elbow.segments.outer_segment.outer_curve', e.detail.value); }}>
                             </ha-selector>
                         ` : this._renderCurveModeMessage('outer', outerOCMode, outerOCPx, outerBW, outerBH)}
+                    `, Math.round(outerOCPx))}
 
+                    ${this._follow('elbow.segments.outer_segment.inner_curve', 'Inner arc radius', html`
                     <ha-selector .hass=${this.hass}
                         .label=${'Inner Arc Radius'}
                         .helper=${isCssOuterIC ? 'CSS expression: edit via YAML' : `→ ${outerICPx.toFixed(1)} px`}
@@ -1595,7 +1646,9 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 @value-changed=${(e) => { this._liveSegOuterIC = null; this._setConfigValue('elbow.segments.outer_segment.inner_curve', e.detail.value); }}>
                             </ha-selector>
                         ` : this._renderCurveModeMessage('inner', outerICMode, outerICPx, outerBW, outerBH, outerOCPx)}
+                    `, Math.round(outerICPx))}
 
+                    ${this._follow('elbow.segments.outer_segment.outer_curve_clamp', 'Curve clamp', html`
                     <ha-selector .hass=${this.hass}
                         .label=${'Curve Clamp'}
                         .helper=${{
@@ -1618,6 +1671,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                             @value-changed=${(e) => this._setConfigValue('elbow.segments.outer_segment.outer_curve_clamp', e.detail.value)}>
                         </ha-selector>
                     ` : ''}
+                    `, typeof outerClamp === 'number' ? outerClamp : Math.round(outerOCPx))}
                 </lcards-form-section>
 
                 <!-- Inner segment curves subsection -->
@@ -1627,6 +1681,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     ?expanded=${true}
                     ?outlined=${false}>
 
+                    ${this._follow('elbow.segments.inner_segment.outer_curve', 'Outer arc radius', html`
                     <ha-selector .hass=${this.hass}
                         .label=${'Outer Arc Radius'}
                         .helper=${isCssInnerOC ? 'CSS expression: edit via YAML' : `→ ${innerOCPx.toFixed(1)} px`}
@@ -1652,7 +1707,9 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 @value-changed=${(e) => { this._liveSegInnerOC = null; this._setConfigValue('elbow.segments.inner_segment.outer_curve', e.detail.value); }}>
                             </ha-selector>
                         ` : this._renderCurveModeMessage('outer', innerOCMode, innerOCPx, innerBW, innerBH)}
+                    `, Math.round(innerOCPx))}
 
+                    ${this._follow('elbow.segments.inner_segment.inner_curve', 'Inner arc radius', html`
                     <ha-selector .hass=${this.hass}
                         .label=${'Inner Arc Radius'}
                         .helper=${isCssInnerIC ? 'CSS expression: edit via YAML' : `→ ${innerICPx.toFixed(1)} px`}
@@ -1679,6 +1736,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                 @value-changed=${(e) => { this._liveSegInnerIC = null; this._setConfigValue('elbow.segments.inner_segment.inner_curve', e.detail.value); }}>
                             </ha-selector>
                         ` : this._renderCurveModeMessage('inner', innerICMode, innerICPx, innerBW, innerBH, innerOCPx)}
+                    `, Math.round(innerICPx))}
 
                 </lcards-form-section>
             </lcards-form-section>
@@ -2226,6 +2284,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                 icon="mdi:angle-acute"
                 ?expanded=${true}
                 ?outlined=${true}>
+                ${this._follow('elbow.segment.diagonal_angle', 'Slant angle', html`
                 <ha-selector
                     .hass=${this.hass}
                     .label=${'Slant Angle Mode'}
@@ -2247,6 +2306,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._setConfigValue('elbow.segment.diagonal_angle', e.detail.value)}>
                     </ha-selector>
                 ` : nothing}
+                `, typeof angle === 'number' ? angle : 45)}
             </lcards-form-section>
         `;
     }
@@ -2975,7 +3035,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
             this._setConfigValue(path, next === 'css' ? css : next === 'theme' ? 'theme' : fallback);
             this.requestUpdate();
         };
-        return html`
+        return this._follow(path, label, html`
             <ha-selector .hass=${this.hass} .label=${`${label} Mode`}
                 .helper=${mode === 'css' ? 'CSS expression active' : mode === 'theme' ? `Follows ${theme}` : 'Static: fixed pixel value'}
                 .selector=${{ select: { mode: 'dropdown', options: [
@@ -2993,7 +3053,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                         .value=${typeof value === 'number' ? value : shown}
                         @value-changed=${(/** @type {CustomEvent} */ e) => this._setConfigValue(path, e.detail.value)}>
                     </ha-selector>` : nothing}
-        `;
+        `, typeof value === 'number' ? value : shown);
     }
 
 

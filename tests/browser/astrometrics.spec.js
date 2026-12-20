@@ -2006,6 +2006,9 @@ test('R4d hide_in_systems: a galaxy-scale line and label show outside every syst
     expect(st.vega).toBe(1);
     await fly('station');
     await expect.poll(async () => (await state()).frame, { timeout: 5000 }).toBe('sol_system');
+    // (the alphas are set on the frame after the one that changes the reference frame: read once
+    // they are there, or the line reads undefined under load)
+    await expect.poll(async () => (await state()).line, { timeout: 5000 }).toBe(0);
     st = await state();
     expect(st.line).toBe(0);
     expect(st.vega).toBe(0);

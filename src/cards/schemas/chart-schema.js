@@ -13,6 +13,7 @@
  * @see doc/cards/chart/index.md (user docs), doc/architecture/charts.md
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { simpleColorSchema, stateColorSchema, cardIdSchema, tagsSchema, dataSourcesSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, cardLevelProperties, triggersUpdateSchema, haTargetSchema, haTargetFilterSchema } from './common-schemas.js';
 import { CHART_TYPE_VARIANTS } from '../../charts/chart-types.js';
@@ -271,7 +272,8 @@ export function getChartSchema(options = {}) {
     // MAIN SCHEMA
     // ============================================================================
 
-    return {
+    // number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+    return withDynamicValues({
         $schema: 'http://json-schema.org/draft-07/schema#',
         $id: 'https://github.com/snootched/lcards/schemas/chart-schema',
         title: 'LCARdS Chart Card Configuration',
@@ -2328,5 +2330,5 @@ opacityTo: {
             }
         },
         required: ['type']
-    };
+    });
 }

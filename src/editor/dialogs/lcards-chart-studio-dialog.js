@@ -33,6 +33,7 @@ import { editorStyles } from '../base/editor-styles.js';
 import { messageStyles } from '../base/surface-styles.js';
 import { studioDialogStyles } from './studio-dialog-styles.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { renderFollowable } from '../components/shared/follow-entity-field.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-message.js';
 import '../components/datasources/lcards-datasource-editor-tab.js';
@@ -135,6 +136,8 @@ export class LCARdSChartStudioDialog extends LitElement {
         this.hass = null;
         this._initialConfig = null;
         this._workingConfig = {};
+        /** Read by the follow panel: a chart's followed settings step (no Smooth field) */
+        this.cardType = 'chart';
         this._activeTab = 'data';
 
         // Create ref for preview container
@@ -286,6 +289,16 @@ export class LCARdSChartStudioDialog extends LitElement {
     }
 
     /**
+     * What the config holds at a path, undefined when unset (no default): what
+     * "unlink" puts back for a setting that was linked here.
+     * @param {string} path
+     * @returns {any}
+     */
+    _getRawConfigValue(path) {
+        return this._getNestedValue(path);
+    }
+
+    /**
      * Set config value at path (required for FormField)
      * @param {string} path - Config path
      * @param {*} value - New value
@@ -293,6 +306,26 @@ export class LCARdSChartStudioDialog extends LitElement {
      */
     _setConfigValue(path, value) {
         this._updateConfig(path, value);
+    }
+
+    /**
+     * Take a key out of the config, and the objects it leaves empty (FormField's
+     * "Follow an entity" control needs it: unlinking a setting removes it).
+     * @param {string} path - Config path
+     * @private
+     */
+    _removeConfigPath(path) {
+        this._updateConfig(path, undefined);
+        const parts = path.split('.');
+        for (let depth = parts.length - 1; depth > 0; depth--) {
+            const above = parts.slice(0, depth);
+            let node = /** @type {any} */ (this._workingConfig);
+            for (const part of above.slice(0, -1)) node = node?.[part];
+            const key = above[above.length - 1];
+            const value = node?.[key];
+            if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length) break;
+            delete node[key];
+        }
     }
 
     disconnectedCallback() {
@@ -2721,19 +2754,20 @@ export class LCARdSChartStudioDialog extends LitElement {
         if (!this._applies(path)) return '';
         const value = this._getNestedValue(path) || '';
 
-        return html`
+        // (a colour that follows an entity shows its panel; the picker takes a colour string)
+        return renderFollowable(this, path, label, html`
             <div style="margin-bottom: 12px;">
                 <label class="field-label">${label}</label>
                 ${helper ? html`<div class="hint">${helper}</div>` : ''}
                 <lcards-color-picker
                     .hass=${this.hass}
-                    .value=${value}
+                    .value=${typeof value === 'string' ? value : ''}
                     @value-changed=${(e) => {
                         this._setNestedValue(path, e.detail.value);
                     }}>
                 </lcards-color-picker>
             </div>
-        `;
+        `);
     }
 
     /**
@@ -3446,11 +3480,11 @@ export class LCARdSChartStudioDialog extends LitElement {
                 })}
 
                 ${monochromeEnabled ? html`
-                    <lcards-color-picker
+                    ${renderFollowable(this, 'style.theme.monochrome.color', 'Monochrome colour', html`<lcards-color-picker
                         .hass=${this.hass}
                         .value=${this._getNestedValue('style.theme.monochrome.color') || ''}
                         @value-changed=${(e) => this._setNestedValue('style.theme.monochrome.color', e.detail.value)}>
-                    </lcards-color-picker>
+                    </lcards-color-picker>`)}
 
                     ${this._field('style.theme.monochrome.shade_to', {
                         label: 'Shade Direction'

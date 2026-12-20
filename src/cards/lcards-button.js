@@ -217,6 +217,8 @@ export class LCARdSButton extends LCARdSCard {
 
         // Segmented SVG support (Phase 2)
         this._processedSegments = null;
+        /** @type {string | null} the last patch on the drawing's parts (see _onRulePatchesChanged) */
+        this._partsPatchKey = null;
         this._segmentCleanups = [];
         this._segmentElements = new Map(); // Stores segment ID → { element, segment config }
         this._segmentEntityStates = new Map(); // Stores entity ID → last known state
@@ -226,6 +228,8 @@ export class LCARdSButton extends LCARdSCard {
 
         // Background animation support
         this._backgroundRenderer = null;
+        /** @type {string | null} the last text patch with its numbers blanked (see _onRulePatchesChanged) */
+        this._textPatchKey = null;
         /** @type {HTMLElement | null} the layer _initializeBackgroundAnimation() inserted */
         this._backgroundLayer = null;
         /** @type {string | undefined} JSON of the background_animation config it was built from */
@@ -564,6 +568,9 @@ export class LCARdSButton extends LCARdSCard {
             presetData?.segments,
             groupInfo?.layers.bindings,
             this._rawUserComponentSegments,
+            // what a rule, or a setting that follows an entity, gives a part now (the patch is
+            // merged into this.config, but the user's segments above are the raw snapshot)
+            this._lastRulePatches?.[componentName]?.segments,
             rangeColorSegments,
         ], (token) => this._resolveSegmentThemeTokens({ value: token }).value);
 
@@ -2558,8 +2565,14 @@ export class LCARdSButton extends LCARdSCard {
      * @protected
      */
     _onRulePatchesChanged() {
-        // If text was patched, clear the processed template cache so it re-evaluates
-        if (this._lastRulePatches?.text) {
+        // If text was patched, clear the processed template cache so it re-evaluates.
+        // Not when only numbers in it moved (a font size gliding to a followed value,
+        // frame after frame): no text to work out again, and the style pass below reads them.
+        const textPatch = this._lastRulePatches?.text;
+        const textKey = textPatch ? JSON.stringify(textPatch, (_k, v) => (typeof v === 'number' ? 0 : v)) : null;
+        const textChanged = textKey !== this._textPatchKey;
+        this._textPatchKey = textKey;
+        if (textPatch && textChanged) {
             lcardsLog.debug(`[LCARdSButton] Text patched by rules, clearing template cache and _originalContent`);
 
             // Clear processed templates cache
@@ -2579,6 +2592,17 @@ export class LCARdSButton extends LCARdSCard {
             this._processTemplates().then(() => {
                 lcardsLog.debug(`[LCARdSButton] Template reprocessing complete after rule patch`);
             });
+        }
+
+        // A patch on the drawing's parts (svg.segments, svg.groups, or a component's): the
+        // segments are worked out from the config once, so work them out again. Only when
+        // that part of the patch changed (a followed width gliding elsewhere leaves it alone).
+        const partsKey = this.config?.component || 'svg';
+        const partsPatch = this._lastRulePatches?.[partsKey];
+        const partsPatchKey = partsPatch ? JSON.stringify(partsPatch) : null;
+        if (partsPatchKey !== this._partsPatchKey) {
+            this._partsPatchKey = partsPatchKey;
+            this._processSvgConfig();
         }
 
         // Re-resolve button style to merge new rule patches
@@ -5293,8 +5317,12 @@ export class LCARdSButton extends LCARdSCard {
             // font_size: 16) into this.config before _resolveTextConfiguration runs,
             // so fieldConfig.font_size is always 16 regardless of what the user wrote.
             // _rawUserComponentText is captured before that merge.
-            const _rawUserField    = this._rawUserComponentText?.[fieldId] || {};
-            const _rawUserDefaults = this._rawUserComponentText?.default   || {};
+            // A patched value (a rule, a setting that follows an entity) counts as written
+            // by the user too: it must win over the preset's size like a YAML value does
+            // (the patch is merged into this.config.text, which the preset values share).
+            const _patchedText = this._lastRulePatches?.text;
+            const _rawUserField    = { ...(this._rawUserComponentText?.[fieldId] || {}), ...(_patchedText?.[fieldId] || {}) };
+            const _rawUserDefaults = { ...(this._rawUserComponentText?.default   || {}), ...(_patchedText?.default   || {}) };
             const _userExplicitFontSize = _rawUserField.font_size || _rawUserField.size
                 || _rawUserDefaults.font_size || null;
             const _rawFsp = _rawUserField.font_size_percent != null ? _rawUserField.font_size_percent

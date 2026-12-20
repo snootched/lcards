@@ -15,6 +15,7 @@ import { deepMerge } from '../../core/config-manager/merge-helpers.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { getAttributeOptions } from '../../utils/attribute-options.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { canFollow } from '../components/shared/follow-entity-field.js';
 import { whenHolds, appliesAlong } from '../utils/applies-when.js';
 import '../components/sound/lcards-card-sound-tab.js';
 import '../components/lcards-zone-list-editor.js';
@@ -112,6 +113,15 @@ export class LCARdSBaseEditor extends LitElement {
     setConfig(config) {
         if (!config) {
             throw new Error('Invalid configuration');
+        }
+
+        // Home Assistant's card dialog hands every config the editor reports back through
+        // setConfig, after an await. One that arrives while a newer change is still waiting to
+        // be reported is the older state (a write made as "remove, then set" reports the removal
+        // at once and the set 50 ms later): keeping it would undo the newer change.
+        if (this._configUpdateDebounce && this._reportedConfig !== undefined && this.config
+            && JSON.stringify(config) === this._reportedConfig) {
+            return;
         }
 
         lcardsLog.debug('[LCARdSBaseEditor] setConfig called with:', config);
@@ -294,7 +304,7 @@ export class LCARdSBaseEditor extends LitElement {
         }
 
         this._configUpdateDebounce = setTimeout(() => {
-            fireEvent(this, 'config-changed', { config: this.config });
+            this._reportConfig();
             this._configUpdateDebounce = null;
         }, 50); // 50ms debounce
 
@@ -338,7 +348,7 @@ export class LCARdSBaseEditor extends LitElement {
                 // Valid - update config (but don't re-sync YAML to prevent loops)
                 this._isUpdatingYaml = true;
                 this.config = newConfig;
-                fireEvent(this, 'config-changed', { config: this.config });
+                this._reportConfig();
                 requestAnimationFrame(() => {
                     this._isUpdatingYaml = false;
                 });
@@ -509,7 +519,7 @@ export class LCARdSBaseEditor extends LitElement {
             // Fire config change event
             const oldConfig = this.config;
             this.config = newConfig;
-            fireEvent(this, 'config-changed', { config: this.config });
+            this._reportConfig();
             this.requestUpdate('config', oldConfig);
             return;
         }
@@ -593,6 +603,39 @@ export class LCARdSBaseEditor extends LitElement {
     }
 
     /**
+     * Tell Home Assistant the config changed, and remember what was reported
+     * (setConfig tells a hand-back of it from a newer config by it).
+     * @protected
+     */
+    _reportConfig() {
+        this._reportedConfig = JSON.stringify(this.config);
+        fireEvent(this, 'config-changed', { config: this.config });
+    }
+
+    /**
+     * Set the value at a path to exactly this value: what was there is replaced,
+     * not merged into (a list, an object whose other keys must go). One commit and
+     * one report to Home Assistant; "remove, then set" is two, and Home Assistant
+     * hands the first back while the second is still on its way.
+     * @param {string} path @param {any} value - undefined removes the path
+     * @protected
+     */
+    _setConfigExact(path, value) {
+        if (!path) return;
+        if (value === undefined) { this._removeConfigPath(path); return; }
+        const keys = path.split('.');
+        if (keys.some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype')) return;
+        const next = JSON.parse(JSON.stringify(this.config || {}));
+        let node = next;
+        for (const key of keys.slice(0, -1)) {
+            if (!node[key] || typeof node[key] !== 'object') node[key] = {};
+            node = node[key];
+        }
+        node[keys[keys.length - 1]] = value;
+        this._replaceConfig(next);
+    }
+
+    /**
      * Commit a whole new config (one built by the caller, e.g. with keys removed,
      * which _updateConfig's deep merge can't do): keeps `type`, validates, syncs the
      * YAML tab and tells Home Assistant (fireEvent, at once). The way to replace the
@@ -612,7 +655,7 @@ export class LCARdSBaseEditor extends LitElement {
             clearTimeout(this._configUpdateDebounce);
             this._configUpdateDebounce = null;
         }
-        fireEvent(this, 'config-changed', { config: this.config });
+        this._reportConfig();
         this.requestUpdate('config', oldConfig);
     }
 
@@ -1516,6 +1559,9 @@ export class LCARdSBaseEditor extends LitElement {
                 ?expanded=${true}>
                 <lcards-zone-list-editor
                     .zones=${zones}
+                    .hass=${this.hass}
+                    .cardEntity=${this.config?.entity}
+                    .canFollow=${canFollow(this, this._getSchemaForPath('zones._.x'))}
                     @zones-changed=${(e) => {
                         // CRITICAL: Replace zones entirely — deepMerge would re-add stripped
                         // px/percent fields after a unit-mode toggle in the editor.

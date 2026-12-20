@@ -51,8 +51,10 @@ test('the YAML editor and playground link every chart option to a page that desc
   const walk = (/** @type {any} */ node, /** @type {string[]} */ path) => {
     if (!node || node.deprecated || /^(Renamed|Moved|Legacy|No longer|Never had)/.test(node.description ?? '')) return;
     const item = node.items ?? node;
-    if (item.properties && !/^(color|target|filter|statistics|group_by)$/.test(path[path.length - 1] ?? '')) {
-      for (const [k, v] of Object.entries(item.properties)) walk(v, [...path, k]);
+    // map_range and when are how a setting follows an entity (doc/core/follow-an-entity.md), not options of their own
+    const props = Object.entries(item.properties ?? {}).filter(([k]) => k !== 'map_range' && k !== 'when');
+    if (props.length && !/^(color|target|filter|statistics|group_by)$/.test(path[path.length - 1] ?? '')) {
+      for (const [k, v] of props) walk(v, [...path, k]);
       return;
     }
     const link = docsFor('chart', path);

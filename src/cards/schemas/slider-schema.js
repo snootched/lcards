@@ -8,6 +8,7 @@
  * Editor UI is defined separately in lcards-slider-editor.js config.
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { PICARD_OPTIONS, DEMO_OPTIONS } from '../../core/packs/components/sliders/component-options.js';
 import { NAMED_EASE_OPTIONS } from './schema-options.js';
@@ -73,7 +74,8 @@ export function getSliderSchema(options = {}) {
         positionEnum = []
     } = options;
 
-    return {
+    // number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+    return withDynamicValues({
         $schema: 'http://json-schema.org/draft-07/schema#',
         $id: 'https://github.com/snootched/lcards/schemas/slider-schema',
         title: 'LCARdS Slider Card Configuration',
@@ -1660,5 +1662,5 @@ export function getSliderSchema(options = {}) {
 
             grid_options: gridOptionsSchema
         }
-    };
+    });
 }

@@ -2,6 +2,7 @@
  * Button card fixes from the D2 docs audit (2026-11-07): the pure parts. The
  * rendering side of each is in tests/browser/button-fixes.spec.js.
  */
+import { withoutDynamicBranch } from '../../src/cards/schemas/dynamic-values-schema.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getButtonSchema } from '../../src/cards/schemas/button-schema.js';
@@ -137,7 +138,8 @@ test('button schema: no-effect keys deprecated, defaults match the runtime', () 
     assert.equal(p.show_icon.default, undefined);
     assert.equal(p.icon_area_size.default, undefined);
     assert.equal(p.divider.properties.width.default, undefined);
-    assert.ok(!JSON.stringify(p.style.properties.border.properties.radius).includes('"default"'));
+    // (its own form: the map_range a number setting also takes has a clamp default)
+    assert.ok(!JSON.stringify(withoutDynamicBranch(p.style.properties.border.properties.radius)).includes('"default"'));
     for (const side of ['left', 'right', 'top', 'bottom']) {
         assert.match(p.icon_style.properties[`padding_${side}`].description, new RegExp(`padding\\.${side}`));
     }

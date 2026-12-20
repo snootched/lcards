@@ -11,6 +11,7 @@
  * Editor UI is defined separately in lcards-elbow-editor.js config.
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
@@ -104,7 +105,8 @@ export function getElbowSchema(options = {}) {
     // MAIN SCHEMA
     // ============================================================================
 
-    return {
+    // number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+    return withDynamicValues({
         $schema: 'http://json-schema.org/draft-07/schema#',
         $id: 'https://github.com/snootched/lcards/schemas/elbow-schema',
         title: 'LCARdS Elbow Card Configuration',
@@ -968,5 +970,5 @@ export function getElbowSchema(options = {}) {
                 }
             }
         }
-    };
+    });
 }

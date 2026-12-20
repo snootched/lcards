@@ -179,11 +179,15 @@ tap_action:
 | `min_height` | number / string | the button's preset: the theme's button height | Smallest height (a number is px). Ignored when `height` is set |
 | [More sizing keys](/cards/common#sizing) | | | `min_width`, `max_height`, `max_width` and how sizes work in a sections grid |
 
+## Settings That Follow an Entity
+
+**A number, colour or on/off setting on this page can take its value from an entity: a border that grows with a power reading, an icon that shows only while a door is open.** Click the link button beside the field in the editor, or write the setting as `map_range`, `when` or a JavaScript template. [Follow an Entity](follow-an-entity) has the whole of it.
+
 ## Interaction with Presets and Rules
 
 **A card's look is built in layers, and each layer wins over the one before it.** You only set the values that differ from the preset; anything you leave out comes from the layer below.
 
-- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, then [rule](rules/) patches while the dashboard runs.
+- The layers, lowest first: LCARdS and theme defaults, the [preset](presets.md), your `style:` block, [settings that follow an entity](follow-an-entity), then [rule](rules/) patches while the dashboard runs.
 - To see which layer set each value, open the card editor's [Main Engineering](../cards/main-engineering.md#provenance) tab and its **Provenance** panel.
 
 ```yaml live controls

@@ -188,3 +188,240 @@
     - wait: 1000
   selector: lcards-svg-parts-editor
   padding: 12
+
+# The button editor: the height follows the test slider (the panel with Entity or Template, the
+# entity and both ranges), and the fields beside it show the link button.
+- name: follow-entity-panel
+  card:
+    type: custom:lcards-button
+    preset: lozenge
+    entity: input_number.lcards_test_value
+    height:
+      map_range:
+        input: [0, 100]
+        output: [40, 120]
+  editor: true
+  viewport: [760, 1700]
+  steps:
+    - wait: 1500
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        for (const s of deep(document).filter((e) => e.localName === 'lcards-form-section')) if (s.querySelector('[data-follow], lcards-form-field') || s.hasAttribute('data-follow')) s.expanded = true;
+    - wait: 1200
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        deep(document).find((e) => e.getAttribute?.('data-follow') === 'height')?.scrollIntoView({ block: 'center' });
+    - wait: 600
+  selector: 'lcards-form-section[header="Sizing"]'
+  padding: 12
+
+# The three drag modes, with a touch ring where the finger presses: JUMP goes to the press,
+# HANDLE ignores a press away from the handle and drags from it, RELATIVE nudges by the
+# distance dragged.
+- name: slider-drag-modes
+  kind: video
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 250px
+      grid-gap: 14px
+      grid-template-columns: minmax(0, 1fr)
+      grid-template-rows: 1fr 1fr 1fr
+      grid-template-areas: '"jump" "handle" "relative"'
+    cards:
+      - type: custom:lcards-slider
+        view_layout: { grid-area: jump }
+        entity: input_number.lcards_test_value
+        preset: pills-left-border
+        text:
+          name: { content: JUMP, show: true }
+      - type: custom:lcards-slider
+        view_layout: { grid-area: handle }
+        entity: input_number.lcards_test_power
+        preset: pills-left-border
+        text:
+          name: { content: HANDLE, show: true }
+        control:
+          drag: handle
+      - type: custom:lcards-slider
+        view_layout: { grid-area: relative }
+        entity: input_number.lcards_test_shields
+        preset: pills-left-border
+        text:
+          name: { content: RELATIVE, show: true }
+        control:
+          drag: relative
+  size: [900, 250]
+  viewport: [1100, 420]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_value, value: 20 }]
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_power, value: 30 }]
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_shields, value: 30 }]
+    - finger: true
+    - wait: 2500
+  video_steps:
+    - wait: 600
+    - drag: ['lcards-slider >> nth=0', 0.8, 0.55, 1100]
+    - wait: 700
+    - drag: ['lcards-slider >> nth=1', 0.85, 0.6, 1000]
+    - wait: 500
+    - drag: ['lcards-slider >> nth=1', 0.37, 0.75, 1200]
+    - wait: 700
+    - drag: ['lcards-slider >> nth=2', 0.7, 0.9, 1100]
+    - wait: 500
+    - drag: ['lcards-slider >> nth=2', 0.9, 0.75, 900]
+    - wait: 800
+  duration: 400
+
+# The sankey board in the Chart Studio: series dragged into boxes, a box into a box, and a
+# supply onto Fed by, with a touch ring on the pointer.
+- name: sankey-board
+  kind: video
+  card:
+    type: custom:lcards-chart
+    chart_type: sankey
+    height: 300
+    sources:
+      - { entity: sensor.lcards_test_bridge_console_power, name: Console }
+      - { entity: sensor.lcards_test_bridge_lighting_power, name: Lighting }
+      - { entity: sensor.lcards_test_solar_power, name: Solar }
+    style:
+      sankey:
+        boxes:
+          - { name: Bridge }
+          - { name: Ship }
+  editor: true
+  open: _openChartStudio
+  settle: 4000
+  viewport: [1400, 900]
+  selector: 'lcards-chart-studio-dialog wa-dialog [part~="dialog"]'
+  steps:
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        const studio = deep(document).find((e) => e.localName === 'lcards-chart-studio-dialog');
+        studio._activeTab = 'data';
+    - wait: 1500
+    - eval: |
+        const deep = (r) => [...r.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
+        // room under the board, so it can sit at the top of the panel and stay there while the
+        // drop rows show during a drag
+        const board = deep(document).find((e) => e.classList?.contains('sankey-board'));
+        let scroller = board.parentElement;
+        while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement ?? scroller.getRootNode().host;
+        const spacer = document.createElement('div');
+        spacer.style.height = '900px';
+        (scroller ?? board.parentElement).appendChild(spacer);
+        deep(document).find((e) => e.classList?.contains('board-group'))?.scrollIntoView({ block: 'start' });
+    - finger: true
+    - wait: 1200
+  video_steps:
+    - wait: 600
+    - dragTo: ['.sankey-board .board-chip:has-text("Console")', '.sankey-board .board-box:has(.board-box-head .board-chip:has-text("Bridge")) > .board-parts', 1100]
+    - wait: 600
+    - wait: 300
+    - dragTo: ['.sankey-board .board-chip:has-text("Lighting")', '.sankey-board .board-box:has(.board-box-head .board-chip:has-text("Bridge")) > .board-parts', 1100]
+    - wait: 600
+    - dragTo: ['.sankey-board .board-box-head .board-chip:has-text("Bridge")', '.sankey-board .board-box:has(.board-box-head .board-chip:has-text("Ship")) > .board-parts', 1100]
+    - wait: 600
+    - dragTo: ['.sankey-board .board-chip:has-text("Solar")', '.sankey-board .board-box:has(.board-box-head .board-chip:has-text("Ship")) > .board-fed', 1100]
+    - wait: 1500
+  duration: 400
+
+# The Borg intro with the Borg Queen model, in this browser only (no action is called, so
+# no other screen of the dev Home Assistant turns Borg).
+- name: borg-queen
+  kind: video
+  path: /lcards-test/cards
+  viewport: [1100, 620]
+  # cropped to the middle of the screen, where the model stands (a box of our own to crop to);
+  # the intro only runs while the screen is being recorded, so the whole intro is recorded and
+  # the clip is cut by hand to the part with the Queen (ffmpeg -ss 9.5 -t 5.5). No --gif: the clip is too busy for a small GIF, so the
+  # page gives it a poster (a frame saved by hand as borg-queen.webp)
+  selector: '#lcards-shot-crop'
+  steps:
+    - wait: 2500
+    - eval: |
+        const box = document.createElement('div');
+        box.id = 'lcards-shot-crop';
+        box.style.cssText = 'position:fixed;left:240px;top:90px;width:620px;height:440px;pointer-events:none;z-index:2147483647';
+        document.body.appendChild(box);
+  video_steps:
+    - eval: |
+        window.lcards.core.borgAssimilationManager.assimilate({ duration: 30000, sound: false, intro: { canvas: { cube: true, cubeStyle: 'model', src: 'builtin:borg_queen' } } });
+    - wait: 14500
+  duration: 200
+
+# Values that glide: a data grid sorted by state, whose rows glide past each other as the
+# numbers change, beside a button whose border and background follow one of them.
+- name: glide
+  kind: video
+  card:
+    type: custom:lcards-layout-card
+    layout:
+      height: 170px
+      grid-gap: 24px
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr)
+      grid-template-areas: '"grid follow"'
+    cards:
+      - type: custom:lcards-data-grid
+        view_layout: { grid-area: grid }
+        data_mode: data
+        highlight_changes: true
+        rows:
+          - values: [System, Level]
+            header: true
+          - target:
+              entity_id:
+                - input_number.lcards_test_power
+                - input_number.lcards_test_shields
+                - input_number.lcards_test_humidity
+            values:
+              - "{entity.name}"
+              - "{entity}"
+            sort: state
+        grid:
+          grid-template-columns: 2fr 1fr
+          gap: 4px
+        style:
+          font_size: 20px
+      - type: custom:lcards-button
+        view_layout: { grid-area: follow }
+        preset: lozenge
+        entity: input_number.lcards_test_power
+        text:
+          name: { content: POWER, show: true }
+          state: { content: "{entity.state}", show: true }
+        style:
+          border:
+            width:
+              map_range:
+                input: [0, 100]
+                output: [2, 26]
+                smooth: 900
+          card:
+            color:
+              background:
+                map_range:
+                  input: [0, 100]
+                  output: ['var(--lcars-blue)', 'var(--lcars-red)']
+                  smooth: 900
+  size: [900, 170]
+  viewport: [1100, 340]
+  selector: '#lcards-release-card'
+  padding: 16
+  steps:
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_power, value: 15 }]
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_shields, value: 60 }]
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_humidity, value: 45 }]
+    - wait: 3000
+  video_steps:
+    - wait: 700
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_power, value: 90 }]
+    - wait: 2200
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_shields, value: 25 }]
+    - wait: 1600
+    - service: [input_number, set_value, { entity_id: input_number.lcards_test_power, value: 35 }]
+    - wait: 2400
+  duration: 300

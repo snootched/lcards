@@ -1264,7 +1264,7 @@ export class LCARdSColorPicker extends LitElement {
      * @private
      */
     _resolveMatchLightForPreview(value) {
-        if (!value || (!value.includes('match-light') && !value.includes('match-brightness'))) return value;
+        if (!value || typeof value !== 'string' || (!value.includes('match-light') && !value.includes('match-brightness'))) return value;
         const entity = this.hass?.states?.[this.entityId];
 
         // Resolve match-brightness: replace with actual alpha value or remove if light is off
@@ -1315,7 +1315,8 @@ export class LCARdSColorPicker extends LitElement {
      * @private
      */
     _computeColor(colorValue) {
-        if (!colorValue) return '';
+        // (not a colour string, such as a value that follows an entity: nothing to preview)
+        if (!colorValue || typeof colorValue !== 'string') return '';
 
         // Resolve match-light token for preview via hass entity
         colorValue = this._resolveMatchLightForPreview(colorValue);

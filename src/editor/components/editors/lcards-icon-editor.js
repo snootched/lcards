@@ -22,6 +22,7 @@ import './lcards-icon-area-picker.js';
 import './lcards-padding-editor.js';
 import './lcards-icon-section.js';
 import { buttonShowsIcon, buttonIconArea } from '../../../cards/button-config.js';
+import { renderFollowable } from '../shared/follow-entity-field.js';
 
 export class LCARdSIconEditor extends LitElement {
 
@@ -144,11 +145,12 @@ export class LCARdSIconEditor extends LitElement {
                             helper: 'Divider line width (default: 6)'
                         })}
 
-                        <lcards-color-picker
-                            .hass=${this.hass}
-                            .value=${this.editor._getConfigValue('divider.color') || ''}
-                            @value-changed=${(e) => this.editor._setConfigValue('divider.color', e.detail.value)}>
-                        </lcards-color-picker>
+                        ${renderFollowable(this.editor, 'divider.color', 'Divider colour', html`
+                            <lcards-color-picker
+                                .hass=${this.hass}
+                                .value=${this.editor._getConfigValue('divider.color') || ''}
+                                @value-changed=${(e) => this.editor._setConfigValue('divider.color', e.detail.value)}>
+                            </lcards-color-picker>`)}
                     </lcards-form-section>
                     ` : ''}
                 </lcards-form-section>

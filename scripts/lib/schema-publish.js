@@ -17,6 +17,7 @@
  */
 
 import * as commonSchemas from '../../src/cards/schemas/common-schemas.js';
+import { withoutDynamicBranch, dynamicValueSchema, numberFollowsSchema, onOffFollowsSchema, takesWhen } from '../../src/cards/schemas/dynamic-values-schema.js';
 import { objectSchema as astrometricsObjectSchema, sceneActionSchema as astrometricsActionSchema } from '../../src/cards/schemas/astrometrics-schema.js';
 
 /** Subsystems published as their own files: [file name, source schema]. */
@@ -51,6 +52,16 @@ const DROP_KEYS = new Set(['x-ui-hints', 'x-ui', 'x-replacement', 'x-legacy', 'x
 export function stripSchema(node) {
   if (Array.isArray(node)) return node.map(stripSchema);
   if (!node || typeof node !== 'object') return node;
+  // A number setting widened to follow an entity (dynamic-values-schema.js: its
+  // type list plus properties.map_range): published as "the setting as it was, or
+  // the shared dynamic value", which validates the same in about half the bytes
+  // (the dynamic value becomes one $ref).
+  if (takesWhen(node)) {
+    return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(onOffFollowsSchema)] };
+  }
+  if (node['x-ui-hints']?.dynamic === true && node.properties?.map_range) {
+    return { anyOf: [stripSchema(withoutDynamicBranch(node)), stripSchema(node['x-ui-hints'].template ? numberFollowsSchema : dynamicValueSchema)] };
+  }
   const out = {};
   // Home Assistant's older names (`x-legacy-values` on an enum: call-service) still
   // run but are not taught: drop them from the enum and its descriptions
@@ -87,6 +98,9 @@ const keyOf = (node) => JSON.stringify(node);
 /** JSON of every stripped common-schemas export, for naming repeats after it. */
 function exportNames() {
   const names = new Map();
+  names.set(keyOf(stripSchema(dynamicValueSchema)), 'dynamic_value');
+  names.set(keyOf(stripSchema(numberFollowsSchema)), 'number_follows');
+  names.set(keyOf(stripSchema(onOffFollowsSchema)), 'on_off_follows');
   for (const [name, value] of Object.entries(commonSchemas)) {
     if (value && typeof value === 'object') {
       const key = keyOf(stripSchema(value));

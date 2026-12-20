@@ -51,6 +51,9 @@ export function msdIssueText(issue) {
 export class LCARdSMSDCard extends LCARdSCard {
 
     /** Card type identifier for CoreConfigManager */
+    /** Dynamic values (core/bindings/dynamic-values.js) are not lifted from this card's config: it has its own patch and binding paths */
+    static DYNAMIC_VALUES = false;
+
     static CARD_TYPE = 'msd';
 
     /**

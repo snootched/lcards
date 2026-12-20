@@ -149,6 +149,9 @@ export function ensureAstrometricsSchema() {
 }
 
 export class LCARdSAstrometricsCard extends LCARdSCard {
+    /** Dynamic values (core/bindings/dynamic-values.js) are not lifted from this card's config: it has its own patch and binding paths */
+    static DYNAMIC_VALUES = false;
+
     static CARD_TYPE = 'astrometrics';
 
     static get properties() {

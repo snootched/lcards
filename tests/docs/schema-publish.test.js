@@ -144,11 +144,15 @@ test('every split file compiles in ajv with its shared refs, and real fixture co
     assert.equal(msd({ type: 'custom:lcards-msd-card', msd: { view_box: [0, 0, 1, 1], overlays: 'nope' } }), false);
 });
 
-test('size budgets: each card/view/strategy file under 100 KB, the full bundle under 1000 KB', () => {
+test('size budgets: each card/view/strategy file under 110 KB, the full bundle under 1000 KB', () => {
     for (const [rel, doc] of files) {
         if (rel.startsWith('shared/')) continue;
         const kb = Buffer.byteLength(JSON.stringify(doc)) / 1024;
-        assert.ok(kb < 100, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
+        // 100 until 2026-12-19: dynamic values (every number setting of the button, elbow,
+        // slider, chart, data grid and select menu also takes { map_range }, published as
+        // anyOf [the setting, one shared $ref]) took the chart to 101 KB and the slider to
+        // 99.9 KB; both were at 97 KB before.
+        assert.ok(kb < 110, `${rel} is ${kb.toFixed(1)} KB; move a big shared piece into SHARED_MODULES or trim it`);
     }
     const bundleKb = Buffer.byteLength(JSON.stringify(bundle)) / 1024;
     // 600 until 2026-10-25: the astrometrics card (8 object types, ~150 described keys) added

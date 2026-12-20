@@ -14,6 +14,7 @@ import { escapeHtml } from '../../utils/StringUtils.js';
 import { fireEvent } from 'custom-card-helpers';
 import { dropStrayRangeLabels } from '../utils/slider-config-cleanup.js';
 import { controlSetter, settableAttributes } from '../../cards/slider-control.js';
+import { takesMapRange, takesWhen } from '../../cards/schemas/dynamic-values-schema.js';
 
 // Import shared form components
 import '../components/editors/lcards-color-section-v2.js';
@@ -22,6 +23,7 @@ import '../components/editors/lcards-object-editor.js';
 import '../components/editors/lcards-grid-layout.js';
 import '../components/shared/lcards-message.js';
 import { LCARdSFormFieldHelper as FormField } from '../components/shared/lcards-form-field.js';
+import { renderFollowable } from '../components/shared/follow-entity-field.js';
 import '../components/shared/lcards-form-section.js';
 import '../components/shared/lcards-color-picker.js';
 
@@ -686,14 +688,14 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 ?outlined=${true}
                 headerLevel="4">
 
-                <lcards-object-editor
+                ${renderFollowable(this, 'style.track.margin', 'Track margin', html`<lcards-object-editor
                     .editor=${this}
                     path="style.track.margin"
                     .properties=${['top', 'right', 'bottom', 'left']}
                     controlType="number"
                     .controlConfig=${{ min: 0, max: 100, mode: 'box', unit_of_measurement: 'px' }}
                     columns="2">
-                </lcards-object-editor>
+                </lcards-object-editor>`)}
             </lcards-form-section>`}
 
             <!-- Value Tween -->
@@ -1508,7 +1510,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     </lcards-grid-layout>
 
                     <!-- Fill radius: per-end controls (start = left/bottom, end = right/top) -->
-                    <lcards-grid-layout>
+                    ${renderFollowable(this, 'style.gauge.progress_bar.radius', 'Fill radius', html`<lcards-grid-layout>
                         ${FormField.renderField(this, 'style.gauge.progress_bar.radius.start', {
                             label: 'Radius Start',
                             helper: 'Fill bar start-end radius: left (horizontal) or bottom (vertical)'
@@ -1517,7 +1519,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                             label: 'Radius End',
                             helper: 'Fill bar end radius: right (horizontal) or top (vertical)'
                         })}
-                    </lcards-grid-layout>
+                    </lcards-grid-layout>`)}
 
                     <!-- Padding -->
                     <lcards-grid-layout>
@@ -1579,7 +1581,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     </lcards-grid-layout>
 
                     <!-- Background radius: per-end controls -->
-                    <lcards-grid-layout>
+                    ${renderFollowable(this, 'style.gauge.progress_bar.background.radius', 'Background radius', html`<lcards-grid-layout>
                         ${FormField.renderField(this, 'style.gauge.progress_bar.background.radius.start', {
                             label: 'Radius Start',
                             helper: 'Background start-end radius: left (horizontal) or bottom (vertical). Defaults to fill radius.'
@@ -1588,7 +1590,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                             label: 'Radius End',
                             helper: 'Background end radius: right (horizontal) or top (vertical). Defaults to fill radius.'
                         })}
-                    </lcards-grid-layout>
+                    </lcards-grid-layout>`)}
 
                     <!-- Background colour -->
                     <lcards-color-section-v2
@@ -2264,6 +2266,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     message="Rounds the whole card: a number (12), a size (12px), a CSS variable, or each corner on its own for LCARS end-caps.">
                 </lcards-message>
 
+                ${renderFollowable(this, 'style.border.radius', 'Corner radius', html`
                 <ha-selector
                     .hass=${this.hass}
                     .selector=${{ boolean: {} }}
@@ -2308,6 +2311,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         </ha-input>
                     </lcards-grid-layout>
                 `}
+                `)}
             </lcards-form-section>
         `;
     }
@@ -2605,7 +2609,18 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
         const originalMethod = this._getSchemaForPath;
         this._getSchemaForPath = (path) => {
             if (path === key) {
-                return option;
+                // the option as the component describes it, plus what the card schema
+                // says the setting can follow (map_range, when), so it gets the link control
+                const real = originalMethod?.call(this, path);
+                if (!takesMapRange(real) && !takesWhen(real)) return option;
+                return {
+                    ...option,
+                    type: real.type,
+                    ...(real.pattern ? { pattern: real.pattern } : {}),
+                    properties: real.properties,
+                    additionalProperties: real.additionalProperties,
+                    'x-ui-hints': { ...option['x-ui-hints'], dynamic: true, ...(real['x-ui-hints']?.template ? { template: true } : {}) },
+                };
             }
             return originalMethod?.call(this, path);
         };

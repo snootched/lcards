@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -97,6 +97,35 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: dynamic-values
+        summary: "Settings that follow an entity: one slider turns an icon, grows a border, swells a text, widens an elbow bar, changes a gauge's ticks and thickens a chart line"
+        description:
+          - "A number or colour setting written as map_range takes its value from an entity. Move LCARdS Test Value and every card follows."
+          - "RULE WINS: toggle it on and its rule sets the border to 24 px whatever the slider says; off, the followed value returns."
+          - "SHOWS WHEN: its icon shows while the value is above 50 and its TOO HIGH text above 70 (on/off settings written as when)."
+          - "BY TEMPLATE: tap it. Its border width and icon rotation are JavaScript templates on number settings: 12 px and a quarter turn while on, 2 px and upright while off."
+        session: "Entity bindings 2026-12-19"
+        docs: /core/follow-an-entity
+        public: true
+      - file: dynamic-glide
+        summary: "Glide: a followed number moves to its new value (map_range.smooth), and animations on the card carry on through it"
+        description:
+          - "SET 0, SET 50 and SET 100 jump LCARdS Test Value; the slider drags it. DEFAULT 300 glides in 300 ms, STEP 0 jumps, SLOW 2000 takes two seconds."
+          - "PULSE has a looping pulse, a scrolling grid behind it and a templated text: its border, icon and text size glide while all three carry on. HOVER OR TAP: hover or tap it while its border glides. COLOUR GLIDES: the background moves from blue to red along with the border."
+          - "The elbow's bar and the slider's corner radius glide too, each with a pulse loop."
+        session: "Entity bindings 2026-12-19"
+        docs: /core/follow-an-entity#gliding
+        public: true
+      - file: dynamic-shapes
+        summary: "Shapes that follow an entity: an elbow's curves, cut angle, gap and bars, a D-pad arrow, a warp core group, and a card that follows a switch"
+        description:
+          - "Move LCARdS Test Value: CURVES tightens and opens its corner, ANGLE turns its diagonal cut, GAP AND INNER BAR opens the gap of a segmented elbow and widens its inner bar, SLANT leans the ends of a bar."
+          - "The D-pad's up arrow goes from blue to red and its side arrows fade in as one group; the warp core's matter stream fades in the same way."
+          - "OFF OR ON follows LCARdS Test Toggle: an on/off entity counts as 0 and 1, so the border is 2 px and blue while off, 14 px and red while on. Tap TOGGLE."
+          - "Open any of these cards in the editor: the link buttons are on the Elbow Design tab and the Segments tab."
+        session: "Entity bindings 2026-12-20"
+        docs: /core/follow-an-entity
+        public: true
       - file: layout-entrance
         summary: "Layout entrance: the panels power up one after another when the view opens (CRT effect, outward), and a layout card flickers its own cells in"
         description:

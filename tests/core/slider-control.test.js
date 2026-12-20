@@ -58,6 +58,7 @@ test('the slider schema knows every top-level option a slider component reads', 
       assert.ok(props[opt.key], `${name}: ${opt.key} missing from the slider schema (add its list in component-options.js)`);
     }
   }
-  assert.equal(props.show_animation.type, 'boolean');
+  // a switch that can follow an entity also takes a template (string) and a when (object)
+  assert.ok([props.show_animation.type].flat().includes('boolean'));
   assert.equal(props.animation_speed.default, 2);
 });

@@ -38,6 +38,8 @@ import { html } from 'lit';
 import './lcards-ha-labels.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { appliesAlong } from '../../utils/applies-when.js';
+import { withoutDynamicBranch, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
+import { canFollow, isMapRangeValue, isWhenValue, showsTemplate, renderFollowButton, renderFollowPanel, renderFollowFor, renderTemplatePanel, renderWhenPanel } from './follow-entity-field.js';
 import {
     getEffectiveLabel,
     getEffectiveHelper,
@@ -79,7 +81,9 @@ export class LCARdSFormFieldHelper {
             `;
         }
 
-        const schema = editor._getSchemaForPath?.(path);
+        // without the "follows an entity" alternative of a number setting: it is not one of the field's choices
+        const fullSchema = editor._getSchemaForPath?.(path);
+        const schema = withoutDynamicBranch(fullSchema);
         if (!schema) {
             return html`
                 <ha-alert alert-type="warning">
@@ -113,6 +117,29 @@ export class LCARdSFormFieldHelper {
         // Get label/helper (priority: override > x-ui-hints > generated)
         const label = options.label || hints.label || getEffectiveLabel(schema, path, '');
         const helper = options.helper || hints.helper || schema?.description || '';
+
+        // A setting that can follow an entity: its panel while it does, else the
+        // field with the link button beside it
+        const configValue = editor._getConfigValue?.(path);
+        // (a caller's own value is what the field shows while the setting is unset, such as the card's
+        // default or "on once its block exists": it does not stop the setting following)
+        if (!(/** @type {any} */ (options))._plain && !options.disabled && canFollow(editor, fullSchema)) {
+            if (isMapRangeValue(configValue)) return renderFollowPanel(editor, path, fullSchema, configValue, label);
+            // a number written as a template: its code, not a number box showing nothing
+            const kind = followKind(fullSchema);
+            if (isWhenValue(configValue) && kind === 'boolean') return renderWhenPanel(editor, path, configValue, label);
+            if (kind !== 'color' && showsTemplate(editor, path, configValue)) return renderTemplatePanel(editor, path, configValue, label, kind);
+            // (_plain: the field itself, this once without the button)
+            return renderFollowButton(editor, path, fullSchema, configValue ?? options.value,
+                this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
+        }
+
+        // an editor that keeps its own config (the animation editor) says so itself
+        const target = !(/** @type {any} */ (options))._plain && options.value === undefined && !options.disabled ? editor._followFor?.(path) : null;
+        if (target) {
+            return renderFollowFor(path, label, configValue, target,
+                this.renderField(editor, path, /** @type {any} */ ({ ...options, _plain: true })));
+        }
 
         // Check if we need special rendering (format-specific components)
         if (hasFormat(schema, 'font-family')) {
@@ -351,7 +378,7 @@ export class LCARdSFormFieldHelper {
                     mode: schema.maximum && schema.maximum <= 100 ? 'slider' : 'box',
                     min: schema.minimum,
                     max: schema.maximum,
-                    step: schema.type === 'integer' ? 1 : (schema.multipleOf || 0.1)
+                    step: isType(schema, 'integer') ? 1 : (schema.multipleOf || 0.1)
                 }
             };
         }

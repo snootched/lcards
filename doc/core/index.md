@@ -15,6 +15,7 @@ Options you set on each card:
 |---|---|
 | [Actions](actions.md) | Tap, hold, and double-tap actions wired to any Home Assistant service call |
 | [Colours](colours.md) | Accepted colour formats and state-based colour maps |
+| [Follow an Entity](follow-an-entity.md) | Link a number, colour or on/off setting to an entity, from the editor or in YAML |
 | [Presets](presets.md) | Named style collections: apply a full card appearance in one line |
 | [Sounds](sounds.md) | Event-driven audio feedback via the Sound Manager |
 | [Styles](styles.md) | The `style:` block: card background, border, icon, and dimension overrides |

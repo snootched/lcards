@@ -181,8 +181,10 @@ export class LCARdSNativeCard extends LitElement {
 
             lcardsLog.debug(`[LCARdSNativeCard] Config set for ${this._cardGuid}`, config);
 
-            // Notify subclasses
-            this._onConfigSet(config);
+            // Notify subclasses. A config with settings that follow an entity is handed
+            // on without them (LCARdSCard._prepareConfig): subclasses keep their own
+            // snapshots of what they are given, and must never hold a descriptor.
+            this._onConfigSet(this._prepareConfig(config));
 
         } catch (error) {
             this._errorState = {
@@ -425,6 +427,16 @@ export class LCARdSNativeCard extends LitElement {
 
         // No relevant changes - skip re-render
         return false;
+    }
+
+    /**
+     * The config handed to `_onConfigSet`. The raw config by default.
+     * @param {Object} config - the config as given to setConfig
+     * @returns {Object}
+     * @protected
+     */
+    _prepareConfig(config) {
+        return config;
     }
 
     /**

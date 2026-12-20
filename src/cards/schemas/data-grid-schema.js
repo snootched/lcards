@@ -9,6 +9,7 @@
  * @see doc/cards/data-grid/
  */
 
+import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import {
     animationSchema, glideChangesSchema, filterSchema, actionSchema, stateColorSchema, dataSourcesSchema,
@@ -86,7 +87,8 @@ const cellSchema = {
     ]
 };
 
-export const dataGridSchema = {
+// number settings may follow an entity ({ map_range }): dynamic-values-schema.js
+export const dataGridSchema = withDynamicValues({
     type: 'object',
     required: ['type'],
     properties: {
@@ -300,4 +302,4 @@ export const dataGridSchema = {
         font_weight: { type: ['number', 'string'], deprecated: true, 'x-replacement': 'style.font_weight' },
         align: { type: 'string', deprecated: true, 'x-replacement': 'style.align' }
     }
-};
+});
