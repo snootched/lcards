@@ -34,6 +34,7 @@ import './components/lcards-connectivity-tab.js';
 import { surfaceStyles } from '../editor/base/surface-styles.js';
 import { renderFilterChips } from '../editor/components/shared/filter-chips.js';
 import { docsUrl, PANEL_TAB_DOCS } from '../utils/docs-url.js';
+import { ensureHaElements } from '../utils/ha-elements.js';
 
 /** Section icons for the Helpers tab's categories. */
 const CATEGORY_ICONS = {
@@ -342,6 +343,8 @@ export class LCARdSConfigPanel extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    // Home Assistant 2027.1 loads its form elements only where it needs them (utils/ha-elements.js)
+    ensureHaElements();
 
     // Re-render when the browser tab regains focus after being backgrounded.
     // Without this, a WebSocket reconnect that happens while the tab is hidden

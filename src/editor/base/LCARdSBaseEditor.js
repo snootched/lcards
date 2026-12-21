@@ -32,6 +32,7 @@ import '../components/templates/lcards-template-evaluation-tab.js';
 import '../components/provenance/lcards-provenance-tab.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { editorTabDocs } from '../utils/yaml-docs-links.js';
+import { ensureHaElements, haElementsPending } from '../../utils/ha-elements.js';
 
 export class LCARdSBaseEditor extends LitElement {
 
@@ -51,6 +52,9 @@ export class LCARdSBaseEditor extends LitElement {
 
     constructor() {
         super();
+        // Home Assistant 2027.1 loads its form elements only where it needs them (utils/ha-elements.js):
+        // the editor shows a spinner until they are defined, then draws
+        if (haElementsPending()) ensureHaElements().then(() => this.requestUpdate());
         /** @type {any} */
         this.hass = undefined;
         /** @type {any} */
@@ -182,6 +186,7 @@ export class LCARdSBaseEditor extends LitElement {
      * Render the editor
      */
     render() {
+        if (haElementsPending()) return html`<div style="display: flex; justify-content: center; padding: var(--ha-space-6);"><ha-spinner size="small"></ha-spinner></div>`;
         const tabs = this._getTabDefinitions();
 
         return html`
