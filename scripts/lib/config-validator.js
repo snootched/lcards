@@ -34,6 +34,7 @@ import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
 import { CARD_PLUMBING_KEYS as PLUMBING_KEYS } from '../../src/cards/schemas/card-plumbing.js';
 import { PLACEMENT_FORMS, LABEL_STYLE_NAMES, UNIT_NAMES, SATELLITE_NAMES, SETTING_WORDS } from '../../src/core/astrometrics/names.js';
+import { upgradeFollowValues } from '../../src/core/astrometrics/follow-walk.js';
 
 /**
  * Astrometrics: a followed value written as `{ map_range: { ... } }` (the shape every editor
@@ -883,8 +884,6 @@ export function astrometricsIssues(node) {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach((x, i) => bindingTypos(x, `${at}[${i}]`)); return; }
     if (typeof v.entity === 'string') {
-      // the flat form (2026.11): still read; the Studio and the other cards write { map_range: { ... } }
-      if (!top && !at.endsWith('.map_range')) info(at, `the older form of a setting that follows an entity: it still works; the editors now write it as map_range: { entity: ${v.entity || '...'}, ... } (the Astrometrics Studio rewrites it when you save)`);
       for (const [k, x] of Object.entries(v)) {
         if (typeof x !== 'number' || /** @type {readonly string[]} */ (SETTING_WORDS).includes(k) || STATE_WORDS.has(k) || /^(above|at_least|below|at_most|between|between_exclusive):/.test(k)) continue;
         const best = closest(k, SETTING_WORDS.filter((w) => w !== 'entity'));
@@ -894,6 +893,15 @@ export function astrometricsIssues(node) {
     }
     for (const [k, x] of Object.entries(v)) bindingTypos(x, `${at}.${k}`);
   };
+  // the flat form of a followed setting (2026.11): still read; the editors write { map_range: { ... } }
+  /** @type {Array<[any, (string | number)[]]>} */
+  const flat = [];
+  upgradeFollowValues(node, flat);
+  for (const [owner, path] of flat) {
+    const base = owner === null ? '' : (points.find(({ p }) => p === owner)?.at ?? objects.find(({ o }) => o === owner)?.at ?? '');
+    const at = [base, ...path.map((k) => (typeof k === 'number' ? `[${k}]` : k))].filter((x) => x !== '').join('.').replace(/\.\[/g, '[');
+    info(at, 'the older form of a setting that follows an entity: it still works; the editors now write it as map_range: { entity: ..., ... } (the Astrometrics Studio rewrites it when you save)');
+  }
   points.forEach(({ p, at }) => bindingTypos(p, at, true));
   objects.forEach(({ o, at }) => bindingTypos(o, at, true));
   return out;

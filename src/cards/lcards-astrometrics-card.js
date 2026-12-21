@@ -41,7 +41,8 @@ import { loadChunk } from '../utils/update-notice.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
 import { WEBGL_RESTORED_EVENT, webglLost } from '../core/packs/backgrounds/webgl/webgl-support.js';
-import { WarpDrive, warpOn } from '../core/astrometrics/warp-drive.js';
+import { WarpDrive } from '../core/astrometrics/warp-drive.js';
+import { warpFollow, warpFollowOn } from '../core/astrometrics/warp-follow.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { flattenSystems, objectById } from '../core/astrometrics/names.js';
@@ -608,6 +609,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         /** A camera button is held (the buttons never fade meanwhile) */
         this._cameraHeld = false;
         this._sceneKey = '';
+        /** the card's warp keys at the last sync (_cardWarpKey) */
+        this._warpKey = '';
         this._backgroundKey = '';
         /** Bumped on every start and teardown, so a stale lazy load is dropped */
         this._sceneGeneration = 0;
@@ -804,6 +807,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const config = this._sceneConfig();
         this._failure = null;
         this._sceneKey = JSON.stringify(config);
+        this._warpKey = this._cardWarpKey();
         this._runtime = runtime;
         this._scene = runtime.createAstroScene(host, this._withScenePatches(config), {
             hass: this.hass,
@@ -935,10 +939,24 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 this._sceneKey = key;
                 this._registerSceneTargets();
                 this._scene.setConfig(this._withScenePatches(config));
+                this._warpKey = this._cardWarpKey();
                 this._rebuildPointData();
+            } else if (this._cardWarpKey() !== this._warpKey) {
+                // warp and warp_factor are the card's, not the scene's: a change to only them
+                // reads them again without a rebuild
+                this._warpKey = this._cardWarpKey();
+                this._collectSettings();
+                this._updateTrackedEntities();
+                this._refreshSettings(null);
             }
         }
         this._syncBackground();
+    }
+
+    /** The card's warp keys as configured, to see a change to only them @private */
+    _cardWarpKey() {
+        const flat = this._flatConfig();
+        return JSON.stringify([flat?.warp ?? null, flat?.warp_factor ?? null]);
     }
 
     /**
@@ -1027,11 +1045,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._lookEntity = look && typeof look === 'object' && typeof look.entity === 'string' && look.entity ? look : null;
         // warp: true / false, or an entity that engages it; the factor as a plain number (an entity's: a setting)
         const warp = flat?.warp;
-        this._warpEntity = warp && typeof warp === 'object' && typeof warp.entity === 'string' && warp.entity ? warp : null;
+        this._warpEntity = warpFollow(warp);
         if (!this._warpEntity) this._setWarp(warp === true);
         // camera.warp from an entity: fly-tos streak while it is on
         const flight = flat?.camera?.warp;
-        this._flightWarpEntity = flight && typeof flight === 'object' && typeof flight.entity === 'string' && flight.entity ? flight : null;
+        this._flightWarpEntity = warpFollow(flight);
         if (!this._flightWarpEntity) this._scene?.setFlightWarp(null);
         if (typeof flat?.warp_factor === 'number') this._warp?.setFactor(flat.warp_factor);
     }
@@ -1070,13 +1088,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         }
         const flight = this._flightWarpEntity;
         if (flight && (!changed || changed.has(flight.entity))) {
-            const st = this._entityState(flight.entity);
-            this._scene.setFlightWarp(warpOn(flight.attribute ? st?.attributes?.[flight.attribute] : st?.state));
+            this._scene.setFlightWarp(warpFollowOn(flight, this._entityState(flight.entity)));
         }
         const warp = this._warpEntity;
         if (warp && (!changed || changed.has(warp.entity))) {
-            const st = this._entityState(warp.entity);
-            this._setWarp(warpOn(warp.attribute ? st?.attributes?.[warp.attribute] : st?.state));
+            this._setWarp(warpFollowOn(warp, this._entityState(warp.entity)));
         }
         const look = this._lookEntity;
         if (look && (!changed || changed.has(look.entity))) {

@@ -994,7 +994,7 @@ objects:
 
 **`warp` on the card sends the ship to warp where it is: the scene's own backdrop stars and dust streak along the view, and the [warp starfield](/core/effects/background-animations/preset-reference#warp-starfield) streams past behind the scene.** `false` drops out of warp again; both `warp` and `warp_factor` can follow entities, so a toggle and a slider make an ENGAGE button and a warp factor control.
 
-- `warp` reads `on`, `true`, `yes`, `engaged`, `open`, `home` or a number above 0 as engaged.
+- `warp` follows an entity with [`when`](/core/follow-an-entity#on-and-off): with only an entity, it reads `on`, `true`, `yes`, `engaged`, `open`, `home` or a number above 0 as engaged; with a comparison (`state`, `above` and the rest), that decides.
 - Going to warp takes about two seconds, dropping out a little less; a change of warp factor eases too.
 - `camera.warp` is different: it streaks the stars only while a fly-to moves the camera.
 
@@ -1016,11 +1016,13 @@ backdrop:
     count: 1500
 # at warp while the toggle is on: tap ENGAGE
 warp:
-  entity: input_boolean.demo_toggle
+  when:
+    entity: input_boolean.demo_toggle
 # the warp factor from a slider, 1 to 9.9
 warp_factor:
-  entity: input_number.lcards_test_power
-  output: [1, 9.9]
+  map_range:
+    entity: input_number.lcards_test_power
+    output: [1, 9.9]
 points:
   - id: engage
     xyz: [0, 0, 0]
@@ -1035,13 +1037,13 @@ points:
 ::: details More about going to warp
 - **With spectrum:** with `backdrop.stars.spectrum`, the backdrop streaks are in colour.
 - **Reduced motion:** nothing streams.
+- **The older form:** `warp: { entity, attribute }` without `when` still works; the Astrometrics Studio writes it as `when` when you save.
 :::
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `warp` | boolean / object | `false` | Go to warp. `false` drops out |
-| `warp.entity` | string | - | At warp while this entity is on |
-| `warp.attribute` | string | - | Read this attribute instead of the state |
+| `warp.when` | object | - | At warp while this holds: `entity` alone means while the entity is on. The keys are the [`when` keys](/core/follow-an-entity#on-and-off) |
 | `warp_factor` | number | `6` | How long the streaks grow and how fast they stream, `1` to `9.9`. Can [follow an entity](./data#settings-from-entities) |
 
 ## Cost

@@ -33,6 +33,7 @@ This table is the one list of settled words; extend it here when a new shared wo
 | Idea | Words |
 |---|---|
 | Map an entity's number onto a setting | `entity`, `attribute`, `input: [low, high]`, `output: [low, high]`, `clamp` (`map_range` in animations and background animations, the rules' `map_range_cond`, astrometrics settings) |
+| A setting that follows an entity (the shape, settled 2026-12-21) | `{ map_range: { entity, attribute, input, output, clamp, smooth, default, <state>: value } }` on every card, astrometrics, animations, background animations and shape textures (`src/core/bindings/follow-value.js`); `{ when: { ... } }` for an on/off setting; a whole-value `"[[[ ]]]"` template. Astrometrics' flat form (no wrapper, 2026.11) is read and rewritten by the Studio on save, never written. The rules' `map_range_cond` is a condition, not a setting, and stays flat |
 | One colour, or a list picked per item | `color`, `colors` (`colors` wins) |
 | Templates | `[[[ JavaScript ]]]`, `{{ Jinja2 }}`, `{entity.state}` tokens |
 | Actions | `tap_action`, `hold_action`, `double_tap_action`, each with `action:` |

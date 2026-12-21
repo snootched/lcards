@@ -116,10 +116,12 @@ export async function sweepEditor(config) {
  * The same round trip in a card's studio (chart, data grid, MSD, astrometrics, layout,
  * alert overlay): every tab of its config panel, each control set to what it shows, then
  * Save. The working copy after each control, and the saved config, must keep every key.
- * @param {{ tag: string, config: Record<string, any> }} args - the studio's element name
+ * @param {{ tag: string, config: Record<string, any>, expected?: Record<string, any> }} args - the studio's element name;
+ *   expected: what Save should send when the studio upgrades an older form on open (Astrometrics' flat
+ *   followed values become map_range), else the config itself
  * @returns {Promise<{ tabs: string[], controls: number, lost: any[], changed: any[], added: string[], errors: string[], saved: boolean }>}
  */
-export async function sweepStudio({ tag, config }) {
+export async function sweepStudio({ tag, config, expected }) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clone = (v) => JSON.parse(JSON.stringify(v));
     const deep = (root) => [...root.querySelectorAll('*')].flatMap((e) => [e, ...(e.shadowRoot ? deep(e.shadowRoot) : [])]);
@@ -203,7 +205,7 @@ export async function sweepStudio({ tag, config }) {
     (studio._handleSave ?? studio._save)?.call(studio);
     await sleep(50);
     if (savedConfig) {
-        const d = diff(original, savedConfig);
+        const d = diff(expected ? clone(expected) : original, savedConfig);
         for (const p of d.lost) lost.push({ path: p, by: 'Save' });
         for (const c of d.changed) changed.push({ ...c, by: 'Save' });
     }

@@ -47,11 +47,11 @@
  */
 import { TemplateDetector } from '../templates/TemplateDetector.js';
 import { templateRefs } from '../templates/template-refs.js';
-import { BINDABLE_FORMS } from './placements.js';
 import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS, SETTING_WORDS, objectIds } from './names.js';
 import { stateKeyFor } from '../../utils/state-color-resolver.js';
 import { isColorValue } from '../themes/color-syntax.js';
 import { resolveFollow } from '../bindings/follow-value.js';
+import { walkSettings, isBinding, followSpec, withValues } from './follow-walk.js';
 import { isMapRangeValue, isWhenValue, resolveWhen } from '../bindings/dynamic-values.js';
 
 /** How long a live key eases to a new value, ms (`smooth` on the binding) */
@@ -63,19 +63,6 @@ export const DEFAULT_SMOOTH_MS = 600;
  * A type can take more itself (names.js LIVE_TYPE_KEYS).
  */
 export const LIVE_OBJECT_KEYS = /** @type {const} */ (['opacity', 'radius', 'size', 'spin']);
-
-/** Keys never walked for bindings: text, actions, references and what is not a setting */
-export const SKIP = new Set([
-  'id', 'type', 'tags', 'label', 'text', 'tap_action', 'hold_action', 'card', 'entity', 'src', 'image', 'at', 'object',
-  'part', 'cell', 'sky', 'body', 'center', 'orbit', 'points', 'from', 'to', 'point', 'color', 'colors',
-  // fill.effect's colour keys (the background presets' names)
-  'fill_color', 'color_a', 'color_b', 'light', 'marker', 'style', 'shape', 'pattern', 'preset', 'axis_labels', 'material',
-  // a seed picks a random pattern: a new one would rebuild the object with a jump (the user, 2026-11-08)
-  'seed'
-]);
-
-/** An object's colour keys (fill.effect's take the background presets' names); `colors` holds a list of them */
-const COLOR_KEYS = new Set(['color', 'colors', 'fill_color', 'color_a', 'color_b']);
 
 /**
  * @typedef {Object} SettingBinding
@@ -93,21 +80,13 @@ const COLOR_KEYS = new Set(['color', 'colors', 'fill_color', 'color_a', 'color_b
  */
 
 /** @param {any} v */
-export const isBinding = (v) => {
-  const spec = followSpec(v);
-  return !!spec && typeof spec === 'object' && !Array.isArray(spec) && typeof spec.entity === 'string' && spec.entity !== '';
-};
-
-/**
- * The keys of a followed value: inside `map_range` (the shape every editor writes since
- * 2026-12-21) or `when`, or Astrometrics' flat form as it is (released in 2026.11).
- * @param {any} v
- * @returns {any}
- */
-export const followSpec = (v) => (isMapRangeValue(v) ? v.map_range : isWhenValue(v) ? v.when : v);
+export { isBinding, followSpec, upgradeFollowValues, SKIP, withValues } from './follow-walk.js';
 
 /** An on/off setting that follows an entity: `{ when: { entity, state | above | ... } }` @param {any} v */
 export const isWhenBinding = (v) => isWhenValue(v) && typeof v.when.entity === 'string' && v.when.entity !== '';
+
+/** A setting's value that follows something: an entity (either shape) or a template @param {any} v */
+const isSettingValue = (v) => isBinding(v) || isWhenBinding(v) || isTemplateValue(v);
 
 /** @param {any} v */
 export const isTemplateValue = (v) => typeof v === 'string' && TemplateDetector.hasTemplates(v);
@@ -145,37 +124,6 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '') {
   return null;
 }
 
-/**
- * Bindings inside a point or object config, at any depth (deform steps,
- * fill.effect, pulse), skipping text, actions and references. An object's
- * colours are found as colours; a point's colour is its label's state colour.
- * @param {any} node
- * @param {(string | number)[]} path
- * @param {(path: (string | number)[], v: any, kind?: SettingBinding['kind']) => void} found
- * @param {boolean} isPoint
- */
-function walk(node, path, found, isPoint) {
-  if (Array.isArray(node)) {
-    node.forEach((v, i) => {
-      if (isBinding(v) || isWhenBinding(v) || isTemplateValue(v)) found([...path, i], v);
-      else if (v && typeof v === 'object') walk(v, [...path, i], found, isPoint);
-    });
-    return;
-  }
-  for (const [k, v] of Object.entries(node ?? {})) {
-    if (!isPoint && COLOR_KEYS.has(k)) {
-      for (const [at, c] of Array.isArray(v) ? v.map((c, i) => /** @type {const} */ ([[...path, k, i], c])) : [[[...path, k], v]]) {
-        if (isBinding(c) || isTemplateValue(c)) found(/** @type {any} */ (at), c, 'color');
-      }
-      continue;
-    }
-    if (SKIP.has(k)) continue;
-    // a point's position from an entity is the older position binding
-    if (isPoint && path.length === 0 && BINDABLE_FORMS.includes(/** @type {any} */ (k))) continue;
-    if (isBinding(v) || isWhenBinding(v) || isTemplateValue(v)) found([...path, k], v);
-    else if (v && typeof v === 'object') walk(v, [...path, k], found, isPoint);
-  }
-}
 
 /** Each object's id as the scene builder names it (names.js) */
 export { objectIds };
@@ -191,13 +139,13 @@ export function collectBindings(config) {
   const add = (/** @type {SettingBinding | null} */ b) => { if (b) out.push(b); };
   for (const p of Array.isArray(config?.points) ? config.points : []) {
     if (!p || typeof p !== 'object' || p.id === undefined) continue;
-    walk(p, [], (path, v) => add(makeBinding('point', String(p.id), path, v)), true);
+    walkSettings(p, [], (path, v) => add(makeBinding('point', String(p.id), path, v)), true, isSettingValue);
   }
   const objects = Array.isArray(config?.objects) ? config.objects : [];
   const ids = objectIds(objects);
   objects.forEach((o, i) => {
     if (!o || typeof o !== 'object' || o.type === 'system') return;
-    walk(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''))), false);
+    walkSettings(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''))), false, isSettingValue);
   });
   add(makeBinding('card', '', ['time_scale'], config?.time_scale));
   add(makeBinding('card', '', ['warp_factor'], config?.warp_factor));
@@ -368,81 +316,7 @@ export function dateValue(spec, raw) {
   return raw === undefined || raw === null || raw === '' ? null : String(raw);
 }
 
-/**
- * A config with every followed value in the shape the editors write, `{ map_range: {...} }`:
- * Astrometrics' flat form (released 2026.11) wrapped. The Studio runs it on its working copy
- * when it opens (as the chart and data grid upgrade older configs), so nothing changes until
- * the user saves. Points, objects (a system's own too) and the card's settings; tours and
- * position bindings are not settings and stay as they are.
- * @param {any} config
- * @returns {{ config: any, changed: number }}
- */
-export function upgradeFollowValues(config) {
-  let changed = 0;
-  /** @param {any} v */
-  const wrap = (v) => (isBinding(v) && !isMapRangeValue(v) && !isWhenValue(v) ? (changed++, { map_range: v }) : v);
-  /** @param {any} node @param {boolean} isPoint */
-  const upgradeNode = (node, isPoint) => {
-    if (!node || typeof node !== 'object') return node;
-    /** @type {Array<[(string | number)[], any]>} */
-    const entries = [];
-    walk(node, [], (path, v) => { const w = wrap(v); if (w !== v) entries.push([path, w]); }, isPoint);
-    let out = entries.length ? withValues(node, entries) : node;
-    // a system's own points and objects
-    if (!isPoint && out.type === 'system') out = upgradeScope(out);
-    return out;
-  };
-  /** @param {any} scope */
-  const upgradeScope = (scope) => {
-    let out = scope;
-    if (Array.isArray(scope.points)) {
-      const points = scope.points.map((/** @type {any} */ p) => upgradeNode(p, true));
-      if (points.some((/** @type {any} */ p, /** @type {number} */ i) => p !== scope.points[i])) out = { ...out, points };
-    }
-    if (Array.isArray(scope.objects)) {
-      const objects = scope.objects.map((/** @type {any} */ o) => upgradeNode(o, false));
-      if (objects.some((/** @type {any} */ o, /** @type {number} */ i) => o !== scope.objects[i])) out = { ...out, objects };
-    }
-    return out;
-  };
-  let out = upgradeScope(config ?? {});
-  for (const path of [['time_scale'], ['warp_factor'], ['clock', 'rate'], ['clock', 'date']]) {
-    const v = path.reduce((/** @type {any} */ o, k) => o?.[k], out);
-    const w = wrap(v);
-    if (w !== v) out = withValues(out, [[path, w]]);
-  }
-  return { config: out, changed };
-}
 
-/**
- * A config with values set at paths (a copy along each path; the rest
- * shared). null removes the key, so the key's default applies.
- * @param {any} obj
- * @param {Iterable<[(string | number)[], any]>} entries
- */
-export function withValues(obj, entries) {
-  let out = obj;
-  for (const [path, value] of entries) out = setAt(out, path, value);
-  return out;
-}
-
-/**
- * @param {any} node
- * @param {(string | number)[]} path
- * @param {any} value
- * @returns {any}
- */
-function setAt(node, path, value) {
-  if (!path.length) return value;
-  const [k, ...rest] = path;
-  const copy = Array.isArray(node) ? [...node] : { ...(node ?? {}) };
-  if (rest.length) copy[/** @type {any} */ (k)] = setAt(copy[/** @type {any} */ (k)], rest, value);
-  else if (value === null || value === undefined) {
-    if (Array.isArray(copy)) copy[/** @type {number} */ (k)] = undefined;
-    else delete copy[/** @type {string} */ (k)];
-  } else copy[/** @type {any} */ (k)] = value;
-  return copy;
-}
 
 /**
  * `camera.view` bound to an entity (a guided tour): `{ entity, attribute?, views? }`.

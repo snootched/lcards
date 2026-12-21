@@ -2121,6 +2121,22 @@ test('warp: an entity engages it, the streak layer comes in and the scene\'s sta
     await expectNoErrors(page);
 });
 
+test('warp takes when (2026-12-21): its comparison decides, here at warp while the toggle is off', async ({ page }) => {
+    await mountCase(page, 'astro-warp', { width: '600' });
+    await sceneReady(page);
+    const level = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._warp?.target ?? 0);
+    await page.evaluate(() => window.__setState('input_boolean.lcards_test_warp', 'on'));
+    await page.evaluate(() => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        window.__reconfigure({ ...JSON.parse(JSON.stringify(card._rawConfig)), warp: { when: { entity: 'input_boolean.lcards_test_warp', state: 'off' } } });
+    });
+    await sceneReady(page);
+    await expect.poll(level, { timeout: 6000 }).toBe(0);
+    await page.evaluate(() => window.__setState('input_boolean.lcards_test_warp', 'off'));
+    await expect.poll(level, { timeout: 6000 }).toBe(1);
+    await expectNoErrors(page);
+});
+
 test('tribute: four quick taps on reset play it (warp, the constellation, the dedication); a tap ends it and the scene comes back', async ({ page }) => {
     test.setTimeout(90_000);
     await mountCase(page, 'astro-camera', { width: '800' });

@@ -14,6 +14,9 @@
 import { BackgroundAnimationRenderer } from '../packs/backgrounds/BackgroundAnimationRenderer.js';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { warpOn } from './warp-follow.js';
+
+export { warpOn };
 
 /** Going to warp takes this long, ms (dropping out a little less) */
 export const ENGAGE_MS = 2200;
@@ -46,20 +49,6 @@ export function warpState(level, factor) {
   return { opacity: Math.min(1, l * 2.5), speed: 1 + (warpSpeed(factor) - 1) * l * l * l };
 }
 
-/**
- * Whether `warp` says go: true, or an entity's state (or attribute) that is
- * on: `on`, `true`, `home`, `open`, or a number above 0.
- * @param {any} value - the state or attribute
- */
-export function warpOn(value) {
-  if (value === true) return true;
-  if (typeof value === 'number') return value > 0;
-  if (typeof value !== 'string') return false;
-  const s = value.trim().toLowerCase();
-  if (['on', 'true', 'yes', 'engaged', 'open', 'home'].includes(s)) return true;
-  const n = Number(s);
-  return s !== '' && Number.isFinite(n) && n > 0;
-}
 
 /**
  * A value moved toward a target by at most `step`.

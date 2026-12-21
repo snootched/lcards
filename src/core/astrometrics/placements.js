@@ -45,6 +45,7 @@ import { Vector3 } from 'three';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { position, toScene, BODIES, AU_KM } from './ephemeris.js';
 import { kmPerUnit } from './names.js';
+import { BINDABLE_FORMS } from './follow-walk.js';
 import {
   satelliteData, prepareOrbit, positionAt, orbitAt, toEarthFixed, fromEarthFixed, drawnHeight,
   orbitFromFixes, anomalyShiftTo, EARTH_RADIUS,
@@ -177,8 +178,8 @@ export function parseCell(code) {
  * @property {string} [_system] - the system it is in (flattenSystems)
  */
 
-/** Placement forms that can take their numbers from an entity (`{ entity, ... }` instead of a tuple) */
-export const BINDABLE_FORMS = /** @type {const} */ (['xyz', 'polar', 'latlon', 'altaz']);
+/** Placement forms that can take their numbers from an entity (`{ entity, ... }` instead of a tuple); the list lives in the pure follow-walk.js */
+export { BINDABLE_FORMS };
 
 /**
  * The entity-bound form of a point, if any: the form key and its binding

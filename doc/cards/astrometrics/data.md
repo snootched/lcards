@@ -173,7 +173,9 @@ objects:
 
 ## Settings from entities
 
-**Any number on a point or object can follow an entity instead of holding still: a shield bubble's opacity follows the shields, a glow's size follows the power.** Write the key as `entity` with an `input` range and an `output` range, the same words as `map_range` in [animations](/core/animations) and the rules' `map_range_cond`.
+**Any number on a point or object can follow an entity instead of holding still: a shield bubble's opacity follows the shields, a glow's size follows the power.** Write the key as `map_range`, with the entity, an `input` range and an `output` range: the same form as on every other card ([Follow an Entity](/core/follow-an-entity)).
+
+- The older form without `map_range` (`opacity: { entity: ..., output: [0, 0.6] }`, from 2026.11) still works. The Astrometrics Studio writes `map_range` when you save, and the config checker notes the older form.
 
 - A light's brightness: `attribute: brightness_pct` gives 0 to 100 % (0 while it is off), as in the other cards; `brightness` is 0 to 255.
 - A light, a switch or a player followed by its state (no `attribute`) reads as the high end of `input` while it is active (on, playing, home) and the low end while it is not, so it opens or closes a setting fully; follow `brightness` for the steps in between, or give each state its own value ([Settings by state](#settings-by-state)).
@@ -200,8 +202,9 @@ objects:
       color: var(--lcars-blue)
     # shields 0 to 100 % gives an opacity of 0 to 0.6
     opacity:
-      entity: input_number.lcards_test_shields
-      output: [0, 0.6]
+      map_range:
+        entity: input_number.lcards_test_shields
+        output: [0, 0.6]
   - type: glow
     id: core
     at: [40, 0, 0]
@@ -209,35 +212,37 @@ objects:
     # power 0 to 100 % gives a glow 10 to 60 across, easing over 1 s;
     # 10 while the helper is unavailable
     size:
-      entity: input_number.lcards_test_power
-      input: [0, 100]
-      output: [10, 60]
-      default: 10
-      smooth: 1000
+      map_range:
+        entity: input_number.lcards_test_power
+        input: [0, 100]
+        output: [10, 60]
+        default: 10
+        smooth: 1000
 ```
 
 ::: details More about settings from entities
 - **What else changes in place:** some types take more keys of their own that ease without a rebuild: a belt's `radius` (each side too), `thickness` and `count` (the band widens or thins round the same rocks); a comet's `nucleus.size`, `coma.size`, `tail.length` and `glow`; a nebula's `drift` (each side too: the clouds speed up or slow down from where they are) and `density`; a crystalline entity's `glow` and `opacity`. A colour of any object crossfades to its new value (see [Colours from entities](#colours-from-entities)). Any other key (a deformation's `amplitude`, a galaxy's `arms.count`, a point's `alt`) rebuilds that one object or point.
 - **A bound belt `count`** builds for the top of its `output` and draws fewer, so keep `output` no higher than you need.
-- **Pairs:** a setting that takes `[a, b]` (a belt's `[inner, outer]` radius and `[smallest, largest]` rock size, a grid's or image's `[w, d]` size, a ring's ellipse, a nebula's drift) can have either side follow an entity of its own: `radius: [{ entity: input_number.lcards_test_shields, output: [40, 70] }, 90]`. A whole `radius` bound to one entity gives one number (for a belt, the outer edge with the inner at 0.8 of it) and scales in place; a bound side rebuilds the object, except a belt's radius and a nebula's drift, which ease. In the Astrometrics Studio each box of a pair has its own link button.
-- **Whole numbers:** how-many settings (a belt's `count`, a galaxy's `arms.count` and `stars.count`, a nebula's `count`, a lightning object's `branches`, a wobble's `lobes`, a polar grid's `spoke_count`, `num_octaves`, `major.row_interval` and `major.col_interval`) take the mapped value rounded, so `count: { entity: input_number.lcards_test_power, output: [100, 500] }` gives 233 rocks at 33.3 %, and the object rebuilds only when the whole number changes.
+- **Pairs:** a setting that takes `[a, b]` (a belt's `[inner, outer]` radius and `[smallest, largest]` rock size, a grid's or image's `[w, d]` size, a ring's ellipse, a nebula's drift) can have either side follow an entity of its own: `radius: [{ map_range: { entity: input_number.lcards_test_shields, output: [40, 70] } }, 90]`. A whole `radius` bound to one entity gives one number (for a belt, the outer edge with the inner at 0.8 of it) and scales in place; a bound side rebuilds the object, except a belt's radius and a nebula's drift, which ease. In the Astrometrics Studio each box of a pair has its own link button.
+- **Whole numbers:** how-many settings (a belt's `count`, a galaxy's `arms.count` and `stars.count`, a nebula's `count`, a lightning object's `branches`, a wobble's `lobes`, a polar grid's `spoke_count`, `num_octaves`, `major.row_interval` and `major.col_interval`) take the mapped value rounded, so `count: { map_range: { entity: input_number.lcards_test_power, output: [100, 500] } }` gives 233 rocks at 33.3 %, and the object rebuilds only when the whole number changes.
 - **Not bound:** lists of three (`[x, y, z]`, `rotation`) do not follow entities, and a `seed` takes only a plain number (a new pattern would rebuild the object).
-- **On the card:** `time_scale`, `warp_factor`, `clock.rate` and `clock.date` follow entities the same way (`clock: { date: { entity: input_datetime.lcards_test_date } }` shows the planets on the date in a helper). Positions follow entities their own way: see [Positions from entities](#positions-from-entities).
+- **On the card:** `time_scale`, `warp_factor`, `clock.rate` and `clock.date` follow entities the same way (`clock: { date: { map_range: { entity: input_datetime.lcards_test_date } } }` shows the planets on the date in a helper). Positions follow entities their own way: see [Positions from entities](#positions-from-entities).
+- **On and off:** `visible` on a point or an object takes `when`, as on the other cards: `visible: { when: { entity: binary_sensor.door, state: "on" } }`. See [On and Off](/core/follow-an-entity#on-and-off).
 :::
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `entity` | string | required | The entity to follow |
-| `attribute` | string | - | Read this attribute instead of the state. `brightness_pct` reads a light's brightness as 0 to 100 % (0 while off; `brightness` itself is 0 to 255). Without one (and without [state keys](#settings-by-state)), an active entity (on, playing, home) reads as the high end of `input` and an inactive one as the low end |
-| `input` | `[low, high]` | the entity's `min` and `max`, else `[0, 100]` | The range of the entity's value. `min` and `max` are an `input_number`'s attributes |
-| `output` | `[low, high]` | - | The range of the setting the input maps to. Left out: the entity's number as it is |
-| `clamp` | boolean | `true` | `false`: a value outside `input` carries on past the ends of `output` |
-| `default` | number | the key's own default | The setting's value when no [state key](#settings-by-state) matches and the entity has no number: unavailable, or a light that is off (it has no `brightness`) |
-| `smooth` | number | `600` | How long a change eases, ms, for a key that changes in place. `0` steps |
+| `map_range.entity` | string | required | The entity to follow |
+| `map_range.attribute` | string | - | Read this attribute instead of the state. `brightness_pct` reads a light's brightness as 0 to 100 % (0 while off; `brightness` itself is 0 to 255). Without one (and without [state keys](#settings-by-state)), an active entity (on, playing, home) reads as the high end of `input` and an inactive one as the low end |
+| `map_range.input` | `[low, high]` | the entity's `min` and `max`, else `[0, 100]` | The range of the entity's value. `min` and `max` are an `input_number`'s attributes |
+| `map_range.output` | `[low, high]` | - | The range of the setting the input maps to. Left out: the entity's number as it is |
+| `map_range.clamp` | boolean | `true` | `false`: a value outside `input` carries on past the ends of `output` |
+| `map_range.default` | number | the key's own default | The setting's value when no [state key](#settings-by-state) matches and the entity has no number: unavailable, or a light that is off (it has no `brightness`) |
+| `map_range.smooth` | number | `600` | How long a change eases, ms, for a key that changes in place. `0` steps |
 
 ### Settings by state
 
-**A number can take a value per state instead of a range: a glow wide while a player is playing, a shield bubble clear while the doors are open.** The keys are the [state colour](/core/colours) words, each with a number: `active`, `inactive`, `unavailable`, `zero`, `non_zero`, ranges (`above:80`, `below:20`, `between:20:80`) and any state of the entity (`playing`, `home`, `heat`).
+**A number can take a value per state instead of a range: a glow wide while a player is playing, a shield bubble clear while the doors are open.** Inside `map_range`, the keys are the [state colour](/core/colours) words, each with a number, as on every card ([By State](/core/follow-an-entity#by-state)): `active`, `inactive`, `unavailable`, `zero`, `non_zero`, ranges (`above:80`, `below:20`, `between:20:80`) and any state of the entity (`playing`, `home`, `heat`).
 
 - The first key that matches wins, in the order the state colours use: the exact state (or the `attribute`'s value), `zero`, a range (`above`, `at_least`, `below`, `at_most`, `between`, `between_exclusive`; the narrowest wins), `non_zero`, then `active`, `inactive` or `unavailable`.
 - No key matching, a number is still mapped by `input` and `output` when the binding has them; else `default` applies.
@@ -262,47 +267,50 @@ objects:
       color: var(--lcars-blue)
     # the toggle on: a clear bubble; off: a solid one
     opacity:
-      entity: input_boolean.lcards_test_toggle
-      active: 0.15
-      inactive: 0.6
+      map_range:
+        entity: input_boolean.lcards_test_toggle
+        active: 0.15
+        inactive: 0.6
   - type: glow
     id: beacon
     at: [40, 0, 0]
     color: var(--lcars-orange)
     # a size per mode, 5 for any other state
     size:
-      entity: input_select.lcards_test_mode
-      alpha: 15
-      beta: 35
-      gamma: 60
-      default: 5
-      smooth: 800
+      map_range:
+        entity: input_select.lcards_test_mode
+        alpha: 15
+        beta: 35
+        gamma: 60
+        default: 5
+        smooth: 800
 ```
 
 ::: details More about settings by state
 - **Active and inactive** follow the card's state classification, the same as the state colours: on, open, playing, home, heat and the other running states are active, anything else is inactive, and unavailable or unknown is `unavailable`. A card's `state_classification` changes them.
 - **With an attribute,** exact keys and ranges match the attribute's value (`attribute: brightness` with `below:50: 1`).
-- **In the Astrometrics Studio,** the panel of a number that follows an entity switches between **Range** (entity low and high, the setting's values there) and **By state**: the state list the other cards use for state colours, with a number per state (quick-add Default, Active, Inactive, Unavailable, Zero and Non zero, type any state of the entity, or add a range condition). Switching drops the other way's keys. A colour that follows an entity uses the same list with a colour per state. For a light the attribute list offers `brightness_pct`.
+- **In the Astrometrics Studio,** the link panel is the one every card editor has: Entity or Template, then **Range** (entity low and high, the setting's values there) or **By state** (the state colour list, with a number per state), and Default. Switching between Range and By state drops the other way's keys. A colour uses the same list with a colour per state. For a light the attribute list offers `brightness_pct`.
 - **Misspelt words** read as states: the checker warns about a key close to one of the binding words (`smoth: 800`).
 - **`on` and `off` as keys** need quotes (`"on": 1`): Home Assistant's YAML editor reads them bare as true and false. `active` and `inactive` cover them without quotes, and more states besides.
 :::
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `active` | number | - | The value while the entity is active (on, playing, home, open) |
-| `inactive` | number | - | The value while the entity is inactive (off, idle, not_home, closed) |
-| `unavailable` | number | - | The value while the entity is unavailable or unknown |
-| `zero` | number | - | The value when the entity's value is the number 0 |
-| `non_zero` | number | - | The value when the entity's value is any other number |
-| `above:N`, `at_least:N`, `below:N`, `at_most:N`, `between:A:B`, `between_exclusive:A:B` | number | - | The value when the entity's value is in that range |
-| `<state>` | number | - | The value in that state (`playing`, `home`, `heat`) |
-| `default` | number | the key's own default | The value when nothing else gives one |
+| `map_range.active` | number | - | The value while the entity is active (on, playing, home, open) |
+| `map_range.inactive` | number | - | The value while the entity is inactive (off, idle, not_home, closed) |
+| `map_range.unavailable` | number | - | The value while the entity is unavailable or unknown |
+| `map_range.zero` | number | - | The value when the entity's value is the number 0 |
+| `map_range.non_zero` | number | - | The value when the entity's value is any other number |
+| `map_range.above:N`, `at_least:N`, `below:N`, `at_most:N`, `between:A:B`, `between_exclusive:A:B` | number | - | The value when the entity's value is in that range |
+| `map_range.<state>` | number | - | The value in that state (`playing`, `home`, `heat`) |
+| `map_range.default` | number | the key's own default | The value when nothing else gives one |
 
 ### Colours from entities
 
-**Any colour on an object can follow an entity or a template too: its `color`, a part's `color` (such as `edges.color` or `core.color`), each colour in a `colors` list, and the colours of a `fill.effect`.** Write it as a [state map](/core/colours) with the entity it reads, using the same state words as the other cards.
+**Any colour on an object can follow an entity or a template too: its `color`, a part's `color` (such as `edges.color` or `core.color`), each colour in a `colors` list, and the colours of a `fill.effect`.** Write it as `map_range` with the entity it reads: a colour per state (the [state colour](/core/colours) words), two colours in `output` to blend across `input`, or neither to take the entity's own colour.
 
-- With no key matching, a value that is itself a colour is used, so `color: { entity: light.desk, attribute: rgb_color }` follows a light's colour.
+- With no key matching, a value that is itself a colour is used, so `color: { map_range: { entity: light.desk, attribute: rgb_color } }` follows a light's colour.
+- The older form without `map_range` (a state map with `entity` in it) still works.
 - A colour change crossfades that object to the new colour in place over a moment, with no rebuild: its motion carries on.
 - A point's colour already follows the point's own entity: see [A point's entity](#a-point-s-entity).
 
@@ -323,15 +331,17 @@ objects:
     size: 120
     # the lines turn orange while the toggle is on
     color:
-      entity: input_boolean.lcards_test_toggle
-      active: var(--lcars-orange)
-      inactive: var(--lcars-gray)
+      map_range:
+        entity: input_boolean.lcards_test_toggle
+        active: var(--lcars-orange)
+        inactive: var(--lcars-gray)
     # the frame turns red above 80 % power
     edges:
       color:
-        entity: input_number.lcards_test_power
-        "above:80": var(--lcars-red)
-        default: var(--lcars-blue)
+        map_range:
+          entity: input_number.lcards_test_power
+          "above:80": var(--lcars-red)
+          default: var(--lcars-blue)
   - type: nebula
     id: cloud
     at: [0, 25, 0]
@@ -345,32 +355,36 @@ objects:
         radius: 24
     colors:
       - var(--lcars-blue)
-      - entity: input_select.lcards_test_mode
-        alpha: var(--lcars-violet)
-        beta: var(--lcars-orange)
-        default: var(--lcars-red)
+      - map_range:
+          entity: input_select.lcards_test_mode
+          alpha: var(--lcars-violet)
+          beta: var(--lcars-orange)
+          default: var(--lcars-red)
 ```
 
 ::: details More about colours from entities
 - **Templates:** `color: "[[[ return states['input_boolean.lcards_test_toggle'].state === 'on' ? 'var(--lcars-red)' : 'var(--lcars-blue)' ]]]"`, or `{{ }}`. The result is a colour (`[r, g, b]` works too).
 - **Nothing matching**, and no `default`: the colour the key has when it is left out.
+- **A blend:** `output: [var(--lcars-blue), var(--lcars-red)]` with `input: [0, 100]` blends the two as the entity's number moves, as on the other cards. The object crossfades to the new colour.
 - **How often:** a colour change crossfades at most four times a second; under reduced motion it changes at once. A model, whose look comes from its file, is built again instead.
 :::
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `entity` | string | required | The entity to follow |
-| `attribute` | string | - | Match this attribute's value instead of the state |
-| `<state>` | colour | - | The colour for that exact state or attribute value (`heat`, `alpha`) |
-| `active` | colour | - | The colour while the entity is on, with the card's `state_classification` |
-| `inactive` | colour | - | The colour while the entity is off |
-| `unavailable` | colour | - | The colour while the entity is unavailable or unknown |
-| `zero` | colour | - | The colour when the value is the number 0 |
-| `non_zero` | colour | - | The colour when the value is any other number |
-| `above:N` | colour | - | The colour when the value is above N |
-| `below:N` | colour | - | The colour when the value is below N |
-| `between:A:B` | colour | - | The colour when the value is between A and B |
-| `default` | colour | - | The colour when nothing else matches |
+| `map_range.entity` | string | required | The entity to follow |
+| `map_range.attribute` | string | - | Match this attribute's value instead of the state |
+| `map_range.<state>` | colour | - | The colour for that exact state or attribute value (`heat`, `alpha`) |
+| `map_range.active` | colour | - | The colour while the entity is on, with the card's `state_classification` |
+| `map_range.inactive` | colour | - | The colour while the entity is off |
+| `map_range.unavailable` | colour | - | The colour while the entity is unavailable or unknown |
+| `map_range.zero` | colour | - | The colour when the value is the number 0 |
+| `map_range.non_zero` | colour | - | The colour when the value is any other number |
+| `map_range.above:N` | colour | - | The colour when the value is above N |
+| `map_range.below:N` | colour | - | The colour when the value is below N |
+| `map_range.between:A:B` | colour | - | The colour when the value is between A and B |
+| `map_range.input` | `[low, high]` | the entity's `min` and `max`, else `[0, 100]` | The range of the entity's number, for a blend |
+| `map_range.output` | `[colour, colour]` | - | Two colours to blend across `input` |
+| `map_range.default` | colour | - | The colour when nothing else matches |
 
 ### A guided tour
 

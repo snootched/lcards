@@ -1,0 +1,164 @@
+# One shape for a setting that follows an entity (2026-12-21): map_range takes a
+# value per state and a default on every card, and the astrometrics card writes
+# the same map_range (its older flat form still works). MODE picks a state, VALUE
+# drives the ranges, TOGGLE shows or hides the station. Only lcards_test_* helpers.
+title: Follow an entity, one shape
+path: follow-one-shape
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # the drivers
+      - type: custom:lcards-select-menu
+        entity: input_select.lcards_test_mode
+        grid_options:
+          columns: 16
+          rows: 1
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name:
+            content: TOGGLE
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-slider
+        entity: input_number.lcards_test_value
+        preset: shaped-horizontal
+        component: shaped
+        text:
+          name:
+            content: VALUE
+        style:
+          shaped:
+            text_bands:
+              left:
+                size: 120
+        grid_options:
+          columns: 24
+          rows: 1
+      # BY STATE: a value per state, the rest gets the default
+      - type: custom:lcards-button
+        entity: input_select.lcards_test_mode
+        preset: lozenge
+        text:
+          name:
+            content: BY STATE
+            show: true
+        style:
+          border:
+            width:
+              map_range:
+                entity: input_select.lcards_test_mode
+                alpha: 2
+                beta: 8
+                gamma: 14
+          card:
+            color:
+              background:
+                map_range:
+                  entity: input_select.lcards_test_mode
+                  alpha: var(--lcars-blue)
+                  default: var(--lcars-red)
+        grid_options:
+          columns: 8
+          rows: 2
+      # STATE THEN RANGE: a matching state wins, else the range applies
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_value
+        preset: lozenge
+        text:
+          name:
+            content: STATE THEN RANGE
+            show: true
+        style:
+          card:
+            color:
+              background:
+                map_range:
+                  entity: input_number.lcards_test_value
+                  input: [0, 100]
+                  output: [var(--lcars-blue), var(--lcars-orange)]
+                  above:90: var(--lcars-red)
+        grid_options:
+          columns: 8
+          rows: 2
+      # ON OR OFF: low end while off, high end while on
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_toggle
+        preset: lozenge
+        text:
+          name:
+            content: ON OR OFF
+            show: true
+        style:
+          border:
+            width:
+              map_range:
+                entity: input_boolean.lcards_test_toggle
+                output: [2, 14]
+        grid_options:
+          columns: 8
+          rows: 2
+      # the astrometrics card: the same map_range, and visible takes when
+      - type: custom:lcards-astrometrics-card
+        id: follow_one_shape_astro
+        grid_options:
+          columns: full
+        height: 500
+        camera:
+          view: home
+          views:
+            home:
+              target: [0, 0, 0]
+              yaw: 20
+              tilt: 30
+              distance: 260
+        backdrop:
+          stars:
+            count: 1200
+        points:
+          - id: station
+            xyz: [0, 0, 0]
+            label: STATION
+            style: minor
+            offset: [0, 40, 0]
+            visible:
+              when:
+                entity: input_boolean.lcards_test_toggle
+                state: "on"
+        objects:
+          - type: model
+            id: station_model
+            src: builtin:deep_space_nine
+            at: station
+            size: 50
+            material: original
+            visible:
+              when:
+                entity: input_boolean.lcards_test_toggle
+                state: "on"
+          - type: sphere
+            id: station_shield
+            at: station
+            radius: 36
+            line_spacing_deg: 20
+            fill:
+              color:
+                map_range:
+                  entity: input_select.lcards_test_mode
+                  alpha: var(--lcars-blue)
+                  default: var(--lcars-red)
+            color:
+              map_range:
+                entity: input_select.lcards_test_mode
+                alpha: var(--lcars-blue)
+                default: var(--lcars-red)
+            opacity:
+              map_range:
+                entity: input_number.lcards_test_value
+                output: [0, 0.5]

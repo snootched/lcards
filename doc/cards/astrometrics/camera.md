@@ -356,5 +356,5 @@ objects:
 |---|---|---|---|
 | `camera.fly_duration` | number | `1600` | How long a fly-to takes, ms |
 | `camera.ease` | string | `inOutCubic` | The fly-to's easing: an anime.js easing name such as `inOutCubic`, `outQuad` or `linear` |
-| `camera.warp` | boolean / object | `false` | Every fly-to streaks the stars and dust. Or `entity` (and `attribute`): fly-tos streak while it is on (`on`, `true` or a number above 0) |
+| `camera.warp` | boolean / object | `false` | Every fly-to streaks the stars and dust. Or [`when`](/core/follow-an-entity#on-and-off): fly-tos streak while it holds (`entity` alone: while the entity is on). The older `entity` and `attribute` without `when` still work |
 | `camera.auto_rotate` | number | `0` | Turn round the target, degrees per second; negative turns the other way. `0` is off |

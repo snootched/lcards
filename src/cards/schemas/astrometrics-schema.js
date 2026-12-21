@@ -452,9 +452,10 @@ const cameraSchema = {
         fly_duration: number('How long a fly-to takes, ms. Under reduced motion the camera jumps.', { minimum: 0, default: 1600 }),
         ease: { type: 'string', default: 'inOutCubic', description: 'Easing of a fly-to (an anime.js easing name, such as inOutCubic, outQuad, linear).' },
         warp: {
-            description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { entity } (and attribute): fly-tos streak while it is on (on, true, or a number above 0), such as an input_boolean. Off under reduced motion.',
-            oneOf: [
+            description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { when: { entity } }: fly-tos streak while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds. The older { entity, attribute } form still works. Off under reduced motion.',
+            anyOf: [
                 { type: 'boolean', default: false },
+                whenSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp fly-tos from an entity',
@@ -1636,7 +1637,7 @@ const systemObject = {
         at: pointRef('Where the system\'s origin sits: a point of the scene (it stays there) or [x, y, z] in scene units. Default the origin.'),
         units: unitsSchema('What one unit inside the system is (m, km, au, ly or pc). Needs the scene\'s units. Default: the scene\'s units (or scale).', '(The scene\'s units)'),
         scale: setting('How many of the scene\'s units one unit inside the system is (a ratio), when the units have no name. Wins over units.', { exclusiveMinimum: 0 }),
-        visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides everything in the system (its points still work).' },
+        visible: { type: 'boolean', default: true, description: 'false hides everything in the system (its points still work).' },
         points: { type: 'array', description: 'The system\'s points, in its units (polar: [149597870.7, 30] puts Earth 1 AU out in km).', items: pointSchema },
         objects: { type: 'array', description: 'The system\'s objects, in its units.', items: systemMemberSchema }
     }
@@ -1722,9 +1723,10 @@ export const astrometricsSchema = {
             ]
         },
         warp: {
-            description: 'Go to warp: the backdrop stars and dust streak along the view and the warp starfield (spectrum streaks) streams past behind the scene, at warp_factor; false drops out of warp. Or { entity } (and attribute): at warp while it is on (on, true, or a number above 0), such as an input_boolean. Nothing under reduced motion. (camera.warp is different: streaks during a fly-to.)',
-            oneOf: [
+            description: 'Go to warp: the backdrop stars and dust streak along the view and the warp starfield (spectrum streaks) streams past behind the scene, at warp_factor; false drops out of warp. Or { when: { entity } }: at warp while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds (state, above, ...). The older { entity, attribute } form still works. Nothing under reduced motion. (camera.warp is different: streaks during a fly-to.)',
+            anyOf: [
                 { type: 'boolean' },
+                whenSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp from an entity',

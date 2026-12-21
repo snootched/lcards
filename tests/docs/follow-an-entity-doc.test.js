@@ -19,7 +19,10 @@ const rows = Object.fromEntries([...page.matchAll(/^\| `((?:map_range|when)\.[a-
 test('the map_range table lists every key of the schema, and no other', () => {
     const documented = Object.keys(rows).filter((k) => k.startsWith('map_range.')).map((k) => k.slice(10)).sort();
     assert.deepEqual(documented, Object.keys(mapRangeValueSchema.properties).sort());
-    for (const key of mapRangeValueSchema.required) assert.equal(rows[`map_range.${key}`].default, 'required', key);
+    // nothing is required: an entity defaults to the card's, a default alone needs none
+    assert.equal(/** @type {any} */ (mapRangeValueSchema).required, undefined);
+    // the keys the schema leaves open are the states
+    assert.ok(page.includes('| `map_range.<state>` |'));
 });
 
 test('the when table lists every key of the schema, and no other', () => {
@@ -29,7 +32,10 @@ test('the when table lists every key of the schema, and no other', () => {
 
 test('the defaults on the page are the code\'s: clamp, smooth, the glide time and the chart\'s redraw rate', () => {
     assert.equal(rows['map_range.clamp'].default, `\`${mapRangeValueSchema.properties.clamp.default}\``);
-    assert.equal(rows['map_range.smooth'].default, `\`${DEFAULT_SMOOTH}\``);
+    assert.ok(rows['map_range.smooth'].default.startsWith(`\`${DEFAULT_SMOOTH}\``), rows['map_range.smooth'].default);
+    // the astrometrics card keeps its own, longer glide
+    assert.match(src('src/core/astrometrics/bindings.js'), /DEFAULT_SMOOTH_MS = 600;/);
+    assert.ok(page.includes('(`600` on an astrometrics card)'));
     assert.equal(mapRangeValueSchema.properties.smooth.default, DEFAULT_SMOOTH);
     assert.ok(page.includes(`glides to its new value over ${DEFAULT_SMOOTH} ms`));
     // "at most four times a second": the chart's interval
@@ -46,13 +52,14 @@ test('the comparisons the page lists are the ones the editor\'s panel offers', (
     for (const label of labels) assert.ok(sentence.includes(label), `"${label}" is not in: ${sentence}`);
 });
 
-test('the cards the page says do not follow are the ones that opt out, and no other card does', () => {
+test('the cards the page says do not follow are the ones that opt out, and no other card does; astrometrics follows on its own', () => {
     const optOut = ['src/cards/lcards-msd.js', 'src/cards/lcards-astrometrics-card.js'];
     for (const file of optOut) assert.match(src(file), /static DYNAMIC_VALUES = false/, file);
     for (const file of ['lcards-button.js', 'lcards-elbow.js', 'lcards-slider.js', 'lcards-chart.js', 'lcards-data-grid.js', 'lcards-select-menu.js']) {
         assert.doesNotMatch(src(`src/cards/${file}`), /static DYNAMIC_VALUES = false/, file);
     }
-    assert.ok(page.includes('| The astrometrics card | No'));
+    // the astrometrics card opts out of the shared walk and follows through its own bindings
+    assert.ok(page.includes('| The astrometrics card: numbers and colours of points and objects, and the card\'s time settings | Yes: `map_range`'));
     assert.ok(page.includes('| The master systems display card | No'));
 });
 

@@ -96,3 +96,35 @@ test('Astrometrics: the Studio\'s upgrade wraps the flat form in map_range, and 
     assert.deepEqual(out.objects[1].objects[0].radius, { map_range: { entity: 'sensor.e' } }, 'inside a system');
     assert.deepEqual(upgradeFollowValues(out).changed, 0, 'once is enough');
 });
+
+test('Astrometrics: warp and camera.warp take when; the older { entity } form still works and is upgraded', async () => {
+    const { upgradeFollowValues } = await import('../../src/core/astrometrics/follow-walk.js');
+    const { warpFollow, warpFollowOn } = await import('../../src/core/astrometrics/warp-follow.js');
+    const on = { entity_id: 'input_boolean.warp', state: 'on', attributes: {} };
+    const off = { ...on, state: 'off' };
+    const speed = { entity_id: 'sensor.speed', state: '7', attributes: { factor: 3 } };
+    // either form names the entity; true / false do not follow
+    assert.deepEqual(warpFollow({ entity: 'input_boolean.warp' }), { entity: 'input_boolean.warp' });
+    assert.deepEqual(warpFollow({ when: { entity: 'input_boolean.warp' } }), { entity: 'input_boolean.warp' });
+    assert.equal(warpFollow(true), null);
+    assert.equal(warpFollow({ when: {} }), null);
+    // no comparison: on while the entity is on (the released rule)
+    assert.equal(warpFollowOn({ entity: 'input_boolean.warp' }, on), true);
+    assert.equal(warpFollowOn({ entity: 'input_boolean.warp' }, off), false);
+    assert.equal(warpFollowOn({ entity: 'input_boolean.warp' }, undefined), false);
+    // a comparison decides
+    assert.equal(warpFollowOn({ entity: 'sensor.speed', above: 5 }, speed), true);
+    assert.equal(warpFollowOn({ entity: 'sensor.speed', below: 5 }, speed), false);
+    assert.equal(warpFollowOn({ entity: 'input_boolean.warp', state: 'off' }, off), true);
+    assert.equal(warpFollowOn({ entity: 'sensor.speed', attribute: 'factor' }, speed), true);
+    // the Studio's upgrade
+    const config = { warp: { entity: 'input_boolean.warp' }, camera: { warp: { entity: 'input_boolean.fly', attribute: 'x' } } };
+    const found = /** @type {any[]} */ ([]);
+    const { config: out, changed } = upgradeFollowValues(config, found);
+    assert.equal(changed, 2);
+    assert.deepEqual(out.warp, { when: { entity: 'input_boolean.warp' } });
+    assert.deepEqual(out.camera.warp, { when: { entity: 'input_boolean.fly', attribute: 'x' } });
+    assert.deepEqual(found.map(([, path]) => path.join('.')), ['warp', 'camera.warp']);
+    assert.equal(upgradeFollowValues(out).changed, 0, 'once is enough');
+    assert.equal(upgradeFollowValues({ warp: true }).changed, 0);
+});
