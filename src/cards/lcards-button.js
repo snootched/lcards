@@ -53,6 +53,7 @@ import { html, css } from 'lit';
 import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { ensureFont } from '../utils/font-watch.js';
+import { readAttribute } from '../utils/entity-attribute.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent, deniedBeforeRunning } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -2036,7 +2037,7 @@ export class LCARdSButton extends LCARdSCard {
     _segmentState(segment, entityId, hass = this.hass) {
         if (!entityId) return null;
         if (!segment?.attribute) return this._getEntityState(entityId);
-        const value = hass?.states?.[entityId]?.attributes?.[segment.attribute];
+        const value = readAttribute(hass?.states?.[entityId], segment.attribute);
         return value === undefined || value === null ? null : String(value);
     }
 
@@ -4540,7 +4541,7 @@ export class LCARdSButton extends LCARdSCard {
                 const entityObj = entityId ? (this.hass?.states?.[entityId] ?? null) : this._entity;
                 if (entityObj && Array.isArray(mrCfg.input) && mrCfg.input.length === 2 &&
                     Array.isArray(mrCfg.output) && mrCfg.output.length === 2) {
-                    const rawValue = mrCfg.attribute ? entityObj.attributes?.[mrCfg.attribute] : entityObj.state;
+                    const rawValue = mrCfg.attribute ? readAttribute(entityObj, mrCfg.attribute) : entityObj.state;
                     const numVal = Number(rawValue);
                     const [inMin, inMax] = mrCfg.input.map(Number);
                     const doClamp = mrCfg.clamp !== false;

@@ -25,7 +25,7 @@ export const mapRangeValueSchema = {
     additionalProperties: false,
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
-        attribute: { type: 'string', description: 'Follow this attribute instead of the state.' },
+        attribute: { type: 'string', description: 'Follow this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 (0 while it is off).' },
         input: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'The range the entity\'s number moves over: [low, high].' },
         output: { type: 'array', minItems: 2, maxItems: 2, items: { type: ['number', 'string'] }, description: 'The setting\'s value at each end: [low, high]. Two numbers are mapped in between; two colours are blended.' },
         clamp: { type: 'boolean', default: true, description: 'Hold the value at the ends of output when the number leaves input. false lets it run on.' },
@@ -41,7 +41,7 @@ export const whenValueSchema = {
     minProperties: 1,
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
-        attribute: { type: 'string', description: 'Compare this attribute instead of the state.' },
+        attribute: { type: 'string', description: 'Compare this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 (0 while it is off).' },
         state: { type: ['string', 'number', 'boolean'], description: 'On while the state is this text (true and false are read as on and off).' },
         not_state: { type: ['string', 'number', 'boolean'], description: 'On while the state is not this text.' },
         above: { type: 'number', description: 'On while the number is above this.' },

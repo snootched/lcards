@@ -4,6 +4,7 @@ import { TemplateParser } from '../templates/TemplateParser.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { compareNumericBounds } from '../../utils/comparison-utils.js';
 import { resolveTarget } from '../../utils/ha-targets.js';
+import { readAttribute } from '../../utils/entity-attribute.js';
 
 export function compileRule(rule, issues) {
   const raw = rule.when;
@@ -401,7 +402,7 @@ function evalEntityAttr(c, ctx) {
   if (!ent) return false;
   const attrName = c.attribute;
   if (!attrName) return false;
-  const valRaw = ent.attributes ? ent.attributes[attrName] : undefined;
+  const valRaw = readAttribute(ent, attrName);
   return compareValue(valRaw, c);
 }
 
@@ -417,7 +418,7 @@ function evalTarget(node, ctx) {
   const test = (id) => {
     const ent = ctx.getEntity?.(id) || ctx.hass?.states?.[id];
     if (!ent) return false;
-    const value = c.attribute != null ? ent.attributes?.[c.attribute] : ent.state;
+    const value = c.attribute != null ? readAttribute(ent, c.attribute) : ent.state;
     return compareValue(value, c);
   };
   return node.match === 'all' ? ids.every(test) : ids.some(test);
@@ -427,7 +428,7 @@ function evalMapRangeCond(c, ctx) {
   const ent = getEntity(c, ctx);
   if (!ent) return false;
   // `attribute` reads that attribute, as map_range does everywhere else (ignored until 2026-12-19)
-  const val = Number(c.attribute != null ? ent.attributes?.[c.attribute] : ent.state);
+  const val = Number(c.attribute != null ? readAttribute(ent, c.attribute) : ent.state);
   if (!Number.isFinite(val)) return false;
   const [inA, inB] = c.input || [];
   const [outA, outB] = c.output || [];

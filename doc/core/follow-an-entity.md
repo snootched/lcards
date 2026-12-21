@@ -91,7 +91,7 @@ style:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `map_range.entity` | string | the card's `entity` | The entity to follow |
-| `map_range.attribute` | string | - | Follow this attribute instead of the state |
+| `map_range.attribute` | string | - | Follow this attribute instead of the state. `brightness_pct` reads a light's brightness as `0` to `100` (`0` while it is off) |
 | `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
 | `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
@@ -171,7 +171,7 @@ text:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `when.entity` | string | the card's `entity` | The entity to follow |
-| `when.attribute` | string | - | Compare this attribute instead of the state |
+| `when.attribute` | string | - | Compare this attribute instead of the state. `brightness_pct` reads a light's brightness as `0` to `100` |
 | `when.state` | string | - | On while the state is this text |
 | `when.not_state` | string | - | On while the state is not this text |
 | `when.above` | number | - | On while the number is above this |

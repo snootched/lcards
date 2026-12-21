@@ -916,3 +916,33 @@ test('Elbow Design tab: the mode pickers have the link button; a followed size o
     expect(await texts()).not.toMatch(/NaN|\[object Object\]/);
     expect(errors).toEqual([]);
 });
+
+// A light's brightness as 0 to 100 %: the panel's attribute list offers brightness_pct beside the
+// light's own attributes (other entities keep Home Assistant's attribute picker).
+test('a light\'s attribute list offers brightness_pct, and picking it is written to the config', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge',
+        height: { map_range: { input: [0, 100], output: [40, 120] } },
+        width: { map_range: { entity: 'sensor.demo_power', input: [0, 100], output: [40, 120] } } });
+    await settle(page);
+    const field = (key) => page.evaluate((k) => {
+        const el = window.__deep(`[data-follow-key="${k}"]`)[0];
+        return el ? { select: !!el.selector.select, options: el.selector.select?.options.map((o) => o.value) ?? null, value: el.value } : null;
+    }, key);
+    const light = await field('height~attribute');
+    expect(light.select).toBe(true);
+    expect(light.options.indexOf('brightness_pct')).toBe(light.options.indexOf('brightness') + 1);
+    expect(light.value).toBeUndefined();
+    // a sensor keeps Home Assistant's own attribute picker
+    expect((await field('width~attribute')).select).toBe(false);
+    const pick = (v) => page.evaluate((value) => window.__deep('[data-follow-key="height~attribute"]')[0]
+        .dispatchEvent(new CustomEvent('value-changed', { detail: { value }, bubbles: true, composed: true })), v);
+    await pick('brightness_pct');
+    await settle(page);
+    expect((await at(page, 'height')).map_range.attribute).toBe('brightness_pct');
+    expect((await field('height~attribute')).value).toBe('brightness_pct');
+    // cleared (the field's clear button): back to the state, the key goes
+    await pick('');
+    await settle(page);
+    expect('attribute' in (await at(page, 'height')).map_range).toBe(false);
+    await expectNoErrors(page);
+});
