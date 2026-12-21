@@ -142,8 +142,12 @@ export function inFittedCell(el) {
     if (fits(el)) return true;
     let parent = el.parentElement;
     if (fits(parent)) return true;
-    // Home Assistant 2027.1: the overlay that draws a card's loading skeleton
-    if (parent?.localName === 'ha-skeleton-overlay') parent = parent.parentElement;
+    // Home Assistant 2027.1: the overlay that draws a card's loading skeleton sits
+    // between the card and its hui-card, which is the element a layout marks
+    if (parent?.localName === 'ha-skeleton-overlay') {
+        parent = parent.parentElement;
+        if (fits(parent)) return true;
+    }
     if (parent?.localName !== 'hui-card') return false;
     const outer = parent.parentElement;
     return fits(outer) || (outer?.localName === 'hui-card-edit-mode' && fits(outer.parentElement));

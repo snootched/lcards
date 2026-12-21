@@ -38,6 +38,10 @@ test('layout card / view cells: the mark, directly or through hui-card', () => {
     const viaHuiCard = nest([['div'], ['hui-card']]);
     viaHuiCard.parentElement.parentElement.setAttribute('data-lcards-cell-fits', '');
     assert.equal(inFittedCell(viaHuiCard), true);
+    // the mark on the hui-card itself, where applyCardPlacement puts it
+    const onHuiCard = nest([['div'], ['hui-card']]);
+    onHuiCard.parentElement.setAttribute('data-lcards-cell-fits', '');
+    assert.equal(inFittedCell(onHuiCard), true);
 });
 
 test('Home Assistant sections grid: a cell with a number of rows fits, rows auto does not', () => {
@@ -52,14 +56,14 @@ test('Home Assistant sections grid: a cell with a number of rows fits, rows auto
 // Home Assistant 2027.1 (frontend #56106): hui-card holds its card in an
 // ha-skeleton-overlay. Both nestings are read, so 2026.11 and 2026.12 keep working.
 test('Home Assistant 2027.1: through hui-card > ha-skeleton-overlay, in every kind of cell', () => {
+    // a layout card or view marks the hui-card itself (applyCardPlacement)
     const viaOverlay = nest([['div'], ['hui-card'], ['ha-skeleton-overlay']]);
-    viaOverlay.parentElement.parentElement.parentElement.setAttribute('data-lcards-cell-fits', '');
+    viaOverlay.parentElement.parentElement.setAttribute('data-lcards-cell-fits', '');
     assert.equal(inFittedCell(viaOverlay), true, 'a layout card or view cell');
+    assert.equal(inFittedCell(nest([['div'], ['hui-card'], ['ha-skeleton-overlay']])), false, 'no mark');
     assert.equal(inFittedCell(nest([['div', 'card fit-rows'], ['hui-card'], ['ha-skeleton-overlay']])), true, 'a sections cell');
     assert.equal(inFittedCell(nest([['div', 'card fit-rows'], ['hui-card-edit-mode'], ['hui-card'], ['ha-skeleton-overlay']])), true, 'edit mode');
     assert.equal(inFittedCell(nest([['div', 'card'], ['hui-card'], ['ha-skeleton-overlay']])), false, 'rows: auto');
-    // an overlay that is not hui-card's own does not count
-    assert.equal(inFittedCell(nest([['div', 'card fit-rows'], ['ha-skeleton-overlay']])), false);
     // a card inside a stack in a fitted cell still sizes to content
     assert.equal(inFittedCell(nest([['div', 'card fit-rows'], ['hui-card'], ['ha-skeleton-overlay'], ['hui-vertical-stack-card'], ['hui-card'], ['ha-skeleton-overlay']])), false);
 });
