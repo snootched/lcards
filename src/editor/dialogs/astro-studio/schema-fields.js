@@ -97,7 +97,9 @@ export function settingNumber(s) {
 }
 
 /** A setting value that follows an entity (`{ entity }`) @param {any} v */
-export const isBoundValue = (v) => isObj(v) && typeof v.entity === 'string';
+export const isBoundValue = (v) => isObj(v) && (typeof v.entity === 'string'
+  // the shape every editor writes since 2026-12-21
+  || (Object.keys(v).length === 1 && ((isObj(v.map_range) && typeof v.map_range.entity === 'string') || (isObj(v.when) && typeof v.when.entity === 'string'))));
 
 /**
  * The `{ entity, ... }` branch of a bindable property (its keys say which
@@ -502,7 +504,7 @@ export function boundIn(value) {
   const out = new Set();
   /** @param {any} v */
   const walk = (v) => {
-    if (isBoundValue(v)) { out.add(v.entity ? String(v.entity) : 'an entity'); return; }
+    if (isBoundValue(v)) { const e = v.entity ?? v.map_range?.entity ?? v.when?.entity; out.add(e ? String(e) : 'an entity'); return; }
     if (typeof v === 'string') { if (/\[\[\[|\{\{|\{[A-Za-z_]/.test(v)) out.add('a template'); return; }
     if (Array.isArray(v)) { v.forEach(walk); return; }
     if (isObj(v)) for (const [k, x] of Object.entries(v)) if (!NOT_SETTINGS.has(k)) walk(x);

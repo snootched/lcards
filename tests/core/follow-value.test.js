@@ -71,3 +71,28 @@ test('Astrometrics: map_range and the flat form give the same value; when on an 
     assert.equal(whenValue({ entity: 'binary_sensor.door', state: 'on' }, st('off')), false);
     assert.equal(whenValue({ entity: 'binary_sensor.door', state: 'on' }, undefined), null);
 });
+
+test('Astrometrics: the Studio\'s upgrade wraps the flat form in map_range, and only settings', async () => {
+    const { upgradeFollowValues } = await import('../../src/core/astrometrics/bindings.js');
+    const config = {
+        time_scale: { entity: 'input_number.speed', output: [0, 10] },
+        camera: { view: { entity: 'input_select.views', views: ['a', 'b'] } },
+        points: [{ id: 'p', entity: 'device_tracker.phone', latlon: { entity: 'device_tracker.phone' }, size: { entity: 'sensor.s', output: [1, 4] } }],
+        objects: [
+            { type: 'belt', id: 'b', radius: [40, { entity: 'sensor.r', output: [50, 80] }], color: { entity: 'light.x', attribute: 'rgb_color' }, opacity: { map_range: { entity: 'sensor.o' } } },
+            { type: 'system', id: 'sol', objects: [{ type: 'sphere', id: 'earth', radius: { entity: 'sensor.e' } }] },
+        ],
+    };
+    const { config: out, changed } = upgradeFollowValues(config);
+    assert.equal(changed, 5);
+    assert.deepEqual(out.time_scale, { map_range: { entity: 'input_number.speed', output: [0, 10] } });
+    assert.deepEqual(out.camera, config.camera, 'a guided tour is not a setting');
+    assert.equal(out.points[0].entity, 'device_tracker.phone', 'a point\'s own entity stays');
+    assert.deepEqual(out.points[0].latlon, config.points[0].latlon, 'a position binding stays');
+    assert.deepEqual(out.points[0].size, { map_range: { entity: 'sensor.s', output: [1, 4] } });
+    assert.deepEqual(out.objects[0].radius, [40, { map_range: { entity: 'sensor.r', output: [50, 80] } }]);
+    assert.deepEqual(out.objects[0].color, { map_range: { entity: 'light.x', attribute: 'rgb_color' } });
+    assert.deepEqual(out.objects[0].opacity, config.objects[0].opacity, 'already map_range');
+    assert.deepEqual(out.objects[1].objects[0].radius, { map_range: { entity: 'sensor.e' } }, 'inside a system');
+    assert.deepEqual(upgradeFollowValues(out).changed, 0, 'once is enough');
+});

@@ -369,6 +369,52 @@ export function dateValue(spec, raw) {
 }
 
 /**
+ * A config with every followed value in the shape the editors write, `{ map_range: {...} }`:
+ * Astrometrics' flat form (released 2026.11) wrapped. The Studio runs it on its working copy
+ * when it opens (as the chart and data grid upgrade older configs), so nothing changes until
+ * the user saves. Points, objects (a system's own too) and the card's settings; tours and
+ * position bindings are not settings and stay as they are.
+ * @param {any} config
+ * @returns {{ config: any, changed: number }}
+ */
+export function upgradeFollowValues(config) {
+  let changed = 0;
+  /** @param {any} v */
+  const wrap = (v) => (isBinding(v) && !isMapRangeValue(v) && !isWhenValue(v) ? (changed++, { map_range: v }) : v);
+  /** @param {any} node @param {boolean} isPoint */
+  const upgradeNode = (node, isPoint) => {
+    if (!node || typeof node !== 'object') return node;
+    /** @type {Array<[(string | number)[], any]>} */
+    const entries = [];
+    walk(node, [], (path, v) => { const w = wrap(v); if (w !== v) entries.push([path, w]); }, isPoint);
+    let out = entries.length ? withValues(node, entries) : node;
+    // a system's own points and objects
+    if (!isPoint && out.type === 'system') out = upgradeScope(out);
+    return out;
+  };
+  /** @param {any} scope */
+  const upgradeScope = (scope) => {
+    let out = scope;
+    if (Array.isArray(scope.points)) {
+      const points = scope.points.map((/** @type {any} */ p) => upgradeNode(p, true));
+      if (points.some((/** @type {any} */ p, /** @type {number} */ i) => p !== scope.points[i])) out = { ...out, points };
+    }
+    if (Array.isArray(scope.objects)) {
+      const objects = scope.objects.map((/** @type {any} */ o) => upgradeNode(o, false));
+      if (objects.some((/** @type {any} */ o, /** @type {number} */ i) => o !== scope.objects[i])) out = { ...out, objects };
+    }
+    return out;
+  };
+  let out = upgradeScope(config ?? {});
+  for (const path of [['time_scale'], ['warp_factor'], ['clock', 'rate'], ['clock', 'date']]) {
+    const v = path.reduce((/** @type {any} */ o, k) => o?.[k], out);
+    const w = wrap(v);
+    if (w !== v) out = withValues(out, [[path, w]]);
+  }
+  return { config: out, changed };
+}
+
+/**
  * A config with values set at paths (a copy along each path; the rest
  * shared). null removes the key, so the key's default applies.
  * @param {any} obj

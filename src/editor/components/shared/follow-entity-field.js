@@ -15,6 +15,8 @@ import './lcards-color-picker.js';
 import { takesMapRange, takesWhen, takesTemplate, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
 import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH, entityNumber } from '../../../core/bindings/dynamic-values.js';
 import { getAttributeOptions } from '../../../utils/attribute-options.js';
+import { followStates } from '../../../core/bindings/follow-value.js';
+import '../editors/lcards-color-section-v2.js';
 import './lcards-message.js';
 
 export { isMapRangeValue, isWhenValue, isJsTemplate };
@@ -53,6 +55,9 @@ export function startMapRange(schema, current) {
  * @property {(value: any) => void} write - the field's whole new value (a number, a colour or `{ map_range }`)
  * @property {() => void} unlink - back to a plain value
  * @property {number} [low] @property {number} [high] - the range a new link starts with
+ * @property {() => void} [redraw] - draw the panel again (a choice that writes nothing)
+ * @property {number} [defaultSmooth] - the glide time the runtime uses when `smooth` is not set
+ * @property {(() => void) | null} [toTemplate] - the setting also takes a template: the Entity or Template choice
  */
 
 /**
@@ -121,7 +126,7 @@ function typedField(dataKey, label, hint, value, change, type = 'number') {
  * The panel of a field that follows an entity. Every edit writes the whole
  * `map_range` back with the keys it had (entity_id, unknown keys stay).
  * @param {string} id @param {string} label @param {{ map_range: Record<string, any> }} value
- * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, unlink: () => void, toTemplate?: (() => void) | null, bare?: boolean }} io
+ * @param {{ kind: 'number' | 'color', hass: any, cardEntity?: string, entityRequired?: boolean, smooth?: boolean, onOff?: boolean, writeKey: (key: string, v: any) => void, writeAll?: (next: Record<string, any>) => void, redraw?: () => void, defaultSmooth?: number, states?: boolean, unlink: () => void, toTemplate?: (() => void) | null, bare?: boolean }} io
  *   writeKey(key, undefined) takes the key out; toTemplate: the setting also takes a template (the Entity or Template choice)
  */
 export function renderFollowPanelWith(id, label, value, io) {
@@ -161,6 +166,54 @@ export function renderFollowPanelWith(id, label, value, io) {
     const fitted = onOff && Array.isArray(mr.input) && Number(mr.input[0]) === 0 && Number(mr.input[1]) === 1;
     const OFF = 'Off, closed, idle and other inactive states';
     const ON = 'On, open, playing, home and other active states';
+    // Range (input to output) or By state (a value per state, the state colour words); the
+    // config's own state keys pick it, else what was last chosen here
+    const states = followStates(mr);
+    const hasStates = Object.keys(states).length > 0;
+    const way = io.states === false ? 'range' : hasStates ? 'state' : (followWays.get(id) ?? 'range');
+    const RANGE_KEYS = ['input', 'output', 'clamp'];
+    /** The whole map_range at once (one write): io.writeAll, else key by key @param {Record<string, any>} next */
+    const writeAll = (next) => {
+        if (io.writeAll) { io.writeAll(next); return; }
+        for (const k of new Set([...Object.keys(mr), ...Object.keys(next)])) {
+            if (JSON.stringify(mr[k]) !== JSON.stringify(next[k])) io.writeKey(k, next[k]);
+        }
+    };
+    const pickWay = (/** @type {string} */ w) => {
+        followWays.set(id, w);
+        // the other way's keys go (entity, attribute, default and smooth stay)
+        const next = Object.fromEntries(Object.entries(mr).filter(([k]) => (w === 'state' ? !RANGE_KEYS.includes(k) : !(k in states))));
+        if (JSON.stringify(next) === JSON.stringify(mr)) io.redraw?.();
+        else writeAll(next);
+    };
+    const wayPills = io.states === false ? nothing : renderPills(id, 'data-follow-way', way, [
+        ['range', 'Range', 'The entity\'s number mapped onto the setting'],
+        ['state', 'By state', 'A value for each state'],
+    ], pickWay);
+    const stateList = html`
+        <lcards-color-section-v2 data-follow-key=${`${id}~states`}
+            .editor=${{
+                hass: io.hass,
+                config: { entity: entityId },
+                _getConfigValue: () => states,
+                _setConfigValue: (/** @type {string} */ _path, /** @type {Record<string, any>} */ next) =>
+                    writeAll({ ...Object.fromEntries(Object.entries(mr).filter(([k]) => !(k in states))), ...next }),
+            }}
+            basePath="states" .entityId=${entityId} .valueKind=${color ? 'color' : 'number'}
+            header=${color ? 'Colour by state' : `${label} by state`}
+            description=${`The first state that matches gives the ${color ? 'colour' : label.toLowerCase()}; Default when none does.`}
+            .suggestedStates=${['active', 'inactive', 'unavailable', 'zero', 'non_zero']}
+            ?allowCustomStates=${true} ?expanded=${true}></lcards-color-section-v2>`;
+    const defaultField = color
+        ? html`
+            <lcards-form-section data-follow-key=${`${id}~default`} header="Default colour" description="While no state matches and the entity gives no colour." icon="mdi:palette" nested outlined noCollapse ?expanded=${true} style="min-width: 0;">
+                <lcards-color-picker .hass=${io.hass} .value=${typeof mr.default === 'string' ? mr.default : ''}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); put('default', e.detail?.value || undefined); }}></lcards-color-picker>
+            </lcards-form-section>`
+        : typedField(`${id}~default`, 'Default', way === 'state' ? 'When no state matches.' : 'While the entity has no number (unavailable, a light that is off).', mr.default, (v) => {
+            const n = v === '' || v === null || v === undefined ? undefined : Number(v);
+            put('default', Number.isFinite(n) ? n : undefined);
+        });
     const body = html`
             <div style=${PANEL_STACK}>
                 ${io.toTemplate ? renderModeChoice(id, 'entity', io.toTemplate) : nothing}
@@ -177,6 +230,8 @@ export function renderFollowPanelWith(id, label, value, io) {
                         put('attribute', v || undefined);
                         if (isOnOff(entityId, v || undefined)) io.writeKey('input', [0, 1]);
                     }) : nothing}
+                ${wayPills}
+                ${way === 'state' ? stateList : html`
                 ${fitted ? nothing : html`
                     ${onOff ? html`
                         <lcards-message data-follow-key=${`${id}~onoff-note`} type="info" .message=${'This entity is on or off. It counts as 1 while it is on and 0 while it is off.'}></lcards-message>
@@ -191,10 +246,12 @@ export function renderFollowPanelWith(id, label, value, io) {
                 </div>
                 ${color ? nothing : selector('clamp', { boolean: {} }, mr.clamp !== false, 'Clamp',
                     'Off: values past the entity range carry on past the ends.', (v) => put('clamp', v ? undefined : false))}
+                `}
+                ${defaultField}
                 ${io.smooth ? typedField(`${id}~smooth`, 'Smooth (ms)',
-                    'How long the value glides to a new one. 0 changes it at once.', mr.smooth ?? DEFAULT_SMOOTH, (v) => {
+                    'How long the value glides to a new one. 0 changes it at once.', mr.smooth ?? (io.defaultSmooth ?? DEFAULT_SMOOTH), (v) => {
                         const n = v === '' || v === null || v === undefined ? undefined : Number(v);
-                        put('smooth', n === undefined || !Number.isFinite(n) || n < 0 || n === DEFAULT_SMOOTH ? undefined : n);
+                        put('smooth', n === undefined || !Number.isFinite(n) || n < 0 || n === (io.defaultSmooth ?? DEFAULT_SMOOTH) ? undefined : n);
                     }) : nothing}
             </div>`;
     // (bare: the fields alone, for a caller that draws its own row and unlink button, such as a colour state)
@@ -231,6 +288,14 @@ export function renderFollowFor(id, label, value, target, field) {
             else next[key] = v;
             target.write({ map_range: { ...next } });
         },
+        writeAll: (all) => {
+            for (const k of Object.keys(next)) delete next[k];
+            Object.assign(next, all);
+            target.write({ map_range: { ...next } });
+        },
+        redraw: target.redraw,
+        defaultSmooth: target.defaultSmooth,
+        toTemplate: target.toTemplate ?? null,
     });
 }
 
@@ -253,8 +318,11 @@ export function setExact(editor, path, value) {
  */
 const plainValues = new WeakMap();
 
+/** Range or By state, per panel id, while the editor is open (a panel with no state keys yet) @type {Map<string, string>} */
+const followWays = new Map();
+
 /** @param {any} editor @param {string} path */
-function rememberPlain(editor, path) {
+export function rememberPlain(editor, path) {
     // (what the config holds, not the default an editor shows for an unset setting: the Chart Studio's getter gives that)
     const value = typeof editor._getRawConfigValue === 'function' ? editor._getRawConfigValue(path) : editor._getConfigValue?.(path);
     if (isMapRangeValue(value) || isWhenValue(value)) return;
@@ -266,7 +334,7 @@ function rememberPlain(editor, path) {
  * Back to a plain value: the one the setting had before it was linked here, else unset.
  * @param {any} editor @param {string} path
  */
-function backToPlain(editor, path) {
+export function backToPlain(editor, path) {
     const kept = plainValues.get(editor);
     const previous = kept?.get(path);
     kept?.delete(path);
@@ -307,6 +375,9 @@ export function renderFollowPanel(editor, path, schema, value, label, kind, unli
             // written over the key: a list is replaced whole (a merge of lists is not by index)
             setExact(editor, `${path}.map_range.${key}`, v);
         },
+        // several keys at once (Range or By state, the state list): one write, as the card dialog hands configs back
+        writeAll: (next) => setExact(editor, `${path}.map_range`, next),
+        redraw: () => editor.requestUpdate?.(),
     });
 }
 
@@ -412,7 +483,7 @@ function plainOf(/** @type {any} */ editor, /** @type {string} */ path) {
  * one that returns the value the setting had, so the card does not change.
  * @param {any} editor @param {string} path @param {any} linked - the `{ map_range }` or `{ when }` to come back to
  */
-function toTemplate(editor, path, linked) {
+export function toTemplate(editor, path, linked) {
     const state = /** @type {ModeState} */ (modeOf(editor, path, true));
     state.linked = linked;
     const plain = plainOf(editor, path);
@@ -449,12 +520,25 @@ function toEntity(editor, path, schema, text) {
  * @param {string} id @param {'entity' | 'template'} mode @param {() => void} flip - to the other mode
  */
 function renderModeChoice(id, mode, flip) {
-    const pill = (/** @type {'entity' | 'template'} */ value, /** @type {string} */ label, /** @type {string} */ title) => html`
-        <ha-button iconTag="ha-svg-icon" variant="brand" size="s" role="radio" aria-checked=${mode === value ? 'true' : 'false'} title=${title}
-            .appearance=${mode === value ? 'accent' : 'filled'}
-            @click=${(/** @type {Event} */ e) => { e.stopPropagation(); if (mode !== value) flip(); }}>${label}</ha-button>`;
+    return renderPills(id, 'data-follow-mode', mode, [
+        ['entity', 'Entity', 'Follow an entity with a few fields'],
+        ['template', 'Template', 'Write a JavaScript template'],
+    ], () => flip());
+}
+
+/**
+ * A joined pill bar (the colour picker's kind): one option chosen.
+ * @param {string} id @param {string} attr - the data attribute the bar carries (`data-follow-mode`, `data-follow-way`)
+ * @param {string} current @param {Array<[string, string, string]>} options - value, label, title
+ * @param {(value: string) => void} pick
+ */
+function renderPills(id, attr, current, options, pick) {
+    const pill = (/** @type {string} */ value, /** @type {string} */ label, /** @type {string} */ title) => html`
+        <ha-button iconTag="ha-svg-icon" variant="brand" size="s" role="radio" aria-checked=${current === value ? 'true' : 'false'} title=${title} data-value=${value}
+            .appearance=${current === value ? 'accent' : 'filled'}
+            @click=${(/** @type {Event} */ e) => { e.stopPropagation(); if (current !== value) pick(value); }}>${label}</ha-button>`;
     return html`
-        <div class="follow-mode" data-follow-mode=${id} data-mode=${mode} role="radiogroup" style="display: flex; align-items: center; justify-content: flex-end;">
+        <div class="follow-mode" data-follow-mode=${attr === 'data-follow-mode' ? id : nothing} data-follow-way=${attr === 'data-follow-way' ? id : nothing} data-mode=${current} role="radiogroup" style="display: flex; align-items: center; justify-content: flex-end;">
             <style>
                 .follow-mode wa-button-group ha-button::part(base) { min-height: 28px; height: 28px; padding-block: 0; font-size: var(--ha-font-size-s); }
                 .follow-mode wa-button-group ha-button:first-child::part(base) {
@@ -467,8 +551,7 @@ function renderModeChoice(id, mode, flip) {
                 }
             </style>
             <wa-button-group childSelector="ha-button">
-                ${pill('entity', 'Entity', 'Follow an entity with a few fields')}
-                ${pill('template', 'Template', 'Write a JavaScript template')}
+                ${options.map(([value, label, title]) => pill(value, label, title))}
             </wa-button-group>
         </div>`;
 }

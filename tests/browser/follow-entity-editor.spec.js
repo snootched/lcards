@@ -82,17 +82,19 @@ test('button editor: a field links to an entity, its panel edits the map_range, 
     await expectNoErrors(page);
 });
 
-test('a map_range written in YAML is edited in the shape it has (entity_id and unknown keys stay)', async ({ page }) => {
+// (since 2026-12-21 any other key is a value per state, so the panel shows By state for it: an
+// unknown word is no longer kept as is in the Range fields; the checker warns about a near miss)
+test('a map_range written in YAML is edited in the shape it has (entity_id stays)', async ({ page }) => {
     await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge' });
     const path = await page.evaluate(() => window.__deep('[data-follow-link]')[0].getAttribute('data-follow-link'));
-    await page.evaluate((p) => window.__editor._setConfigValue(p, { map_range: { entity_id: 'sensor.demo_level', input: [0, 100], output: [1, 5], note: 'mine' } }), path);
+    await page.evaluate((p) => window.__editor._setConfigValue(p, { map_range: { entity_id: 'sensor.demo_level', input: [0, 100], output: [1, 5] } }), path);
     await settle(page);
     await page.evaluate((p) => window.__deep(`[data-follow-key="${p}~entity"]`)[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'light.demo' } })), path);
     await settle(page);
     await page.evaluate((p) => ((el, value) => { if (el.tagName === 'HA-INPUT') { el.value = String(value); el.dispatchEvent(new Event('change')); } else el.dispatchEvent(new CustomEvent('value-changed', { detail: { value } })); })(window.__deep(`[data-follow-key="${p}~output1"]`)[0], 9), path);
     await settle(page);
     // (the light is on or off, so picking it also writes the off-to-on range)
-    expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 1], output: [1, 9], note: 'mine' });
+    expect((await at(page, path)).map_range).toEqual({ entity_id: 'light.demo', input: [0, 1], output: [1, 9] });
 });
 
 for (const [tag, config] of /** @type {const} */ ([
@@ -944,5 +946,34 @@ test('a light\'s attribute list offers brightness_pct, and picking it is written
     await pick('');
     await settle(page);
     expect('attribute' in (await at(page, 'height')).map_range).toBe(false);
+    await expectNoErrors(page);
+});
+
+// 2026-12-21: the one panel, on every card and Astrometrics: Range | By state, and Default
+test('Range or By state: a value per state and a default, written into map_range in one write', async ({ page }) => {
+    await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'media_player.tv', preset: 'lozenge',
+        style: { border: { width: { map_range: { input: [0, 100], output: [2, 10] } } } } });
+    await settle(page);
+    const path = 'style.border.width';
+    const way = (v) => page.evaluate(({ p, v }) => window.__deep(`[data-follow-way="${p}"] ha-button[data-value="${v}"]`)[0].click(), { p: path, v });
+    expect(await page.evaluate((p) => window.__deep(`[data-follow-way="${p}"]`)[0]?.dataset.mode, path)).toBe('range');
+    await way('state');
+    await settle(page);
+    // the range keys go; the state list shows
+    expect((await at(page, path)).map_range).toEqual({});
+    const list = (p) => window.__deep(`lcards-color-section-v2[data-follow-key="${p}~states"]`)[0];
+    await page.evaluate(([p, l]) => new Function('p', `return (${l})(p)`)(p)._addState('playing'), [path, list.toString()]);
+    await settle(page);
+    await page.evaluate(([p, l]) => new Function('p', `return (${l})(p)`)(p)._handleColorChange('playing', { detail: { value: 8 } }), [path, list.toString()]);
+    await settle(page);
+    expect((await at(page, path)).map_range).toEqual({ playing: 8 });
+    // default
+    await page.evaluate((p) => { const el = window.__deep(`[data-follow-key="${p}~default"]`)[0]; el.value = '3'; el.dispatchEvent(new Event('change')); }, path);
+    await settle(page);
+    expect((await at(page, path)).map_range).toEqual({ playing: 8, default: 3 });
+    // back to Range: the states go, default stays
+    await way('range');
+    await settle(page);
+    expect((await at(page, path)).map_range).toEqual({ default: 3 });
     await expectNoErrors(page);
 });

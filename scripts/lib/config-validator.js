@@ -666,6 +666,7 @@ export function astrometricsIssues(node) {
   const out = [];
   const err = (path, message) => out.push({ path, severity: 'error', message });
   const warn = (path, message) => out.push({ path, severity: 'warning', message });
+  const info = (/** @type {string} */ path, /** @type {string} */ message) => out.push({ path, severity: 'info', message });
   const { points, objects } = astrometricsItems(node);
   const views = node.camera?.views && typeof node.camera.views === 'object' ? node.camera.views : {};
 
@@ -878,10 +879,12 @@ export function astrometricsIssues(node) {
   // a number that follows an entity takes any state as a key (playing: 1), so a misspelt
   // word (smoth: 800) reads as a state: say so
   const STATE_WORDS = new Set(['active', 'inactive', 'unavailable', 'zero', 'non_zero']);
-  const bindingTypos = (/** @type {any} */ v, /** @type {string} */ at) => {
+  const bindingTypos = (/** @type {any} */ v, /** @type {string} */ at, top = false) => {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach((x, i) => bindingTypos(x, `${at}[${i}]`)); return; }
     if (typeof v.entity === 'string') {
+      // the flat form (2026.11): still read; the Studio and the other cards write { map_range: { ... } }
+      if (!top && !at.endsWith('.map_range')) info(at, `the older form of a setting that follows an entity: it still works; the editors now write it as map_range: { entity: ${v.entity || '...'}, ... } (the Astrometrics Studio rewrites it when you save)`);
       for (const [k, x] of Object.entries(v)) {
         if (typeof x !== 'number' || /** @type {readonly string[]} */ (SETTING_WORDS).includes(k) || STATE_WORDS.has(k) || /^(above|at_least|below|at_most|between|between_exclusive):/.test(k)) continue;
         const best = closest(k, SETTING_WORDS.filter((w) => w !== 'entity'));
@@ -891,8 +894,8 @@ export function astrometricsIssues(node) {
     }
     for (const [k, x] of Object.entries(v)) bindingTypos(x, `${at}.${k}`);
   };
-  points.forEach(({ p, at }) => bindingTypos(p, at));
-  objects.forEach(({ o, at }) => bindingTypos(o, at));
+  points.forEach(({ p, at }) => bindingTypos(p, at, true));
+  objects.forEach(({ o, at }) => bindingTypos(o, at, true));
   return out;
 }
 

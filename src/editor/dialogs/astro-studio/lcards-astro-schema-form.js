@@ -22,7 +22,7 @@ import { configToYaml, yamlToConfig } from '../../utils/yaml-utils.js';
 import { whenHolds, defaultFor } from '../../utils/applies-when.js';
 import {
   fieldKind, tupleLabels, tupleSize, labelFor, helperText, withKey, parseNumbers, isUnset, objectAlternative, shorthandKey, choiceOptions, choiceValue,
-  isBoundValue, boundIn, uiHints, numberSelector, unitsLabel, unitSuffix, bindingBranch, takesTemplate, isTemplateValue, isTour, sectionIcon, rangeItem, pairItemSchema
+  isBoundValue, boundIn, uiHints, numberSelector, unitsLabel, unitSuffix, bindingBranch, takesTemplate, isTemplateValue, isTour, sectionIcon, rangeItem, pairItemSchema, settingNumber
 } from './schema-fields.js';
 import {
   RATE_PRESETS, RATE_UNIT_NAMES, CUSTOM_RATE, rateField, customParts, presetValue, customRateValue, isNowDate, dateSelectorValue, todayValue
@@ -36,6 +36,11 @@ import '../../components/editors/lcards-color-section-v2.js';
 import { valueEditor } from './text-adapter.js';
 import { shapePicture } from './starter-gallery.js';
 import { SETTING_WORDS } from '../../../core/astrometrics/names.js';
+import {
+  renderFollowButtonWith, renderFollowPanelWith, renderTemplatePanel, renderWhenPanel, showsTemplate,
+  rememberPlain, backToPlain, toTemplate, startFollow
+} from '../../components/shared/follow-entity-field.js';
+import { isMapRangeValue, isWhenValue } from '../../../core/bindings/dynamic-values.js';
 import '../../components/shared/lcards-asset-source-picker.js';
 import '../../components/yaml/lcards-yaml-editor.js';
 
@@ -160,7 +165,96 @@ export class LCARdSAstroSchemaForm extends LitElement {
 
   /** @param {string} key @param {any} v */
   _set(key, v) {
-    this._emit(withKey(this.value ?? {}, key, v));
+    // writes made in one go (an entity, then its off-to-on range) build on each other: the
+    // value comes back through the parent only after this tick
+    const next = withKey(this._pending ?? this.value ?? {}, key, v);
+    this._pending = next;
+    queueMicrotask(() => { this._pending = undefined; });
+    this._emit(next);
+  }
+
+  /**
+   * This form as the shared link panel sees an editor (follow-entity-field.js): a path is
+   * a key, then down into its value (`opacity.map_range.entity`).
+   * @returns {any}
+   */
+  _followEditor() {
+    if (this._followEd) return this._followEd;
+    const form = this;
+    const get = (/** @type {string} */ path) => path.split('.').reduce((/** @type {any} */ o, k) => o?.[k], form._pending ?? form.value ?? {});
+    const put = (/** @type {string} */ path, /** @type {any} */ v) => {
+      const [root, ...rest] = path.split('.');
+      if (!rest.length) { form._set(root, v); return; }
+      const top = structuredClone((form._pending ?? form.value ?? {})[root]);
+      const cur = top && typeof top === 'object' && !Array.isArray(top) ? top : {};
+      let o = cur;
+      for (const k of rest.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+      const last = /** @type {string} */ (rest[rest.length - 1]);
+      if (v === undefined) delete o[last]; else o[last] = v;
+      form._set(root, cur);
+    };
+    this._followEd = {
+      get hass() { return form.hass; },
+      // no entity of its own: an entity is always named
+      config: {},
+      cardType: 'astrometrics',
+      _getConfigValue: get,
+      _getRawConfigValue: get,
+      _setConfigExact: put,
+      _setConfigValue: put,
+      _removeConfigPath: (/** @type {string} */ path) => put(path, undefined),
+      requestUpdate: () => form.requestUpdate(),
+    };
+    return this._followEd;
+  }
+
+  /**
+   * What a field follows with the shared link panel: a number, a colour or an on/off
+   * setting (the shape every editor writes, `{ map_range }` / `{ when }`); null for the
+   * Astrometrics-only kinds (a date, a rate, a word, a guided tour), which keep their own panel.
+   * @param {string} kind @param {any} s
+   * @returns {'number' | 'color' | 'boolean' | null}
+   */
+  _followKind(kind, s) {
+    if (isTour(s)) return null;
+    // a setting that takes { map_range } (a starter's own settings, such as the wormhole's power,
+    // write each output themselves and keep their panel)
+    const wraps = /** @type {any[]} */ (s?.anyOf ?? s?.oneOf ?? []).some((b) => b?.properties?.map_range);
+    if (kind === 'number' || kind === 'numberOrTuple') return bindingBranch(s) && wraps ? 'number' : null;
+    if (kind === 'color') return bindingBranch(s) && wraps ? 'color' : null;
+    if (kind === 'boolean') return /** @type {any[]} */ (s?.anyOf ?? []).some((b) => b?.properties?.when) ? 'boolean' : null;
+    return null;
+  }
+
+  /**
+   * The shared panel of a field that follows an entity or is a template, else null.
+   * Astrometrics' flat form (released 2026.11) shows as the same panel and is written
+   * back as `{ map_range }`: the rewrite is saved only when the Studio is.
+   * @param {string} key @param {'number' | 'color' | 'boolean'} fk @param {any} value @param {string} label
+   */
+  _followPanel(key, fk, value, label) {
+    const fe = this._followEditor();
+    if (fk === 'boolean') {
+      if (isWhenValue(value)) return renderWhenPanel(fe, key, value, label);
+      if (showsTemplate(fe, key, value)) return renderTemplatePanel(fe, key, value, label, 'boolean');
+      return null;
+    }
+    const flat = isBoundValue(value) && !isMapRangeValue(value);
+    if (isMapRangeValue(value) || flat) {
+      const mr = flat ? { map_range: { ...value } } : value;
+      const next = { ...mr.map_range };
+      const write = () => this._set(key, { map_range: { ...next } });
+      return renderFollowPanelWith(key, label, mr, {
+        kind: fk, hass: this.hass, entityRequired: true, smooth: true, defaultSmooth: 600, onOff: true,
+        writeKey: (k, v) => { if (v === undefined) delete next[k]; else next[k] = v; write(); },
+        writeAll: (all) => { for (const k of Object.keys(next)) delete next[k]; Object.assign(next, all); write(); },
+        redraw: () => this.requestUpdate(),
+        unlink: () => backToPlain(fe, key),
+        toTemplate: fk === 'number' ? () => toTemplate(fe, key, mr) : null,
+      });
+    }
+    if (fk === 'number' && showsTemplate(fe, key, value)) return renderTemplatePanel(fe, key, value, label, 'number');
+    return null;
   }
 
   /** @param {string} key */
@@ -211,14 +305,27 @@ export class LCARdSAstroSchemaForm extends LitElement {
     const helper = helperText(s.description);
     const value = this._get(key);
     const cls = SHORT.has(kind) ? '' : 'full';
-    // a value that follows an entity or a template: its own panel under the key's name
-    if (isBoundValue(value) && bindingBranch(s)) return isTour(s) ? this._tour(key, value, label, helper) : this._binding(key, s, kind, value, label, helper);
+    // a value that follows an entity or a template: its panel under the key's name (the shared
+    // one for numbers, colours and on/off settings; the Astrometrics-only kinds keep their own)
+    const fk = this._followKind(kind, s);
+    if (fk) {
+      const panel = this._followPanel(key, fk, value, label);
+      if (panel) return panel;
+    }
+    if (isTour(s) && isBoundValue(value) && bindingBranch(s)) return this._tour(key, value, label, helper);
+    if ((isBoundValue(value) || isMapRangeValue(value)) && bindingBranch(s)) {
+      // a date or a rate is a value from an entity's number or state, written as map_range like
+      // the rest; a word (the card's look, chosen by a state) keeps its own form
+      const wraps = kind === 'date' || kind === 'rate';
+      return this._binding(key, s, kind, isMapRangeValue(value) ? value.map_range : value, label, helper,
+        (v) => this._set(key, v === undefined || !wraps ? v : { map_range: v }));
+    }
     if (isTemplateValue(value) && takesTemplate(s)) return this._templateField(key, value, label);
     switch (kind) {
       case 'boolean':
         if (Array.isArray(value) || isObj(value)) return this._yaml(key, s);
         return this._bindable(key, s, cls,
-          this._selector(key, { boolean: {} }, value ?? s.default ?? false, label, helper, '', (v) => v));
+          this._selector(key, { boolean: {} }, value ?? s.default ?? false, label, helper, '', (v) => v), 'boolean');
       case 'boolOrList':
         return this._boolOrList(key, value, label, helper);
       case 'enum': {
@@ -239,7 +346,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
         // a slider takes the row; a box sits two to a row
         // an unset slider sits at the default (a box stays empty and says the default)
         const shown = value === undefined && slider ? s.default : value;
-        return this._bindable(key, s, slider ? 'full' : cls, this._selector(key, selector, shown, label, help, '', num));
+        return this._bindable(key, s, slider ? 'full' : cls, this._selector(key, selector, shown, label, help, '', num), 'number');
       }
       case 'text': {
         // a word or a point id (face: motion, or a point to turn toward)
@@ -269,10 +376,10 @@ export class LCARdSAstroSchemaForm extends LitElement {
       case 'shape':
         return this._shape(key, s, value, label, helper);
       case 'rate':
-        return this._bindable(key, s, 'full', this._rate(key, value, label, helper, (v) => this._set(key, v)));
+        return this._bindable(key, s, 'full', this._rate(key, value, label, helper, (v) => this._set(key, v)), 'rate');
       case 'date':
         if (isTemplateValue(value)) return this._templateField(key, value, label);
-        return this._bindable(key, s, 'full', this._date(key, value, label, helper, (v) => this._set(key, v)));
+        return this._bindable(key, s, 'full', this._date(key, value, label, helper, (v) => this._set(key, v)), 'date');
       case 'font':
         return html`
           <lcards-font-selector class=${cls} data-key=${key} .hass=${this.hass} .value=${value ?? ''} .label=${label} .helper=${helper}
@@ -298,7 +405,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
       case 'color':
         // an object's colour can follow an entity or a template (bindings.js entityColor)
         if (isTemplateValue(value)) return this._templateField(key, value, label, undefined, 'Back to a colour');
-        return this._bindable(key, s, 'full', this._color(key, value, label, helper));
+        return this._bindable(key, s, 'full', this._color(key, value, label, helper), 'color');
       case 'colorList': {
         // a colour that follows an entity or a template stays YAML (a list keeps plain colours)
         if ((Array.isArray(value) ? value : [value]).some((c) => isObj(c) || isTemplateValue(c))) return this._yaml(key, s);
@@ -317,7 +424,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
       case 'tuple':
         return this._tuple(key, s, value, label, helper, 'tuple');
       case 'numberOrTuple':
-        return this._bindable(key, s, 'full', this._tuple(key, s, value, label, helper, 'numberOrTuple'));
+        return this._bindable(key, s, 'full', this._tuple(key, s, value, label, helper, 'numberOrTuple'), 'numberOrTuple');
       case 'pointRef':
         return this._pointRef(label, helper, value, (v) => this._set(key, v));
       case 'pointList':
@@ -371,13 +478,24 @@ export class LCARdSAstroSchemaForm extends LitElement {
    * follow one (the runtime binds it); else the field as it is.
    * @param {string} key @param {any} s @param {string} cls @param {any} field
    */
-  _bindable(key, s, cls, field) {
+  _bindable(key, s, cls, field, kind = '') {
+    const fk = this._followKind(kind, s);
+    if (fk) {
+      const value = this._get(key);
+      const range = settingNumber(s);
+      const link = () => {
+        rememberPlain(this._followEditor(), key);
+        this._set(key, fk === 'boolean' ? { when: { entity: '', state: 'on' } }
+          : startFollow(fk, value, { low: range?.minimum, high: range?.maximum }));
+      };
+      return html`<div class=${cls}>${renderFollowButtonWith(key, field, link, fk === 'number' || fk === 'boolean' ? 'Follow an entity or use a template' : 'Follow an entity')}</div>`;
+    }
     if (!bindingBranch(s) || isTour(s)) return html`<div class=${cls}>${field}</div>`;
     return html`
       <div class="bindable ${cls}">
         ${field}
         <ha-icon-button class="bind" data-key=${`${key}-bind`} .label=${'Follow an entity'} title="Follow an entity"
-          @click=${() => this._set(key, { entity: '' })}>
+          @click=${() => this._set(key, kind === 'date' || kind === 'rate' ? { map_range: { entity: '' } } : { entity: '' })}>
           <ha-icon icon="mdi:link-variant"></ha-icon>
         </ha-icon-button>
       </div>`;
@@ -809,7 +927,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
               </ha-selector>
               ${item ? html`
                 <ha-icon-button class="bind" data-key=${`${key}-${i}-bind`} .label=${`${name}: follow an entity`} title=${`${name}: follow an entity`}
-                  @click=${() => change(i, { entity: '' })}>
+                  @click=${() => change(i, { map_range: { entity: '' } })}>
                   <ha-icon icon="mdi:link-variant"></ha-icon>
                 </ha-icon-button>` : nothing}
             </div>`)}
@@ -818,9 +936,10 @@ export class LCARdSAstroSchemaForm extends LitElement {
         ${item ? names.map((name, i) => {
           if (!bound[i]) return nothing;
           // back to a number: the side's output low, else 0
-          const put = (/** @type {any} */ v) => change(i, v === undefined ? (Number(vals[i]?.output?.[0]) || 0) : v);
+          const spec = isMapRangeValue(vals[i]) ? vals[i].map_range : vals[i];
+          const put = (/** @type {any} */ v) => change(i, v === undefined ? (Number(spec?.output?.[0]) || 0) : { map_range: v });
           return isBoundValue(vals[i])
-            ? this._binding(`${key}~${i}`, item, 'number', vals[i], `${label} ${name}`, '', put)
+            ? this._binding(`${key}~${i}`, item, 'number', spec, `${label} ${name}`, '', put)
             : this._templateField(`${key}~${i}`, vals[i], `${label} ${name}`, put);
         }) : nothing}
       </div>`;

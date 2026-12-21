@@ -199,6 +199,9 @@ export function wormholePower(power) {
   const states = {};
   /** @type {number | undefined} */
   let def;
+  // the shape the editors write since 2026-12-21, or the flat form
+  const wrapped = /** @type {any} */ (power);
+  if (wrapped && typeof wrapped === 'object' && wrapped.map_range && typeof wrapped.map_range === 'object') power = wrapped.map_range;
   if (typeof power === 'string' && power.trim()) bind = { entity: power.trim() };
   else if (power && typeof power === 'object' && typeof power.entity === 'string' && power.entity.trim()) {
     bind = { entity: power.entity.trim() };
@@ -213,13 +216,16 @@ export function wormholePower(power) {
   const n = typeof power === 'number' ? power : Number.NaN;
   const fixed = bind || !Number.isFinite(n) ? null : Math.min(100, Math.max(0, n));
   /** @param {number} lo @param {number} hi @param {{ smooth?: number, closed?: number }} [opts] */
+  // written in the shape every editor writes since 2026-12-21: { map_range: { ... } }
   const follow = (lo, hi, { smooth, closed } = {}) => {
     const at = (/** @type {number} */ p) => r3(lo + (hi - lo) * Math.min(1, Math.max(0, p / 100))) || 0;
     return {
-      ...bind, output: [r3(lo) || 0, r3(hi)],
-      ...Object.fromEntries(Object.entries(states).map(([k, p]) => [k, at(p)])),
-      default: def !== undefined ? at(def) : r3(closed ?? lo) || 0,
-      ...(smooth ? { smooth } : {})
+      map_range: {
+        ...bind, output: [r3(lo) || 0, r3(hi)],
+        ...Object.fromEntries(Object.entries(states).map(([k, p]) => [k, at(p)])),
+        default: def !== undefined ? at(def) : r3(closed ?? lo) || 0,
+        ...(smooth ? { smooth } : {})
+      }
     };
   };
   return { bind, fixed, follow };

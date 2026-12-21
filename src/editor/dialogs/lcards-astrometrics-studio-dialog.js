@@ -42,6 +42,7 @@ import {
 } from './astro-studio/camera-views.js';
 import { STARTERS, applyStarter, hasScene, unitsClash, targetUnits, targetOf, fitFactor } from '../../core/astrometrics/starters/index.js';
 import { starterYaml } from '../../core/astrometrics/starters/yaml.js';
+import { upgradeFollowValues } from '../../core/astrometrics/bindings.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
 import { SCENE_SCOPE, scopeSystem, validScope, scopedList, setScopedList, scopedObjectIds, pointScope, objectScope, allPointIds, allObjectIds, pointsEditorConfig } from './astro-studio/systems.js';
@@ -244,7 +245,8 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this._workingConfig = clone(this._initialConfig);
+    // followed values in the shape the editors write ({ map_range }); saved only when the Studio is
+    this._workingConfig = upgradeFollowValues(clone(this._initialConfig)).config;
     this._workingConfig.type ||= 'custom:lcards-astrometrics-card';
     // a new card (empty, or the default scene) starts from the starters, else on its objects
     this._activeTab = isStarterCard(this._workingConfig) ? 'starters' : 'objects';

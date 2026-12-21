@@ -491,7 +491,9 @@ test('studio R4b: settings that follow entities load from the YAML: their fields
         return {
             summary: el.secondary,
             open: all.filter((x) => x.tagName === 'LCARDS-FORM-SECTION' && x.expanded && x.secondary === 'follows an entity').map((x) => x.header),
-            bindings: deep(el).filter((x) => x.classList?.contains('binding')).map((b) => `${b.dataset.key}=${b.querySelector('ha-selector')?.value}`)
+            // the shared panel (data-follow, since 2026-12-21) and the Studio's own (.binding: a template, a date, a tour)
+            bindings: deep(el).filter((x) => x.classList?.contains('binding') || (x.tagName === 'LCARDS-FORM-SECTION' && x.dataset.follow))
+                .map((b) => `${b.dataset.follow ?? b.dataset.key}=${(b.querySelector('ha-selector[data-follow-key$="~entity"], ha-code-editor[data-follow-key$="~template"]') ?? b.querySelector('ha-selector'))?.value}`)
         };
     }, idx);
     // the bubble: opacity is an appearance key, so Appearance says so
@@ -539,58 +541,66 @@ test('studio UX1 P2: grouped object sections, sliders, bind panels, the look swi
     expect(await page.evaluate(() => window.__find('ha-selector[data-key="opacity"]')[0].selector.number.mode)).toBe('slider');
     expect(await page.evaluate(() => window.__find('ha-selector[data-key="line_spacing"]')[0].selector.number.mode)).toBe('box');
 
-    // the bind button turns opacity into a panel under its name; the way back is in its header
-    await page.evaluate(() => window.__find('[data-key="opacity-bind"]')[0].click());
+    // the link button (the shared one, as on every card: follow-entity-field.js) turns opacity into
+    // a panel under its name, written as map_range; the way back is in its header (2026-12-21)
+    await page.evaluate(() => window.__find('[data-follow-link="opacity"]')[0].click());
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].opacity)).toEqual({ entity: '' });
-    expect(await page.evaluate(() => window.__find('lcards-form-section.binding[data-key="opacity"]')[0].header)).toBe('Opacity: follows an entity');
-    // the attribute is a dropdown of the entity's attributes, once an entity is picked
-    expect(await page.evaluate(() => window.__find('ha-selector[data-key="opacity~attribute"]').length)).toBe(0);
-    await page.evaluate(() => window.__find('ha-selector[data-key="opacity~entity"]')[0]
+    const opacity = () => page.evaluate(() => window.__studio._workingConfig.objects[0].opacity);
+    expect((await opacity()).map_range.output).toHaveLength(2);
+    expect(await page.evaluate(() => window.__find('lcards-form-section[data-follow="opacity"]')[0].header)).toBe('Opacity: follows an entity');
+    // Entity | Template, as on the cards
+    expect(await page.evaluate(() => window.__find('[data-follow-mode="opacity"]').length)).toBe(1);
+    // the attribute field, once an entity is picked
+    expect(await page.evaluate(() => window.__find('ha-selector[data-follow-key="opacity~attribute"]').length)).toBe(0);
+    await page.evaluate(() => window.__find('ha-selector[data-follow-key="opacity~entity"]')[0]
         .dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'input_number.lcards_test_shields' } })));
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].opacity)).toEqual({ entity: 'input_number.lcards_test_shields' });
-    expect(await page.evaluate(() => window.__find('ha-selector[data-key="opacity~attribute"]')[0].selector))
+    expect((await opacity()).map_range.entity).toBe('input_number.lcards_test_shields');
+    expect(await page.evaluate(() => window.__find('ha-selector[data-follow-key="opacity~attribute"]')[0].selector))
         .toEqual({ attribute: { entity_id: 'input_number.lcards_test_shields' } });
-    // a number by state: the Range | By state pills, then the same list, a number per state
-    expect(await page.evaluate(() => window.__find('lcards-color-section-v2[data-key="opacity~states"]').length)).toBe(0);
-    expect(await page.evaluate(() => window.__find('[data-key="opacity~input0"]').length)).toBe(1);
-    await page.evaluate(() => window.__find('[data-key="opacity~mode"] ha-button[data-value="state"]')[0].click());
+    // a number by state: the Range | By state pills, then the state list, a number per state
+    expect(await page.evaluate(() => window.__find('lcards-color-section-v2[data-follow-key="opacity~states"]').length)).toBe(0);
+    expect(await page.evaluate(() => window.__find('[data-follow-key="opacity~input0"]').length)).toBe(1);
+    await page.evaluate(() => window.__find('[data-follow-way="opacity"] ha-button[data-value="state"]')[0].click());
     await settle();
-    expect(await page.evaluate(() => window.__find('[data-key="opacity~input0"]').length)).toBe(0);
-    await page.evaluate(() => window.__find('lcards-color-section-v2[data-key="opacity~states"]')[0]._addState('playing'));
+    expect(await page.evaluate(() => window.__find('[data-follow-key="opacity~input0"]').length)).toBe(0);
+    expect((await opacity()).map_range.input).toBeUndefined();
+    await page.evaluate(() => window.__find('lcards-color-section-v2[data-follow-key="opacity~states"]')[0]._addState('playing'));
     await settle();
-    await page.evaluate(() => window.__find('lcards-color-section-v2[data-key="opacity~states"]')[0]
+    await page.evaluate(() => window.__find('lcards-color-section-v2[data-follow-key="opacity~states"]')[0]
         ._handleColorChange('playing', { detail: { value: 0.4 } }));
     await settle();
-    expect(await page.evaluate(() => window.__find('lcards-color-section-v2[data-key="opacity~states"]')[0].valueKind)).toBe('number');
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].opacity)).toEqual({ entity: 'input_number.lcards_test_shields', playing: 0.4 });
-    await page.evaluate(() => window.__find('[data-key="opacity-unbind"]')[0].click());
+    expect(await page.evaluate(() => window.__find('lcards-color-section-v2[data-follow-key="opacity~states"]')[0].valueKind)).toBe('number');
+    expect((await opacity()).map_range).toEqual({ entity: 'input_number.lcards_test_shields', playing: 0.4 });
+    // unlink: the value it had before (unset here)
+    await page.evaluate(() => window.__find('[data-follow-unlink="opacity"]')[0].click());
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].opacity)).toBeUndefined();
+    expect(await opacity()).toBeUndefined();
 
-    // a colour binds too (NB2b): the entity, then a picker per state colour; back to a colour
+    // a colour links too: the entity, then Range (two colours) or By state; back to a colour
     const before = await page.evaluate(() => window.__studio._workingConfig.objects[0].color);
     await page.evaluate(() => { window.__own = (sel) => window.__find(sel).filter((e) => /** @type {any} */ (e.getRootNode()).host?.value?.type === 'grid'); });
-    await page.evaluate(() => window.__own('[data-key="color-bind"]')[0].click());
+    await page.evaluate(() => window.__own('[data-follow-link="color"]')[0].click());
     await settle();
-    expect(await page.evaluate(() => window.__own('lcards-form-section.binding[data-key="color"]')[0].header)).toBe('Color: follows an entity');
-    await page.evaluate(() => window.__own('ha-selector[data-key="color~entity"]')[0]
+    expect(await page.evaluate(() => window.__own('lcards-form-section[data-follow="color"]')[0].header)).toBe('Color: follows an entity');
+    const color = () => page.evaluate(() => window.__studio._workingConfig.objects[0].color);
+    await page.evaluate(() => window.__own('ha-selector[data-follow-key="color~entity"]')[0]
         .dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'input_boolean.lcards_test_toggle' } })));
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].color)).toEqual({ entity: 'input_boolean.lcards_test_toggle' });
-    // the state list the other cards' colours use: add a state, pick its colour
-    const list = await page.evaluate(() => { const l = window.__own('lcards-color-section-v2[data-key="color~states"]')[0]; return l ? l.valueKind : null; });
-    expect(list).toBe('color');
-    await page.evaluate(() => window.__own('lcards-color-section-v2[data-key="color~states"]')[0]._addState('active'));
+    expect((await color()).map_range.entity).toBe('input_boolean.lcards_test_toggle');
+    await page.evaluate(() => window.__own('[data-follow-way="color"] ha-button[data-value="state"]')[0].click());
     await settle();
-    await page.evaluate(() => window.__own('lcards-color-section-v2[data-key="color~states"]')[0]
+    const list = await page.evaluate(() => { const l = window.__own('lcards-color-section-v2[data-follow-key="color~states"]')[0]; return l ? l.valueKind : null; });
+    expect(list).toBe('color');
+    await page.evaluate(() => window.__own('lcards-color-section-v2[data-follow-key="color~states"]')[0]._addState('active'));
+    await settle();
+    await page.evaluate(() => window.__own('lcards-color-section-v2[data-follow-key="color~states"]')[0]
         ._handleColorChange('active', { detail: { value: 'var(--lcars-orange)' } }));
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].color)).toEqual({ entity: 'input_boolean.lcards_test_toggle', active: 'var(--lcars-orange)' });
-    await page.evaluate(() => window.__own('[data-key="color-unbind"]')[0].click());
+    expect((await color()).map_range).toEqual({ entity: 'input_boolean.lcards_test_toggle', active: 'var(--lcars-orange)' });
+    await page.evaluate(() => window.__own('[data-follow-unlink="color"]')[0].click());
     await settle();
-    expect(await page.evaluate(() => window.__studio._workingConfig.objects[0].color)).toBeUndefined();
+    expect(await color()).toEqual(before);
     if (before !== undefined) await page.evaluate((c) => { window.__studio._workingConfig.objects[0].color = c; }, before);
 
     // Scene: sections by what they hold, each with an icon
@@ -1107,7 +1117,7 @@ test('studio: either side of a pair follows an entity on its own (link button pe
     expect(await radius()).toEqual([40, 60]);
     // the outer side follows an entity; the inner keeps its number
     await click('[data-key="radius-1-bind"]');
-    await expect.poll(radius).toEqual([40, { entity: '' }]);
+    await expect.poll(radius).toEqual([40, { map_range: { entity: '' } }]);
     await expect.poll(() => deep('[data-side="1"]')).toBe(true);
     await expect.poll(() => deep('[data-key="radius~1-unbind"]')).toBe(true);
     // back to a number (the output's low, else 0)
