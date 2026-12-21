@@ -34,6 +34,56 @@ import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
 import { CARD_PLUMBING_KEYS as PLUMBING_KEYS } from '../../src/cards/schemas/card-plumbing.js';
 import { PLACEMENT_FORMS, LABEL_STYLE_NAMES, UNIT_NAMES, SATELLITE_NAMES, SETTING_WORDS } from '../../src/core/astrometrics/names.js';
+import { upgradeFollowValues } from '../../src/core/astrometrics/follow-walk.js';
+
+/**
+ * Astrometrics: a followed value written as `{ map_range: { ... } }` (the shape every editor
+ * writes since 2026-12-21) holds the keys of the flat form, which the schema checks in full;
+ * the schema's `map_range` branch only says it is there. Validated as the flat form.
+ * @param {any} v
+ * @returns {any}
+ */
+function unwrapMapRange(v) {
+  if (Array.isArray(v)) return v.map(unwrapMapRange);
+  if (!v || typeof v !== 'object') return v;
+  const keys = Object.keys(v);
+  if (keys.length === 1 && keys[0] === 'map_range' && v.map_range && typeof v.map_range === 'object' && !Array.isArray(v.map_range)) return unwrapMapRange(v.map_range);
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unwrapMapRange(x)]));
+}
+
+/** The words of a followed value (core/bindings/follow-value.js FOLLOW_WORDS) */
+const FOLLOW_WORDS = ['entity', 'attribute', 'input', 'output', 'clamp', 'smooth', 'default'];
+
+/**
+ * A `map_range` takes any state as a key (`playing: 1`), so a misspelt word (`smoth: 800`)
+ * reads as a state: say so. Astrometrics' flat form has its own check (bindingTypos).
+ * @param {any} node
+ * @param {string} tag
+ * @returns {Array<{ path: string, message: string }>}
+ */
+function mapRangeTypos(node, tag) {
+  const out = [];
+  const STATE_WORDS = new Set(['active', 'inactive', 'unavailable', 'zero', 'non_zero']);
+  const walk = (/** @type {any} */ v, /** @type {string} */ at) => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`)); return; }
+    for (const [k, x] of Object.entries(v)) {
+      const here = at ? `${at}.${k}` : k;
+      if (k === 'map_range' && x && typeof x === 'object' && !Array.isArray(x)) {
+        for (const key of Object.keys(x)) {
+          if (FOLLOW_WORDS.includes(key) || key === 'entity_id' || STATE_WORDS.has(key) || /^(above|at_least|below|at_most|between|between_exclusive):/.test(key)) continue;
+          const best = closest(key, FOLLOW_WORDS);
+          if (best) out.push({ path: `${here}.${key}`, message: `"${key}" is read as a state named ${key}: did you mean ${best}?` });
+        }
+        continue;
+      }
+      walk(x, here);
+    }
+  };
+  if (tag !== 'lcards-astrometrics-card') walk(node, '');
+  else walk({ ...node, points: undefined, objects: undefined }, '');
+  return out;
+}
 import { withNebulaPreset } from '../../src/core/astrometrics/nebula-presets.js';
 import { missingPresetParams } from '../../src/cards/schemas/animation-preset-params-schemas.js';
 import { actionSchema } from '../../src/cards/schemas/common-schemas.js';
@@ -617,6 +667,7 @@ export function astrometricsIssues(node) {
   const out = [];
   const err = (path, message) => out.push({ path, severity: 'error', message });
   const warn = (path, message) => out.push({ path, severity: 'warning', message });
+  const info = (/** @type {string} */ path, /** @type {string} */ message) => out.push({ path, severity: 'info', message });
   const { points, objects } = astrometricsItems(node);
   const views = node.camera?.views && typeof node.camera.views === 'object' ? node.camera.views : {};
 
@@ -829,7 +880,7 @@ export function astrometricsIssues(node) {
   // a number that follows an entity takes any state as a key (playing: 1), so a misspelt
   // word (smoth: 800) reads as a state: say so
   const STATE_WORDS = new Set(['active', 'inactive', 'unavailable', 'zero', 'non_zero']);
-  const bindingTypos = (/** @type {any} */ v, /** @type {string} */ at) => {
+  const bindingTypos = (/** @type {any} */ v, /** @type {string} */ at, top = false) => {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach((x, i) => bindingTypos(x, `${at}[${i}]`)); return; }
     if (typeof v.entity === 'string') {
@@ -842,8 +893,17 @@ export function astrometricsIssues(node) {
     }
     for (const [k, x] of Object.entries(v)) bindingTypos(x, `${at}.${k}`);
   };
-  points.forEach(({ p, at }) => bindingTypos(p, at));
-  objects.forEach(({ o, at }) => bindingTypos(o, at));
+  // the flat form of a followed setting (2026.11): still read; the editors write { map_range: { ... } }
+  /** @type {Array<[any, (string | number)[]]>} */
+  const flat = [];
+  upgradeFollowValues(node, flat);
+  for (const [owner, path] of flat) {
+    const base = owner === null ? '' : (points.find(({ p }) => p === owner)?.at ?? objects.find(({ o }) => o === owner)?.at ?? '');
+    const at = [base, ...path.map((k) => (typeof k === 'number' ? `[${k}]` : k))].filter((x) => x !== '').join('.').replace(/\.\[/g, '[');
+    info(at, 'the older form of a setting that follows an entity: it still works; the editors now write it as map_range: { entity: ..., ... } (the Astrometrics Studio rewrites it when you save)');
+  }
+  points.forEach(({ p, at }) => bindingTypos(p, at, true));
+  objects.forEach(({ o, at }) => bindingTypos(o, at, true));
   return out;
 }
 
@@ -1029,7 +1089,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const { path, replacement } of deprecatedKeys) {
       add('warning', 'deprecated', path, `deprecated (still works)${replacement ? `: use "${replacement}"` : ''}`);
     }
-    if (!validate(node)) {
+    if (!validate(tag === 'lcards-astrometrics-card' ? unwrapMapRange(node) : node)) {
       // A bindable number (a number, { entity, ... } or a template: astrometrics settings) that is
       // none of them: one message instead of one per branch
       const settingPaths = new Set((validate.errors ?? []).filter(e => e.keyword === 'anyOf' && isSettingSchema(e.parentSchema)).map(e => e.instancePath));
@@ -1065,6 +1125,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const r of numberTemplateIssues(node, raw.get(tag))) add('warning', 'number-template', r.path, r.message);
     for (const r of plainJinjaStateIssues(node, tag)) add('info', 'jinja-state', r.path, r.message);
     for (const r of legacyActionIssues(node)) add('warning', 'legacy-action', r.path, r.message);
+    for (const r of mapRangeTypos(node, tag)) add('warning', 'map-range-word', r.path, r.message);
     for (const r of gridAreaIssues(node)) add('error', 'grid-areas', r.path, r.message);
     return issues;
   }

@@ -189,7 +189,7 @@ objects:
 | `clock` | object | - | The scene date and how fast it runs, for the real Solar System and the sky: see [The scene clock](./scale#the-scene-clock) |
 | `time_scale` | number | `1` | How fast the scene's motion runs: `0.5` half speed, `0` still. See [Units and motion](./scene#units-and-motion) |
 | `model_scale` | string | `real` | `real` or `visible`: how models at their real size start. See [Visible size](./objects/ships#visible-size) |
-| `warp` | boolean / object | off | Go to warp: the stars stream past behind the scene. `true`, or an entity. See [Going to warp](./effects#going-to-warp) |
+| `warp` | boolean / object | off | Go to warp: the stars stream past behind the scene. `true`, or `when` an entity is on. See [Going to warp](./effects#going-to-warp) |
 | `warp_factor` | number | `6` | How fast the stars stream at warp, `1` to `9.9` |
 | `backdrop` | object | - | `stars` and `dust`: see [Backdrop](./scene#backdrop) and [Effects: warp and dust](./effects#warp-and-dust) |
 | `background_animation` | list | - | Flat background effects behind the scene: see [background_animation](./scene#background-animation) |

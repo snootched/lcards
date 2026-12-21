@@ -56,32 +56,35 @@ test('a pipeline strand runs unbroken from under the throat into the first lobe,
   assert.ok(Math.abs(twice[10][1] - 2 * s[10][1]) < 0.01);
 });
 
+/** A followed setting's keys: the starter writes the map_range form (2026-12-21) @param {any} v */
+const m = (v) => { assert.ok(v && typeof v === 'object' && v.map_range, `written as map_range: ${JSON.stringify(v)}`); return v.map_range; };
+
 test('with power the mouth opens with the entity; without, it is fully open', () => {
   const on = wormholeMouth({ prefix: 'm', at: 'a', aim: 'b', radius: 10, depth: 4, power: 'input_number.p' });
   const funnel = on.objects.find((o) => o.id === 'm_funnel');
   // the funnel keeps its rim: its mouth morphs out of a needle and its tunnel deepens (faster)
   assert.equal(funnel.radius, 15);
   assert.deepEqual(funnel.well.to, { profile: [0.02, 0.02] });
-  assert.deepEqual(funnel.well.morph, { entity: 'input_number.p', output: [1, 0], default: 1, smooth: 1200 });
-  assert.deepEqual(funnel.depth, { entity: 'input_number.p', output: [0.08, 4], default: 0.08, smooth: 700 });
+  assert.deepEqual(m(funnel.well.morph), { entity: 'input_number.p', output: [1, 0], default: 1, smooth: 1200 });
+  assert.deepEqual(m(funnel.depth), { entity: 'input_number.p', output: [0.08, 4], default: 0.08, smooth: 700 });
   // the gas: a whirlpool facing the aim, blooming with the entity
   const gas = on.objects.find((o) => o.id === 'm_gas');
   assert.equal(gas.shape, 'whirlpool');
   assert.equal(gas.face, 'b');
-  assert.deepEqual(gas.radius, { entity: 'input_number.p', output: [2.363, 15.75], default: 2.363, smooth: 1500 });
-  assert.ok(on.objects.find((o) => o.id === 'm_wisps').opacity.entity);
+  assert.deepEqual(m(gas.radius), { entity: 'input_number.p', output: [2.363, 15.75], default: 2.363, smooth: 1500 });
+  assert.ok(on.objects.find((o) => o.id === 'm_wisps').opacity.map_range.entity);
   // the sparkle and the shaft of light shrink to a dot at the centre and fade out
   const vortex = on.objects.find((o) => o.id === 'm_vortex');
-  assert.deepEqual(vortex.radius, { entity: 'input_number.p', output: [0.3, 15], default: 0.3, smooth: 1500 });
-  assert.deepEqual(vortex.opacity, { entity: 'input_number.p', output: [0, 0.45], default: 0, smooth: 1500 });
+  assert.deepEqual(m(vortex.radius), { entity: 'input_number.p', output: [0.3, 15], default: 0.3, smooth: 1500 });
+  assert.deepEqual(m(vortex.opacity), { entity: 'input_number.p', output: [0, 0.45], default: 0, smooth: 1500 });
   // the beam draws back into the mouth: the further up a glow, the more power it needs
   // (where its opacity, rising along the power, crosses 0)
   let below = -1;
   for (const light of on.objects.filter((o) => /^m_light_\d+$/.test(o.id))) {
-    assert.equal(light.size.entity, 'input_number.p');
-    assert.ok(light.size.output[0] <= 0.02 * light.size.output[1] + 0.001, `${light.id} shrinks to a dot`);
-    assert.equal(light.opacity.input, undefined, 'the entity\'s own range');
-    const [lo, hi] = light.opacity.output;
+    assert.equal(m(light.size).entity, 'input_number.p');
+    assert.ok(m(light.size).output[0] <= 0.02 * m(light.size).output[1] + 0.001, `${light.id} shrinks to a dot`);
+    assert.equal(m(light.opacity).input, undefined, 'the entity\'s own range');
+    const [lo, hi] = m(light.opacity).output;
     const out = -lo / (hi - lo);
     assert.ok(out > below, `${light.id} goes out before the one below it`);
     below = out;
@@ -100,7 +103,7 @@ test('power follows an entity with its attribute and input range, or holds a num
   const on = wormholeMouth({ prefix: 'm', at: 'a', aim: 'b', radius: 10, depth: 4, power: lamp });
   const bound = [];
   const walk = (v, path) => {
-    if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.entity === 'string') bound.push([path, v]);
+    if (v && typeof v === 'object' && !Array.isArray(v) && v.map_range && typeof v.map_range.entity === 'string') bound.push([path, v.map_range]);
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
   };
   for (const o of on.objects) walk(o, o.id);
@@ -117,8 +120,8 @@ test('power follows an entity with its attribute and input range, or holds a num
   assert.ok(!JSON.stringify(on.objects).includes('[[['));
   // the beam: each glow out below its share, whatever the range (the output starts below 0)
   const lights = on.objects.filter((o) => /^m_light_\d+$/.test(o.id));
-  assert.deepEqual(lights[0].opacity.output[0], 0);
-  assert.ok(lights.at(-1).opacity.output[0] < 0);
+  assert.deepEqual(m(lights[0].opacity).output[0], 0);
+  assert.ok(m(lights.at(-1).opacity).output[0] < 0);
   // an entity id alone: input from the entity (min and max, else 0 to 100)
   assert.deepEqual(wormholePower('input_number.p').bind, { entity: 'input_number.p' });
   assert.equal(wormholePower('input_number.p').fixed, null);
@@ -126,10 +129,10 @@ test('power follows an entity with its attribute and input range, or holds a num
   assert.equal(wormholePower({ entity: '' }).fixed, null);
   // by state: each state's power (0 to 100) becomes each setting's own value, default too
   const tv = wormholeMouth({ prefix: 'm', at: 'a', aim: 'b', radius: 10, depth: 4, power: { entity: 'media_player.tv', playing: 100, paused: 40, default: 0 } });
-  const tvGas = tv.objects.find((o) => o.id === 'm_gas').radius;
+  const tvGas = m(tv.objects.find((o) => o.id === 'm_gas').radius);
   assert.deepEqual(tvGas, { entity: 'media_player.tv', output: [2.363, 15.75], playing: 15.75, paused: 7.718, default: 2.363, smooth: 1500 });
-  assert.equal(tv.objects.find((o) => o.id === 'm_funnel').well.morph.paused, 0.6);
-  assert.equal(tv.objects.find((o) => o.id === 'm_light_16').opacity.playing, 0.04);
+  assert.equal(m(tv.objects.find((o) => o.id === 'm_funnel').well.morph).paused, 0.6);
+  assert.equal(m(tv.objects.find((o) => o.id === 'm_light_16').opacity).playing, 0.04);
   // a number: where that power puts each setting; 100 and none are fully open
   const half = wormholeMouth({ prefix: 'm', at: 'a', aim: 'b', radius: 10, depth: 4, power: 50 });
   const funnel = half.objects.find((o) => o.id === 'm_funnel');

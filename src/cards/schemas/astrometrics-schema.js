@@ -29,6 +29,7 @@ import {
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
 import { scoped } from './scoped.js';
+import { whenSettingSchema } from './dynamic-values-schema.js';
 import { RATE_PATTERN } from '../../core/astrometrics/clock.js';
 
 // ── Small building blocks ────────────────────────────────────────────────────
@@ -70,6 +71,21 @@ const settingTemplate = {
 };
 
 /**
+ * A followed number in the shape every editor writes since 2026-12-21:
+ * `{ map_range: { entity, ... } }`, the same keys as the flat form (still read).
+ */
+const settingMapRange = {
+    type: 'object',
+    required: ['map_range'],
+    additionalProperties: false,
+    description: 'Follow an entity: { map_range: { entity, attribute, input, output, clamp, smooth, default, <state>: value } }.',
+    // the keys inside are the flat form's (settingBinding): the config checker reads them by
+    // unwrapping, as a second full copy in every setting's anyOf makes the compiled validator
+    // too large to run
+    properties: { map_range: { type: 'object', required: ['entity'], description: settingBinding.description } }
+};
+
+/**
  * A number or [a, b] on an object: the one number can follow an entity or a
  * template, and so can either side of the pair on its own (a belt's inner and
  * outer radius each from an entity; a bound side rebuilds the object).
@@ -79,8 +95,9 @@ const settingOrPair = (description) => ({
     description,
     anyOf: [
         { type: 'number' },
-        { type: 'array', items: { anyOf: [{ type: 'number' }, settingBinding, settingTemplate] }, minItems: 2, maxItems: 2 },
+        { type: 'array', items: { anyOf: [{ type: 'number' }, settingBinding, settingMapRange, settingTemplate] }, minItems: 2, maxItems: 2 },
         settingBinding,
+        settingMapRange,
         settingTemplate
     ]
 });
@@ -96,7 +113,7 @@ const setting = (description, extra = {}) => {
     const { default: def, 'x-ui-hints': hints, ...limits } = extra;
     return {
         description,
-        anyOf: [{ type: 'number', ...limits }, settingBinding, settingTemplate],
+        anyOf: [{ type: 'number', ...limits }, settingBinding, settingMapRange, settingTemplate],
         ...(def !== undefined ? { default: def } : {}),
         ...(hints ? { 'x-ui-hints': hints } : {})
     };
@@ -113,7 +130,7 @@ const wholeSetting = (description, extra = {}) => {
     const { default: def, ...limits } = extra;
     return {
         description,
-        anyOf: [{ type: 'integer', ...limits }, settingBinding, settingTemplate],
+        anyOf: [{ type: 'integer', ...limits }, settingBinding, settingMapRange, settingTemplate],
         ...(def !== undefined ? { default: def } : {})
     };
 };
@@ -171,7 +188,11 @@ const colorBinding = {
         inactive: { ...colorText, description: 'Colour while the entity is off (inactive).' },
         unavailable: { ...colorText, description: 'Colour while the entity is unavailable or unknown.' },
         zero: { ...colorText, description: 'Colour when the value is the number 0.' },
-        non_zero: { ...colorText, description: 'Colour when the value is any other number.' }
+        non_zero: { ...colorText, description: 'Colour when the value is any other number.' },
+        input: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[low, high] of the entity\'s value, with output: two colours blend across it. Default the entity\'s min and max attributes, else 0 to 100.' },
+        output: { type: 'array', items: colorText, minItems: 2, maxItems: 2, description: 'Two colours the entity\'s value blends between (with input).' },
+        clamp: { type: 'boolean', default: true, description: 'false: a value outside input carries on past the ends.' },
+        smooth: { type: 'number', minimum: 0, description: 'Not used by colours (they step); accepted so a value copied from another card checks.' }
     },
     additionalProperties: { ...colorText, description: 'Colour for a state ("heat", "red") or a range ("above:80", "below:20", "between:20:80").' }
 };
@@ -181,7 +202,15 @@ const colorBinding = {
  * with its own entity (colorBinding). The object rebuilds when it changes.
  * @param {string} description
  */
-const objectColor = (description) => ({ description, anyOf: [colorText, colorBinding] });
+const colorMapRange = {
+    type: 'object',
+    required: ['map_range'],
+    additionalProperties: false,
+    description: 'Follow an entity: { map_range: { entity, attribute, input, output, default, <state>: colour } }.',
+    // the keys inside are colorBinding's, checked by unwrapping (see settingMapRange)
+    properties: { map_range: { type: 'object', required: ['entity'], description: colorBinding.description } }
+};
+const objectColor = (description) => ({ description, anyOf: [colorText, colorBinding, colorMapRange] });
 
 /**
  * A sub-part of an object (its coma, its major lines, its edges): the part's
@@ -423,9 +452,10 @@ const cameraSchema = {
         fly_duration: number('How long a fly-to takes, ms. Under reduced motion the camera jumps.', { minimum: 0, default: 1600 }),
         ease: { type: 'string', default: 'inOutCubic', description: 'Easing of a fly-to (an anime.js easing name, such as inOutCubic, outQuad, linear).' },
         warp: {
-            description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { entity } (and attribute): fly-tos streak while it is on (on, true, or a number above 0), such as an input_boolean. Off under reduced motion.',
-            oneOf: [
+            description: 'Every fly-to streaks the stars and dust (warp); a view\'s own warp wins. Or { when: { entity } }: fly-tos streak while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds. The older { entity, attribute } form still works. Off under reduced motion.',
+            anyOf: [
                 { type: 'boolean', default: false },
+                whenSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp fly-tos from an entity',
@@ -649,7 +679,7 @@ const pointSchema = {
         style: styleNameSchema('Label style: a built-in (title 34 px, major 20 px, minor 13 px, tiny 10 px; larger ones win when labels overlap) or one of yours in labels.styles. Default minor.'),
         marker: { type: 'string', enum: [...MARKERS], default: 'none', description: 'Marker drawn at the point: dot, triangle, diamond, square, reticle (a target ring), ship (a starship from above), starbase (a station: stands in for a model far away), moon_phase (the moon\'s lit part, from the sky) or none. A point with a marker can be tapped.' },
         color: { ...stateColorSchema, description: 'The point\'s colour: the marker, and the default for its text fields. A colour or a state map by the point\'s entity (a selected key while it is selected). CSS variables stay live, so alert modes recolour. Default by style: moonlight for title and major, the theme text colour for minor and tiny.' },
-        visible: { type: 'boolean', default: true, description: 'false hides the label, marker and card (the point still places other things). Rules use it to hide and show points.' },
+        visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the label, marker and card (the point still places other things). Rules use it to hide and show points.' },
         opacity: setting('Opacity of the label and marker, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
         priority: setting('Which label wins when two overlap (higher wins; then the nearer one). Default by style: title 100, major 80, minor 40, tiny 10 (labels.styles can set its own).'),
         leader: { type: 'boolean', default: true, description: 'With a model, globe or cube sitting at the point (its at: names the point), the label stands off the object\'s edge on screen; true draws a thin line from the edge to the label, false leaves it out.' },
@@ -680,7 +710,7 @@ const objectCommon = {
         examples: ['motion'],
         description: 'motion: an object at a moving point turns its +z (a built-in model\'s bow) toward where the point is going, upright. Before the point first moves (and under reduced motion) a point on a spinning object faces along the spin. A point id: the object turns toward that point, wherever it is in the scene: its +z, or for an object round an axis (a grid other than a plane, a ring, a belt, a galaxy, a whirlpool nebula) down its axis, so a well\'s throat leads to it. rotation applies on top. Default: the object keeps its rotation.'
     },
-    visible: { type: 'boolean', default: true, description: 'false hides the object (its points still work).' },
+    visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the object (its points still work).' },
     hide_in_systems: hideInSystems('Hide it while the camera is inside a star system (a system object: within a few times its size, the camera works in its units): galaxy-scale lines and volumes then step aside instead of crossing the close-ups. Outside every system it shows as usual.'),
     look: objectLook('the object', true),
     opacity: setting('Opacity of the whole object, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),
@@ -804,7 +834,7 @@ const gridObject = {
         size: scoped({ key: 'shape', equals: 'plane' }, settingOrPair('plane: width and depth [w, d], scene units (one number for a square). Default 200.')),
         radius: scoped({ key: 'shape', in: ['disc', 'dome', 'sphere', 'cylinder', 'well'] }, {
             description: 'disc, dome, sphere, cylinder, well (its rim): radius, scene units. A disc also takes [inner, outer] for a hole in the middle. Default 100.',
-            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 2, maxItems: 2 }, settingBinding, settingTemplate]
+            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 2, maxItems: 2 }, settingBinding, settingMapRange, settingTemplate]
         }),
         height: scoped({ key: 'shape', equals: 'cylinder' }, setting('cylinder: height, scene units. Default the radius.', { exclusiveMinimum: 0 })),
         depth: scoped({ key: 'shape', equals: 'well' }, setting('well: depth below the rim, scene units (the rim is at the object\'s position). Follows an entity smoothly, in place. Default the radius.', { exclusiveMinimum: 0 })),
@@ -922,7 +952,7 @@ const volumeObject = {
         height: scoped({ key: 'shape', in: ['sector', 'prism'] }, tuple(2, 'sector and prism: bottom and top [y0, y1], scene units. Default [0, 10].')),
         size: scoped({ key: 'shape', equals: 'box' }, {
             description: 'box: [width, height, depth], scene units, or one number for a cube. Default 20.',
-            anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
+            anyOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, settingBinding, settingMapRange, settingTemplate]
         }),
         cells: {
             type: 'object',
@@ -1127,7 +1157,7 @@ const cubeObject = {
         shape: { type: 'string', enum: [...CUBE_SHAPES], default: 'borg', description: 'borg (default): the Borg cube. box: a shaded box with its edges.', enumDescriptions: { borg: 'The Borg cube, ray-marched machinery under a rail lattice', box: 'A shaded box with its edges drawn' } },
         size: {
             description: 'Its size, scene units: one number for a cube, or [x, y, z] for a box. Default 20.',
-            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
+            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingMapRange, settingTemplate]
         },
         color: scoped({ key: 'shape', equals: 'borg' }, objectColor('borg: the light from inside and the tint of the hull (default var(--lcards-green-medium)). box: the box colour (default var(--lcards-gray-medium)).')),
         glow: scoped({ key: 'shape', equals: 'borg' }, part('borg: the glow spots.', {
@@ -1362,7 +1392,7 @@ const lightningObject = {
         radius: setting('The region: a ball this big round the object, scene units. Default 50.', { exclusiveMinimum: 0 }),
         size: {
             description: 'Or a box [width, height, depth] (one number for a cube), scene units. Replaces radius.',
-            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
+            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingMapRange, settingTemplate]
         },
         count: scoped({ key: 'mode', equals: 'column' }, wholeSetting('column: how many columns, spread over the region.', { minimum: 1, maximum: 10, default: 1 })),
         speed: scoped({ key: 'mode', equals: 'column' }, setting('column: how fast the held bolts crawl (take a new shape) and flicker: 1 (default) as drawn, 0.5 half as fast, 0 still. Strikes are timed by rate and flash.', { minimum: 0, default: 1 })),
@@ -1458,7 +1488,7 @@ const nebulaObject = {
         radius: setting('The clouds sit inside a ball this big round the object, scene units. Default 100.', { exclusiveMinimum: 0 }),
         size: {
             description: 'Or inside a box [width, height, depth] (one number for a cube), scene units. Replaces radius.',
-            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingTemplate]
+            anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'array', items: { type: 'number', exclusiveMinimum: 0 }, minItems: 3, maxItems: 3 }, settingBinding, settingMapRange, settingTemplate]
         },
         count: wholeSetting('How many clouds the seed places (the background preset\'s key).', { minimum: 1, maximum: 10, default: 4 }),
         clouds: {
@@ -1693,9 +1723,10 @@ export const astrometricsSchema = {
             ]
         },
         warp: {
-            description: 'Go to warp: the backdrop stars and dust streak along the view and the warp starfield (spectrum streaks) streams past behind the scene, at warp_factor; false drops out of warp. Or { entity } (and attribute): at warp while it is on (on, true, or a number above 0), such as an input_boolean. Nothing under reduced motion. (camera.warp is different: streaks during a fly-to.)',
-            oneOf: [
+            description: 'Go to warp: the backdrop stars and dust streak along the view and the warp starfield (spectrum streaks) streams past behind the scene, at warp_factor; false drops out of warp. Or { when: { entity } }: at warp while the entity is on (on, true, or a number above 0), such as an input_boolean, or while a comparison in when holds (state, above, ...). The older { entity, attribute } form still works. Nothing under reduced motion. (camera.warp is different: streaks during a fly-to.)',
+            anyOf: [
                 { type: 'boolean' },
+                whenSettingSchema,
                 {
                     type: 'object',
                     description: 'Warp from an entity',
@@ -1720,14 +1751,14 @@ export const astrometricsSchema = {
                 date: {
                     'x-ui-hints': { widget: 'date' },
                     description: 'The date the scene starts at: now (the default) or a date and time. In YAML an ISO date or date and time (2026-10-30, 2026-10-30T12:00:00Z; a date alone is midnight UTC). Or { entity } to follow a date and time helper (an input_datetime), or a template.',
-                    anyOf: [{ type: 'string' }, settingBinding],
+                    anyOf: [{ type: 'string' }, settingBinding, settingMapRange],
                     default: 'now',
                     examples: ['now', '2026-10-30', '1969-07-20T20:17:00Z']
                 },
                 rate: {
                     'x-ui-hints': { widget: 'rate' },
                     description: 'How fast the date runs: live (real time, the default), paused (0), or an amount of time per second. In YAML days per second (1 is a day a second, 30 a month, 365.25 a year; 0 holds it; negative runs back), or with a unit as the time slider shows it: 1 h/s (an hour a second), 30 d/s, 1 y/s, -1 d/s (units s, min, h, d, w, mo, y). Or { entity, output } to follow an entity, or a template.',
-                    anyOf: [{ type: 'number' }, { type: 'string', enum: ['live'] }, { type: 'string', pattern: RATE_PATTERN }, settingBinding, settingTemplate],
+                    anyOf: [{ type: 'number' }, { type: 'string', enum: ['live'] }, { type: 'string', pattern: RATE_PATTERN }, settingBinding, settingMapRange, settingTemplate],
                     default: 'live'
                 }
             }

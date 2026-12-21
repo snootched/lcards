@@ -10,7 +10,7 @@ description: Make a card setting follow an entity. A number, a colour or an on/o
 - In a card editor, click the link button (a chain-link icon to the right of a field). That is all most people need.
 - In YAML, write the setting as `map_range` (numbers and colours), as `when` (on and off), or as a JavaScript template.
 - A linked number or colour glides to its new value instead of jumping (on a chart it changes at once).
-- It works on the button, elbow, slider, chart, data grid and select menu.
+- It works on the button, elbow, slider, chart, data grid, select menu and astrometrics card, in the same form.
 
 ::: tip Try it
 Open any button in the editor, go to the Config tab and click the link button beside Height. Pick an entity, and the button's height follows it.
@@ -20,6 +20,7 @@ Open any button in the editor, go to the Config tab and click the link button be
 |--------------|----------------|
 | [In the Editor](#in-the-editor) | The link button and the panel it opens |
 | [Numbers and Colours](#numbers-and-colours) | `map_range`: a value between two ends |
+| [By State](#by-state) | `map_range`: a value for each state, and a default |
 | [On and Off](#on-and-off) | `when`: a switch that is on while a condition holds |
 | [Templates](#templates) | A JavaScript template, for anything else |
 | [Gliding](#gliding) | `smooth`: how fast a value moves to its new one |
@@ -30,12 +31,12 @@ Open any button in the editor, go to the Config tab and click the link button be
 
 **A field that can follow an entity has a link button beside it: a chain-link icon to the right of the field.** Click it and the field turns into a small panel; click the unlink button (a crossed-out link) in the panel's header to go back to a plain value. What the panel writes is the YAML described in the sections below.
 
-- A number or a colour shows the entity, the range the entity moves over, and the setting's value at each end of that range.
+- A number or a colour shows the entity, then a choice of Range (the range the entity moves over, and the setting's value at each end) or By state (a value for each state), and a Default.
 - For an entity that is on or off (a switch, a door, a media player), the panel asks for the value when off and the value when on in place of the range.
 - A switch shows the entity and a comparison: is, is not, is above, is at least, is below, is at most, or is between (above one number and below another).
 - Leave the entity empty to follow the card's own entity.
 - A number or a switch has two choices at the top of its panel, Entity and Template. Template swaps the fields for a code box holding a [JavaScript template](#templates), and you can go back and forth without losing either one. Emptying the code box gives the field its plain value back.
-- The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, on the segments and groups of a button's drawing (the Segments tab), in the Chart Studio, and on the parameters of animations and background effects.
+- The link button appears on the fields of the card editors, on colour states, borders, paddings and zone bounds, on the segments and groups of a button's drawing (the Segments tab), in the Chart Studio and the Astrometrics Studio, and on the parameters of animations and background effects.
 - Unlinking puts back the value the field had before you linked it.
 
 ## Numbers and Colours
@@ -45,8 +46,9 @@ Open any button in the editor, go to the Config tab and click the link button be
 - Two numbers in `output` are mapped in between: with `input: [0, 100]` and `output: [2, 10]`, an entity at 50 gives 6.
 - Two colours in `output` are blended. A colour can follow as a whole, or as one state of a [state colour](colours/state-maps).
 - Without `entity`, the card's own entity is followed.
-- While the entity has no number and is not on or off (`unavailable`, say), the setting falls back to its default.
+- While the entity has no number and is not on or off (`unavailable`, say), the setting takes `default`, else its own default.
 - To follow another entity than the card's own, add `entity: sensor.grid_power` inside `map_range`.
+- `input` can be left out: the entity's own `min` and `max` (an input number has them) are used, else 0 to 100.
 
 ```yaml live controls
 # Drag the slider: the icon turns from 0 to 360 degrees,
@@ -84,22 +86,24 @@ style:
 ::: details More about map_range
 - **Past the ends:** the value stops at the ends of `output` when the entity leaves `input`. Set `clamp: false` to let a number carry on past them; a colour always stops at its two ends.
 - **An attribute:** set `attribute` to follow an attribute of the entity (a light's `brightness`) in place of its state.
+- **No output:** without `output`, a number setting takes the entity's number as it is, and a colour setting takes the entity's own colour (a light's `rgb_color` attribute). Your card's own light colour is already a choice in a [state colour](colours/state-maps) (`match-light`); this is for following another entity's colour.
 - **Colours and alerts:** a followed colour is a blend of the two colours as you wrote them, so theme variables in it still change with an alert mode.
 - **Elsewhere:** [animations](animations/timing-and-easing), [background animations](effects/background-animations/binding-and-animation) and a [shape texture](/cards/button/textures)'s `config` take `map_range` in the same form.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `map_range.entity` | string | the card's `entity` | The entity to follow |
+| `map_range.entity` | string | the card's `entity` | The entity to follow; required on an astrometrics card, which has no entity of its own |
 | `map_range.attribute` | string | - | Follow this attribute instead of the state. `brightness_pct` reads a light's brightness as `0` to `100` (`0` while it is off) |
-| `map_range.input` | `[low, high]` | required | The range the entity's number moves over |
-| `map_range.output` | `[low, high]` | required | The setting's value at each end of `input`: two numbers or two colours |
+| `map_range.input` | `[low, high]` | the entity's `min` and `max`, else `[0, 100]` | The range the entity's number moves over |
+| `map_range.output` | `[low, high]` | - | The setting's value at each end of `input`: two numbers or two colours. Left out: the entity's number as it is, or for a colour the entity's own colour |
 | `map_range.clamp` | boolean | `true` | Hold the value at the ends of `output` when the number leaves `input`; `false` lets it run on |
 | `map_range.smooth` | number | `300` | How long the value glides to a new one, in ms; `0` changes it at once. See [Gliding](#gliding) |
+| `map_range.default` | number or colour | - | The value while nothing else gives one. See [By State](#by-state) |
 
 ### An Entity That Is On or Off
 
-**An entity with no number, such as a switch, a door or a media player, counts as 1 while it is on and 0 while it is off.** Give `input: [0, 1]`, and `output` is the setting's value when off and when on.
+**An entity with no number, such as a switch, a door or a media player, gives the low end of `output` while it is off and the high end while it is on.** The editor writes `input: [0, 1]` for it, so `output` reads as the value when off and when on.
 
 - "On" is any active state: `on`, `open`, `playing`, `home`, `locked` and the like, the same list the [state colours](colours/state-maps) use. Every other state is off.
 - A card's own `state_classification` changes what counts as on for it.
@@ -130,6 +134,51 @@ style:
         input: [0, 1]
         output: [2, 10]
 ```
+
+## By State
+
+**Give `map_range` a value for each state, and the setting takes the value of the state the entity is in: a border 8 px wide while the player plays, 4 px while it is paused.** It works like a [state colour](colours/state-maps), with the same words, for any setting that can follow an entity, numbers included, and for any entity.
+
+- The state words are the state colours': a state the entity can be in (`playing`, `heat`), `active`, `inactive`, `unavailable`, `zero`, `non_zero`, and ranges (`above:80`, `below:20`, `between:20:80`). The most exact match wins, as with state colours.
+- The order is: a matching state, then the range (`input` and `output`, if given), then `default`. With none of them, the setting keeps its own default.
+- With `attribute`, the states are matched against the attribute's value.
+- In the editor, choose By state in the panel: the state list of the colour section, with a number or a colour for each state.
+
+```yaml live controls
+# Pick a mode: the border is 2 px in alpha, 8 in beta and
+# 14 in gamma; the background is blue in alpha, red otherwise
+type: custom:lcards-button
+entity: input_select.lcards_test_mode
+preset: lozenge
+text:
+  name:
+    content: BY STATE
+    show: true
+style:
+  card:
+    color:
+      background:
+        map_range:
+          alpha: var(--lcars-blue)
+          default: var(--lcars-red)
+  border:
+    color: var(--lcars-orange)
+    width:
+      map_range:
+        alpha: 2
+        beta: 8
+        gamma: 14
+```
+
+::: details More about values per state
+- **A misspelt word:** any key that is not one of the `map_range` words is read as a state, so `smoth: 800` would be a state named `smoth`. The [config checker](/getting-started/config-checker) warns about a near miss.
+- **A colour state that follows an entity:** the other way round works too. In a [state colour](colours/state-maps), one state (say `active`) can itself be a `map_range`, blending two colours while the card is in that state.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `map_range.<state>` | number or colour | - | The value while the entity is in this state, or its value is in this range (`above:80`, `between:20:80`) |
+| `map_range.default` | number or colour | - | The value when no state matches and the range gives nothing |
 
 ## On and Off
 
@@ -249,7 +298,7 @@ style:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `map_range.smooth` | number | `300` | How long the value glides to a new one, in ms; `0` changes it at once |
+| `map_range.smooth` | number | `300` (`600` on an astrometrics card) | How long the value glides to a new one, in ms; `0` changes it at once |
 
 ## Follow or Rule
 
@@ -265,7 +314,7 @@ style:
 
 ## Where It Works
 
-**The button, elbow, slider, chart, data grid and select menu take followed settings, however deep the setting sits in the card's config: `height`, `style.border.width`, a text field's `font_size`, a chart's `style.stroke.width`.** A few settings and places do not.
+**The button, elbow, slider, chart, data grid, select menu and astrometrics card take followed settings, however deep the setting sits in the card's config: `height`, `style.border.width`, a text field's `font_size`, a chart's `style.stroke.width`.** A few settings and places do not.
 
 | Where | Follows |
 |-------|---------|
@@ -275,5 +324,5 @@ style:
 | Inside lists (a slider's `ranges`, a chart's `sources`) | No |
 | Actions | No |
 | Structure, timing and formatting (`grid_options`, `z_index`, a slider's `control` range, tween and tracer durations, decimals, dash patterns, column and row counts) | No |
-| The astrometrics card | No: it has its own way to follow entities, see [Data](/cards/astrometrics/data) |
+| The astrometrics card: numbers and colours of points and objects, and the card's time settings | Yes: `map_range` and templates; `visible` on a point or object, `warp` and `camera.warp` take `when`. See [Live Data](/cards/astrometrics/data#settings-from-entities) |
 | The master systems display card | No |

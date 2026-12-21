@@ -54,6 +54,7 @@ import { uixThemeOptOut } from '../utils/uix-theme.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { ensureFont } from '../utils/font-watch.js';
 import { readAttribute } from '../utils/entity-attribute.js';
+import { resolveFollow } from '../core/bindings/follow-value.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { actionSoundEvent, deniedBeforeRunning } from '../base/LCARdSActionHandler.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -74,7 +75,6 @@ import { sanitizeSvg, extractViewBox, extractDataUriContent, escapeXmlAttribute 
 import { applyBaseSvgFilters } from '../msd/utils/BaseSvgFilters.js';
 import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/BackgroundAnimationRenderer.js';
 import { CANVAS_TEXTURE_PRESETS } from '../core/packs/textures/presets/index.js';
-import { mapRangeOutput } from '../utils/linearMap.js';
 import { compareThreshold } from '../utils/comparison-utils.js';
 import { CanvasTextureRenderer } from '../core/packs/textures/CanvasTextureRenderer.js';
 
@@ -4539,25 +4539,13 @@ export class LCARdSButton extends LCARdSCard {
                 const mrCfg = val.map_range;
                 const entityId = mrCfg.entity || mrCfg.entity_id || this.config?.entity || null;
                 const entityObj = entityId ? (this.hass?.states?.[entityId] ?? null) : this._entity;
-                if (entityObj && Array.isArray(mrCfg.input) && mrCfg.input.length === 2 &&
-                    Array.isArray(mrCfg.output) && mrCfg.output.length === 2) {
-                    const rawValue = mrCfg.attribute ? readAttribute(entityObj, mrCfg.attribute) : entityObj.state;
-                    const numVal = Number(rawValue);
-                    const [inMin, inMax] = mrCfg.input.map(Number);
-                    const doClamp = mrCfg.clamp !== false;
-                    // Two numbers map linearly; two colours (any form) blend
-                    const mapped = Number.isFinite(numVal)
-                        ? mapRangeOutput(numVal, inMin, inMax, mrCfg.output, doClamp, { element: this })
-                        : undefined;
-                    if (mapped !== undefined) {
-                        evaluatedConfig[key] = mapped;
-                    } else {
-                        lcardsLog.warn(`[LCARdSButton] map_range for config.${key}: non-numeric value or output`, { rawValue, mrCfg });
-                        // the preset's own value, never the descriptor (it reached the effect as an object until 2026-12-19)
-                        if (presetDef.defaults?.[key] !== undefined) evaluatedConfig[key] = presetDef.defaults[key];
-                    }
+                // the one resolver (core/bindings/follow-value.js): a value per state, the range, default
+                const mapped = resolveFollow(mrCfg, entityObj ?? undefined, { element: this, concrete: true, classify: (e) => this._classifyEntityState(e) })?.value;
+                if (mapped !== undefined) {
+                    evaluatedConfig[key] = mapped;
                 } else {
-                    lcardsLog.warn(`[LCARdSButton] map_range for config.${key}: missing entity or invalid range`, mrCfg);
+                    lcardsLog.warn(`[LCARdSButton] map_range for config.${key}: nothing to map`, mrCfg);
+                    // the preset's own value, never the descriptor (it reached the effect as an object until 2026-12-19)
                     if (presetDef.defaults?.[key] !== undefined) evaluatedConfig[key] = presetDef.defaults[key];
                 }
             } else {

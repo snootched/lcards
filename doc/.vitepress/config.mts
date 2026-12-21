@@ -286,6 +286,7 @@ const devSidebar = [
       items: [
         { text: 'Background Animations',  link: '/architecture/internals/background-animation-system' },
         { text: 'DataSource Buffers',     link: '/architecture/internals/datasource-buffers' },
+        { text: 'Following an Entity',    link: '/architecture/internals/follow-an-entity' },
         { text: 'Home Assistant Entity Display',      link: '/architecture/internals/ha-entity-display' },
         { text: 'Home Assistant Services (internals)', link: '/architecture/internals/ha-services' },
         { text: 'Persistent Storage',     link: '/architecture/internals/storage' },

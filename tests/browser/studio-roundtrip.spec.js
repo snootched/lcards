@@ -19,6 +19,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { mountCase } from './support.js';
 import { sweepStudio } from './support-roundtrip.js';
+import { upgradeFollowValues } from '../../src/core/astrometrics/follow-walk.js';
 
 const STUDIOS = {
     'lcards-chart': 'lcards-chart-studio-dialog',
@@ -61,7 +62,10 @@ for (const { name, config } of FIXTURES) {
         test.setTimeout(180_000);
         await mountCase(page, 'button-lozenge');
         await page.evaluate(async (c) => { await customElements.whenDefined(c); await customElements.get(c).getConfigElement(); }, card);
-        const r = await page.evaluate(sweepStudio, { tag: STUDIOS[card], config });
+        // the Astrometrics Studio writes a followed value's older flat form as map_range (warp: when)
+        // when it opens: Save sends that, and the rest unchanged
+        const expected = card === 'lcards-astrometrics-card' ? upgradeFollowValues(config).config : undefined;
+        const r = await page.evaluate(sweepStudio, { tag: STUDIOS[card], config, expected });
         const real = [...r.lost.map((l) => ({ ...l, kind: 'lost' })), ...r.changed.map((c) => ({ ...c, kind: 'changed' }))]
             .filter((d) => !EQUIVALENT.some((ok) => ok(d, config)));
         expect(real, `${STUDIOS[card]}: ${r.controls} controls on ${r.tabs.join(', ')}`).toEqual([]);

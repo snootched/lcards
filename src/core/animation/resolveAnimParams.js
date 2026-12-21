@@ -12,7 +12,7 @@
  */
 
 import { lcardsLog } from '../../utils/lcards-logging.js';
-import { mapRangeOutput } from '../../utils/linearMap.js';
+import { resolveFollow } from '../bindings/follow-value.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Entity value resolution
@@ -89,38 +89,15 @@ export function resolveAnimParam(paramValue, hass) {
     return undefined;
   }
 
-  const rawValue = resolveEntityValue(entityId, hass, cfg.attribute);
-  if (rawValue === undefined) {
-    lcardsLog.warn(`[resolveAnimParams] map_range: entity not found or attribute missing: ${entityId}${cfg.attribute ? `.${cfg.attribute}` : ''}`);
+  // the one resolver (core/bindings/follow-value.js): a value per state, the range, default
+  const entity = hass?.states?.[entityId];
+  const out = resolveFollow(cfg, entity, { concrete: true });
+  if (out === undefined) {
+    lcardsLog.warn(`[resolveAnimParams] map_range: nothing to map for ${entityId}${cfg.attribute ? `.${cfg.attribute}` : ''} (no number, no matching state, no default)`, cfg);
     return undefined;
   }
-
-  const numVal = Number(rawValue);
-  if (!Number.isFinite(numVal)) {
-    lcardsLog.warn(`[resolveAnimParams] map_range: value "${rawValue}" for "${entityId}" is not numeric`);
-    return undefined;
-  }
-
-  const [inMin, inMax] = cfg.input || [];
-  const clamp = cfg.clamp !== false;
-
-  if (![inMin, inMax].every(v => Number.isFinite(Number(v)))) {
-    lcardsLog.warn('[resolveAnimParams] map_range: invalid "input" range:', cfg.input);
-    return undefined;
-  }
-
-  if (!Array.isArray(cfg.output) || cfg.output.length !== 2) {
-    lcardsLog.warn('[resolveAnimParams] map_range: "output" must be a 2-element array:', cfg.output);
-    return undefined;
-  }
-
-  const result = mapRangeOutput(numVal, Number(inMin), Number(inMax), cfg.output, clamp);
-  if (result === undefined) {
-    lcardsLog.warn('[resolveAnimParams] map_range: "output" must be two numbers or two colours:', cfg.output);
-    return undefined;
-  }
-  lcardsLog.debug(`[resolveAnimParams] map_range: ${entityId}=${numVal} → ${result}`);
-  return result;
+  lcardsLog.debug(`[resolveAnimParams] map_range: ${entityId} → ${out.value}`);
+  return out.value;
 }
 
 /**

@@ -182,10 +182,11 @@ objects:
     radius: 50
     # deeper as power rises
     depth:
-      entity: input_number.lcards_test_power
-      input: [0, 100]
-      output: [20, 70]
-      smooth: 800
+      map_range:
+        entity: input_number.lcards_test_power
+        input: [0, 100]
+        output: [20, 70]
+        smooth: 800
     well:
       shape: trumpet
       throat: 0.1
@@ -194,10 +195,11 @@ objects:
         profile: [0.02, 0.02]
       # power 100 % is open, 0 closed
       morph:
-        entity: input_number.lcards_test_power
-        input: [0, 100]
-        output: [1, 0]
-        smooth: 800
+        map_range:
+          entity: input_number.lcards_test_power
+          input: [0, 100]
+          output: [1, 0]
+          smooth: 800
     deform:
       - type: twist
         angle: 60

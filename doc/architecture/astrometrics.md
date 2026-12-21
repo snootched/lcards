@@ -18,7 +18,7 @@ The work is split so that a dashboard without an astrometrics card pays almost n
 | `src/cards/astrometrics-registry.js` | `window.lcards.cards.astrometrics` (fly-to, set-clock, set-model-scale by card `id`) | Main chunk |
 | `src/cards/astrometrics-buttons.js` | Pure layout of the camera D-pad and time slider (`cameraButtonLayout`, `TIME_STOPS`, `dpadPaths`) | Main chunk |
 | `src/core/astrometrics/names.js` | Every name the config can use (types, shapes, units, live keys), free of three.js so the schema, validator and registries can read it | Main chunk (small) |
-| `src/core/astrometrics/clock.js`, `warp-drive.js` | Clock parsing and date formatting for the time slider; the warp streak layer | Main chunk |
+| `src/core/astrometrics/clock.js`, `warp-drive.js`, `warp-follow.js` | Clock parsing and date formatting for the time slider; the warp streak layer; whether a followed `warp` is on | Main chunk |
 | `src/cards/schemas/astrometrics-schema.js` | The card schema (one branch per object type) | Lazy chunk `astrometrics-schema-*` |
 | `src/core/astrometrics/index.js` and everything it imports | The scene runtime (`createAstroScene`), scene builder, camera rig, labels, object builders | Lazy runtime chunk (with three.js in the shared three chunk) |
 | `src/core/astrometrics/effects/` | Noise shaders: `nebula`, `cube`, `fill.effect` | Lazy, only when `usesEffects(config)` |
@@ -83,6 +83,7 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 | `src/cards/astrometrics-registry.js` | The page's connected astrometrics cards by `id`; installed as `window.lcards.cards.astrometrics` | `astrometricsRegistry`, `registerAstrometricsCard`, `unregisterAstrometricsCard` |
 | `src/cards/astrometrics-buttons.js` | Pure layout of `camera.buttons` and the time slider | `cameraButtonLayout`, `dpadPaths`, `padTokenStyle`, `timeMode`, `TIME_STOPS`, `BUTTONS_IDLE_MS` |
 | `src/core/astrometrics/warp-drive.js` | `warp` / `warp_factor`: a `warp-starfield` background layer behind the scene; drives the scene's `setCruise` | `WarpDrive`, `warpOn`, `warpSpeed`, `ENGAGE_MS` |
+| `src/core/astrometrics/warp-follow.js` | `warp` and `camera.warp` that follow an entity: `{ when }` or the older `{ entity, attribute }`; a comparison in `when` decides, else the entity being on (no three.js, anime.js or DOM) | `warpFollow`, `warpFollowOn`, `warpOn` (re-exported by `warp-drive.js`) |
 | `src/core/astrometrics/clock.js` | `clock: { date, rate }` parsing and the scene clock | `SceneClock`, `parseDate`, `parseRate`, `RATE_PATTERN`, `LIVE_RATE`, `DATE_STOPS`, `formatSceneDate` |
 | `src/core/astrometrics/names.js` | Names and small pure helpers shared by schema, runtime, validator and registries | `OBJECT_TYPES`, `TYPE_GUIDE`, `LIVE_TYPE_KEYS`, `WHOLE_NUMBER_KEYS`, `UNITS`, `kmPerUnit`, `systemScale`, `realScale`, `flattenSystems`, `objectIds`, `objectById`, `withObjectPatches`, `usesEffects`, `usesModels` |
 
@@ -98,7 +99,8 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 | `frames.js` | Frames for systems at true scale (one frame per `type: system`) | `Frames`, `ROOT`, `ENTER`, `LEAVE` |
 | `camera-rig.js` | The camera as seven keys plus a projection; drag, wheel, pinch, limits, fly-to tween | `CameraRig`, `viewToKeys`, `parseLimits`, `clampKeys`, `logFlyKeys`, `lerpKeys`, `isLogFly`, `cameraPose`, `screenRay`, `rayPlane`, `DEFAULT_KEYS` |
 | `wheel-input.js` | Tells a mouse wheel, a touchpad swipe and a pinch apart (`camera.wheel`) | `classifyWheel`, `wheelAction`, `wheelZoomFactor` |
-| `bindings.js` | Settings that follow entities or templates (pure): collect, map, resolve, write back into a config | `collectBindings`, `settingConfig`, `mapEntity`, `mapNumber`, `entityColor`, `templateColor`, `dateValue`, `tourStop`, `isTourView`, `easeStep`, `objectIds` (re-exported from `names.js`), `LIVE_OBJECT_KEYS`, `DEFAULT_SMOOTH_MS` |
+| `bindings.js` | Settings that follow entities or templates: collect, map, resolve, write back into a config. `mapEntity` and `entityColor` resolve through the cards' shared `resolveFollow()` (`src/core/bindings/follow-value.js`) | `collectBindings`, `settingConfig`, `mapEntity`, `mapNumber`, `entityColor`, `whenValue`, `templateColor`, `templateBoolean`, `dateValue`, `tourStop`, `isTourView`, `easeStep`, `objectIds` (re-exported from `names.js`), `LIVE_OBJECT_KEYS`, `DEFAULT_SMOOTH_MS`; re-exports `upgradeFollowValues` |
+| `follow-walk.js` | Where a config holds settings, and the Studio's upgrade of the flat form (released 2026.11) to `{ map_range }` (`{ when }` for `warp`, `camera.warp`). Pure: no three.js or DOM, so the config checker and the bundled skill checker import it | `followSpec`, `isBinding`, `walkSettings`, `upgradeFollowValues`, `withValues`, `BINDABLE_FORMS`, `SKIP`, `COLOR_KEYS` |
 | `point-data.js` | Point positions from entities and the label fields the card resolves (templates, state colours), with their dependencies | `labelSources`, `fieldNeedsUpdate`, `bindingEntity`, `bindingValue` |
 | `looks.js` | `look: diagram / realistic / mixed` weights and part switching (pure) | `parseLook`, `lookTargets`, `stepLook`, `lookAlpha`, `partWeights`, `switchesParts`, `PART_KINDS` |
 | `recolor.js` | Colour changes crossfade in place (any type, no code of its own) | `colorBase`, `colorSlots`, `ColorFades`, `RECOLOR_MS` |
@@ -414,7 +416,7 @@ Three kinds of live data reach the scene, all resolved by the card (it owns hass
 |---|---|---|---|
 | Positions from entities | `xyz` / `polar` / `latlon` / `altaz` with `entity` on a point | `bindingEntity()`, `bindingValue()` (`point-data.js`) | `scene.updatePoints()` (no rebuild) |
 | Label fields | templates and state colour maps in text fields, a point's `color` | `labelSources()`, `fieldNeedsUpdate()` (`point-data.js`) | `scene.setLabelValues()` (no rebuild) |
-| Settings (R4b, NB2b) | any numeric key of a point or object as `{ entity, attribute, input, output, clamp, smooth }` or a template; object colours as a state map or template; `time_scale`, `warp_factor`, `clock.rate`, `clock.date`; `camera.view` as a tour; `look`, `warp`, `camera.warp` with `entity` | `collectBindings()` (`bindings.js`), `_collectSettings()` | `setLive` / `setClock` (live), else `scene.patch()` (rebuild or crossfade) |
+| Settings (R4b, NB2b; one shape 2026-12-21) | any numeric key of a point or object as `{ map_range: { entity, attribute, input, output, clamp, smooth, default, <state> } }` (the flat form without the wrapper is still read) or a template; object colours the same, as a state map or a template; `visible` on a point or object as `{ when }` (binding kind `bool`); `time_scale`, `warp_factor`, `clock.rate`, `clock.date`; `camera.view` as a tour; `look` with `entity`; `warp`, `camera.warp` as `{ when }` or with `entity` (`warp-follow.js`, re-read on their own by `_cardWarpKey()`) | `collectBindings()` (`bindings.js`), `_collectSettings()` | `setLive` / `setClock` (live), else `scene.patch()` (rebuild or crossfade) |
 
 ```mermaid
 flowchart TD

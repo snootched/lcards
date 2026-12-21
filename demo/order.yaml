@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, follow-one-shape, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -125,6 +125,16 @@ releases:
           - "Open any of these cards in the editor: the link buttons are on the Elbow Design tab and the Segments tab."
         session: "Entity bindings 2026-12-20"
         docs: /core/follow-an-entity
+        public: true
+      - file: follow-one-shape
+        summary: "One shape: a value per state and a default on every card, and the astrometrics card writes the same map_range"
+        description:
+          - "Pick a MODE: BY STATE has a 2, 8 or 14 px border in alpha, beta or gamma, and is blue in alpha, red in any other mode (the default)."
+          - "Move VALUE: STATE THEN RANGE blends from blue to orange, and turns red above 90 (a matching state wins over the range)."
+          - "Tap TOGGLE: ON OR OFF has a 2 px border while off and 14 px while on; the station on the astrometrics card shows only while it is on (visible takes when)."
+          - "The shield round the station follows MODE for its colour and VALUE for its opacity, written as map_range. Open it in the Astrometrics Studio: the link panel is the one the card editors use, with Range and By state."
+        session: "Astrometrics parity 2026-12-21"
+        docs: /core/follow-an-entity#by-state
         public: true
       - file: layout-entrance
         summary: "Layout entrance: the panels power up one after another when the view opens (CRT effect, outward), and a layout card flickers its own cells in"

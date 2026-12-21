@@ -10,6 +10,7 @@ This section documents lower-level implementation details under the [core subsys
 |------|----------------|
 | [Background Animation System](#background-animation-system) | Canvas2D and WebGL (three.js) rendering of animated card backgrounds |
 | [DataSource Buffers](#datasource-buffer-structure) | Internal buffer and processor-output data shape |
+| [Following an Entity](#following-an-entity) | `map_range` and `when`: the one resolver, how cards and the astrometrics card apply followed settings, the editor panel |
 | [Home Assistant Entity Display](#home-assistant-entity-display-utility) | Locale-aware entity value formatting |
 | [Home Assistant Services: Implementation Notes](#home-assistant-services-implementation-notes) | Backend action architecture and the server-push channel |
 | [Shape Texture System](#shape-texture-system) | Canvas2D textures and effects clipped inside button and elbow shapes |
@@ -34,6 +35,16 @@ Consult this when implementing a new background effect, configuring background a
 Documents the internal shape of datasource data objects: the main `v` buffer holding raw entity values, and named processor buffers holding outputs from unit conversion, moving averages, rate calculations, and other pipeline stages.
 
 Consult this when referencing datasource values in templates (`{ds:source.buffer}`), configuring processors, or accessing buffers directly via `DataSourceManager`.
+
+---
+
+## Following an Entity
+
+[Full reference →](./follow-an-entity.md)
+
+How a setting that follows an entity (`map_range`, `when`, a whole-value template) is written, resolved and applied: one resolver for every card and the astrometrics card (`resolveFollow()`, in the order a matching state, the range, `default`), the cards' lowest rule patch with its glide, the astrometrics card's own pipeline and the Studio's upgrade of its older flat form, and the shared editor panel.
+
+Consult this when adding a setting that can follow an entity, or when a followed value does not change as expected.
 
 ---
 

@@ -70,7 +70,7 @@ test('what validated before still validates, and map_range validates where a num
         assert.equal(wide(config), true, JSON.stringify(wide.errors));
     }
     // still wrong: a bad value, a bad descriptor, map_range where it is not taken
-    for (const config of [{ size: 'big' }, { size: -1 }, { size: { map_range: { input: [0, 1] } } }, { size: { map_range: MR.map_range, extra: 1 } }, { show: MR }, { name: MR }]) {
+    for (const config of [{ size: 'big' }, { size: -1 }, { size: { map_range: { input: [0, 1], output: 'big' } } }, { size: { map_range: MR.map_range, extra: 1 } }, { show: MR }, { name: MR }]) {
         assert.equal(wide(config), false, JSON.stringify(config));
     }
 });
@@ -114,7 +114,9 @@ test('colours: a colour setting and each state of a state map take map_range; th
     assert.ok(ok({ card: { color: { background: '#ff9900' } } }));
     assert.ok(ok({ card: { color: { background: { default: '#ff9900' } } } }));
     assert.equal(ok({ card: { color: { background: { default: 12 } } } }), false, 'a state colour is still a colour');
-    assert.equal(ok({ card: { color: { background: { map_range: { input: [0, 1] } } } } }), false, 'map_range still needs output');
+    // since 2026-12-21 output, input and the rest are optional (a value per state, default, the entity's own colour)
+    assert.equal(ok({ card: { color: { background: { map_range: { input: [0, 1] } } } } }), true, 'map_range with no output: the entity\'s own colour');
+    assert.equal(ok({ card: { color: { background: { map_range: { output: 'red' } } } } }), false, 'output is a pair');
     // an editor field sees the state map as it was
     const bg = getButtonSchema().properties.style.properties.card.properties.color.properties.background;
     const plain = withoutDynamicBranch(bg);
