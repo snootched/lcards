@@ -25,7 +25,7 @@ const isPlainColor = (s) => !!s && (s === simpleColorSchema || (Array.isArray(s.
 
 /** A colour, or one that can also follow an entity (astrometrics objectColor) @param {any} s */
 const isColor = (s) => isPlainColor(s)
-  || (Array.isArray(s?.anyOf) && s.anyOf.some(isPlainColor) && s.anyOf.every((/** @type {any} */ b) => isPlainColor(b) || isBindingSchema(b)));
+  || (Array.isArray(s?.anyOf) && s.anyOf.some(isPlainColor) && s.anyOf.every((/** @type {any} */ b) => isPlainColor(b) || isBindingSchema(b) || isWrappedFollowSchema(b)));
 
 /** A list of colours @param {any} s */
 const isColorArray = (s) => hasType(s, 'array') && isColor(s.items);
@@ -71,6 +71,9 @@ const isPointRef = (s) => Array.isArray(s?.oneOf) && s.oneOf.length === 2
 /** The `{ entity, ... }` branch of a bindable setting (R4b) @param {any} b */
 const isBindingSchema = (b) => hasType(b, 'object') && !!b?.properties?.entity && Array.isArray(b?.required) && b.required.includes('entity');
 
+/** The `{ map_range: ... }` and `{ when: ... }` branches (the shape the editors write since 2026-12-21) @param {any} b */
+const isWrappedFollowSchema = (b) => hasType(b, 'object') && (!!b?.properties?.map_range || !!b?.properties?.when) && Array.isArray(b?.required);
+
 /** A template-only string branch (a pattern, no enum) @param {any} b */
 const isTemplateSchema = (b) => hasType(b, 'string') && !b.enum && typeof b.pattern === 'string';
 
@@ -89,7 +92,7 @@ export const isBindable = (s) => Array.isArray(s?.anyOf) && s.anyOf.some(isBindi
 export function settingNumber(s) {
   const alts = s?.anyOf;
   if (!Array.isArray(alts) || !alts.some(isBindingSchema)) return null;
-  const rest = alts.filter((b) => !isBindingSchema(b) && !isTemplateSchema(b));
+  const rest = alts.filter((b) => !isBindingSchema(b) && !isWrappedFollowSchema(b) && !isTemplateSchema(b));
   return rest.length === 1 && isNumberSchema(rest[0]) ? rest[0] : null;
 }
 
@@ -157,7 +160,7 @@ export function fieldKind(s, key) {
     // a view name, or a guided tour ({ entity, views }): text; a tour is edited as YAML
     if (all.length === 2 && all.some((b) => hasType(b, 'string') && !b.enum) && all.some(isBindingSchema)) return 'text';
     // a binding or template branch does not change the field (a bind button is added)
-    const alts = all.filter((b) => !isBindingSchema(b) && !isTemplateSchema(b));
+    const alts = all.filter((b) => !isBindingSchema(b) && !isWrappedFollowSchema(b) && !isTemplateSchema(b));
     // true / false, or an entity it follows (warp): a checkbox, the entity form as YAML
     if (alts.length === 1 && hasType(alts[0], 'boolean')) return 'boolean';
     if (alts.length === 2) {
@@ -210,7 +213,7 @@ export function choiceOptions(s) {
   const all = s?.oneOf ?? s?.anyOf;
   if (!Array.isArray(all)) return null;
   // a binding or template branch (R4b) does not change the menu
-  const alts = all.filter((b) => !isBindingSchema(b) && !isTemplateSchema(b));
+  const alts = all.filter((b) => !isBindingSchema(b) && !isWrappedFollowSchema(b) && !isTemplateSchema(b));
   const words = alts.filter((b) => hasType(b, 'string') && Array.isArray(b.enum));
   const bool = alts.some((b) => hasType(b, 'boolean'));
   const number = alts.some(isNumberSchema);

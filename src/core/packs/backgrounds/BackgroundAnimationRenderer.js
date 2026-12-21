@@ -18,8 +18,7 @@ import { isComputedColor } from '../../themes/color-syntax.js';
 import { isTemplateString } from '../../../utils/template-string.js';
 import { LCARdSCardTemplateEvaluator } from '../../templates/LCARdSCardTemplateEvaluator.js';
 import { TemplateDetector } from '../../templates/TemplateDetector.js';
-import { mapRangeOutput } from '../../../utils/linearMap.js';
-import { readAttribute } from '../../../utils/entity-attribute.js';
+import { resolveFollow } from '../../bindings/follow-value.js';
 import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 import { animate, utils } from 'animejs';
 import { EffectHandle } from './effect-handle.js';
@@ -285,39 +284,14 @@ export class BackgroundAnimationRenderer {
       entityObj = entity ?? null;
     }
 
-    if (!entityObj) {
-      lcardsLog.warn('[BackgroundAnimation] map_range: entity not found', { entityId, cfg });
-      return undefined;
-    }
-
-    const rawValue = cfg.attribute
-      ? readAttribute(entityObj, cfg.attribute)
-      : entityObj.state;
-
-    const numVal = Number(rawValue);
-    if (!Number.isFinite(numVal)) {
-      lcardsLog.warn(`[BackgroundAnimation] map_range: value "${rawValue}" is not numeric`, cfg);
-      return undefined;
-    }
-
-    if (!Array.isArray(cfg.input) || cfg.input.length !== 2) {
-      lcardsLog.warn('[BackgroundAnimation] map_range: "input" must be a 2-element array', cfg);
-      return undefined;
-    }
-    if (!Array.isArray(cfg.output) || cfg.output.length !== 2) {
-      lcardsLog.warn('[BackgroundAnimation] map_range: "output" must be a 2-element array', cfg);
-      return undefined;
-    }
-
-    const [inMin, inMax]   = cfg.input.map(Number);
-    const clamp = cfg.clamp !== false; // default true
+    // the one resolver (core/bindings/follow-value.js): a value per state, the range, default
     const element = this.cardInstance instanceof Element ? this.cardInstance : null;
-
-    const result = mapRangeOutput(numVal, inMin, inMax, cfg.output, clamp, { element });
-    if (result === undefined) {
-      lcardsLog.warn('[BackgroundAnimation] map_range: "output" must be two numbers or two colours', cfg);
+    const out = resolveFollow(cfg, entityObj ?? undefined, { element, concrete: true });
+    if (out === undefined) {
+      lcardsLog.warn('[BackgroundAnimation] map_range: nothing to map (no entity, no number, no matching state, no default)', { entityId, cfg });
+      return undefined;
     }
-    return result;
+    return out.value;
   }
 
   /**

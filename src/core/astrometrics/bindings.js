@@ -51,6 +51,8 @@ import { BINDABLE_FORMS } from './placements.js';
 import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS, SETTING_WORDS, objectIds } from './names.js';
 import { stateKeyFor } from '../../utils/state-color-resolver.js';
 import { isColorValue } from '../themes/color-syntax.js';
+import { resolveFollow } from '../bindings/follow-value.js';
+import { isMapRangeValue, isWhenValue, resolveWhen } from '../bindings/dynamic-values.js';
 
 /** How long a live key eases to a new value, ms (`smooth` on the binding) */
 export const DEFAULT_SMOOTH_MS = 600;
@@ -86,12 +88,26 @@ const COLOR_KEYS = new Set(['color', 'colors', 'fill_color', 'color_a', 'color_b
  * @property {boolean} live - the scene changes it in place and eases (else the object rebuilds)
  * @property {number} [most] - a live key the object builds for the most it can reach (LIVE_TYPE_KEYS `most`)
  * @property {number} smooth - ease time, ms (0: step)
- * @property {'number' | 'whole' | 'date' | 'color'} kind - clock.date resolves to a date, a whole-number key (WHOLE_NUMBER_KEYS) to a
+ * @property {'number' | 'whole' | 'date' | 'color' | 'bool'} kind - `bool`: an on/off setting through `when`; clock.date resolves to a date, a whole-number key (WHOLE_NUMBER_KEYS) to a
  *   whole number, an object's colour to a colour (entityColor, templateColor), everything else to a number
  */
 
 /** @param {any} v */
-export const isBinding = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.entity === 'string' && v.entity !== '';
+export const isBinding = (v) => {
+  const spec = followSpec(v);
+  return !!spec && typeof spec === 'object' && !Array.isArray(spec) && typeof spec.entity === 'string' && spec.entity !== '';
+};
+
+/**
+ * The keys of a followed value: inside `map_range` (the shape every editor writes since
+ * 2026-12-21) or `when`, or Astrometrics' flat form as it is (released in 2026.11).
+ * @param {any} v
+ * @returns {any}
+ */
+export const followSpec = (v) => (isMapRangeValue(v) ? v.map_range : isWhenValue(v) ? v.when : v);
+
+/** An on/off setting that follows an entity: `{ when: { entity, state | above | ... } }` @param {any} v */
+export const isWhenBinding = (v) => isWhenValue(v) && typeof v.when.entity === 'string' && v.when.entity !== '';
 
 /** @param {any} v */
 export const isTemplateValue = (v) => typeof v === 'string' && TemplateDetector.hasTemplates(v);
@@ -113,7 +129,11 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '') {
     || !!own?.keys.includes(joined)
     || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate')));
   const cap = live ? own?.most?.[joined] : undefined;
+  if (isWhenBinding(v)) {
+    return { scope, id, path, spec: v.when, template: null, entities: [v.when.entity], live: false, smooth: 0, kind: 'bool' };
+  }
   if (isBinding(v)) {
+    v = followSpec(v);
     const smooth = Number(v.smooth);
     const top = pairOf(v.output);
     const most = cap === undefined ? {} : { most: top ? Math.min(cap, Math.max(0, Math.ceil(Math.max(top[0], top[1])))) : cap };
@@ -137,7 +157,7 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '') {
 function walk(node, path, found, isPoint) {
   if (Array.isArray(node)) {
     node.forEach((v, i) => {
-      if (isBinding(v) || isTemplateValue(v)) found([...path, i], v);
+      if (isBinding(v) || isWhenBinding(v) || isTemplateValue(v)) found([...path, i], v);
       else if (v && typeof v === 'object') walk(v, [...path, i], found, isPoint);
     });
     return;
@@ -152,7 +172,7 @@ function walk(node, path, found, isPoint) {
     if (SKIP.has(k)) continue;
     // a point's position from an entity is the older position binding
     if (isPoint && path.length === 0 && BINDABLE_FORMS.includes(/** @type {any} */ (k))) continue;
-    if (isBinding(v) || isTemplateValue(v)) found([...path, k], v);
+    if (isBinding(v) || isWhenBinding(v) || isTemplateValue(v)) found([...path, k], v);
     else if (v && typeof v === 'object') walk(v, [...path, k], found, isPoint);
   }
 }
@@ -229,25 +249,10 @@ export function stateValues(spec) {
  * @returns {number | null}
  */
 export function mapEntity(spec, entity, classified) {
-  if (!entity) return missing(spec);
-  const named = typeof spec.attribute === 'string' && spec.attribute;
-  const raw = named ? attributeOf(entity, spec.attribute) : entity.state;
-  const kind = classified ?? (entity.state === 'on' ? 'active' : entity.state === 'off' ? 'inactive' : null);
-  const states = stateValues(spec);
-  if (Object.keys(states).length) {
-    const key = stateKeyFor({
-      actualState: entity.state ?? null,
-      classifiedState: kind,
-      colorConfig: states,
-      ...(named ? { attributeState: raw === null || raw === undefined ? undefined : String(raw), numericState: parseFloat(raw) } : {})
-    });
-    if (key !== null) return states[key];
-  }
-  const n = mapNumber({ ...spec, default: undefined }, raw, entity.attributes);
-  if (n !== null) return n;
-  // a range alone (no state keys: those that do not match give default)
-  if (!named && !Object.keys(states).length && (kind === 'active' || kind === 'inactive')) return mapNumber(spec, inputOf(spec, entity.attributes)[kind === 'active' ? 1 : 0], entity.attributes);
-  return missing(spec);
+  // without the card's class, only on and off count as active and inactive (as since 2026.11)
+  const kind = classified ?? (entity?.state === 'on' ? 'active' : entity?.state === 'off' ? 'inactive' : 'none');
+  const out = resolveFollow(followSpec(spec), entity, { classified: kind })?.value;
+  return typeof out === 'number' && Number.isFinite(out) ? out : null;
 }
 
 /**
@@ -324,18 +329,14 @@ function pairOf(v) {
  * @returns {string | null}
  */
 export function entityColor(spec, entity, classified) {
-  const { entity: _id, attribute, ...map } = spec;
-  const attr = typeof attribute === 'string' && attribute ? attribute : null;
-  const raw = attr ? attributeOf(entity, attr) : entity?.state;
-  const n = attr ? parseFloat(raw) : undefined;
-  const key = stateKeyFor({
-    actualState: entity?.state ?? null,
-    classifiedState: classified,
-    colorConfig: map,
-    ...(attr ? { attributeState: raw === null || raw === undefined ? undefined : String(raw), numericState: n } : {})
-  });
-  if (key !== null) return String(map[key]);
-  return Array.isArray(raw) || isColorValue(raw) ? templateColor(raw) : null;
+  const out = resolveFollow(followSpec(spec), entity, { classified: classified ?? null, colour: true })?.value;
+  return typeof out === 'string' && out !== '' ? out : null;
+}
+
+/** An on/off setting's value now (`when`); null when it cannot tell (no entity) @param {Record<string, any>} when @param {any} entity */
+export function whenValue(when, entity) {
+  const out = resolveWhen(when, entity);
+  return out === undefined ? null : out;
 }
 
 /**

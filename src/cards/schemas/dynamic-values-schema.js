@@ -17,20 +17,26 @@
 import { skipsDynamicValues, followsWhen } from '../../core/bindings/dynamic-skip.js';
 import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
-/** The value of `map_range` on a card setting. */
+/**
+ * The value of `map_range` on a card setting: the one shape for a value that follows an
+ * entity, on every card and Astrometrics (core/bindings/follow-value.js; the user,
+ * 2026-12-21). A value per state, then the range, then `default`.
+ */
 export const mapRangeValueSchema = {
     type: 'object',
-    description: 'The setting follows an entity: its number (or the attribute\'s) is mapped from input onto output.',
-    required: ['input', 'output'],
-    additionalProperties: false,
+    description: 'The setting follows an entity: a value per state (the state colour words), else its number (or the attribute\'s) mapped from input onto output, else default.',
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
         attribute: { type: 'string', description: 'Follow this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 (0 while it is off).' },
-        input: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'The range the entity\'s number moves over: [low, high].' },
-        output: { type: 'array', minItems: 2, maxItems: 2, items: { type: ['number', 'string'] }, description: 'The setting\'s value at each end: [low, high]. Two numbers are mapped in between; two colours are blended.' },
+        input: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'The range the entity\'s number moves over: [low, high]. Default: the entity\'s min and max attributes, else 0 to 100.' },
+        output: { type: 'array', minItems: 2, maxItems: 2, items: { type: ['number', 'string'] }, description: 'The setting\'s value at each end: [low, high]. Two numbers are mapped in between; two colours are blended. Left out: the entity\'s number as it is, or for a colour the entity\'s own colour (a light\'s rgb_color attribute).' },
         clamp: { type: 'boolean', default: true, description: 'Hold the value at the ends of output when the number leaves input. false lets it run on.' },
-        smooth: { type: 'number', minimum: 0, default: 300, description: 'The value glides to its new one over this many ms (a colour along its blend). 0 steps.' }
-    }
+        smooth: { type: 'number', minimum: 0, default: 300, description: 'The value glides to its new one over this many ms (a colour along its blend). 0 steps.' },
+        default: { type: ['number', 'string'], description: 'The value while nothing else gives one: no state matches, and the entity has no number (unavailable, a light that is off has no brightness).' }
+    },
+    // a value per state: a state ("playing"), active / inactive / unavailable, zero, non_zero,
+    // or a range ("above:80", "below:20", "between:20:80"), as the state colours have them
+    additionalProperties: { type: ['number', 'string'], description: 'The setting\'s value in a state ("playing", "heat", active, inactive, unavailable, zero, non_zero) or a range ("above:80", "below:20", "between:20:80").' }
 };
 
 /** The value of `when` on an on/off setting. */

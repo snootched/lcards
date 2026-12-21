@@ -16,10 +16,11 @@ import { skipsDynamicValues } from './dynamic-skip.js';
 import { isJsTemplate } from '../../utils/template-string.js';
 
 export { isJsTemplate };
-import { mapRangeOutput, linearMap } from '../../utils/linearMap.js';
-import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
 import { classifyState } from '../../utils/entity-states.js';
 import { readAttribute } from '../../utils/entity-attribute.js';
+import { resolveFollow, blendColours } from './follow-value.js';
+
+export { blendColours };
 
 /**
  * A value in the `map_range` form: an object whose only key is `map_range`.
@@ -165,19 +166,6 @@ export function mapRangeEntity(mapRange, cardEntity) {
 }
 
 /**
- * Two colours as CSS, blended at t (0: all a, 1: all b). A CSS blend of the two
- * as the card would write them, not a fixed colour, so palette variables stay
- * live (an alert mode recolours it without the entity changing).
- * @param {string} a @param {string} b @param {number} t
- * @returns {string}
- */
-export function blendColours(a, b, t) {
-    if (t <= 0) return a;
-    if (t >= 1) return b;
-    return `color-mix(in srgb, ${a} ${Math.round((1 - t) * 1000) / 10}%, ${b})`;
-}
-
-/**
  * The number a `map_range` reads from its entity: the state's (or the
  * attribute's) number, or for an entity that is on or off, 1 while it is
  * active and 0 while it is inactive (so `input: [0, 1]` gives the first value
@@ -203,51 +191,26 @@ export function entityNumber(mapRange, entity, classify) {
 
 /**
  * Where a `map_range` with two colours stands: the two colours as CSS and how
- * far between them (0 to 1) the entity's number is.
+ * far between them (0 to 1) the entity is (follow-value.js).
  * @param {Record<string, any>} mapRange
  * @param {any} entity
  * @param {{ element?: Element | null, classify?: (entity: any) => string }} [options] - classify: the card's state classification, for an on/off entity
- * @returns {{ a: string, b: string, t: number } | undefined} undefined when it cannot resolve, or they are not colours
+ * @returns {{ a: string, b: string, t: number } | undefined} undefined when it is not a blend now
  */
 export function colourMix(mapRange, entity, { element = null, classify } = {}) {
-    if (!entity || !Array.isArray(mapRange?.input) || mapRange.input.length !== 2
-        || !Array.isArray(mapRange?.output) || mapRange.output.length !== 2) return undefined;
-    const [from, to] = mapRange.output;
-    if (typeof from !== 'string' || typeof to !== 'string') return undefined;
-    const read = entityNumber(mapRange, entity, classify);
-    if (!read) return undefined;
-    const value = read.value;
-    const [inMin, inMax] = mapRange.input.map(Number);
-    if (!Number.isFinite(inMin) || !Number.isFinite(inMax)) return undefined;
-    const t = linearMap(value, inMin, inMax, 0, 1, true);
-    if (interpolateColor(from, to, t, { element }) === null) return undefined;
-    return { a: resolveColor(from), b: resolveColor(to), t };
+    return resolveFollow(mapRange, entity, { element, classify })?.mix;
 }
 
 /**
- * A `map_range` resolved against an entity's state: two numbers map linearly
- * (clamped unless `clamp: false`), two colours blend.
+ * A `map_range` resolved against an entity's state (follow-value.js): a value per
+ * state, else two numbers map and two colours blend, else `default`.
  * @param {Record<string, any>} mapRange
  * @param {any} entity - the Home Assistant state object, or undefined
  * @param {{ element?: Element | null, classify?: (entity: any) => string }} [options] - classify: the card's state classification, for an on/off entity
- * @returns {number | string | undefined} undefined when it cannot resolve (no entity, no number, a bad range)
+ * @returns {number | string | undefined} undefined when nothing gives a value
  */
 export function resolveMapRange(mapRange, entity, { element = null, classify } = {}) {
-    if (!entity || !Array.isArray(mapRange?.input) || mapRange.input.length !== 2
-        || !Array.isArray(mapRange?.output) || mapRange.output.length !== 2) return undefined;
-    const read = entityNumber(mapRange, entity, classify);
-    if (!read) return undefined;
-    const value = read.value;
-    const [inMin, inMax] = mapRange.input.map(Number);
-    if (!Number.isFinite(inMin) || !Number.isFinite(inMax)) return undefined;
-    const [from, to] = mapRange.output;
-    if (typeof from === 'string' && typeof to === 'string') {
-        const mix = colourMix(mapRange, entity, { element, classify });
-        return mix ? blendColours(mix.a, mix.b, mix.t) : undefined;
-    }
-    const out = mapRangeOutput(value, inMin, inMax, /** @type {[any, any]} */ (mapRange.output), mapRange.clamp !== false, { element });
-    // no floating-point tails in a config value (1.2000000000000002)
-    return typeof out === 'number' && Number.isFinite(out) ? Math.round(out * 10000) / 10000 : out;
+    return resolveFollow(mapRange, entity, { element, classify })?.value;
 }
 
 /**
@@ -279,11 +242,11 @@ export function dynamicValues(specs, stateOf, { cardEntity = null, element = nul
         const id = mapRange || when ? mapRangeEntity(/** @type {any} */ (mapRange ?? when), cardEntity) : null;
         const value = template !== undefined ? (boolean ? templateBoolean(evaluate?.(template)) : templateNumber(evaluate?.(template)))
             : id && when ? resolveWhen(when, stateOf(id))
-            : id && mapRange ? resolveMapRange(mapRange, stateOf(id), { element, classify }) : undefined;
+            : mapRange ? resolveMapRange(mapRange, id ? stateOf(id) : undefined, { element, classify }) : undefined;
         if (value === undefined) continue;
         const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);
         // a colour glides along its blend: where it stands between its two colours
-        const mix = mapRange && typeof value === 'string' ? colourMix(mapRange, stateOf(/** @type {string} */ (id)), { element, classify }) : undefined;
+        const mix = mapRange && typeof value === 'string' ? colourMix(mapRange, id ? stateOf(id) : undefined, { element, classify }) : undefined;
         const glides = mapRange && (typeof value === 'number' || mix) && Number.isFinite(ms) && ms > 0;
         out.push({ path, value, smooth: glides ? ms : 0, ...(mix ? { mix } : {}) });
     }

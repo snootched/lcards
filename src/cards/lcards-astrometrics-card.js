@@ -635,7 +635,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._scenePatches = {};
         /** @type {import('../core/astrometrics/bindings.js').SettingBinding[]} settings that follow entities or templates (R4b) */
         this._settings = [];
-        /** @type {Map<string, number | string | null>} each setting's value now, by bindingKey */
+        /** @type {Map<string, number | string | boolean | null>} each setting's value now, by bindingKey */
         this._settingValues = new Map();
         /** @type {Map<string, number>} latest evaluation per templated setting (a slow Jinja2 result never wins over a newer one) */
         this._settingSeq = new Map();
@@ -1052,6 +1052,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (b.spec) {
                 const entity = this._entityState(b.spec.entity);
                 this._applySetting(b, b.kind === 'date' ? runtime.dateValue(b.spec, entity)
+                    : b.kind === 'bool' ? runtime.whenValue(b.spec, entity)
                     : b.kind === 'color' ? runtime.entityColor(b.spec, entity, entity ? this._classifyEntityState(entity) : 'unavailable')
                         : runtime.mapEntity(b.spec, entity, entity ? this._classifyEntityState(entity) : 'unavailable'), !changed);
                 continue;
@@ -1062,7 +1063,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             this.processTemplate(/** @type {string} */ (b.template), { entity: null, field: key, live: false }).then((out) => {
                 if (this._settingSeq.get(key) !== seq) return;
                 this._applySetting(b, b.kind === 'date' ? runtime.dateValue(null, out)
-                    : b.kind === 'color' ? runtime.templateColor(out) : runtime.mapNumber(null, out), !changed);
+                    : b.kind === 'color' ? runtime.templateColor(out)
+                    : b.kind === 'bool' ? (runtime.templateBoolean(out) ?? null)
+                    : runtime.mapNumber(null, out), !changed);
             }).catch((/** @type {any} */ error) => lcardsLog.warn(`[LCARdSAstrometricsCard] ${key}: template failed`, error));
         }
         const flight = this._flightWarpEntity;
@@ -1098,7 +1101,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * One setting's new value to the scene.
      * @private
      * @param {import('../core/astrometrics/bindings.js').SettingBinding} b
-     * @param {number | string | null} value
+     * @param {number | string | boolean | null} value
      * @param {boolean} [force] - send it even when unchanged (a full refresh: a new scene has none of them)
      */
     _applySetting(b, value, force = false) {
