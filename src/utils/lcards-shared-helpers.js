@@ -1,3 +1,5 @@
+import { ensureHaElements } from './ha-elements.js';
+
 /**
  * Resolves animation targets given a selector, element, object, or array of these.
  * @param {string|object|Element|Array} targets - Selector, element, object, or array.
@@ -62,6 +64,8 @@ export function findHomeAssistantRoot(startEl) {
  *   (defaults to the page's `<home-assistant>`).
  */
 export function mountDialogNearHomeAssistant(dialogEl, startEl) {
+  // Home Assistant 2027.1 loads its form elements only where it needs them (utils/ha-elements.js)
+  ensureHaElements();
   const haRoot = (startEl && findHomeAssistantRoot(startEl)) ?? document.querySelector('home-assistant');
   const mountRoot = haRoot?.shadowRoot ?? document.body;
   mountRoot.appendChild(dialogEl);

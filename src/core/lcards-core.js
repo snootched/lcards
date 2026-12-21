@@ -44,6 +44,7 @@ import { ScopedSettingsService } from './services/ScopedSettingsService.js';
 import { ScreenEffectManager } from './screen-effects/ScreenEffectManager.js';
 import { BorgAssimilationManager } from './borg/BorgAssimilationManager.js';
 import { ConnectionOverlayService } from './services/ConnectionOverlayService.js';
+import { rootHassChanged, hassWithFixedStates } from '../utils/hass-snapshot.js';
 import { PortalOverlayManager } from './services/PortalOverlayManager.js';
 
 /**
@@ -613,20 +614,26 @@ class LCARdSCore {
      * entities changed. On pages without LCARdS cards (e.g. Developer Tools)
      * nothing fed core, so portal overlay cards froze at their first render;
      * an overlay card can also watch entities no LCARdS card does. HA keeps the
-     * live HASS on <home-assistant> and fires no change event, so poll its
-     * identity, only while no card is registered or an overlay shows a card.
+     * live HASS on <home-assistant> and fires no change event, so poll it, only
+     * while no card is registered or an overlay shows a card.
+     *
+     * What "changed" means differs by Home Assistant version (utils/hass-snapshot.js):
+     * up to 2026.12 the root object is replaced per state change; since 2027.1 only
+     * its states record is. Both are watched, and what is ingested has its states held
+     * still, as the hass a card gets from its Home Assistant host has.
      * @private
      */
     _startGlobalHassFeed() {
         if (this._globalHassTimer) return;
+        /** @type {{ hass?: any, states?: any }} */
+        const last = {};
         this._globalHassTimer = setInterval(() => {
             const needsFeed = this._cardInstances.size === 0
                 || this.portalOverlayManager?.hasActiveContent();
             if (!needsFeed) return;
             const hass = /** @type {any} */ (document.querySelector('home-assistant'))?.hass;
-            if (hass && hass !== this._currentHass && hass !== this._pendingHass) {
-                this.ingestHass(hass);
-            }
+            if (!hass || hass === this._currentHass || hass === this._pendingHass) return;
+            if (rootHassChanged(hass, last)) this.ingestHass(hassWithFixedStates(hass));
         }, LCARdSCore.GLOBAL_HASS_POLL_MS);
     }
 

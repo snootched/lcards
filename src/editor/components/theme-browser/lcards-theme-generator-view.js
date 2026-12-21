@@ -167,7 +167,7 @@ function isDomainStatePreviewActive(domain, state) {
 /**
  * One representative "on"/active AND "off"/inactive state per DOMAIN_STATES domain, used to
  * synthesize a fake demo entity for the Domain & State Colours — Live preview (see
- * _buildDemoHass/_renderDomainDemoPreview) — the Active/Inactive toggle there selects onState vs
+ * _renderDomainDemoPreview) — the Active/Inactive toggle there selects onState vs
  * offState. Every offState below is verified against isDomainStatePreviewActive to actually resolve
  * as inactive: literal 'off' always does (its own first check), and unlocked/disarmed/docked/closed/
  * below_horizon are each covered by that function's own per-domain branches.
@@ -396,12 +396,6 @@ export class LCARdSThemeGeneratorView extends LitElement {
     this._importThemeObject('LCARS Default', HA_LCARS_THEME_LIBRARY.themes['LCARS Default']);
     /** slot -> mounted <hui-card> wrapper element for the real card_mod demos (see _renderLcarsCardModPreview). Plain instance properties, not Lit-reactive — mirrors lcards-elbow.js's _symbiontElement convention, since these are imperatively created/mounted DOM nodes the render() output only provides a stable container for. */
     this._lcarsCardModWrappers = {};
-    /** domain -> mounted <hui-card> (tile) wrapper element for the synthetic-entity demos (see _renderDomainDemoPreview). Same plain, non-Lit-reactive convention as _lcarsCardModWrappers. */
-    this._domainDemoWrappers = {};
-    /** _buildDemoHass()'s memoization cache — the hass object identity (and _domainDemoActive value) it was last computed from, and the resulting clone. */
-    this._demoHassSourceHass = null;
-    this._demoHassSourceActive = null;
-    this._demoHassCache = null;
   }
 
   /** @returns {{name: string, roles: Object<string,{source: string, family?: string, darkFamily?: string}>, customAnchors: Object, customAnchorsTouched: Object, customAnchorsDark: Object, customAnchorsDarkTouched: Object, importedRamps: Object, importedRampsRaw: Object, legacy: Object, domainOverrides: Object, raw: Array}} */
@@ -675,6 +669,23 @@ export class LCARdSThemeGeneratorView extends LitElement {
         .gen-varswatch-label { font-size: var(--ha-font-size-s); text-align: center; opacity: 0.85; line-height: 1.2; }
         .gen-cardmod-slot { min-height: 40px; }
         .gen-domain-demo-slot { min-height: 40px; }
+        /* Drawn here, not a real Home Assistant tile: since 2027.1 the tile card reads real
+           entity states only. The colour is the variable a tile would use for this state. */
+        .gen-demo-tile {
+          display: flex; align-items: center; gap: var(--ha-space-3); padding: var(--ha-space-3);
+          background: var(--ha-card-background, var(--card-background-color));
+          border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+          border: var(--ha-border-width-sm) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+        }
+        .gen-demo-tile-icon {
+          flex: none; width: 36px; height: 36px; border-radius: var(--ha-border-radius-circle);
+          display: flex; align-items: center; justify-content: center;
+          color: var(--gen-demo-tile-color);
+          background: color-mix(in srgb, var(--gen-demo-tile-color) 20%, transparent);
+        }
+        .gen-demo-tile-text { display: flex; flex-direction: column; min-width: 0; }
+        .gen-demo-tile-name { font-weight: var(--ha-font-weight-medium); text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .gen-demo-tile-state { font-size: var(--ha-font-size-s); color: var(--secondary-text-color); }
         .gen-mockup-caption { font-size: var(--ha-font-size-s); font-weight: var(--ha-font-weight-medium); color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: var(--ha-space-2); }
         .gen-preview-subheading { font-size: var(--ha-font-size-m); color: var(--secondary-text-color); margin: -4px 0 var(--ha-space-3) 0; }
         /* LCARS UI Chrome only — deliberately not a collapsible lcards-form-section, see the comment
@@ -2359,14 +2370,16 @@ Global Fallback: --state-active-color / -inactive-color   the final floor (plus 
   }
 
   /**
-   * Real HA `tile` cards against synthetic (fake, non-real) entities — one per DOMAIN_DEMO_ENTITIES
-   * domain — so the Domain & State Colours matrix (--state-<domain>-<state>-color, edited only as
-   * raw colour rows in _renderDomainSection) gets an actual live rendering, not just a swatch.
-   * `tile` is a core Lovelace card type (no card_mod/UIX prerequisite, unlike the section above).
-   * Mounting is imperative (see updated()), same pattern as _renderLcarsCardModPreview. Shows the
-   * same badge convention every sibling preview box in this file uses when a domain/state row hasn't
-   * been explicitly overridden — its colour is _buildDomainDefaultStyle's static default (via
-   * _buildLiveVarStyle), never whatever's genuinely active on this browser tab.
+   * A tile per DOMAIN_DEMO_ENTITIES domain, drawn here (icon, name, state), so the Domain & State
+   * Colours matrix (--state-<domain>-<state>-color, edited only as raw colour rows in
+   * _renderDomainSection) gets a live rendering, not just a swatch. Its colour is the variable a
+   * Home Assistant tile uses for that state, with the same fallbacks. These were real `tile` cards
+   * on made-up entities until Home Assistant 2027.1, whose tile card reads real entity states only
+   * ("Entity not found"); the user chose our own drawing over leaning on Home Assistant's internal
+   * state hub (2026-12-20). Shows the same badge convention every sibling preview box in this file
+   * uses when a domain/state row hasn't been explicitly overridden: its colour is
+   * _buildDomainDefaultStyle's static default (via _buildLiveVarStyle), never whatever's genuinely
+   * active on this browser tab.
    */
   _renderDomainDemoPreview(model) {
     const styles = this._buildLiveVarStyle(model, this._previewMode);
@@ -2389,7 +2402,14 @@ Global Fallback: --state-active-color / -inactive-color   the final floor (plus 
               <div class="gen-mockup-cell">
                 <div class="gen-mockup-caption">${domain.replace(/_/g, ' ')} · ${state.replace(/_/g, ' ')}
                   ${badgeLabel ? html`<span class="gen-fallback-badge">${badgeLabel}</span>` : nothing}</div>
-                <div class="gen-domain-demo-slot" data-domain="${domain}"></div>
+                <div class="gen-domain-demo-slot gen-demo-tile" data-domain="${domain}" data-state="${state}"
+                  style="--gen-demo-tile-color: var(--state-${domain}-${state}-color, var(--state-${domain}-${this._domainDemoActive ? 'active' : 'inactive'}-color, var(--state-${this._domainDemoActive ? 'active' : 'inactive'}-color)));">
+                  <div class="gen-demo-tile-icon"><ha-icon icon="${DOMAIN_ICONS[domain] || 'mdi:shape-outline'}"></ha-icon></div>
+                  <div class="gen-demo-tile-text">
+                    <span class="gen-demo-tile-name">Demo ${domain.replace(/_/g, ' ')}</span>
+                    <span class="gen-demo-tile-state">${state.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}</span>
+                  </div>
+                </div>
               </div>
             `;
           })}
@@ -2440,38 +2460,14 @@ Global Fallback: --state-active-color / -inactive-color   the final floor (plus 
         if (changedProps.has('hass')) applyHassToCard(wrapper, this.hass, `cardmod-preview-${slot}`);
       }
     }
-
-    const demoHass = this._buildDemoHass();
-    for (const { domain } of DOMAIN_DEMO_ENTITIES) {
-      const container = this.renderRoot.querySelector(`.gen-domain-demo-slot[data-domain="${domain}"]`);
-      if (!container || !demoHass) continue;
-      let wrapper = this._domainDemoWrappers[domain];
-      if (!wrapper) {
-        const entityId = `${domain}.lcards_theme_lab_demo`;
-        wrapper = createHuiCardWrapper(
-          { type: 'tile', entity: entityId, tap_action: { action: 'none' }, icon_tap_action: { action: 'none' } },
-          demoHass,
-        );
-        this._domainDemoWrappers[domain] = wrapper;
-      }
-      if (!container.contains(wrapper)) container.appendChild(wrapper);
-      // Also re-applies on _domainDemoActive alone: toggling Active/Inactive re-renders and
-      // _buildDemoHass() correctly recomputes a fresh demoHass, but `this.hass` itself hasn't
-      // changed identity, so a hass-only guard would silently leave already-mounted tiles stale.
-      if (changedProps.has('hass') || changedProps.has('_domainDemoActive')) applyHassToCard(wrapper, demoHass, `domain-demo-preview-${domain}`);
-    }
   }
 
-  /** Tears down the imperatively-mounted card_mod demo cards and domain/state demo tiles — mirrors lcards-elbow.js's _unmountSymbiontCard(). */
+  /** Tears down the imperatively-mounted card_mod demo cards — mirrors lcards-elbow.js's _unmountSymbiontCard(). */
   disconnectedCallback() {
     for (const slot of Object.keys(this._lcarsCardModWrappers)) {
       this._lcarsCardModWrappers[slot]?.remove?.();
     }
     this._lcarsCardModWrappers = {};
-    for (const domain of Object.keys(this._domainDemoWrappers)) {
-      this._domainDemoWrappers[domain]?.remove?.();
-    }
-    this._domainDemoWrappers = {};
     super.disconnectedCallback();
   }
 
@@ -3328,40 +3324,6 @@ Global Fallback: --state-active-color / -inactive-color   the final floor (plus 
       styles['--ha-color-form-background-disabled'] = resolveFormBackgroundEntry(resolveTone, mode, 'disabled').var;
     }
     return styles;
-  }
-
-  /**
-   * Synthetic hass clone for the Domain & State Colours — Live preview: one fake entity per
-   * DOMAIN_DEMO_ENTITIES domain, injected into a shallow-cloned `states`. Never written back to
-   * `this.hass` — scoped entirely to the demo <hui-tile-card> wrappers this feeds. Deliberately
-   * omits device_class (would short-circuit HA's stateColorCss() fallback chain onto a more
-   * specific var this generator doesn't produce) and rgb_color on the light entity specifically
-   * (hui-tile-card computes light colour via JS rgb2hsv/hsv2rgb math when present, bypassing CSS
-   * vars entirely) — confirmed against HA frontend source (state_color.ts, hui-tile-card.ts).
-   * Memoized on `this.hass` reference identity plus `_domainDemoActive` (the Active/Inactive toggle
-   * — flipping it doesn't change `this.hass`'s own identity, so it must be part of the memo key
-   * too); recomputes (a full shallow copy of hass.states) on every hass/toggle change while the
-   * Theme Lab is open, same accepted per-tick cost category as the existing card_mod loop's
-   * applyHassToCard calls, just extended to a bigger object.
-   */
-  _buildDemoHass() {
-    if (!this.hass) return this.hass;
-    if (this._demoHassSourceHass === this.hass && this._demoHassSourceActive === this._domainDemoActive) return this._demoHassCache;
-    const states = { ...this.hass.states };
-    for (const { domain, onState, offState } of DOMAIN_DEMO_ENTITIES) {
-      const entityId = `${domain}.lcards_theme_lab_demo`;
-      states[entityId] = {
-        entity_id: entityId,
-        state: this._domainDemoActive ? onState : offState,
-        attributes: { friendly_name: `Demo ${domain.replace(/_/g, ' ')}` },
-        last_changed: '', last_updated: '',
-        context: { id: 'lcards-preview', parent_id: null, user_id: null },
-      };
-    }
-    this._demoHassSourceHass = this.hass;
-    this._demoHassSourceActive = this._domainDemoActive;
-    this._demoHassCache = { ...this.hass, states };
-    return this._demoHassCache;
   }
 
   async _handleCopyYaml() {

@@ -129,8 +129,10 @@ export function measureGridFrame(grid, overlay) {
  * layout view cell (marked data-lcards-cell-fits by applyCardPlacement), or a
  * Home Assistant sections grid cell with a number of rows (`div.card.fit-rows` in
  * hui-grid-section). Itself, or through Home Assistant's hui-card wrapper (and
- * hui-card-edit-mode in edit mode). A card inside a stack in such a cell is not
- * (stacks size cards to content).
+ * hui-card-edit-mode in edit mode). Since Home Assistant 2027.1 hui-card holds its
+ * card in an ha-skeleton-overlay (hui-card > ha-skeleton-overlay > card); both
+ * nestings are read. A card inside a stack in such a cell is not (stacks size cards
+ * to content).
  * @param {Element} el
  * @returns {boolean}
  */
@@ -138,8 +140,14 @@ export function inFittedCell(el) {
     const fits = (/** @type {Element|null|undefined} */ e) => !!e && (e.hasAttribute?.('data-lcards-cell-fits')
         || (e.localName === 'div' && e.classList?.contains('card') && e.classList.contains('fit-rows')));
     if (fits(el)) return true;
-    const parent = el.parentElement;
+    let parent = el.parentElement;
     if (fits(parent)) return true;
+    // Home Assistant 2027.1: the overlay that draws a card's loading skeleton sits
+    // between the card and its hui-card, which is the element a layout marks
+    if (parent?.localName === 'ha-skeleton-overlay') {
+        parent = parent.parentElement;
+        if (fits(parent)) return true;
+    }
     if (parent?.localName !== 'hui-card') return false;
     const outer = parent.parentElement;
     return fits(outer) || (outer?.localName === 'hui-card-edit-mode' && fits(outer.parentElement));

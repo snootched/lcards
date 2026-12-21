@@ -233,7 +233,7 @@ _getCardSize() {
 
 ## Sizing in Nested Grids (hui-card)
 
-HA wraps every card in `<hui-card>` (light DOM, no styles, no height of its own). Card hosts are `height: 100%` from the base CSS. Empirically verified rules for cards living inside `lcards-layout-card` / `lcards-layout-view` tracks:
+HA wraps every card in `<hui-card>` (light DOM, no styles, no height of its own); since Home Assistant 2027.1 the card sits one level deeper, `hui-card > ha-skeleton-overlay > card` (the overlay is `display: block; position: relative` with an inline `height: 100%`), so code that walks up from a card reads both nestings (`inFittedCell()`). Card hosts are `height: 100%` from the base CSS. Empirically verified rules for cards living inside `lcards-layout-card` / `lcards-layout-view` tracks:
 
 - **Content-sized tracks (`auto`, `max-content`) cannot reliably measure a card through hui-card.** Percentage-height hosts contribute 0 or garbage to intrinsic track sizing. If a card must drive a content-sized parent track, compute its natural height from config and set it as a **definite inline pixel height on the host** (reference implementation: `lcards-select-menu` `grid.height: 'fit'`). The parent track should be `minmax(0, max-content)` — sizes to the published height, capped by the container.
 - **Filling a bounded track**: host stays `height: 100%`, track is `minmax(0, 1fr)` — never bare `1fr`. Bare `1fr` = `minmax(auto, 1fr)`, whose auto minimum lets the card's intrinsic min-content inflate the track and overflow the layout. To compute exact child sizes from the container, use a `ResizeObserver` (reference: select-menu `grid.height: '100%'`) — but never combine container measurement with a content-sized parent track (circular → shrink spiral).
