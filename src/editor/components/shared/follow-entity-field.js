@@ -14,6 +14,7 @@ import './lcards-form-section.js';
 import './lcards-color-picker.js';
 import { takesMapRange, takesWhen, takesTemplate, followKind } from '../../../cards/schemas/dynamic-values-schema.js';
 import { isMapRangeValue, isWhenValue, isJsTemplate, DEFAULT_SMOOTH, entityNumber } from '../../../core/bindings/dynamic-values.js';
+import { getAttributeOptions } from '../../../utils/attribute-options.js';
 import './lcards-message.js';
 
 export { isMapRangeValue, isWhenValue, isJsTemplate };
@@ -68,6 +69,15 @@ export function startFollow(kind, current, range = {}) {
     const low = Number.isFinite(range.low) ? /** @type {number} */ (range.low) : 0;
     const high = num !== null && num > low ? num : Number.isFinite(range.high) ? /** @type {number} */ (range.high) : 100;
     return { map_range: { input: [0, 100], output: [low, high] } };
+}
+
+/** A light's attribute list gets `brightness_pct` (0 to 100 %); other entities keep Home Assistant's attribute picker. */
+const hasBrightness = (/** @type {any} */ hass, /** @type {string} */ entityId) => 'brightness' in (hass?.states?.[entityId]?.attributes ?? {});
+/** @param {any} hass @param {string} entityId @returns {any} the ha-selector config of an attribute field */
+function attributeSelector(hass, entityId) {
+    if (!hasBrightness(hass, entityId)) return { attribute: { entity_id: entityId } };
+    // the field's own clear button goes back to the state
+    return { select: { mode: 'dropdown', custom_value: true, options: getAttributeOptions(hass, entityId) } };
 }
 
 /**
@@ -162,7 +172,7 @@ export function renderFollowPanelWith(id, label, value, io) {
                         // an on/off entity: its range is off to on
                         if (isOnOff(v || io.cardEntity || '', undefined)) io.writeKey('input', [0, 1]);
                     })}
-                ${entityId ? selector('attribute', { attribute: { entity_id: entityId } }, mr.attribute, 'Attribute',
+                ${entityId ? selector('attribute', attributeSelector(io.hass, entityId), mr.attribute, 'Attribute',
                     'Follow this attribute instead of the state.', (v) => {
                         put('attribute', v || undefined);
                         if (isOnOff(entityId, v || undefined)) io.writeKey('input', [0, 1]);
@@ -596,7 +606,7 @@ export function renderWhenPanel(editor, path, value, label) {
                     delete next.attribute;
                     write(next);
                 })}
-                ${entityId ? selector('attribute', { attribute: { entity_id: entityId } }, when.attribute, 'Attribute',
+                ${entityId ? selector('attribute', attributeSelector(editor.hass, entityId), when.attribute, 'Attribute',
                     'Compare this attribute instead of the state.', (v) => put('attribute', v || undefined)) : nothing}
                 ${selector('comparison', { select: { mode: 'dropdown', options: COMPARISONS } }, comparison, 'On while it', '', compare)}
                 ${comparison === 'state' || comparison === 'not_state'

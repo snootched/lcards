@@ -19,6 +19,7 @@ import { isTemplateString } from '../../../utils/template-string.js';
 import { LCARdSCardTemplateEvaluator } from '../../templates/LCARdSCardTemplateEvaluator.js';
 import { TemplateDetector } from '../../templates/TemplateDetector.js';
 import { mapRangeOutput } from '../../../utils/linearMap.js';
+import { readAttribute } from '../../../utils/entity-attribute.js';
 import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 import { animate, utils } from 'animejs';
 import { EffectHandle } from './effect-handle.js';
@@ -290,7 +291,7 @@ export class BackgroundAnimationRenderer {
     }
 
     const rawValue = cfg.attribute
-      ? entityObj.attributes?.[cfg.attribute]
+      ? readAttribute(entityObj, cfg.attribute)
       : entityObj.state;
 
     const numVal = Number(rawValue);

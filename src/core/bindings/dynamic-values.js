@@ -19,6 +19,7 @@ export { isJsTemplate };
 import { mapRangeOutput, linearMap } from '../../utils/linearMap.js';
 import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
 import { classifyState } from '../../utils/entity-states.js';
+import { readAttribute } from '../../utils/entity-attribute.js';
 
 /**
  * A value in the `map_range` form: an object whose only key is `map_range`.
@@ -43,7 +44,7 @@ export function isWhenValue(v) {
  */
 export function resolveWhen(when, entity) {
     if (!entity || !when) return undefined;
-    const raw = when.attribute ? entity.attributes?.[when.attribute] : entity.state;
+    const raw = when.attribute ? readAttribute(entity, when.attribute) : entity.state;
     const text = raw === undefined || raw === null ? '' : String(raw);
     let asked = false;
     let ok = true;
@@ -189,7 +190,7 @@ export function blendColours(a, b, t) {
  */
 export function entityNumber(mapRange, entity, classify) {
     if (!entity) return undefined;
-    const raw = mapRange?.attribute ? entity.attributes?.[mapRange.attribute] : entity.state;
+    const raw = mapRange?.attribute ? readAttribute(entity, mapRange.attribute) : entity.state;
     if (raw === null || raw === undefined || raw === '') return undefined;
     if (typeof raw === 'boolean') return { value: raw ? 1 : 0, onOff: true };
     const value = Number(raw);

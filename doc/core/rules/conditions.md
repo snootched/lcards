@@ -140,6 +140,7 @@ rules:
 **`entity_attr` tests one attribute of an entity instead of its state, such as a light's `brightness`.** Name the entity in `entity_attr` and the attribute in `attribute`, then add a [comparison](#comparison-operators).
 
 - The condition editor writes the same test as `entity` plus `attribute`; both forms work.
+- `attribute: brightness_pct` reads a light's brightness as `0` to `100` (Home Assistant stores it as `0` to `255`), `0` while the light is off.
 - The sample light here has a brightness of 200, so the rule matches.
 
 ```yaml live controls

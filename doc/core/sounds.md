@@ -84,7 +84,7 @@ sounds:
 | `sounds.card_hold` | string / `null` | the scheme's | A hold (a press of half a second) |
 | `sounds.card_double_tap` | string / `null` | the scheme's | A double tap |
 | `sounds.card_hover` | string / `null` | the scheme's | The mouse pointer moving onto the card. Not on touch screens |
-| `sounds.card_denied` | string / `null` | the scheme's | An action that could not run: a `toggle` on an unavailable entity (played instead of the tap sound), or one Home Assistant refused |
+| `sounds.card_denied` | string / `null` | the scheme's | An action that could not run: a `toggle` on an unavailable or unknown entity or an action Home Assistant does not have (played instead of the tap sound), or one Home Assistant refused |
 | `sounds.toggle_on` | string / `null` | the scheme's | A `toggle` action turning the entity on |
 | `sounds.toggle_off` | string / `null` | the scheme's | A `toggle` action turning the entity off |
 | [Slider events](#slider-events) | | | `slider_drag_start`, `slider_change` and `slider_drag_end` |

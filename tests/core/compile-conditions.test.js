@@ -296,3 +296,11 @@ test('RulesEngine: JS conditions see the state from the triggering event, not th
 test('deps: sun_elevation depends on sun.sun (D2 batch 5: it never re-evaluated)', () => {
     assert.deepEqual([...compile({ sun_elevation: { above: 0 } }).deps.entities], ['sun.sun']);
 });
+
+test('brightness_pct in a condition reads a light\'s brightness as 0 to 100', async () => {
+    // light.desk has brightness 200: 78 %
+    assert.equal(await run({ entity_attr: 'light.desk', attribute: 'brightness_pct', above: 70 }, ctx()), true);
+    assert.equal(await run({ entity_attr: 'light.desk', attribute: 'brightness_pct', above: 80 }, ctx()), false);
+    assert.equal(await run({ entity: 'light.desk', attribute: 'brightness_pct', below: 100 }, ctx()), true);
+    assert.equal(await run({ map_range_cond: { entity: 'light.desk', attribute: 'brightness_pct', input: [0, 100], output: [0, 10], above: 7 } }, ctx()), true);
+});

@@ -164,19 +164,52 @@ export async function callServiceForGesture(hass, domain, service, data, target)
 }
 
 /**
- * Whether an action is denied before anything is sent: a toggle whose entity is
- * `unavailable` (Home Assistant cannot switch it). A perform-action always runs, as
- * it may be meant to wake the device. The tap sound is skipped for it; the caller
- * plays `card_denied` and fires `on_denied` once the action resolves `false`.
+ * Whether an action is denied before anything is sent, read from what the browser
+ * already holds (never a round trip, so a tap is answered at once):
+ *
+ * - a toggle with no entity, with an entity Home Assistant does not have, or with one
+ *   that is `unavailable` (Home Assistant cannot switch it);
+ * - a perform-action with no action name, or with one Home Assistant has not
+ *   registered (a typo, an integration that is not loaded).
+ *
+ * A perform-action on an unavailable entity still runs, as it may be meant to wake
+ * the device. The tap sound is skipped for a denied action; the caller plays
+ * `card_denied` and fires `on_denied` once the action resolves `false`.
  * @param {any} actionConfig
  * @param {any} hass
  * @param {string|null} [defaultEntity]
  * @returns {boolean}
  */
 export function deniedBeforeRunning(actionConfig, hass, defaultEntity = null) {
-    if (actionConfig?.action !== 'toggle') return false;
-    const entityId = actionConfig.entity || defaultEntity;
-    return !!entityId && hass?.states?.[entityId]?.state === 'unavailable';
+    const action = actionConfig?.action;
+    if (action === 'toggle') {
+        const entityId = actionConfig.entity || defaultEntity;
+        if (!entityId) return true;
+        if (!hass?.states) return false;
+        const state = hass.states[entityId];
+        return !state || state.state === 'unavailable';
+    }
+    if (action === 'perform-action' || action === 'call-service') {
+        const name = actionConfig.perform_action ?? actionConfig.service;
+        if (!name) return true;
+        return actionUnregistered(hass, String(name));
+    }
+    return false;
+}
+
+/**
+ * Whether Home Assistant has no action of this name. Only a plain `domain.action`
+ * name is judged, and only against a registry that has loaded.
+ * @param {any} hass
+ * @param {string} name
+ * @returns {boolean}
+ */
+function actionUnregistered(hass, name) {
+    const services = hass?.services;
+    if (!services || typeof services !== 'object' || !Object.keys(services).length) return false;
+    const match = /^([a-z0-9_]+)\.([a-z0-9_]+)$/.exec(name);
+    if (!match) return false;
+    return !services[match[1]] || !(match[2] in services[match[1]]);
 }
 
 /**
@@ -800,10 +833,14 @@ export class LCARdSActionHandler {
             forwardHaptic('failure');
             return Promise.resolve(false);
         }
-        // An unavailable entity cannot be switched: nothing is sent (the caller plays
-        // card_denied and fires on_denied), and no haptic, as nothing was refused
+        // An unavailable entity cannot be switched, and one Home Assistant does not have
+        // cannot be found: nothing is sent (the caller plays card_denied and fires
+        // on_denied). No haptic for an unavailable one, as nothing was refused; a missing
+        // one is a config fault, like no entity at all
         if (deniedBeforeRunning({ action: 'toggle', entity: entityId }, hass)) {
-            lcardsLog.debug(`[LCARdSActionHandler] ${entityId} is unavailable: toggle not sent`);
+            const missing = !hass.states?.[entityId];
+            lcardsLog.debug(`[LCARdSActionHandler] ${entityId} is ${missing ? 'not an entity' : 'unavailable'}: toggle not sent`);
+            if (missing) forwardHaptic('failure');
             return Promise.resolve(false);
         }
 
@@ -854,6 +891,14 @@ export class LCARdSActionHandler {
         }
         if (actionConfig.action === 'call-service' || actionConfig.service !== undefined || actionConfig.service_data !== undefined) {
             lcardsLog.debug('[LCARdSActionHandler] Older Home Assistant action names (call-service, service, service_data); the current ones are perform-action, perform_action and data', actionConfig);
+        }
+
+        // An action Home Assistant has not registered would only come back refused:
+        // nothing is sent, so the denial is heard at once
+        if (actionUnregistered(hass, String(service))) {
+            lcardsLog.warn(`[LCARdSActionHandler] ${service} is not an action Home Assistant has: not sent`);
+            forwardHaptic('failure');
+            return Promise.resolve(false);
         }
 
         const [domain, serviceAction] = service.split('.');

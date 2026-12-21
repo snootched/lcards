@@ -236,3 +236,20 @@ test('the card\'s own state classification decides on and off for a followed ent
     // a custom bucket is neither: the setting keeps its default
     assert.deepEqual(dynamicPatch(specs, stateOf, { classify: () => 'work_zone' }), {});
 });
+
+test('brightness_pct: a light\'s brightness as 0 to 100, wherever a config names an attribute', async () => {
+    const { readAttribute } = await import('../../src/utils/entity-attribute.js');
+    const { resolveWhen } = await import('../../src/core/bindings/dynamic-values.js');
+    const on = { state: 'on', attributes: { brightness: 128, effect: 'none' } };
+    const off = { state: 'off', attributes: { brightness: null } };
+    assert.equal(readAttribute(on, 'brightness_pct'), 50);
+    assert.equal(readAttribute(on, 'brightness'), 128);
+    assert.equal(readAttribute(off, 'brightness_pct'), 0);
+    assert.equal(readAttribute({ state: 'on', attributes: {} }, 'brightness_pct'), undefined);
+    assert.equal(readAttribute(undefined, 'brightness_pct'), undefined);
+    // a followed number and a followed switch
+    assert.equal(entityNumber({ attribute: 'brightness_pct' }, on).value, 50);
+    assert.equal(resolveMapRange({ attribute: 'brightness_pct', input: [0, 100], output: [0, 20] }, on), 10);
+    assert.equal(resolveWhen({ attribute: 'brightness_pct', above: 40 }, on), true);
+    assert.equal(resolveWhen({ attribute: 'brightness_pct', above: 40 }, off), false);
+});
