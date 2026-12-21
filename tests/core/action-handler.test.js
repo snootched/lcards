@@ -60,12 +60,11 @@ test('toggle: on the configured, default or element entity, from its state', () 
     hass = createFakeHass({ states: { 'switch.a': 'off', 'light.desk': 'on' } });
     handler._executeAction({ action: 'toggle', entity: 'switch.a' }, hass, null);
     handler._executeAction({ action: 'toggle' }, hass, null, 'light.desk');
-    handler._executeAction({ action: 'toggle' }, hass, fakeElement({ entity: 'fan.b' })); // no state known: fan.toggle
+    handler._executeAction({ action: 'toggle' }, hass, fakeElement({ entity: 'fan.b' })); // not an entity Home Assistant has: denied, not sent (2026-12-20)
     handler._executeAction({ action: 'toggle' }, hass, fakeElement()); // no entity: ignored
     assert.deepEqual(hass.serviceCalls.map(c => [c.domain, c.service, c.data.entity_id]), [
         ['switch', 'turn_on', 'switch.a'],
         ['light', 'turn_off', 'light.desk'],
-        ['fan', 'toggle', 'fan.b'],
     ]);
 });
 
@@ -311,4 +310,43 @@ test('denied: a refused perform-action resolves false; an accepted one true', as
     assert.equal(await handler._executeAction({ action: 'perform-action', perform_action: 'script.no' }, hass, null), false);
     // other actions report nothing
     assert.equal(await handler._executeAction({ action: 'navigate', navigation_path: '/x' }, hass, null), undefined);
+});
+
+// 2026-12-20 (the user): the tap sound is instant, so only what the browser already
+// knows skips it. A toggle on an entity Home Assistant does not have, and a
+// perform-action it has not registered, are denied at once and send nothing.
+test('denied before running: a missing entity and an unregistered action, from what the browser holds', async () => {
+    hass = createFakeHass({ states: { 'light.desk': 'on', 'light.gone': 'unavailable' } });
+    // a toggle: no entity, an unknown entity
+    assert.equal(deniedBeforeRunning({ action: 'toggle' }, hass), true);
+    assert.equal(deniedBeforeRunning({ action: 'toggle', entity: 'light.typo' }, hass), true);
+    assert.equal(deniedBeforeRunning({ action: 'toggle', entity: 'light.desk' }, hass), false);
+    // no states to read: not judged
+    assert.equal(deniedBeforeRunning({ action: 'toggle', entity: 'light.typo' }, {}), false);
+    assert.equal(await handler._executeAction({ action: 'toggle', entity: 'light.typo' }, hass, null), false);
+    assert.equal(hass.serviceCalls.length, 0);
+    assert.deepEqual(haptics(), ['failure']);
+
+    // a perform-action: judged only against a registry that has loaded
+    const call = { action: 'perform-action', perform_action: 'light.turn_onn' };
+    assert.equal(deniedBeforeRunning(call, hass), false);
+    hass.services = { light: { turn_on: {}, turn_off: {} }, script: { bedtime: {} } };
+    assert.equal(deniedBeforeRunning(call, hass), true);
+    assert.equal(deniedBeforeRunning({ action: 'perform-action', perform_action: 'nope.turn_on' }, hass), true);
+    assert.equal(deniedBeforeRunning({ action: 'call-service', service: 'light.turn_off' }, hass), false);
+    assert.equal(deniedBeforeRunning({ action: 'perform-action', perform_action: 'script.bedtime' }, hass), false);
+    assert.equal(deniedBeforeRunning({ action: 'perform-action' }, hass), true);
+    // a name that is not a plain domain.action (a template) is left to Home Assistant
+    assert.equal(deniedBeforeRunning({ action: 'perform-action', perform_action: '[[[ return "light.turn_on" ]]]' }, hass), false);
+    // an unavailable target still runs: the call may wake the device
+    assert.equal(deniedBeforeRunning({ action: 'perform-action', perform_action: 'light.turn_on', target: { entity_id: 'light.gone' } }, hass), false);
+    // other actions are never denied here
+    assert.equal(deniedBeforeRunning({ action: 'navigate', navigation_path: '/x' }, hass), false);
+    assert.equal(deniedBeforeRunning({ action: 'more-info' }, hass), false);
+
+    hass.serviceCalls.length = 0;
+    assert.equal(await handler._executeAction(call, hass, null), false);
+    assert.equal(hass.serviceCalls.length, 0);
+    assert.equal(await handler._executeAction({ action: 'perform-action', perform_action: 'light.turn_on', target: { entity_id: 'light.desk' } }, hass, null), true);
+    assert.equal(hass.serviceCalls.length, 1);
 });

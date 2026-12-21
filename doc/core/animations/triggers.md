@@ -159,6 +159,7 @@ animations:
 **`on_denied` plays when a tap or hold could not do what it was set to do.** Use it for a short "no" flash, such as `shake`.
 
 - A `toggle` on an entity that is `unavailable` sends nothing to Home Assistant and plays `on_denied` straight away, with the [Card Action Denied](/core/sounds) sound instead of the tap sound.
+- The same goes for a `toggle` on an entity Home Assistant does not have, and for a `perform-action` whose action Home Assistant does not have (a misspelt name, an integration that is not loaded).
 - An action Home Assistant refuses (not allowed, wrong data) plays `on_denied` once Home Assistant answers; Home Assistant shows its own message.
 - A `perform-action` is always sent, even when its entity is unavailable: a script may be meant to wake the device.
 

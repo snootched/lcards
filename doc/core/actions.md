@@ -169,7 +169,7 @@ tap_action:
 - A hold runs `hold_action` after 500 ms, and the tap that would follow when you let go is skipped. The segments of a d-pad button work the same way.
 - When a card has a `double_tap_action`, a single tap waits 300 ms for a second tap before it runs `tap_action`. A card without one runs its tap at once.
 - Each action can name its own `entity`, so one card can control several things.
-- A `toggle` on an entity that is `unavailable` is not sent: the card plays the Card Action Denied sound and its [`on_denied`](animations/triggers.md#denied-actions) animations instead. A `perform-action` is always sent.
+- A `toggle` on an entity that is `unavailable` is not sent: the card plays the Card Action Denied sound and its [`on_denied`](animations/triggers.md#denied-actions) animations instead. The same goes for a `toggle` on an entity Home Assistant does not have, and for a `perform-action` whose action Home Assistant does not have (a misspelt name). Any other `perform-action` is sent, also to an unavailable entity: the call may be what wakes the device.
 - In the Home Assistant Companion apps, with vibration on, the phone vibrates lightly when a `toggle` or `perform-action` runs, as with Home Assistant's own cards. An action that cannot run (a `toggle` with no entity) vibrates with the failure pattern; when Home Assistant refuses an action, it shows its own message and vibrates.
 
 ```yaml live
