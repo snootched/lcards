@@ -201,7 +201,7 @@ flowchart TD
 - `entity` of `on_entity_change` animations;
 - `when.entity` of rules, including the direct children of a top-level `all` / `any` (deeper nesting is not scanned; the Rules Engine has its own subscription, so this only affects forwarding and re-render);
 - every Jinja2 entity reference found in any config string (`TemplateParser.extractJinja2Entities()`);
-- every `map_range.entity` anywhere in the config;
+- every `map_range.entity` anywhere in the config (how followed settings are resolved and applied: [Following an Entity](../internals/follow-an-entity.md));
 - `triggers_update` entries, the escape hatch for JavaScript templates (`[[[...]]]` is never scanned).
 
 Subclasses extend it (`super._updateTrackedEntities()` first): the slider, data grid and astrometrics card add their own. An entity the card only subscribes to (the elbow's segment entities) needs no entry here: `subscribeToEntity()` already makes its changes reach the core, and the callback re-renders.
