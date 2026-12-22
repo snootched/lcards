@@ -500,7 +500,12 @@ export class LCARdSActionHandler {
                 lcardsLog.debug(`[LCARdSActionHandler] 🎯 Tap action triggered`);
                 runTap(event, actions.tap_action, 'on_tap', 'card_tap');
             };
-            if (actions.double_tap_action) {
+            // A double tap that does nothing (action none, no on_double_tap animation) would only
+            // hold every single tap 300 ms: the select menu sets none on each option so the
+            // button keeps its own default off, and a keypad key felt a tap behind (2026-12-22)
+            const doubleDoesNothing = actions.double_tap_action?.action === 'none'
+                && !(options.animations || []).some((/** @type {any} */ a) => a?.trigger === 'on_double_tap');
+            if (actions.double_tap_action && !doubleDoesNothing) {
                 gestureHandlers.onDoubleTap = ({ event }) => {
                     lcardsLog.debug(`[LCARdSActionHandler] 🎯 Double-tap action triggered`);
                     runTap(event, actions.double_tap_action, 'on_double_tap', 'card_double_tap');

@@ -1,0 +1,100 @@
+/**
+ * Keypad Card Schema
+ *
+ * The select menu's schema (grid, preset, style, button_template, sizing) with the
+ * keypad's own keys in place of the option list. Read by lcards-keypad.js and
+ * keypad-config.js.
+ */
+
+import { getSelectMenuSchema } from './select-menu-schema.js';
+import { actionSchema } from './common-schemas.js';
+import { KEY_ROLES, ARM_MODES, KEYPAD_LAYOUTS } from '../keypad-config.js';
+
+/**
+ * @param {Object} [options]
+ * @param {Array<string>} [options.availablePresets]
+ * @returns {Object}
+ */
+export function getKeypadSchema(options = {}) {
+    const base = /** @type {any} */ (getSelectMenuSchema(options));
+    const { options: _options, tap_action: _tap, hold_action: _hold, double_tap_action: _dbl, ...props } = base.properties;
+
+    const keySchema = {
+        type: 'object',
+        description: 'One key: what it types or does, its label and its look',
+        properties: {
+            value: { type: ['string', 'number'], description: 'What the key types (a digit key). Defaults to the role.' },
+            label: { type: 'string', description: 'The key\'s text; defaults to its value, or CLR, DEL, ENT, ARM HOME, ... for the other roles' },
+            role: {
+                type: 'string',
+                enum: [...KEY_ROLES],
+                description: 'digit types its value (the default); clear, backspace and enter edit and send the entry; readout shows the entry; arm_home, arm_away, arm_night, arm_vacation and disarm send it to an alarm; action runs the key\'s own tap_action'
+            },
+            icon: { type: 'string', description: 'Icon on the key (mdi:...)' },
+            code: { type: ['string', 'number'], description: 'The small number in the key\'s corner (decorations); a stable number by default' },
+            span: { type: 'integer', minimum: 1, description: 'Grid columns the key spans' },
+            area: { type: 'string', description: 'Grid area the key goes in (with grid.grid-template-areas)' },
+            style: { type: 'object', description: 'The key\'s own style, over the card\'s', additionalProperties: true },
+            tap_action: { ...actionSchema, description: 'A role: action key\'s action' },
+            hold_action: { ...actionSchema, description: 'Hold action of the key' },
+            double_tap_action: { ...actionSchema, description: 'Double tap action of the key' },
+        },
+        additionalProperties: true,
+    };
+
+    return {
+        ...base,
+        $id: 'https://github.com/snootched/lcards/schemas/keypad-schema',
+        title: 'LCARdS Keypad Card Configuration',
+        description: 'A grid of keys that type an entry and send it once: to an alarm panel, a lock, a text or number entity, or an action',
+        examples: [{ type: 'custom:lcards-keypad', entity: 'input_text.access_code', layout: 'phone', max_length: 4 }],
+        properties: {
+            ...props,
+            type: { type: 'string', const: 'custom:lcards-keypad', description: 'Home Assistant card type identifier (required)' },
+            entity: {
+                ...props.entity,
+                description: 'What the entry is sent to: an alarm panel (arm or disarm with the code), a lock (lock or unlock with the code), input_text, text, input_number or number (set to the entry). submit_action wins over it.',
+                'x-ui-hints': { label: 'Entity', domain: 'alarm_control_panel,lock,input_text,text,input_number,number' }
+            },
+            layout: {
+                type: 'string',
+                enum: Object.keys(KEYPAD_LAYOUTS),
+                default: 'phone',
+                description: 'Starter key list: phone (1 2 3 on top), calculator (7 8 9 on top) or alarm (phone digits and arm keys). keys replaces it.'
+            },
+            keys: {
+                type: 'array',
+                description: 'The keys, in grid order: a string is a key that types itself, an object a key with a role, label, look or action. Replaces the layout.',
+                items: { oneOf: [{ type: ['string', 'number'], description: 'A key that types this value' }, keySchema] }
+            },
+            max_length: { type: 'integer', minimum: 1, description: 'Longest entry; the readout shows a slot for each character' },
+            auto_submit: { type: 'boolean', default: false, description: 'Send the entry as soon as it reaches max_length' },
+            mask: {
+                type: ['boolean', 'string'],
+                default: true,
+                description: 'Hide the entry in the readout: true shows a dot per character, a string uses that character, false shows the entry'
+            },
+            clear_after: { type: 'number', minimum: 0, default: 30, description: 'Seconds without a key press before the entry clears; 0 keeps it' },
+            arm_mode: { type: 'string', enum: [...ARM_MODES], default: 'away', description: 'How the enter key arms an alarm that is disarmed' },
+            submit_action: {
+                type: 'object',
+                description: 'Where the entry goes instead of the entity: perform_action, data and target; the entry is added to data under entry_key',
+                properties: {
+                    action: { type: 'string', description: 'perform-action' },
+                    perform_action: { type: 'string', description: 'The action to run (domain.service), e.g. script.check_code' },
+                    data: { type: 'object', description: 'Data sent with the entry', additionalProperties: true },
+                    target: { type: 'object', description: 'Target of the action', additionalProperties: true },
+                },
+                additionalProperties: true
+            },
+            entry_key: { type: 'string', default: 'code', description: 'The submit_action data key the entry goes in' },
+            denied_text: { type: 'string', default: 'DENIED', description: 'What the readout shows for a moment when Home Assistant refuses the entry' },
+            colors: {
+                type: 'array',
+                items: { type: 'string', description: 'A key colour' },
+                description: 'Colours the keys take in turn; the theme\'s role colours by default'
+            },
+            decorations: { type: 'boolean', default: true, description: 'Show the small number in each key\'s corner' },
+        },
+    };
+}

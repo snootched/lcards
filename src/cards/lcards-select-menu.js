@@ -248,7 +248,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * Falls back to plain entity attribute list when no config.options is provided.
      * Each option keeps its card-level keys (rules, sounds, variables, zones,
      * debug_zones) for its own button.
-     * @private
+     * @protected
      */
     _buildOptionList() {
         /** @param {Record<string, any>} o */
@@ -319,7 +319,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
             return renderPickerPicture('select-menu', 'A select menu: four modes in the theme colours, the current one lit');
         }
 
-        if (!this._entity && this.config.entity) {
+        if (!this._entity && this.config.entity && this._waitsForEntity()) {
             return html`<div class="sm-loading">Loading…</div>`;
         }
 
@@ -330,7 +330,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
         // wrappers, so a definite pixel height is the dependable way to let an
         // outer row size itself to this card. '100%' fills a bounded container,
         // the rows sharing its measured height (ResizeObserver, _containerHeight).
-        const { style: gridStyle, hostHeight } = gridLayout(this.config.grid || {}, this._optionList.length, this._containerHeight);
+        const { style: gridStyle, hostHeight } = gridLayout(this._gridConfig(), this._cellCount(), this._containerHeight);
         // Definite px in fit mode; otherwise restore the stylesheet default
         // (:host height:100%) so mode switches in the editor behave.
         // Do NOT clear when config.height is set: _onConfigSet already applied it.
@@ -359,16 +359,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * @private
      */
     _renderOption(opt) {
-        const entityId   = this.config.entity;
-        const isSelected = !!this._entity && this._entity.state === opt.value;
-
-        // Tap action: per-option → card-level override → built-in select_option
-        const domain     = entityId?.split('.')[0];
-        const svcDomain  = domain === 'select' ? 'select' : 'input_select';
-        const defaultTap = entityId
-            ? { action: 'perform-action', perform_action: `${svcDomain}.select_option`,
-                data: { option: opt.value }, target: { entity_id: entityId } }
-            : { action: 'none' };
+        const entityId   = this._optionEntity();
+        const isSelected = !!entityId && !!this._entity && this._entity.state === opt.value;
+        const defaultTap = this._optionDefaultTap(opt);
 
         // button_template: full lcards-button config set via Style-tab sub-editor.
         // Everything in it becomes the base; card-level and option-specific values override.
@@ -377,7 +370,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
             id:   _tplId,
             tags: _tplTags,
             ...template
-        } = this.config.button_template || {};
+        } = this._optionTemplate();
 
         // Style layers, merged key by key: template < card < option < rule patches
         // (the button puts its preset underneath). opacity is the menu's own: it
@@ -399,6 +392,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
         const otherValues = this._optionList.map(o => o.value).filter(v => v !== opt.value);
 
+        /** @type {Record<string, any>} */
         const btnConfig = {
             type:   'custom:lcards-button',
             // Spread template first (min_height, padding, and any other button props)
@@ -406,7 +400,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
             // the option's rules, sounds, variables, zones, debug_zones over the template's
             ...optionCardKeys(template, opt.cardKeys),
             // rows of a definite height: the button follows its row, not the preset's min_height
-            ...(optionMinHeight(this.config.grid, template) === 0 ? { min_height: 0 } : {}),
+            ...(optionMinHeight(this._gridConfig(), template) === 0 ? { min_height: 0 } : {}),
             // Override template with card-level and option-specific values
             ...(entityId ? {
                 entity: entityId,
@@ -432,8 +426,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
                 label: {
                     show: true,
                     ...(template.text?.label || {}),
-                    content: opt.label,
+                    content: this._optionLabel(opt),
                 },
+                ...this._optionExtraText(opt, template),
             },
             ...(opt.icon ? { icon: opt.icon, show_icon: true } : {}),
         };
@@ -447,7 +442,102 @@ export class LCARdSSelectMenu extends LCARdSCard {
         return html`<lcards-button
             ${buttonConfig(btnConfig)}
             .hass=${this.hass}
-            style=${styleMap({ opacity: opacity < 1 ? String(opacity) : undefined, ...placement(btnConfig) })}></lcards-button>`;
+            style=${styleMap({ opacity: opacity < 1 ? String(opacity) : undefined, ...placement(btnConfig), ...this._optionCellStyle(opt) })}></lcards-button>`;
+    }
+
+    // =========================================================================
+    // OPTION HOOKS (the keypad, lcards-keypad.js, builds on this card through these)
+    // =========================================================================
+
+    /**
+     * Whether the menu shows Loading until its entity is there (its options come from it).
+     * @returns {boolean}
+     * @protected
+     */
+    _waitsForEntity() {
+        return true;
+    }
+
+    /**
+     * The entity every option button follows (its state makes one option the selected one).
+     * @returns {string | undefined}
+     * @protected
+     */
+    _optionEntity() {
+        return this.config.entity;
+    }
+
+    /**
+     * An option's tap when neither it, the card nor the template sets one: select it.
+     * @param {Record<string, any>} opt
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionDefaultTap(opt) {
+        const entityId = this.config.entity;
+        const svcDomain = entityId?.split('.')[0] === 'select' ? 'select' : 'input_select';
+        return entityId
+            ? { action: 'perform-action', perform_action: `${svcDomain}.select_option`,
+                data: { option: opt.value }, target: { entity_id: entityId } }
+            : { action: 'none' };
+    }
+
+    /**
+     * The button config every option starts from (the user's button_template).
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionTemplate() {
+        return this.config.button_template || {};
+    }
+
+    /**
+     * The text of an option's label field.
+     * @param {Record<string, any>} opt
+     * @returns {string}
+     * @protected
+     */
+    _optionLabel(opt) {
+        return opt.label;
+    }
+
+    /**
+     * More text fields for an option's button, under the template's.
+     * @param {Record<string, any>} _opt
+     * @param {Record<string, any>} _template
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionExtraText(_opt, _template) {
+        return {};
+    }
+
+    /**
+     * Grid placement of an option's button (grid-column, grid-row, grid-area).
+     * @param {Record<string, any>} _opt
+     * @returns {Record<string, string>}
+     * @protected
+     */
+    _optionCellStyle(_opt) {
+        return {};
+    }
+
+    /**
+     * The grid settings the options are laid out with.
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _gridConfig() {
+        return this.config?.grid || {};
+    }
+
+    /**
+     * How many grid cells the options fill (rows and the natural height follow it).
+     * @returns {number}
+     * @protected
+     */
+    _cellCount() {
+        return this._optionList.length;
     }
 
     // =========================================================================
@@ -511,7 +601,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      */
     _getCardSize() {
         if (this._configPx(this.config?.height)) return Math.ceil(/** @type {number} */ (this._configPx(this.config.height)) / 50);
-        return rowCount(this.config?.grid || {}, this._optionList.length);
+        return rowCount(this._gridConfig(), this._cellCount());
     }
 
     /**
@@ -521,7 +611,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * @private
      */
     _naturalHeightPx() {
-        return naturalHeightPx(this.config?.grid || {}, this._optionList.length);
+        return naturalHeightPx(this._gridConfig(), this._cellCount());
     }
 
     /**

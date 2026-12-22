@@ -61,6 +61,7 @@ declare global {
         'lcards-icon-area-picker': import('../editor/components/editors/lcards-icon-area-picker.js').LCARdSIconAreaPicker;
         'lcards-icon-editor': import('../editor/components/editors/lcards-icon-editor.js').LCARdSIconEditor;
         'lcards-icon-section': import('../editor/components/editors/lcards-icon-section.js').LCARdSIconSection;
+        'lcards-keypad': import('../cards/lcards-keypad.js').LCARdSKeypad;
         'lcards-layout-card': import('../cards/lcards-layout-card.js').LCARdSLayoutCard;
         'lcards-layout-card-editor': import('../editor/cards/lcards-layout-card-editor.js').LCARdSLayoutCardEditor;
         'lcards-layout-studio-dialog': import('../editor/dialogs/lcards-layout-studio-dialog.js').LCARdSLayoutStudioDialog;

@@ -4317,19 +4317,22 @@ export class LCARdSCard extends LCARdSNativeCard {
      * @param {string} domain - Service domain (e.g., 'light')
      * @param {string} service - Service name (e.g., 'turn_on')
      * @param {Object} data - Service data
-     * @returns {Promise<void>}
+     * @param {{ secret?: boolean }} [options] - secret: log only the data's key names (a code)
+     * @returns {Promise<boolean>} whether Home Assistant accepted the call
      */
-    async callService(domain, service, data = {}) {
+    async callService(domain, service, data = {}, { secret = false } = {}) {
         if (!this.hass) {
             lcardsLog.warn(`[LCARdSCard] Cannot call service - no HASS instance`);
-            return;
+            return false;
         }
 
         try {
             await this.hass.callService(domain, service, data);
-            lcardsLog.debug(`[LCARdSCard] Called service ${domain}.${service}`, data);
+            lcardsLog.debug(`[LCARdSCard] Called service ${domain}.${service}`, secret ? Object.keys(data) : data);
+            return true;
         } catch (error) {
-            lcardsLog.error(`[LCARdSCard] Service call failed:`, error);
+            lcardsLog.error(`[LCARdSCard] Service call ${domain}.${service} failed:`, /** @type {any} */ (error)?.message ?? error);
+            return false;
         }
     }
 

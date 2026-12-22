@@ -70,7 +70,7 @@ topics:
       - title: Slider
         views: [slider-presets, slider-picard-shapes, slider-labels-tween, slider-drag-badge, slider-invert, ring-gauge, slider-ring-fit]
       - title: Select menu
-        views: [select-menu]
+        views: [select-menu, keypad]
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
@@ -1489,6 +1489,16 @@ releases:
         session: "D1c"
         docs: /cards/select-menu/
         public: true
+      - file: keypad
+        summary: "Keypad (spike): keys type a code on the card, a submit key sends it once"
+        description:
+          - "The TEST ALARM takes the code 1234. Type it on the first keypad (phone layout) and press ENT: armed, it disarms; disarmed, it arms away. Any other code leaves it as it is."
+          - "The second keypad is the alarm layout: type 1234, then ARM HOME, ARM AWAY or DISARM. DEL removes the last digit, CLR the whole code."
+          - "The third (calculator layout) sets CODE HELPER to what you typed, shown plain (mask false)."
+          - "The fourth is your own keys (4 columns, a wide ENTER) on STAGE; its maximum is 20, so type 99 and ENTER: Home Assistant refuses it and the readout shows DENIED."
+          - "With a keypad focused, the keyboard types too: digits, Backspace, Escape to clear, Enter to send."
+        session: "keypad spike"
+        public: false
       - file: layouts
         summary: "Layouts: a grid of cards in one card"
         description:

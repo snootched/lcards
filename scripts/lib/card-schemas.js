@@ -19,6 +19,7 @@ import { getChartSchema }        from '../../src/cards/schemas/chart-schema.js';
 import { dataGridSchema }        from '../../src/cards/schemas/data-grid-schema.js';
 import { getAlertOverlaySchema } from '../../src/cards/schemas/lcards-alert-overlay-schema.js';
 import { getSelectMenuSchema }   from '../../src/cards/schemas/select-menu-schema.js';
+import { getKeypadSchema }       from '../../src/cards/schemas/keypad-schema.js';
 import { layoutCardSchema, layoutViewSchema } from '../../src/cards/schemas/layout-card-schema.js';
 import { getMsdSchema }          from '../../src/cards/schemas/msd-schema.js';
 import { astrometricsSchema }    from '../../src/cards/schemas/astrometrics-schema.js';
@@ -57,6 +58,7 @@ export function getSchemaEntries() {
     { kind: 'card',     tag: 'lcards-data-grid',     schema: dataGridSchema },
     { kind: 'card',     tag: 'lcards-alert-overlay', schema: getAlertOverlaySchema() },
     { kind: 'card',     tag: 'lcards-select-menu',   schema: getSelectMenuSchema({ availablePresets: o.buttonPresets }) },
+    { kind: 'card',     tag: 'lcards-keypad',        schema: getKeypadSchema({ availablePresets: o.buttonPresets }) },
     { kind: 'card',     tag: 'lcards-layout-card',   schema: layoutCardSchema },
     { kind: 'card',     tag: 'lcards-msd-card',      schema: getMsdSchema() },
     { kind: 'card',     tag: 'lcards-astrometrics-card', schema: astrometricsSchema },

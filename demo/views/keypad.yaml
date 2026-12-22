@@ -1,0 +1,101 @@
+# The keypad card (spike, 2026-12-22): keys type an entry on the card, a submit key
+# sends it once. The test alarm takes the code 1234 (other codes change nothing); the
+# stage helper's maximum is 20, so 99 is refused and the readout shows DENIED.
+# Only lcards_test_* helpers.
+title: Keypad
+path: keypad
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      # what the keypads send to
+      - type: custom:lcards-button
+        entity: alarm_control_panel.lcards_test_alarm
+        preset: lozenge
+        text:
+          name:
+            content: TEST ALARM
+            show: true
+          state:
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        entity: input_text.lcards_test_code
+        preset: lozenge
+        text:
+          name:
+            content: CODE HELPER
+            show: true
+          state:
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+      - type: custom:lcards-button
+        entity: input_number.lcards_test_stage
+        preset: lozenge
+        text:
+          name:
+            content: STAGE (0 TO 20)
+            show: true
+          state:
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+      # the phone layout on the test alarm (code 1234)
+      - type: custom:lcards-keypad
+        entity: alarm_control_panel.lcards_test_alarm
+        layout: phone
+        max_length: 4
+        grid_options:
+          columns: 12
+          rows: 5
+      # the alarm layout: arm and disarm keys
+      - type: custom:lcards-keypad
+        entity: alarm_control_panel.lcards_test_alarm
+        layout: alarm
+        max_length: 4
+        grid_options:
+          columns: 12
+          rows: 6
+      # the calculator layout on the code helper, unmasked
+      - type: custom:lcards-keypad
+        entity: input_text.lcards_test_code
+        layout: calculator
+        mask: false
+        grid_options:
+          columns: 12
+          rows: 5
+      # your own keys: 4 columns, a wide ENTER, on the stage helper (99 is refused)
+      - type: custom:lcards-keypad
+        entity: input_number.lcards_test_stage
+        mask: false
+        max_length: 2
+        grid:
+          columns: 4
+          gap: 8px
+        keys:
+          - role: readout
+            span: 4
+          - "1"
+          - "2"
+          - "3"
+          - role: clear
+          - "4"
+          - "5"
+          - "6"
+          - role: backspace
+          - "7"
+          - "8"
+          - "9"
+          - "0"
+          - role: enter
+            span: 4
+        grid_options:
+          columns: 12
+          rows: 5
