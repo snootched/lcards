@@ -397,7 +397,8 @@ export async function setInputNumberMax(client, objectId, max) {
  * starts with no area (the spec moves it to show the dashboard regenerating).
  */
 export const TEST_ROOMS = {
-    areas: { bridge: 'LCARdS Test Bridge', cargo: 'LCARdS Test Cargo' },
+    // plain room names (2026-12-21): a sankey by area shows them as its boxes; the ids stay lcards_test_*
+    areas: { bridge: 'Bridge', cargo: 'Cargo Bay' },
     lamps: {
         'light.lcards_test_lamp': {
             name: 'LCARdS Test Lamp', boolean: 'input_boolean.lcards_test_lamp_power',
