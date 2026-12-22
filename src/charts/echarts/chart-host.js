@@ -393,6 +393,40 @@ export class ChartHost {
         };
       }
     }
+    if (views.length) this._skipPointBoxTest();
+  }
+
+  /**
+   * @private claygl tests a tap against a mesh's bounding box (the box round
+   * every dot's centre) before it asks the mesh, so a tap just outside the
+   * outermost dot never reached the wider square above. The widened meshes
+   * skip that test while they are picked; their own pick works on the screen.
+   * The box stays on the geometry, where the frustum culling needs it.
+   */
+  _skipPointBoxTest() {
+    let layers = {};
+    try {
+      layers = /** @type {any} */ (this.chart).getZr().painter.getLayers?.() ?? {};
+    } catch {
+      return;
+    }
+    for (const layer of Object.values(layers)) {
+      const picking = /** @type {any} */ (layer)?._picking;
+      if (!picking?._intersectRenderable || picking.__lcardsWide) continue;
+      picking.__lcardsWide = true;
+      const own = picking._intersectRenderable;
+      picking._intersectRenderable = function (/** @type {any} */ renderable, /** @type {any} */ out) {
+        const geometry = renderable?.geometry;
+        if (!geometry?.__lcardsWide) return own.call(this, renderable, out);
+        const box = geometry.boundingBox;
+        geometry.boundingBox = null;
+        try {
+          return own.call(this, renderable, out);
+        } finally {
+          geometry.boundingBox = box;
+        }
+      };
+    }
   }
 
   /**
