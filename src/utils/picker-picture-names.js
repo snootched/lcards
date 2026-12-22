@@ -4,4 +4,4 @@
  * src/assets/images/picker/ (scripts/picker-pictures.mjs makes them). No imports, so
  * the script and the node tests can read it.
  */
-export const PICKER_PICTURES = ['astrometrics', 'msd', 'layout-card', 'chart', 'alert-overlay', 'select-menu'];
+export const PICKER_PICTURES = ['astrometrics', 'msd', 'layout-card', 'chart', 'alert-overlay', 'select-menu', 'keypad'];

@@ -141,6 +141,9 @@ export function demoHint(config) {
     return readOnly ? `Read-only: a ${domain} can't be set, so this shows its sample value.` : `Drag to set ${config.entity}.`
   }
   if (config.type === 'custom:lcards-select-menu') return 'Tap an option to select it.'
+  if (config.type === 'custom:lcards-keypad') {
+    return config.entity === 'alarm_control_panel.lcards_test_alarm' ? 'The sample alarm takes the code 1234: type it and press ENT.' : 'Type on the keys, then send.'
+  }
   if (JSON.stringify(config).includes('"action":"toggle"')) {
     return 'Taps on toggle actions switch the sample entity.'
   }

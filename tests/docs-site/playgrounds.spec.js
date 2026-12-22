@@ -10,6 +10,7 @@ const PLAYGROUNDS = [
     ['/cards/elbow/playground', 'lcards-elbow', 'Elbow type', 'footer-right'],
     ['/cards/slider-card/playground', 'lcards-slider', 'Preset', 'gauge-basic'],
     ['/cards/select-menu/playground', 'lcards-select-menu', 'Preset', 'barrel'],
+    ['/cards/keypad/playground', 'lcards-keypad', 'Preset', 'pills'],
 ];
 
 /** YAML currently in the playground editor. */

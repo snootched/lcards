@@ -243,6 +243,8 @@ export const GALLERY_HELPERS = {
     'input_number.lcards_test_humidity': { type: 'input_number/create', name: 'LCARdS Test Humidity', min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%' },
     'input_boolean.lcards_test_lights': { type: 'input_boolean/create', name: 'LCARdS Test Lights' },
     'input_boolean.lcards_test_doors': { type: 'input_boolean/create', name: 'LCARdS Test Doors' },
+    // What a keypad types into (the demo board's keypad view; its alarm panel is in demo/package.yaml)
+    'input_text.lcards_test_code': { type: 'input_text/create', name: 'LCARdS Test Code', max: 16 },
     // Staged reveals: cards with a visibility condition on it appear as it counts up.
     'input_number.lcards_test_stage': { type: 'input_number/create', name: 'LCARdS Test Stage', min: 0, max: 20, step: 1, mode: 'box' },
     // A date and time: the astrometrics showcase's scene date (R4d)
@@ -492,6 +494,51 @@ export async function ensureTestRooms(client) {
         await client.call({ type: 'config/entity_registry/update', entity_id: entityId, area_id: areaIds.bridge });
     }
     return /** @type {{ bridge: string, cargo: string }} */ (areaIds);
+}
+
+/** The keypad's test code (the spike, 2026-12-22): the template alarm accepts only this */
+export const TEST_KEYPAD_CODE = '1234';
+
+/**
+ * A code helper and an alarm panel for the keypad (2026-12-22): input_text.lcards_test_code,
+ * and alarm_control_panel.lcards_test_alarm, a template alarm whose state is
+ * input_select.lcards_test_alarm_state. Its arm and disarm actions change the state only
+ * for TEST_KEYPAD_CODE. Home Assistant still accepts the call with any other code (a
+ * template alarm can't refuse one, as Alarmo or the manual alarm do): the state just stays.
+ * @param {HAClient} client
+ */
+export async function ensureTestKeypad(client) {
+    const token = /** @type {any} */ (client)._token;
+    const rest = async (/** @type {string} */ path, /** @type {any} */ body) => {
+        const res = await fetch(`${HA_URL}${path}`, {
+            method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+        return res.json();
+    };
+    const select = 'input_select.lcards_test_alarm_state';
+    await ensureHelpers(client, {
+        'input_text.lcards_test_code': { type: 'input_text/create', name: 'LCARdS Test Code', max: 16 },
+        [select]: { type: 'input_select/create', name: 'LCARdS Test Alarm State', options: ['disarmed', 'armed_home', 'armed_away', 'armed_night'], initial: 'armed_away' },
+    });
+    const states = await client.call({ type: 'get_states' });
+    if (states.some((/** @type {any} */ st) => st.entity_id === 'alarm_control_panel.lcards_test_alarm')) return;
+    const to = (/** @type {string} */ option) => [
+        { if: [{ condition: 'template', value_template: `{{ code != '${TEST_KEYPAD_CODE}' }}` }], then: [{ stop: 'Wrong code', error: true }] },
+        { action: 'input_select.select_option', target: { entity_id: select }, data: { option } },
+    ];
+    const flow = await rest('/api/config/config_entries/flow', { handler: 'template', show_advanced_options: false });
+    const step = await rest(`/api/config/config_entries/flow/${flow.flow_id}`, { next_step_id: 'alarm_control_panel' });
+    await rest(`/api/config/config_entries/flow/${step.flow_id}`, {
+        name: 'LCARdS Test Alarm',
+        value_template: `{{ states('${select}') }}`,
+        disarm: to('disarmed'),
+        arm_home: to('armed_home'),
+        arm_away: to('armed_away'),
+        arm_night: to('armed_night'),
+        code_arm_required: true,
+        code_format: 'number',
+    });
 }
 
 /**

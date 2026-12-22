@@ -1,0 +1,7 @@
+# The keypad's entrance (2026-12-22): the keys come on in turn when the card is shown
+type: custom:lcards-keypad
+entity: input_text.demo_code
+mask: false
+entrance:
+  preset: fade
+  step: 120

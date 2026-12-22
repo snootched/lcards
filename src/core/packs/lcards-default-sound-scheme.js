@@ -150,6 +150,9 @@ const LCARDS_DEFAULT_SCHEME = {
   slider_drag_end:   'lcards_default_slider_release',
   slider_change:     null,      // No sound on every value tick (too noisy)
   more_info_open:    'lcards_default_dialog_open',
+  keypad_accept:     'computer_activate',       // the keypad's entry was accepted (lcards_beeps)
+  keypad_denied:     'lcards_default_error',    // Home Assistant refused the entry
+  keypad_clear:      'screen_scroll_1',         // CLR (lcards_beeps)
 
   // UI navigation
   nav_page:             'lcards_default_nav',

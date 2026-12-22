@@ -8,7 +8,7 @@ import { test, expect, watchErrors, waitForDemos, demoState, DOCS_BASE, gpuTag }
 
 // Card types rendered by CardDemo (chart and data grid have their own demos; an alert
 // overlay shows on the Alert Studio's mock screen, lcards-alert-preview).
-const CARD_DEMO_TYPES = new Set(['lcards-button', 'lcards-elbow', 'lcards-slider', 'lcards-select-menu', 'lcards-msd-card', 'lcards-layout-card', 'lcards-astrometrics-card', 'lcards-alert-overlay', 'lcards-layout-view']);
+const CARD_DEMO_TYPES = new Set(['lcards-button', 'lcards-elbow', 'lcards-slider', 'lcards-select-menu', 'lcards-keypad', 'lcards-msd-card', 'lcards-layout-card', 'lcards-astrometrics-card', 'lcards-alert-overlay', 'lcards-layout-view']);
 
 /** Every docs page with ```yaml live blocks of CardDemo types, with the card tag of each block. */
 function livePages() {

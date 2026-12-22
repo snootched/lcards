@@ -33,6 +33,7 @@ import '../components/templates/lcards-template-evaluation-tab.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import '../components/provenance/lcards-provenance-tab.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
+import { renderEntranceSettings, entranceSettingsStyles } from '../../views/layout-entrance-settings.js';
 
 const _overflowOpts = [
     { value: 'visible', label: 'Visible: content paints outside the box' },
@@ -55,6 +56,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
     static get styles() {
         return [
             super.styles,
+            entranceSettingsStyles,
             css`
                 /* ── Options list (matches LCARS background-animation-editor style) ── */
                 .options-list {
@@ -447,16 +449,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
 
                 ${renderInfoGuide({
                     header: 'What the template covers',
-                    body: html`
-                        <ul>
-                            <li><strong>style</strong>: fill, border and radius per state (<code>active</code> is the selected option, <code>inactive</code> the others, plus <code>hover</code> and <code>pressed</code>).</li>
-                            <li><strong>text.default</strong>: font size, weight, transform and letter-spacing for all text.</li>
-                            <li><strong>text.label</strong>: the style of each option's label (its text always comes from the option).</li>
-                            <li><strong>min_height</strong> / <strong>padding</strong>: button size.</li>
-                            <li><strong>animations</strong>: entrance and exit effects.</li>
-                        </ul>
-                        <p>The preset is on the Config tab; each option's label, icon and actions are on the Options tab, never in the template.</p>
-                    `,
+                    body: this._templateGuide(),
                 })}
 
                 <div style="display:flex;gap:var(--ha-space-2);flex-wrap:wrap;margin-top:var(--ha-space-2)">
@@ -474,6 +467,25 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
         `;
     }
 
+    /** Whether a preset picked in the button template dialog is saved with the template @protected */
+    _templateKeepsPreset() {
+        return false;
+    }
+
+    /** What the button template covers, for the Style tab's guide @protected */
+    _templateGuide() {
+        return html`
+                        <ul>
+                            <li><strong>style</strong>: fill, border and radius per state (<code>active</code> is the selected option, <code>inactive</code> the others, plus <code>hover</code> and <code>pressed</code>).</li>
+                            <li><strong>text.default</strong>: font size, weight, transform and letter-spacing for all text.</li>
+                            <li><strong>text.label</strong>: the style of each option's label (its text always comes from the option).</li>
+                            <li><strong>min_height</strong> / <strong>padding</strong>: button size.</li>
+                            <li><strong>animations</strong>: entrance and exit effects.</li>
+                        </ul>
+                        <p>The preset is on the Config tab; each option's label, icon and actions are on the Options tab, never in the template.</p>
+                    `;
+    }
+
     // ── Grid Tab ──────────────────────────────────────────────────────────────
 
     _renderGridTab() {
@@ -486,13 +498,11 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 ?expanded=${true}
                 outlined>
 
-                <lcards-message type="info">
-                    Defaults: 1 column, 56 px row height, matching a standard Home Assistant button card row.
-                    Increase columns to show options side-by-side.
-                </lcards-message>
+                <lcards-message type="info">${this._gridDefaultsNote()}</lcards-message>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--ha-space-2);margin-top:var(--ha-space-2)">
+                <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:var(--ha-space-2);margin-top:var(--ha-space-2)">
                     ${this._pathApplies('grid.columns') ? html`<ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Columns'}
                         .helper=${'Number (e.g. 3) or CSS (e.g. repeat(auto-fill, 100px))'}
@@ -505,6 +515,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         }}>
                     </ha-selector>` : ''}
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Row Height'}
                         .helper=${'e.g. 56px or minmax(40px,auto). Default: 56px'}
@@ -513,6 +524,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._setConfigValue('grid.grid-auto-rows', e.detail.value || undefined)}>
                     </ha-selector>
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Rows'}
                         .helper=${'Number of rows (e.g. 2) or CSS grid-template-rows. Blank: as many as the options need'}
@@ -533,8 +545,9 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 icon="mdi:arrow-expand-all"
                 ?expanded=${true}
                 outlined>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--ha-space-2)">
+                <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:var(--ha-space-2)">
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Gap (all)'}
                         .helper=${'e.g. 4px. Overridden by row/col gap below.'}
@@ -543,6 +556,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._setConfigValue('grid.gap', e.detail.value || undefined)}>
                     </ha-selector>
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Row Gap'}
                         .selector=${{ text: {} }}
@@ -550,6 +564,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._setConfigValue('grid.row-gap', e.detail.value || undefined)}>
                     </ha-selector>
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'Column Gap'}
                         .selector=${{ text: {} }}
@@ -567,6 +582,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 outlined>
                 <div style="display:flex;flex-direction:column;gap:var(--ha-space-2)">
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'grid-template-columns (overrides Columns)'}
                         .helper=${'Full CSS e.g. 60px 1fr 60px'}
@@ -575,6 +591,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         @value-changed=${(e) => this._setConfigValue('grid.grid-template-columns', e.detail.value || undefined)}>
                     </ha-selector>
                     <ha-selector
+                        .required=${false}
                         .hass=${this.hass}
                         .label=${'grid-auto-flow'}
                         .selector=${{
@@ -592,8 +609,9 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                         .value=${g['grid-auto-flow'] || ''}
                         @value-changed=${(e) => this._setConfigValue('grid.grid-auto-flow', e.detail.value || undefined)}>
                     </ha-selector>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--ha-space-2)">
+                    <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:var(--ha-space-2)">
                         <ha-selector
+                        .required=${false}
                             .hass=${this.hass}
                             .label=${'justify-items'}
                             .selector=${{ select: { mode: 'dropdown', options: [
@@ -607,6 +625,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                             @value-changed=${(e) => this._setConfigValue('grid.justify-items', e.detail.value || undefined)}>
                         </ha-selector>
                         <ha-selector
+                        .required=${false}
                             .hass=${this.hass}
                             .label=${'align-items'}
                             .selector=${{ select: { mode: 'dropdown', options: [
@@ -622,7 +641,56 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     </div>
                 </div>
             </lcards-form-section>
+
+            ${this._renderEntranceSection()}
         `;
+    }
+
+    /** @protected */
+    _gridDefaultsNote() {
+        return 'Defaults: 1 column, 56 px row height, matching a standard Home Assistant button card row. Increase columns to show options side-by-side.';
+    }
+
+    /**
+     * entrance: the buttons come on one after another when the card is shown
+     * (the layout card's settings, without areas).
+     * @protected
+     */
+    _renderEntranceSection() {
+        return renderEntranceSettings({
+            layout: { entrance: this.config?.entrance },
+            hass: this.hass,
+            areas: [],
+            headerLevel: '4',
+            // a whole new entrance (a key turned off is removed): exact, not merged
+            onChange: (entrance) => this._setConfigExact('entrance', entrance),
+            onOrderChange: () => {},
+            onPlay: () => /** @type {any} */ (this._previewCard())?.playEntrance?.(),
+        });
+    }
+
+    /**
+     * The card this editor is editing, in Home Assistant's card dialog preview.
+     * @returns {Element|null}
+     * @protected
+     */
+    _previewCard() {
+        let node = /** @type {any} */ (this);
+        while (node && node.localName !== 'hui-dialog-edit-card') {
+            node = node.parentNode || node.host || /** @type {any} */ (node.getRootNode?.())?.host;
+        }
+        const tag = this.config?.type?.replace(/^custom:/, '');
+        const find = (/** @type {any} */ root) => {
+            if (!root || !tag) return null;
+            const hit = root.querySelector(tag);
+            if (hit) return hit;
+            for (const el of root.querySelectorAll('*')) {
+                const inner = el.shadowRoot && find(el.shadowRoot);
+                if (inner) return inner;
+            }
+            return null;
+        };
+        return node ? find(node.shadowRoot ?? node) : null;
     }
 
     // ── Options Tab ───────────────────────────────────────────────────────────
@@ -1066,6 +1134,20 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
     // =========================================================================
 
     _openButtonTemplateEditor() {
+        this._openButtonEditorDialog({
+            title: 'Button Style Template',
+            value: this.config?.button_template || {},
+            onSave: (config) => this._updateConfig({ button_template: this._sanitizeButtonTemplate(config) }),
+        });
+    }
+
+    /**
+     * Home Assistant's card editor on a button config, in a dialog: the whole
+     * button editor for a set of buttons (every option, or the keypad's keys of one role).
+     * @param {{ title: string, value: Record<string, any>, onSave: (config: Record<string, any>) => void }} opts
+     * @protected
+     */
+    _openButtonEditorDialog({ title, value, onSave }) {
         if (!customElements.get('hui-card-element-editor')) {
             lcardsLog.warn('[LCARdSSelectMenuEditor] hui-card-element-editor not available');
             return;
@@ -1079,14 +1161,13 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
 
         // Always provide type so hui-card-element-editor can find the card editor.
         // type is stripped before saving to button_template storage.
-        const savedTemplate = this.config?.button_template || {};
         const editorValue = JSON.parse(JSON.stringify({
-            ...savedTemplate,
+            ...value,
             type: 'custom:lcards-button',   // always present so hui-card-element-editor can find the card editor
         }));
 
         const dialog = document.createElement('ha-dialog');
-        dialog.headerTitle = 'Button Style Template';
+        dialog.headerTitle = title;
         dialog.setAttribute('prevent-scrim-close', '');
         this._buttonTemplateDialogRef = dialog;
 
@@ -1124,9 +1205,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
         saveBtn.setAttribute('variant', 'brand');
         saveBtn.textContent = 'Save';
         saveBtn.addEventListener('click', () => {
-            if (pending?.type) {
-                this._updateConfig({ button_template: this._sanitizeButtonTemplate(pending) });
-            }
+            if (pending?.type) onSave(pending);
             dialog.open = false;
         });
 
@@ -1181,6 +1260,8 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
             'id',
             'tags',
         ]);
+        // the select menu's preset is the card's own key; the keypad's keys take theirs from the template
+        if (this._templateKeepsPreset()) STRIP.delete('preset');
         const out = Object.fromEntries(
             Object.entries(cfg).filter(([k]) => !STRIP.has(k))
         );

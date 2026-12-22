@@ -20,6 +20,11 @@ export const DEMO_STATES = {
     'input_boolean.lcards_test_visible': toggle('LCARdS Test Visible', true),
     'input_boolean.lcards_test_lights': toggle('LCARdS Test Lights', true),
     'input_boolean.lcards_test_doors': toggle('LCARdS Test Doors', false),
+    // the keypad's samples, as on the dev Home Assistant (tests/ha/ha-client.mjs ensureTestKeypad): code 1234
+    'alarm_control_panel.lcards_test_alarm': { state: 'armed_away', attributes: { friendly_name: 'LCARdS Test Alarm', code_format: 'number', code_arm_required: true } },
+    // the demo board's manual alarm (the dev Home Assistant's configuration.yaml; code 1234, refuses a wrong one)
+    'alarm_control_panel.lcards_test_security': { state: 'disarmed', attributes: { friendly_name: 'LCARdS Test Security', code_format: 'number', code_arm_required: true } },
+    'input_text.lcards_test_code': { state: '', attributes: { friendly_name: 'LCARdS Test Code', min: 0, max: 20, mode: 'text' } },
     'input_select.lcards_test_mode': { state: 'beta', attributes: { friendly_name: 'LCARdS Test Mode', options: ['alpha', 'beta', 'gamma'] } },
     'sensor.desk_sensor_temperature': { state: '22.4', attributes: { friendly_name: 'Desk Temperature', unit_of_measurement: '°C', device_class: 'temperature' } },
     'zone.home': { state: '0', attributes: { friendly_name: 'Home', latitude: 51.4779, longitude: -0.0015, radius: 100 } },

@@ -169,6 +169,48 @@ elbow:
 ` },
   ],
 
+  'lcards-keypad': [
+    { key: 'alarm', label: 'An alarm keypad', yaml: `type: custom:lcards-keypad
+entity: alarm_control_panel.lcards_test_alarm
+keys: phone
+preset: blocks
+max_length: 4
+` },
+    { key: 'roles', label: 'Arm keys with their own look', yaml: `type: custom:lcards-keypad
+entity: alarm_control_panel.lcards_test_alarm
+keys: alarm
+preset: blocks
+max_length: 4
+roles:
+  arm_home:
+    color: var(--lcars-alert-yellow)
+  arm_away:
+    color: var(--lcars-alert-red)
+` },
+    { key: 'own', label: 'Your own keys', yaml: `type: custom:lcards-keypad
+entity: input_text.lcards_test_code
+preset: tiles
+mask: false
+grid:
+  columns: 4
+keys:
+  - role: readout
+    span: 4
+  - "1"
+  - "2"
+  - "3"
+  - A
+  - "4"
+  - "5"
+  - "6"
+  - B
+  - role: clear
+  - "0"
+  - role: enter
+    span: 2
+` },
+  ],
+
   'lcards-select-menu': [
     { key: 'entity', label: 'Options from an input_select', yaml: `type: custom:lcards-select-menu
 entity: input_select.demo_mode

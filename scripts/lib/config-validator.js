@@ -297,6 +297,14 @@ export function registryIssues(node, tag, reg) {
     : null;
   if (componentPresets) check('preset', node.preset, [...componentPresets, ...reg.button_presets], `${node.component} component preset or button preset`);
   else if (['lcards-button', 'lcards-elbow', 'lcards-select-menu'].includes(tag)) check('preset', node.preset, reg.button_presets, 'button preset');
+  // A keypad's preset is its own kind; its keys' button preset is in button_template and roles
+  else if (tag === 'lcards-keypad') {
+    check('preset', node.preset, reg.keypad_presets, 'keypad preset');
+    check('button_template.preset', node.button_template?.preset, reg.button_presets, 'button preset');
+    for (const [role, settings] of Object.entries(node.roles && typeof node.roles === 'object' && !Array.isArray(node.roles) ? node.roles : {})) {
+      check(`roles.${role}.preset`, settings?.preset, reg.button_presets, 'button preset');
+    }
+  }
   // Range-driven presets switch between the component's own presets (no style-preset fallback).
   if (componentPresets && Array.isArray(node.ranges)) {
     node.ranges.forEach((range, i) => check(`ranges[${i}].preset`, range?.preset, componentPresets, `${node.component} component preset`));

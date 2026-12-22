@@ -22,6 +22,7 @@ Packs that ship presets:
 |---|---|---|
 | `lcards_buttons` | `button` | `src/core/packs/style-presets/buttons/index.js` (`BUTTON_PRESETS`) |
 | `lcards_sliders` | `slider` | `src/core/packs/style-presets/sliders/index.js` (`SLIDER_PRESETS`) |
+| `lcards_keypads` | `keypad` | `src/core/packs/style-presets/keypads/index.js` (`KEYPAD_PRESETS`): a keypad card's whole look (`key`, `colors`, `roles`, `icon_only`, `decorations`, `grid`); a key's colour goes on its fill, or on its border and text when its button preset has no fill (`buttonPresetHasFill` in `src/cards/keypad-config.js`), read with `getPreset('keypad', name)` |
 
 The cache key is `<type>.<name>` (`button.lozenge`, `slider.pills-basic`). `_buildPresetCache()` walks the packs in registration order, so when two packs define the same key the later pack's preset is the one returned.
 

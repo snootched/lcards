@@ -202,6 +202,8 @@ export const SAMPLE_LABELS = [
 
 /** Domains Home Assistant gives no toggle, turn_on or turn_off service: a tap's default toggle does nothing there */
 const NO_ONOFF_DOMAINS = new Set(['input_number', 'number', 'input_select', 'select', 'input_text', 'text', 'sensor', 'binary_sensor', 'input_datetime']);
+/** The code the sample alarm panel takes (alarm_control_panel.lcards_test_alarm), as on the dev Home Assistant */
+export const DEMO_ALARM_CODE = '1234';
 
 export function createDemoEnv({ sample, now = Date.now(), simulateServices = false, extraStates = {}, historyDelay = {}, renderTemplate = null, trapEnumeration = false }) {
     /** @type {WeakMap<object, any>} one wrapped hass per hass snapshot, so identity comparisons still hold */
@@ -596,6 +598,20 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
             const ids = [data.entity_id ?? target?.entity_id].flat().filter(Boolean);
             for (const id of ids) {
                 const state = current.states[id]?.state;
+                // an alarm panel takes the sample code (DEMO_ALARM_CODE) and refuses any other, as Home Assistant does
+                if (domain === 'alarm_control_panel' && /^alarm_(disarm|arm_\w+)$/.test(service)) {
+                    if (String(data.code ?? '') !== DEMO_ALARM_CODE) throw new Error('Invalid alarm code');
+                    env.setState(id, service === 'alarm_disarm' ? 'disarmed' : `armed_${service.slice('alarm_arm_'.length)}`);
+                    continue;
+                }
+                // a number set outside its range is refused, as Home Assistant does
+                if (service === 'set_value' && (domain === 'input_number' || domain === 'number')) {
+                    const a = current.states[id]?.attributes ?? {};
+                    const v = Number(data.value);
+                    if (!Number.isFinite(v) || (Number.isFinite(Number(a.min)) && v < Number(a.min)) || (Number.isFinite(Number(a.max)) && v > Number(a.max))) {
+                        throw new Error(`Value ${data.value} for ${id} is out of range`);
+                    }
+                }
                 if (service === 'increment' || service === 'decrement') {
                     // input_number / number / counter: one step, held inside min and max
                     const a = current.states[id]?.attributes ?? {};

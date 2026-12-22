@@ -63,6 +63,7 @@ import { LCARdSDataGrid } from './cards/lcards-data-grid.js';
 import { LCARdSMSDCard } from './cards/lcards-msd.js';
 import { LCARdSAlertOverlay } from './cards/lcards-alert-overlay.js';
 import { LCARdSSelectMenu } from './cards/lcards-select-menu.js';
+import { LCARdSKeypad } from './cards/lcards-keypad.js';
 import { LCARdSLayoutCard } from './cards/lcards-layout-card.js';
 import { LCARdSAstrometricsCard } from './cards/lcards-astrometrics-card.js';
 // Config panel: a small shell; the panel itself loads when it is opened.
@@ -408,6 +409,7 @@ initializeCustomCard()
         if (!customElements.get('lcards-msd-card')) customElements.define('lcards-msd-card', LCARdSMSDCard);
         if (!customElements.get('lcards-alert-overlay')) customElements.define('lcards-alert-overlay', LCARdSAlertOverlay);
         if (!customElements.get('lcards-select-menu')) customElements.define('lcards-select-menu', LCARdSSelectMenu);
+        if (!customElements.get('lcards-keypad')) customElements.define('lcards-keypad', LCARdSKeypad);
         if (!customElements.get('lcards-layout-card')) customElements.define('lcards-layout-card', LCARdSLayoutCard);
         if (!customElements.get('lcards-astrometrics-card')) customElements.define('lcards-astrometrics-card', LCARdSAstrometricsCard);
 
@@ -424,6 +426,7 @@ initializeCustomCard()
             if (LCARdSMSDCard.registerSchema) LCARdSMSDCard.registerSchema();
             if (LCARdSAlertOverlay.registerSchema) LCARdSAlertOverlay.registerSchema();
             if (LCARdSSelectMenu.registerSchema) LCARdSSelectMenu.registerSchema();
+            if (LCARdSKeypad.registerSchema) LCARdSKeypad.registerSchema();
             if (LCARdSLayoutCard.registerSchema) LCARdSLayoutCard.registerSchema();
             if (LCARdSAstrometricsCard.registerSchema) LCARdSAstrometricsCard.registerSchema();
 
@@ -505,6 +508,18 @@ const LCARdSCardClasses = [
             const domain = entityId.split('.')[0];
             if (domain !== 'input_select' && domain !== 'select') return null;
             return { config: { ...LCARdSSelectMenu.getStubConfig(), entity: entityId } };
+        },
+    },
+    {
+        type: 'lcards-keypad',
+        name: 'LCARdS Keypad',
+        preview: true,
+        description: 'A keypad that types a code or number and sends it once: to an alarm panel, a lock, a text or number entity, or an action',
+        documentationURL: docsUrl(DOCS.keypad),
+        getEntitySuggestion: (_hass, entityId) => {
+            const domain = entityId.split('.')[0];
+            if (domain !== 'alarm_control_panel' && domain !== 'lock') return null;
+            return { config: { ...LCARdSKeypad.getStubConfig(), entity: entityId } };
         },
     },
     {

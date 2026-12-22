@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BUTTON_PRESETS } from '../../src/core/packs/style-presets/buttons/index.js';
 import { SLIDER_PRESETS } from '../../src/core/packs/style-presets/sliders/index.js';
+import { KEYPAD_PRESETS } from '../../src/core/packs/style-presets/keypads/index.js';
 
 const doc = readFileSync(new URL('../../doc/core/presets.md', import.meta.url), 'utf8');
 
@@ -22,6 +23,7 @@ function tablePresets(heading) {
 for (const [heading, presets] of [
     ['### Button (`lcards-button`)', BUTTON_PRESETS],
     ['### Slider (`lcards-slider`)', SLIDER_PRESETS],
+    ['### Keypad (`lcards-keypad`)', KEYPAD_PRESETS],
 ]) {
     test(`presets.md ${heading} matches the pack`, () => {
         assert.deepEqual(tablePresets(heading).sort(), Object.keys(presets).sort());

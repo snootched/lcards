@@ -74,6 +74,7 @@ export async function buildRegistries() {
     lcards_version: pkg.version,
     button_presets: sorted(BUILTIN_OPTIONS.buttonPresets),
     slider_presets: sorted(BUILTIN_OPTIONS.sliderPresets),
+    keypad_presets: sorted(BUILTIN_OPTIONS.keypadPresets),
     components: componentsByType,
     component_presets: componentPresets,
     animation_presets: sorted(listAnimationPresets()),

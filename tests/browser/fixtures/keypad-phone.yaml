@@ -1,0 +1,5 @@
+# The keypad (spike 2026-12-22): phone layout, a 4-digit code sent to an alarm panel
+type: custom:lcards-keypad
+entity: alarm_control_panel.demo_house
+keys: phone
+max_length: 4

@@ -155,6 +155,10 @@ const SCHEMAS = {
   },
   'lcards-elbow': async () => (await import('../../../src/cards/schemas/elbow-schema.js')).getElbowSchema(await buttonPresets()),
   'lcards-select-menu': async () => (await import('../../../src/cards/schemas/select-menu-schema.js')).getSelectMenuSchema(await buttonPresets()),
+  'lcards-keypad': async () => {
+    const presets = await import('../../../src/core/packs/style-presets/keypads/index.js')
+    return (await import('../../../src/cards/schemas/keypad-schema.js')).getKeypadSchema({ ...(await buttonPresets()), availableKeypadPresets: Object.keys(presets.KEYPAD_PRESETS).filter(p => p !== 'base') })
+  },
   [ALERT_TAG]: async () => (await import('../../../src/cards/schemas/lcards-alert-overlay-schema.js')).getAlertOverlaySchema(),
 }
 

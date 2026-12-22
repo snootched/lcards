@@ -132,3 +132,34 @@ cards:
 |-----|------|---------|-------------|
 | `grid.height` | string | - | Unset: as tall as the rows. `fit`: a fixed pixel height from the config. `100%`: fill the container |
 | `grid.grid-auto-rows` | string | `56px` | Must be `Npx` or `minmax(Apx, Bpx)` for `fit`. With `100%`: unset, the rows share the container (20 px at least); a pixel value bounds them |
+
+---
+
+## entrance
+
+**The option buttons come on one after another each time the menu is shown, instead of all at once.** It takes the [layout view's entrance](../layout-view/#entrance) settings: the effect, the order, the time between buttons and how often it plays.
+
+- `order` is `reading` (rows, left to right), `columns`, `outward` (from the centre) or `random`.
+- There is no entrance when the device asks for reduced motion, in the card picker or while you edit the dashboard.
+
+```yaml live
+# The options switch on like picture tubes, 80 ms apart
+type: custom:lcards-select-menu
+entity: input_select.demo_mode
+preset: lozenge
+grid:
+  columns: 2
+  gap: 6px
+entrance:
+  preset: crt
+  step: 80
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `entrance.preset` | string | `fade` | The effect: `fade`, `slide`, `scale`, `flicker`, `power-fluctuation`, `glitch` or `crt` |
+| `entrance.order` | string | `reading` | `reading`, `columns`, `outward` or `random` |
+| `entrance.step` | number | `60` | Milliseconds between one button and the next |
+| `entrance.when` | string | `always` | `always`: each time the menu is shown; `first`: once per page load |
+| `entrance.params` | object | - | The effect's own settings: see [entrance](../layout-view/#entrance) |
+| `entrance.enabled` | boolean | `true` | `false` turns the entrance off and keeps its settings |

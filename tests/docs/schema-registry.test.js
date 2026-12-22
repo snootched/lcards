@@ -62,6 +62,7 @@ test('published option lists match what the real preset and component managers g
     const sorted = (list) => [...list].sort();
     assert.deepEqual(sorted(BUILTIN_OPTIONS.buttonPresets), sorted(spm.getAvailablePresets('button')));
     assert.deepEqual(sorted(BUILTIN_OPTIONS.sliderPresets), sorted(spm.getAvailablePresets('slider')));
+    assert.deepEqual(sorted(BUILTIN_OPTIONS.keypadPresets), sorted(spm.getAvailablePresets('keypad')));
     assert.deepEqual(sorted(BUILTIN_OPTIONS.sliderComponents), sorted(cm.getComponentsByType('slider')));
 });
 

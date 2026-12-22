@@ -572,12 +572,18 @@ const HELPER_COMMAND_KEYS = new Set(['type']);
  * The scripts and automations demo views use (demo/package.yaml): `script`
  * by object id, `automation` a list with ids.
  * @param {string} [dir]
- * @returns {{ script: Record<string, any>, automation: any[] }}
+ * `alarm_control_panel` is a list of YAML platforms (the manual alarm), named by
+ * the entity id Home Assistant makes of `name`.
+ * @returns {{ script: Record<string, any>, automation: any[], alarm_control_panel?: any[] }}
  */
 export function loadPackage(dir = DEMO_DIR) {
     const file = join(dir, 'package.yaml');
     const pkg = existsSync(file) ? /** @type {any} */ (yaml.load(readFileSync(file, 'utf8'))) ?? {} : {};
-    return { script: pkg.script ?? {}, automation: Array.isArray(pkg.automation) ? pkg.automation : [] };
+    return {
+        script: pkg.script ?? {},
+        automation: Array.isArray(pkg.automation) ? pkg.automation : [],
+        alarm_control_panel: Array.isArray(pkg.alarm_control_panel) ? pkg.alarm_control_panel : [],
+    };
 }
 
 /**
@@ -588,7 +594,7 @@ export function loadPackage(dir = DEMO_DIR) {
  * in its YAML or a "# uses:" comment).
  * @param {Array<{ text: string }>} views
  * @param {Record<string, { type: string } & Record<string, any>>} definitions - entity id -> its create command (tests/ha/ha-client.mjs)
- * @param {{ script: Record<string, any>, automation: any[] }} [extras] - loadPackage()
+ * @param {{ script: Record<string, any>, automation: any[], alarm_control_panel?: any[] }} [extras] - loadPackage()
  * @returns {{ yaml: string, ids: string[], missing: string[] }} missing: ids a view uses with no definition
  */
 export function helpersPackage(views, definitions, extras = { script: {}, automation: [] }) {
@@ -608,6 +614,15 @@ export function helpersPackage(views, definitions, extras = { script: {}, automa
     }
     for (const cfg of extras.automation) {
         if (named.has(`automation.${cfg.id}`)) (pkg.automation ??= []).push(cfg);
+    }
+    // alarm panels a view uses (YAML platforms: their entity id is the name in lower case with underscores)
+    const alarms = extras.alarm_control_panel ?? [];
+    const alarmId = (/** @type {any} */ cfg) => `alarm_control_panel.${String(cfg.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
+    const usedAlarms = new Set(views.flatMap(v => v.text.match(/\balarm_control_panel\.lcards_test_[a-z0-9_]+/g) ?? []));
+    for (const id of [...usedAlarms].sort()) {
+        const cfg = alarms.find(a => alarmId(a) === id);
+        if (cfg) (pkg.alarm_control_panel ??= []).push(cfg);
+        else missing.push(id);
     }
     for (const n of named) {
         const [kind, id] = n.split('.');

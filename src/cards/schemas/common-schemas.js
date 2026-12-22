@@ -530,7 +530,7 @@ export const animationSchema = {
     properties: {
         trigger: {
             type: 'string',
-            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_entity_change', 'on_datasource_change'],
+            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_accepted', 'on_entity_change', 'on_datasource_change'],
             default: 'on_load',
             description: 'When to trigger the animation (default: on_load)',
             enumDescriptions: [
@@ -544,6 +544,7 @@ export const animationSchema = {
                 'When a finger or the mouse button goes down on the card (the touch counterpart of on_hover); a looping one stops on release',
                 'When the press ends: the finger lifts, or the press is cancelled (a scroll took it, or the pointer left the card)',
                 'When an action could not run: a toggle on an unavailable entity, or Home Assistant refused the action',
+                'On a keypad\'s readout, when Home Assistant took the entry',
                 'When associated entity state changes',
                 'When the DataSource named in `datasource` changes'
             ]

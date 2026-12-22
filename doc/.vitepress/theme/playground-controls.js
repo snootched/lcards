@@ -114,6 +114,15 @@ export const PLAYGROUNDS = {
     ]
   },
 
+  'lcards-keypad': {
+    controls: [
+      { label: 'Entity', kind: 'entity', path: ['entity'] },
+      { label: 'Preset', kind: 'select', path: ['preset'], optional: true },
+      { label: 'Longest entry', kind: 'number', path: ['max_length'], min: 1, max: 12, step: 1 },
+      { label: 'Columns', kind: 'number', path: ['grid', 'columns'], min: 1, max: 8, step: 1 }
+    ]
+  },
+
   'lcards-data-grid': {
     controls: [
       { label: 'Mode', kind: 'select', path: ['data_mode'] },

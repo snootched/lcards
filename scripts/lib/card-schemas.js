@@ -19,6 +19,7 @@ import { getChartSchema }        from '../../src/cards/schemas/chart-schema.js';
 import { dataGridSchema }        from '../../src/cards/schemas/data-grid-schema.js';
 import { getAlertOverlaySchema } from '../../src/cards/schemas/lcards-alert-overlay-schema.js';
 import { getSelectMenuSchema }   from '../../src/cards/schemas/select-menu-schema.js';
+import { getKeypadSchema }       from '../../src/cards/schemas/keypad-schema.js';
 import { layoutCardSchema, layoutViewSchema } from '../../src/cards/schemas/layout-card-schema.js';
 import { getMsdSchema }          from '../../src/cards/schemas/msd-schema.js';
 import { astrometricsSchema }    from '../../src/cards/schemas/astrometrics-schema.js';
@@ -28,6 +29,7 @@ import { TEXT_POSITIONS }        from '../../src/cards/schemas/schema-options.js
 import { withCardPlumbing }      from '../../src/cards/schemas/card-plumbing.js';
 import { BUTTON_PRESETS }        from '../../src/core/packs/style-presets/buttons/index.js';
 import { SLIDER_PRESETS }        from '../../src/core/packs/style-presets/sliders/index.js';
+import { KEYPAD_PRESETS }        from '../../src/core/packs/style-presets/keypads/index.js';
 import { components }            from '../../src/core/packs/components/index.js';
 
 // Built-in option lists, as the cards pass them at runtime (StylePresetManager.
@@ -38,6 +40,7 @@ const presetNames = (presets) => Object.keys(presets).filter(name => name !== 'b
 export const BUILTIN_OPTIONS = Object.freeze({
   buttonPresets:    presetNames(BUTTON_PRESETS),
   sliderPresets:    presetNames(SLIDER_PRESETS),
+  keypadPresets:    presetNames(KEYPAD_PRESETS),
   sliderComponents: Object.entries(components).filter(([, c]) => c.metadata?.type === 'slider').map(([name]) => name),
   positionEnum:     [...TEXT_POSITIONS],
 });
@@ -57,6 +60,7 @@ export function getSchemaEntries() {
     { kind: 'card',     tag: 'lcards-data-grid',     schema: dataGridSchema },
     { kind: 'card',     tag: 'lcards-alert-overlay', schema: getAlertOverlaySchema() },
     { kind: 'card',     tag: 'lcards-select-menu',   schema: getSelectMenuSchema({ availablePresets: o.buttonPresets }) },
+    { kind: 'card',     tag: 'lcards-keypad',        schema: getKeypadSchema({ availablePresets: o.buttonPresets, availableKeypadPresets: o.keypadPresets }) },
     { kind: 'card',     tag: 'lcards-layout-card',   schema: layoutCardSchema },
     { kind: 'card',     tag: 'lcards-msd-card',      schema: getMsdSchema() },
     { kind: 'card',     tag: 'lcards-astrometrics-card', schema: astrometricsSchema },

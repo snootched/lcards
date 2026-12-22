@@ -144,7 +144,7 @@ test('every split file compiles in ajv with its shared refs, and real fixture co
     assert.equal(msd({ type: 'custom:lcards-msd-card', msd: { view_box: [0, 0, 1, 1], overlays: 'nope' } }), false);
 });
 
-test('size budgets: each card/view/strategy file under 110 KB, the full bundle under 1000 KB', () => {
+test('size budgets: each card/view/strategy file under 110 KB, the full bundle under 1050 KB', () => {
     for (const [rel, doc] of files) {
         if (rel.startsWith('shared/')) continue;
         const kb = Buffer.byteLength(JSON.stringify(doc)) / 1024;
@@ -169,7 +169,8 @@ test('size budgets: each card/view/strategy file under 110 KB, the full bundle u
     // with about 40 described keys, repeated in every card that takes background_animation) took it to 907 KB.
     // 950 until 2026-12-18: target exclude (in every target), the sankey look keys and the chart
     // shapes (style.pie, bar track, radar shape and bands, calendar orient) took it to 950.5 KB.
-    assert.ok(bundleKb < 1000, `lcards-schema.json is ${bundleKb.toFixed(1)} KB`);
+    // 1000 until 2026-12-22: the keypad card (the select menu's schema with its keys) took it to 1020.7 KB.
+    assert.ok(bundleKb < 1050, `lcards-schema.json is ${bundleKb.toFixed(1)} KB`);
 });
 
 test('published text has no em dashes (CLAUDE.md: schema descriptions are user-facing)', () => {

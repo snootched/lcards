@@ -10,6 +10,7 @@
 
 import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
+import { entranceSchema } from './layout-card-schema.js';
 import {
     dataSourcesSchema,
     actionSchema,
@@ -318,6 +319,16 @@ export function getSelectMenuSchema(options = {}) {
 
             // ── Grid layout ───────────────────────────────────────────────
             grid: selectGridSchema,
+
+            entrance: {
+                ...entranceSchema,
+                description: 'Entrance: when the card is shown its buttons come on one after another (the layout card\'s entrance). Off under reduced motion and while editing.',
+                properties: {
+                    ...entranceSchema.properties,
+                    from: { type: 'string', description: 'Not used here (the buttons have no grid areas): outward spreads from the centre.' },
+                    when: { ...entranceSchema.properties.when, description: 'always: each time the card is shown; first: once per page load.' },
+                }
+            },
 
             // ── Option source ─────────────────────────────────────────────
             options: {

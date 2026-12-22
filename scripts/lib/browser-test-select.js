@@ -36,7 +36,7 @@ export const AREAS = {
     elbow:      { specs: /^(elbow-|short-rows)/, cards: 'elbow' },
     layout:     { specs: /^(layout-|short-rows|card-sizing)/, cards: 'layout' },
     msd:        { specs: /^(msd-|asset-source-picker|texture-offscreen)/, cards: 'msd' },
-    select:     { specs: /^(select-menu|short-rows)/, cards: 'select[- ]menu' },
+    select:     { specs: /^(select-menu|short-rows|keypad)/, cards: 'select[- ]menu|keypad' },
     slider:     { specs: /^(slider-|light-colour|card-sizing)/, cards: 'slider' },
     text:       { specs: /^text-/, cards: 'text-' },
     templates:  { specs: /^template-/ },
@@ -69,7 +69,7 @@ export const NOT_COMPONENT = ['visual.spec.js'];
 /** Keywords in a src file name, in match order, and their area. */
 const NAME_AREAS = [
     ['alert', 'alert'], ['astro', 'astro'], ['chart', 'chart'], ['data-grid', 'data-grid'],
-    ['elbow', 'elbow'], ['layout', 'layout'], ['msd', 'msd'], ['select-menu', 'select'],
+    ['elbow', 'elbow'], ['layout', 'layout'], ['msd', 'msd'], ['select-menu', 'select'], ['keypad', 'select'],
     ['slider', 'slider'], ['text-field', 'text'], ['template', 'templates'], ['yaml', 'yaml'],
 ];
 

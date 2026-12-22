@@ -29,12 +29,22 @@ const messages = (issues) => issues.map(i => `${i.severity} ${i.path}: ${i.messa
 
 test('registries: lists match the runtime sources they come from', () => {
     assert.deepEqual(registries.button_presets, [...BUILTIN_OPTIONS.buttonPresets].sort());
+    assert.deepEqual(registries.keypad_presets, ['blocks', 'outline', 'pills', 'tiles']);
     assert.deepEqual(registries.animation_presets, Object.keys(ANIMATION_PRESET_PARAMS_SCHEMAS).sort(), 'every registered animation preset has a params schema and vice versa');
     assert.deepEqual(registries.background_presets, Object.keys(BACKGROUND_ANIMATION_PARAMS_SCHEMAS).sort());
     assert.ok(registries.component_presets.alert.includes('condition_red'));
     assert.ok(registries.sound_assets.includes('lcards_default_tap'));
     assert.ok(registries.msd_backgrounds.includes('builtin:ncc-1701-a-blue'));
     assert.ok(registries.theme_tokens.length > 100);
+});
+
+test('a keypad: its preset is a keypad preset, the keys\' button preset is in button_template and roles', () => {
+    assert.deepEqual(check({ type: 'custom:lcards-keypad', preset: 'pills', button_template: { preset: 'lozenge' }, roles: { arm_home: { preset: 'bullet' } } }), []);
+    const issues = messages(check({ type: 'custom:lcards-keypad', preset: 'lozenge', button_template: { preset: 'lozange' }, roles: { clear: { preset: 'pils' } } }));
+    assert.equal(issues.length, 3, issues.join('\n'));
+    assert.match(issues[0], /preset.*keypad preset/);
+    assert.match(issues.join('\n'), /button_template\.preset/);
+    assert.match(issues.join('\n'), /roles\.clear\.preset/);
 });
 
 test('finds LCARdS nodes at any depth: views, stacks, conditional cards, MSD overlays, strategies', () => {

@@ -13,6 +13,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 
 /** Pages written to the formula */
 const FORMATTED = [
+  'doc/cards/keypad/index.md',
   'doc/cards/layout-view/index.md',
   'doc/configuration/fonts.md',
   'doc/getting-started/dashboard-strategies.md',

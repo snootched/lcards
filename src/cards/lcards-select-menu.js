@@ -34,6 +34,7 @@ import { Directive, directive, PartType } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlideLayout, glideConfig, uniqueKeys } from '../utils/glide-layout.js';
+import { LayoutEntrance } from '../views/layout-entrance.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -137,6 +138,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._containerRO     = null;
         /** glide_changes: options that move glide to their place (utils/glide-layout.js) */
         this._glide = new GlideLayout();
+        /** entrance: the buttons come on in turn when the card is shown (views/layout-entrance.js) */
+        this._entrance = new LayoutEntrance(this);
     }
 
     // =========================================================================
@@ -147,6 +150,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._containerRO?.disconnect();
         this._containerRO = null;
         this._glide.stop();
+        this._entrance.cancel();
         super._onDisconnected();
     }
 
@@ -173,6 +177,29 @@ export class LCARdSSelectMenu extends LCARdSCard {
     updated(changedProperties) {
         super.updated(changedProperties);
         this._glide.after(glideConfig(this.config?.glide_changes));
+        this._runEntrance();
+    }
+
+    /**
+     * Play the entrance (config.entrance) once every option's button is in the grid;
+     * a no-op unless the card was just shown (LayoutEntrance.arm).
+     * @private
+     */
+    _runEntrance() {
+        if (!this.config?.entrance) return;
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('.sm-grid'));
+        const buttons = grid ? /** @type {HTMLElement[]} */ ([...grid.querySelectorAll(':scope > lcards-button')]) : [];
+        if (!grid || !buttons.length || buttons.length !== this._optionList.length) return;
+        const items = buttons.map((el, i) => ({ el, area: null, entrance: this._optionList[i]?.entrance }));
+        this._entrance.run({ entrance: this.config.entrance }, items, grid);
+    }
+
+    /**
+     * Play the entrance now, whatever `when` says it played already.
+     */
+    playEntrance() {
+        this._entrance.arm({ force: true });
+        this._runEntrance();
     }
 
     _onConfigSet(config) {
@@ -204,8 +231,23 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._buildOptionList();
     }
 
+    /**
+     * Give every option button the new state, as a dashboard gives it to its cards.
+     * The menu renders (and passes hass) only when its own entity changes, so a
+     * button whose action or entity is another one would act on stale state: a
+     * toggle would send the same turn_off again and again.
+     * @param {any} hass
+     * @protected
+     */
+    _forwardHassToOptions(hass) {
+        for (const button of this.renderRoot?.querySelectorAll('.sm-grid > lcards-button') ?? []) {
+            /** @type {any} */ (button).hass = hass;
+        }
+    }
+
     _handleHassUpdate(newHass, oldHass) {
         super._handleHassUpdate?.(newHass, oldHass);
+        this._forwardHassToOptions(newHass);
 
         // Rebuild option list when entity's available options change
         const prevOpts = JSON.stringify(oldHass?.states[this.config.entity]?.attributes?.options);
@@ -224,6 +266,12 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
     async _onConnected() {
         await super._onConnected();
+        // Shown (a view switch reconnects its cards): the buttons come on in turn
+        // (config.entrance); not in the card picker, a preview or dashboard edit mode
+        if (this.config?.entrance && !this._isPreviewMode && !this._checkForAncestor(['hui-card-picker'])) {
+            this._entrance.arm();
+            if (this.hasUpdated) this._runEntrance();
+        }
         // the container's height: bounded-fill mode sizes the rows to it
         if (!this._containerRO) {
             this._containerRO = new ResizeObserver(entries => {
@@ -248,7 +296,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * Falls back to plain entity attribute list when no config.options is provided.
      * Each option keeps its card-level keys (rules, sounds, variables, zones,
      * debug_zones) for its own button.
-     * @private
+     * @protected
      */
     _buildOptionList() {
         /** @param {Record<string, any>} o */
@@ -315,11 +363,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
         // Card picker: a picture of a real select menu (src/utils/picker-picture.js), only
         // when browsing cards to add, not in the card editor dialog or dashboard edit mode
-        if (this._isInCardPicker) {
-            return renderPickerPicture('select-menu', 'A select menu: four modes in the theme colours, the current one lit');
-        }
+        if (this._isInCardPicker) return this._renderPickerTile();
 
-        if (!this._entity && this.config.entity) {
+        if (!this._entity && this.config.entity && this._waitsForEntity()) {
             return html`<div class="sm-loading">Loading…</div>`;
         }
 
@@ -330,7 +376,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
         // wrappers, so a definite pixel height is the dependable way to let an
         // outer row size itself to this card. '100%' fills a bounded container,
         // the rows sharing its measured height (ResizeObserver, _containerHeight).
-        const { style: gridStyle, hostHeight } = gridLayout(this.config.grid || {}, this._optionList.length, this._containerHeight);
+        const { style: gridStyle, hostHeight } = gridLayout(this._gridConfig(), this._cellCount(), this._containerHeight);
         // Definite px in fit mode; otherwise restore the stylesheet default
         // (:host height:100%) so mode switches in the editor behave.
         // Do NOT clear when config.height is set: _onConfigSet already applied it.
@@ -359,16 +405,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * @private
      */
     _renderOption(opt) {
-        const entityId   = this.config.entity;
-        const isSelected = !!this._entity && this._entity.state === opt.value;
-
-        // Tap action: per-option → card-level override → built-in select_option
-        const domain     = entityId?.split('.')[0];
-        const svcDomain  = domain === 'select' ? 'select' : 'input_select';
-        const defaultTap = entityId
-            ? { action: 'perform-action', perform_action: `${svcDomain}.select_option`,
-                data: { option: opt.value }, target: { entity_id: entityId } }
-            : { action: 'none' };
+        const entityId   = this._optionEntity();
+        const isSelected = !!entityId && !!this._entity && this._entity.state === opt.value;
+        const defaultTap = this._optionDefaultTap(opt);
 
         // button_template: full lcards-button config set via Style-tab sub-editor.
         // Everything in it becomes the base; card-level and option-specific values override.
@@ -377,12 +416,12 @@ export class LCARdSSelectMenu extends LCARdSCard {
             id:   _tplId,
             tags: _tplTags,
             ...template
-        } = this.config.button_template || {};
+        } = this._optionTemplate(opt);
 
         // Style layers, merged key by key: template < card < option < rule patches
         // (the button puts its preset underneath). opacity is the menu's own: it
         // dims the host of every option but the selected one.
-        const merged = mergeStyleLayers([template.style, this.config.style, opt.style, this._lastRulePatches?.style]);
+        const merged = mergeStyleLayers([template.style, this._optionCardStyle(opt), opt.style, this._lastRulePatches?.style]);
         const opacity = optionOpacity(merged, !!entityId && !isSelected);
         let style = merged;
         if (style && 'opacity' in style) {
@@ -399,6 +438,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
         const otherValues = this._optionList.map(o => o.value).filter(v => v !== opt.value);
 
+        /** @type {Record<string, any>} */
         const btnConfig = {
             type:   'custom:lcards-button',
             // Spread template first (min_height, padding, and any other button props)
@@ -406,13 +446,13 @@ export class LCARdSSelectMenu extends LCARdSCard {
             // the option's rules, sounds, variables, zones, debug_zones over the template's
             ...optionCardKeys(template, opt.cardKeys),
             // rows of a definite height: the button follows its row, not the preset's min_height
-            ...(optionMinHeight(this.config.grid, template) === 0 ? { min_height: 0 } : {}),
+            ...(optionMinHeight(this._gridConfig(), template) === 0 ? { min_height: 0 } : {}),
             // Override template with card-level and option-specific values
             ...(entityId ? {
                 entity: entityId,
                 state_classification: { active: [opt.value], inactive: otherValues, else: 'inactive' },
             } : {}),
-            ...(this.config.preset ? { preset: this.config.preset } : {}),
+            ...(this._optionPreset() ? { preset: this._optionPreset() } : {}),
             tap_action:        tapAction,
             hold_action:       holdAction,
             double_tap_action: dblTapAction,
@@ -432,8 +472,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
                 label: {
                     show: true,
                     ...(template.text?.label || {}),
-                    content: opt.label,
+                    content: this._optionLabel(opt),
                 },
+                ...this._optionExtraText(opt, template),
             },
             ...(opt.icon ? { icon: opt.icon, show_icon: true } : {}),
         };
@@ -442,12 +483,146 @@ export class LCARdSSelectMenu extends LCARdSCard {
             btnConfig.sounds = { ...this.config.sounds, ...(btnConfig.sounds || {}) };
         }
 
+        this._optionButtonConfig(opt, btnConfig);
+
         // justify-items / align-items place only a button with its own size (an unsized one would vanish)
         const placement = (/** @type {any} */ b) => { const p = optionPlacement(b); return { 'justify-self': p.justifySelf, 'align-self': p.alignSelf }; };
         return html`<lcards-button
             ${buttonConfig(btnConfig)}
             .hass=${this.hass}
-            style=${styleMap({ opacity: opacity < 1 ? String(opacity) : undefined, ...placement(btnConfig) })}></lcards-button>`;
+            style=${styleMap({ opacity: opacity < 1 ? String(opacity) : undefined, ...placement(btnConfig), ...this._optionCellStyle(opt) })}></lcards-button>`;
+    }
+
+    // =========================================================================
+    // OPTION HOOKS (the keypad, lcards-keypad.js, builds on this card through these)
+    // =========================================================================
+
+    /**
+     * Whether the menu shows Loading until its entity is there (its options come from it).
+     * @returns {boolean}
+     * @protected
+     */
+    _waitsForEntity() {
+        return true;
+    }
+
+    /**
+     * The entity every option button follows (its state makes one option the selected one).
+     * @returns {string | undefined}
+     * @protected
+     */
+    _optionEntity() {
+        return this.config.entity;
+    }
+
+    /**
+     * An option's tap when neither it, the card nor the template sets one: select it.
+     * @param {Record<string, any>} opt
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionDefaultTap(opt) {
+        const entityId = this.config.entity;
+        const svcDomain = entityId?.split('.')[0] === 'select' ? 'select' : 'input_select';
+        return entityId
+            ? { action: 'perform-action', perform_action: `${svcDomain}.select_option`,
+                data: { option: opt.value }, target: { entity_id: entityId } }
+            : { action: 'none' };
+    }
+
+    /**
+     * The button style preset every option takes (the card's preset).
+     * @returns {string|undefined}
+     * @protected
+     */
+    _optionPreset() {
+        return this.config.preset;
+    }
+
+    /**
+     * The card picker tile: a picture of the real card (src/utils/picker-picture.js).
+     * @returns {import('lit').TemplateResult}
+     * @protected
+     */
+    _renderPickerTile() {
+        return renderPickerPicture('select-menu', 'A select menu: four modes in the theme colours, the current one lit');
+    }
+
+    /**
+     * The card's style as it applies to an option (every option takes it).
+     * @param {Record<string, any>} _opt
+     * @returns {Record<string, any> | undefined}
+     * @protected
+     */
+    _optionCardStyle(_opt) {
+        return this.config.style;
+    }
+
+    /**
+     * The button config an option starts from (the user's button_template).
+     * @param {Record<string, any>} [_opt]
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionTemplate(_opt) {
+        return this.config.button_template || {};
+    }
+
+    /**
+     * The text of an option's label field.
+     * @param {Record<string, any>} opt
+     * @returns {string}
+     * @protected
+     */
+    _optionLabel(opt) {
+        return opt.label;
+    }
+
+    /**
+     * More text fields for an option's button, under the template's.
+     * @param {Record<string, any>} _opt
+     * @param {Record<string, any>} _template
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _optionExtraText(_opt, _template) {
+        return {};
+    }
+
+    /**
+     * Last changes to an option button's config, in place (the keypad adds a key's animations).
+     * @param {Record<string, any>} _opt
+     * @param {Record<string, any>} _config
+     * @protected
+     */
+    _optionButtonConfig(_opt, _config) {}
+
+    /**
+     * Grid placement of an option's button (grid-column, grid-row, grid-area).
+     * @param {Record<string, any>} _opt
+     * @returns {Record<string, string>}
+     * @protected
+     */
+    _optionCellStyle(_opt) {
+        return {};
+    }
+
+    /**
+     * The grid settings the options are laid out with.
+     * @returns {Record<string, any>}
+     * @protected
+     */
+    _gridConfig() {
+        return this.config?.grid || {};
+    }
+
+    /**
+     * How many grid cells the options fill (rows and the natural height follow it).
+     * @returns {number}
+     * @protected
+     */
+    _cellCount() {
+        return this._optionList.length;
     }
 
     // =========================================================================
@@ -470,7 +645,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
      */
     _getOverlayTags() {
         const tags = ['select-menu'];
-        if (this.config.preset)                   tags.push(this.config.preset);
+        const preset = this._optionPreset();
+        if (preset)                               tags.push(preset);
         if (this.config.entity)                   tags.push('entity-based');
         if (this.config.tags?.length)             tags.push(...this.config.tags);
         return tags;
@@ -511,7 +687,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      */
     _getCardSize() {
         if (this._configPx(this.config?.height)) return Math.ceil(/** @type {number} */ (this._configPx(this.config.height)) / 50);
-        return rowCount(this.config?.grid || {}, this._optionList.length);
+        return rowCount(this._gridConfig(), this._cellCount());
     }
 
     /**
@@ -521,7 +697,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
      * @private
      */
     _naturalHeightPx() {
-        return naturalHeightPx(this.config?.grid || {}, this._optionList.length);
+        return naturalHeightPx(this._gridConfig(), this._cellCount());
     }
 
     /**

@@ -1,8 +1,19 @@
-# Scripts and automations some demo views use (the helpers they use are in
-# tests/ha/ha-client.mjs). npm run demo:push creates them in the dev Home
-# Assistant; the docs live-demo page adds the ones a public view mentions to its
-# package. A view lists what it needs in a comment: "# uses: script.<id>" or
+# Scripts, automations and the alarm panel some demo views use (the helpers they
+# use are in tests/ha/ha-client.mjs). npm run demo:push creates the scripts and
+# automations in the dev Home Assistant; the docs live-demo page adds what a
+# public view mentions to its package. The alarm panel is YAML only (the manual
+# platform): in the dev Home Assistant it is in configuration.yaml. A view lists what it needs in a comment: "# uses: script.<id>" or
 # "# uses: automation.<id>".
+alarm_control_panel:
+  # The keypad view's alarm: a real panel that refuses a wrong code (1234 is right).
+  # Short delays, so a test does not wait a minute to arm.
+  - platform: manual
+    name: LCARdS Test Security
+    code: "1234"
+    code_arm_required: true
+    arming_time: 5
+    delay_time: 5
+    trigger_time: 10
 script:
   # The astrometrics showcase's guided tour: step the stage every 12 seconds
   # through the 18 stops, then back to the start.

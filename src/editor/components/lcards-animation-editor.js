@@ -841,6 +841,7 @@ export class LCARdSAnimationEditor extends LitElement {
                 { value: 'on_press', label: 'On Press' },
                 { value: 'on_release', label: 'On Release' },
                 { value: 'on_denied', label: 'On Denied (Action Could Not Run)' },
+                { value: 'on_accepted', label: 'On Accepted (Keypad Entry Taken)' },
                 { value: 'on_datasource_change', label: 'On Data Change' },
                 { value: 'on_entity_change', label: 'On Entity Change' }
               ]
@@ -1837,6 +1838,7 @@ export class LCARdSAnimationEditor extends LitElement {
       'on_press': 'Press',
       'on_release': 'Release',
       'on_denied': 'Denied',
+      'on_accepted': 'Accepted',
       'on_datasource_change': 'Data Change',
       'on_entity_change': 'Entity Change'
     };
@@ -1855,6 +1857,7 @@ export class LCARdSAnimationEditor extends LitElement {
       'on_press': 'mdi:gesture-tap-button',
       'on_release': 'mdi:gesture-tap-box',
       'on_denied': 'mdi:cancel',
+      'on_accepted': 'mdi:check',
       'on_datasource_change': 'mdi:database-sync',
       'on_entity_change': 'mdi:state-machine'
     };
@@ -1872,6 +1875,7 @@ export class LCARdSAnimationEditor extends LitElement {
       'on_hold': 'Executes when the element is held (long press)',
       'on_press': 'Executes when a finger or the mouse button goes down on the element, before the tap or hold is known (the touch counterpart of On Hover). A looping one stops on release.',
       'on_release': 'Executes when the press ends: the finger lifts, or the press is cancelled (a scroll took it, or the pointer left)',
+      'on_accepted': 'Executes on a keypad\'s readout when Home Assistant took the entry',
       'on_denied': 'Executes when an action could not run: a toggle on an unavailable entity, or Home Assistant refused the action',
       'on_datasource_change': 'Executes when associated data source value changes',
       'on_entity_change': 'Triggers when a monitored entity (or attribute) changes. Use from_state/to_state as fire-and-forget gates, and while to auto-stop a looping animation when a condition clears.'

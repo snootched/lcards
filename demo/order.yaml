@@ -70,7 +70,7 @@ topics:
       - title: Slider
         views: [slider-presets, slider-picard-shapes, slider-labels-tween, slider-drag-badge, slider-invert, ring-gauge, slider-ring-fit]
       - title: Select menu
-        views: [select-menu]
+        views: [select-menu, keypad]
       - title: Layouts
         views: [layouts, layout-entrance, layout-area-rules]
       - title: Chart
@@ -97,6 +97,23 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: keypad
+        summary: "Keypad: keys type a code on the card, a send key sends it once; presets, roles, your own keys"
+        description:
+          - "TEST SECURITY is a real manual alarm panel: code 1234, a wrong code is refused (DENIED), and arming and entry take 5 seconds. The four lozenges show what the keypads send to."
+          - "1: the plain card. Type 1234 and press ENT: armed, it disarms; disarmed, it arms away (ARMING for 5 seconds first). Try 9999: DENIED, the readout shakes."
+          - "2: the alarm keys. Type 1234, then ARM HOME, ARM AWAY or DISARM. A roles block gives the arm keys an icon and a colour, and DISARM is blue while the alarm is armed and grey while it is disarmed."
+          - "3: the pills preset. It sends on the fourth digit with no ENT press, shows stars, and arms home."
+          - "4: the tiles preset with your own keys: HOME, AWAY, NIGHT and DISARM, and icons alone, centred, on the clear and delete keys."
+          - "5: another button preset on every key (bullet, from the button template). It sets CODE HELPER to what you typed."
+          - "6: your own key colours, a bigger readout in another colour, a SEND key with an icon, and the small numbers in the key corners turned on (decorations)."
+          - "7: a number. 7 ENTER sets STAGE to 7; 99 is out of range, so it is refused and the readout shows OUT OF RANGE. Its refused sound is muted."
+          - "8: letters and an action key. The hex pad sets CODE HELPER; LIGHTS toggles TEST LIGHTS whatever is typed and leaves the entry alone; it follows the light (its own entity): yellow while on, grey while off."
+          - "9: the outline preset (the Picard-era look): outlined keys, each key's colour on its border and its label. ENT and CLR take their own colour from roles (color), which lands on the outline too."
+          - "With a keypad focused the keyboard types too: digits and letters, Backspace, Escape to clear, Enter to send. A second ENT right after a send does nothing."
+          - "Open the view again: keypad 1 comes on with a CRT entrance, keypad 2 slides in from the centre outward."
+        session: "keypad"
+        docs: /cards/keypad/
       - file: dynamic-values
         summary: "Settings that follow an entity: one slider turns an icon, grows a border, swells a text, widens an elbow bar, changes a gauge's ticks and thickens a chart line"
         description:

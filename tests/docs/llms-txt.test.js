@@ -77,7 +77,8 @@ test('URLs carry the channel base; llms-full has the user docs only, cleaned', (
     // shared options, and Linked and Split Charts took it to 1843 KB)
     // 1850 KB until 2026-12-15 (the Borg intro's 3D models, merged with the chart options pages,
     // took it to 1847 KB; the button's warp core and the Segments and Groups page added more)
-    assert.ok(Buffer.byteLength(full) < 1900 * 1024, 'llms-full.txt stays loadable');
+    // 1900 KB until 2026-12-22 (the keypad card's page, with the follow-an-entity pages before it, took it to 1915 KB)
+    assert.ok(Buffer.byteLength(full) < 1950 * 1024, 'llms-full.txt stays loadable');
     assert.ok(!full.includes('BRIDGE OPERATIONS'), 'gallery dashboards are pointed to, not inlined');
     assert.ok(full.includes('references/gallery/bridge.yaml'), 'the gallery page points to the skill copies');
 });

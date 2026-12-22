@@ -544,7 +544,7 @@ function renderModeChoice(id, mode, flip) {
  * @param {string} current @param {Array<[string, string, string]>} options - value, label, title
  * @param {(value: string) => void} pick
  */
-function renderPills(id, attr, current, options, pick) {
+export function renderPills(id, attr, current, options, pick) {
     const pill = (/** @type {string} */ value, /** @type {string} */ label, /** @type {string} */ title) => html`
         <ha-button iconTag="ha-svg-icon" variant="brand" size="s" role="radio" aria-checked=${current === value ? 'true' : 'false'} title=${title} data-value=${value}
             .appearance=${current === value ? 'accent' : 'filled'}

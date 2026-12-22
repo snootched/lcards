@@ -63,6 +63,20 @@ description: "Every LCARdS card at a glance (button, elbow, slider, chart, data 
 
 [Select Menu Documentation](select-menu/)
 
+=== Keypad
+
+#### **`lcards-keypad`**
+**A grid of keys that type a code or a number and send it once: to an alarm panel, a lock, a text or number helper, or an action.**
+
+![Keypad Card](/img/lcards-keypad.webp)
+
+- Built-in key sets (phone, calculator, alarm with arm keys), or your own list of keys.
+- Keypad presets set the whole look; a role (CLR, the arm keys, the readout) or one key can have its own.
+- The entry stays on the card, shown as dots, and a wrong code shows DENIED.
+- Sounds for accepted, refused and cleared entries, and an entrance for the keys.
+
+[Keypad Documentation](keypad/)
+
 === Data Grid
 
 #### **`lcards-data-grid`**

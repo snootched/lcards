@@ -38,7 +38,8 @@ This table is the one list of settled words; extend it here when a new shared wo
 | Templates | `[[[ JavaScript ]]]`, `{{ Jinja2 }}`, `{entity.state}` tokens |
 | Actions | `tap_action`, `hold_action`, `double_tap_action`, each with `action:` |
 | A seeded random layout | `seed` (an integer, never bound to an entity) |
-| A named bundle of defaults the user's keys override | `preset` (button, slider, elbow, select menu, `fill.effect`, nebula), never `style` |
+| A named bundle of defaults the user's keys override | `preset` (button, slider, elbow, select menu, keypad, `fill.effect`, nebula), never `style`. It is the card's own kind of preset: a keypad's is a keypad preset, and its keys' button preset goes in `button_template.preset` |
+| Settings for every part of one kind | `roles: { <role>: { ... } }` (the keypad's keys by what they do: `clear`, `enter`, `arm_home`, `readout`) |
 | Style properties | `style: { ... }` (an object), never a string name |
 | What is drawn (a structural variant) | `shape`, `type`, `render`, `mode` (the astrometrics cube's `shape: borg \| box`) |
 | A sub-part's settings | Nested under the part: `coma: { size, color }`, `edges: true \| false \| { width, color }`; not `<part>_<setting>`. The body's own settings stay flat (`radius`, `count`, `opacity`) |

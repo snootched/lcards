@@ -87,7 +87,8 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 2,400,000 until 2026-12-17: history-load (rule template owners, the backwards
     // history preload, statistics running totals, the latest-value chart lookback and the
     // template stats) took it to 2.403 MB; the editor side (token suggestion) stays lazy.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_450_000);
+    // 2,450,000 until 2026-12-22: the keypad card (keys, entry, submit; on the select menu) took it to 2.462 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_500_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
@@ -105,7 +106,8 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 530.5 KB br; the builders stay lazy.
     // 540,000 until 2026-12-18: target exclude (resolveTarget), the chart placeholder by
     // type and the sankey look keys in the chart schema took it to 540.3 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(550_000);
+    // 550,000 until 2026-12-22: the keypad card took it to 552.0 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(560_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

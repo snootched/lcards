@@ -47,7 +47,7 @@ tap_action:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `preset` | string | - | The preset's name. A button, elbow or select menu takes a button preset; a slider takes a slider preset. Without one a slider draws pills or a gauge, by the entity's domain |
+| `preset` | string | - | The preset's name. A button, elbow or select menu takes a button preset; a slider takes a slider preset; a keypad takes a keypad preset. Without one a slider draws pills or a gauge, by the entity's domain, and a keypad uses `blocks` |
 
 ## Built-in Presets
 
@@ -88,6 +88,7 @@ tap_action:
 | `toggle-tab` | Dark square tab with a centred name; a coloured line along the top shows the state |
 | `panel-flagged` | Dark code panel with a thin accent flag on its left edge. No hover effects |
 | `panel-dark` | Square-cornered panel with a random LCARS label (dark); with an entity, the theme accent when on and the dark structure tone when off. No hover effects |
+| `keypad` | Keypad key: rounded corners, the label large in the bottom-right corner in dark text. The keypad card's keys use it |
 
 Rendered:
 
@@ -121,11 +122,28 @@ Rendered:
 
 <CardGallery set="slider-presets" />
 
+### Keypad (`lcards-keypad`)
+
+A keypad preset is the whole look of a [keypad](../cards/keypad/#look): the button preset its keys use, the colours they take in turn, the look of each key role and the readout. `base` is the foundation the others build on; the editor's preset list leaves it out.
+
+| Preset | Description |
+|--------|-------------|
+| `base` | Foundation every other keypad preset builds on |
+| `blocks` | Rounded blocks with the label large in the bottom-right corner (the default) |
+| `pills` | Pill-shaped keys with centred labels |
+| `outline` | Outlined keys with rounded corners: each key's colour is on its border and its label |
+| `tiles` | Square tiles set close together, the label centred |
+
+Rendered:
+
+<CardGallery set="keypad-presets" />
+
 ### Elbow and select menu
 
 **The select menu takes the button presets above; the elbow has no presets.** An elbow's shape comes from `elbow.type` (`header-left`, `footer-right`, `frame` and more: see [Elbow](../cards/elbow/index.md)) and its look from `style`.
 
 - The select menu's `preset:` is a button preset applied to every option button. Its `button_template.style`, its `style` and each option's own `style` go on top, in that order.
+- The keypad's `preset:` is a keypad preset; a button preset for its keys goes in `button_template.preset`, a role's `preset` or a key's own.
 - Charts and data grids have no style presets (their `preset` keys are animation presets).
 
 ## How Presets Compose

@@ -60,6 +60,7 @@ Requires **Home Assistant 2026.11 or newer**, and nothing else. Pair it with an 
 | `lcards-elbow` | LCARS corners and frames, including Picard-style double elbows |
 | `lcards-slider` | Bars and gauges to show or set a value |
 | `lcards-select-menu` | A grid of buttons for an `input_select` or `select` entity |
+| `lcards-keypad` | A keypad that types a code or number and sends it to an alarm panel, a lock or a helper |
 | `lcards-data-grid` | Tables of live values, or decorative data cascades |
 | `lcards-chart` | Charts of history, statistics and data sources (Apache ECharts) |
 | `lcards-alert-overlay` | The full-screen overlay shown during an alert mode |
