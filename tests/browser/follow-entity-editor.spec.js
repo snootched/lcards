@@ -950,7 +950,7 @@ test('a light\'s attribute list offers brightness_pct, and picking it is written
 });
 
 // 2026-12-21: the one panel, on every card and Astrometrics: Range | By state, and Default
-test('Range or By state: a value per state and a default, written into map_range in one write', async ({ page }) => {
+test('Range or By state: a value per state and a default, written into map_range in one write; switching back keeps each way\'s values', async ({ page }) => {
     await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'media_player.tv', preset: 'lozenge',
         style: { border: { width: { map_range: { input: [0, 100], output: [2, 10] } } } } });
     await settle(page);
@@ -971,9 +971,13 @@ test('Range or By state: a value per state and a default, written into map_range
     await page.evaluate((p) => { const el = window.__deep(`[data-follow-key="${p}~default"]`)[0]; el.value = '3'; el.dispatchEvent(new Event('change')); }, path);
     await settle(page);
     expect((await at(page, path)).map_range).toEqual({ playing: 8, default: 3 });
-    // back to Range: the states go, default stays
+    // back to Range: the states go, default stays, the range comes back (kept while the page is open)
     await way('range');
     await settle(page);
-    expect((await at(page, path)).map_range).toEqual({ default: 3 });
+    expect((await at(page, path)).map_range).toEqual({ default: 3, input: [0, 100], output: [2, 10] });
+    // and By state again: the states come back (a click on Range and back loses nothing)
+    await way('state');
+    await settle(page);
+    expect((await at(page, path)).map_range).toEqual({ playing: 8, default: 3 });
     await expectNoErrors(page);
 });

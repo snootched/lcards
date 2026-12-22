@@ -1,0 +1,626 @@
+# The showcase tour (2026-12-21, reports/showcase-2026-12/plan.md): three LCARS screens where
+# the new features work together (Main Engineering, Tactical, Science), the editors building
+# a sankey, and the Borg Queen; one board on the dev Home Assistant and one continuous take.
+# node scripts/showcase-tour.mjs --push | --shots | --record [--only=a,b]
+# Each act: a view (a gallery screen's first view, a demo view or a view file of its own),
+# its theme (HA-LCARS), a caption, and steps (scripts/lib/shot-video.mjs); motion: adds a
+# gallery motion file's steps first. Only lcards_test_* helpers and the showcase rooms
+# (scripts/showcase-rooms.mjs); fake states never reach a device.
+dashboard: lcards-showcase
+title: LCARdS Showcase
+size: 1920x1080
+# the frames as captured: the page lays out at size, the browser scales each frame down
+# (cheaper to grab while WebGL runs, so fewer frames are dropped); remove for a full-size take
+capture: 1280x720
+# the HA-LCARS toolbar text during a take (sensor.lcars_header, faked; the real one is put back)
+header: USS ENTERPRISE
+# put back after a take (with the gallery's sample states)
+reset:
+- service: [input_number, set_value, {entity_id: input_number.lcars_font_scale, value: 1}]
+# before the take (off camera): open the card dialog, both editors and the Chart Studio once, so
+# their code is loaded and the Build act does not stall on a first load
+before:
+- {navigate: /lcards-showcase/build, settle: 4000}
+- eval: |
+    (() => {
+      const deep = (root, sel) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) return el; const f = el.shadowRoot && deep(el.shadowRoot, sel); if (f) return f; } return null; };
+      deep(document, 'hui-root').lovelace.setEditMode(true);
+    })()
+- {wait: 1500}
+- tap: ['hui-card-edit-mode >> nth=0', 1, 0]
+- {wait: 4000}
+- tap: ['ha-button:has-text("Open Configuration Studio")', 1, 0]
+- {wait: 5000}
+- {press: Escape}
+- {wait: 1500}
+- {press: Escape}
+- {wait: 1500}
+- tap: ['hui-card-edit-mode >> nth=1', 1, 0]
+- {wait: 4000}
+- {press: Escape}
+- {wait: 1500}
+- eval: |
+    (() => {
+      const deep = (root, sel) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) return el; const f = el.shadowRoot && deep(el.shadowRoot, sel); if (f) return f; } return null; };
+      deep(document, 'hui-root').lovelace.setEditMode(false);
+    })()
+- {wait: 1000}
+- {navigate: /lcards-showcase/engineering, settle: 4000}
+acts:
+# 1. Main Engineering: the warp core lit by groups and flashing faster with power, sliders that
+# act while they are dragged, readouts, the helix, shield cells, rooms that glide to their place
+- path: engineering
+  title: Main Engineering
+  heading: Main Engineering
+  code: '7402'
+  theme: LCARS Picard [LCARdS Blue Accent]
+  caption: Main Engineering
+  subtitle: Everything on this screen follows the same three sliders
+  rows: 10
+  cards:
+  - type: custom:lcards-button
+    component: warp_core
+    warp_core:
+      groups:
+        matter: {entity: input_number.lcards_test_power}
+        antimatter: {entity: input_number.lcards_test_shields}
+        hatch: {entity: input_number.lcards_test_power}
+    animations:
+    - trigger: on_load
+      target: matter
+      preset: stagger-flash
+      params:
+        property: stroke
+        lead_color: var(--lcards-moonlight)
+        trail_color: alpha(var(--lcards-moonlight), 0)
+        loop: true
+        duration:
+          map_range: {entity: input_number.lcards_test_power, input: [0, 100], output: [2600, 350], clamp: true}
+    at: [1, 1, 3, 10]
+  - &readout
+    type: custom:lcards-button
+    entity: input_number.lcards_test_power
+    preset: text-only
+    min_height: 0
+    interactive: false
+    text:
+      name: {content: REACTOR OUTPUT, show: true, position: top-left, font_size: 20, color: theme:colors.ui.secondary}
+      label:
+        content: "{entity.state}"
+        show: true
+        position: bottom-right
+        font_size: 76
+        color:
+          map_range: {entity: input_number.lcards_test_power, input: [0, 100], output: [var(--lcars-blue), var(--lcars-orange)], above:90: var(--lcars-red)}
+    at: [4, 1, 3, 2]
+  - <<: *readout
+    entity: input_number.lcards_test_warp_factor
+    text:
+      name: {content: WARP FACTOR, show: true, position: top-left, font_size: 20, color: theme:colors.ui.secondary}
+      label: {content: "{entity.state}", show: true, position: bottom-right, font_size: 76, color: theme:colors.ui.tertiary}
+    at: [7, 1, 3, 2]
+  - <<: *readout
+    entity: input_number.lcards_test_shields
+    text:
+      name: {content: SHIELD GRID, show: true, position: top-left, font_size: 20, color: theme:colors.ui.secondary}
+      label: {content: "{entity.state}", show: true, position: bottom-right, font_size: 76, color: theme:colors.ui.tertiary}
+    at: [10, 1, 3, 2]
+  - &live-slider
+    type: custom:lcards-slider
+    entity: input_number.lcards_test_power
+    preset: shaped-horizontal
+    component: shaped
+    control: {live_update: true}
+    drag_badge: {enabled: true}
+    text: {name: {content: REACTOR, font_size_percent: 38}, state: {font_size_percent: 38}}
+    style: {shaped: {text_bands: {left: {size: 150}}}}
+    at: [4, 3, 9, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_warp_factor
+    text: {name: {content: WARP, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [4, 4, 9, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_shields
+    text: {name: {content: SHIELDS, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [4, 5, 9, 1]
+  # the helix: its speed follows the reactor, and it scans while ENGAGE is on
+  - type: custom:lcards-elbow
+    entity: input_number.lcards_test_power
+    elbow:
+      type: frame
+      segment: {color: theme:colors.ui.primary}
+      frame: {bar_width: 4, bar_height: 4, outer_curve: 10}
+    background_animation:
+      inset: auto
+      effects:
+      - preset: helix
+        transition: 1200
+        config:
+          style: ribbon
+          mirror: true
+          value:
+            map_range: {input: [0, 100], output: [0, 1]}
+          busy: "[[[ return states['input_boolean.lcards_test_toggle']?.state === 'on' ? 1 : 0 ]]]"
+    at: [4, 6, 5, 4]
+  # five shield cells, lit by the shield grid, red above 80
+  - type: custom:lcards-button
+    svg:
+      content: |
+        <svg viewBox="0 0 300 80">
+          <rect id="cell_1" x="10" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_2" x="68" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_3" x="126" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_4" x="184" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_5" x="242" y="10" width="50" height="60" rx="8"/>
+        </svg>
+      groups:
+        charge:
+          type: level
+          segments: [cell_1, cell_2, cell_3, cell_4, cell_5]
+          entity: input_number.lcards_test_shields
+          style:
+            fill:
+              active: var(--lcars-orange)
+              inactive: var(--lcards-gray-darkest)
+              "above:80": var(--lcars-red)
+    at: [4, 10, 5, 1]
+  # the drive section's rooms, lowest load first: rows glide to their new place
+  - type: custom:lcards-data-grid
+    data_mode: data
+    rows:
+    - target: {floor_id: drive_section}
+      filter: {device_class: power}
+      sort: state
+      values: ['{entity.name}', '{entity}']
+    style:
+      font_size: 18
+    at: [9, 6, 4, 4]
+  - &control
+    type: custom:lcards-button
+    entity: input_boolean.lcards_test_toggle
+    preset: lozenge
+    text:
+      name: {content: ENGAGE, show: true, font_size: 24}
+      state: {content: "{entity.state}", show: true, font_size: 18}
+    tap_action: {action: toggle}
+    animations:
+    - {trigger: on_press, preset: glow, loop: true, params: {color: var(--lcars-orange), blur_max: 14}}
+    - {trigger: on_release, preset: pulse, loop: 1, duration: 200}
+    at: [9, 10, 2, 1]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: EJECT CORE, show: true, font_size: 24}
+    tap_action: {action: perform-action, perform_action: input_number.set_value, target: {entity_id: input_number.lcards_test_power}, data: {value: 9999}}
+    animations:
+    - {trigger: on_denied, preset: shake}
+    at: [11, 10, 2, 1]
+  steps:
+  - service: [input_boolean, turn_off, {entity_id: input_boolean.lcards_test_toggle}]
+  - service: [input_number, set_value, {entity_id: input_number.lcards_test_power, value: 25}]
+  - service: [input_number, set_value, {entity_id: input_number.lcards_test_warp_factor, value: 2}]
+  - service: [input_number, set_value, {entity_id: input_number.lcards_test_shields, value: 35}]
+  - {wait: 1200}
+  - {finger: true}
+  - caption: [Live while dragging, 3000, The core, readouts and helix follow the slider as it moves]
+  - drag: ['lcards-slider:has-text("REACTOR")', 0.3, 0.97, 4000]
+  - {wait: 800}
+  - drag: ['lcards-slider:has-text("WARP")', 0.25, 0.9, 3000]
+  - {wait: 800}
+  - drag: ['lcards-slider:has-text("SHIELDS")', 0.4, 0.95, 3000]
+  - {wait: 800}
+  - tap: ['lcards-button:has-text("ENGAGE")', 1, 0]
+  - {wait: 2200}
+  - caption: [Rows glide, 2800, The rooms re-sort as their load changes]
+  - state: [sensor.lcards_test_shuttlebay_tractor_beam_power, '1650']
+  - {wait: 1500}
+  - state: [sensor.lcards_test_cargo_transporter_power, '1900']
+  - {wait: 2000}
+  - caption: [Refused at once, 2500, Home Assistant says no: the button shakes]
+  - tap: ['lcards-button:has-text("EJECT CORE")', 1, 0]
+  - {wait: 2500}
+  - eval: |
+      (() => {
+        const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.tagName === 'HA-TOAST') { try { el.hide?.(); } catch {} el.open = false; } if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+      })()
+  - drag: ['lcards-slider:has-text("SHIELDS")', 0.95, 0.3, 2500]
+  - {wait: 1500}
+
+# 3. Science: live charts that split and join, the ship's power, wind, gauges and LCARS shapes
+- path: science
+  title: Science
+  heading: Science
+  code: '4410'
+  theme: LCARS Nemesis Blue
+  caption: Science
+  subtitle: The ship's systems, live
+  rows: 10
+  cards:
+  - type: custom:lcards-chart
+    id: showcase_science_power
+    graph_span: 1h
+    sources:
+    - {entity: sensor.lcards_test_main_engineering_warp_core_power, name: Warp core}
+    - {entity: sensor.lcards_test_deflector_control_deflector_power, name: Deflector}
+    - {entity: sensor.lcards_test_astrometrics_lab_display_power, name: Astrometrics}
+    - {entity: sensor.lcards_test_sickbay_biobeds_power, name: Sickbay}
+    - {entity: sensor.lcards_test_ten_forward_replicators_power, name: Replicators}
+    - {entity: sensor.lcards_test_solar_power, name: Solar}
+    split: {columns: 3}
+    style:
+      markers:
+        live: true
+        tracer: {length: 0.3, duration: 1500, tail: 0.5}
+    at: [1, 1, 8, 7]
+  - type: custom:lcards-chart
+    chart_type: polarBar
+    chart_variant: wind_rose
+    graph_span: 7d
+    sources:
+    - {entity: sensor.lcards_test_wind_direction, name: Direction}
+    - {entity: sensor.lcards_test_wind_speed, name: Speed}
+    style:
+      wind_rose: {directions: 16, speeds: [5, 10, 15], calm: 4}
+    at: [9, 1, 4, 5]
+  - type: custom:lcards-chart
+    chart_type: gauge
+    sources:
+    - entity: input_number.lcards_test_shields
+      name: Shields
+      unit: "%"
+      color:
+        below:30: var(--lcars-red)
+        between:30:60: var(--lcars-orange)
+        default: var(--lcars-blue)
+    style:
+      gauge: {progress: true, needle: none, ticks: false}
+    at: [9, 6, 2, 5]
+  - type: custom:lcards-chart
+    chart_type: donut
+    sources:
+    - {entity: input_number.lcards_test_power, name: Power}
+    - {entity: input_number.lcards_test_shields, name: Shields}
+    - {entity: input_number.lcards_test_humidity, name: Life support}
+    - {entity: input_number.lcards_test_value, name: Sensors}
+    style:
+      pie: {start_angle: -90, end_angle: 90, gap: 3, border_radius: 8, hollow: 72}
+    at: [11, 6, 2, 5]
+  - type: custom:lcards-chart
+    chart_type: column
+    graph_span: 1h
+    sources:
+    - {entity: input_number.lcards_test_power, name: Reactor, group_by: {func: avg, duration: 5min}}
+    yaxis: [{id: level, min: 0, max: 100}]
+    style:
+      bar: {border_radius: 6, track: true}
+      yaxis: {decimals: 0}
+    at: [1, 8, 4, 3]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: SPLIT, show: true, font_size: 24}
+    tap_action: {action: split-chart, card: showcase_science_power, split: split}
+    animations: []
+    at: [5, 8, 2, 1]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: JOIN, show: true, font_size: 24}
+    tap_action: {action: split-chart, card: showcase_science_power, split: join}
+    animations: []
+    at: [7, 8, 2, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_shields
+    text: {name: {content: SHIELDS, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [5, 9, 4, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_power
+    text: {name: {content: REACTOR, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [5, 10, 4, 1]
+  steps:
+  - {wait: 2000}
+  - caption: [Live, 2500, A new reading runs along the line like a heart monitor]
+  - state: [sensor.lcards_test_main_engineering_warp_core_power, '1900']
+  - {wait: 1200}
+  - state: [sensor.lcards_test_deflector_control_deflector_power, '1300']
+  - {wait: 2000}
+  - caption: [Split and join, 2800, A small chart per series, and back]
+  - tap: ['lcards-button:has-text("SPLIT")', 1, 0]
+  - {wait: 3500}
+  - tap: ['lcards-button:has-text("JOIN")', 1, 0]
+  - {wait: 2500}
+  - {finger: true}
+  - drag: ['lcards-slider:has-text("SHIELDS")', 0.8, 0.2, 2500]
+  - {wait: 600}
+  - drag: ['lcards-slider:has-text("REACTOR")', 0.3, 0.9, 2500]
+  - {wait: 1800}
+
+# 4. Build it in the editors: the Chart Studio groups the ship's sankey by floor and room
+- path: build
+  title: Build
+  theme: LCARS Picard [LCARdS Blue Accent]
+  view: doc/gallery/showcase/build.yaml
+  caption: Build it in the editor
+  subtitle: A sankey of the ship by floor and room, in two clicks
+  steps:
+  - {wait: 1500}
+  - eval: |
+      (() => {
+        const deep = (root, sel) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) return el; const f = el.shadowRoot && deep(el.shadowRoot, sel); if (f) return f; } return null; };
+        deep(document, 'hui-root').lovelace.setEditMode(true);
+      })()
+  - {wait: 1500}
+  - tap: ['hui-card-edit-mode >> nth=0', 1, 0]
+  - {wait: 3000}
+  - tap: ['ha-button:has-text("Open Configuration Studio")', 1, 0]
+  - {wait: 3500}
+  - tap: ['ha-button:has-text("Floor and area")', 1, 0]
+  - {wait: 4500}
+  - tap: ['ha-button:has-text("Area")', 1, 0]
+  - {wait: 3000}
+  - tap: ['ha-button:has-text("Floor and area")', 1, 0]
+  - {wait: 3000}
+  - {press: Escape}
+  - {wait: 1200}
+  - {press: Escape}
+  - {wait: 1500}
+  # the link panel: a border that follows the mode helper by state
+  - tap: ['hui-card-edit-mode >> nth=1', 1, 0]
+  - {wait: 3000}
+  - tap: ['ha-tab-group-tab:has-text("Card & Border")', 1, 0]
+  - {wait: 1200}
+  # open the tab's sections (the border is in one), and bring the border's link panel into view
+  - eval: |
+      (async () => {
+        const all = (root, sel, out = []) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) out.push(el); if (el.shadowRoot) all(el.shadowRoot, sel, out); } return out; };
+        const dialog = all(document, 'hui-dialog-edit-card')[0];
+        for (const s of all(dialog.shadowRoot, 'lcards-form-section, lcards-collapsible-section, ha-expansion-panel')) s.expanded = true;
+        await new Promise((r) => setTimeout(r, 500));
+        all(dialog.shadowRoot, '[data-follow-way]').find((el) => el.getClientRects().length)?.scrollIntoView({ block: 'center' });
+      })()
+  - {wait: 1500}
+  - tap: ['ha-button[data-value="range"] >> visible=true', 1, 0]
+  - {wait: 2500}
+  - tap: ['ha-button[data-value="state"] >> visible=true', 1, 0]
+  - {wait: 2500}
+  # the HA-LCARS text size helper: Home Assistant's own text and the editors grow with it
+  - caption: [Text size, 3500, The HA-LCARS text size helper]
+  - service: [input_number, set_value, {entity_id: input_number.lcars_font_scale, value: 1.35}]
+  - {wait: 3000}
+  - service: [input_number, set_value, {entity_id: input_number.lcars_font_scale, value: 1}]
+  - {wait: 2000}
+  - {press: Escape}
+  - {wait: 1200}
+  - eval: |
+      (() => {
+        const deep = (root, sel) => { for (const el of root.querySelectorAll('*')) { if (el.matches(sel)) return el; const f = el.shadowRoot && deep(el.shadowRoot, sel); if (f) return f; } return null; };
+        deep(document, 'hui-root').lovelace.setEditMode(false);
+      })()
+  - {wait: 1000}
+
+
+# 2. Tactical: a 3D viewscreen whose shields, wormhole and colours follow the controls beside it
+- path: tactical
+  title: Tactical
+  heading: Tactical
+  code: '1864'
+  theme: LCARS TNG
+  caption: Tactical
+  subtitle: The viewscreen follows the controls beside it
+  rows: 10
+  cards:
+  - type: custom:lcards-astrometrics-card
+    id: showcase_tactical
+    height: 100%
+    camera:
+      view: overview
+      views:
+        overview: {target: [5, 15, 0], yaw: 0, tilt: 22, distance: 400}
+    backdrop:
+      stars: {count: 2000}
+    points:
+    - {id: station, xyz: [-110, 0, 0], label: DEEP SPACE 9, style: minor, offset: [0, 44, 0]}
+    - {id: mouth, xyz: [120, 40, 0], label: WORMHOLE, style: minor, offset: [0, 64, 0]}
+    objects:
+    - type: model
+      id: tactical_ds9
+      src: builtin:deep_space_nine
+      at: station
+      size: 50
+      material: original
+      spin: 3
+      # CLOAK hides the station (the shield stays)
+      visible:
+        when: {entity: input_boolean.lcards_test_toggle, not_state: "on"}
+    - type: sphere
+      id: tactical_shield
+      at: station
+      radius: 36
+      line_spacing_deg: 20
+      fill:
+        color:
+          map_range: {entity: input_select.lcards_test_mode, alpha: var(--lcars-blue), beta: var(--lcars-yellow), gamma: var(--lcars-red)}
+      color:
+        map_range: {entity: input_select.lcards_test_mode, alpha: var(--lcars-blue), beta: var(--lcars-yellow), gamma: var(--lcars-red)}
+      opacity:
+        map_range: {entity: input_number.lcards_test_shields, output: [0, 0.5]}
+    - type: grid
+      id: tactical_wormhole
+      shape: well
+      well: {shape: wormhole, throat: 0.25}
+      at: mouth
+      line_spacing_deg: 20
+      scan: {period: 4}
+      radius:
+        map_range: {entity: input_number.lcards_test_power, output: [10, 55], smooth: 1200}
+    - type: glow
+      id: tactical_glow
+      at: mouth
+      color: var(--lcars-blue)
+      size:
+        map_range: {entity: input_number.lcards_test_power, output: [20, 220]}
+    at: [1, 1, 7, 10]
+  - type: custom:lcards-select-menu
+    entity: input_select.lcards_test_mode
+    grid: {columns: 3}
+    options:
+      alpha: {label: GREEN}
+      beta: {label: YELLOW}
+      gamma: {label: RED}
+    button_template:
+      text:
+        label: {font_size: 22}
+    at: [8, 1, 5, 1]
+  - type: custom:lcards-button
+    entity: input_select.lcards_test_mode
+    preset: lozenge
+    interactive: false
+    text:
+      name: {content: CONDITION, show: true, font_size: 22}
+      state:
+        content: "{entity.state}"
+        show: true
+        font_size: 22
+    style:
+      card:
+        color:
+          background:
+            map_range: {entity: input_select.lcards_test_mode, alpha: var(--lcars-green), beta: var(--lcars-yellow), gamma: var(--lcars-red)}
+      border:
+        width:
+          map_range: {entity: input_select.lcards_test_mode, alpha: 0, beta: 6, gamma: 14}
+        color: var(--lcars-ui-tertiary)
+    at: [8, 2, 5, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_shields
+    text: {name: {content: SHIELDS, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [8, 3, 5, 1]
+  - <<: *live-slider
+    entity: input_number.lcards_test_power
+    text: {name: {content: POWER, font_size_percent: 38}, state: {font_size_percent: 38}}
+    at: [8, 4, 5, 1]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: RAISE, show: true, font_size: 24}
+    tap_action: {action: perform-action, perform_action: input_number.increment, target: {entity_id: input_number.lcards_test_shields}}
+    hold_action: {action: perform-action, perform_action: input_number.increment, target: {entity_id: input_number.lcards_test_shields}, hold_time: 400, repeat: 120}
+    animations: []
+    at: [8, 5, 2, 1]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: LOWER, show: true, font_size: 24}
+    tap_action: {action: perform-action, perform_action: input_number.decrement, target: {entity_id: input_number.lcards_test_shields}}
+    hold_action: {action: perform-action, perform_action: input_number.decrement, target: {entity_id: input_number.lcards_test_shields}, hold_time: 400, repeat: 120}
+    animations: []
+    at: [8, 6, 2, 1]
+  - <<: *control
+    entity: input_boolean.lcards_test_toggle
+    text:
+      name: {content: CLOAK, show: true, font_size: 24}
+      state: {content: "{entity.state}", show: true, font_size: 18}
+    tap_action: {action: toggle}
+    at: [8, 7, 2, 1]
+  - <<: *readout
+    entity: input_number.lcards_test_shields
+    text:
+      name: {content: SHIELDS, show: true, position: top-left, font_size: 20, color: theme:colors.ui.secondary}
+      label: {content: "{entity.state}", show: true, position: bottom-right, font_size: 64, color: theme:colors.ui.tertiary}
+    at: [10, 5, 3, 2]
+  - type: custom:lcards-button
+    svg:
+      content: |
+        <svg viewBox="0 0 300 80">
+          <rect id="cell_1" x="10" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_2" x="68" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_3" x="126" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_4" x="184" y="10" width="50" height="60" rx="8"/>
+          <rect id="cell_5" x="242" y="10" width="50" height="60" rx="8"/>
+        </svg>
+      groups:
+        charge:
+          type: level
+          segments: [cell_1, cell_2, cell_3, cell_4, cell_5]
+          entity: input_number.lcards_test_shields
+          style:
+            fill:
+              active: var(--lcars-blue)
+              inactive: var(--lcards-gray-darkest)
+              "below:25": var(--lcars-red)
+    at: [10, 7, 3, 1]
+  - <<: *control
+    entity: input_boolean.lcards_test_lights
+    text:
+      name: {content: PHASERS, show: true, font_size: 24}
+      state: {content: "{entity.state}", show: true, font_size: 18}
+    at: [8, 8, 5, 1]
+  - <<: *control
+    entity: input_boolean.lcards_test_doors
+    text:
+      name: {content: TORPEDOES, show: true, font_size: 24}
+      state: {content: "{entity.state}", show: true, font_size: 18}
+    animations:
+    - {trigger: on_press, preset: glow, loop: true, params: {color: var(--lcars-red), blur_max: 14}}
+    - {trigger: on_release, preset: pulse, loop: 1, duration: 200}
+    at: [8, 9, 5, 1]
+  - <<: *control
+    entity: null
+    text:
+      name: {content: TRANSWARP, show: true, font_size: 24}
+    tap_action: {action: perform-action, perform_action: input_number.set_value, target: {entity_id: input_number.lcards_test_power}, data: {value: 9999}}
+    animations:
+    - {trigger: on_denied, preset: shake}
+    at: [8, 10, 5, 1]
+  steps:
+  - service: [input_select, select_option, {entity_id: input_select.lcards_test_mode, option: alpha}]
+  - service: [input_number, set_value, {entity_id: input_number.lcards_test_power, value: 15}]
+  - service: [input_number, set_value, {entity_id: input_number.lcards_test_shields, value: 70}]
+  - service: [input_boolean, turn_off, {entity_id: input_boolean.lcards_test_lights}]
+  - service: [input_boolean, turn_off, {entity_id: input_boolean.lcards_test_doors}]
+  - service: [input_boolean, turn_off, {entity_id: input_boolean.lcards_test_toggle}]
+  - {wait: 1500}
+  - {finger: true}
+  - drag: ['lcards-slider:has-text("POWER")', 0.32, 0.97, 4000]
+  - {wait: 1500}
+  - caption: [Condition by state, 3000, One select changes the shields, the status and its border]
+  - tap: ['lcards-select-menu lcards-button:has-text("YELLOW")', 1, 0]
+  - {wait: 2500}
+  - tap: ['lcards-select-menu lcards-button:has-text("RED")', 1, 0]
+  - {wait: 2500}
+  - caption: [Hold to repeat, 3000, Holding LOWER keeps stepping the shields down]
+  - hold: ['lcards-button:has-text("LOWER")', 3500]
+  - {wait: 800}
+  - tap: ['lcards-button:has-text("CLOAK")', 1, 0]
+  - {wait: 2200}
+  - tap: ['lcards-button:has-text("CLOAK")', 1, 0]
+  - {wait: 1200}
+  - tap: ['lcards-button:has-text("PHASERS")', 2, 700]
+  - {wait: 800}
+  - tap: ['lcards-button:has-text("TRANSWARP")', 1, 0]
+  - {wait: 1500}
+  - eval: |
+      (() => {
+        const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.tagName === 'HA-TOAST') { try { el.hide?.(); } catch {} el.open = false; } if (el.shadowRoot) walk(el.shadowRoot); } };
+        walk(document);
+      })()
+  - tap: ['lcards-select-menu lcards-button:has-text("GREEN")', 1, 0]
+  - {wait: 2500}
+  # resistance is futile: the Borg intro with the Queen, on this browser only
+  - {wait: 800}
+  - eval: |
+      (() => {
+        const { deviceId } = window.lcards.targeting.getMyIds();
+        document.querySelector('home-assistant').hass.callService('lcards', 'borg_assimilate',
+          { intro_duration: 16000, cube: 'model', src: 'builtin:borg_queen', target_device_ids: [deviceId] });
+      })()
+  - {wait: 18000}
+  - eval: |
+      (() => {
+        const { deviceId } = window.lcards.targeting.getMyIds();
+        document.querySelector('home-assistant').hass.callService('lcards', 'borg_deassimilate', { target_device_ids: [deviceId] });
+      })()
+  - {wait: 2500}
+  - caption: [LCARdS, 4000, LCARS for Home Assistant]
+  - {wait: 4000}

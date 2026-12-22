@@ -181,8 +181,14 @@ export function renderFollowPanelWith(id, label, value, io) {
     };
     const pickWay = (/** @type {string} */ w) => {
         followWays.set(id, w);
-        // the other way's keys go (entity, attribute, default and smooth stay)
-        const next = Object.fromEntries(Object.entries(mr).filter(([k]) => (w === 'state' ? !RANGE_KEYS.includes(k) : !(k in states))));
+        // the other way's keys go (entity, attribute, default and smooth stay), kept here so
+        // switching back puts them back
+        const leaving = (/** @type {string} */ k) => (w === 'state' ? RANGE_KEYS.includes(k) : k in states);
+        const kept = followWayKept.get(id) ?? {};
+        const dropped = Object.fromEntries(Object.entries(mr).filter(([k]) => leaving(k)));
+        if (Object.keys(dropped).length) kept[w === 'state' ? 'range' : 'state'] = dropped;
+        followWayKept.set(id, kept);
+        const next = { ...Object.fromEntries(Object.entries(mr).filter(([k]) => !leaving(k))), ...(kept[w] ?? {}) };
         if (JSON.stringify(next) === JSON.stringify(mr)) io.redraw?.();
         else writeAll(next);
     };
@@ -320,6 +326,12 @@ const plainValues = new WeakMap();
 
 /** Range or By state, per panel id, while the editor is open (a panel with no state keys yet) @type {Map<string, string>} */
 const followWays = new Map();
+/**
+ * The keys a switch of way took out, by panel id and way, so switching back puts them back
+ * while the page is open (a click on Range and back to By state keeps the states).
+ * @type {Map<string, Record<string, Record<string, any>>>}
+ */
+const followWayKept = new Map();
 
 /** @param {any} editor @param {string} path */
 export function rememberPlain(editor, path) {

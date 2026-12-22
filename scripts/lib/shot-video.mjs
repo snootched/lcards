@@ -16,6 +16,12 @@
  *       ones back afterwards
  *   | { mark: 'label' }  records the time (ms since `marks.start`) in `marks.list`,
  *       e.g. for captions
+ *   | { navigate: '/path', settle: ms }  Home Assistant's own in-app navigation (no page
+ *       reload: views change as when a user taps a tab, so a layout entrance plays)
+ *   | { hold: [selector, ms, fx?, fy?] }  a real long press at its centre (or at fractions
+ *       fx, fy of its box: the up arrow of a d-pad), with a ring while held
+ *   | { caption: [text, ms, subtitle?] }  an LCARS title card over the page for ms
+ *       (drawn in the page, so it is in the recording; the take continues under it)
  */
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -121,7 +127,9 @@ export async function runSteps(page, client, steps = [], marks = null) {
             // Real mouse taps at an element's centre: [selector, count = 1, gap ms = 150]
             // A touch ring shows each tap (headless recordings draw no cursor).
             const [selector, count = 1, gap = 150] = step.tap;
+            await page.locator(selector).first().scrollIntoViewIfNeeded().catch(() => {});
             const box = await page.locator(selector).first().boundingBox();
+            if (!box) throw new Error(`tap: ${selector} is not on the page`);
             const x = box.x + box.width / 2;
             const y = box.y + box.height / 2;
             for (let i = 0; i < count; i++) {
@@ -138,6 +146,60 @@ export async function runSteps(page, client, steps = [], marks = null) {
             }
         }
         else if (step.goto) { await page.goto(step.goto); await page.waitForTimeout(step.settle ?? 3000); }
+        else if (step.navigate) {
+            await page.evaluate((path) => {
+                history.pushState(null, '', path);
+                window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+            }, step.navigate);
+            await page.waitForTimeout(step.settle ?? 2500);
+        }
+        else if (step.hold) {
+            const [selector, ms = 1200, fx = 0.5, fy = 0.5] = step.hold;
+            await page.locator(selector).first().scrollIntoViewIfNeeded().catch(() => {});
+            const box = await page.locator(selector).first().boundingBox();
+            if (!box) throw new Error(`hold: ${selector} is not on the page`);
+            const x = box.x + box.width * fx;
+            const y = box.y + box.height * fy;
+            await page.evaluate(([x, y, ms]) => {
+                const ring = document.createElement('div');
+                ring.style.cssText = `position:fixed;left:${x - 24}px;top:${y - 24}px;width:48px;height:48px;border-radius:50%;`
+                    + 'border:3px solid rgba(255,255,255,0.9);background:rgba(255,255,255,0.25);pointer-events:none;z-index:2147483647';
+                document.body.appendChild(ring);
+                ring.animate([{ transform: 'scale(0.7)' }, { transform: 'scale(1)' }], { duration: Math.min(ms, 400), fill: 'forwards' });
+                setTimeout(() => ring.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).finished.then(() => ring.remove()), ms);
+            }, [x, y, ms]);
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.waitForTimeout(ms);
+            await page.mouse.up();
+        }
+        else if (step.caption) {
+            const [text, ms = 2500, subtitle = ''] = step.caption;
+            await page.evaluate(([text, ms, subtitle]) => {
+                const card = document.createElement('div');
+                card.style.cssText = 'position:fixed;left:48px;bottom:48px;z-index:2147483646;pointer-events:none;display:flex;'
+                    + 'align-items:stretch;gap:10px;font-family:Antonio,"LCARS",sans-serif;text-transform:uppercase;color:#000;';
+                const cap = document.createElement('div');
+                cap.style.cssText = 'width:44px;border-radius:24px 0 0 24px;background:var(--lcars-orange, #f90);';
+                const body = document.createElement('div');
+                body.style.cssText = 'background:var(--lcars-orange, #f90);padding:10px 28px 10px 16px;border-radius:0 24px 24px 0;'
+                    + 'display:flex;flex-direction:column;justify-content:center;';
+                const title = document.createElement('div');
+                title.textContent = text;
+                title.style.cssText = 'font-size:40px;line-height:1;letter-spacing:2px;';
+                body.appendChild(title);
+                if (subtitle) {
+                    const sub = document.createElement('div');
+                    sub.textContent = subtitle;
+                    sub.style.cssText = 'font-size:20px;line-height:1.2;letter-spacing:1px;margin-top:4px;';
+                    body.appendChild(sub);
+                }
+                card.append(cap, body);
+                document.body.appendChild(card);
+                card.animate([{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 300, fill: 'forwards' });
+                setTimeout(() => card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).finished.then(() => card.remove()), ms);
+            }, [text, ms, subtitle]);
+        }
         else throw new Error(`unknown step ${JSON.stringify(step)}`);
     }
 }
@@ -185,7 +247,7 @@ export async function restoreStates(client) {
  * Record the page in real time with the DevTools screencast while `during` runs.
  * Frames arrive only when the page changes; each keeps its timestamp.
  */
-export async function recordScreencast(page, clip, during) {
+export async function recordScreencast(page, clip, during, { maxWidth, maxHeight, quality = 92 } = {}) {
     const cdp = await page.context().newCDPSession(page);
     const frames = [];
     let recording = true;
@@ -194,7 +256,8 @@ export async function recordScreencast(page, clip, during) {
         cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
     // JPEG, not PNG: a 1080p PNG per frame is slow enough to drop frames under load.
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1 });
+    // maxWidth / maxHeight: frames scaled down in the browser (cheaper to grab, so fewer are dropped)
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality, everyNthFrame: 1, ...(maxWidth && { maxWidth }), ...(maxHeight && { maxHeight }) });
     const start = Date.now() / 1000;
     await during();
     recording = false;

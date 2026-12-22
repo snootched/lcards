@@ -1,0 +1,44 @@
+# The showcase's editor act (tour.yaml): a sankey of the ship from one series that names the
+# two floors (every power meter in them), not yet grouped; the take opens it in the Chart
+# Studio and groups it by floor and area. Beside it, a button whose border and colour
+# follow the mode helper by state (the link panel).
+title: Build
+type: sections
+max_columns: 3
+sections:
+- type: grid
+  column_span: 2
+  cards:
+  - type: custom:lcards-chart
+    chart_type: sankey
+    sources:
+    - target:
+        floor_id: [saucer_section, drive_section]
+      filter:
+        device_class: power
+    style:
+      sankey:
+        total_name: Ship
+        nodes: {color_by: depth}
+        links: {color: source, curveness: 0.4}
+    grid_options: {columns: full, rows: 12}
+- type: grid
+  cards:
+  - type: custom:lcards-button
+    entity: input_select.lcards_test_mode
+    preset: lozenge
+    text:
+      name: {content: BY STATE, show: true}
+      state: {content: "{entity.state}", show: true}
+    style:
+      border:
+        width:
+          map_range: {entity: input_select.lcards_test_mode, alpha: 2, beta: 10, gamma: 20}
+      card:
+        color:
+          background:
+            map_range: {entity: input_select.lcards_test_mode, alpha: var(--lcars-blue), default: var(--lcars-red)}
+    grid_options: {columns: 12, rows: 2}
+  - type: custom:lcards-select-menu
+    entity: input_select.lcards_test_mode
+    grid_options: {columns: 12, rows: 3}
