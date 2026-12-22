@@ -29,7 +29,7 @@ flowchart LR
             Other["... 15 more services"]:::coreStyle
         end
         subgraph DASHBOARD["Dashboard elements"]
-            Cards(["LCARdSCard cards<br/>button, elbow, slider, chart,<br/>data grid, select menu,<br/>astrometrics, MSD"]):::lcardsStyle
+            Cards(["LCARdSCard cards<br/>button, elbow, slider, chart,<br/>data grid, select menu, keypad,<br/>astrometrics, MSD"]):::lcardsStyle
             Lit(["LitElement cards<br/>layout card, alert overlay"]):::lcardsStyle
             View(["lcards-layout-view"]):::lcardsStyle
             Strat(["lcars-shell strategy"]):::lcardsStyle
@@ -78,6 +78,7 @@ flowchart LR
 | `lcards-chart` | `LCARdSChart` (`cards/lcards-chart.js`, `charts/`) | `LCARdSCard` | [Charts](charts.md) |
 | `lcards-data-grid` | `LCARdSDataGrid` (`cards/lcards-data-grid.js`, `data-grid/`) | `LCARdSCard` | [Card Foundation](cards/lcards-card-foundation.md) |
 | `lcards-select-menu` | `LCARdSSelectMenu` (`cards/lcards-select-menu.js`) | `LCARdSCard` | [Card Foundation](cards/lcards-card-foundation.md) |
+| `lcards-keypad` | `LCARdSKeypad` (`cards/lcards-keypad.js`, `cards/keypad-config.js`): its keys are the select menu's option buttons, its look a keypad preset | `LCARdSSelectMenu` | [Style Preset Manager](subsystems/style-preset-manager.md) |
 | `lcards-astrometrics-card` | `LCARdSAstrometricsCard` (`cards/lcards-astrometrics-card.js`, `core/astrometrics/`) | `LCARdSCard` | [Astrometrics](astrometrics.md) |
 | `lcards-msd-card` | `LCARdSMSDCard` (`cards/lcards-msd.js`, `msd/`) | `LCARdSCard` | [MSD Pipeline](msd/) |
 | `lcards-layout-card` | `LCARdSLayoutCard` (`cards/lcards-layout-card.js`) | `LitElement` | [Layout View and Layout Card](layout-view.md) |
@@ -117,7 +118,7 @@ Packs are plain JavaScript objects bundled with LCARdS that fill the registries 
 ```mermaid
 flowchart LR
     subgraph Packs["Built-in packs (src/core/packs/)"]
-        Req["Requested by the core:<br/>core, lcards_buttons,<br/>lcards_sliders, builtin_themes"]:::builtinPacksStyle
+        Req["Requested by the core:<br/>core, lcards_buttons,<br/>lcards_sliders, lcards_keypads,<br/>builtin_themes"]:::builtinPacksStyle
         Always["Always loaded:<br/>builtin_msd_backgrounds, core_fonts,<br/>lcards_sounds_default, lcards_beeps,<br/>lcards_alerts, lcards_elbows,<br/>lcards_textures, lcards_images,<br/>lcards_power"]:::builtinPacksStyle
     end
     LBP["loadBuiltinPacks()<br/>(also registerBuiltinAnimationPresets())"]

@@ -132,6 +132,7 @@ hold_action:
 | `style` | object | from the preset | Colours, text and borders for every option: see [style](./styles#style) |
 | `button_template` | object | - | Any other button card keys for every option: see [button_template](./styles#button-template) |
 | `glide_changes` | boolean / object | `true` | Options that change place glide there: see [Moving options](./options#moving-options) |
+| `entrance` | object | - | The option buttons come on one after another when the menu is shown: see [entrance](./layout#entrance) |
 | `tap_action` | object | select the option | Replaces the tap of every option: see [Actions](./options#actions) |
 | `hold_action` | object | `action: none` | Hold action for every option |
 | `double_tap_action` | object | `action: none` | Double-tap action for every option |

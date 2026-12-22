@@ -530,7 +530,7 @@ export const animationSchema = {
     properties: {
         trigger: {
             type: 'string',
-            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_entity_change', 'on_datasource_change'],
+            enum: ['on_load', 'on_show', 'on_tap', 'on_double_tap', 'on_hold', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_accepted', 'on_entity_change', 'on_datasource_change'],
             default: 'on_load',
             description: 'When to trigger the animation (default: on_load)',
             enumDescriptions: [

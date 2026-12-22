@@ -511,6 +511,18 @@ const LCARdSCardClasses = [
         },
     },
     {
+        type: 'lcards-keypad',
+        name: 'LCARdS Keypad',
+        preview: true,
+        description: 'A keypad that types a code or number and sends it once: to an alarm panel, a lock, a text or number entity, or an action',
+        documentationURL: docsUrl(DOCS.keypad),
+        getEntitySuggestion: (_hass, entityId) => {
+            const domain = entityId.split('.')[0];
+            if (domain !== 'alarm_control_panel' && domain !== 'lock') return null;
+            return { config: { ...LCARdSKeypad.getStubConfig(), entity: entityId } };
+        },
+    },
+    {
         type: 'lcards-alert-overlay',
         name: 'LCARdS Alert Overlay',
         preview: true,

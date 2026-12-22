@@ -16,6 +16,7 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { LCARDS_BUTTONS_PACK }   from './lcards-buttons-pack.js';
 import { LCARDS_SLIDERS_PACK }   from './lcards-sliders-pack.js';
+import { LCARDS_KEYPADS_PACK }   from './lcards-keypads-pack.js';
 import { BUILTIN_THEMES_PACK }   from './builtin-themes.js';
 import { BUILTIN_MSD_SVG_PACK }  from './builtin-msd.js';
 import { BUILTIN_SOUNDS_PACK }   from './lcards-default-sound-scheme.js';
@@ -39,6 +40,7 @@ const BUILTIN_REGISTRY = {
   core:                    CORE_PACK,
   lcards_buttons:          LCARDS_BUTTONS_PACK,
   lcards_sliders:          LCARDS_SLIDERS_PACK,
+  lcards_keypads:          LCARDS_KEYPADS_PACK,
   lcards_elbows:           LCARDS_ELBOWS_PACK,
   builtin_themes:          BUILTIN_THEMES_PACK,
   builtin_msd_backgrounds: BUILTIN_MSD_SVG_PACK,
@@ -55,7 +57,7 @@ const BUILTIN_REGISTRY = {
 export const BUILTIN_PACK_IDS = Object.freeze(Object.keys(BUILTIN_REGISTRY));
 
 /** The packs LCARdSCore asks for at startup (PackManager.loadBuiltinPacks default). */
-export const CORE_REQUESTED_PACK_IDS = Object.freeze(['core', 'lcards_buttons', 'lcards_sliders', 'builtin_themes']);
+export const CORE_REQUESTED_PACK_IDS = Object.freeze(['core', 'lcards_buttons', 'lcards_sliders', 'lcards_keypads', 'builtin_themes']);
 
 /**
  * Load builtin packs by ID.
@@ -66,7 +68,7 @@ export const CORE_REQUESTED_PACK_IDS = Object.freeze(['core', 'lcards_buttons', 
  * @param {string[]} requested - Pack IDs explicitly requested (default: core set)
  * @returns {Object[]} Array of pack objects ready for PackManager.registerPack()
  */
-export function loadBuiltinPacks(requested = ['core', 'lcards_buttons', 'lcards_sliders']) {
+export function loadBuiltinPacks(requested = ['core', 'lcards_buttons', 'lcards_sliders', 'lcards_keypads']) {
   registerBuiltinAnimationPresets();
 
   // Infrastructure packs are always loaded — required for the system to function

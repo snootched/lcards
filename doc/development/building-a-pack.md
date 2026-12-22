@@ -54,7 +54,7 @@ const BUILTIN_REGISTRY = {
 };
 ```
 
-Then add `'my_pack'` to the `alwaysLoad` list inside `loadBuiltinPacks()` (most packs: themes, sounds, backgrounds, images) or to `CORE_REQUESTED_PACK_IDS` (the packs the core asks for: `core`, `lcards_buttons`, `lcards_sliders`, `builtin_themes`). A pack in neither list is never loaded. `BUILTIN_REGISTRY` and `alwaysLoad` are module-local; only `BUILTIN_PACK_IDS`, `CORE_REQUESTED_PACK_IDS` and `loadBuiltinPacks()` are exported. An unknown id in either list logs a warning.
+Then add `'my_pack'` to the `alwaysLoad` list inside `loadBuiltinPacks()` (most packs: themes, sounds, backgrounds, images) or to `CORE_REQUESTED_PACK_IDS` (the packs the core asks for: `core`, `lcards_buttons`, `lcards_sliders`, `lcards_keypads`, `builtin_themes`). A pack in neither list is never loaded. `BUILTIN_REGISTRY` and `alwaysLoad` are module-local; only `BUILTIN_PACK_IDS`, `CORE_REQUESTED_PACK_IDS` and `loadBuiltinPacks()` are exported. An unknown id in either list logs a warning.
 
 ## Style presets
 

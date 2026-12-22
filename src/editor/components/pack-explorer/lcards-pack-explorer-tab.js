@@ -1205,6 +1205,10 @@ export class LCARdSPackExplorerTab extends LitElement {
       const vertical = id.includes('vertical');
       size = vertical ? 'width: 160px; height: 320px;' : 'width: 100%; max-width: 360px; height: 80px;';
       config = { preset: id };
+    } else if (presetType === 'keypad') {
+      cardType = 'lcards-keypad';
+      size = 'width: 100%; max-width: 320px; height: 300px;';
+      config = { preset: id, max_length: 4 };
     } else {
       return html`<div class="preview-placeholder">Preview not available for this preset type</div>`;
     }

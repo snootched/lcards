@@ -58,6 +58,7 @@ const LIVE_DEMOS: Record<string, string> = {
   'lcards-elbow': 'CardDemo',
   'lcards-slider': 'CardDemo',
   'lcards-select-menu': 'CardDemo',
+  'lcards-keypad': 'CardDemo',
   'lcards-msd-card': 'CardDemo',
   'lcards-layout-card': 'CardDemo',
   'lcards-astrometrics-card': 'CardDemo',
@@ -529,6 +530,7 @@ export default withMermaid(defineConfig({
               { text: 'Chart',         link: '/cards/chart/' },
               { text: 'Data Grid',     link: '/cards/data-grid/' },
               { text: 'Elbow',         link: '/cards/elbow/' },
+              { text: 'Keypad',        link: '/cards/keypad/' },
               { text: 'Layout Card',   link: '/cards/layout-card/' },
               { text: 'Layout View',   link: '/cards/layout-view/' },
               { text: 'MSD',           link: '/cards/msd/' },
@@ -795,6 +797,14 @@ export default withMermaid(defineConfig({
                 { text: 'Grid and Sizing', link: '/cards/select-menu/layout' },
                 { text: 'Styles', link: '/cards/select-menu/styles' },
                 { text: 'Playground', link: '/cards/select-menu/playground' },
+              ],
+            },
+            {
+              text: 'Keypad',
+              collapsed: true,
+              items: [
+                { text: 'Overview', link: '/cards/keypad/' },
+                { text: 'Playground', link: '/cards/keypad/playground' },
               ],
             },
             {

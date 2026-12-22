@@ -289,6 +289,25 @@ export const lcardsDefaultTokens = {
     },
 
     // ------------------------------------------------------------------------
+    // KEYPAD (the keypad card's presets: src/core/packs/style-presets/keypads)
+    // ------------------------------------------------------------------------
+    keypad: {
+      // the colours the typing keys take in turn
+      key: {
+        first: 'var(--lcars-ui-accent-color, var(--lcards-orange))',
+        second: 'var(--lcars-ui-secondary, var(--lcards-blue-medium))',
+        third: 'var(--lcars-ui-primary, var(--lcards-orange-medium))',
+        fourth: 'var(--lcards-blue-light)'
+      },
+      // the keys that edit and send the entry
+      clear: 'var(--lcars-ui-tertiary, var(--lcards-orange-dark))',
+      backspace: 'var(--lcars-ui-quaternary, var(--lcards-gray))',
+      enter: 'var(--lcars-ui-accent-color, var(--lcards-orange))',
+      // the entry, on the card's background
+      readout: 'var(--lcars-ui-accent-color, var(--lcards-orange))'
+    },
+
+    // ------------------------------------------------------------------------
     // SLIDER COMPONENT
     // ------------------------------------------------------------------------
     slider: {

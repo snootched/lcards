@@ -116,6 +116,17 @@ const SOURCES = {
         settle: 2500,
         pad: 16,
     },
+    // the plain keypad (phone keys, the blocks preset) in the same theme
+    keypad: {
+        config: {
+            type: 'custom:lcards-keypad',
+            max_length: 4,
+            grid: { height: '100%' },
+        },
+        theme: 'LCARS TNG',
+        settle: 2500,
+        pad: 16,
+    },
 };
 
 

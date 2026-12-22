@@ -2,7 +2,10 @@
  * LCARdS Keypad Card
  *
  * A grid of keys built on the select menu (each key is a real lcards-button in a
- * CSS grid, with presets, button_template, per-key style, rules and sounds). Keys
+ * CSS grid, with button_template, per-key style, rules and sounds). The look is a
+ * keypad preset (src/core/packs/style-presets/keypads): this file holds only what
+ * the keys do. Layers: preset key < colour in turn < preset role < button_template
+ * < style < roles.<role> < the key's own < rules (keypadKeyLooks). Keys
  * type into an entry held on the card; a submit key sends it once: to the card's
  * entity by its domain (alarm panel, lock, input_text, number) or to a
  * submit_action. The entry is never put in the config and never logged.
@@ -10,7 +13,7 @@
  * ```yaml
  * type: custom:lcards-keypad
  * entity: alarm_control_panel.house
- * layout: phone        # phone | calculator | alarm; keys: replaces it
+ * keys: phone          # phone | calculator | alarm, or your own list
  * max_length: 4
  * ```
  *
@@ -24,34 +27,20 @@
 import { LCARdSSelectMenu } from './lcards-select-menu.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
+import { loadChunk } from '../utils/update-notice.js';
+import { renderPickerPicture } from '../utils/picker-picture.js';
 import { getKeypadSchema } from './schemas/keypad-schema.js';
 import {
-    keypadKeys, keyCells, pressKey, readoutText, submitCall, LAYOUT_COLUMNS,
+    keypadKeyLooks, buttonPresetHasFill, keyCells, pressKey, readoutText, submitCall, SUBMIT_ROLES, DEFAULT_KEYPAD_PRESET,
 } from './keypad-config.js';
 
-/** Key colours when the config sets none: the theme's roles in turn */
-const KEY_COLORS = [
-    'var(--lcars-ui-accent-color, var(--lcards-orange))',
-    'var(--lcars-ui-secondary, var(--lcards-blue-medium))',
-    'var(--lcars-ui-primary, var(--lcards-orange-medium))',
-    'var(--lcards-blue-light)',
-];
-/** Colours of the keys that are not digits */
-const ROLE_COLORS = /** @type {Record<string, string>} */ ({
-    clear: 'var(--lcars-ui-tertiary, var(--lcards-orange-dark))',
-    backspace: 'var(--lcars-ui-quaternary, var(--lcards-gray))',
-    enter: 'var(--lcars-ui-accent-color, var(--lcards-orange))',
-});
-const TEXT_ON_KEY = 'var(--lcars-text-dark, black)';
-const READOUT_COLOR = 'var(--lcars-ui-accent-color, var(--lcards-orange))';
-
-/** A key's press: a quick brighten and grow, once */
-const KEY_PRESS_ANIMATION = { trigger: 'on_tap', preset: 'pulse', loop: 1, duration: 140, params: { max_scale: 1.05, max_brightness: 1.35 } };
-/** The readout when an entry is refused */
-const READOUT_DENIED_ANIMATION = { trigger: 'on_denied', preset: 'shake' };
+/** @param {string} role - keys whose tap sound the keypad plays itself */
+const KEYS_WITH_OWN_SOUND = (role) => role === 'clear' || SUBMIT_ROLES.includes(role);
 
 /** How long the readout shows a refused entry */
 const DENIED_MS = 1500;
+/** After a send, how long an empty entry is not sent again (a second press on the send key) */
+const RESEND_GUARD_MS = 1000;
 
 export class LCARdSKeypad extends LCARdSSelectMenu {
 
@@ -75,6 +64,13 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         this._idleTimer = null;
         /** @type {ReturnType<typeof setTimeout> | null} */
         this._statusTimer = null;
+        /** A send is on its way to Home Assistant */
+        this._sending = false;
+        /** When the last send finished */
+        this._lastSendAt = 0;
+        /** @type {Record<string, any> | null} the resolved keypad preset */
+        this._preset = null;
+        this._presetName = '';
         this._onKeyEvent = this._onKeyEvent.bind(this);
         this._onKeyDown = this._onKeyDown.bind(this);
         // a key's tap arrives as the ll-custom event its fire-dom-event action sends
@@ -97,22 +93,37 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
     // KEYS
     // =========================================================================
 
+    /**
+     * The keypad preset (the whole look: src/core/packs/style-presets/keypads),
+     * resolved once per name; the default when the card's is unknown.
+     * @returns {Record<string, any>}
+     */
+    _keypadPreset() {
+        const name = this.config.preset || DEFAULT_KEYPAD_PRESET;
+        if (this._presetName !== name || !this._preset) {
+            const spm = window.lcards?.core?.stylePresetManager;
+            let preset = spm?.getPreset('keypad', name);
+            if (!preset && name !== DEFAULT_KEYPAD_PRESET) {
+                lcardsLog.warn(`[LCARdSKeypad] No keypad preset "${name}": using ${DEFAULT_KEYPAD_PRESET}`);
+                preset = spm?.getPreset('keypad', DEFAULT_KEYPAD_PRESET);
+            }
+            this._preset = preset ?? {};
+            this._presetName = name;
+        }
+        return this._preset ?? {};
+    }
+
     _buildOptionList() {
-        const colors = Array.isArray(this.config.colors) && this.config.colors.length ? this.config.colors : KEY_COLORS;
-        let digit = 0;
-        this._optionList = keypadKeys(this.config).map((key) => {
-            const color = key.role === 'readout' ? 'transparent'
-                : ROLE_COLORS[key.role] ?? colors[digit++ % colors.length];
-            const base = { card: { color: { background: { default: color } } } };
-            return {
-                ...key,
-                style: deepMergeImmutable(base, key.style || {}),
-                tap_action: key.role === 'action' ? key.tap_action : null,
-                hold_action: key.hold_action ?? null,
-                double_tap_action: key.double_tap_action ?? null,
-                cardKeys: {},
-            };
-        });
+        const spm = window.lcards?.core?.stylePresetManager;
+        // where a key's colour goes depends on its button preset (its fill, or its outline)
+        const hasFill = (/** @type {string | undefined} */ name) => !name || buttonPresetHasFill(spm?.getPreset('button', name));
+        this._optionList = keypadKeyLooks(this.config, this._keypadPreset(), { hasFill }).map((key) => ({
+            ...key,
+            tap_action: key.role === 'action' ? key.tap_action : null,
+            hold_action: key.hold_action ?? null,
+            double_tap_action: key.double_tap_action ?? null,
+            cardKeys: {},
+        }));
     }
 
     /**
@@ -120,6 +131,8 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
      * @param {any} oldHass
      */
     _handleHassUpdate(_newHass, oldHass) {
+        // every key gets the new state (a key may follow or switch another entity)
+        this._forwardHassToOptions(_newHass);
         // the select menu rebuilds its options from the entity's; the keys come from the config
         const prev = oldHass?.states[this.config.entity]?.state;
         if (prev !== this._entity?.state) this.requestUpdate();
@@ -140,17 +153,29 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         return { action: 'fire-dom-event', lcards_keypad: opt.id };
     }
 
-    _optionTemplate() {
-        const look = {
-            // a short flash on every key press; button_template.animations replaces it
-            animations: [KEY_PRESS_ANIMATION],
-            style: { border: { radius: 18, width: 0 } },
-            text: {
-                // fit: a long label (ARM AWAY) shrinks, then wraps, on a narrow key
-                label: { position: 'bottom-right', font_size_percent: 42, color: TEXT_ON_KEY, fit: true },
-            },
-        };
-        return deepMergeImmutable(look, this.config.button_template || {});
+    _renderPickerTile() {
+        return renderPickerPicture('keypad', 'A keypad: a readout over twelve keys in the theme colours');
+    }
+
+    /** The button preset comes with each key's template (the keypad preset's, or button_template.preset) */
+    _optionPreset() {
+        return undefined;
+    }
+
+    /**
+     * A key's template: the keypad preset's layers under the card's button_template (keypadKeyLooks).
+     * @param {Record<string, any>} [opt]
+     */
+    _optionTemplate(opt) {
+        return opt?.template ?? {};
+    }
+
+    /**
+     * The card's style is for the keys: the readout is a display with settings of its own (roles.readout).
+     * @param {Record<string, any>} opt
+     */
+    _optionCardStyle(opt) {
+        return opt.role === 'readout' ? undefined : this.config.style;
     }
 
     /** @param {Record<string, any>} opt */
@@ -160,29 +185,50 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
     }
 
     /**
-     * The small number in a key's corner, on by default (decorations: false hides them).
+     * The small number in a key's corner (decorations: the card's setting, else the
+     * preset's); its style is the template's text.code.
      * @param {Record<string, any>} opt
      * @param {Record<string, any>} template
      */
     _optionExtraText(opt, template) {
-        if (opt.role === 'readout') {
-            // the entry in big theme-coloured digits on the black, not a key's dark text
-            const label = { position: 'center-right', font_size_percent: 60, color: READOUT_COLOR, letter_spacing: '0.1em' };
-            return { label: { show: true, ...label, content: this._optionLabel(opt) } };
-        }
-        if (this.config.decorations === false) return {};
-        const code = { position: 'top-left', font_size_percent: 14, color: TEXT_ON_KEY, content: String(opt.code), show: true };
-        return { code: deepMergeImmutable(code, template.text?.code || {}) };
+        if (opt.role === 'readout') return {};
+        const shown = this.config.decorations ?? this._keypadPreset().decorations ?? false;
+        if (!shown) return { code: { show: false } };
+        return { code: { ...(template.text?.code || {}), content: String(opt.code), show: true } };
     }
 
     /**
-     * A key's own animations; the readout shakes when an entry is refused.
+     * What goes over a key's template: the card's settings for its role, the key's
+     * own animations, the entity and the sounds.
      * @param {Record<string, any>} opt
      * @param {Record<string, any>} config
      */
     _optionButtonConfig(opt, config) {
+        // roles.<role>: text, animations, preset ... (its style is a style layer, its label and icon the key's)
+        for (const [k, v] of Object.entries(opt.own ?? {})) config[k] = deepMergeImmutable(config[k], v);
         if (Array.isArray(opt.animations)) config.animations = opt.animations;
-        else if (opt.role === 'readout') config.animations = [READOUT_DENIED_ANIMATION];
+        // the label's text is always the key's
+        config.text = { ...config.text, label: { ...config.text?.label, content: this._optionLabel(opt) } };
+        // the keys follow the card's entity, or their own (an action key showing what it switches):
+        // a colour by state (active: ...) and templates work on a key
+        // a key shows only an icon of its own: a button preset that draws its entity's
+        // icon (lozenge-right, bullet-right) would put the alarm's on every key
+        if (!config.icon && config.show_icon === undefined) config.show_icon = false;
+        // (an entity Home Assistant does not have is left off: every key would warn about it)
+        const entity = opt.entity ?? this.config.entity;
+        if (entity && this.getEntityState(entity)) config.entity = entity;
+        // CLR and the submit keys have sounds of their own (keypad_clear, keypad_accept,
+        // keypad_denied): their tap sound would cover them, so the keypad plays it only
+        // when the key does nothing else (_press). A card_tap set on the key itself stays.
+        if (KEYS_WITH_OWN_SOUND(opt.role) && !(opt.sounds && 'card_tap' in opt.sounds)) {
+            config.sounds = { ...(config.sounds || {}), card_tap: null };
+        }
+        // the keypad's own events are the card's to play, not a button's (its schema has no such sound)
+        if (config.sounds) {
+            const { keypad_accept: _a, keypad_denied: _d, keypad_clear: _c, ...buttonSounds } = config.sounds;
+            if (Object.keys(buttonSounds).length) config.sounds = buttonSounds;
+            else delete config.sounds;
+        }
     }
 
     /**
@@ -199,11 +245,13 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         return keyCells(this._optionList);
     }
 
-    /** The starter layouts fill 3 columns: a grid the user did not size gets them */
+    /** The preset's grid (the built-in key sets fill its columns) under the card's */
     _gridConfig() {
         const grid = this.config?.grid || {};
-        if (grid.columns || grid['grid-template-columns']) return grid;
-        return { gap: '8px', ...grid, columns: LAYOUT_COLUMNS };
+        const { columns, ...presetGrid } = this._keypadPreset().grid ?? {};
+        // the card's own columns, in either form, replace the preset's
+        const ownColumns = grid.columns || grid['grid-template-columns'];
+        return { ...presetGrid, ...(ownColumns || columns == null ? {} : { columns }), ...grid };
     }
 
     // =========================================================================
@@ -216,7 +264,7 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         if (!detail || detail.lcards_keypad == null) return;
         ev.stopPropagation();
         const key = this._optionList.find((k) => k.id === detail.lcards_keypad);
-        if (key) this._press(key);
+        if (key) this._press(key, true);
     }
 
     /** @param {KeyboardEvent} ev */
@@ -233,16 +281,22 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         this._press(key);
     }
 
-    /** @param {Record<string, any>} key */
-    _press(key) {
+    /**
+     * @param {Record<string, any>} key
+     * @param {boolean} [tapped] - a key on the card (it has a tap sound), not the keyboard
+     */
+    _press(key, tapped = false) {
         const { entry, submit } = pressKey(this._entry, key, {
             max_length: this.config.max_length,
             auto_submit: this.config.auto_submit === true,
         });
         this._status = '';
-        if (key.role === 'clear' && this._entry) this._playSound('keypad_clear');
+        if (key.role === 'clear') {
+            if (this._entry) this._playSound('keypad_clear');
+            else if (tapped) this._playSound('card_tap');
+        }
         this._setEntry(entry);
-        if (submit) this._submit(submit);
+        if (submit) this._submit(submit, tapped);
     }
 
     /** @param {string} entry */
@@ -254,9 +308,16 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         if (entry && seconds > 0) this._idleTimer = setTimeout(() => this._setEntry(''), seconds * 1000);
     }
 
-    /** @param {string} role */
-    async _submit(role) {
+    /**
+     * @param {string} role
+     * @param {boolean} [tapped] - from a key on the card: plays its tap sound when nothing is sent
+     */
+    async _submit(role, tapped = false) {
         const entry = this._entry;
+        // one send at a time; and a second press on the send key right after a send
+        // (an empty entry) is not another send: it would arm what the first disarmed
+        if (this._sending) return;
+        if (!entry && Date.now() - this._lastSendAt < RESEND_GUARD_MS) return;
         const call = submitCall(role, entry, {
             entity: this.config.entity,
             state: this._entity?.state,
@@ -265,13 +326,23 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
             entry_key: this.config.entry_key,
         });
         this._setEntry('');
-        if (!call) return;
+        if (!call) {
+            if (tapped) this._playSound('card_tap');
+            return;
+        }
         if ('error' in call) {
             lcardsLog.warn(`[LCARdSKeypad] ${call.error}`);
             this._refused();
             return;
         }
-        const ok = await this.callService(call.domain, call.service, call.data, { secret: true });
+        this._sending = true;
+        let ok = false;
+        try {
+            ok = await this.callService(call.domain, call.service, call.data, { secret: true });
+        } finally {
+            this._sending = false;
+            this._lastSendAt = Date.now();
+        }
         if (ok) this._accepted();
         else this._refused();
     }
@@ -279,18 +350,27 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
     /** Home Assistant took the entry */
     _accepted() {
         this._playSound('keypad_accept');
+        this._triggerReadouts('on_accepted');
+    }
+
+    /**
+     * Play the readouts' animations for a keypad event (on_denied, on_accepted).
+     * @param {string} trigger
+     */
+    _triggerReadouts(trigger) {
+        const am = window.lcards?.core?.animationManager;
+        const buttons = [...(this.renderRoot?.querySelectorAll('.sm-grid > lcards-button') ?? [])];
+        this._optionList.forEach((key, i) => {
+            const id = /** @type {any} */ (buttons[i])?._overlayId;
+            if (key.role === 'readout' && id) am?.triggerAnimations(id, trigger);
+        });
     }
 
     /** The entry was refused (by Home Assistant, or it could not be sent) */
     _refused() {
         this._playSound('keypad_denied');
-        // the readouts' on_denied animations (a shake by default)
-        const am = window.lcards?.core?.animationManager;
-        const buttons = [...(this.renderRoot?.querySelectorAll('.sm-grid > lcards-button') ?? [])];
-        this._optionList.forEach((key, i) => {
-            const id = /** @type {any} */ (buttons[i])?._overlayId;
-            if (key.role === 'readout' && id) am?.triggerAnimations(id, 'on_denied');
-        });
+        // the readouts' on_denied animations (the preset's shake)
+        this._triggerReadouts('on_denied');
         this._showStatus(this.config.denied_text ?? 'DENIED');
     }
 
@@ -313,15 +393,15 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
     static getStubConfig() {
         return {
             type: 'custom:lcards-keypad',
-            layout: 'phone',
+            keys: 'phone',
             max_length: 4,
         };
     }
 
-    /** @returns {Promise<any>} */
     static async getConfigElement() {
-        // no editor in the spike: Home Assistant shows its YAML editor
-        return undefined;
+        // Editors load on demand (Home Assistant awaits getConfigElement)
+        await loadChunk(() => import('../editor/cards/lcards-keypad-editor.js'));
+        return document.createElement('lcards-keypad-editor');
     }
 
     static registerSchema() {
@@ -330,7 +410,9 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
             lcardsLog.error('[LCARdSKeypad] CoreConfigManager not available for schema registration');
             return;
         }
-        const availablePresets = window.lcards?.core?.stylePresetManager?.getAvailablePresets('button') || [];
-        configManager.registerCardSchema('keypad', getKeypadSchema({ availablePresets }), { version: __LCARDS_VERSION__ });
+        const spm = window.lcards?.core?.stylePresetManager;
+        const availablePresets = spm?.getAvailablePresets('button') || [];
+        const availableKeypadPresets = spm?.getAvailablePresets('keypad') || [];
+        configManager.registerCardSchema('keypad', getKeypadSchema({ availablePresets, availableKeypadPresets }), { version: __LCARDS_VERSION__ });
     }
 }

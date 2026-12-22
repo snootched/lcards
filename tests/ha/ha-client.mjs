@@ -243,6 +243,8 @@ export const GALLERY_HELPERS = {
     'input_number.lcards_test_humidity': { type: 'input_number/create', name: 'LCARdS Test Humidity', min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%' },
     'input_boolean.lcards_test_lights': { type: 'input_boolean/create', name: 'LCARdS Test Lights' },
     'input_boolean.lcards_test_doors': { type: 'input_boolean/create', name: 'LCARdS Test Doors' },
+    // What a keypad types into (the demo board's keypad view; its alarm panel is in demo/package.yaml)
+    'input_text.lcards_test_code': { type: 'input_text/create', name: 'LCARdS Test Code', max: 16 },
     // Staged reveals: cards with a visibility condition on it appear as it counts up.
     'input_number.lcards_test_stage': { type: 'input_number/create', name: 'LCARdS Test Stage', min: 0, max: 20, step: 1, mode: 'box' },
     // A date and time: the astrometrics showcase's scene date (R4d)

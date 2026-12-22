@@ -23,6 +23,7 @@ flowchart TB
         P1["core<br/>(no data keys)"]:::builtinPacksStyle
         P2["lcards_buttons<br/>style_presets.button"]:::builtinPacksStyle
         P3["lcards_sliders<br/>style_presets.slider"]:::builtinPacksStyle
+        P3K["lcards_keypads<br/>style_presets.keypad"]:::builtinPacksStyle
         P4["lcards_elbows<br/>components (type: elbow)"]:::builtinPacksStyle
         P5["builtin_themes<br/>themes, chartAnimationPresets"]:::builtinPacksStyle
         P6["lcards_sounds_default<br/>audio_assets, sound_schemes"]:::builtinPacksStyle
@@ -155,6 +156,7 @@ Every key except `id` is optional. `registerPack()` acts only on the keys below;
 | `core` | `core-pack.js` | none (version anchor) | Pack Explorer only |
 | `lcards_buttons` | `lcards-buttons-pack.js` | `style_presets.button` | StylePresetManager |
 | `lcards_sliders` | `lcards-sliders-pack.js` | `style_presets.slider` | StylePresetManager |
+| `lcards_keypads` | `lcards-keypads-pack.js` | `style_presets.keypad` | StylePresetManager |
 | `lcards_elbows` | `lcards-elbows-pack.js` | `components` (type `elbow`) | ComponentManager |
 | `builtin_themes` | `builtin-themes.js` | `themes`, `defaultTheme`, `chartAnimationPresets` | ThemeManager (the chart presets are read by `src/charts/echarts/style.js`) |
 | `builtin_msd_backgrounds` | `builtin-msd.js` | `svg_assets` | AssetManager |
@@ -166,7 +168,7 @@ Every key except `id` is optional. `registerPack()` acts only on the keys below;
 | `lcards_images` | `lcards-images-pack.js` | `image_assets`, `model_assets` | AssetManager |
 | `lcards_textures` | `lcards-textures-pack.js` | none (metadata only; the texture presets in `textures/presets/index.js` are imported by the renderer) | Pack Explorer only |
 
-**Which load.** The core calls `packManager.loadBuiltinPacks()` with its default, `CORE_REQUESTED_PACK_IDS` (`['core', 'lcards_buttons', 'lcards_sliders', 'builtin_themes']`). `loadBuiltinPacks(requested)` adds the always-loaded set (`builtin_themes`, `builtin_msd_backgrounds`, `core_fonts`, `lcards_sounds_default`, `lcards_beeps`, `lcards_alerts`, `lcards_elbows`, `lcards_textures`, `lcards_images`, `lcards_power`), removes duplicates, warns about ids not in `BUILTIN_REGISTRY` (`Unknown builtin pack ids ignored`) and returns the pack objects in that order. So all 13 packs load. `BUILTIN_PACK_IDS` exports every registry id.
+**Which load.** The core calls `packManager.loadBuiltinPacks()` with its default, `CORE_REQUESTED_PACK_IDS` (`['core', 'lcards_buttons', 'lcards_sliders', 'lcards_keypads', 'builtin_themes']`). `loadBuiltinPacks(requested)` adds the always-loaded set (`builtin_themes`, `builtin_msd_backgrounds`, `core_fonts`, `lcards_sounds_default`, `lcards_beeps`, `lcards_alerts`, `lcards_elbows`, `lcards_textures`, `lcards_images`, `lcards_power`), removes duplicates, warns about ids not in `BUILTIN_REGISTRY` (`Unknown builtin pack ids ignored`) and returns the pack objects in that order. So all 14 packs load. `BUILTIN_PACK_IDS` exports every registry id.
 
 ---
 
@@ -357,7 +359,7 @@ The card that renders the type has to understand its shape (button segments, sli
 ::: code-group
 ```javascript [Snapshot]
 window.lcards.debug.singleton('packManager')
-// → { loadedPacks: [ { id: 'core', version, description, registeredAt }, { id: 'lcards_buttons', ... }, ... ], packCount: 13 }
+// → { loadedPacks: [ { id: 'core', version, description, registeredAt }, { id: 'lcards_buttons', ... }, ... ], packCount: 14 }
 ```
 ```javascript [Live object]
 const pm = window.lcards.core.packManager

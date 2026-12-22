@@ -945,5 +945,33 @@ export const BUTTON_PRESETS = {
     }
   },
 
+  // =====================================
+  // KEYPAD KEY - the keypad card's keys
+  // =====================================
+  // Rounded corners, the label large in the bottom-right corner in dark text on
+  // the key colour (the keypad colours each key). A long label (ARM AWAY)
+  // shrinks, then wraps, to fit a narrow key.
+  keypad: {
+    extends: 'button.base',
+    border: {
+      width: 0,
+      radius: 18
+    },
+    text: {
+      default: {
+        color: {
+          default: 'theme:colors.text.onLight',
+          active: 'theme:colors.text.onLight',
+          inactive: 'theme:colors.text.onLight',
+          unavailable: 'theme:colors.text.onLight'
+        }
+      },
+      label: {
+        position: 'bottom-right',
+        font_size_percent: 42,
+        fit: true
+      }
+    }
+  },
 
 };

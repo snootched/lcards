@@ -24,8 +24,9 @@ import { compareNumericBounds } from '../../utils/comparison-utils.js';
  * button segments), not a TriggerManager listener: a pointer or an action starts them.
  * on_press / on_release: the finger lands and lifts (or the press is cancelled);
  * on_denied: an action could not run (an unavailable entity, or Home Assistant refused it).
+ * on_accepted: Home Assistant took a keypad's entry (the keypad card fires it on its readout).
  */
-export const POINTER_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied']);
+export const POINTER_TRIGGERS = new Set(['on_tap', 'on_hold', 'on_double_tap', 'on_hover', 'on_leave', 'on_press', 'on_release', 'on_denied', 'on_accepted']);
 
 export class TriggerManager {
   constructor(overlayId, element, animationManager) {

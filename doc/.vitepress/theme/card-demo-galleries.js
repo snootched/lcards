@@ -4,6 +4,7 @@
 // every one against its card schema, and tests/docs-site checks they all render.
 import { BUTTON_PRESETS } from '../../../src/core/packs/style-presets/buttons/index.js'
 import { SLIDER_PRESETS } from '../../../src/core/packs/style-presets/sliders/index.js'
+import { KEYPAD_PRESETS } from '../../../src/core/packs/style-presets/keypads/index.js'
 import { getElbowTypeNames } from '../../../src/core/packs/components/elbows/index.js'
 
 const buttonPresets = Object.keys(BUTTON_PRESETS).filter(p => p !== 'base')
@@ -417,6 +418,14 @@ ${ASTRO_FLOOR}  - { type: path, from: a, to: b, arc: 20, width: 2, color: var(--
     hint: "Drag a slider to set the sample light's brightness.",
     minWidth: 340,
     tiles: Object.keys(SLIDER_PRESETS).filter(p => p !== 'base').map(sliderTile),
+  },
+  'keypad-presets': {
+    hint: 'The sample alarm takes the code 1234.',
+    minWidth: 300,
+    tiles: Object.keys(KEYPAD_PRESETS).filter(p => p !== 'base').map(preset => ({
+      label: `preset: ${preset}`,
+      yaml: `type: custom:lcards-keypad\nentity: alarm_control_panel.lcards_test_alarm\npreset: ${preset}\nmax_length: 4\n`,
+    })),
   },
   'slider-ring': {
     hint: 'Drag around a ring to set the sample light\'s brightness.',

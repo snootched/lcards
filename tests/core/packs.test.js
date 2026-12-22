@@ -11,13 +11,13 @@ import { createFakeHass } from '../helpers/fake-hass.js';
 import { installJsdom } from '../helpers/jsdom-env.js';
 
 const ALL_BUILTIN = [
-    'core', 'lcards_buttons', 'lcards_sliders', 'lcards_elbows', 'builtin_themes', 'builtin_msd_backgrounds',
+    'core', 'lcards_buttons', 'lcards_sliders', 'lcards_keypads', 'lcards_elbows', 'builtin_themes', 'builtin_msd_backgrounds',
     'core_fonts', 'lcards_sounds_default', 'lcards_beeps', 'lcards_alerts', 'lcards_textures', 'lcards_images', 'lcards_power',
 ];
 
 test('every builtin pack loads with an id and version; unknown names are dropped', () => {
     const packs = loadBuiltinPacks(['core', 'lcars_fx']); // infrastructure packs always load
-    assert.deepEqual(packs.map(p => p.id).sort(), ALL_BUILTIN.filter(id => !['lcards_buttons', 'lcards_sliders'].includes(id)).sort());
+    assert.deepEqual(packs.map(p => p.id).sort(), ALL_BUILTIN.filter(id => !['lcards_buttons', 'lcards_sliders', 'lcards_keypads'].includes(id)).sort());
     for (const pack of packs) {
         assert.equal(typeof pack.id, 'string', JSON.stringify(Object.keys(pack)));
         assert.ok(pack.version !== undefined, `${pack.id} has no version`);

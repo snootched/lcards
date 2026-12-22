@@ -15,6 +15,7 @@ import { getButtonSchema } from '../../src/cards/schemas/button-schema.js';
 import { getSliderSchema } from '../../src/cards/schemas/slider-schema.js';
 import { getElbowSchema } from '../../src/cards/schemas/elbow-schema.js';
 import { getSelectMenuSchema } from '../../src/cards/schemas/select-menu-schema.js';
+import { getKeypadSchema } from '../../src/cards/schemas/keypad-schema.js';
 import { dataGridSchema } from '../../src/cards/schemas/data-grid-schema.js';
 import { astrometricsSchema } from '../../src/cards/schemas/astrometrics-schema.js';
 import { BUTTON_PRESETS } from '../../src/core/packs/style-presets/buttons/index.js';
@@ -27,6 +28,7 @@ const SCHEMAS = {
     'lcards-slider': getSliderSchema({ availablePresets: Object.keys(SLIDER_PRESETS) }),
     'lcards-elbow': getElbowSchema(buttonPresets),
     'lcards-select-menu': getSelectMenuSchema(buttonPresets),
+    'lcards-keypad': getKeypadSchema(buttonPresets),
     'lcards-data-grid': dataGridSchema,
     'lcards-astrometrics-card': astrometricsSchema,
 };

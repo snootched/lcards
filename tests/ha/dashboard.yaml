@@ -921,3 +921,33 @@ views:
             shields_text:
               entity: input_number.lcards_test_shields
               text: "{entity.state}"
+  # The keypad card against real entities (tests/ha/keypad.spec.js)
+  - title: Keypad
+    path: keypad
+    cards:
+      # a number: 99 is out of the stage helper's range, so Home Assistant refuses it
+      - type: custom:lcards-keypad
+        id: kp-stage
+        entity: input_number.lcards_test_stage
+        mask: false
+        max_length: 2
+      # the template alarm (code 1234)
+      - type: custom:lcards-keypad
+        id: kp-alarm
+        entity: alarm_control_panel.lcards_test_alarm
+        max_length: 4
+      # an action key that switches and follows another entity
+      - type: custom:lcards-keypad
+        id: kp-action
+        entity: input_text.lcards_test_code
+        mask: false
+        keys:
+          - role: readout
+            span: 3
+          - "1"
+          - label: LIGHTS
+            entity: input_boolean.lcards_test_lights
+            tap_action:
+              action: toggle
+              entity: input_boolean.lcards_test_lights
+          - role: clear

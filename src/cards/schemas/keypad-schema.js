@@ -9,16 +9,21 @@
 import { getSelectMenuSchema } from './select-menu-schema.js';
 import { actionSchema, soundsSchema } from './common-schemas.js';
 import { cellEntranceSchema } from './layout-card-schema.js';
-import { KEY_ROLES, ARM_MODES, KEYPAD_LAYOUTS } from '../keypad-config.js';
+import { scoped } from './scoped.js';
+import { KEY_ROLES, ARM_MODES, KEYPAD_LAYOUTS, DEFAULT_KEYPAD_PRESET } from '../keypad-config.js';
+import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 
 /**
  * @param {Object} [options]
- * @param {Array<string>} [options.availablePresets]
+ * @param {Array<string>} [options.availablePresets] - button presets (button_template.preset, a role's preset)
+ * @param {Array<string>} [options.availableKeypadPresets] - keypad presets (the card's preset)
  * @returns {Object}
  */
 export function getKeypadSchema(options = {}) {
     const base = /** @type {any} */ (getSelectMenuSchema(options));
-    const { options: _options, tap_action: _tap, hold_action: _hold, double_tap_action: _dbl, ...props } = base.properties;
+    // the select menu's keys that are about its entity's options have no meaning here
+    const { options: _options, glide_changes: _glide, tap_action: _tap, hold_action: _hold, double_tap_action: _dbl, ...props } = base.properties;
+    const availableKeypadPresets = options.availableKeypadPresets ?? [];
 
     const keySchema = {
         type: 'object',
@@ -32,6 +37,10 @@ export function getKeypadSchema(options = {}) {
                 description: 'digit types its value (the default); clear, backspace and enter edit and send the entry; readout shows the entry; arm_home, arm_away, arm_night, arm_vacation and disarm send it to an alarm; action runs the key\'s own tap_action'
             },
             icon: { type: 'string', description: 'Icon on the key (mdi:...)' },
+            color: { type: 'string', pattern: COLOR_VALUE_PATTERN, description: 'The key\'s colour: its fill, or its border and label when its button preset has no fill (outline)' },
+            preset: { type: 'string', description: 'A button preset for this key alone', examples: options.availablePresets ?? [] },
+            text: { type: 'object', description: 'Text fields of this key (label, code), as on a button, over its role\'s', additionalProperties: true },
+            entity: { type: 'string', description: 'The entity this key follows for its colours by state and its templates, in place of the card\'s: for an action key, what it switches' },
             code: { type: ['string', 'number'], description: 'The small number in the key\'s corner (decorations); a stable number by default' },
             span: { type: 'integer', minimum: 1, description: 'Grid columns the key spans' },
             area: { type: 'string', description: 'Grid area the key goes in (with grid.grid-template-areas)' },
@@ -45,30 +54,58 @@ export function getKeypadSchema(options = {}) {
         additionalProperties: true,
     };
 
+    const roleSchema = {
+        type: 'object',
+        properties: {
+            label: { type: 'string', description: 'The text of every key of this role that sets none' },
+            icon: { type: 'string', description: 'An icon on every key of this role that sets none (mdi:...)' },
+            color: { type: 'string', pattern: COLOR_VALUE_PATTERN, description: 'The colour of the keys of this role: their fill, or their border and label when their button preset has no fill (outline)' },
+            preset: { type: 'string', description: 'A button preset for the keys of this role', examples: options.availablePresets ?? [] },
+            style: { type: 'object', description: 'The style of the keys of this role, over the card\'s style (the keys of a select menu style)', additionalProperties: true },
+            text: { type: 'object', description: 'Text fields of the keys of this role (label, code), as on a button', additionalProperties: true },
+            animations: { type: 'array', items: { type: 'object', additionalProperties: true, description: 'A card animation (trigger, preset, params)' }, description: 'Animations of the keys of this role, in place of the preset\'s' },
+        },
+        additionalProperties: false
+    };
+
     return {
         ...base,
         $id: 'https://github.com/snootched/lcards/schemas/keypad-schema',
         title: 'LCARdS Keypad Card Configuration',
         description: 'A grid of keys that type an entry and send it once: to an alarm panel, a lock, a text or number entity, or an action',
-        examples: [{ type: 'custom:lcards-keypad', entity: 'input_text.access_code', layout: 'phone', max_length: 4 }],
+        examples: [{ type: 'custom:lcards-keypad', entity: 'input_text.access_code', keys: 'phone', max_length: 4 }],
         properties: {
             ...props,
             type: { type: 'string', const: 'custom:lcards-keypad', description: 'Home Assistant card type identifier (required)' },
+            preset: {
+                type: 'string',
+                default: DEFAULT_KEYPAD_PRESET,
+                description: 'Keypad preset, the whole look: the keys\' button preset, the colours they take in turn, the look of each key role and the readout (blocks, pills, outline, tiles)',
+                examples: availableKeypadPresets,
+                'x-ui-hints': { label: 'Keypad preset', helper: 'The whole look of the keypad. Change parts of it with the key colours, the roles and the button template.' }
+            },
+            roles: {
+                type: 'object',
+                description: 'Settings for every key of a role, over the keypad preset\'s and the button template: for example arm_home in its own colour. digit is every key that types.',
+                properties: Object.fromEntries(KEY_ROLES.map((role) => [role, { ...roleSchema, description: `Settings for the ${role} ${role === 'readout' ? 'display' : 'keys'}` }])),
+                additionalProperties: false
+            },
             entity: {
                 ...props.entity,
                 description: 'What the entry is sent to: an alarm panel (arm or disarm with the code), a lock (lock or unlock with the code), input_text, text, input_number or number (set to the entry). submit_action wins over it.',
                 'x-ui-hints': { label: 'Entity', domain: 'alarm_control_panel,lock,input_text,text,input_number,number' }
             },
-            layout: {
-                type: 'string',
-                enum: Object.keys(KEYPAD_LAYOUTS),
-                default: 'phone',
-                description: 'Starter key list: phone (1 2 3 on top), calculator (7 8 9 on top) or alarm (phone digits and arm keys). keys replaces it.'
-            },
             keys: {
-                type: 'array',
-                description: 'The keys, in grid order: a string is a key that types itself, an object a key with a role, label, look or action. Replaces the layout.',
-                items: { oneOf: [{ type: ['string', 'number'], description: 'A key that types this value' }, keySchema] }
+                description: 'The keys: a built-in set by name, phone (1 2 3 on top), calculator (7 8 9 on top) or alarm (phone digits and arm keys), or your own list in grid order, where a string is a key that types itself and an object a key with a role, label, look or action',
+                default: 'phone',
+                oneOf: [
+                    { type: 'string', enum: Object.keys(KEYPAD_LAYOUTS), description: 'A built-in key set' },
+                    {
+                        type: 'array',
+                        description: 'Your own keys, in grid order',
+                        items: { oneOf: [{ type: ['string', 'number'], description: 'A key that types this value' }, keySchema] }
+                    },
+                ],
             },
             max_length: { type: 'integer', minimum: 1, description: 'Longest entry; the readout shows a slot for each character' },
             auto_submit: { type: 'boolean', default: false, description: 'Send the entry as soon as it reaches max_length' },
@@ -90,14 +127,14 @@ export function getKeypadSchema(options = {}) {
                 },
                 additionalProperties: true
             },
-            entry_key: { type: 'string', default: 'code', description: 'The submit_action data key the entry goes in' },
+            entry_key: scoped({ key: 'submit_action', set: true }, { type: 'string', default: 'code', description: 'The submit_action data key the entry goes in' }),
             denied_text: { type: 'string', default: 'DENIED', description: 'What the readout shows for a moment when Home Assistant refuses the entry' },
             colors: {
                 type: 'array',
-                items: { type: 'string', description: 'A key colour' },
-                description: 'Colours the keys take in turn; the theme\'s role colours by default'
+                items: { type: 'string', pattern: COLOR_VALUE_PATTERN, description: 'A key colour' },
+                description: 'Colours the keys take in turn, in place of the keypad preset\'s; a role with a colour of its own keeps it'
             },
-            decorations: { type: 'boolean', default: true, description: 'Show the small number in each key\'s corner' },
+            decorations: { type: 'boolean', description: 'Show the small number in each key\'s corner; the keypad preset decides when this is not set' },
             sounds: {
                 ...soundsSchema,
                 description: 'This keypad\'s sounds: enabled, a key\'s tap (card_tap) and the keypad events, each an asset key or null to mute; omitted ones follow the sound scheme',

@@ -46,6 +46,7 @@ animations:
 | `on_press` | When a finger or the mouse button goes down on the card: see [Press and release](#press-and-release) |
 | `on_release` | When the press ends: the finger lifts, or the press is cancelled |
 | `on_denied` | When an action could not run: see [Denied actions](#denied-actions) |
+| `on_accepted` | On a [keypad](../../cards/keypad/)'s readout, when Home Assistant took the entry |
 | `on_entity_change` | When a watched entity changes: see [Entity Change Triggers](/core/animations/entity-change-triggers) |
 | `on_datasource_change` | When a [data source](/core/datasources/) updates: see [on_datasource_change](#on-datasource-change) |
 

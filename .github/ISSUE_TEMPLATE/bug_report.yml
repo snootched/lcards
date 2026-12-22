@@ -37,6 +37,7 @@ body:
         - lcards-chart
         - lcards-data-grid
         - lcards-elbow
+        - lcards-keypad
         - lcards-layout-card
         - lcards-msd-card
         - lcards-select-menu

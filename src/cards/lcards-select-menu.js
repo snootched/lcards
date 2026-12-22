@@ -231,8 +231,23 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._buildOptionList();
     }
 
+    /**
+     * Give every option button the new state, as a dashboard gives it to its cards.
+     * The menu renders (and passes hass) only when its own entity changes, so a
+     * button whose action or entity is another one would act on stale state: a
+     * toggle would send the same turn_off again and again.
+     * @param {any} hass
+     * @protected
+     */
+    _forwardHassToOptions(hass) {
+        for (const button of this.renderRoot?.querySelectorAll('.sm-grid > lcards-button') ?? []) {
+            /** @type {any} */ (button).hass = hass;
+        }
+    }
+
     _handleHassUpdate(newHass, oldHass) {
         super._handleHassUpdate?.(newHass, oldHass);
+        this._forwardHassToOptions(newHass);
 
         // Rebuild option list when entity's available options change
         const prevOpts = JSON.stringify(oldHass?.states[this.config.entity]?.attributes?.options);
@@ -348,9 +363,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
         // Card picker: a picture of a real select menu (src/utils/picker-picture.js), only
         // when browsing cards to add, not in the card editor dialog or dashboard edit mode
-        if (this._isInCardPicker) {
-            return renderPickerPicture('select-menu', 'A select menu: four modes in the theme colours, the current one lit');
-        }
+        if (this._isInCardPicker) return this._renderPickerTile();
 
         if (!this._entity && this.config.entity && this._waitsForEntity()) {
             return html`<div class="sm-loading">Loading…</div>`;
@@ -403,12 +416,12 @@ export class LCARdSSelectMenu extends LCARdSCard {
             id:   _tplId,
             tags: _tplTags,
             ...template
-        } = this._optionTemplate();
+        } = this._optionTemplate(opt);
 
         // Style layers, merged key by key: template < card < option < rule patches
         // (the button puts its preset underneath). opacity is the menu's own: it
         // dims the host of every option but the selected one.
-        const merged = mergeStyleLayers([template.style, this.config.style, opt.style, this._lastRulePatches?.style]);
+        const merged = mergeStyleLayers([template.style, this._optionCardStyle(opt), opt.style, this._lastRulePatches?.style]);
         const opacity = optionOpacity(merged, !!entityId && !isSelected);
         let style = merged;
         if (style && 'opacity' in style) {
@@ -439,7 +452,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
                 entity: entityId,
                 state_classification: { active: [opt.value], inactive: otherValues, else: 'inactive' },
             } : {}),
-            ...(this.config.preset ? { preset: this.config.preset } : {}),
+            ...(this._optionPreset() ? { preset: this._optionPreset() } : {}),
             tap_action:        tapAction,
             hold_action:       holdAction,
             double_tap_action: dblTapAction,
@@ -518,11 +531,40 @@ export class LCARdSSelectMenu extends LCARdSCard {
     }
 
     /**
-     * The button config every option starts from (the user's button_template).
+     * The button style preset every option takes (the card's preset).
+     * @returns {string|undefined}
+     * @protected
+     */
+    _optionPreset() {
+        return this.config.preset;
+    }
+
+    /**
+     * The card picker tile: a picture of the real card (src/utils/picker-picture.js).
+     * @returns {import('lit').TemplateResult}
+     * @protected
+     */
+    _renderPickerTile() {
+        return renderPickerPicture('select-menu', 'A select menu: four modes in the theme colours, the current one lit');
+    }
+
+    /**
+     * The card's style as it applies to an option (every option takes it).
+     * @param {Record<string, any>} _opt
+     * @returns {Record<string, any> | undefined}
+     * @protected
+     */
+    _optionCardStyle(_opt) {
+        return this.config.style;
+    }
+
+    /**
+     * The button config an option starts from (the user's button_template).
+     * @param {Record<string, any>} [_opt]
      * @returns {Record<string, any>}
      * @protected
      */
-    _optionTemplate() {
+    _optionTemplate(_opt) {
         return this.config.button_template || {};
     }
 
@@ -603,7 +645,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
      */
     _getOverlayTags() {
         const tags = ['select-menu'];
-        if (this.config.preset)                   tags.push(this.config.preset);
+        const preset = this._optionPreset();
+        if (preset)                               tags.push(preset);
         if (this.config.entity)                   tags.push('entity-based');
         if (this.config.tags?.length)             tags.push(...this.config.tags);
         return tags;

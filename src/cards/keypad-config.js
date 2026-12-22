@@ -5,6 +5,7 @@
  *
  * @module cards/keypad-config
  */
+import { deepMergeImmutable } from '../utils/deepMerge.js';
 
 /** What a key can be. A key with no role and a value types its value. */
 export const KEY_ROLES = Object.freeze([
@@ -18,17 +19,18 @@ export const SUBMIT_ROLES = Object.freeze(['enter', 'arm_home', 'arm_away', 'arm
 /** Arm modes the `enter` key can use for an alarm that is disarmed. */
 export const ARM_MODES = Object.freeze(['home', 'away', 'night', 'vacation']);
 
-/** Labels for keys that set none */
-const ROLE_LABELS = {
-    clear: 'CLR',
-    backspace: 'DEL',
-    enter: 'ENT',
-    arm_home: 'ARM HOME',
-    arm_away: 'ARM AWAY',
-    arm_night: 'ARM NIGHT',
-    arm_vacation: 'ARM VACATION',
-    disarm: 'DISARM',
-};
+/** The keypad preset a card takes when it names none (src/core/packs/style-presets/keypads) */
+export const DEFAULT_KEYPAD_PRESET = 'blocks';
+
+/**
+ * A role's label when neither the key, the card's `roles` nor the keypad preset
+ * gives one: the role's words (ARM HOME). The readout and action keys have none.
+ * @param {string} role
+ * @returns {string}
+ */
+export function roleLabel(role) {
+    return role === 'readout' || role === 'action' || role === 'digit' ? '' : role.replace(/_/g, ' ').toUpperCase();
+}
 
 const readout = { role: 'readout', span: 3 };
 const digits = (/** @type {string} */ s) => s.split('');
@@ -40,9 +42,6 @@ export const KEYPAD_LAYOUTS = Object.freeze({
     alarm: [readout, ...digits('123456789'), { role: 'clear' }, '0', { role: 'backspace' },
         { role: 'arm_home' }, { role: 'arm_away' }, { role: 'disarm' }],
 });
-
-/** Columns of the starter layouts */
-export const LAYOUT_COLUMNS = 3;
 
 /** Mask character when `mask: true` */
 export const DEFAULT_MASK = '•';
@@ -64,36 +63,156 @@ export function decorationCode(seed) {
 /**
  * One key from config: a string is a key that types itself; an object takes
  * value, label, role, icon, style, code, span, area, its actions and card keys.
+ * A label or icon the key does not set comes from its role's settings.
  * @param {string | number | Record<string, any>} raw
  * @param {number} index
+ * @param {Record<string, Record<string, any>>} [roles] - per-role settings (the preset's under the card's)
  * @returns {Record<string, any>}
  */
-export function normalizeKey(raw, index) {
+export function normalizeKey(raw, index, roles = {}) {
     /** @type {Record<string, any>} */
     const key = (typeof raw === 'object' && raw !== null) ? { ...raw } : { value: String(raw) };
     const role = key.role ?? (key.tap_action ? 'action' : 'digit');
     const value = key.value != null ? String(key.value) : role;
+    const icon = key.icon ?? roles[role]?.icon;
     return {
         ...key,
+        ...(icon ? { icon } : {}),
         role,
         value,
         // a key per position: two keys may type the same value
         id: `${index}:${value}`,
-        label: key.label ?? (role === 'digit' ? value : ROLE_LABELS[/** @type {keyof ROLE_LABELS} */ (role)] ?? ''),
+        label: key.label ?? roles[role]?.label ?? (role === 'digit' ? value : roleLabel(role)),
         code: key.code ?? decorationCode(`${role}:${value}`),
     };
 }
 
 /**
- * The keys a keypad shows: its own `keys`, else the layout's starter list.
+ * The keys a keypad shows: `keys` is a built-in set by name (phone, calculator,
+ * alarm) or the card's own list; phone when it is missing or empty.
  * @param {Record<string, any>} config
+ * @param {Record<string, Record<string, any>>} [roles] - per-role settings, for labels and icons
  * @returns {Record<string, any>[]}
  */
-export function keypadKeys(config = {}) {
+export function keypadKeys(config = {}, roles = {}) {
     const raw = Array.isArray(config.keys) && config.keys.length
         ? config.keys
-        : KEYPAD_LAYOUTS[/** @type {keyof KEYPAD_LAYOUTS} */ (config.layout)] ?? KEYPAD_LAYOUTS.phone;
-    return raw.map((k, i) => normalizeKey(k, i));
+        : KEYPAD_LAYOUTS[/** @type {keyof KEYPAD_LAYOUTS} */ (config.keys)] ?? KEYPAD_LAYOUTS.phone;
+    return raw.map((k, i) => normalizeKey(k, i, roles));
+}
+
+/** A role's settings that are the key's own fields, not button config */
+const ROLE_KEY_FIELDS = ['label', 'icon', 'color'];
+
+/** Where a key's colour goes: its fill, or its border and text when its button preset has no fill */
+const FILL_PATHS = ['card.color.background'];
+const OUTLINE_PATHS = ['border.color', 'text.default.color'];
+
+/**
+ * Whether a resolved button preset fills its button (the outline and text-only
+ * presets leave the background transparent). Unknown presets count as filled.
+ * @param {Record<string, any> | null | undefined} buttonPreset - StylePresetManager.getPreset('button', name)
+ * @returns {boolean}
+ */
+export function buttonPresetHasFill(buttonPreset) {
+    const background = buttonPreset?.card?.color?.background;
+    const value = typeof background === 'object' && background !== null ? background.default : background;
+    return !/transparent/.test(String(value ?? ''));
+}
+
+/**
+ * A style holding one colour at each of the paths (`border.color`, `text.default.color` ...).
+ * @param {string[]} paths
+ * @param {string} color
+ * @returns {Record<string, any>}
+ */
+export function colorStyle(paths, color) {
+    /** @type {Record<string, any>} */
+    const style = {};
+    for (const path of paths) {
+        const keys = path.split('.');
+        let node = style;
+        for (const key of keys.slice(0, -1)) node = node[key] ??= {};
+        node[keys[keys.length - 1]] = color;
+    }
+    return style;
+}
+
+/** @param {Record<string, any>} role - a role's settings without the key's own fields */
+const roleButtonConfig = (role = {}) => Object.fromEntries(Object.entries(role).filter(([k]) => !ROLE_KEY_FIELDS.includes(k)));
+
+/**
+ * The keys with their look in two parts, defaults then the user's:
+ *
+ * - `template`: the button config a key starts from. The preset's `key`, then the
+ *   key's colour (its role's in the preset, else the next of the colours in turn),
+ *   then the preset's settings for its role, then the card's `button_template`.
+ *   The readout is a display, not a key: only its role's settings.
+ * - `style`: the card's `roles.<role>` (its `color`, then its `style`), then the
+ *   key's own `color` and `style`. The select menu puts the card's `style`
+ *   between the two parts.
+ * - `own`: the rest of the card's `roles.<role>` and the key's own `preset` and
+ *   `text`, which go over the template.
+ *
+ * Two things follow the button preset a key ends up with (the key's, its role's
+ * in the card, the button_template's, else the keypad preset's):
+ * - where a colour goes: the fill, or the border and the text when that button
+ *   preset has no fill (`hasFill`);
+ * - the keypad preset's `key.style` (its shape: a border, a radius), which is
+ *   made for the keypad preset's own button preset and left off any other.
+ *
+ * @param {Record<string, any>} config - the card's config
+ * @param {Record<string, any>} preset - the resolved keypad preset
+ * @param {{ hasFill?: (buttonPreset: string | undefined) => boolean }} [options] - whether a button preset fills its button (the card asks the preset manager)
+ * @returns {Record<string, any>[]}
+ */
+export function keypadKeyLooks(config = {}, preset = {}, { hasFill = () => true } = {}) {
+    const presetRoles = preset.roles ?? {};
+    const userRoles = config.roles ?? {};
+    /** @type {Record<string, Record<string, any>>} */
+    const roles = {};
+    for (const role of new Set([...Object.keys(presetRoles), ...Object.keys(userRoles)])) {
+        roles[role] = { ...(presetRoles[role] ?? {}), ...(userRoles[role] ?? {}) };
+    }
+    const colors = Array.isArray(config.colors) && config.colors.length ? config.colors : (preset.colors ?? []);
+    const presetKey = preset.key ?? {};
+    const { style: _shape, ...presetKeyNoShape } = presetKey;
+    let turn = 0;
+    return keypadKeys(config, roles).map((key) => {
+        const presetRole = presetRoles[key.role] ?? {};
+        const userRole = userRoles[key.role] ?? {};
+        const fromPreset = roleButtonConfig(presetRole);
+        const { style: userStyle, ...own } = roleButtonConfig(userRole);
+        if (key.preset) own.preset = key.preset;
+        // the key's own text settings over its role's (label, code)
+        if (key.text) own.text = deepMergeImmutable(own.text ?? {}, key.text);
+        const isReadout = key.role === 'readout';
+        // the button preset this key ends up with, and the one the keypad preset meant for it
+        const meant = presetRole.preset ?? presetKey.preset;
+        const shape = key.preset ?? userRole.preset ?? config.button_template?.preset ?? meant;
+        const paths = hasFill(shape) ? FILL_PATHS : OUTLINE_PATHS;
+        // a plain colour, not a state map: the key keeps it whatever its entity's state.
+        // A role with a colour in the preset keeps it and takes no turn.
+        const color = isReadout ? null
+            : presetRole.color ?? (colors.length ? colors[turn++ % colors.length] : null);
+        const colored = color != null ? { style: colorStyle(paths, color) } : {};
+        // an icon and no label: the preset's settings for an icon alone (centred, no icon strip)
+        const iconOnly = key.icon && key.label === '' ? (preset.icon_only ?? {}) : {};
+        const layers = isReadout
+            ? [fromPreset]
+            : [shape === meant ? presetKey : presetKeyNoShape, colored, fromPreset, iconOnly, config.button_template ?? {}];
+        return {
+            ...key,
+            template: layers.reduce((acc, layer) => deepMergeImmutable(acc, layer), {}),
+            style: [
+                userRole.color != null ? colorStyle(paths, userRole.color) : {},
+                userStyle ?? {},
+                key.color != null ? colorStyle(paths, key.color) : {},
+                key.style ?? {},
+            ].reduce((acc, layer) => deepMergeImmutable(acc, layer), {}),
+            own,
+        };
+    });
 }
 
 /**

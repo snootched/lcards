@@ -1,7 +1,8 @@
-# The keypad card (spike, 2026-12-22): keys type an entry on the card, a submit key
-# sends it once. The test alarm takes the code 1234 (other codes change nothing); the
-# stage helper's maximum is 20, so 99 is refused and the readout shows DENIED.
-# Only lcards_test_* helpers.
+# The keypad card: keys type an entry on the card, a send key sends it once.
+# TEST SECURITY is a real manual alarm panel (code 1234; a wrong code is refused, arming
+# and entry take 5 s); it is in the dev Home Assistant's configuration.yaml. The stage
+# helper's maximum is 20, so 99 is refused and the readout shows DENIED.
+# Only lcards_test_* entities.
 title: Keypad
 path: keypad
 type: sections
@@ -12,11 +13,11 @@ sections:
     cards:
       # what the keypads send to
       - type: custom:lcards-button
-        entity: alarm_control_panel.lcards_test_alarm
+        entity: alarm_control_panel.lcards_test_security
         preset: lozenge
         text:
           name:
-            content: TEST ALARM
+            content: TEST SECURITY
             show: true
           state:
             show: true
@@ -47,44 +48,149 @@ sections:
         grid_options:
           columns: 8
           rows: 1
-      # the phone layout on the test alarm (code 1234)
+      - type: custom:lcards-button
+        entity: input_boolean.lcards_test_lights
+        preset: lozenge
+        text:
+          name:
+            content: TEST LIGHTS
+            show: true
+          state:
+            show: true
+        grid_options:
+          columns: 8
+          rows: 1
+  - type: grid
+    column_span: 4
+    cards:
+      # 1. The plain card: the phone keys, the blocks preset. 1234 ENT disarms, then arms away.
       - type: custom:lcards-keypad
-        entity: alarm_control_panel.lcards_test_alarm
-        layout: phone
+        entity: alarm_control_panel.lcards_test_security
         max_length: 4
         entrance:
           preset: crt
           step: 50
         grid_options:
           columns: 12
-          rows: 5
-      # the alarm layout: arm and disarm keys
+          rows: 6
+      # 2. The alarm keys with settings per role: icons and colours on the arm keys,
+      # DISARM lit while the alarm is armed (a colour by state).
       - type: custom:lcards-keypad
-        entity: alarm_control_panel.lcards_test_alarm
-        layout: alarm
+        entity: alarm_control_panel.lcards_test_security
+        keys: alarm
         max_length: 4
+        roles:
+          arm_home:
+            icon: mdi:home-lock
+            color: var(--lcars-alert-yellow)
+          arm_away:
+            icon: mdi:lock
+            color: var(--lcars-alert-red)
+          disarm:
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcars-alert-blue)
+                    inactive: var(--lcards-gray)
         entrance:
           preset: slide
           order: outward
         grid_options:
           columns: 12
           rows: 6
-      # the calculator layout on the code helper, unmasked
+      # 3. The pills preset: sent on the fourth digit (no ENT press), stars in the readout, arms home.
       - type: custom:lcards-keypad
-        entity: input_text.lcards_test_code
-        layout: calculator
-        mask: false
+        entity: alarm_control_panel.lcards_test_security
+        preset: pills
+        max_length: 4
+        auto_submit: true
+        mask: "*"
+        arm_mode: home
         grid_options:
           columns: 12
-          rows: 5
-      # your own keys: 4 columns, a wide ENTER, on the stage helper (99 is refused)
+          rows: 6
+      # 4. The tiles preset with your own keys: every arm mode, icons alone on DEL and CLR.
       - type: custom:lcards-keypad
-        entity: input_number.lcards_test_stage
-        mask: false
-        max_length: 2
+        entity: alarm_control_panel.lcards_test_security
+        preset: tiles
+        max_length: 4
         grid:
           columns: 4
-          gap: 8px
+        keys:
+          - role: readout
+            span: 4
+          - "1"
+          - "2"
+          - "3"
+          - role: arm_home
+            label: HOME
+          - "4"
+          - "5"
+          - "6"
+          - role: arm_away
+            label: AWAY
+          - "7"
+          - "8"
+          - "9"
+          - role: arm_night
+            label: NIGHT
+          - role: clear
+            label: ""
+            icon: mdi:close
+          - "0"
+          - role: backspace
+            label: ""
+            icon: mdi:backspace-outline
+          - role: disarm
+        grid_options:
+          columns: 12
+          rows: 6
+      # 5. Another button preset on every key (button_template.preset);
+      # the calculator keys set CODE HELPER, shown as typed.
+      - type: custom:lcards-keypad
+        entity: input_text.lcards_test_code
+        keys: calculator
+        mask: false
+        button_template:
+          preset: bullet
+        grid_options:
+          columns: 12
+          rows: 6
+      # 6. Your own colours for the keys, the readout restyled (roles.readout), the small
+      # numbers in the key corners on (decorations).
+      - type: custom:lcards-keypad
+        entity: alarm_control_panel.lcards_test_security
+        max_length: 4
+        decorations: true
+        colors:
+          - var(--lcars-african-violet)
+          - var(--lcars-peach)
+        roles:
+          readout:
+            text:
+              label:
+                position: center
+                font_size_percent: 80
+                color: var(--lcars-african-violet)
+          enter:
+            label: SEND
+            icon: mdi:send
+        grid_options:
+          columns: 12
+          rows: 6
+      # 7. A number: 7 ENTER sets STAGE to 7; 99 is out of range, so Home Assistant refuses it (DENIED).
+      # The refused sound is muted on this one.
+      - type: custom:lcards-keypad
+        entity: input_number.lcards_test_stage
+        preset: tiles
+        mask: false
+        max_length: 2
+        denied_text: OUT OF RANGE
+        sounds:
+          keypad_denied: null
+        grid:
+          columns: 4
         keys:
           - role: readout
             span: 4
@@ -104,4 +210,60 @@ sections:
             span: 4
         grid_options:
           columns: 12
-          rows: 5
+          rows: 6
+      # 8. Letters and an action key: a hex pad on CODE HELPER; LIGHTS runs its own action
+      # (toggles TEST LIGHTS) and leaves the entry alone.
+      - type: custom:lcards-keypad
+        entity: input_text.lcards_test_code
+        mask: false
+        max_length: 6
+        grid:
+          columns: 4
+        keys:
+          - role: readout
+            span: 4
+          - "1"
+          - "2"
+          - "3"
+          - A
+          - "4"
+          - "5"
+          - "6"
+          - B
+          - "7"
+          - "8"
+          - "9"
+          - C
+          - role: clear
+          - "0"
+          - role: enter
+          # an action key that follows what it switches: lit while the lights are on
+          - label: LIGHTS
+            icon: mdi:lightbulb
+            entity: input_boolean.lcards_test_lights
+            tap_action:
+              action: toggle
+              entity: input_boolean.lcards_test_lights
+            style:
+              card:
+                color:
+                  background:
+                    active: var(--lcars-alert-yellow)
+                    inactive: var(--lcards-gray)
+        grid_options:
+          columns: 12
+          rows: 6
+      # 9. The outline preset (the Picard-era look): each key's colour on its border and label.
+      - type: custom:lcards-keypad
+        entity: alarm_control_panel.lcards_test_security
+        preset: outline
+        max_length: 4
+        # a role's colour goes where the preset puts colours: here the outline and the label
+        roles:
+          enter:
+            color: var(--lcars-alert-yellow)
+          clear:
+            color: var(--lcars-alert-red)
+        grid_options:
+          columns: 12
+          rows: 6
