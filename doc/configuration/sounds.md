@@ -106,6 +106,9 @@ Card sounds → Device → User → Global → Scheme
 | Slider Grab / Release | `slider_drag_start`, `slider_drag_end` | Grabbing or letting go of a slider |
 | Slider Value Change | `slider_change` | Each step while a slider moves |
 | More Info Open | `more_info_open` | A more-info dialog opening |
+| Keypad Entry Accepted | `keypad_accept` | Home Assistant accepted what was typed on a keypad. The default scheme plays `computer_activate` |
+| Keypad Entry Refused | `keypad_denied` | Home Assistant refused what was typed on a keypad (a wrong code, a number out of range). The default scheme plays the error tone |
+| Keypad Cleared | `keypad_clear` | The CLR key emptying a keypad's entry. The default scheme plays `screen_scroll_1` |
 
 ### Home Assistant UI Navigation
 

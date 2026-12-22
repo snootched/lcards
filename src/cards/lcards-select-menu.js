@@ -34,6 +34,7 @@ import { Directive, directive, PartType } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { GlideLayout, glideConfig, uniqueKeys } from '../utils/glide-layout.js';
+import { LayoutEntrance } from '../views/layout-entrance.js';
 import { LCARdSCard } from '../base/LCARdSCard.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
@@ -137,6 +138,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._containerRO     = null;
         /** glide_changes: options that move glide to their place (utils/glide-layout.js) */
         this._glide = new GlideLayout();
+        /** entrance: the buttons come on in turn when the card is shown (views/layout-entrance.js) */
+        this._entrance = new LayoutEntrance(this);
     }
 
     // =========================================================================
@@ -147,6 +150,7 @@ export class LCARdSSelectMenu extends LCARdSCard {
         this._containerRO?.disconnect();
         this._containerRO = null;
         this._glide.stop();
+        this._entrance.cancel();
         super._onDisconnected();
     }
 
@@ -173,6 +177,29 @@ export class LCARdSSelectMenu extends LCARdSCard {
     updated(changedProperties) {
         super.updated(changedProperties);
         this._glide.after(glideConfig(this.config?.glide_changes));
+        this._runEntrance();
+    }
+
+    /**
+     * Play the entrance (config.entrance) once every option's button is in the grid;
+     * a no-op unless the card was just shown (LayoutEntrance.arm).
+     * @private
+     */
+    _runEntrance() {
+        if (!this.config?.entrance) return;
+        const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('.sm-grid'));
+        const buttons = grid ? /** @type {HTMLElement[]} */ ([...grid.querySelectorAll(':scope > lcards-button')]) : [];
+        if (!grid || !buttons.length || buttons.length !== this._optionList.length) return;
+        const items = buttons.map((el, i) => ({ el, area: null, entrance: this._optionList[i]?.entrance }));
+        this._entrance.run({ entrance: this.config.entrance }, items, grid);
+    }
+
+    /**
+     * Play the entrance now, whatever `when` says it played already.
+     */
+    playEntrance() {
+        this._entrance.arm({ force: true });
+        this._runEntrance();
     }
 
     _onConfigSet(config) {
@@ -224,6 +251,12 @@ export class LCARdSSelectMenu extends LCARdSCard {
 
     async _onConnected() {
         await super._onConnected();
+        // Shown (a view switch reconnects its cards): the buttons come on in turn
+        // (config.entrance); not in the card picker, a preview or dashboard edit mode
+        if (this.config?.entrance && !this._isPreviewMode && !this._checkForAncestor(['hui-card-picker'])) {
+            this._entrance.arm();
+            if (this.hasUpdated) this._runEntrance();
+        }
         // the container's height: bounded-fill mode sizes the rows to it
         if (!this._containerRO) {
             this._containerRO = new ResizeObserver(entries => {
@@ -437,6 +470,8 @@ export class LCARdSSelectMenu extends LCARdSCard {
             btnConfig.sounds = { ...this.config.sounds, ...(btnConfig.sounds || {}) };
         }
 
+        this._optionButtonConfig(opt, btnConfig);
+
         // justify-items / align-items place only a button with its own size (an unsized one would vanish)
         const placement = (/** @type {any} */ b) => { const p = optionPlacement(b); return { 'justify-self': p.justifySelf, 'align-self': p.alignSelf }; };
         return html`<lcards-button
@@ -511,6 +546,14 @@ export class LCARdSSelectMenu extends LCARdSCard {
     _optionExtraText(_opt, _template) {
         return {};
     }
+
+    /**
+     * Last changes to an option button's config, in place (the keypad adds a key's animations).
+     * @param {Record<string, any>} _opt
+     * @param {Record<string, any>} _config
+     * @protected
+     */
+    _optionButtonConfig(_opt, _config) {}
 
     /**
      * Grid placement of an option's button (grid-column, grid-row, grid-area).

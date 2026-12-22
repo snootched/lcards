@@ -7,7 +7,8 @@
  */
 
 import { getSelectMenuSchema } from './select-menu-schema.js';
-import { actionSchema } from './common-schemas.js';
+import { actionSchema, soundsSchema } from './common-schemas.js';
+import { cellEntranceSchema } from './layout-card-schema.js';
 import { KEY_ROLES, ARM_MODES, KEYPAD_LAYOUTS } from '../keypad-config.js';
 
 /**
@@ -35,6 +36,8 @@ export function getKeypadSchema(options = {}) {
             span: { type: 'integer', minimum: 1, description: 'Grid columns the key spans' },
             area: { type: 'string', description: 'Grid area the key goes in (with grid.grid-template-areas)' },
             style: { type: 'object', description: 'The key\'s own style, over the card\'s', additionalProperties: true },
+            animations: { type: 'array', items: { type: 'object', additionalProperties: true, description: 'A card animation (trigger, preset, params)' }, description: 'The key\'s own animations, in place of the default (a short pulse on tap; the readout shakes when an entry is refused)' },
+            entrance: { ...cellEntranceSchema, description: 'This key\'s place in the entrance: order puts it first (lowest number first), skip leaves it out.' },
             tap_action: { ...actionSchema, description: 'A role: action key\'s action' },
             hold_action: { ...actionSchema, description: 'Hold action of the key' },
             double_tap_action: { ...actionSchema, description: 'Double tap action of the key' },
@@ -95,6 +98,16 @@ export function getKeypadSchema(options = {}) {
                 description: 'Colours the keys take in turn; the theme\'s role colours by default'
             },
             decorations: { type: 'boolean', default: true, description: 'Show the small number in each key\'s corner' },
+            sounds: {
+                ...soundsSchema,
+                description: 'This keypad\'s sounds: enabled, a key\'s tap (card_tap) and the keypad events, each an asset key or null to mute; omitted ones follow the sound scheme',
+                properties: {
+                    ...soundsSchema.properties,
+                    keypad_accept: { type: ['string', 'null'], description: 'Asset key for an entry Home Assistant accepted, or null to mute. Omit to use the sound scheme.', 'x-ui-hints': { label: 'Keypad Entry Accepted' } },
+                    keypad_denied: { type: ['string', 'null'], description: 'Asset key for an entry Home Assistant refused, or null to mute. Omit to use the sound scheme.', 'x-ui-hints': { label: 'Keypad Entry Refused' } },
+                    keypad_clear: { type: ['string', 'null'], description: 'Asset key for the CLR key emptying the entry, or null to mute. Omit to use the sound scheme.', 'x-ui-hints': { label: 'Keypad Cleared' } },
+                },
+            },
         },
     };
 }

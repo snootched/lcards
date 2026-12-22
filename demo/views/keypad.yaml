@@ -52,6 +52,9 @@ sections:
         entity: alarm_control_panel.lcards_test_alarm
         layout: phone
         max_length: 4
+        entrance:
+          preset: crt
+          step: 50
         grid_options:
           columns: 12
           rows: 5
@@ -60,6 +63,9 @@ sections:
         entity: alarm_control_panel.lcards_test_alarm
         layout: alarm
         max_length: 4
+        entrance:
+          preset: slide
+          order: outward
         grid_options:
           columns: 12
           rows: 6

@@ -45,6 +45,11 @@ const ROLE_COLORS = /** @type {Record<string, string>} */ ({
 const TEXT_ON_KEY = 'var(--lcars-text-dark, black)';
 const READOUT_COLOR = 'var(--lcars-ui-accent-color, var(--lcards-orange))';
 
+/** A key's press: a quick brighten and grow, once */
+const KEY_PRESS_ANIMATION = { trigger: 'on_tap', preset: 'pulse', loop: 1, duration: 140, params: { max_scale: 1.05, max_brightness: 1.35 } };
+/** The readout when an entry is refused */
+const READOUT_DENIED_ANIMATION = { trigger: 'on_denied', preset: 'shake' };
+
 /** How long the readout shows a refused entry */
 const DENIED_MS = 1500;
 
@@ -137,9 +142,12 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
 
     _optionTemplate() {
         const look = {
+            // a short flash on every key press; button_template.animations replaces it
+            animations: [KEY_PRESS_ANIMATION],
             style: { border: { radius: 18, width: 0 } },
             text: {
-                label: { position: 'bottom-right', font_size_percent: 42, color: TEXT_ON_KEY },
+                // fit: a long label (ARM AWAY) shrinks, then wraps, on a narrow key
+                label: { position: 'bottom-right', font_size_percent: 42, color: TEXT_ON_KEY, fit: true },
             },
         };
         return deepMergeImmutable(look, this.config.button_template || {});
@@ -165,6 +173,16 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         if (this.config.decorations === false) return {};
         const code = { position: 'top-left', font_size_percent: 14, color: TEXT_ON_KEY, content: String(opt.code), show: true };
         return { code: deepMergeImmutable(code, template.text?.code || {}) };
+    }
+
+    /**
+     * A key's own animations; the readout shakes when an entry is refused.
+     * @param {Record<string, any>} opt
+     * @param {Record<string, any>} config
+     */
+    _optionButtonConfig(opt, config) {
+        if (Array.isArray(opt.animations)) config.animations = opt.animations;
+        else if (opt.role === 'readout') config.animations = [READOUT_DENIED_ANIMATION];
     }
 
     /**
@@ -222,6 +240,7 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
             auto_submit: this.config.auto_submit === true,
         });
         this._status = '';
+        if (key.role === 'clear' && this._entry) this._playSound('keypad_clear');
         this._setEntry(entry);
         if (submit) this._submit(submit);
     }
@@ -249,11 +268,30 @@ export class LCARdSKeypad extends LCARdSSelectMenu {
         if (!call) return;
         if ('error' in call) {
             lcardsLog.warn(`[LCARdSKeypad] ${call.error}`);
-            this._showStatus(this.config.denied_text ?? 'DENIED');
+            this._refused();
             return;
         }
         const ok = await this.callService(call.domain, call.service, call.data, { secret: true });
-        if (!ok) this._showStatus(this.config.denied_text ?? 'DENIED');
+        if (ok) this._accepted();
+        else this._refused();
+    }
+
+    /** Home Assistant took the entry */
+    _accepted() {
+        this._playSound('keypad_accept');
+    }
+
+    /** The entry was refused (by Home Assistant, or it could not be sent) */
+    _refused() {
+        this._playSound('keypad_denied');
+        // the readouts' on_denied animations (a shake by default)
+        const am = window.lcards?.core?.animationManager;
+        const buttons = [...(this.renderRoot?.querySelectorAll('.sm-grid > lcards-button') ?? [])];
+        this._optionList.forEach((key, i) => {
+            const id = /** @type {any} */ (buttons[i])?._overlayId;
+            if (key.role === 'readout' && id) am?.triggerAnimations(id, 'on_denied');
+        });
+        this._showStatus(this.config.denied_text ?? 'DENIED');
     }
 
     /** @param {string} text */

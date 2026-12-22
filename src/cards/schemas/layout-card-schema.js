@@ -60,7 +60,7 @@ export const entranceSchema = {
 };
 
 // A cell's place in the entrance: an area's (layout.areas.<name>.entrance) or a card's (view_layout.entrance)
-const cellEntranceSchema = {
+export const cellEntranceSchema = {
     type: 'object',
     additionalProperties: false,
     description: "This cell's place in the layout entrance: order puts it first (lowest number first), skip leaves it out (it is simply there).",

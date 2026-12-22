@@ -1497,6 +1497,7 @@ releases:
           - "The third (calculator layout) sets CODE HELPER to what you typed, shown plain (mask false)."
           - "The fourth is your own keys (4 columns, a wide ENTER) on STAGE; its maximum is 20, so type 99 and ENTER: Home Assistant refuses it and the readout shows DENIED."
           - "With a keypad focused, the keyboard types too: digits, Backspace, Escape to clear, Enter to send."
+          - "Open the view again: the first keypad's keys come on with a CRT entrance, the second's slide in from the centre outward. Keys pulse on a tap; a refused entry plays the refused sound and shakes the readout, an accepted one plays the accepted sound."
         session: "keypad spike"
         public: false
       - file: layouts

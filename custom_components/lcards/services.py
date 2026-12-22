@@ -81,6 +81,7 @@ _SOUND_EVENT_TYPES = [
     "toggle_on", "toggle_off",
     "slider_drag_start", "slider_drag_end", "slider_change",
     "more_info_open",
+    "keypad_accept", "keypad_denied", "keypad_clear",
     "menu_expand", "nav_page", "dialog_open", "dialog_close",
     "dashboard_edit_start", "dashboard_edit_save",
     "alert_red", "alert_yellow", "alert_blue", "alert_gray", "alert_black",

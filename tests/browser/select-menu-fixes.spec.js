@@ -160,3 +160,16 @@ test('an option\'s variables, zones and rules reach that option\'s button', asyn
     await expect.poll(() => fills(page)).toEqual(Array(4).fill('rgb(204, 0, 0)'));
     await expectNoErrors(page);
 });
+
+// 2026-12-22: entrance (the layout card's): the option buttons come on in turn when shown
+test('entrance: the options come on in turn, then all are shown', async ({ page }) => {
+    await mountCase(page, 'select-menu-entrance', { width: '600' });
+    const card = menu(page);
+    await expect.poll(() => card.locator('lcards-button').count()).toBeGreaterThan(1);
+    const hidden = () => card.evaluate((el) => [...(el.shadowRoot?.querySelectorAll('lcards-button') ?? [])].filter((b) => /** @type {HTMLElement} */ (b).style.visibility === 'hidden').length);
+    const seen = [];
+    for (let i = 0; i < 8; i++) { seen.push(await hidden()); await page.waitForTimeout(60); }
+    expect(Math.max(...seen)).toBeGreaterThan(0);
+    await expect.poll(hidden, { timeout: 5000 }).toBe(0);
+    await expectNoErrors(page);
+});

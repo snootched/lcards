@@ -1,0 +1,10 @@
+# The select menu's entrance (2026-12-22): the option buttons come on in turn
+type: custom:lcards-select-menu
+entity: input_select.demo_mode
+preset: lozenge
+grid:
+  columns: 2
+  gap: 4px
+entrance:
+  preset: slide
+  step: 150

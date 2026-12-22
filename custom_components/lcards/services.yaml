@@ -654,6 +654,9 @@ play_sound:
             - { label: "Slider Release", value: slider_drag_end }
             - { label: "Slider Value Change", value: slider_change }
             - { label: "More Info Open", value: more_info_open }
+            - { label: "Keypad Entry Accepted", value: keypad_accept }
+            - { label: "Keypad Entry Refused", value: keypad_denied }
+            - { label: "Keypad Cleared", value: keypad_clear }
             - { label: "Sidebar Menu Expand / Collapse", value: menu_expand }
             - { label: "Page / View Navigation", value: nav_page }
             - { label: "Dialog Open", value: dialog_open }
