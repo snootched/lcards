@@ -1,7 +1,8 @@
 # Pictures for doc/releases/2026.12.3.md: node scripts/release-shots.mjs 2026.12.3 [name] --gif
 # Only lcards_test entities: the test power meters and wind sensors are template sensors that
-# follow the clock (tests/ha/ha-client.mjs TEST_POWER, TEST_WIND). performance.webp and
-# layout-entrance.webm were made by hand.
+# follow the clock (tests/ha/ha-client.mjs TEST_POWER, TEST_WIND). performance.webp,
+# layout-entrance.webm and keypad.webm (with its poster keypad.webp: 43 s, too long for a GIF)
+# were made by hand.
 
 # Six power lines split into a small chart per series with the chip, then join back.
 - name: chart-split
