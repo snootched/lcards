@@ -216,8 +216,9 @@ export class BorgAssimilationManager extends BaseService {
             };
 
             // Canvas: always uses the hardcoded borg-assimilation preset.
-            const { preset: _ignored, ...canvasParams } = introLayers.canvas;
-            sem.apply('borg-assimilation', canvasParams);
+            // Spike: `preset: borg-assault` or `borg-queen` plays that scene instead.
+            const { preset: scene, ...canvasParams } = introLayers.canvas;
+            sem.apply(scene === 'borg-assault' || scene === 'borg-queen' ? scene : 'borg-assimilation', canvasParams);
 
             // Backdrop + color: user-defined supplementary layers (optional).
             for (const slot of ['backdrop', 'color']) {

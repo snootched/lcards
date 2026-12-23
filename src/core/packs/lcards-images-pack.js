@@ -99,7 +99,7 @@ export const LCARDS_IMAGES_PACK = {
                 license: 'CC-BY-4.0',
                 license_url: 'https://creativecommons.org/licenses/by/4.0/'
             },
-            presentation: { style: 'tumble' }
+            presentation: { style: 'loom' }
         },
         borg_sphere: {
             url: '/lcards/models/sketchfab/borg-sphere.glb',

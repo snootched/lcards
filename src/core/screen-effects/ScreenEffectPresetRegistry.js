@@ -31,6 +31,8 @@ import { PixelateEffect          } from './effects/PixelateEffect.js';
 import { GlitchEffect            } from './effects/GlitchEffect.js';
 import { ScanlineEffect          } from './effects/ScanlineEffect.js';
 import { BorgAssimilationEffect, preloadBorgIntro } from './effects/BorgAssimilationEffect.js';
+import { BorgAssaultEffect, preloadBorgAssault } from './effects/BorgAssaultEffect.js';
+import { BorgQueenEffect, preloadBorgQueen } from './effects/BorgQueenEffect.js';
 import { lcardsLog               } from '../../utils/lcards-logging.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -333,5 +335,87 @@ screenEffectPresetRegistry.register('borg-assimilation', {
     // Do not pass a duration here — use sem.apply() not sem.play() for this preset.
     enter: BorgAssimilationEffect,
     preload: preloadBorgIntro,
+});
+
+// Spike: the cube cuts sections out of the dashboard, or blows them apart
+screenEffectPresetRegistry.register('borg-assault', {
+    label:  'Borg Assault',
+    slot:   'canvas',
+    defaults: {
+        mode:        'cut',
+        targetCount: 0,
+        interval:    1000,
+        backdrop:    'mixed',
+        ending:      'space',
+        color:       '#00cc44',
+        glowColor:   '#00ff66',
+    },
+    params_schema: [
+        { key: 'mode',        type: 'select',     label: 'Attack',
+          options: [
+              { value: 'cut',   label: 'Cutting beam' },
+              { value: 'blast', label: 'Weapons fire' },
+              { value: 'mixed', label: 'Both' },
+          ],
+          helper: 'Cutting beam carves sections out and pulls them into the cube. Weapons fire blows them into drifting debris' },
+        { key: 'targetCount', type: 'number',     label: 'Targets',          min: 0,   max: 64,   step: 1,
+          helper: 'How many sections of the dashboard the cube takes (0 = the whole screen)' },
+        { key: 'interval',    type: 'number',     label: 'Time between shots', min: 250, max: 5000, step: 50,
+          helper: 'Milliseconds between the first shots; they come faster as the attack goes on' },
+        { key: 'backdrop',    type: 'select',     label: 'Behind the holes',
+          options: [
+              { value: 'mixed',   label: 'Stars and gas' },
+              { value: 'stars',   label: 'Stars' },
+              { value: 'gas',     label: 'Gas' },
+              { value: 'lattice', label: 'Borg lattice' },
+              { value: 'black',   label: 'Black' },
+          ],
+          helper: 'What shows where a section has gone' },
+        { key: 'ending',      type: 'select',     label: 'Ending',
+          options: [
+              { value: 'space',   label: 'Open space' },
+              { value: 'lattice', label: 'Borg lattice' },
+              { value: 'none',    label: 'None' },
+          ],
+          helper: 'With the whole screen taken: the rest goes too and the cube is left alone, or Borg lattice grows over everything' },
+        { key: 'src',         type: 'model',      label: 'Model',            placeholder: 'builtin:borg_cube',
+          helper: 'The 3D model that attacks: a built-in model, or your own .glb file. Default: the built-in Borg cube' },
+        { key: 'color',       type: 'color-text', label: 'Color',            placeholder: '#00cc44',
+          helper: 'Colour of the dashboard pieces' },
+        { key: 'glowColor',   type: 'color-text', label: 'Glow Color',       placeholder: '#00ff66',
+          helper: 'Colour of the beams and the glowing edges' },
+    ],
+    enter: BorgAssaultEffect,
+    preload: preloadBorgAssault,
+});
+
+// Spike: the Borg Queen is lowered in and docks into the dashboard
+screenEffectPresetRegistry.register('borg-queen', {
+    label:  'Borg Queen',
+    slot:   'canvas',
+    defaults: {
+        alcoveCount:  8,
+        tendrilCount: 12,
+        dockDepth:    0.4,
+        dockHold:     true,
+        color:        '#00cc44',
+        glowColor:    '#00ff66',
+    },
+    params_schema: [
+        { key: 'alcoveCount',  type: 'number',     label: 'Alcoves',    min: 0, max: 16, step: 1,
+          helper: 'How many sections of the dashboard open onto Borg alcoves' },
+        { key: 'tendrilCount', type: 'number',     label: 'Tendrils',   min: 0, max: 24, step: 1,
+          helper: 'Tendrils that spread from where the Queen docks' },
+        { key: 'dockDepth',    type: 'number',     label: 'Dock depth', min: 0, max: 0.8, step: 0.05,
+          helper: 'How much of her spine goes into the socket (0 = the tip only touches it)' },
+        { key: 'dockHold',     type: 'boolean',    label: 'Hold the spine still when docked',
+          helper: 'Once docked, the spine stops swaying where it enters the socket' },
+        { key: 'color',        type: 'color-text', label: 'Color',      placeholder: '#00cc44',
+          helper: 'Colour of the tendrils and alcoves' },
+        { key: 'glowColor',    type: 'color-text', label: 'Glow Color', placeholder: '#00ff66',
+          helper: 'Colour of the glows and lamps' },
+    ],
+    enter: BorgQueenEffect,
+    preload: preloadBorgQueen,
 });
 
