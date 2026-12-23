@@ -9,7 +9,7 @@
 
 ## Overview
 
-`BorgAssimilationManager` runs the Borg assimilation Easter egg on one browser: it swaps the palette to the `borg_alert` alert mode, swaps the LCARS font for the Borg typeface, plays the `borg-assimilation` screen effect as an intro until it is dismissed, then leaves persistent screen effects on the page. `deassimilate()` plays an outro and reverts all of it, returning the palette to the alert mode that was active before.
+`BorgAssimilationManager` runs the Borg assimilation Easter egg on one browser: it swaps the palette to the `borg_alert` alert mode, swaps the LCARS font for the Borg typeface, plays a [scene](#scenes) (a screen effect: the tendrils, the assault or the Queen) as an intro until it is dismissed, then leaves persistent screen effects on the page. `deassimilate()` plays an outro and reverts all of it, returning the palette to the alert mode that was active before.
 
 It is an orchestrator only. The work is done by:
 
@@ -18,7 +18,8 @@ It is an orchestrator only. The work is done by:
 | Palette | `ThemeManager.setAlertMode('borg_alert', { transitionStyle })` and the `borg_alert` transform in `src/core/themes/alertModeTransform.js` |
 | Palette hue | `setAlertModeTransformParameter()` / `getAlertModeTransform()` / `resetAlertModeTransform()` (`alertModeTransform.js`) |
 | Font | `injectBorgFont()` / `revertBorgFont()` (`src/core/themes/borgFontAssimilation.js`) |
-| Intro, persistent and outro effects | `ScreenEffectManager` (`apply`, `applySlot`, `clearSlot`, `clear`) and the `borg-assimilation` preset (`src/core/screen-effects/effects/BorgAssimilationEffect.js`) |
+| Intro, persistent and outro effects | `ScreenEffectManager` (`apply`, `applySlot`, `clearSlot`, `clear`) and the scene's preset: `borg-assimilation` (`BorgAssimilationEffect.js`), `borg-assault` (`BorgAssaultEffect.js`) or `borg-queen` (`BorgQueenEffect.js`), all in `src/core/screen-effects/effects/` |
+| Which scene | `src/core/borg/borg-scenes.js` (`BORG_SCENES`, `borgScenePreset()`, `borgSceneModels()`) |
 | Sounds | `SoundManager.play()` / `playSource()` |
 
 This page describes how it works. What each option does, with examples, is in the user docs; they are not repeated here.
@@ -106,7 +107,7 @@ sequenceDiagram
 5. **Palette and font start together**, not awaited yet: `ThemeManager.setAlertMode('borg_alert', { transitionStyle })` (default `blur_fade`) and, unless `fontSwap: false`, `injectBorgFont()`. The palette change is local to this browser: `ThemeManager.setAlertMode()` never writes `input_select.lcards_alert_mode` (that is `window.lcards.setAlertMode()`'s job).
 6. **Intro.** Skipped when `borgIntroSupported()` is false (no `HTMLCanvasElement.transferControlToOffscreen` or no `Worker`), because an intro that cannot draw would still take every click. Otherwise:
    - The intro layers are `{ ...DEFAULTS.intro, ...intro }`, with `canvas` merged key by key over the default canvas params. A `backdrop` or `color` left out of `intro` keeps its default; pass `null` to drop it.
-   - The canvas always plays `borg-assimilation` via `sem.apply()`: any `preset` in `intro.canvas` is removed and ignored.
+   - The canvas plays the scene via `sem.apply()`: `borgScenePreset(canvas.scene ?? canvas.preset)`, so a scene key (`assault`) or a scene's preset name (`borg-queen`, what the connection overlay stores) picks it and any other preset plays the tendrils. `scene` and `preset` are removed from the params. The tendril scene gets `DEFAULTS.intro.canvas`; the other scenes get its two colours only.
    - `backdrop` and `color` layers with a `preset` go through `sem.applySlot()`.
    - The canvas slot element (`[data-lcards-se-slot="canvas"]` in `sem.portal`) gets `pointer-events: auto` and a click listener. The method waits on a promise resolved by that click, by `duration` ms when `duration > 0`, or by `deassimilate()` through the stored `_introDismiss`.
    - Then all three slots are cleared.
@@ -125,6 +126,29 @@ The defaults (`DEFAULTS`, `:38-71`):
 | `outroDuration` | 1200 ms |
 
 ---
+
+## Scenes
+
+Three screen-effect presets can play on the canvas during the intro (`src/core/borg/borg-scenes.js`). The action's flat fields (`scene`, `attack`, `target_count`, ... in `services.yaml`) become `intro_layers.canvas` params in `handle_borg_assimilate` like the tendril fields; the Connectivity tab's Scene dropdown stores the preset in `message.borgLayers.canvas.preset`.
+
+| Scene | Preset | Files (`src/core/screen-effects/effects/`) |
+|---|---|---|
+| `tendrils` | `borg-assimilation` | `BorgAssimilationEffect.js`, `borg-layout.js`, `BorgAssimilationGLWorker.js`, `BorgAssimilationWorker.js` |
+| `assault` | `borg-assault` | `BorgAssaultEffect.js`, `borg-assault-layout.js`, `BorgAssaultGLWorker.js`, `borg-assault-sources.js` (lazy chunk) |
+| `queen` | `borg-queen` | `BorgQueenEffect.js`, `borg-queen-layout.js`, `BorgQueenGLWorker.js`, `borg-queen-sources.js` (lazy chunk) |
+
+Shared by the assault and the Queen:
+
+- **Shape:** a pure layout module builds plain data on the main thread; a WebGL2 worker (a Blob from a `?raw` string, importing nothing) draws it in one pass straight onto its own canvas, premultiplied alpha, shading only the pixels of its quads; the 3D models are `borg-model-layer.js` instances on the page (`stage` options place them).
+- **Fallback:** without WebGL2 (`webglAvailable()`), or when the worker posts `fallback` (no context, a shader error, a lost context), the effect plays `BorgAssimilationEffect` in its place with the scene's colours, and returns that effect's cleanup.
+- **Offline:** `collectOverlayNeeds()` warms the scene's preset (its `preload` loads the sources chunk), the tendril preset it falls back to, and `borgSceneModels(canvas)`.
+- **The page's pixels are never read.** `collectCardRects()` (in `BorgAssaultEffect.js`) walks the shadow DOM under `<home-assistant>` once for the `hui-card` rectangles.
+
+**Assault.** `assaultSections()` turns the card rectangles into sections (containers of two or more dropped, large cards split, tiny ones skipped, a grid when fewer than six are left); `buildBorgAssaultLayout()` drops the sections the cube covers, shuffles them, and gives each a target (`mode` 0 cut or 1 blast, `fireAt`, `openAt`, emitter, hit point) at intervals shrinking to a third. Cut targets get one piece pulled to the emitter; blast targets a jittered grid of shards with a velocity away from the hit and a depth (toward the viewer they grow and pass the camera). With every section taken and `ending` not `none`, `endAt` starts a full-screen quad (`mode` 2) that sweeps the backdrop (or the lattice) out from the cube; the effect then calls the model layer's `raise()` so the cube, which sits under the worker's canvas so the beams cross it, comes out on top. The worker draws holes (space, gas, lattice or black behind them: `space()` in `HOLE_FS`), pieces, then beams built on the CPU each frame. A resize posts the new size at once and, 300 ms later, a `layout` message with a layout rebuilt from the same seed; the worker rebuilds its meshes and keeps its clock.
+
+**Queen.** `buildBorgQueenLayout()` places the Queen (`QUEEN_STAGE`), the socket `queenSocketOffset(dockDepth)` under her centre, tendril curves from it (the tendril worker's strip shader, copied), and alcove bays sized to the screen: drone bays (`kind` 0) and, with `locutus`, one tall bay (`kind` 3) the worker leaves empty for the Locutus model. The model layer lowers her with `stage.descend` (the worker's cables follow the same curve), clips her at the socket (`stage.clipBelow`: a box with a soft lower edge) and pins her spine's sway there once docked (`stage.pin`, the wiggle shader's `uLcardsPin`); Locutus is a second layer with `stage.fadeIn`. The Queen scene does not relayout on a resize yet.
+
+Tests: `tests/core/borg-scenes.test.js`, `borg-assault-layout.test.js`, `borg-queen-layout.test.js`, `tests/browser/borg-scenes.spec.js`.
 
 ## deassimilate() flow
 

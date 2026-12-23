@@ -7,7 +7,8 @@
  * The Queen is the intro's model layer (borg-model-layer.js) over the worker's
  * canvas (BorgQueenGLWorker.js), which draws everything else.
  *
- * WebGL2 only: without it (or without OffscreenCanvas and Worker) nothing is drawn.
+ * WebGL2 only: without it, or when the worker's WebGL fails, the tendril intro plays in
+ * its place (BorgAssimilationEffect, its classic renderer), in the scene's colours.
  *
  * @module core/screen-effects/effects/BorgQueenEffect
  */
@@ -17,7 +18,7 @@ import { webglAvailable } from '../../packs/backgrounds/webgl/webgl-support.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { loadChunk } from '../../../utils/update-notice.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/reduced-motion.js';
-import { borgIntroSupported, preloadBorgModel } from './BorgAssimilationEffect.js';
+import { BorgAssimilationEffect, borgIntroSupported, preloadBorgModel, loadModelLayer } from './BorgAssimilationEffect.js';
 import { collectCardRects } from './BorgAssaultEffect.js';
 
 const QUEEN_MODEL = 'builtin:borg_queen';
@@ -66,10 +67,14 @@ function colorFloats(value, fallback) {
 export function BorgQueenEffect(canvas, params = {}) {
     const parent = canvas.parentElement;
     if (!parent) return () => {};
+    // The scene cannot play here: the tendril intro does (it skips itself where no intro can draw)
+    const tendrils = () => BorgAssimilationEffect(canvas, { color: params.color, glowColor: params.glowColor });
     if (!borgIntroSupported() || !webglAvailable()) {
-        lcardsLog.debug('[BorgQueenEffect] WebGL2, OffscreenCanvas or Worker not available: effect skipped');
-        return () => {};
+        lcardsLog.info('[BorgQueenEffect] WebGL2 not available: playing the tendril intro');
+        return tendrils();
     }
+    /** @type {(() => void) | null} the tendril intro's cleanup, once the scene has given way to it */
+    let fallback = null;
 
     let stopped = false;
     /** @type {{ worker: Worker, blobUrl: string, canvas: HTMLCanvasElement } | null} */
@@ -83,7 +88,7 @@ export function BorgQueenEffect(canvas, params = {}) {
     const glow = colorFloats(params.glowColor, [0, 1, 0.4]);
 
     // The model first (it is kept once loaded), so the Queen is there when the worker's clock starts
-    const model = Promise.all([import('./borg-model-layer.js'), preloadBorgModel(src)]).catch((err) => {
+    const model = Promise.all([loadModelLayer(), preloadBorgModel(src)]).catch((err) => {
         lcardsLog.warn(`[BorgQueenEffect] Borg model ${src} could not be shown:`, err);
         return null;
     });
@@ -112,8 +117,12 @@ export function BorgQueenEffect(canvas, params = {}) {
         current = { worker, blobUrl, canvas: ownCanvas };
         worker.onmessage = (e) => {
             const msg = e.data ?? {};
-            if (msg.type === 'fallback') lcardsLog.warn(`[BorgQueenEffect] WebGL scene stopped (${msg.reason})`);
-            else if (msg.type === 'stats') ownCanvas.dataset.lcardsFps = String(msg.fps);
+            if (msg.type === 'fallback') {
+                lcardsLog.info(`[BorgQueenEffect] WebGL scene stopped (${msg.reason}): playing the tendril intro`);
+                if (stopped || fallback) return;
+                release();
+                fallback = tendrils();
+            } else if (msg.type === 'stats') ownCanvas.dataset.lcardsFps = String(msg.fps);
             else if (msg.type === 'ready') ownCanvas.dataset.lcardsReady = 'true';
         };
         worker.addEventListener('error', (e) => lcardsLog.warn('[BorgQueenEffect] worker error:', e.message || e));
@@ -172,10 +181,8 @@ export function BorgQueenEffect(canvas, params = {}) {
         ro.observe(parent);
     }
 
-    return () => {
-        stopped = true;
-        ro?.disconnect();
-        unsubscribeMotion?.();
+    /** Stop the scene's own worker and models */
+    function release() {
         modelLayer?.stop();
         modelLayer = null;
         locutusLayer?.stop();
@@ -185,5 +192,14 @@ export function BorgQueenEffect(canvas, params = {}) {
         if (!run) return;
         run.worker.postMessage({ type: 'stop' });
         setTimeout(() => { run.worker.terminate(); URL.revokeObjectURL(run.blobUrl); run.canvas.remove(); }, 100);
+    }
+
+    return () => {
+        stopped = true;
+        ro?.disconnect();
+        unsubscribeMotion?.();
+        release();
+        fallback?.();
+        fallback = null;
     };
 }

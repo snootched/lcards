@@ -4,8 +4,9 @@
  * Coordinates five systems in sequence:
  *   1. Alert palette swap → `borg_alert` via ThemeManager
  *   2. Font injection     → `borgFontAssimilation.injectBorgFont()`
- *   3. Canvas intro       → `borg-assimilation` SEM preset, persistent until the user
- *                           clicks anywhere on the canvas (or an optional timeout fires)
+ *   3. Canvas intro       → the scene's SEM preset (borg-scenes.js: the tendrils, the
+ *                           assault or the Queen), persistent until the user clicks
+ *                           anywhere on the canvas (or an optional timeout fires)
  *   4. Persistent effects → zero or more SEM presets applied after the intro is dismissed
  *   5. Deassimilation     → glitch outro, palette back to the alert mode that was
  *                           active before (green_alert when unknown or a Borg
@@ -21,6 +22,7 @@ import { BaseService      } from '../BaseService.js';
 import { lcardsLog        } from '../../utils/lcards-logging.js';
 import { injectBorgFont, revertBorgFont } from '../themes/borgFontAssimilation.js';
 import { borgIntroSupported } from '../screen-effects/effects/BorgAssimilationEffect.js';
+import { BORG_SCENES, borgScenePreset } from './borg-scenes.js';
 import {
     setAlertModeTransformParameter,
     getAlertModeTransform,
@@ -33,14 +35,15 @@ import {
  * All three stages use the same layers dict format as `lcards.trigger_effect`:
  *   { slot: { preset, ...params } }
  *
- * `intro.canvas` is special — the preset is always hardcoded to `borg-assimilation`;
- * any `preset` key the caller includes is silently ignored for that slot.
+ * `intro.canvas` is special: it always plays one of the Borg scenes (borg-scenes.js),
+ * named by `scene` (tendrils, assault, queen) or by `preset`; any other preset plays the tendrils.
  * `intro.backdrop` and `intro.color` go through sem.applySlot() normally.
  */
 const DEFAULTS = {
     /**
      * Intro layers. Canvas params (siteCount, tendrilsPerSite, etc.) are forwarded
-     * to the hardcoded `borg-assimilation` SEM effect. Backdrop/color are optional
+     * to the scene's SEM effect; these are the tendril scene's, the other scenes take
+     * the two colours only. Backdrop/color are optional
      * supplementary effects shown alongside the intro and cleared on dismiss.
      */
     intro: {
@@ -123,7 +126,7 @@ export class BorgAssimilationManager extends BaseService {
      *
      * Steps (in order):
      *   • Palette + font swap fire immediately (non-blocking)
-     *   • Intro layers are applied: canvas is hardcoded to `borg-assimilation`;
+     *   • Intro layers are applied: canvas plays the scene (`scene` or `preset`);
      *     backdrop/color are optional supplementary effects
      *   • Awaits click-to-dismiss (or optional timeout)
      *   • All intro layers cleared
@@ -132,9 +135,10 @@ export class BorgAssimilationManager extends BaseService {
      * All layer params use the same format as `lcards.trigger_effect`:
      *   { slot: { preset, ...params } }
      *
-     * The `canvas` key of `intro` is special: `preset` is always hardcoded to
-     * `borg-assimilation` and any `preset` key is silently ignored. All other
-     * keys (siteCount, tendrilsPerSite, color, …) are forwarded as effect params.
+     * The `canvas` key of `intro` is special: it plays a Borg scene, `scene: tendrils`
+     * (default), `assault` or `queen` (or `preset` with the scene's preset name);
+     * any other preset is ignored. All other keys (siteCount, attack, color, …)
+     * are forwarded as the scene's effect params.
      *
      * @param {Object}  [opts]
      * @param {number}  [opts.duration=0]                       Auto-dismiss timeout in ms.
@@ -209,16 +213,14 @@ export class BorgAssimilationManager extends BaseService {
             lcardsLog.debug('[BorgAssimilationManager] Intro skipped: OffscreenCanvas or Worker not available');
         } else if (sem) {
             // Merge caller intro per-slot over defaults.
-            const introLayers = {
-                ...DEFAULTS.intro,
-                ...(intro ?? {}),
-                canvas: { ...DEFAULTS.intro.canvas, ...((intro ?? {}).canvas ?? {}) },
-            };
-
-            // Canvas: always uses the hardcoded borg-assimilation preset.
-            // Spike: `preset: borg-assault` or `borg-queen` plays that scene instead.
-            const { preset: scene, ...canvasParams } = introLayers.canvas;
-            sem.apply(scene === 'borg-assault' || scene === 'borg-queen' ? scene : 'borg-assimilation', canvasParams);
+            // The canvas plays the scene; the tendril defaults are for the tendrils only,
+            // the other scenes share its two colours.
+            const { scene, preset, ...given } = (intro ?? {}).canvas ?? {};
+            const scenePreset = borgScenePreset(scene ?? preset);
+            const { color, glowColor } = DEFAULTS.intro.canvas;
+            const canvasParams = { ...(scenePreset === BORG_SCENES.tendrils ? DEFAULTS.intro.canvas : { color, glowColor }), ...given };
+            const introLayers = { ...DEFAULTS.intro, ...(intro ?? {}) };
+            sem.apply(scenePreset, canvasParams);
 
             // Backdrop + color: user-defined supplementary layers (optional).
             for (const slot of ['backdrop', 'color']) {

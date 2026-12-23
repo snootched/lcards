@@ -150,7 +150,7 @@ let modelLayerLoad = null;
  * The model layer's chunk (three.js and the model loader), loaded once.
  * @returns {Promise<typeof import('./borg-model-layer.js')>}
  */
-function loadModelLayer() {
+export function loadModelLayer() {
     modelLayerLoad ??= loadChunk(() => import('./borg-model-layer.js')).catch((err) => {
         modelLayerLoad = null;
         throw err;

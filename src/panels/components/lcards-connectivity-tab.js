@@ -22,6 +22,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import yaml from 'js-yaml';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { borgOptsFromLayers } from '../../core/services/ConnectionOverlayService.js';
+import { BORG_SCENE_PRESETS } from '../../core/borg/borg-scenes.js';
 import {
     CONN_OVERLAY_ENABLED,
     CONN_OVERLAY_DISMISS,
@@ -1003,7 +1004,7 @@ export class LCARdSConnectivityTab extends LitElement {
                   Messages and custom cards aren't used.
                 </lcards-message>
 
-                ${this._renderSlotPanel('canvas',   'Canvas Effect',   'mdi:monitor-shimmer', 'message.borgLayers', { lockPreset: true })}
+                ${this._renderSlotPanel('canvas',   'Scene',           'mdi:monitor-shimmer', 'message.borgLayers', { only: BORG_SCENE_PRESETS, presetLabel: 'Scene', note: 'The assault and the Queen need WebGL; where it is missing the tendrils play. Lower settings may be required for some devices.' })}
                 ${this._renderSlotPanel('backdrop', 'Backdrop Filter', 'mdi:image-filter-center-focus', 'message.borgLayers')}
                 ${this._renderSlotPanel('color',    'Colour Tint',     'mdi:palette',         'message.borgLayers')}
 
@@ -1301,13 +1302,26 @@ export class LCARdSConnectivityTab extends LitElement {
         return (window.lcards?.screenEffect?.catalog() ?? []).filter(p => p.slot === slot);
     }
 
-    _renderSlotPanel(slot, label, slotIcon, layersPath = 'layers', { lockPreset = false } = {}) {
-        const presets      = this._getSlotPresets(slot);
-        const activePreset = this._getLayerPreset(slot, layersPath);
+    /**
+     * One layer's panel: its preset and the preset's settings.
+     * @param {string} slot
+     * @param {string} label
+     * @param {string} slotIcon
+     * @param {string} [layersPath]
+     * @param {Object} [o]
+     * @param {readonly string[]} [o.only] - the presets to choose from, in this order, the first when none is stored (no "None")
+     * @param {string} [o.presetLabel] - the dropdown's label
+     * @param {string} [o.note] - a line above the dropdown
+     */
+    _renderSlotPanel(slot, label, slotIcon, layersPath = 'layers', { only, presetLabel = 'Effect Preset', note } = {}) {
+        const all          = this._getSlotPresets(slot);
+        const presets      = only ? only.map(name => all.find(p => p.name === name)).filter(Boolean) : all;
+        const stored       = this._getLayerPreset(slot, layersPath);
+        const activePreset = only && !only.includes(stored) ? only[0] : stored;
         const presetDef    = presets.find(p => p.name === activePreset);
 
         const options = [
-            { value: '__none__', label: 'None (disabled)' },
+            ...(only ? [] : [{ value: '__none__', label: 'None (disabled)' }]),
             ...presets.map(p => ({ value: p.name, label: p.label ?? p.name })),
         ];
 
@@ -1317,21 +1331,16 @@ export class LCARdSConnectivityTab extends LitElement {
             icon=${slotIcon}
             ?expanded=${!!activePreset && activePreset !== '__none__'}
             ?outlined=${true}>
-            ${lockPreset ? html`
-              <lcards-message type="info">
-                Configure settings for the <strong>${activePreset}</strong> screen effect.  Lower settings may be required for some devices.
-              </lcards-message>
-            ` : html`
-              ${keyed(activePreset, html`
-                <ha-selector
-                  .hass=${this.hass}
-                  .label=${'Effect Preset'}
-                  .selector=${{ select: { mode: 'dropdown', options }}}
-                  .value=${activePreset}
-                  @value-changed=${(e) => this._setLayerPreset(slot, e.detail.value, layersPath)}>
-                </ha-selector>
-              `)}
-            `}
+            ${note ? html`<lcards-message type="info">${note}</lcards-message>` : ''}
+            ${keyed(activePreset, html`
+              <ha-selector
+                .hass=${this.hass}
+                .label=${presetLabel}
+                .selector=${{ select: { mode: 'dropdown', options }}}
+                .value=${activePreset}
+                @value-changed=${(e) => this._setLayerPreset(slot, e.detail.value, layersPath)}>
+              </ha-selector>
+            `)}
 
             ${presetDef?.params_schema?.length ? html`
               ${visibleParamSpecs(presetDef.params_schema, (k) => this._getLayerParam(slot, k, layersPath) ?? presetDef.defaults?.[k]).map(spec => this._renderParamField({

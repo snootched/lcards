@@ -1,4 +1,4 @@
-# Spike: the Borg assault scene. The cube cuts sections out of the dashboard and pulls them in, or blows them to debris.
+# The Borg intro's other scenes: the assault (the cube cuts sections out of the dashboard, or blows them to debris) and the Queen.
 title: Borg Assault
 path: borg-assault
 type: sections
@@ -13,104 +13,104 @@ sections:
         tap_action:
           action: perform-action
           perform_action: lcards.borg_assimilate
-          data: { intro_duration: 45000, intro_layers: { canvas: { preset: borg-assault, mode: cut } } }
-        grid_options: { columns: 12, rows: 1 }
+          data: { intro_duration: 45000, scene: assault, attack: cut }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
         text: { name: { content: WEAPONS FIRE, show: true } }
         tap_action:
           action: perform-action
           perform_action: lcards.borg_assimilate
-          data: { intro_duration: 45000, intro_layers: { canvas: { preset: borg-assault, mode: blast } } }
-        grid_options: { columns: 12, rows: 1 }
+          data: { intro_duration: 45000, scene: assault, attack: blast }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
         text: { name: { content: BOTH, show: true } }
         tap_action:
           action: perform-action
           perform_action: lcards.borg_assimilate
-          data: { intro_duration: 45000, intro_layers: { canvas: { preset: borg-assault, mode: mixed } } }
-        grid_options: { columns: 12, rows: 1 }
+          data: { intro_duration: 45000, scene: assault, attack: mixed }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
         text: { name: { content: LATTICE ENDING, show: true } }
         tap_action:
           action: perform-action
           perform_action: lcards.borg_assimilate
-          data: { intro_duration: 45000, intro_layers: { canvas: { preset: borg-assault, mode: blast, backdrop: lattice, ending: lattice } } }
-        grid_options: { columns: 12, rows: 1 }
+          data: { intro_duration: 45000, scene: assault, attack: blast, backdrop: lattice, ending: lattice }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
         text: { name: { content: QUEEN, show: true } }
         tap_action:
           action: perform-action
           perform_action: lcards.borg_assimilate
-          data: { intro_duration: 30000, intro_layers: { canvas: { preset: borg-queen } } }
-        grid_options: { columns: 12, rows: 1 }
+          data: { intro_duration: 30000, scene: queen }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
         text: { name: { content: DEASSIMILATE, show: true } }
         tap_action:
           action: perform-action
           perform_action: lcards.borg_deassimilate
-        grid_options: { columns: 12, rows: 1 }
+        grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
-        preset: lozenge
-        entity: light.tv
+        preset: bullet
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 1, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: bullet
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 2, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: capped
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 3, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
-        preset: lozenge
-        entity: light.tv
+        preset: bullet
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 4, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: bullet
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 5, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: capped
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 6, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
-        preset: lozenge
-        entity: light.tv
+        preset: bullet
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 7, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: bullet
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 8, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: capped
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 9, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
-        preset: lozenge
-        entity: light.tv
+        preset: bullet
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 10, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: bullet
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 11, show: true } }
         grid_options: { columns: 12, rows: 2 }
       - type: custom:lcards-button
         preset: capped
-        entity: light.tv
+        entity: input_boolean.lcards_test_toggle
         text: { name: { content: SECTION 12, show: true } }
         grid_options: { columns: 12, rows: 2 }

@@ -156,7 +156,7 @@ export function perimeterPoint(cx, cy, hw, hh, f) {
  * @param {number} height
  * @param {AssaultRect[]} rects - the cards on the screen, relative to the effect's canvas
  * @param {Object} [params]
- * @param {string} [params.mode='cut'] - 'cut' | 'blast' | 'mixed'
+ * @param {string} [params.attack='cut'] - 'cut' | 'blast' | 'mixed'
  * @param {number} [params.targetCount=0] - how many sections; 0 for every section on the screen
  * @param {number} [params.interval=1000] - ms between the first shots; they come faster as the attack goes on
  * @param {string} [params.ending='space'] - 'space' | 'lattice' | 'none' (only with every section taken)
@@ -172,7 +172,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
     };
     const targetCount = Math.round(num(params.targetCount, 0, ASSAULT_MAX_TARGETS, 0)) || ASSAULT_MAX_TARGETS;
     const interval = num(params.interval, 250, 5000, 1000);
-    const mode = params.mode === 'blast' || params.mode === 'mixed' ? params.mode : 'cut';
+    const attack = params.attack === 'blast' || params.attack === 'mixed' ? params.attack : 'cut';
 
     const unit = Math.min(W, H) * ASSAULT_CUBE.unit;
     const cube = { x: W * ASSAULT_CUBE.at[0], y: H * ASSAULT_CUBE.at[1], unit };
@@ -196,7 +196,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
     let lastOpen = at;
     const taken = sections.slice(0, targetCount);
     for (const r of taken) {
-        const m = mode === 'mixed' ? (rand() < 0.5 ? 0 : 1) : mode === 'blast' ? 1 : 0;
+        const m = attack === 'mixed' ? (rand() < 0.5 ? 0 : 1) : attack === 'blast' ? 1 : 0;
         const hw = r.w / 2, hh = r.h / 2, x = r.x + hw, y = r.y + hh;
         // From somewhere on the cube's faces, on the target's side
         const side = Math.sign(x - cube.x) || 1;

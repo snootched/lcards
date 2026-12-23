@@ -16,6 +16,7 @@
  * Messages in:
  *   { type: 'start',  canvas, layout, colors: { color, glow }, options, reducedMotion }
  *   { type: 'resize', width, height }
+ *   { type: 'layout', layout }   the screen changed: new places, the clock keeps running
  *   { type: 'motion', reduced }
  *   { type: 'stop' }
  * Messages out:
@@ -33,12 +34,22 @@
 
 const COMMON = `#version 300 es
 precision highp float;
+// the hash below needs all 32 bits: a fragment shader's integers are 16-bit by default on tablets
+precision highp int;
 uniform vec2 u_res;
 uniform float u_time;
 uniform vec3 u_color;
 uniform vec3 u_glow;
 vec2 toClip(vec2 px) { return (px / u_res * 2.0 - 1.0) * vec2(1.0, -1.0); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// An integer hash of the value's bits. Not the usual fract(sin(dot)) one: on a tablet
+// (Adreno 619, A9+, 2026-12-22) that gave a lattice point a different value from each of
+// the cells that share it, so the gas behind the holes showed hard seams along its grid.
+float hash(vec2 p) {
+    uvec2 q = floatBitsToUint(p) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+    return float(n) * (1.0 / 4294967296.0);
+}
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
@@ -343,7 +354,7 @@ function _quads(gl, prog, data, attrs) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, _quadIndices(quads), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, buf, quads, floats };
+    return { vao, buf, ib, quads, floats };
 }
 
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -448,6 +459,8 @@ let _rafId = null;
 let _running = false;
 let _reduced = false;
 let _draw = null;
+/** Replace the layout (set by _start) */
+let _setLayout = (_layout) => {};
 
 function _fallback(reason) {
     _running = false;
@@ -465,14 +478,25 @@ function _start(canvas, layout, colors, options) {
     const shard = _compile(gl, SHARD_VS, SHARD_FS);
     const beam = _compile(gl, BEAM_VS, BEAM_FS);
 
-    const targets = layout.targets;
-    // The ending is one more 'hole', over the whole screen, after the rest
-    const endAt = Number.isFinite(layout.endAt) ? layout.endAt : -1;
-    const holes = endAt < 0 ? targets : [...targets, { x: layout.width / 2, y: layout.height / 2, hw: layout.width / 2 + 4, hh: layout.height / 2 + 4, fireAt: endAt, openAt: endAt, mode: 2, ix: layout.cube.x, iy: layout.cube.y, seed: 0 }];
-    const holeMesh = _quads(gl, hole, _holeData(holes), [['a_center', 2], ['a_half', 2], ['a_corner', 2],
-        ['a_fire', 1], ['a_open', 1], ['a_kind', 1], ['a_impact', 2], ['a_seed', 1]]);
-    const shardMesh = _quads(gl, shard, _shardData(layout.shards), [['a_center', 2], ['a_local', 2], ['a_uv', 2], ['a_q', 2],
-        ['a_start', 1], ['a_kind', 1], ['a_vel', 2], ['a_spin', 1], ['a_depth', 1], ['a_seed', 1]]);
+    // The layout's meshes, built again when the screen changes (a 'layout' message)
+    let targets = layout.targets;
+    let unit = layout.cube.unit;
+    let holeMesh = null, shardMesh = null;
+    const drop = (m) => { if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); gl.deleteBuffer(m.ib); } };
+    const build = () => {
+        targets = layout.targets;
+        unit = layout.cube.unit;
+        // The ending is one more 'hole', over the whole screen, after the rest
+        const endAt = Number.isFinite(layout.endAt) ? layout.endAt : -1;
+        const holes = endAt < 0 ? targets : [...targets, { x: layout.width / 2, y: layout.height / 2, hw: layout.width / 2 + 4, hh: layout.height / 2 + 4, fireAt: endAt, openAt: endAt, mode: 2, ix: layout.cube.x, iy: layout.cube.y, seed: 0 }];
+        drop(holeMesh); drop(shardMesh);
+        holeMesh = _quads(gl, hole, _holeData(holes), [['a_center', 2], ['a_half', 2], ['a_corner', 2],
+            ['a_fire', 1], ['a_open', 1], ['a_kind', 1], ['a_impact', 2], ['a_seed', 1]]);
+        shardMesh = _quads(gl, shard, _shardData(layout.shards), [['a_center', 2], ['a_local', 2], ['a_uv', 2], ['a_q', 2],
+            ['a_start', 1], ['a_kind', 1], ['a_vel', 2], ['a_spin', 1], ['a_depth', 1], ['a_seed', 1]]);
+    };
+    build();
+    _setLayout = (next) => { layout = next; build(); if (_reduced) _redraw(); };
     const BEAM_QUADS = 96;
     const beamMesh = _quads(gl, beam, BEAM_QUADS, [['a_pos', 2], ['a_uv', 2], ['a_kind', 1], ['a_alpha', 1]]);
     const beamData = new Float32Array(BEAM_QUADS * 4 * 6);
@@ -484,7 +508,6 @@ function _start(canvas, layout, colors, options) {
     const uBeam = uniforms(beam, common);
 
     const { cutMs, pullMs, boltMs } = options;
-    const unit = layout.cube.unit;
     const startT = performance.now();
     let frames = 0, statsAt = startT;
     let readySent = false;
@@ -647,6 +670,11 @@ self.onmessage = (e) => {
             _canvas.height = Math.max(1, e.data.height);
         }
         if (_reduced) _redraw();
+        return;
+    }
+
+    if (type === 'layout') {
+        _setLayout(e.data.layout);
         return;
     }
 

@@ -1242,15 +1242,16 @@ releases:
         docs: /core/borg
         public: true
       - file: borg-assault
-        summary: "Borg assault (spike): the cube takes the dashboard apart"
+        summary: "Borg scenes: the assault and the Queen"
         description:
           - "CUTTING BEAM: the cube traces a section's outline with a cutting beam, then a tractor beam pulls the section in and leaves a hole onto space."
           - "WEAPONS FIRE: bolts blow sections into drifting debris and leave scorched, ragged holes."
           - "BOTH mixes the two. The attack takes the whole screen, then the rest goes and the cube is left over open space. LATTICE ENDING shows Borg lattice behind the holes and grows it over everything at the end."
           - "Each run ends after 45 seconds, or click it; DEASSIMILATE ends it."
-          - "QUEEN (a second spike): the Borg Queen is lowered on cables and docks her spine into the dashboard; tendrils spread from the socket and sections open onto alcoves."
+          - "QUEEN: the Borg Queen is lowered on cables and docks her spine into the dashboard; tendrils spread from the socket, drone alcoves open on her left and Locutus of Borg's on her right."
           - "The pieces are stand-ins drawn over the page, not the real cards. The tendril intro is unchanged."
-        session: "borg-assault-spike"
+        session: "borg-scenes"
+        docs: /core/borg#scenes
         public: false
       - file: gallery/bridge
         title: "Bridge"

@@ -22,12 +22,22 @@
 
 const COMMON = `#version 300 es
 precision highp float;
+// the hash below needs all 32 bits: a fragment shader's integers are 16-bit by default on tablets
+precision highp int;
 uniform vec2 u_res;
 uniform float u_time;
 uniform vec3 u_color;
 uniform vec3 u_glow;
 vec2 toClip(vec2 px) { return (px / u_res * 2.0 - 1.0) * vec2(1.0, -1.0); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// An integer hash of the value's bits. Not the usual fract(sin(dot)) one: on a tablet
+// (Adreno 619, A9+, 2026-12-22) that gave a lattice point a different value from each of
+// the cells that share it, so the gas behind the holes showed hard seams along its grid.
+float hash(vec2 p) {
+    uvec2 q = floatBitsToUint(p) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+    return float(n) * (1.0 / 4294967296.0);
+}
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);

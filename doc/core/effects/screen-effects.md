@@ -338,6 +338,53 @@ data:
 | `overrun` | number | `0.65` | WebGL: how dark the screen gets behind the assimilation front, 0 to 1 |
 | `seed` | number | - | WebGL: the same layout every time |
 
+#### `borg-assault`
+
+**A Borg cube looms over the dashboard and takes it apart, section by section, with a cutting beam or weapons fire.** This is the [assault scene](../borg#assault) of the Borg assimilation, without the palette, font and sound that go with it.
+
+- It needs WebGL2; without it the tendrils of `borg-assimilation` play in its place.
+
+```yaml
+action: lcards.trigger_effect
+data:
+  layers:
+    canvas:
+      preset: borg-assault
+      attack: blast
+      targetCount: 6
+  duration: 20000
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| [Assault keys](../borg#assault) | | | `attack`, `targetCount`, `interval`, `backdrop`, `ending`, `src` |
+| `color` | string | `#00cc44` | The dashboard pieces |
+| `glowColor` | string | `#00ff66` | Beams and glowing edges |
+| `seed` | number | - | A number gives the same attack every time |
+
+#### `borg-queen`
+
+**The Borg Queen is lowered in on cables and docks her spine into the dashboard; tendrils spread from there and alcoves open beside her.** This is the [Queen scene](../borg#queen) of the Borg assimilation, without the palette, font and sound that go with it.
+
+- It needs WebGL2; without it the tendrils of `borg-assimilation` play in its place.
+
+```yaml
+action: lcards.trigger_effect
+data:
+  layers:
+    canvas:
+      preset: borg-queen
+      locutus: false
+  duration: 25000
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| [Queen keys](../borg#queen) | | | `alcoveCount`, `locutus`, `tendrilCount`, `dockDepth`, `dockHold` |
+| `color` | string | `#00cc44` | Tendrils and alcoves |
+| `glowColor` | string | `#00ff66` | Glows and lamps |
+| `seed` | number | - | A number gives the same layout every time |
+
 ## Home Assistant Service
 
 **Two actions fire and clear screen effects from automations and scripts, on every LCARdS browser or only some.** They need the LCARdS integration, and they reach the browsers that have Home Assistant open.
@@ -426,7 +473,7 @@ data:
 | Slot | Presets | Drawn with |
 |------|---------|------------|
 | `backdrop` | `blur`, `grayscale`, `saturate`, `contrast`, `hue-rotate` | CSS `backdrop-filter` on the dashboard behind |
-| `canvas` | `static`, `pixelate`, `glitch`, `scanlines`, `borg-assimilation` | An animated canvas (Canvas2D; WebGL for `borg-assimilation`) |
+| `canvas` | `static`, `pixelate`, `glitch`, `scanlines`, `borg-assimilation`, `borg-assault`, `borg-queen` | An animated canvas (Canvas2D; WebGL for the three Borg [scenes](/core/borg#scenes)) |
 | `color` | `color-tint`, `vignette` | A see-through element with a CSS background, on top |
 
 ### `lcards.clear_effect`

@@ -26,10 +26,9 @@
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { createCardElement, applyHassToCard, applyCardConfig } from '../../utils/ha-card-factory.js';
 import { mountDialogNearHomeAssistant } from '../../utils/lcards-shared-helpers.js';
-import { DEFAULT_BORG_MODEL, preloadBorgModel } from '../screen-effects/effects/BorgAssimilationEffect.js';
+import { preloadBorgModel } from '../screen-effects/effects/BorgAssimilationEffect.js';
+import { borgScenePreset, borgSceneModels } from '../borg/borg-scenes.js';
 
-/** The Borg intro's canvas preset (BorgAssimilationManager always uses it). */
-const BORG_INTRO_PRESET = 'borg-assimilation';
 /** The typeface the Borg mode swaps in (borgFontAssimilation.js). */
 const BORG_FONT = 'lcards_borg';
 /** Sound events a card plays when tapped (a card shown in card mode can be). */
@@ -92,11 +91,11 @@ export function collectOverlayNeeds(cfg) {
         // BorgAssimilationManager: the intro canvas, the layers beside it, the
         // typeface and both sounds. The reconnect deassimilates (no banner).
         const borg = message.borgLayers ?? {};
-        presets.add(BORG_INTRO_PRESET);
+        // The scene's own effect and models, and the tendril intro every scene falls back to
         const canvas = borg.canvas ?? {};
-        if (canvas.cube !== false && canvas.cubeStyle === 'model') {
-            models.add(typeof canvas.src === 'string' && canvas.src.trim() ? canvas.src.trim() : DEFAULT_BORG_MODEL);
-        }
+        presets.add(borgScenePreset(canvas.scene ?? canvas.preset));
+        presets.add(borgScenePreset(null));
+        for (const src of borgSceneModels(canvas)) models.add(src);
         addLayerPreset(presets, borg.backdrop);
         addLayerPreset(presets, borg.color);
         if (borg.fontSwap !== false) fonts.add(BORG_FONT);

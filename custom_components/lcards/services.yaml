@@ -1103,6 +1103,148 @@ borg_assimilate:
           max: 60000
           step: 500
           unit_of_measurement: ms
+    scene:
+      name: Scene
+      description: >
+        Which intro plays. `tendrils` (default): injection sites grow tendrils
+        across the screen and a Borg cube emerges. `assault`: a Borg cube looms
+        over the dashboard and takes it apart section by section, with a
+        cutting beam or weapons fire. `queen`: the Borg Queen is lowered in on
+        cables and docks her spine into the dashboard; tendrils spread from
+        there and alcoves open beside her. The assault and the Queen need
+        WebGL; without it the tendrils play.
+      required: false
+      default: tendrils
+      selector:
+        select:
+          options:
+            - tendrils
+            - assault
+            - queen
+    attack:
+      name: Attack (assault)
+      description: >
+        Scene `assault`: how the cube takes a section. `cut` (default): a
+        cutting beam traces its outline, then a tractor beam pulls it into the
+        cube. `blast`: weapons fire blows it into debris and leaves a scorched
+        hole. `mixed`: both.
+      required: false
+      default: cut
+      selector:
+        select:
+          options:
+            - cut
+            - blast
+            - mixed
+    target_count:
+      name: Targets (assault)
+      description: >
+        Scene `assault`: how many sections of the dashboard the cube takes.
+        0 (default) takes the whole screen, and then the ending plays.
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 64
+          step: 1
+    interval:
+      name: Time Between Shots (assault)
+      description: >
+        Scene `assault`: milliseconds between the first shots. They come
+        faster as the attack goes on. Default: 1000.
+      required: false
+      default: 1000
+      selector:
+        number:
+          min: 250
+          max: 5000
+          step: 50
+          unit_of_measurement: ms
+    backdrop:
+      name: Behind the Holes (assault)
+      description: >
+        Scene `assault`: what shows where a section has gone. `mixed`
+        (default) is stars and drifting gas, `stars`, `gas`, `lattice` (Borg
+        circuitry) or `black` (the lightest to draw).
+      required: false
+      default: mixed
+      selector:
+        select:
+          options:
+            - mixed
+            - stars
+            - gas
+            - lattice
+            - black
+    ending:
+      name: Ending (assault)
+      description: >
+        Scene `assault`, with the whole screen taken: `space` (default) sweeps
+        the rest of the screen away and leaves the cube alone, `lattice` grows
+        Borg circuitry over everything, `none` leaves the holes as they are.
+      required: false
+      default: space
+      selector:
+        select:
+          options:
+            - space
+            - lattice
+            - none
+    alcove_count:
+      name: Alcoves (queen)
+      description: >
+        Scene `queen`: how many drone alcoves open beside the Queen. Default: 8
+        (as many as fit the screen).
+      required: false
+      default: 8
+      selector:
+        number:
+          min: 0
+          max: 16
+          step: 1
+    tendril_count:
+      name: Tendrils (queen)
+      description: >
+        Scene `queen`: how many tendrils spread from where the Queen docks.
+        Default: 12.
+      required: false
+      default: 12
+      selector:
+        number:
+          min: 0
+          max: 24
+          step: 1
+    locutus:
+      name: Locutus of Borg (queen)
+      description: >
+        Scene `queen`: Locutus of Borg stands in a large alcove of his own
+        beside the Queen, and the drones keep the other side. Default: true.
+      required: false
+      default: true
+      selector:
+        boolean:
+    dock_depth:
+      name: Dock Depth (queen)
+      description: >
+        Scene `queen`: how much of the Queen's spine goes into the dashboard,
+        0 (the tip only touches) to 0.8. Default: 0.4.
+      required: false
+      default: 0.4
+      selector:
+        number:
+          min: 0
+          max: 0.8
+          step: 0.05
+    dock_hold:
+      name: Hold the Spine When Docked (queen)
+      description: >
+        Scene `queen`: once docked, the spine stops swaying where it enters
+        the dashboard. Default: true.
+      required: false
+      default: true
+      selector:
+        boolean:
     site_count:
       name: Injection Sites
       description: >
@@ -1195,7 +1337,8 @@ borg_assimilate:
         built-in model (`builtin:borg_cube`, `builtin:borg_sphere`,
         `builtin:borg_queen`, or any other built-in model), a glTF or GLB file
         in `/config/www` (`/local/my-model.glb`), or a URL. Default: the
-        built-in Borg cube.
+        built-in Borg cube. Scene `assault` always shows a model: set this to
+        `builtin:borg_sphere` for a sphere in place of the cube.
       required: false
       example: builtin:borg_queen
       selector:
@@ -1295,7 +1438,7 @@ borg_assimilate:
         over the Injection Sites / Tendrils Per Site shortcuts above; any
         missing keys fall back to the flat values.
 
-        canvas  — always the borg-assimilation effect, params:
+        canvas  — the scene's effect (set `scene` here too: tendrils, assault or queen). The tendrils' params:
           siteCount:       8       # injection sites (1–20)
           tendrilsPerSite: 5       # Bézier tendrils per site (1–24)
           tendrilLength:   600     # max tendril reach in px (100–1200)

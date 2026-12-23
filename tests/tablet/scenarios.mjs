@@ -316,6 +316,23 @@ export const SCENARIOS = [
         },
         cleanup: deassimilate,
     },
+    // The other Borg scenes (opt-in: about 2.5 min together). Each plays from the action a user's
+    // automation would send; `hold` covers the part that costs the most.
+    ...[
+        ['borg-assault-cut', 'Borg assault, cutting beam, the whole screen and the ending', { scene: 'assault', attack: 'cut', intro_duration: 45000 }, 40000],
+        ['borg-assault-blast', 'Borg assault, weapons fire, the whole screen and the ending', { scene: 'assault', attack: 'blast', intro_duration: 40000 }, 34000],
+        ['borg-assault-light', 'Borg assault, weapons fire, black behind the holes, no ending', { scene: 'assault', attack: 'blast', backdrop: 'black', ending: 'none', intro_duration: 30000 }, 24000],
+        ['borg-queen', 'Borg Queen scene with Locutus (two models)', { scene: 'queen', intro_duration: 30000 }, 25000],
+        ['borg-queen-solo', 'Borg Queen scene without Locutus (one model)', { scene: 'queen', locutus: false, intro_duration: 30000 }, 25000],
+    ].map(([id, title, data, hold]) => ({
+        id, title, hosts: ALL, optIn: true, kinds: BORG_KINDS,
+        async run(ctx) {
+            ctx.mark('baseline'); await ctx.sleep(3000);
+            ctx.mark('act'); await ctx.action('borg_assimilate', data);
+            await ctx.sleep(hold); ctx.mark('end');
+        },
+        cleanup: deassimilate,
+    })),
     {
         id: 'borg-under-black', title: 'Borg intro started under a Black screensaver, then wake',
         ...underScreensaver('black', (ctx) => ctx.action('borg_assimilate', BORG), BORG_KINDS),

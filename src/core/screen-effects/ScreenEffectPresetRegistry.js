@@ -274,7 +274,7 @@ screenEffectPresetRegistry.register('scanlines', {
 // ── Easter egg: Borg Assimilation ─────────────────────────────────────────────
 
 screenEffectPresetRegistry.register('borg-assimilation', {
-    label:  'Borg Assimilation',
+    label:  'Borg Tendrils',
     slot:   'canvas',
     defaults: {
         siteCount:       7,
@@ -337,12 +337,12 @@ screenEffectPresetRegistry.register('borg-assimilation', {
     preload: preloadBorgIntro,
 });
 
-// Spike: the cube cuts sections out of the dashboard, or blows them apart
+// Borg scene `assault`: the cube cuts sections out of the dashboard, or blows them apart
 screenEffectPresetRegistry.register('borg-assault', {
     label:  'Borg Assault',
     slot:   'canvas',
     defaults: {
-        mode:        'cut',
+        attack:      'cut',
         targetCount: 0,
         interval:    1000,
         backdrop:    'mixed',
@@ -351,7 +351,7 @@ screenEffectPresetRegistry.register('borg-assault', {
         glowColor:   '#00ff66',
     },
     params_schema: [
-        { key: 'mode',        type: 'select',     label: 'Attack',
+        { key: 'attack',      type: 'select',     label: 'Attack',
           options: [
               { value: 'cut',   label: 'Cutting beam' },
               { value: 'blast', label: 'Weapons fire' },
@@ -389,7 +389,7 @@ screenEffectPresetRegistry.register('borg-assault', {
     preload: preloadBorgAssault,
 });
 
-// Spike: the Borg Queen is lowered in and docks into the dashboard
+// Borg scene `queen`: the Borg Queen is lowered in and docks into the dashboard
 screenEffectPresetRegistry.register('borg-queen', {
     label:  'Borg Queen',
     slot:   'canvas',

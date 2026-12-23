@@ -14,6 +14,8 @@
  *   style: 'tumble' (default: a slow tumble) | 'loom' (a vertical edge toward
  *     the screen, seen from a little below, swaying slowly; the cube) |
  *     'portrait' (upright, facing the screen, a slow sway; for figures)
+ *   fps: how often the model is drawn again once it has arrived (default 12 for 'loom', 30 for
+ *     'tumble' and a figure with a wiggle, 15 for a figure without)
  *   sway: portrait only, how much of the full sway and bob (default 1; a figure standing in an alcove wants less)
  *   rotation: [x, y, z] degrees, turning the file the right way up first
  *   frame: material names whose meshes are framed (default: the whole file);
@@ -43,7 +45,7 @@ const BOX_UNITS = 3.75;
 
 /**
  * @typedef {{ material: string|string[], axis?: 'x'|'y'|'z', anchor: number, tip: number, from?: number, amplitude?: number, waves?: number, speed?: number }} BorgWiggle
- * @typedef {{ style?: 'tumble'|'loom'|'portrait', rotation?: number[], sway?: number, frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
+ * @typedef {{ style?: 'tumble'|'loom'|'portrait', rotation?: number[], sway?: number, fps?: number, frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
  * @typedef {{ root: import('three').Object3D, presentation: BorgPresentation, triangles: number, loadMs: number }} PreparedModel
  */
 
@@ -206,6 +208,7 @@ export function emergence(time, cubeAt) {
  * @param {number} [o.stage.unit] - pixels per cube unit, as a fraction of the shorter side (default 0.2)
  * @param {number} [o.stage.camD] - camera distance in cube units (default 4.2; nearer looms more)
  * @param {number} [o.stage.boxUnits] - the canvas's side in cube units (default 3.75)
+ * @param {number} [o.stage.fps] - how often the model is drawn again once it has arrived (default from the presentation)
  * @param {number} [o.stage.fadeIn] - ms: fades in where it stands, at full size, instead of emerging (a figure in an alcove)
  * @param {number} [o.stage.descend] - ms: lowered into place from above the screen instead of fading in (the Queen)
  * @param {(w: number, h: number) => number} [o.stage.clipBelow] - a y (px) below which the model does not show (the Queen's socket)
@@ -342,8 +345,20 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         }
         stats.frames++;
     };
+    // Once the model has arrived it only sways: a slow sway looks the same drawn a dozen
+    // times a second, and drawing it at the screen's rate was the scene's largest cost on a
+    // tablet (A9+, 2026-12-22: the assault 45 fps with the cube drawn every frame, 69 without
+    // it). Until it has arrived (emerging, descending, fading in) every frame is drawn.
+    const settledFps = stage.fps ?? pres.fps ?? (loom ? 12 : portrait ? (pres.wiggle?.length ? 30 : 15) : 30);
+    const settledAt = cubeAt + Math.max(3000, stage.descend ?? 0, stage.fadeIn ?? 0) + 300;
+    let lastDraw = -Infinity;
     const frame = (/** @type {number} */ now) => {
         if (stopped) return;
+        if (!reduced && now - t0 > settledAt && now - lastDraw < 1000 / settledFps - 4) {
+            raf = requestAnimationFrame(frame);
+            return;
+        }
+        lastDraw = now;
         draw(now);
         // still: draw until the model is out, then stop
         if (reduced && stats.frames > 0) { raf = null; return; }
