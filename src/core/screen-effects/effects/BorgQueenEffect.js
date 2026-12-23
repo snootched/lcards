@@ -21,6 +21,7 @@ import { borgIntroSupported, preloadBorgModel } from './BorgAssimilationEffect.j
 import { collectCardRects } from './BorgAssaultEffect.js';
 
 const QUEEN_MODEL = 'builtin:borg_queen';
+const LOCUTUS_MODEL = 'builtin:borg_locutus';
 
 /** @type {Promise<typeof import('./borg-queen-sources.js')> | null} */
 let sourcesLoad = null;
@@ -55,6 +56,7 @@ function colorFloats(value, fallback) {
  * @param {number} [params.alcoveCount=8]    - How many sections open onto alcoves.
  * @param {number} [params.tendrilCount=12]   - Tendrils from the socket.
  * @param {number} [params.dockDepth=0.4]     - How much of her spine goes into the socket, 0 (the tip touches) to 0.8.
+ * @param {boolean} [params.locutus=true]     - Locutus of Borg stands in a large alcove of his own beside her.
  * @param {boolean} [params.dockHold=true]    - Once docked, the spine holds still where it enters the socket.
  * @param {string} [params.color='#00cc44']   - Tendrils and alcoves.
  * @param {string} [params.glowColor='#00ff66'] - Glows and lamps.
@@ -74,6 +76,8 @@ export function BorgQueenEffect(canvas, params = {}) {
     let current = null;
     /** @type {import('./borg-model-layer.js').BorgModelLayer | null} */
     let modelLayer = null;
+    /** @type {import('./borg-model-layer.js').BorgModelLayer | null} */
+    let locutusLayer = null;
     const size = () => ({ w: parent.clientWidth || window.innerWidth, h: parent.clientHeight || window.innerHeight });
     const src = QUEEN_MODEL;
     const glow = colorFloats(params.glowColor, [0, 1, 0.4]);
@@ -84,7 +88,12 @@ export function BorgQueenEffect(canvas, params = {}) {
         return null;
     });
 
-    Promise.all([preloadBorgQueen(), model]).then(([mod, loaded]) => {
+    const locutusModel = params.locutus === false ? Promise.resolve(null) : preloadBorgModel(LOCUTUS_MODEL).catch((err) => {
+        lcardsLog.warn(`[BorgQueenEffect] Borg model ${LOCUTUS_MODEL} could not be shown:`, err);
+        return null;
+    });
+
+    Promise.all([preloadBorgQueen(), model, locutusModel]).then(([mod, loaded, locutus]) => {
         if (stopped) return;
         const { w: W, h: H } = size();
         const ownCanvas = document.createElement('canvas');
@@ -123,6 +132,15 @@ export function BorgQueenEffect(canvas, params = {}) {
                     pin: params.dockHold === false ? undefined : 1 - depth },
             });
         }
+        if (loaded && locutus && layout.locutus) {
+            // A box 3.75 units square round a figure 2.8 units tall, in his alcove
+            const short = Math.min(W, H);
+            locutusLayer = loaded[0].startBorgModelLayer({
+                parent, after: ownCanvas, model: locutus, cubeAt: layout.locutus.at, W, H, glow, reducedMotion,
+                onLost: () => { locutusLayer = null; },
+                stage: { at: [layout.locutus.x / W, layout.locutus.y / H], unit: layout.locutus.height / 2.8 / short, fadeIn: 1100 },
+            });
+        }
         const offscreen = ownCanvas.transferControlToOffscreen();
         worker.postMessage({
             type: 'start',
@@ -137,6 +155,7 @@ export function BorgQueenEffect(canvas, params = {}) {
     const unsubscribeMotion = onReducedMotionChange((reduced) => {
         current?.worker.postMessage({ type: 'motion', reduced });
         modelLayer?.motion(reduced);
+        locutusLayer?.motion(reduced);
     });
 
     // Spike: the layout is built once, so a resize keeps the picture's scale but not the cards' new places
@@ -148,6 +167,7 @@ export function BorgQueenEffect(canvas, params = {}) {
             if (!rect) return;
             current?.worker.postMessage({ type: 'resize', width: Math.round(rect.width), height: Math.round(rect.height) });
             modelLayer?.resize(Math.round(rect.width), Math.round(rect.height));
+            locutusLayer?.resize(Math.round(rect.width), Math.round(rect.height));
         });
         ro.observe(parent);
     }
@@ -158,6 +178,8 @@ export function BorgQueenEffect(canvas, params = {}) {
         unsubscribeMotion?.();
         modelLayer?.stop();
         modelLayer = null;
+        locutusLayer?.stop();
+        locutusLayer = null;
         const run = current;
         current = null;
         if (!run) return;

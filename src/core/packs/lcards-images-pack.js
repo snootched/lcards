@@ -137,6 +137,19 @@ export const LCARDS_IMAGES_PACK = {
                     { material: 'bigtubes_mtl', axis: 'y', anchor: -0.44, tip: -2.77, amplitude: 0.06, waves: 0.5, speed: 0.0009 }
                 ]
             }
+        },
+        borg_locutus: {
+            url: '/lcards/models/sketchfab/borg-locutus.glb',
+            label: 'Locutus of Borg, by mtrefurt19',
+            description: 'Locutus of Borg of The Next Generation, a standing figure, textured (about 70,000 triangles): "Locutus Of Borg" by mtrefurt19 on Sketchfab, licensed CC BY 4.0; reduced from about 746,000 triangles, textures converted to WebP for LCARdS. He stands in the alcove beside the Borg Queen in the Borg intro.',
+            metadata: {
+                author: 'mtrefurt19',
+                source: 'https://sketchfab.com/3d-models/locutus-of-borg-13f9f01b8650451a80926aeba722678f',
+                license: 'CC-BY-4.0',
+                license_url: 'https://creativecommons.org/licenses/by/4.0/'
+            },
+            // The file faces +x: turned to face the screen. He stands still but for a slight sway.
+            presentation: { style: 'portrait', rotation: [0, -90, 0], size: 2.8, sway: 0.25 }
         }
     },
 

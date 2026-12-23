@@ -28,6 +28,11 @@ uniform vec3 u_color;
 uniform vec3 u_glow;
 vec2 toClip(vec2 px) { return (px / u_res * 2.0 - 1.0) * vec2(1.0, -1.0); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
 // Hue rotation in YIQ space (degrees)
 vec3 hueShift(vec3 c, float deg) {
     const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
@@ -40,7 +45,8 @@ vec3 hueShift(vec3 c, float deg) {
 }
 `;
 
-// Panels: kind 0 an alcove section, 1 the socket, 2 the darkening behind the Queen
+// Panels: kind 0 an alcove section, 1 the socket, 2 the darkening behind the Queen,
+// 3 an alcove whose drone is a model the page draws (Locutus): its disc is live, nobody is drawn
 const PANEL_VS = COMMON + `
 in vec2 a_center; in vec2 a_half; in vec2 a_corner; in float a_open; in float a_kind; in float a_seed;
 out vec2 v_p; out vec2 v_half; out float v_open; out float v_kind; out float v_seed;
@@ -63,9 +69,9 @@ void main() {
     float age = t - v_open;
     vec3 rgb = vec3(0.0);
     float a = 0.0;
-    if (v_kind > 1.5) {
+    if (v_kind > 1.5 && v_kind < 2.5) {
         a = 0.62 * smoothstep(1.0, 0.15, length(v_p / v_half)) * clamp(age / 1200.0, 0.0, 1.0);
-    } else if (v_kind > 0.5) {
+    } else if (v_kind > 0.5 && v_kind < 1.5) {
         // ── The socket: opens, flares as the spine docks, then pulses ──
         float R = v_half.x * (1.0 - exp(-age / 260.0));
         float len = length(v_p);
@@ -90,37 +96,100 @@ void main() {
             float cw = 2.0 * v_half.x / n;
             float ci = floor((v_p.x + v_half.x) / cw);
             vec2 q = vec2((fract((v_p.x + v_half.x) / cw) - 0.5) * cw, v_p.y);
-            float s = min(cw * 0.5, v_half.y);
-            float u = q.x / (cw * 0.5), v = q.y / v_half.y;
+            // The drone fills the alcove's height, or its width between the pillars
+            float s = min(cw * 0.5 / 0.55, v_half.y);
+            vec2 m = q / s;                      // figure units: the drone stands from -0.6 to 0.9
+            vec2 am = vec2(abs(m.x), m.y);       // the alcove is symmetric
+            float u = q.x / (cw * 0.5);
+            float px = 1.0 / s;
             float hsh = hash(vec2(ci, v_seed * 91.0));
-            float pulse = 0.75 + 0.25 * sin(t * 0.0025 + hsh * 6.283);
-            vec3 c = vec3(0.0, 0.022, 0.012);
-            // Backlight and the ribbed back wall
-            c += u_color * 0.33 * exp(-u * u * 2.6) * (0.75 - 0.45 * v) * pulse;
-            c += u_color * 0.06 * step(0.86, fract(v * 7.0 + 0.5)) * step(abs(u), 0.8);
-            // Side struts
-            vec3 metal = u_color * (0.1 + 0.1 * step(0.5, fract(v * 9.0)))
-                + u_glow * 0.12 * smoothstep(0.8, 0.84, abs(u)) * (1.0 - smoothstep(0.84, 0.9, abs(u)));
-            c = mix(c, metal, smoothstep(0.76, 0.8, abs(u)));
-            // A drone at rest, as a silhouette (not every alcove is taken)
-            if (hsh > 0.22) {
-                float ds = min(length(q - vec2(0.0, -0.4 * s)) - 0.115 * s,
-                    min(sdRound(q - vec2(0.0, 0.12 * s), vec2(0.25 * s, 0.36 * s), 0.1 * s),
-                        sdRound(q - vec2(0.0, 0.72 * s), vec2(0.16 * s, 0.3 * s), 0.04 * s)));
-                c = mix(c, vec3(0.0, 0.012, 0.007), smoothstep(1.0, -1.0, ds));
-                c += u_glow * 0.22 * exp(-abs(ds) / 2.5) * pulse;
-                vec2 ep = q - vec2(0.045 * s, -0.41 * s);
-                c += vec3(1.0, 0.25, 0.2) * exp(-dot(ep, ep) / (0.0006 * s * s + 0.6)) * (0.5 + 0.5 * step(0.3, fract(t * 0.0004 + hsh * 3.0)));
+            bool model = v_kind > 2.5;
+            bool taken = !model && hsh > 0.22;   // not every alcove holds a drone
+            float pulse = 0.8 + 0.2 * sin(t * 0.0025 + hsh * 6.283);
+
+            // The disc behind the head, and how far this pixel is from it
+            vec2 dp = m - vec2(0.0, -0.6);
+            float dr = length(dp);
+            float lit = exp(-dr * dr * 1.7) * pulse;
+
+            // Back wall: dark plating in bands, lit green from the disc
+            vec3 c = vec3(0.012, 0.02, 0.016) + vec3(0.012, 0.018, 0.015) * step(0.5, fract(m.y * 3.0 + 0.25));
+            c += u_color * 0.5 * lit;
+            // Ribbed hoses either side of the drone
+            float hx = am.x - 0.62;
+            float cyl = sqrt(max(0.0, 1.0 - pow(hx / 0.07, 2.0)));
+            vec3 hose = vec3(0.05, 0.07, 0.06) * (0.55 + 0.45 * sin(m.y * 75.0)) * (0.35 + 0.9 * cyl) + u_color * 0.12 * cyl * lit;
+            c = mix(c, hose, smoothstep(0.07 + px, 0.07 - px, abs(hx)));
+            // Round vents at shoulder height
+            float vd = length(am - vec2(0.42, -0.26));
+            vec3 vent = vec3(0.035, 0.045, 0.04) * (0.55 + 0.45 * sin(vd * 190.0)) + vec3(0.1, 0.13, 0.11) * exp(-abs(vd - 0.1) / 0.008);
+            c = mix(c, vent, smoothstep(0.105 + px, 0.105 - px, vd));
+            // Pillars at the alcove's sides, each with a lit slot
+            vec3 pil = vec3(0.06, 0.08, 0.07) * (0.8 + 0.2 * step(0.5, fract(m.y * 2.0)));
+            float slot = step(abs(abs(u) - 0.91), 0.035) * step(fract(m.y * 1.3 + 0.15), 0.72);
+            pil = mix(pil, u_glow * 0.75 * pulse, slot);
+            c = mix(c, pil, smoothstep(0.8, 0.83, abs(u)));
+
+            // The disc: a dark housing round green glass, lightning from its middle to the rim
+            if (dr < 0.36) {
+                vec3 house = vec3(0.03, 0.035, 0.035) + vec3(0.1, 0.12, 0.11) * exp(-abs(dr - 0.335) / 0.012);
+                float rr = dr / 0.26;
+                float ang = atan(dp.y, dp.x);
+                float tick = floor(t / 90.0);    // the arcs jump, a dozen times a second
+                float bolt = 0.0;
+                for (int k = 0; k < 5; k++) {
+                    float fk = float(k);
+                    float a0 = fk * 1.2566 + hsh * 6.283 + 0.6 * sin(t * 0.0007 + fk * 2.1);
+                    float wob = (noise(vec2(rr * 5.0 + fk * 7.0, tick * 0.37 + fk)) - 0.5) * 1.5 * rr
+                        + (noise(vec2(rr * 14.0 - fk * 3.0, tick * 0.61)) - 0.5) * 0.5 * rr;
+                    float da = abs(mod(ang - a0 - wob + 3.14159, 6.28318) - 3.14159) * rr;
+                    bolt += exp(-da * da * 900.0) + 0.25 * exp(-da * da * 60.0);
+                }
+                vec3 glass = u_color * (0.1 + 0.25 * (1.0 - rr));
+                glass += mix(u_glow, vec3(1.0), 0.5) * bolt * (taken || model ? 1.0 : 0.3) * (0.7 + 0.3 * hash(vec2(tick, ci)));
+                glass += u_glow * (exp(-rr * rr * 30.0) + 0.35 * smoothstep(0.85, 1.0, rr));
+                c = mix(c, mix(house, glass, smoothstep(0.26 + px, 0.26 - px, dr)), smoothstep(0.345 + px, 0.345 - px, dr));
             }
-            // Header with the turning lamp, plinth
-            c = mix(c, u_color * 0.14, step(v, -0.74));
-            vec2 lp = q - vec2(0.0, -0.86 * v_half.y);
-            float lr = min(cw * 0.13, v_half.y * 0.1);
-            float ld = length(lp) - lr;
-            float seg = 0.45 + 0.55 * step(0.5, fract(atan(lp.y, lp.x) / 6.2831853 * 3.0 + t * 0.0005 + hsh));
-            c = mix(c, u_glow * seg * pulse, smoothstep(1.0, -1.0, ld));
-            c += u_glow * 0.35 * exp(-max(ld, 0.0) / (lr * 0.9)) * pulse;
-            c = mix(c, u_color * 0.2 + u_glow * 0.1 * pulse, step(0.88, v));
+
+            // The plinth the drone stands on
+            float pd = length((m - vec2(0.0, 0.93)) / vec2(0.36, 0.05));
+            c = mix(c, vec3(0.07, 0.09, 0.08) + u_glow * 0.25 * pulse * smoothstep(0.7, 1.0, pd), smoothstep(1.0 + px * 8.0, 1.0 - px * 8.0, pd));
+
+            if (taken) {
+                // A drone at rest: head, armoured chest and shoulders, arms at its sides, legs apart
+                float bd = length(m - vec2(0.0, -0.5)) - 0.1;
+                bd = min(bd, sdRound(m - vec2(0.0, -0.39), vec2(0.045, 0.05), 0.02));
+                bd = min(bd, sdRound(m - vec2(0.0, -0.23), vec2(0.21, 0.12), 0.06));
+                bd = min(bd, sdRound(m - vec2(0.0, -0.03), vec2(0.15, 0.13), 0.05));
+                bd = min(bd, length(am - vec2(0.24, -0.3)) - 0.08);
+                bd = min(bd, sdRound(am - vec2(0.275, -0.06), vec2(0.045, 0.24), 0.04));
+                bd = min(bd, length(am - vec2(0.275, 0.22)) - 0.05);
+                bd = min(bd, sdRound(am - vec2(0.085, 0.48), vec2(0.065, 0.36), 0.04));
+                bd = min(bd, sdRound(am - vec2(0.095, 0.86), vec2(0.08, 0.035), 0.02));
+                // One forearm is a tool: a heavy housing with two prongs
+                float tool = min(sdRound(m - vec2(0.285, 0.1), vec2(0.065, 0.1), 0.02),
+                    sdRound(vec2(abs(m.x - 0.285) - 0.035, m.y - 0.27), vec2(0.012, 0.07), 0.008));
+                bd = min(bd, tool);
+                // Tubes from the head down to the chest
+                float tube = max(abs(length(am - vec2(0.12, -0.44)) - 0.1) - 0.014, m.y + 0.36);
+                bd = min(bd, tube);
+                // Armour: dark, seamed, its edges and upper parts catching the disc's light
+                // black, so it stands against the lit wall
+                vec3 arm = vec3(0.022, 0.028, 0.026) * (1.0 - 0.5 * step(0.88, fract(m.y * 13.0)));
+                arm += vec3(0.11, 0.15, 0.13) * exp(bd / 0.016) * (0.5 + lit);
+                arm += u_color * 0.12 * lit;
+                arm += vec3(0.05, 0.06, 0.055) * step(abs(m.y + 0.02), 0.012) * step(am.x, 0.15);
+                arm += vec3(0.07, 0.09, 0.08) * step(tool, 0.0) * step(0.6, fract(m.y * 30.0));
+                arm += vec3(0.06) * smoothstep(0.02, 0.0, abs(am.x - 0.09)) * step(abs(m.y + 0.22), 0.09);
+                // The face, pale, with the eyepiece over one eye
+                vec2 fp = m - vec2(0.0, -0.495);
+                vec3 skin = vec3(0.5, 0.58, 0.54) * (0.8 - fp.y * 3.0) + u_color * 0.25 * lit;
+                arm = mix(arm, skin, smoothstep(px, -px, length(fp) - 0.082));
+                vec2 ep = m - vec2(0.038, -0.515);
+                arm = mix(arm, vec3(0.015, 0.02, 0.02), smoothstep(px, -px, sdRound(ep, vec2(0.036, 0.022), 0.01)));
+                arm += vec3(1.0, 0.25, 0.2) * exp(-dot(ep, ep) / 0.00012) * (0.5 + 0.5 * step(0.3, fract(t * 0.0004 + hsh * 3.0)));
+                c = mix(c, arm, smoothstep(px, -px, bd));
+            }
             rgb = c * inside; a = inside;
         }
         float body = smoothstep(2.0, -2.0, d);
@@ -433,7 +502,7 @@ function _start(canvas, layout, colors, options) {
     const unit = queen.unit;
     const panels = [
         { x: queen.x, y: queen.y + unit * 0.2, hw: unit * 3.4, hh: unit * 3.6, openAt: Math.max(0, arriveAt - 500), kind: 2, seed: 0 },
-        ...layout.alcoves.map((a) => ({ ...a, kind: 0 })),
+        ...layout.alcoves,
         { x: socket.x, y: socket.y, hw: socket.r, hh: socket.r, openAt: dockAt - 450, kind: 1, seed: 0 },
     ];
     const panelMesh = _quads(gl, panel, _panelData(panels), [['a_center', 2], ['a_half', 2], ['a_corner', 2], ['a_open', 1], ['a_kind', 1], ['a_seed', 1]]);

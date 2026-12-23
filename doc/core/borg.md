@@ -202,7 +202,7 @@ window.lcards.borg.assimilate({
 ```
 
 ::: details More about models
-- **Built-in Borg models:** the Borg cube and the Borg sphere are by Crusty Bread, the Borg Queen by P3nT4gR4m, all from Sketchfab under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; LCARdS ships them with smaller textures, and the intro animates the Queen's spine and cables. See [Credits](/credits).
+- **Built-in Borg models:** the Borg cube and the Borg sphere are by Crusty Bread, the Borg Queen by P3nT4gR4m and Locutus of Borg by mtrefurt19, all from Sketchfab under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; LCARdS ships them with smaller textures, animates the Queen's spine and cables, and reduces the Locutus model to about 70,000 triangles. See [Credits](/credits).
 - **Your own model:** the model is fitted to the cube's size and turned like it. A file with Draco compression cannot be read; [Your Own Models](/cards/astrometrics/models#make-it-light) explains how to make a file light.
 - **The connection overlay:** in Borg mode the overlay loads the model while Home Assistant is reachable, so the intro still has it when the connection is lost.
 - **Reduced motion:** the model shows fully out and holds still.

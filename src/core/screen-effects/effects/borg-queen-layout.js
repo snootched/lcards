@@ -12,7 +12,6 @@
  */
 
 import { presetRandom } from '../../../utils/lcards-anim-helpers.js';
-import { assaultSections } from './borg-assault-layout.js';
 
 /** How long the Queen takes to come down (ms) */
 export const QUEEN_DESCEND_MS = 3400;
@@ -56,7 +55,8 @@ export function queenSocketOffset(depth) {
  * @property {number} dockAt - ms her spine reaches the socket
  * @property {{ x: number, y: number, r: number }} socket
  * @property {BorgCurve[]} curves - tendrils from the socket, and their branches
- * @property {{ x: number, y: number, hw: number, hh: number, openAt: number, seed: number }[]} alcoves
+ * @property {{ x: number, y: number, hw: number, hh: number, openAt: number, seed: number, kind: number }[]} alcoves - kind 0 with a drawn drone, 3 left empty for Locutus
+ * @property {{ x: number, y: number, height: number, at: number } | null} locutus - where the Locutus model stands (its middle, px), how tall (px) and when it appears (ms)
  * @property {{ x: number, dx: number, seed: number }[]} cables - x at the top of the screen, offset from the Queen at her end
  * @property {number} settledAt - ms the picture is complete (the reduced-motion frame)
  */
@@ -78,15 +78,16 @@ function curveFrom(sx, sy, angle, length, bend1, bend2) {
 /**
  * @param {number} width
  * @param {number} height
- * @param {{ x: number, y: number, w: number, h: number }[]} rects - the cards on the screen
+ * @param {{ x: number, y: number, w: number, h: number }[]} _rects - the cards on the screen (not used: the bays are sized to the screen)
  * @param {Object} [params]
  * @param {number} [params.alcoveCount=8]
  * @param {number} [params.tendrilCount=12]
  * @param {number} [params.dockDepth=0.4] - how much of her spine goes into the socket, 0 to 0.8
+ * @param {boolean} [params.locutus=true] - Locutus stands in a large alcove of his own, on the right; the drones keep the left
  * @param {number} [params.seed]
  * @returns {BorgQueenLayout}
  */
-export function buildBorgQueenLayout(width, height, rects, params = {}) {
+export function buildBorgQueenLayout(width, height, _rects, params = {}) {
     const rand = presetRandom(params.seed);
     const W = Math.max(1, width), H = Math.max(1, height);
     const int = (/** @type {unknown} */ v, /** @type {number} */ lo, /** @type {number} */ hi, /** @type {number} */ d) => {
@@ -126,17 +127,46 @@ export function buildBorgQueenLayout(width, height, rects, params = {}) {
         }
     }
 
-    // Alcoves: sections clear of the Queen, the nearest first, so they open outward from her
-    const clear = assaultSections(rects, W, H).filter((r) => {
-        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-        const nearQueen = Math.abs(cx - queen.x) < unit * 1.3 + r.w / 2 && Math.abs(cy - (queen.y + unit * 0.3)) < unit * 2 + r.h / 2;
-        return !nearQueen && r.h >= 70;
-    });
-    clear.sort((a, b) => Math.hypot(a.x + a.w / 2 - queen.x, a.y + a.h / 2 - queen.y) - Math.hypot(b.x + b.w / 2 - queen.x, b.y + b.h / 2 - queen.y));
-    const alcoves = clear.slice(0, alcoveCount).map((r, i) => ({
-        x: r.x + r.w / 2, y: r.y + r.h / 2, hw: r.w / 2, hh: r.h / 2,
-        openAt: dockAt + 1400 + i * 480 + rand() * 200, seed: rand(),
+    // Alcoves: bays down both sides of the Queen, sized to the screen (not to the cards, which
+    // are mostly too small for a drone to read): two rows, as many columns as fit, twice as
+    // tall as wide. The nearest to her open first.
+    const gap = Math.max(8, Math.min(W, H) * 0.014);
+    const sideW = W / 2 - unit * 1.45 - gap * 2;
+    const rows = H >= 520 ? 2 : 1;
+    let bh = (H - gap * (rows + 1)) / rows;
+    const cols = Math.max(1, Math.round(sideW / (bh * 0.5 + gap)));
+    const bw = Math.min(bh * 0.5, (sideW - gap * (cols - 1)) / cols);
+    bh = Math.min(bh, bw * 2.1);
+    const top = (H - rows * bh - (rows - 1) * gap) / 2;
+    // Locutus has the whole of one side to himself, in one bay as tall as the screen allows;
+    // the drones keep the other side
+    const withLocutus = params.locutus !== false && bw >= 40;
+    /** @type {{ x: number, y: number, hw: number, hh: number, d: number }[]} */
+    const bays = [];
+    if (bw >= 40) {
+        for (const side of withLocutus ? [-1] : [-1, 1]) for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+            const x = queen.x + side * (unit * 1.45 + gap + bw / 2 + c * (bw + gap));
+            const y = top + bh / 2 + r * (bh + gap);
+            bays.push({ x, y, hw: bw / 2, hh: bh / 2, d: Math.hypot(x - queen.x, (y - queen.y) * 0.5) + (side > 0 ? 1 : 0) });
+        }
+    }
+    bays.sort((a, b) => a.d - b.d);
+    const alcoves = bays.slice(0, alcoveCount).map((b, i) => ({
+        x: b.x, y: b.y, hw: b.hw, hh: b.hh,
+        openAt: dockAt + 1400 + i * 480 + rand() * 200, seed: rand(), kind: 0,
     }));
+    /** @type {BorgQueenLayout['locutus']} */
+    let locutus = null;
+    if (withLocutus) {
+        const lh = Math.min(H - gap * 2, sideW * 2.1), lw = Math.min(sideW, lh * 0.5);
+        const bay = { x: queen.x + unit * 1.45 + gap + sideW / 2, y: H / 2, hw: lw / 2, hh: lh / 2 };
+        // The worker draws a drone standing 1.5 s tall, centred 0.15 s under the bay's middle
+        // (s as in its alcove shader): the model takes exactly that place
+        const s = Math.min((lw / 2) / 0.55, lh / 2);
+        const openAt = (alcoves.length ? alcoves[alcoves.length - 1].openAt : dockAt + 1400) + 900;
+        alcoves.push({ ...bay, openAt, seed: rand(), kind: 3 });
+        locutus = { x: bay.x, y: bay.y + 0.15 * s, height: 1.5 * s, at: openAt + QUEEN_DOOR_MS * 0.45 };
+    }
 
     const cables = [];
     for (let i = 0; i < 6; i++) {
@@ -145,5 +175,5 @@ export function buildBorgQueenLayout(width, height, rects, params = {}) {
     }
 
     const lastOpen = alcoves.length ? alcoves[alcoves.length - 1].openAt + QUEEN_DOOR_MS : dockAt;
-    return { width: W, height: H, queen, arriveAt, dockAt, socket, curves, alcoves, cables, settledAt: Math.max(lastOpen, dockAt + 600 + QUEEN_GROW_MS) + 800 };
+    return { width: W, height: H, queen, arriveAt, dockAt, socket, curves, alcoves, locutus, cables, settledAt: Math.max(lastOpen, dockAt + 600 + QUEEN_GROW_MS) + 800 };
 }

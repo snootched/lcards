@@ -14,6 +14,7 @@
  *   style: 'tumble' (default: a slow tumble) | 'loom' (a vertical edge toward
  *     the screen, seen from a little below, swaying slowly; the cube) |
  *     'portrait' (upright, facing the screen, a slow sway; for figures)
+ *   sway: portrait only, how much of the full sway and bob (default 1; a figure standing in an alcove wants less)
  *   rotation: [x, y, z] degrees, turning the file the right way up first
  *   frame: material names whose meshes are framed (default: the whole file);
  *     the rest may reach past the box and fades at its edges
@@ -42,7 +43,7 @@ const BOX_UNITS = 3.75;
 
 /**
  * @typedef {{ material: string|string[], axis?: 'x'|'y'|'z', anchor: number, tip: number, from?: number, amplitude?: number, waves?: number, speed?: number }} BorgWiggle
- * @typedef {{ style?: 'tumble'|'loom'|'portrait', rotation?: number[], frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
+ * @typedef {{ style?: 'tumble'|'loom'|'portrait', rotation?: number[], sway?: number, frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
  * @typedef {{ root: import('three').Object3D, presentation: BorgPresentation, triangles: number, loadMs: number }} PreparedModel
  */
 
@@ -205,6 +206,7 @@ export function emergence(time, cubeAt) {
  * @param {number} [o.stage.unit] - pixels per cube unit, as a fraction of the shorter side (default 0.2)
  * @param {number} [o.stage.camD] - camera distance in cube units (default 4.2; nearer looms more)
  * @param {number} [o.stage.boxUnits] - the canvas's side in cube units (default 3.75)
+ * @param {number} [o.stage.fadeIn] - ms: fades in where it stands, at full size, instead of emerging (a figure in an alcove)
  * @param {number} [o.stage.descend] - ms: lowered into place from above the screen instead of fading in (the Queen)
  * @param {(w: number, h: number) => number} [o.stage.clipBelow] - a y (px) below which the model does not show (the Queen's socket)
  * @param {number} [o.stage.pin] - with `descend`: once down, a wiggling part holds still from this far along it (0 anchor, 1 tip)
@@ -305,7 +307,7 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
     const t0 = performance.now();
     const draw = (/** @type {number} */ now) => {
         // Reduced motion: the settled picture, still
-        const time = reduced ? cubeAt + Math.max(3000, stage.descend ?? 0) : now - t0;
+        const time = reduced ? cubeAt + Math.max(3000, stage.descend ?? 0, stage.fadeIn ?? 0) : now - t0;
         let amt = emergence(time, cubeAt);
         if (stage.descend) {
             // Lowered from above the screen: the worker's cables follow the same curve (BorgQueenGLWorker.js)
@@ -314,15 +316,17 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
             canvas.style.transform = `translateY(${-drop}px)`;
             amt = time >= cubeAt ? 1 : 0;
         }
+        if (stage.fadeIn) amt = Math.min(1, Math.max(0, (time - cubeAt) / stage.fadeIn));
         canvas.style.opacity = String(amt);
         if (amt <= 0) return;
         const t = reduced ? 0 : time;
-        if (portrait) spin.rotation.set(0.04, 0.35 * Math.sin(t * 0.00025), 0.03 * Math.sin(t * 0.0004));
+        const sway = pres.sway ?? 1;
+        if (portrait) spin.rotation.set(0.04 * sway, 0.35 * sway * Math.sin(t * 0.00025), 0.03 * sway * Math.sin(t * 0.0004));
         // Edge on and level, the underside showing: turned first, then tipped back
         else if (loom) spin.rotation.set(-0.3, Math.PI / 4 + 0.12 * Math.sin(t * 0.00013), 0, 'XYZ');
         else spin.rotation.set(0.42, t * 0.00021, 0.18, 'ZXY');
-        spin.position.y = portrait ? 0.04 * Math.sin(t * 0.0006) : 0;
-        spin.scale.setScalar(arrives ? 0.1 + 0.9 * amt : 0.35 + 0.65 * amt);
+        spin.position.y = portrait ? 0.04 * sway * Math.sin(t * 0.0006) : 0;
+        spin.scale.setScalar(stage.fadeIn || stage.descend ? 1 : arrives ? 0.1 + 0.9 * amt : 0.35 + 0.65 * amt);
         wiggleTime.value = t;
         if (stage.descend && stage.pin !== undefined) {
             wiggled.pinAt.value = stage.pin;
