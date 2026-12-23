@@ -630,10 +630,11 @@ function _cubeData(segs) {
 }
 
 function _rotation(t, cornerOn = false) {
-    // Classic: a slow tumble round a tilted axis. Detailed: a corner toward the camera,
-    // tilted forward so the top shows (like the reference), swaying a little either way
-    const ax = cornerOn ? 0.36 : 0.42;
-    const ay = cornerOn ? 0.62 + 0.3 * Math.sin(t * 0.00011) : t * 0.00021;
+    // Classic: a slow tumble round a tilted axis. Detailed: a vertical edge toward the
+    // camera, tipped back so the underside shows (seen from below, as on screen),
+    // swaying a little either way; the model's 'loom' pose (borg-model-layer.js)
+    const ax = cornerOn ? -0.3 : 0.42;
+    const ay = cornerOn ? Math.PI / 4 + 0.12 * Math.sin(t * 0.00013) : t * 0.00021;
     const az = cornerOn ? 0 : 0.18;
     const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
     // R = Rz * Rx * Ry, column-major for uniformMatrix3fv

@@ -59,6 +59,25 @@ data:
 ```
 
 ```yaml
+# The assault: the cube blows the dashboard apart, then Borg circuitry grows over it
+action: lcards.borg_assimilate
+data:
+  scene: assault
+  attack: blast
+  ending: lattice
+```
+
+```yaml
+# The Queen scene on the kitchen tablet only, without Locutus
+action: lcards.borg_assimilate
+data:
+  scene: queen
+  locutus: false
+  target_device_names:
+    - Kitchen Tablet
+```
+
+```yaml
 # The Borg Queen in place of the cube (see "A 3D model in place of the cube")
 action: lcards.borg_assimilate
 data:
@@ -113,13 +132,24 @@ data:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `intro_duration` | number | - | Ends the intro after this many ms, 1000 to 60000. Without it the intro waits for a click; a click still ends it earlier |
+| `scene` | string | `tendrils` | The [scene](/core/borg#scenes): `tendrils`, `assault` or `queen`. The assault and the Queen need WebGL2; without it the tendrils play |
+| `attack` | string | `cut` | [Assault](/core/borg#assault): `cut` (cutting beam and tractor beam), `blast` (weapons fire and debris) or `mixed` |
+| `target_count` | number | `0` | Assault: how many sections the cube takes, 0 to 64; `0` takes the whole screen |
+| `interval` | number | `1000` | Assault: milliseconds between the first shots, 250 to 5000 |
+| `backdrop` | string | `mixed` | Assault: what shows where a section has gone: `mixed`, `stars`, `gas`, `lattice` or `black` |
+| `ending` | string | `space` | Assault, with the whole screen taken: `space`, `lattice` or `none` |
+| `alcove_count` | number | `8` | [Queen](/core/borg#queen): drone alcoves, 0 to 16 |
+| `tendril_count` | number | `12` | Queen: tendrils from where she docks, 0 to 24 |
+| `locutus` | boolean | `true` | Queen: Locutus of Borg in an alcove of his own; `false` gives the drones both sides |
+| `dock_depth` | number | `0.4` | Queen: how much of her spine goes into the dashboard, 0 to 0.8 |
+| `dock_hold` | boolean | `true` | Queen: the spine holds still where it enters the dashboard |
 | `site_count` | number | `8` | Injection sites on the screen, 1 to 20 |
 | `tendrils_per_site` | number | `5` | Tendrils per injection site, 1 to 20 |
 | `tendril_length` | number | `600` | Longest tendril reach in pixels, 100 to 1200 |
 | `particle_count` | number | `2` | Nano-probe particles per tendril, 0 to 6; `0` turns them off |
 | `renderer` | string | `auto` | `auto` or `webgl`: the WebGL intro where the browser supports it; `canvas`: the [classic intro](/core/borg#classic-intro) |
 | `cube` | string | `detailed` | WebGL intro: `detailed` (solid cube with machinery, lattice, glows and halo), `classic` (wireframe), `model` (the 3D model in `src`) or `none` (no cube) |
-| `src` | string | `builtin:borg_cube` | With `cube: model`: the [model](/core/borg#a-3d-model-in-place-of-the-cube), `builtin:borg_cube`, `builtin:borg_sphere`, `builtin:borg_queen`, any other built-in model, a `/local/...` file or a URL |
+| `src` | string | `builtin:borg_cube` | With `cube: model`, and in the assault: the [model](/core/borg#a-3d-model-in-place-of-the-cube), `builtin:borg_cube`, `builtin:borg_sphere`, `builtin:borg_queen`, any other built-in model, a `/local/...` file or a URL |
 | `corruption` | number | `0.5` | WebGL intro: signal corruption strength, 0 to 1; `0` turns it off |
 | `overrun` | number | `0.65` | WebGL intro: darkness behind the assimilation front, 0 to 1 |
 | `transition_style` | string | `blur_fade` | Palette transition: `blur_fade`, `flash`, `fade_only` or `off` |

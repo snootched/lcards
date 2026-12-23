@@ -408,7 +408,7 @@ data:
 
 **Starts the assimilation; its fields tune the intro, the transition, the font, the sound and the effects left after the intro.** With no fields, the intro waits for a click and the default effects follow it.
 
-- The flat intro fields (`site_count` to `overrun`) are shortcuts for `intro_layers.canvas`. When both are given, the keys in `intro_layers.canvas` win; they may be camelCase or snake_case.
+- `scene` picks the intro: the tendrils, the assault or the Queen. The flat intro fields (`scene` to `overrun`) are shortcuts for `intro_layers.canvas`. When both are given, the keys in `intro_layers.canvas` win; they may be camelCase or snake_case.
 - The Borg never writes `input_select.lcards_alert_mode`, targeted or not.
 
 ```yaml
@@ -431,6 +431,9 @@ data:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `intro_duration` | number | wait for a click | End the intro after this many ms, `1000` to `60000`; a click still ends it earlier |
+| `scene` | string | `tendrils` | The [scene](/core/borg#scenes): `tendrils`, `assault` (a Borg cube takes the dashboard apart) or `queen` (the Borg Queen docks into it) |
+| `attack`, `target_count`, `interval`, `backdrop`, `ending` | - | - | The [assault](/core/borg#assault) scene's settings; [Borg Actions](/core/borg-actions#lcards-borg-assimilate) lists them |
+| `alcove_count`, `tendril_count`, `locutus`, `dock_depth`, `dock_hold` | - | - | The [Queen](/core/borg#queen) scene's settings |
 | `site_count` | number | `8` | Injection sites on the screen, `1` to `20` |
 | `tendrils_per_site` | number | `5` | Tendrils per injection site, `1` to `20` |
 | `tendril_length` | number | `600` | Longest tendril reach in pixels, `100` to `1200` |

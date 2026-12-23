@@ -107,7 +107,7 @@ A very sincere thanks to these projects and their authors, contributors and comm
 
 [**engage**](https://github.com/warp-drive-engineering/engage) by Chris Thoburn and contributors for the NCC-1701-A master systems displays.
 
-[**Crusty Bread**](https://sketchfab.com/CrustyBread) for the Borg cube and Borg sphere models, and [**P3nT4gR4m**](https://sketchfab.com/P3nT4gR4m) for the Borg Queen model, shown by the Borg intro (CC BY 4.0, from Sketchfab; LCARdS ships them with smaller WebP textures and animates the Queen's spine and cables).
+[**Crusty Bread**](https://sketchfab.com/CrustyBread) for the Borg cube and Borg sphere models, and [**P3nT4gR4m**](https://sketchfab.com/P3nT4gR4m) for the Borg Queen model, and [**mtrefurt19**](https://sketchfab.com/mtrefurt19) for the Locutus of Borg model, shown by the Borg intro (CC BY 4.0, from Sketchfab; LCARdS ships them with smaller WebP textures, animates the Queen's spine and cables, and reduces the Locutus model from about 746,000 to 70,000 triangles).
 
 [TrekCore.com](https://www.trekcore.com/audio/) for its collection of Star Trek sound effects used by the built-in sound schemes.
 

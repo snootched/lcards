@@ -16,7 +16,7 @@ moved_anchors:
 
 - **Colours:** the palette shifts toward Borg yellow-green (hue 110°), slightly desaturated and darker. `paletteHue` picks another hue.
 - **Font:** LCARS text switches to the `lcards_borg` typeface.
-- **Intro:** injection sites appear with a breathing glow and grow tendrils, an assimilation front spreads out and overruns the screen with Borg circuitry, a Borg cube emerges at the centre and bursts of signal corruption tear the picture. It stays until someone clicks the screen, or until a timeout.
+- **Intro:** one of three [scenes](#scenes). In the default one, injection sites appear with a breathing glow and grow tendrils, an assimilation front spreads out and overruns the screen with Borg circuitry, a Borg cube emerges at the centre and bursts of signal corruption tear the picture. It stays until someone clicks the screen, or until a timeout.
 - **After the intro:** screen effects stay on (by default a light glitch, a green tint and a saturation boost) until the dashboard is restored. Restoring plays a short glitch, then puts the colours, font and screen back.
 
 ::: tip Try it
@@ -82,6 +82,170 @@ window.lcards.borg.status           // true while assimilated
 window.lcards.borg.deassimilate()
 ```
 
+## Scenes
+
+**The intro comes in three scenes: the tendrils (the default), the assault and the Queen.** `scene` picks one; every scene shares the colours, the font, the sound and the effects that stay after it.
+
+- **`tendrils`:** injection sites grow tendrils across the screen and a Borg cube emerges. Its settings are [intro.canvas](#intro-canvas).
+- **`assault`:** a Borg cube looms over the dashboard and takes it apart section by section. See [Assault](#assault).
+- **`queen`:** the Borg Queen is lowered in on cables and docks her spine into the dashboard. See [Queen](#queen).
+- The assault and the Queen need WebGL2. In a browser without it the tendrils play instead, in their [classic](#classic-intro) form.
+
+```yaml live
+# The assault on this page; ends after 40 seconds or on a click
+type: custom:lcards-button
+preset: lozenge
+text:
+  name:
+    content: ASSAULT
+    show: true
+style:
+  card:
+    color:
+      background:
+        default: var(--lcars-green)
+tap_action:
+  action: perform-action
+  perform_action: lcards.borg_assimilate
+  data:
+    scene: assault
+    intro_duration: 40000
+```
+
+```yaml live
+# The Queen on this page; ends after 30 seconds or on a click
+type: custom:lcards-button
+preset: lozenge
+text:
+  name:
+    content: QUEEN
+    show: true
+style:
+  card:
+    color:
+      background:
+        default: var(--lcars-green)
+tap_action:
+  action: perform-action
+  perform_action: lcards.borg_assimilate
+  data:
+    scene: queen
+    intro_duration: 30000
+```
+
+Restore the page with the RESTORE button in the [Quick start](#quick-start). From the browser console:
+
+```js
+window.lcards.borg.assimilate({ intro: { canvas: { scene: 'assault' } } })
+```
+
+::: details More about scenes
+- **Where `scene` goes:** in the [actions](/core/borg-actions#lcards-borg-assimilate) it is a field of its own, and so are each scene's settings, in snake_case (`target_count`, `dock_depth`). In the console API and under `intro_layers` they go in `canvas`, in camelCase.
+- **Connection lost:** the Config Panel's **Connectivity** tab picks the scene for the **Resistance is Futile** display style. LCARdS loads the scene and its models while Home Assistant is reachable, so they play when it is not.
+- **Reduced motion:** with reduced motion set on the device, each scene draws its finished picture once and holds it.
+- **A resize:** when the screen changes size (a rotated tablet, the sidebar), the assault finds the cards again and carries on. The Queen keeps the layout it started with.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `scene` | string | `tendrils` | `tendrils`, `assault` or `queen` |
+| `color` | string | `var(--lcars-martian)` | Every scene: the main colour (tendrils, dashboard pieces, alcoves): any CSS colour, variable or LCARdS colour expression |
+| `glowColor` | string | `var(--lcards-yellow)` | Every scene: beams, glows and lamps |
+| `seed` | number | - | Every scene: a number gives the same layout every time |
+
+## Assault
+
+**In the assault a Borg cube arrives over the dashboard and takes it apart: it cuts sections out and pulls them in, or blows them to debris, until the screen is gone.** The sections are your cards, so each shot lands on something real.
+
+- With `attack: cut` a cutting beam traces a section's outline, then a tractor beam lifts the section out and draws it into the cube. With `attack: blast` a bolt hits it, a ragged hole burns outward and the pieces spin away off the screen.
+- By default the cube takes every section, faster and faster, and then the ending plays. `targetCount` stops it after that many, with the holes left open.
+- The pieces that leave are stand-ins drawn over the page. Your cards are untouched, and are back when the dashboard is restored.
+
+```yaml
+# From an automation: weapons fire, Borg circuitry behind the holes and over everything at the end
+action: lcards.borg_assimilate
+data:
+  scene: assault
+  attack: blast
+  backdrop: lattice
+  ending: lattice
+```
+
+```js
+// From the browser console: a sphere cuts out six sections, slowly
+window.lcards.borg.assimilate({
+  intro: {
+    canvas: {
+      scene: 'assault',
+      src: 'builtin:borg_sphere',
+      targetCount: 6,
+      interval: 2000,
+    },
+  },
+})
+```
+
+::: details More about the assault
+- **What counts as a section:** every card on the screen. A card that holds other cards (a stack, a layout card) is skipped in favour of the cards inside it, a large card is split into several sections, and very small cards are left alone. A page with no cards gets a grid of sections.
+- **Behind the cube:** sections the cube sits in front of are not targets; the ending takes them with the rest.
+- **Slow tablets:** the scene shades only the holes, pieces and beams, so it is light until the ending, which covers the whole screen. `backdrop: black` and `ending: none` are the lightest settings.
+- **The model:** `src` takes any [model](#a-3d-model-in-place-of-the-cube); the cube and the sphere suit the scene. When the model cannot load, the attack still plays, without it.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `attack` | string | `cut` | `cut` (cutting beam and tractor beam), `blast` (weapons fire and debris) or `mixed` (each section gets one or the other) |
+| `targetCount` | number | `0` | How many sections the cube takes, up to 64; `0` takes the whole screen |
+| `interval` | number | `1000` | Milliseconds between the first shots, 250 to 5000. They come faster as the attack goes on, down to a third of this |
+| `backdrop` | string | `mixed` | What shows where a section has gone: `mixed` (stars and drifting gas), `stars`, `gas`, `lattice` (Borg circuitry) or `black` |
+| `ending` | string | `space` | With the whole screen taken: `space` sweeps the rest away and leaves the cube over the backdrop, `lattice` grows Borg circuitry over everything, `none` leaves the holes as they are |
+| `src` | string | `builtin:borg_cube` | The model that attacks: `builtin:borg_cube`, `builtin:borg_sphere`, another built-in model, a `/local/...` file, a URL or a `media-source://` file |
+
+## Queen
+
+**In the Queen scene the Borg Queen is lowered in on cables and docks her spine into the dashboard; tendrils spread from where she docks and alcoves open beside her.** Locutus of Borg stands in the largest alcove.
+
+- The alcoves are sized to the screen, not to your cards: drone alcoves down one side of her, and one tall alcove for Locutus on the other. With `locutus: false` the drones take both sides.
+- `dockDepth` sets how much of her spine goes in, and `dockHold` stops it swaying where it enters, so it reads as plugged in.
+- Docking into the dashboard is LCARdS's own idea. On screen she is lowered into a body, which the model does not have.
+
+```yaml
+# From an automation: drones on both sides, the spine deep in the dashboard
+action: lcards.borg_assimilate
+data:
+  scene: queen
+  locutus: false
+  dock_depth: 0.7
+```
+
+```js
+// The same from the browser console
+window.lcards.borg.assimilate({
+  intro: {
+    canvas: {
+      scene: 'queen',
+      locutus: false,
+      dockDepth: 0.7,
+    },
+  },
+})
+```
+
+::: details More about the Queen
+- **Narrow screens:** the alcoves need room beside her. On a narrow screen they get thin, and below a usable width they are left out; she and the tendrils still play.
+- **Empty alcoves:** not every drone alcove is taken; which ones are changes from run to run (`seed` fixes it).
+- **Slow tablets:** the Queen and Locutus are two 3D models drawn at once. `locutus: false` leaves one.
+- **The models:** the Borg Queen is by P3nT4gR4m and Locutus of Borg by mtrefurt19, both from Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Credits](/credits).
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `alcoveCount` | number | `8` | Drone alcoves, 0 to 16; no more are drawn than fit the screen |
+| `locutus` | boolean | `true` | Locutus of Borg in a tall alcove of his own; `false` gives the drones both sides |
+| `tendrilCount` | number | `12` | Tendrils spreading from where she docks, 0 to 24 |
+| `dockDepth` | number | `0.4` | How much of her spine goes into the dashboard, 0 (the tip only touches) to 0.8 |
+| `dockHold` | boolean | `true` | Once docked, the spine holds still where it enters the dashboard |
+
 ## Sequence of events
 
 **Assimilation changes the colours and the font first, plays the intro until it is dismissed, then applies the persistent layers.** Restoring plays the outro, then reverts everything.
@@ -90,7 +254,7 @@ When assimilation starts:
 
 1. The `borg_assimilate` sound plays (or the `sound` option's sound), and the palette starts shifting to Borg colours with the `transitionStyle` transition.
 2. The `lcards_borg` font loads and replaces the LCARS font, at the same time (skipped with `fontSwap: false`).
-3. The intro layers show: the `borg-assimilation` effect on the canvas slot, with the intro's `backdrop` and `color` layers behind and over it.
+3. The intro layers show: the [scene](#scenes) on the canvas slot, with the intro's `backdrop` and `color` layers behind and over it.
 4. The intro stays until someone clicks anywhere on the screen, or until `duration` ms have passed.
 5. All intro layers are cleared, and the persistent layers are applied. They stay until the dashboard is restored.
 
@@ -112,7 +276,7 @@ When it is restored:
 
 ## intro.canvas
 
-**`intro.canvas` sets up the assimilation intro itself: how many injection sites, how many tendrils, their colours, the cube and the signal corruption.** The canvas slot always plays the `borg-assimilation` effect during the intro; a `preset` given here is ignored.
+**`intro.canvas` sets up the assimilation intro itself. For the tendril scene that is how many injection sites, how many tendrils, their colours, the cube and the signal corruption.** The canvas slot always plays one of the [scenes](#scenes) during the intro; a `preset` given here is ignored unless it is a scene's own. The [assault](#assault) and the [Queen](#queen) have their own keys.
 
 - The WebGL intro (the default) runs on the graphics card in a worker, so the dashboard stays responsive. Browsers without WebGL2 play the [classic intro](#classic-intro).
 - With the WebGL intro, `particleCount` sets the light pulses travelling along each tendril.
@@ -202,7 +366,7 @@ window.lcards.borg.assimilate({
 ```
 
 ::: details More about models
-- **Built-in Borg models:** the Borg cube and the Borg sphere are by Crusty Bread, the Borg Queen by P3nT4gR4m, all from Sketchfab under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; LCARdS ships them with smaller textures, and the intro animates the Queen's spine and cables. See [Credits](/credits).
+- **Built-in Borg models:** the Borg cube and the Borg sphere are by Crusty Bread, the Borg Queen by P3nT4gR4m and Locutus of Borg by mtrefurt19, all from Sketchfab under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; LCARdS ships them with smaller textures, animates the Queen's spine and cables, and reduces the Locutus model to about 70,000 triangles. See [Credits](/credits).
 - **Your own model:** the model is fitted to the cube's size and turned like it. A file with Draco compression cannot be read; [Your Own Models](/cards/astrometrics/models#make-it-light) explains how to make a file light.
 - **The connection overlay:** in Borg mode the overlay loads the model while Home Assistant is reachable, so the intro still has it when the connection is lost.
 - **Reduced motion:** the model shows fully out and holds still.

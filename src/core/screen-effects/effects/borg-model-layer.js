@@ -11,8 +11,12 @@
  * intro still has it when Home Assistant is not.
  *
  * Built-in models carry a `presentation` in their `model_assets` entry:
- *   style: 'tumble' (default: the cube's slow tumble) | 'portrait' (upright,
- *     facing the screen, a slow sway; for figures)
+ *   style: 'tumble' (default: a slow tumble) | 'loom' (a vertical edge toward
+ *     the screen, seen from a little below, swaying slowly; the cube) |
+ *     'portrait' (upright, facing the screen, a slow sway; for figures)
+ *   fps: how often the model is drawn again once it has arrived (default 12 for 'loom', 30 for
+ *     'tumble' and a figure with a wiggle, 15 for a figure without)
+ *   sway: portrait only, how much of the full sway and bob (default 1; a figure standing in an alcove wants less)
  *   rotation: [x, y, z] degrees, turning the file the right way up first
  *   frame: material names whose meshes are framed (default: the whole file);
  *     the rest may reach past the box and fades at its edges
@@ -41,7 +45,7 @@ const BOX_UNITS = 3.75;
 
 /**
  * @typedef {{ material: string|string[], axis?: 'x'|'y'|'z', anchor: number, tip: number, from?: number, amplitude?: number, waves?: number, speed?: number }} BorgWiggle
- * @typedef {{ style?: 'tumble'|'portrait', rotation?: number[], frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
+ * @typedef {{ style?: 'tumble'|'loom'|'portrait', rotation?: number[], sway?: number, fps?: number, frame?: string[], size?: number, offset?: number[], wiggle?: BorgWiggle[] }} BorgPresentation
  * @typedef {{ root: import('three').Object3D, presentation: BorgPresentation, triangles: number, loadMs: number }} PreparedModel
  */
 
@@ -127,6 +131,7 @@ function wiggleChunk(w) {
     return `
         float lcS = clamp((transformed.${axis} - (${f(w.anchor)})) / (${f(w.tip - w.anchor)}), 0.0, 1.0);
         float lcW = lcS * lcS * ${f(w.amplitude ?? 0.05)}${w.from === undefined ? '' : ` * step(${f(w.from)}, transformed.${axis})`};
+        lcW *= mix(1.0, 1.0 - smoothstep(uLcardsPinAt - 0.4, uLcardsPinAt, lcS), uLcardsPin);
         float lcPh = 6.2831853 * ${f(w.waves ?? 1.5)} * lcS - uLcardsTime * ${f(w.speed ?? 0.0015)};
         transformed.${across[0]} += lcW * sin(lcPh);
         transformed.${across[1]} += lcW * 0.6 * cos(lcPh * 0.8 + 1.3);`;
@@ -137,13 +142,16 @@ function wiggleChunk(w) {
  * vertex shader.
  * @param {import('three').Object3D} root
  * @param {BorgWiggle[]} wiggles
- * @returns {{ time: { value: number }, materials: import('three').Material[] }} the time uniform (ms) and the copies
+ * @returns {{ time: { value: number }, pin: { value: number }, pinAt: { value: number }, materials: import('three').Material[] }} the time (ms) and hold-still uniforms, and the copies
  */
 function applyWiggles(root, wiggles) {
     const time = { value: 0 };
+    // Held still from `pinAt` along the part onward, by `pin` (0 free, 1 held)
+    const pin = { value: 0 };
+    const pinAt = { value: 1 };
     /** @type {import('three').Material[]} */
     const materials = [];
-    if (!wiggles.length) return { time, materials };
+    if (!wiggles.length) return { time, pin, pinAt, materials };
     root.traverse((o) => {
         const m = /** @type {any} */ (o);
         if (!m.isMesh || Array.isArray(m.material)) return;
@@ -153,13 +161,15 @@ function applyWiggles(root, wiggles) {
         const chunk = wiggleChunk(w);
         mat.onBeforeCompile = (/** @type {any} */ shader) => {
             shader.uniforms.uLcardsTime = time;
-            shader.vertexShader = 'uniform float uLcardsTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${chunk}`);
+            shader.uniforms.uLcardsPin = pin;
+            shader.uniforms.uLcardsPinAt = pinAt;
+            shader.vertexShader = 'uniform float uLcardsTime;\nuniform float uLcardsPin;\nuniform float uLcardsPinAt;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${chunk}`);
         };
         mat.customProgramCacheKey = () => `lcards-wiggle:${chunk}`;
         m.material = mat;
         materials.push(mat);
     });
-    return { time, materials };
+    return { time, pin, pinAt, materials };
 }
 
 /**
@@ -177,6 +187,7 @@ export function emergence(time, cubeAt) {
  * @property {(w: number, h: number) => void} resize
  * @property {(reduced: boolean) => void} motion
  * @property {() => void} stop
+ * @property {() => void} raise - put the canvas over the worker's (a model started under it)
  * @property {{ frames: number, triangles: number, loadMs: number }} stats
  */
 
@@ -192,10 +203,27 @@ export function emergence(time, cubeAt) {
  * @param {number[]} o.glow - the intro's glow colour, 0-1 (the rim light)
  * @param {boolean} o.reducedMotion
  * @param {() => void} o.onLost - the shared WebGL context was lost: the worker draws its own cube again
+ * @param {Object} [o.stage] - another place and pose than the tendril intro's (the assault scene)
+ * @param {number[]} [o.stage.at] - the centre, as fractions of the screen (default the middle)
+ * @param {number} [o.stage.unit] - pixels per cube unit, as a fraction of the shorter side (default 0.2)
+ * @param {number} [o.stage.camD] - camera distance in cube units (default 4.2; nearer looms more)
+ * @param {number} [o.stage.boxUnits] - the canvas's side in cube units (default 3.75)
+ * @param {number} [o.stage.fps] - how often the model is drawn again once it has arrived (default from the presentation)
+ * @param {number} [o.stage.fadeIn] - ms: fades in where it stands, at full size, instead of emerging (a figure in an alcove)
+ * @param {number} [o.stage.descend] - ms: lowered into place from above the screen instead of fading in (the Queen)
+ * @param {(w: number, h: number) => number} [o.stage.clipBelow] - a y (px) below which the model does not show (the Queen's socket)
+ * @param {number} [o.stage.pin] - with `descend`: once down, a wiggling part holds still from this far along it (0 anchor, 1 tip)
+ * @param {boolean} [o.stage.under] - put the canvas under the worker's, so its beams cross the model
  * @returns {BorgModelLayer}
  */
-export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, reducedMotion, onLost }) {
+export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, reducedMotion, onLost, stage = {} }) {
+    const camD = stage.camD ?? CAM_D;
+    const boxUnits = stage.boxUnits ?? BOX_UNITS;
+    const [atX = 0.5, atY = 0.5] = stage.at ?? [];
+    // The assault scene's cube arrives from far off
+    const arrives = stage.camD !== undefined;
     const pres = model.presentation ?? {};
+    const loom = pres.style === 'loom';
     const stats = { frames: 0, triangles: model.triangles, loadMs: model.loadMs };
     const canvas = document.createElement('canvas');
     canvas.dataset.lcardsBorgModel = 'true';
@@ -205,7 +233,19 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         maskImage: 'radial-gradient(closest-side, #000 80%, transparent 100%)',
         webkitMaskImage: 'radial-gradient(closest-side, #000 80%, transparent 100%)',
     });
-    parent.insertBefore(canvas, after.nextSibling);
+    // With a clip line the canvas sits in a box that ends there, its lower edge soft
+    /** @type {HTMLElement} */
+    let node = canvas;
+    if (stage.clipBelow) {
+        node = document.createElement('div');
+        Object.assign(node.style, {
+            position: 'absolute', left: '0', top: '0', width: '100%', overflow: 'hidden', pointerEvents: 'none',
+            maskImage: 'linear-gradient(to bottom, #000 calc(100% - 16px), transparent)',
+            webkitMaskImage: 'linear-gradient(to bottom, #000 calc(100% - 16px), transparent)',
+        });
+        node.appendChild(canvas);
+    }
+    parent.insertBefore(node, stage.under ? after : after.nextSibling);
     const direct = directSupported();
     const target = direct ? canvas.getContext('bitmaprenderer') : null;
     const ctx2d = direct ? null : canvas.getContext('2d');
@@ -219,7 +259,7 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
 
     const scene = new Scene();
     const camera = new PerspectiveCamera(30, 1, 0.1, 50);
-    camera.position.set(0, 0, CAM_D);
+    camera.position.set(0, 0, camD);
     scene.add(new HemisphereLight(0xffffff, 0x202020, 1.4));
     const key = new DirectionalLight(0xffffff, 2.2);
     key.position.set(-2, 3, 4);
@@ -227,6 +267,12 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
     const rim = new DirectionalLight(new Color().setRGB(glow[0], glow[1], glow[2], SRGBColorSpace), 2.5);
     rim.position.set(2, -1, -4);
     scene.add(rim);
+    if (loom) {
+        // Seen from below: light on the underside, or it is a black shape
+        const under = new DirectionalLight(new Color().setRGB(glow[0], glow[1], glow[2], SRGBColorSpace).lerp(new Color(0xffffff), 0.5), 1.6);
+        under.position.set(0.5, -4, 2.5);
+        scene.add(under);
+    }
 
     // spin (motion) > fit (scale, centre) > turn (rotation) > the file's scene
     const spin = new Group();
@@ -248,13 +294,14 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
     const portrait = pres.style === 'portrait';
 
     const layout = (/** @type {number} */ w, /** @type {number} */ h) => {
-        unitPx = Math.min(w, h) * 0.2;
-        side = Math.max(16, Math.round(unitPx * BOX_UNITS));
+        unitPx = Math.min(w, h) * (stage.unit ?? 0.2);
+        side = Math.max(16, Math.round(unitPx * boxUnits));
         canvas.width = side;
         canvas.height = side;
-        Object.assign(canvas.style, { left: `${(w - side) / 2}px`, top: `${(h - side) / 2}px`, width: `${side}px`, height: `${side}px` });
-        camera.fov = 2 * Math.atan((side / 2 / unitPx) / CAM_D) * 180 / Math.PI;
+        Object.assign(canvas.style, { left: `${w * atX - side / 2}px`, top: `${h * atY - side / 2}px`, width: `${side}px`, height: `${side}px` });
+        camera.fov = 2 * Math.atan((side / 2 / unitPx) / camD) * 180 / Math.PI;
         camera.updateProjectionMatrix();
+        if (stage.clipBelow) node.style.height = `${Math.max(0, stage.clipBelow(w, h))}px`;
     };
     layout(W, H);
 
@@ -263,16 +310,31 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
     const t0 = performance.now();
     const draw = (/** @type {number} */ now) => {
         // Reduced motion: the settled picture, still
-        const time = reduced ? cubeAt + 3000 : now - t0;
-        const amt = emergence(time, cubeAt);
+        const time = reduced ? cubeAt + Math.max(3000, stage.descend ?? 0, stage.fadeIn ?? 0) : now - t0;
+        let amt = emergence(time, cubeAt);
+        if (stage.descend) {
+            // Lowered from above the screen: the worker's cables follow the same curve (BorgQueenGLWorker.js)
+            const a = Math.min(1, Math.max(0, (time - cubeAt) / stage.descend));
+            const drop = (1 - (1 - Math.pow(1 - a, 3))) * (parseFloat(canvas.style.top) + side / 2 + 2 * unitPx);
+            canvas.style.transform = `translateY(${-drop}px)`;
+            amt = time >= cubeAt ? 1 : 0;
+        }
+        if (stage.fadeIn) amt = Math.min(1, Math.max(0, (time - cubeAt) / stage.fadeIn));
         canvas.style.opacity = String(amt);
         if (amt <= 0) return;
         const t = reduced ? 0 : time;
-        if (portrait) spin.rotation.set(0.04, 0.35 * Math.sin(t * 0.00025), 0.03 * Math.sin(t * 0.0004));
+        const sway = pres.sway ?? 1;
+        if (portrait) spin.rotation.set(0.04 * sway, 0.35 * sway * Math.sin(t * 0.00025), 0.03 * sway * Math.sin(t * 0.0004));
+        // Edge on and level, the underside showing: turned first, then tipped back
+        else if (loom) spin.rotation.set(-0.3, Math.PI / 4 + 0.12 * Math.sin(t * 0.00013), 0, 'XYZ');
         else spin.rotation.set(0.42, t * 0.00021, 0.18, 'ZXY');
-        spin.position.y = portrait ? 0.04 * Math.sin(t * 0.0006) : 0;
-        spin.scale.setScalar(0.35 + 0.65 * amt);
+        spin.position.y = portrait ? 0.04 * sway * Math.sin(t * 0.0006) : 0;
+        spin.scale.setScalar(stage.fadeIn || stage.descend ? 1 : arrives ? 0.1 + 0.9 * amt : 0.35 + 0.65 * amt);
         wiggleTime.value = t;
+        if (stage.descend && stage.pin !== undefined) {
+            wiggled.pinAt.value = stage.pin;
+            wiggled.pin.value = Math.min(1, Math.max(0, (time - cubeAt - stage.descend * 0.85) / (stage.descend * 0.15)));
+        }
         const out = render(scene, camera, side, side);
         if (!out) return;
         if (target) present(target, out, side, side);
@@ -283,11 +345,23 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         }
         stats.frames++;
     };
+    // Once the model has arrived it only sways: a slow sway looks the same drawn a dozen
+    // times a second, and drawing it at the screen's rate was the scene's largest cost on a
+    // tablet (A9+, 2026-12-22: the assault 45 fps with the cube drawn every frame, 69 without
+    // it). Until it has arrived (emerging, descending, fading in) every frame is drawn.
+    const settledFps = stage.fps ?? pres.fps ?? (loom ? 12 : portrait ? (pres.wiggle?.length ? 30 : 15) : 30);
+    const settledAt = cubeAt + Math.max(3000, stage.descend ?? 0, stage.fadeIn ?? 0) + 300;
+    let lastDraw = -Infinity;
     const frame = (/** @type {number} */ now) => {
         if (stopped) return;
+        if (!reduced && now - t0 > settledAt && now - lastDraw < 1000 / settledFps - 4) {
+            raf = requestAnimationFrame(frame);
+            return;
+        }
+        lastDraw = now;
         draw(now);
         // still: draw until the model is out, then stop
-        if (reduced && emergence(cubeAt + 3000, cubeAt) >= 1 && stats.frames > 0) { raf = null; return; }
+        if (reduced && stats.frames > 0) { raf = null; return; }
         raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -299,7 +373,7 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         // the clone shares geometry and textures with the kept file; only the wiggle copies are its own
         for (const m of wiggled.materials) m.dispose();
         release(user);
-        canvas.remove();
+        node.remove();
     }
 
     return {
@@ -312,6 +386,9 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         motion(r) {
             reduced = r;
             if (!stopped && raf === null) raf = requestAnimationFrame(frame);
+        },
+        raise() {
+            if (!stopped) parent.insertBefore(node, after.nextSibling);
         },
         stop() {
             if (!stopped) stop();

@@ -14,10 +14,11 @@ import { withBorgFace, BORG_FACE_GLSL } from '../../src/core/screen-effects/effe
  * moved out, 968865cc...); moved 2026-11-29 for the K4 frame watchdog
  * (_requestFrame), 'ready' after the first drawn frame and the diag messages; moved
  * 2026-12-14 for `cubeStyle: model` (the darkening without a cube, the 'cube' message,
- * `cube` in the diag messages). A change to the worker moves it on purpose; the split
- * itself must never change the bytes.
+ * `cube` in the diag messages); moved 2026-12-23 for the detailed cube's pose (a vertical
+ * edge toward the screen, seen from a little below, as the model's 'loom'). A change to the
+ * worker moves it on purpose; the split itself must never change the bytes.
  */
-const BEFORE = '06d6d4685d5bd69d014546784c8ade25d885b2356bfeb287aff7497735addffc';
+const BEFORE = '12e27c278e7ea9b007c4e318dd7cdff8245148801e16fd8524f30e1fc962a3ca';
 
 test('the assembled Borg worker is byte-identical to the worker before the split', () => {
   const src = readFileSync(new URL('../../src/core/screen-effects/effects/BorgAssimilationGLWorker.js', import.meta.url), 'utf8');

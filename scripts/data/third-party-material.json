@@ -330,6 +330,29 @@
    "ships": [
     "bundle"
    ]
+  },
+  {
+   "id": "sketchfab-mtrefurt19-locutus",
+   "name": "Locutus of Borg 3D model (mtrefurt19)",
+   "url": "https://sketchfab.com/mtrefurt19",
+   "authors": "mtrefurt19 (on Sketchfab)",
+   "copyright": [
+    "\"Locutus Of Borg\" by mtrefurt19, https://sketchfab.com/3d-models/locutus-of-borg-13f9f01b8650451a80926aeba722678f"
+   ],
+   "license": "CC-BY-4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "license_files": [
+    "scripts/data/licenses/CC-BY-4.0.txt"
+   ],
+   "uses": "A textured 3D model of Locutus of Borg of Star Trek: The Next Generation (a standing figure), published by the author on Sketchfab under CC BY 4.0. The file's material and node names (tripo_material, tripo_node) say it was generated with Tripo, an image-to-3D tool; the picture it was generated from is not known. A Borg intro model (builtin:borg_locutus): he stands in the alcove beside the Queen; also available to the astrometrics card.",
+   "summary": "The Locutus of Borg model",
+   "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: its seven mesh parts joined into one mesh and reduced from about 746,000 to 70,000 triangles (meshoptimizer), the node tree removed, the texture coordinates renumbered (colour 0, normal 1, metal and roughness 2, the unused set dropped), textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization). The material and the file's own credit are unchanged.",
+   "paths": [
+    "src/assets/models/sketchfab/borg-locutus.glb"
+   ],
+   "ships": [
+    "bundle"
+   ]
   }
  ],
  "own": {
@@ -337,7 +360,7 @@
   "paths": [
    "src/assets/models/*.glb",
    "src/assets/msd/galaxy-class-lineart.svg",
-      "src/core/packs/components/warp_core/**",
+   "src/core/packs/components/warp_core/**",
    "src/assets/images/astro-studio/**",
    "src/assets/images/chart-types/**",
    "src/assets/images/picker/**",

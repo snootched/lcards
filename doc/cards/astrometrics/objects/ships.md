@@ -336,6 +336,7 @@ objects:
 | `builtin:borg_cube` | The Borg cube of The Next Generation, textured: "Star Trek TNG Borg Cube" by Crusty Bread ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The model the [Borg intro](/core/borg#a-3d-model-in-place-of-the-cube) shows with `cube: model` and no `src`. | - |
 | `builtin:borg_sphere` | A Borg sphere, textured: "Borg Sphere Variant 1" by Crusty Bread ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). | - |
 | `builtin:borg_queen` | The Borg Queen of First Contact (head, shoulders, spine and cables), textured: "Borg Queen" by P3nT4gR4m ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). | - |
+| `builtin:borg_locutus` | Locutus of Borg of The Next Generation, a standing figure, textured: "Locutus Of Borg" by mtrefurt19 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), reduced to about 70,000 triangles. | - |
 | `builtin:utopia_planitia_drydock` | A drydock of the Utopia Planitia Fleet Yards over Mars, sized for a Galaxy-class ship: about 760 m long, the bow end toward +z. Place several for the yards. | `frame` (ribs and rails), `deck`, `keel`, `lights`, `berth` (where a ship sits), `bow`, `stern` |
 
 ## cube

@@ -1,8 +1,9 @@
 # Pictures for doc/releases/2026.12.3.md: node scripts/release-shots.mjs 2026.12.3 [name] --gif
 # Only lcards_test entities: the test power meters and wind sensors are template sensors that
 # follow the clock (tests/ha/ha-client.mjs TEST_POWER, TEST_WIND). performance.webp,
-# layout-entrance.webm and keypad.webm (with its poster keypad.webp: 43 s, too long for a GIF)
-# were made by hand.
+# layout-entrance.webm, keypad.webm (with its poster keypad.webp: 43 s, too long for a GIF)
+# and borg-scenes.webm (with its poster borg-scenes.webp: 41 s, cut from a recording of the
+# scenes on the dev Home Assistant) were made by hand.
 
 # Six power lines split into a small chart per series with the chip, then join back.
 - name: chart-split
@@ -329,30 +330,6 @@
     - dragTo: ['.sankey-board .board-chip:has-text("Solar")', '.sankey-board .board-box:has(.board-box-head .board-chip:has-text("Ship")) > .board-fed', 1100]
     - wait: 1500
   duration: 400
-
-# The Borg intro with the Borg Queen model, in this browser only (no action is called, so
-# no other screen of the dev Home Assistant turns Borg).
-- name: borg-queen
-  kind: video
-  path: /lcards-test/cards
-  viewport: [1100, 620]
-  # cropped to the middle of the screen, where the model stands (a box of our own to crop to);
-  # the intro only runs while the screen is being recorded, so the whole intro is recorded and
-  # the clip is cut by hand to the part with the Queen (ffmpeg -ss 9.5 -t 5.5). No --gif: the clip is too busy for a small GIF, so the
-  # page gives it a poster (a frame saved by hand as borg-queen.webp)
-  selector: '#lcards-shot-crop'
-  steps:
-    - wait: 2500
-    - eval: |
-        const box = document.createElement('div');
-        box.id = 'lcards-shot-crop';
-        box.style.cssText = 'position:fixed;left:240px;top:90px;width:620px;height:440px;pointer-events:none;z-index:2147483647';
-        document.body.appendChild(box);
-  video_steps:
-    - eval: |
-        window.lcards.core.borgAssimilationManager.assimilate({ duration: 30000, sound: false, intro: { canvas: { cube: true, cubeStyle: 'model', src: 'builtin:borg_queen' } } });
-    - wait: 14500
-  duration: 200
 
 # Values that glide: a data grid sorted by state, whose rows glide past each other as the
 # numbers change, beside a button whose border and background follow one of them.
