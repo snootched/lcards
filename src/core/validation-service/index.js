@@ -413,7 +413,11 @@ export class CoreValidationService {
       return this._validatePrimitive(data, schema, result, path);
     }
 
-    if (schema.type === 'object') {
+    // A branch that only names keys (`anyOf: [{ required: ['entity'] }, { required: ['key'] }]`
+    // on an object) has no type of its own: it is about the object it is a branch of
+    const keysOnly = schema.type === undefined && (Array.isArray(schema.required) || schema.properties)
+      && data !== null && typeof data === 'object' && !Array.isArray(data);
+    if (schema.type === 'object' || keysOnly) {
       this._validateObject(data, schema, result, path);
     } else if (schema.type === 'array') {
       this._validateArray(data, schema, result, path);
