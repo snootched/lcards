@@ -19,7 +19,7 @@ const SHOTS = process.env.BORG_SHOTS;
 async function play(page, params = {}) {
     await mountCase(page, 'button-on-show');
     await page.evaluate((p) => {
-        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, seed: 7, ...p });
+        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, tendrilsPerSite: 8, seed: 7, ...p });
     }, params);
     const canvas = page.locator('canvas[data-lcards-renderer]');
     await expect(canvas).toHaveCount(1);
