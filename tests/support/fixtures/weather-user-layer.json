@@ -1,0 +1,32 @@
+{
+  "contract": 1,
+  "sources": {
+    "user_local_radar": {
+      "name": "My regional radar",
+      "url": "https://radar.example.org/about",
+      "credit": "Radar data: Example Weather Service",
+      "credit_short": "Example Weather Service",
+      "requires_key": true,
+      "auth": { "in": "query", "name": "apikey" }
+    }
+  },
+  "layers": {
+    "user_local_radar": {
+      "name": "My regional radar",
+      "kind": "overlay",
+      "replaces": "radar_north_america",
+      "default_opacity": 0.8,
+      "source": "user_local_radar",
+      "fetch": {
+        "type": "xyz",
+        "url": "https://{host}/tiles/{time}/{z}/{x}/{y}.png",
+        "projection": "web_mercator"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "PT10M", "lag": "PT10M", "past": "PT2H", "max_gap": "PT20M" },
+      "refresh": 600,
+      "history": "PT2H",
+      "size": [2048, 1024],
+      "coverage": [-10.5, 49.5, 2.5, 61.0]
+    }
+  }
+}

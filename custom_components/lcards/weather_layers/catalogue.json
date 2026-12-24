@@ -1,0 +1,141 @@
+{
+  "contract": 1,
+  "sources": {
+    "nasa_gibs": {
+      "name": "NASA GIBS",
+      "url": "https://www.earthdata.nasa.gov/gibs",
+      "credit": "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).",
+      "credit_short": "NASA GIBS",
+      "terms_url": "https://nasa-gibs.github.io/gibs-api-docs/",
+      "requires_key": false
+    },
+    "eccc": {
+      "name": "Environment and Climate Change Canada",
+      "url": "https://eccc-msc.github.io/open-data/en/",
+      "credit": "Data Source: Environment and Climate Change Canada",
+      "credit_short": "Environment and Climate Change Canada",
+      "licence_url": "https://eccc-msc.github.io/open-data/en/licence/",
+      "terms_url": "https://eccc-msc.github.io/open-data/en/usage-policy/",
+      "requires_key": false
+    },
+    "live_cloud_maps": {
+      "name": "Live cloud maps",
+      "url": "https://github.com/matteason/live-cloud-maps",
+      "credit": "Contains modified EUMETSAT data",
+      "credit_short": "Contains modified EUMETSAT data",
+      "licence_url": "https://www.eumetsat.int/eumetsat-data-licensing",
+      "terms_url": "https://github.com/matteason/live-cloud-maps#licence--attribution",
+      "requires_key": false
+    },
+    "cloudy_marble": {
+      "name": "Cloudy Marble",
+      "url": "https://github.com/adejong5/cloudy-marble",
+      "credit": "Clouds: Cloudy Marble, from NOAA satellite data including imagery from EUMETSAT and the Japan Meteorological Agency.",
+      "credit_short": "Cloudy Marble, from NOAA satellite data including imagery from EUMETSAT and the Japan Meteorological Agency",
+      "terms_url": "https://clouds.duotronic.dev/docs/credits",
+      "requires_key": false
+    }
+  },
+  "layers": {
+    "clouds": {
+      "name": "Clouds",
+      "kind": "overlay",
+      "default_opacity": 0.5,
+      "sources": [
+        {
+          "source": "live_cloud_maps",
+          "fetch": {
+            "type": "image",
+            "url": "https://clouds.matteason.co.uk/images/2048x1024/clouds-alpha.png",
+            "projection": "equirectangular"
+          },
+          "time": { "mode": "latest", "basis": "fetched", "from": "fetched", "step": "PT3H" },
+          "refresh": 10800,
+          "history": "P1D",
+          "size": [2048, 1024],
+          "coverage": "global"
+        },
+        {
+          "source": "cloudy_marble",
+          "opt_in": true,
+          "fetch": {
+            "type": "image",
+            "url": "https://clouds.duotronic.dev/images/2048x1024/clouds-alpha.png",
+            "projection": "equirectangular"
+          },
+          "time": {
+            "mode": "latest",
+            "basis": "observed",
+            "from": "sidecar",
+            "sidecar": { "url": "https://clouds.duotronic.dev/images/layers.json", "field": "time" },
+            "step": "PT3H"
+          },
+          "refresh": 10800,
+          "history": "P1D",
+          "size": [2048, 1024],
+          "coverage": "global"
+        }
+      ]
+    },
+    "precipitation": {
+      "name": "Precipitation rate",
+      "kind": "overlay",
+      "aliases": ["rain"],
+      "default_opacity": 1,
+      "source": "nasa_gibs",
+      "fetch": {
+        "type": "wms",
+        "version": "1.1.1",
+        "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+        "params": { "LAYERS": "IMERG_Precipitation_Rate_30min", "TIME": "{time}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "PT30M", "lag": "PT8H", "settle": "PT12H", "past": "P3D", "max_gap": "PT1H" },
+      "refresh": 1800,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "radar_north_america": {
+      "name": "Radar, North America",
+      "kind": "overlay",
+      "default_opacity": 0.9,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "RADAR_1KM_RRAI", "TIME": "{time}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "PT6M", "discover": "capabilities", "lag": "PT6M", "past": "PT3H", "max_gap": "PT12M" },
+      "refresh": 360,
+      "history": "PT3H",
+      "size": [2048, 1024],
+      "coverage": [-170.32, 16.93, -50.0, 67.19]
+    },
+    "air_temperature": {
+      "name": "Air temperature",
+      "kind": "field",
+      "unit": "°C",
+      "legend": {
+        "image": "https://geo.weather.gc.ca/geomet?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=GDPS_15km_AirTemp_2m&format=image/png&STYLE=TEMPERATURE-LINEAR"
+      },
+      "default_opacity": 0.7,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "GDPS_15km_AirTemp_2m", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P10D", "max_gap": "PT3H" },
+      "refresh": 3600,
+      "history": "P3D",
+      "history_step": "PT3H",
+      "size": [2048, 1024],
+      "coverage": "global"
+    }
+  }
+}

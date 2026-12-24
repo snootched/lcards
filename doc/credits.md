@@ -65,6 +65,17 @@ They make tinkering with Home Assistant dashboards genuinely fun.
 
 [**lcars** (joernweissenborn)](https://github.com/joernweissenborn/lcars): the SVG used inline in the D-pad control.
 
+## Data Feeds
+
+Weather layers are fetched by the LCARdS integration from these providers, and only for the layers an administrator has turned on. Every visible layer shows its provider's credit line on the card. LCARdS is not affiliated with or endorsed by any of them.
+
+| Provider | Used for | Credit | Terms |
+| --- | --- | --- | --- |
+| [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/en/) | Radar for North America, global forecasts | Data Source: Environment and Climate Change Canada | [End-use licence](https://eccc-msc.github.io/open-data/en/licence/) |
+| [NASA GIBS](https://www.earthdata.nasa.gov/gibs) | Precipitation rate | We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). | [Data use guidance](https://nasa-gibs.github.io/gibs-api-docs/) |
+| [Live cloud maps](https://github.com/matteason/live-cloud-maps) by Matt Eason | Clouds | Contains modified EUMETSAT data | [EUMETSAT data licensing](https://www.eumetsat.int/eumetsat-data-licensing); the maps themselves are CC0 |
+| [Cloudy Marble](https://github.com/adejong5/cloudy-marble) by adejong5 | Clouds, when selected | Clouds: Cloudy Marble, from NOAA satellite data including imagery from EUMETSAT and the Japan Meteorological Agency. | [Credits and terms](https://clouds.duotronic.dev/docs/credits) |
+
 ## Bundled Libraries
 
 LCARdS is built on these open source libraries. The table is generated from the installed packages at each docs build, so versions and licenses match the release these docs describe. Libraries marked **On demand** load only when a card or editor needs them (charts, the astrometrics card, the editors).

@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://lcards.unimatrix01.ca/schema/weather-catalogue-1.json",
+  "title": "LCARdS weather layer catalogue, contract version 1",
+  "description": "The layers the LCARdS integration can fetch, and the sources they come from. A user's own layers are kept in the same format. Readers ignore fields they do not know; this schema is strict so that a misspelt field in a catalogue is caught.",
+  "type": "object",
+  "required": ["contract", "sources", "layers"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": { "const": 1, "description": "The contract version." },
+    "sources": {
+      "type": "object",
+      "description": "Providers, by id.",
+      "propertyNames": { "$ref": "#/definitions/id" },
+      "additionalProperties": { "$ref": "#/definitions/source" }
+    },
+    "layers": {
+      "type": "object",
+      "description": "Layers, by id. An id says what the layer shows, never where it comes from.",
+      "propertyNames": {
+        "allOf": [
+          { "$ref": "#/definitions/id" },
+          { "not": { "enum": ["frames", "latest", "catalogue"] } }
+        ]
+      },
+      "additionalProperties": { "$ref": "#/definitions/layer" }
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+      "maxLength": 48,
+      "description": "Lowercase words joined by underscores. The hyphen form of an id is read as the same id."
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+      "description": "An ISO 8601 duration of days, hours, minutes and seconds, such as PT30M or P3D."
+    },
+    "https_url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "source": {
+      "type": "object",
+      "required": ["name", "url", "credit", "credit_short", "requires_key"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The provider's name." },
+        "url": { "$ref": "#/definitions/https_url", "description": "The provider's page; the credits panel links to it." },
+        "credit": { "type": "string", "minLength": 1, "description": "The exact credit text the provider asks for." },
+        "credit_short": { "type": "string", "minLength": 1, "maxLength": 120, "description": "The line the source tag shows. Where the provider requires particular words on the display, these are those words." },
+        "licence_url": { "$ref": "#/definitions/https_url", "description": "The licence the data is under." },
+        "terms_url": { "$ref": "#/definitions/https_url", "description": "The page the credit text and the usage rules were read from." },
+        "requires_key": { "type": "boolean", "description": "The user must enter their own key for this source." },
+        "auth": {
+          "type": "object",
+          "description": "Where a key goes. The request is built when it is sent; a key is never part of a URL template.",
+          "required": ["in", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "in": { "enum": ["query", "header"] },
+            "name": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "fetch": {
+      "type": "object",
+      "required": ["type", "url", "projection"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["image", "wms", "xyz"], "description": "One whole picture; a WMS GetMap request; a tile pyramid stitched on the server." },
+        "version": { "enum": ["1.1.1", "1.3.0"], "description": "wms only: the WMS version, which decides how the reference system is named and the box ordered." },
+        "url": { "$ref": "#/definitions/https_url", "description": "The request template. Tokens: {time}, {date}, {run}, and for tiles {host}, {path}, {z}, {x}, {y}." },
+        "params": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Query parameters; values may hold the same tokens." },
+        "index": { "$ref": "#/definitions/https_url", "description": "For a feed that publishes a list of frames: the address of that list." },
+        "projection": { "enum": ["equirectangular", "web_mercator"], "description": "What the source returns. The cache always stores equirectangular." }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "wms" } } }, "then": { "required": ["version", "params"] } }
+      ]
+    },
+    "time": {
+      "type": "object",
+      "required": ["mode", "basis"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["latest", "dated", "forecast"], "description": "The source serves only its newest picture; any observed time in range; or forecast times from a model run." },
+        "basis": { "enum": ["observed", "valid", "published", "fetched"], "description": "What a frame's time means." },
+        "from": { "enum": ["last_modified", "sidecar", "fetched"], "description": "latest only: where the frame's time is read." },
+        "sidecar": {
+          "type": "object",
+          "description": "from: sidecar. A JSON file that holds the picture's time.",
+          "required": ["url", "field"],
+          "additionalProperties": false,
+          "properties": {
+            "url": { "$ref": "#/definitions/https_url" },
+            "field": { "type": "string", "minLength": 1, "description": "The name of the top-level field that holds the time." }
+          }
+        },
+        "step": { "$ref": "#/definitions/duration", "description": "Spacing of frames." },
+        "run_step": { "$ref": "#/definitions/duration", "description": "forecast only: spacing of model runs." },
+        "discover": { "enum": ["capabilities", "index"], "description": "Where the available times are read from the source itself." },
+        "lag": { "$ref": "#/definitions/duration", "description": "Used when times cannot be discovered: how long after observation a frame can be expected." },
+        "settle": { "$ref": "#/definitions/duration", "description": "An empty picture for a time newer than this is not published yet and is asked for again." },
+        "past": { "$ref": "#/definitions/duration", "description": "How far back the source reaches." },
+        "future": { "$ref": "#/definitions/duration", "description": "How far ahead the source reaches." },
+        "max_gap": { "$ref": "#/definitions/duration", "description": "The furthest a frame may lie before the time asked for and still be shown." }
+      },
+      "allOf": [
+        { "if": { "properties": { "mode": { "const": "latest" } } }, "then": { "required": ["from", "step"] }, "else": { "required": ["step", "max_gap"], "anyOf": [{ "required": ["discover"] }, { "required": ["lag"] }] } },
+        { "if": { "properties": { "mode": { "const": "forecast" } } }, "then": { "required": ["run_step"], "properties": { "basis": { "const": "valid" } } } },
+        { "if": { "properties": { "from": { "const": "sidecar" } }, "required": ["from"] }, "then": { "required": ["sidecar"] } },
+        { "if": { "properties": { "from": { "const": "fetched" } }, "required": ["from"] }, "then": { "properties": { "basis": { "const": "fetched" } } } }
+      ]
+    },
+    "feed": {
+      "description": "One way to fetch a layer: the fields a layer carries directly when it has a single source, and each entry of its sources list otherwise.",
+      "properties": {
+        "source": { "$ref": "#/definitions/id", "description": "A key of sources." },
+        "opt_in": { "type": "boolean", "description": "Never chosen automatically: the user must select this source." },
+        "fetch": { "$ref": "#/definitions/fetch" },
+        "time": { "$ref": "#/definitions/time" },
+        "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks for a new frame." },
+        "history": { "$ref": "#/definitions/duration", "description": "How far back fetched frames are kept by default." },
+        "history_step": { "$ref": "#/definitions/duration", "description": "A coarser spacing to keep in the history." },
+        "size": { "type": "array", "items": [{ "type": "integer", "minimum": 256, "maximum": 4096 }, { "type": "integer", "minimum": 128, "maximum": 2048 }], "minItems": 2, "maxItems": 2, "description": "Pixels of the cached picture, width then height, 2 to 1." },
+        "coverage": {
+          "description": "Where the layer has data: the whole globe, or a box as west, south, east, north in degrees.",
+          "oneOf": [
+            { "const": "global" },
+            { "type": "array", "items": { "type": "number", "minimum": -180, "maximum": 180 }, "minItems": 4, "maxItems": 4 }
+          ]
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Display name." },
+        "kind": { "enum": ["field", "overlay"], "description": "A field covers the planet, one at a time; an overlay is mostly transparent." },
+        "aliases": { "type": "array", "items": { "$ref": "#/definitions/id" }, "uniqueItems": true, "description": "Other ids that resolve to this layer." },
+        "unit": { "type": "string", "description": "The unit of a field's values, for the legend." },
+        "legend": {
+          "description": "A field's colour scale: value and colour stops, or a legend picture the integration fetches and caches with the layer.",
+          "oneOf": [
+            { "type": "object", "required": ["stops"], "additionalProperties": false, "properties": { "stops": { "type": "array", "minItems": 2, "items": { "type": "array", "items": [{ "type": "number" }, { "type": "string" }], "minItems": 2, "maxItems": 2 } } } },
+            { "type": "object", "required": ["image"], "additionalProperties": false, "properties": { "image": { "$ref": "#/definitions/https_url" } } }
+          ]
+        },
+        "default_opacity": { "type": "number", "minimum": 0, "maximum": 1, "description": "Starting opacity in a console." },
+        "replaces": { "$ref": "#/definitions/id", "description": "User layers only: the built-in layer this one becomes a source of." },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The ways to fetch this layer, in order of preference. The first entry without opt_in is used until the user chooses another.",
+          "items": {
+            "allOf": [{ "$ref": "#/definitions/feed" }],
+            "type": "object",
+            "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"],
+            "propertyNames": { "enum": ["source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage"] }
+          }
+        }
+      },
+      "propertyNames": { "enum": ["name", "kind", "aliases", "unit", "legend", "default_opacity", "replaces", "sources", "source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage"] },
+      "oneOf": [
+        { "required": ["sources"], "not": { "anyOf": [{ "required": ["source"] }, { "required": ["fetch"] }, { "required": ["time"] }] } },
+        { "allOf": [{ "$ref": "#/definitions/feed" }], "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"], "not": { "required": ["sources"] } }
+      ]
+    }
+  }
+}

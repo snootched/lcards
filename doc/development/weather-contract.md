@@ -1,0 +1,308 @@
+# Weather Layer Contract
+
+Developer reference for the four formats the weather console is built on: the layer catalogue, the layer endpoint, console state and the source tag. They are the only parts other code may rely on. This is contract version 1.
+
+::: warning Being built
+The catalogue file and its schema exist. The endpoint, the console state commands and the source tag are specified here and are not in a released version yet. Check the capabilities below before using either feature.
+:::
+
+---
+
+## Versioning And Discovery
+
+**The integration says what it supports, and every reply carries the contract version.**
+
+- The `lcards/info` reply lists two capability strings beside the existing ones: `weather_layers` and `console_state`. Frontend code reads them through `window.lcards.core.integrationService.capabilities`.
+- The catalogue and every endpoint reply carry `"contract": 1`.
+- Adding a field, a layer or a route keeps the version. Removing one, or changing what one means, raises it, and the old version is served for at least one further release.
+- A reader ignores fields it does not know.
+
+| Missing capability | What a card does |
+| --- | --- |
+| `weather_layers` | A catalogue layer does not load and its source tag reads `NO SERVICE` |
+| `console_state` | A `key` binding resolves to its `default` |
+
+---
+
+## Layer Catalogue
+
+**One JSON file lists every layer the integration can fetch and every source a layer can come from.**
+
+- It ships with the integration as `custom_components/lcards/weather_layers/catalogue.json`, with its JSON Schema beside it as `catalogue.schema.json`. It is the only place a feed address is written.
+- The frontend receives it from the integration. It is not part of the bundle.
+- Every layer is off until an administrator enables it, so nothing is fetched for a layer the household does not use. The catalogue has no "enabled by default" field.
+- No display contacts a provider. The integration fetches each feed once and serves it from a cache.
+
+```json
+{
+  "contract": 1,
+  "sources": {
+    "eccc": {
+      "name": "Environment and Climate Change Canada",
+      "url": "https://eccc-msc.github.io/open-data/en/",
+      "credit": "Data Source: Environment and Climate Change Canada",
+      "credit_short": "Environment and Climate Change Canada",
+      "licence_url": "https://eccc-msc.github.io/open-data/en/licence/",
+      "requires_key": false
+    }
+  },
+  "layers": {
+    "air_temperature": {
+      "name": "Air temperature",
+      "kind": "field",
+      "unit": "°C",
+      "default_opacity": 0.7,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "GDPS_15km_AirTemp_2m", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P10D", "max_gap": "PT3H" },
+      "refresh": 3600,
+      "history": "P3D",
+      "history_step": "PT3H",
+      "size": [2048, 1024],
+      "coverage": "global"
+    }
+  }
+}
+```
+
+### Sources
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The provider's name |
+| `url` | string | The provider's page; the credits panel links to it |
+| `credit` | string | The exact credit text the provider asks for |
+| `credit_short` | string | The line the source tag shows. Where the provider requires particular words on the display, these are those words |
+| `licence_url` | string, optional | The licence the data is under |
+| `terms_url` | string, optional | The page the credit text and the usage rules were read from |
+| `requires_key` | boolean | The user must enter their own key for this source |
+| `auth` | `{ "in": "query" or "header", "name" }`, optional | Where a key goes. The request is built when it is sent; a key is never part of an address template |
+
+### Layers
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | Display name |
+| `kind` | `field` or `overlay` | A field covers the planet, one at a time; an overlay is mostly transparent |
+| `aliases` | list of ids, optional | Other ids that resolve to this layer |
+| `unit` | string, optional | The unit of a field's values, for the legend |
+| `legend` | object, optional | `{ "stops": [[value, colour], ...] }`, or `{ "image": address }` for a legend picture the integration fetches and caches with the layer |
+| `default_opacity` | number, 0 to 1 | Starting opacity in a console |
+| `sources` | list, optional | Several ways to fetch the layer; see [Several Sources For One Layer](#several-sources-for-one-layer) |
+| `replaces` | id, optional | User layers only: the built-in layer this one becomes a source of |
+
+A layer with one source carries the feed fields directly. A layer with several carries them in each entry of `sources`.
+
+| Feed field | Type | Meaning |
+| --- | --- | --- |
+| `source` | id | A key of `sources` at the top of the file |
+| `opt_in` | boolean, optional | Never chosen automatically: the user must select this source |
+| `fetch.type` | `image`, `wms` or `xyz` | One whole picture; a WMS GetMap request; a tile pyramid stitched on the server |
+| `fetch.version` | `1.1.1` or `1.3.0` | `wms` only. The two versions name the reference system differently and order the box differently; the fetcher builds the request from this |
+| `fetch.url`, `fetch.params` | string, object | The request template. Tokens: `{time}` (ISO timestamp, UTC), `{date}` (a day, for daily layers), `{run}` (a forecast's model run), and for tiles `{host}`, `{path}`, `{z}`, `{x}`, `{y}`. A feed uses `{time}` or `{date}`, never both |
+| `fetch.index` | string, optional | For a feed that publishes a list of frames: the address of that list |
+| `fetch.projection` | `equirectangular` or `web_mercator` | What the source returns. The cache always stores equirectangular |
+| `time` | object | See [Time](#time) |
+| `refresh` | seconds, 60 or more | How often the integration checks for a new frame |
+| `history` | duration | How far back fetched frames are kept by default. `history_step` may name a coarser spacing to keep |
+| `size` | `[width, height]` | Pixels of the cached picture, 2 to 1 |
+| `coverage` | `global` or `[west, south, east, north]` | Where the layer has data. A layer with a box is fetched for that box and placed on a transparent global picture |
+
+Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
+
+### Time
+
+**A frame is one picture of a layer at one time, and for a forecast, from one model run.**
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `mode` | `latest`, `dated` or `forecast` | The source serves only its newest picture; any observed time in range; or forecast times from a model run |
+| `basis` | `observed`, `valid`, `published` or `fetched` | What a frame's time means: when it was observed, the time a forecast is valid for, when the source published it, or only when LCARdS fetched it |
+| `from` | `last_modified`, `sidecar` or `fetched` | `latest` only: where the frame's time is read. `fetched` sets the basis to `fetched` |
+| `sidecar` | `{ "url", "field" }` | With `from: sidecar`: a JSON file and the top-level field in it that holds the picture's time |
+| `step` | duration | The finest spacing of frames. Where the source lists its times, that list is what counts: a forecast is often hourly at first and three-hourly later |
+| `run_step` | duration | `forecast` only: spacing of model runs |
+| `discover` | `capabilities` or `index`, optional | Where the available times are read from the source itself: a per-layer WMS capabilities request, or `fetch.index` |
+| `lag` | duration | Used when times cannot be discovered: how long after observation a frame can be expected. A `dated` or `forecast` feed has `discover`, `lag` or both |
+| `settle` | duration, optional | An empty picture for a time newer than this is "not published yet" and is asked for again; an older one is recorded as empty |
+| `past`, `future` | duration, optional | How far the source reaches back and ahead |
+| `max_gap` | duration | The furthest a frame may lie before the time asked for and still be shown. Beyond it the layer has no data for that time |
+
+- **Forecast layers.** Every request names its model run. The run asked for is the newest run the source lists that covers the valid time. A frame from a newer run replaces the cached one for the same valid time.
+- **Newest-only sources.** A `latest` source has no history of its own: the cache holds past frames only from the time it began fetching. Where the source publishes no time for its picture, the frame's time is the fetch time, its basis is `fetched`, and the source tag shows it as "RECEIVED".
+- **A reply is a frame only if it is a picture.** Some sources answer an error with status 200 and an XML body, and some answer a time they do not have yet with a valid, fully transparent picture.
+
+### Several Sources For One Layer
+
+**A layer id names what the layer shows. Where it comes from is a separate choice.**
+
+- `sources` is an ordered list of feeds. The first entry without `opt_in` is used until the user chooses another.
+- An entry with `"opt_in": true` is never chosen automatically.
+- Requests name the layer only, so a dashboard never changes when the source does. Frames are cached per layer and source.
+
+```json
+"clouds": {
+  "name": "Clouds",
+  "kind": "overlay",
+  "sources": [
+    {
+      "source": "live_cloud_maps",
+      "fetch": { "type": "image", "url": "https://clouds.matteason.co.uk/images/2048x1024/clouds-alpha.png", "projection": "equirectangular" },
+      "time": { "mode": "latest", "basis": "fetched", "from": "fetched", "step": "PT3H" },
+      "refresh": 10800,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global"
+    }
+  ]
+}
+```
+
+### Layer Names
+
+**Layer ids are shared words, so that LCARdS and other projects can exchange layers by name.**
+
+- An id is lowercase words joined by underscores: `sea_temperature`. The hyphen form is read as the same id.
+- An id says what the layer shows, never where it comes from: `clouds`, not the name of a satellite operator. A regional variant adds the region: `radar_north_america`.
+- `frames`, `latest` and `catalogue` are route words and cannot be layer ids.
+- The prefix `user_` is kept for user layers.
+
+### User Layers
+
+**A user's own layer is a catalogue entry in the same format, kept in the integration's settings instead of the catalogue file.**
+
+- Its layer id and its source id start with `user_`. The source entry holds the credit text and link the user supplied; both are required.
+- It is fetched, cached and served exactly as a built-in layer.
+- With `replaces` set to a built-in id it becomes one more source of that layer, selected, so an existing console keeps working. Removing it restores the previous source.
+
+### The Four Layers In The File Today
+
+| Layer | Source | Time | Covers |
+| --- | --- | --- | --- |
+| `clouds` | Live cloud maps (EUMETSAT data); Cloudy Marble as an opt-in source | Newest only, every 3 hours | Global |
+| `precipitation` | NASA GIBS, IMERG half-hourly rate | Observed, every 30 minutes, hours behind | Global |
+| `radar_north_america` | Environment and Climate Change Canada, 1 km radar composite | Observed, every 6 minutes, the last 3 hours | 170° W to 50° W, 17° N to 67° N |
+| `air_temperature` | Environment and Climate Change Canada, global forecast | Forecast from the global model (physics-based, 15 km): hourly for three and a half days, then every 3 hours to 10 days ahead, a new run every 12 hours | Global |
+
+---
+
+## Layer Endpoint
+
+**The endpoint serves cached frames from the user's own Home Assistant server. Every route needs a signed-in user.**
+
+| Route | Returns |
+| --- | --- |
+| `GET /api/lcards/weather/catalogue` | The catalogue, with `enabled` and `available` added to each layer |
+| `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty" }] }`. `offered` is what the source has; `frames` is what the cache holds |
+| `GET /api/lcards/weather/{layer}/latest` | The newest cached frame |
+| `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
+
+- **Query.** `size` returns the frame scaled to that width: 256, 512, 1024 or the native width.
+- **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
+- **A time the cache lacks.** If the source offers that time, the request starts a fetch and answers 503 with `Retry-After`. Future forecast frames and older past frames arrive this way, only when a display asks for them.
+- **Errors.** 404 for an unknown layer, and for a time with no frame within `max_gap` that the source does not offer; `X-LCARdS-Nearest` then names the nearest available time. 409 when the layer is disabled or missing its key. A wrong frame is never served silently.
+- **Authentication.** The LCARdS card loads frames with an authenticated request and decodes the reply itself. Any other consumer sends a long-lived access token in the `Authorization` header. A signed path also works: it covers one exact path and query, lasts 30 seconds unless a longer life is asked for, and stops working when Home Assistant restarts.
+- **In use.** A layer is fetched on schedule while it is enabled and in use: while a subscription names it, or it was requested through this endpoint within the longer of 24 hours and three of its steps.
+
+The same data is available over the WebSocket connection:
+
+| Command | Who | Purpose |
+| --- | --- | --- |
+| `lcards/weather/catalogue` | Any signed-in user | The catalogue with `enabled` and `available` |
+| `lcards/weather/frames` | Any signed-in user | The frame list of one layer |
+| `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included |
+| `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
+
+When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling.
+
+---
+
+## Console State
+
+**A console is a named set of key and value pairs. Controls write them and displays follow them.**
+
+| Part | Rule |
+| --- | --- |
+| Console id | `^[a-z0-9_-]{1,32}$`, for example `weather` |
+| Key | `^[a-z0-9_.-]{1,64}$`, dotted by convention: `field`, `layer.clouds.on`, `time.offset_h` |
+| Value | A number, a boolean, a string of at most 256 characters, or null, which removes the key |
+| Size | At most 200 keys per console |
+| Scope | `device`, `user` or `shared`. A console reads and writes in one scope only |
+
+### Declaration
+
+**A console's scope and its keys are declared once, in a record the integration keeps.**
+
+```json
+{
+  "weather": {
+    "scope": "device",
+    "keys": {
+      "field": { "type": "string", "default": null },
+      "layer.clouds.on": { "type": "boolean", "default": true },
+      "layer.clouds.opacity": { "type": "number", "default": 0.5 },
+      "time.offset_h": { "type": "number", "default": 0, "saved": false }
+    }
+  }
+}
+```
+
+- Declaring needs an administrator.
+- A key with no stored value takes its declared `default`, for every reader and every writer.
+- `"saved": false` keeps a key in memory only: the cards on a page share it and a reload starts from the default.
+- A console nobody declared is device scope, with every key saved and no defaults of its own.
+- Shared scope exists only for a console an administrator declared `shared`. Any signed-in user may then write its values.
+- At most 16 declared consoles, and 16 undeclared consoles per device or user record.
+
+### Commands
+
+| Command | Who | Fields | Effect |
+| --- | --- | --- | --- |
+| `lcards/console/subscribe` | Any signed-in user | `console`, `device_id` | Sends the declaration and the current values, then each later change, only to subscriptions in its scope |
+| `lcards/console/get` | Any signed-in user | `console`, `device_id` | The declaration and values once |
+| `lcards/console/set` | Any signed-in user | `console`, `device_id`, `values`, `origin`, `seq` | Validates, merges and saves, then tells the subscribers |
+| `lcards/console/declare` | Administrator | `console`, `scope`, `keys` | Creates or replaces a declaration. `null` removes it and its values |
+
+- The user id always comes from the connection. The scope comes from the declaration, never from the caller.
+- `origin` is an id the page makes for itself and `seq` a number it counts up. Both come back with every change, so a page ignores its own changes and any change older than its last local write to that key.
+- Changes are delivered on the subscription, not on `lcards_event`.
+- At most 20 writes in 10 seconds per connection.
+
+### From Automations And From Config
+
+- **Automations.** The action `lcards.set_console_state` takes `console`, either `key` and `value` or `values`, and the target fields every LCARdS action has. The scope is the console's declared scope; with no target the action is refused for a device or user console.
+- **Reading in config.** A card names its console once, and a setting that can follow an entity can follow a `key` in its place, with the same `input`, `output`, `clamp`, `smooth` and `default`. The `when` form takes `key` too.
+- **Writing in config.** The `set-state` action sets a key, toggles a boolean or steps a number inside a range.
+
+The card options for both are documented with the cards when they ship.
+
+---
+
+## Source Tag
+
+**Each visible layer shows one line: its credit line, its name and the time of its data.**
+
+```
+NASA GIBS · PRECIPITATION RATE · 23 DEC 14:30
+ENVIRONMENT AND CLIMATE CHANGE CANADA · AIR TEMPERATURE · 25 DEC 12:00 · RUN 24 DEC 00Z
+CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
+```
+
+| Part | Rule |
+| --- | --- |
+| Credit line | The source's `credit_short` |
+| Time | The frame's time in the viewer's time zone. With basis `fetched` it is prefixed "RECEIVED". A forecast frame adds its run |
+| `· STALE` | The frame is older than twice the layer's `step` plus its delay |
+| `· LOADING` | Until a frame arrives |
+| `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
+| `· NO SERVICE` | The integration lacks `weather_layers` |
+
+The providers and their credit lines are also listed on the [About page](../credits#data-feeds).
+
+A tap on a tag opens a credits panel on the card listing, for every visible layer, the full `credit` text, the provider's page and its licence. The links are also shown as text to copy, so a kiosk is never taken off its dashboard by a tap.

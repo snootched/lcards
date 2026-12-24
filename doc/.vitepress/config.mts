@@ -214,6 +214,7 @@ const devSidebar = [
         { text: 'Backend WS API',   link: '/development/backend-api' },
         { text: 'Debug API',        link: '/development/debug-api' },
         { text: 'Helpers API',      link: '/development/helpers-api' },
+        { text: 'Weather Layer Contract', link: '/development/weather-contract' },
       ],
     },
     {
@@ -616,6 +617,7 @@ export default withMermaid(defineConfig({
               { text: 'Backend WS API',   link: '/development/backend-api' },
               { text: 'Debug API',        link: '/development/debug-api' },
               { text: 'Helpers API',      link: '/development/helpers-api' },
+              { text: 'Weather Layer Contract', link: '/development/weather-contract' },
             ],
           },
           {

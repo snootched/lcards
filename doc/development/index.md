@@ -24,6 +24,7 @@ Documentation for developers working on LCARdS itself: adding cards, options, ed
 | [Backend WS API](backend-api.md) | `lcards/*` WebSocket commands and the integration's actions: storage, Home Assistant service targeting, degraded mode |
 | [Debug API](debug-api.md) | Console introspection: log level, core singletons, MSD cards, data sources |
 | [Helpers API](helpers-api.md) | LCARdS's own helper registry: the `input_*` helpers it creates, reads, writes and watches |
+| [Weather Layer Contract](weather-contract.md) | The weather console's four formats: the layer catalogue and its JSON Schema, the layer endpoint, console state and the source tag |
 
 ## CSS and Theming
 
