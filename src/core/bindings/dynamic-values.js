@@ -18,7 +18,7 @@ import { isJsTemplate } from '../../utils/template-string.js';
 export { isJsTemplate };
 import { classifyState } from '../../utils/entity-states.js';
 import { readAttribute } from '../../utils/entity-attribute.js';
-import { resolveFollow, blendColours } from './follow-value.js';
+import { resolveFollow, blendColours, followsKey, consoleEntity } from './follow-value.js';
 
 export { blendColours };
 
@@ -41,10 +41,22 @@ export function isWhenValue(v) {
  * A `when` resolved against an entity's state: every comparison it gives must hold.
  * @param {Record<string, any>} when
  * @param {any} entity - the Home Assistant state object, or undefined
- * @returns {boolean | undefined} undefined when it cannot resolve (no entity, no comparison)
+ * @returns {boolean | undefined} undefined when it cannot resolve (no entity, no comparison); its own
+ *   `default` then stands in, and a `when` on a console key with neither is off
  */
 export function resolveWhen(when, entity) {
-    if (!entity || !when) return undefined;
+    if (!when) return undefined;
+    const out = resolveWhenRaw(when, entity);
+    if (out !== undefined) return out;
+    if (typeof when.default === 'boolean') return when.default;
+    // a console key with no value and no default is off: it never falls back to the
+    // setting's own default, which for `visible` would show everything
+    return followsKey(when) ? false : undefined;
+}
+
+/** @param {Record<string, any>} when @param {any} entity @returns {boolean | undefined} */
+function resolveWhenRaw(when, entity) {
+    if (!entity) return undefined;
     const raw = when.attribute ? readAttribute(entity, when.attribute) : entity.state;
     const text = raw === undefined || raw === null ? '' : String(raw);
     let asked = false;
@@ -158,9 +170,10 @@ export function collectDynamicValues(config, { isNumberSetting, isBooleanSetting
  * else the card's.
  * @param {Record<string, any>} mapRange
  * @param {string | undefined | null} cardEntity
- * @returns {string | null}
+ * @returns {string | null} null also when it follows a console key
  */
 export function mapRangeEntity(mapRange, cardEntity) {
+    if (followsKey(mapRange)) return null;
     const id = mapRange?.entity || mapRange?.entity_id || cardEntity;
     return typeof id === 'string' && id ? id : null;
 }
@@ -223,6 +236,25 @@ export function dynamicEntities(specs, cardEntity) {
     return /** @type {string[]} */ ([...new Set(specs.filter((s) => s.mapRange || s.when).map((s) => mapRangeEntity(/** @type {any} */ (s.mapRange ?? s.when), cardEntity)).filter((id) => id !== null))]);
 }
 
+/**
+ * The console keys the specs read: `{ console, key }`, the console being the value's own
+ * or the card's.
+ * @param {DynamicSpec[]} specs
+ * @param {string | undefined | null} cardConsole
+ * @returns {{ console: string, key: string }[]}
+ */
+export function dynamicKeys(specs, cardConsole) {
+    /** @type {Map<string, { console: string, key: string }>} */
+    const out = new Map();
+    for (const s of specs) {
+        const spec = /** @type {any} */ (s.mapRange ?? s.when);
+        if (!followsKey(spec)) continue;
+        const consoleId = typeof spec.console === 'string' && spec.console ? spec.console : cardConsole;
+        if (typeof consoleId === 'string' && consoleId) out.set(`${consoleId}\n${spec.key}`, { console: consoleId, key: spec.key });
+    }
+    return [...out.values()];
+}
+
 /** How long a followed number glides to a new value when `map_range.smooth` is not set, in ms. */
 export const DEFAULT_SMOOTH = 300;
 
@@ -233,20 +265,25 @@ export const DEFAULT_SMOOTH = 300;
  * step). A colour carries `mix`: its two colours and where it stands between them.
  * @param {DynamicSpec[]} specs
  * @param {(entityId: string) => any} stateOf
- * @param {{ cardEntity?: string | null, element?: Element | null, evaluate?: (template: string) => any, classify?: (entity: any) => string }} [options] - evaluate: runs a template spec
+ * @param {{ cardEntity?: string | null, cardConsole?: string | null, keyValue?: (console: string, key: string) => any, element?: Element | null, evaluate?: (template: string) => any, classify?: (entity: any) => string }} [options] - evaluate: runs a template spec; keyValue: a console key's value now
  * @returns {{ path: string[], value: number | string | boolean, smooth: number, mix?: { a: string, b: string, t: number } }[]}
  */
-export function dynamicValues(specs, stateOf, { cardEntity = null, element = null, evaluate, classify } = {}) {
+export function dynamicValues(specs, stateOf, { cardEntity = null, cardConsole = null, keyValue, element = null, evaluate, classify } = {}) {
     const out = [];
     for (const { path, mapRange, when, template, boolean } of specs) {
-        const id = mapRange || when ? mapRangeEntity(/** @type {any} */ (mapRange ?? when), cardEntity) : null;
+        const spec = /** @type {any} */ (mapRange ?? when);
+        const id = spec ? mapRangeEntity(spec, cardEntity) : null;
+        // a console key stands in for the entity, in an entity state's shape
+        const keyed = followsKey(spec);
+        const consoleId = keyed ? (typeof spec.console === 'string' && spec.console ? spec.console : cardConsole) : null;
+        const source = keyed ? consoleEntity(consoleId ? keyValue?.(consoleId, spec.key) : undefined) : id ? stateOf(id) : undefined;
         const value = template !== undefined ? (boolean ? templateBoolean(evaluate?.(template)) : templateNumber(evaluate?.(template)))
-            : id && when ? resolveWhen(when, stateOf(id))
-            : mapRange ? resolveMapRange(mapRange, id ? stateOf(id) : undefined, { element, classify }) : undefined;
+            : when ? ((id || keyed) ? resolveWhen(when, source) : undefined)
+            : mapRange ? resolveMapRange(mapRange, source, { element, classify }) : undefined;
         if (value === undefined) continue;
         const ms = Number(mapRange?.smooth ?? DEFAULT_SMOOTH);
         // a colour glides along its blend: where it stands between its two colours
-        const mix = mapRange && typeof value === 'string' ? colourMix(mapRange, id ? stateOf(id) : undefined, { element, classify }) : undefined;
+        const mix = mapRange && typeof value === 'string' ? colourMix(mapRange, source, { element, classify }) : undefined;
         const glides = mapRange && (typeof value === 'number' || mix) && Number.isFinite(ms) && ms > 0;
         out.push({ path, value, smooth: glides ? ms : 0, ...(mix ? { mix } : {}) });
     }

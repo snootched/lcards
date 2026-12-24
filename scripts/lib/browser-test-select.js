@@ -51,7 +51,7 @@ export const AREAS = {
 export const FULL_ONLY = [
     'bundle-base', 'button-fixes', 'button-gestures', 'colours', 'editor-roundtrip', 'studio-roundtrip', 'core-audit', 'fire-dom-event',
     'ha-labels-editor', 'jinja-live', 'picker-pictures', 'listener-leaks', 'new-presets', 'presets-theme', 'provenance', 'render-count', 'node-persistence', 'markup-escaping', 'update-cost', 'open-cost',
-    'states-enumeration', 'fonts', 'card-editor-commits', 'color-picker-keys', 'button-segment-entities', 'warp-core', 'svg-groups-editor', 'dynamic-values', 'follow-entity-editor',
+    'states-enumeration', 'fonts', 'card-editor-commits', 'color-picker-keys', 'button-segment-entities', 'warp-core', 'svg-groups-editor', 'dynamic-values', 'console-state', 'follow-entity-editor',
 ].map((n) => `${n}.spec.js`);
 
 /**

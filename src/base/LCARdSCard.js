@@ -44,7 +44,7 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
-import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities } from '../core/bindings/dynamic-values.js';
+import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities, dynamicKeys } from '../core/bindings/dynamic-values.js';
 import { ACTIVE_STATES } from '../utils/entity-states.js';
 import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
@@ -380,6 +380,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         // as the lowest patch in _applyRulePatches
         /** @type {import('../core/bindings/dynamic-values.js').DynamicSpec[] | null} */
         this._dynamicSpecs = null;
+        /** @type {(() => void)[] | null} the console keys this card follows (ConsoleStateService subscriptions) */
+        this._consoleUnsubscribes = null;
         /** @type {Record<string, any> | null} */
         this._dynamicPatch = null;
         /** when the dynamic values were last applied, and the timer of a held one (DYNAMIC_VALUES_INTERVAL) */
@@ -1070,6 +1072,8 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     async _onConnected() {
         super._onConnected();
+        // console keys are followed only while the card is on the page
+        this._followConsoleKeys();
 
         // Re-populate the per-card light-colour CSS variable when the card reconnects
         // (e.g. after HA enters/exits edit mode). _onHassChanged is NOT re-fired on
@@ -1986,6 +1990,31 @@ export class LCARdSCard extends LCARdSNativeCard {
         // a new config's values apply at once (no DYNAMIC_VALUES_INTERVAL wait)
         this._dynamicAppliedAt = 0;
         if (found) this.config = found.config;
+        this._followConsoleKeys();
+    }
+
+    /**
+     * Follow the console keys the dynamic values read (`{ map_range: { key } }`, `{ when: { key } }`):
+     * a change works the values out again. Called for each new config and on connect.
+     * @protected
+     */
+    _followConsoleKeys() {
+        this._unfollowConsoleKeys();
+        const service = window.lcards?.core?.consoleStateService;
+        if (!service || !this._dynamicSpecs || !this.isConnected) return;
+        /** @type {Map<string, string[]>} */
+        const byConsole = new Map();
+        for (const { console: id, key } of dynamicKeys(this._dynamicSpecs, this.config?.console)) {
+            byConsole.set(id, [...(byConsole.get(id) ?? []), key]);
+        }
+        if (!byConsole.size) return;
+        this._consoleUnsubscribes = [...byConsole].map(([id, keys]) => service.subscribe(id, keys, () => this._refreshDynamicValues()));
+    }
+
+    /** @protected */
+    _unfollowConsoleKeys() {
+        this._consoleUnsubscribes?.forEach((off) => off());
+        this._consoleUnsubscribes = null;
     }
 
     /**
@@ -2008,6 +2037,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         const values = this._dynamicSpecs
             ? dynamicValues(this._dynamicSpecs, (id) => this.hass?.states?.[id], {
                 cardEntity: this.config?.entity ?? null, element: this,
+                cardConsole: this.config?.console ?? null,
+                keyValue: (id, key) => window.lcards?.core?.consoleStateService?.get(id, key),
                 evaluate: (template) => this._evaluateDynamicTemplate(template),
                 // an on/off entity counts as 1 or 0, by this card's own state classification
                 classify: (entity) => this._classifyEntityState(entity),
@@ -4498,6 +4529,7 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     _onDisconnected() {
         super._onDisconnected();
+        this._unfollowConsoleKeys();
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
         // a glide cut short carries on from where it is when the card is back

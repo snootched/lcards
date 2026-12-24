@@ -316,10 +316,10 @@ export const actionSchema = {
     properties: {
         action: {
             type: 'string',
-            enum: ['toggle', 'call-service', 'perform-action', 'navigate', 'url', 'more-info', 'assist', 'fire-dom-event', 'fly-to', 'set-clock', 'set-model-scale', 'point-card', 'split-chart', 'none'],
+            enum: ['toggle', 'call-service', 'perform-action', 'navigate', 'url', 'more-info', 'assist', 'fire-dom-event', 'fly-to', 'set-clock', 'set-model-scale', 'point-card', 'split-chart', 'set-state', 'none'],
             // Home Assistant's older names: still run, but not written or published (the checker suggests the current one)
             'x-legacy-values': { 'call-service': 'perform-action' },
-            description: 'Type of action to perform (no default: an action without it does nothing). fire-dom-event: fire Home Assistant\'s ll-custom event with this action (browser_mod listens for it). fly-to: fly the camera of the astrometrics card named in card to its view or point. set-clock: set the scene date and or rate of the astrometrics card named in card. set-model-scale: draw its models at their real size, or larger to stay visible (model_scale). point-card: open, close or toggle the card pinned to one of its points (point, point_card). split-chart: split the chart card named in card into a small chart per series, join it back, or toggle (split).',
+            description: 'Type of action to perform (no default: an action without it does nothing). fire-dom-event: fire Home Assistant\'s ll-custom event with this action (browser_mod listens for it). fly-to: fly the camera of the astrometrics card named in card to its view or point. set-clock: set the scene date and or rate of the astrometrics card named in card. set-model-scale: draw its models at their real size, or larger to stay visible (model_scale). point-card: open, close or toggle the card pinned to one of its points (point, point_card). split-chart: split the chart card named in card into a small chart per series, join it back, or toggle (split). set-state: write a console key (key, with one of value, toggle or step).',
             enumDescriptions: [
                 'Toggle entity on/off',
                 'Call a Home Assistant service (older name of perform-action)',
@@ -334,6 +334,7 @@ export const actionSchema = {
                 'Change an astrometrics card\'s model scale',
                 'Open or close the card on an astrometrics point',
                 'Split a chart into a small chart per series, or join it',
+                'Write a console key: set, toggle or step',
                 'No action (disabled)'
             ]
         },
@@ -476,6 +477,41 @@ export const actionSchema = {
         warp: {
             type: 'boolean',
             description: 'fly-to only: stars and dust streak on the way (warp), or false for none. Default the view\'s own warp, else the card\'s camera.warp.'
+        },
+        key: {
+            type: 'string',
+            pattern: '^[a-z0-9_.-]{1,64}$',
+            description: 'set-state only: the console key to write, for example layer.clouds.on.',
+            examples: ['layer.clouds.on', 'field']
+        },
+        console: {
+            type: 'string',
+            pattern: '^[a-z0-9_-]{1,32}$',
+            description: 'set-state only: the console the key belongs to. Default: the card\'s own console.'
+        },
+        value: {
+            type: ['number', 'string', 'boolean', 'null'],
+            description: 'set-state only: the value to set. null removes the key, which returns it to its default. Give one of value, toggle or step.'
+        },
+        toggle: {
+            type: 'boolean',
+            description: 'set-state only: true switches an on/off key to the other value.'
+        },
+        step: {
+            type: 'number',
+            description: 'set-state only: add this to a number key (negative steps down), held inside min and max when they are given.'
+        },
+        min: {
+            type: 'number',
+            description: 'set-state with step: the lowest value the key may reach.'
+        },
+        max: {
+            type: 'number',
+            description: 'set-state with step: the highest value the key may reach.'
+        },
+        default: {
+            type: ['number', 'string', 'boolean'],
+            description: 'set-state with toggle or step: where to start from while the key has no value and its console declares no default.'
         },
         date: {
             type: 'string',
@@ -2365,6 +2401,11 @@ export const stateClassificationSchema = {
  */
 export const cardLevelProperties = {
     rules: rulesSchema,
+    console: {
+        type: 'string',
+        pattern: '^[a-z0-9_-]{1,32}$',
+        description: 'The console this card belongs to: the named set of keys that set-state writes and key bindings follow.',
+    },
     sounds: soundsSchema,
     variables: {
         type: 'object',

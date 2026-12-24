@@ -41,6 +41,7 @@ import { SoundManager } from './sound/SoundManager.js';
 import { IntegrationService } from './services/IntegrationService.js';
 import { DeviceIdentityManager } from './services/DeviceIdentityManager.js';
 import { ScopedSettingsService } from './services/ScopedSettingsService.js';
+import { ConsoleStateService } from './services/ConsoleStateService.js';
 import { ScreenEffectManager } from './screen-effects/ScreenEffectManager.js';
 import { BorgAssimilationManager } from './borg/BorgAssimilationManager.js';
 import { ConnectionOverlayService } from './services/ConnectionOverlayService.js';
@@ -83,6 +84,7 @@ class LCARdSCore {
         this.deviceIdentityManager = null; // Per-browser stable UUID + display name
         this.kioskSatelliteBridge = null;  // Shares the resolved palette with Kiosk Satellite apps
         this.scopedSettingsService = null; // Per-user / per-device settings waterfall
+        this.consoleStateService = null;   // Console values: controls write them, displays follow them
         this.connectionOverlayService = null; // Connection-lost overlay (Phase 2h)
         this.portalOverlayManager     = null;  // Shared portal overlay lifecycle engine
 
@@ -323,6 +325,10 @@ class LCARdSCore {
             // Create ScopedSettingsService — depends on integration + device identity.
             this.scopedSettingsService = new ScopedSettingsService();
             lcardsLog.debug('[LCARdSCore] ✅ ScopedSettingsService created');
+
+            // Create ConsoleStateService: depends on integration + device identity (both looked up when used).
+            this.consoleStateService = new ConsoleStateService();
+            lcardsLog.debug('[LCARdSCore] ✅ ConsoleStateService created');
 
             // Create PortalOverlayManager — shared portal overlay lifecycle engine.
             // Provides named-slot show/hide API consumed by ConnectionOverlayService,
@@ -588,6 +594,10 @@ class LCARdSCore {
 
         if (this.scopedSettingsService) {
             this.scopedSettingsService.updateHass(hass);
+        }
+
+        if (this.consoleStateService) {
+            this.consoleStateService.updateHass(hass);
         }
 
         if (this.portalOverlayManager) {

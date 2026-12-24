@@ -18,6 +18,7 @@ import { lcardsLog, lcardsGetGlobalLogLevel } from '../utils/lcards-logging.js';
 import { TriggerManager } from '../core/animation/TriggerManager.js';
 import { showConfirmDialog } from '../utils/lcards-confirm-dialog.js';
 import { attachGestures, gestureTiming } from './gestures.js';
+import { isConsoleAction, consoleActionValue, consoleOfAction } from '../core/bindings/console-action.js';
 
 /**
  * States a toggle turns on from (Home Assistant's STATES_OFF, src/common/const.ts
@@ -233,6 +234,23 @@ export function pointerOf(event) {
     // A keyboard "click" reports 0,0
     if (clientX === 0 && clientY === 0 && event?.detail === 0) return null;
     return { clientX, clientY };
+}
+
+/**
+ * The console the card around an element names (`console:` in its config), looking
+ * outward through shadow roots.
+ * @param {any} element
+ * @returns {string | null}
+ */
+function cardConsoleOf(element) {
+    let node = element;
+    for (let i = 0; node && i < 12; i++) {
+        const id = node.config?.console ?? node._config?.console;
+        if (typeof id === 'string' && id) return id;
+        node = node.parentNode ?? node.host ?? null;
+        if (node && node.nodeType === 11) node = /** @type {any} */ (node).host ?? null;
+    }
+    return null;
 }
 
 /**
@@ -715,6 +733,17 @@ export class LCARdSActionHandler {
                 // An astrometrics card's scene date and rate, by the card's id
                 /** @type {any} */ (window).lcards?.cards?.astrometrics?.setClock(actionConfig.card, { date: actionConfig.date, rate: actionConfig.rate });
                 break;
+            case 'set-state': {
+                // A console key (ConsoleStateService): set, toggle or step. The console is the
+                // action's own, else the one the card names with `console`
+                const consoles = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+                const consoleId = consoleOfAction(actionConfig, cardConsoleOf(element));
+                const next = consoles && consoleId ? consoleActionValue(actionConfig, consoles.get(consoleId, actionConfig.key)) : null;
+                if (!next || !consoles.set(consoleId, { [actionConfig.key]: next.value })) {
+                    lcardsLog.warn('[LCARdSActionHandler] set-state did nothing: it needs a console (on the card or the action), a key, and one of value, toggle or step', { key: actionConfig.key, console: consoleId });
+                }
+                break;
+            }
             case 'split-chart':
                 // A chart card's small chart per series: split, join or toggle, by the card's id
                 /** @type {any} */ (window).lcards?.cards?.chart?.split(actionConfig.card, actionConfig.split ?? 'toggle');
@@ -775,6 +804,9 @@ export class LCARdSActionHandler {
 
             case 'set-clock':
                 return typeof actionConfig.card === 'string' && (actionConfig.date !== undefined || actionConfig.rate !== undefined);
+
+            case 'set-state':
+                return isConsoleAction(actionConfig);
 
             case 'set-model-scale':
                 return typeof actionConfig.card === 'string';

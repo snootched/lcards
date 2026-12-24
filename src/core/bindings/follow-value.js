@@ -7,6 +7,8 @@
  * reports/astro-follow-parity/plan.md):
  *
  *   entity, attribute       what to read (attribute `brightness_pct`: a light's brightness 0 to 100)
+ *   key, console            or a console key in place of an entity (ConsoleStateService): the caller
+ *                           hands its value over as consoleEntity(value)
  *   input: [low, high]      the entity's range; left out, its `min` / `max` attributes, else 0 to 100
  *   output: [low, high]     the setting's range: two numbers map, two colours blend; left out, the
  *                           entity's number as it is, or its colour (a light's `rgb_color`)
@@ -33,7 +35,30 @@ import { isColorValue } from '../themes/color-syntax.js';
 import { resolveColor, interpolateColor } from '../themes/resolve-color.js';
 
 /** The keys of a followed value that are not states */
-export const FOLLOW_WORDS = /** @type {const} */ (['entity', 'entity_id', 'attribute', 'input', 'output', 'clamp', 'smooth', 'default']);
+export const FOLLOW_WORDS = /** @type {const} */ (['entity', 'entity_id', 'key', 'console', 'attribute', 'input', 'output', 'clamp', 'smooth', 'default']);
+
+/**
+ * True when a followed value (or a `when`) reads a console key, not an entity.
+ * @param {Record<string, any> | null | undefined} spec
+ * @returns {boolean}
+ */
+export function followsKey(spec) {
+    return typeof spec?.key === 'string' && spec.key !== '';
+}
+
+/**
+ * A console value in the shape of an entity state, so the one resolver reads both:
+ * a boolean is `on` or `off` (the state words `active` and `inactive` work), a number
+ * is itself, a string is a state. No value (undefined or null) is no entity.
+ * @param {any} value
+ * @returns {{ state: string, attributes: Record<string, any> } | undefined}
+ */
+export function consoleEntity(value) {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value === 'boolean') return { state: value ? 'on' : 'off', attributes: {} };
+    if (typeof value === 'number') return Number.isFinite(value) ? { state: String(value), attributes: {} } : undefined;
+    return typeof value === 'string' ? { state: value, attributes: {} } : undefined;
+}
 
 /**
  * The value-per-state keys of a followed value: every key that is not one of FOLLOW_WORDS.

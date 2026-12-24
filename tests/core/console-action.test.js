@@ -1,0 +1,124 @@
+/**
+ * The set-state card action (src/core/bindings/console-action.js) and console keys in
+ * followed values (follow-value.js, dynamic-values.js): a key stands in for an entity.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isConsoleAction, consoleActionValue, consoleOfAction } from '../../src/core/bindings/console-action.js';
+import { consoleEntity, followsKey, resolveFollow, followStates } from '../../src/core/bindings/follow-value.js';
+import { resolveWhen, dynamicValues, dynamicKeys, dynamicEntities, collectDynamicValues } from '../../src/core/bindings/dynamic-values.js';
+
+test('set-state needs a key and exactly one of value, toggle and step', () => {
+    assert.ok(isConsoleAction({ key: 'field', value: 'clouds' }));
+    assert.ok(isConsoleAction({ key: 'field', value: null }), 'null removes the key');
+    assert.ok(isConsoleAction({ key: 'on', toggle: true }));
+    assert.ok(isConsoleAction({ key: 'n', step: -3 }));
+    assert.ok(!isConsoleAction({ value: 1 }));
+    assert.ok(!isConsoleAction({ key: 'n' }));
+    assert.ok(!isConsoleAction({ key: 'n', value: 1, step: 1 }));
+    assert.ok(!isConsoleAction({ key: 'n', step: 'x' }));
+    assert.ok(!isConsoleAction({ key: 'n', toggle: false }));
+});
+
+test('set, toggle and step', () => {
+    assert.deepEqual(consoleActionValue({ key: 'f', value: 'sea_temperature' }, 'clouds'), { value: 'sea_temperature' });
+    assert.deepEqual(consoleActionValue({ key: 'f', value: null }, 'clouds'), { value: null });
+    assert.equal(consoleActionValue({ key: 'f', value: { a: 1 } }, undefined), null);
+
+    assert.deepEqual(consoleActionValue({ key: 'on', toggle: true }, true), { value: false });
+    assert.deepEqual(consoleActionValue({ key: 'on', toggle: true }, false), { value: true });
+    assert.deepEqual(consoleActionValue({ key: 'on', toggle: true }, undefined), { value: true }, 'no value, no default: starts off');
+    assert.deepEqual(consoleActionValue({ key: 'on', toggle: true, default: true }, undefined), { value: false });
+
+    assert.deepEqual(consoleActionValue({ key: 'h', step: 3, min: -72, max: 168 }, 0), { value: 3 });
+    assert.deepEqual(consoleActionValue({ key: 'h', step: 3, min: -72, max: 168 }, 167), { value: 168 });
+    assert.deepEqual(consoleActionValue({ key: 'h', step: -6, min: -72 }, -70), { value: -72 });
+    assert.deepEqual(consoleActionValue({ key: 'h', step: 0.1 }, 0.2), { value: 0.3 }, 'no floating point tail');
+    assert.deepEqual(consoleActionValue({ key: 'h', step: 2, default: 10 }, undefined), { value: 12 });
+    assert.deepEqual(consoleActionValue({ key: 'h', step: 2 }, 'text'), { value: 2 }, 'a value that is not a number starts from 0');
+});
+
+test('the console is the action\'s own, else the card\'s', () => {
+    assert.equal(consoleOfAction({ key: 'a', console: 'energy' }, 'weather'), 'energy');
+    assert.equal(consoleOfAction({ key: 'a' }, 'weather'), 'weather');
+    assert.equal(consoleOfAction({ key: 'a' }, undefined), null);
+});
+
+test('a console value in an entity state\'s shape', () => {
+    assert.deepEqual(consoleEntity(true), { state: 'on', attributes: {} });
+    assert.deepEqual(consoleEntity(false), { state: 'off', attributes: {} });
+    assert.deepEqual(consoleEntity(0.5), { state: '0.5', attributes: {} });
+    assert.deepEqual(consoleEntity('clouds'), { state: 'clouds', attributes: {} });
+    assert.equal(consoleEntity(undefined), undefined);
+    assert.equal(consoleEntity(null), undefined);
+    assert.ok(followsKey({ key: 'a' }) && !followsKey({ entity: 'x' }) && !followsKey({ key: '' }));
+});
+
+test('key and console are follow words, not states', () => {
+    assert.deepEqual(followStates({ key: 'layer.x.on', console: 'weather', active: 1, inactive: 0.2 }), { active: 1, inactive: 0.2 });
+});
+
+test('a followed value reads a console key as it reads an entity', () => {
+    // a number as it is
+    assert.equal(resolveFollow({ key: 'layer.clouds.opacity' }, consoleEntity(0.4))?.value, 0.4);
+    // mapped
+    assert.equal(resolveFollow({ key: 'zoom', input: [0, 10], output: [1, 3] }, consoleEntity(5))?.value, 2);
+    // a boolean by the state words
+    assert.equal(resolveFollow({ key: 'on', active: 'red', inactive: 'blue' }, consoleEntity(true))?.value, 'red');
+    assert.equal(resolveFollow({ key: 'on', active: 'red', inactive: 'blue' }, consoleEntity(false))?.value, 'blue');
+    // a string as a state
+    assert.equal(resolveFollow({ key: 'field', sea_temperature: 1, default: 0 }, consoleEntity('sea_temperature'))?.value, 1);
+    assert.equal(resolveFollow({ key: 'field', sea_temperature: 1, default: 0 }, consoleEntity('clouds'))?.value, 0);
+    // no value: the default
+    assert.equal(resolveFollow({ key: 'zoom', default: 7 }, consoleEntity(undefined))?.value, 7);
+    assert.equal(resolveFollow({ key: 'zoom' }, consoleEntity(undefined)), undefined);
+});
+
+test('when on a console key: true and false read as on and off; no value and no default is off', () => {
+    assert.equal(resolveWhen({ key: 'layer.clouds.on', state: true }, consoleEntity(true)), true);
+    assert.equal(resolveWhen({ key: 'layer.clouds.on', state: true }, consoleEntity(false)), false);
+    assert.equal(resolveWhen({ key: 'field', state: 'sea_temperature' }, consoleEntity('sea_temperature')), true);
+    assert.equal(resolveWhen({ key: 'field', state: 'sea_temperature' }, consoleEntity('clouds')), false);
+    assert.equal(resolveWhen({ key: 'zoom', above: 2 }, consoleEntity(3)), true);
+    assert.equal(resolveWhen({ key: 'layer.clouds.on', state: true }, undefined), false, 'never the setting\'s own default');
+    assert.equal(resolveWhen({ key: 'layer.clouds.on', state: true, default: true }, undefined), true);
+    // an entity when keeps its meaning, and gains default
+    assert.equal(resolveWhen({ entity: 'light.x', state: 'on' }, undefined), undefined);
+    assert.equal(resolveWhen({ entity: 'light.x', state: 'on', default: false }, undefined), false);
+});
+
+test('dynamic values: keys are read from the console, entities from Home Assistant, and neither is mistaken for the other', () => {
+    const found = collectDynamicValues({
+        type: 'custom:lcards-button', entity: 'light.desk', console: 'weather',
+        style: {
+            opacity: { map_range: { key: 'layer.clouds.opacity', default: 0.5 } },
+            border: { width: { map_range: { key: 'zoom', console: 'energy', input: [0, 10], output: [1, 5] } } },
+            card: { color: { background: { map_range: { key: 'layer.clouds.on', active: 'red', inactive: 'blue' } } } },
+            padding: { map_range: { input: [0, 100], output: [0, 10] } },
+        },
+    });
+    assert.ok(found);
+    const { specs } = /** @type {NonNullable<typeof found>} */ (found);
+    assert.deepEqual(dynamicEntities(specs, 'light.desk'), ['light.desk'], 'a key binding does not fall back to the card\'s entity');
+    assert.deepEqual(dynamicKeys(specs, 'weather'), [
+        { console: 'weather', key: 'layer.clouds.opacity' },
+        { console: 'energy', key: 'zoom' },
+        { console: 'weather', key: 'layer.clouds.on' },
+    ]);
+    assert.deepEqual(dynamicKeys(specs, null), [{ console: 'energy', key: 'zoom' }], 'a card with no console follows only keys that name one');
+
+    /** @type {Record<string, Record<string, any>>} */
+    const consoles = { weather: { 'layer.clouds.opacity': 0.8, 'layer.clouds.on': true }, energy: { zoom: 5 } };
+    const values = dynamicValues(specs, (id) => (id === 'light.desk' ? { state: '50', attributes: {} } : undefined), {
+        cardEntity: 'light.desk', cardConsole: 'weather', keyValue: (c, k) => consoles[c]?.[k],
+    });
+    const at = (/** @type {string} */ path) => values.find((v) => v.path.join('.') === path)?.value;
+    assert.equal(at('style.opacity'), 0.8);
+    assert.equal(at('style.border.width'), 3);
+    assert.equal(at('style.card.color.background'), 'red');
+    assert.equal(at('style.padding'), 5);
+
+    // no console service, or no value yet: the binding's default, or nothing
+    const bare = dynamicValues(specs, () => undefined, { cardEntity: 'light.desk', cardConsole: 'weather' });
+    assert.deepEqual(bare.map((v) => [v.path.join('.'), v.value]), [['style.opacity', 0.5]]);
+});

@@ -24,9 +24,11 @@ import { COLOR_VALUE_PATTERN, FILL_VALUE_PATTERN } from '../../core/themes/color
  */
 export const mapRangeValueSchema = {
     type: 'object',
-    description: 'The setting follows an entity: a value per state (the state colour words), else its number (or the attribute\'s) mapped from input onto output, else default.',
+    description: 'The setting follows an entity (or a console key): a value per state (the state colour words), else its number (or the attribute\'s) mapped from input onto output, else default.',
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
+        key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'Follow a console key in place of an entity: a number is used as it is, true and false read as on and off, text as a state. Not together with entity.' },
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With key: the console the key belongs to. Default: the card\'s own console.' },
         attribute: { type: 'string', description: 'Follow this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 (0 while it is off).' },
         input: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' }, description: 'The range the entity\'s number moves over: [low, high]. Default: the entity\'s min and max attributes, else 0 to 100.' },
         output: { type: 'array', minItems: 2, maxItems: 2, items: { type: ['number', 'string'] }, description: 'The setting\'s value at each end: [low, high]. Two numbers are mapped in between; two colours are blended. Left out: the entity\'s number as it is, or for a colour the entity\'s own colour (a light\'s rgb_color attribute).' },
@@ -42,11 +44,14 @@ export const mapRangeValueSchema = {
 /** The value of `when` on an on/off setting. */
 export const whenValueSchema = {
     type: 'object',
-    description: 'The setting is on while the entity meets every comparison given here.',
+    description: 'The setting is on while the entity (or the console key) meets every comparison given here.',
     additionalProperties: false,
     minProperties: 1,
     properties: {
         entity: { type: 'string', description: 'The entity to follow. Default: the card\'s own entity.' },
+        key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'Compare a console key in place of an entity: true and false read as on and off. Not together with entity.' },
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With key: the console the key belongs to. Default: the card\'s own console.' },
+        default: { type: 'boolean', description: 'On or off while nothing can be compared: the entity is missing, or the console key has no value yet. A console key with no value and no default is off.' },
         attribute: { type: 'string', description: 'Compare this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 (0 while it is off).' },
         state: { type: ['string', 'number', 'boolean'], description: 'On while the state is this text (true and false are read as on and off).' },
         not_state: { type: ['string', 'number', 'boolean'], description: 'On while the state is not this text.' },
