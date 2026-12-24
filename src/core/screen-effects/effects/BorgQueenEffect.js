@@ -50,11 +50,23 @@ function colorFloats(value, fallback) {
 }
 
 /**
+ * Where the Locutus model stands: a box 3.75 units square round a figure 2.8 units tall, in his alcove.
+ * @param {{ locutus: { x: number, y: number, height: number } | null }} layout
+ * @param {number} W
+ * @param {number} H
+ * @returns {{ at: number[], unit: number }}
+ */
+function locutusStage(layout, W, H) {
+    const l = /** @type {{ x: number, y: number, height: number }} */ (layout.locutus);
+    return { at: [l.x / W, l.y / H], unit: l.height / 2.8 / Math.min(W, H) };
+}
+
+/**
  * The Borg Queen intro for a `<canvas>` slot element.
  *
  * @param {HTMLCanvasElement} canvas - The managed canvas slot element (not transferred).
  * @param {Object} params
- * @param {number} [params.alcoveCount=8]    - How many sections open onto alcoves.
+ * @param {number} [params.alcoveCount=8]    - Drone alcoves, 0 to 12: exactly that many, sized to fit.
  * @param {number} [params.tendrilCount=12]   - Tendrils from the socket.
  * @param {number} [params.dockDepth=0.4]     - How much of her spine goes into the socket, 0 (the tip touches) to 0.8.
  * @param {boolean} [params.locutus=true]     - Locutus of Borg stands in a large alcove of his own beside her.
@@ -84,6 +96,10 @@ export function BorgQueenEffect(canvas, params = {}) {
     /** @type {import('./borg-model-layer.js').BorgModelLayer | null} */
     let locutusLayer = null;
     const size = () => ({ w: parent.clientWidth || window.innerWidth, h: parent.clientHeight || window.innerHeight });
+    // One layout seed for the run, so a resize lays the same scene out again
+    const seeded = { ...params, seed: Number.isFinite(Number(params.seed)) && params.seed !== undefined && params.seed !== null ? Number(params.seed) : Math.floor(Math.random() * 2147483647) };
+    /** @type {any} the scene's sources, once loaded (the layout is built again from them on a resize) */
+    let sources = null;
     const src = QUEEN_MODEL;
     const glow = colorFloats(params.glowColor, [0, 1, 0.4]);
 
@@ -109,7 +125,8 @@ export function BorgQueenEffect(canvas, params = {}) {
         Object.assign(ownCanvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', willChange: 'transform' });
         parent.insertBefore(ownCanvas, canvas.nextSibling);
 
-        const layout = mod.buildBorgQueenLayout(W, H, collectCardRects(parent), params);
+        sources = mod;
+        const layout = mod.buildBorgQueenLayout(W, H, collectCardRects(parent), seeded);
         ownCanvas.dataset.lcardsTargets = String(layout.alcoves.length);
 
         const blobUrl = URL.createObjectURL(new Blob([mod.queenWorkerSource], { type: 'application/javascript' }));
@@ -142,12 +159,10 @@ export function BorgQueenEffect(canvas, params = {}) {
             });
         }
         if (loaded && locutus && layout.locutus) {
-            // A box 3.75 units square round a figure 2.8 units tall, in his alcove
-            const short = Math.min(W, H);
             locutusLayer = loaded[0].startBorgModelLayer({
                 parent, after: ownCanvas, model: locutus, cubeAt: layout.locutus.at, W, H, glow, reducedMotion,
                 onLost: () => { locutusLayer = null; },
-                stage: { at: [layout.locutus.x / W, layout.locutus.y / H], unit: layout.locutus.height / 2.8 / short, fadeIn: 1100 },
+                stage: { ...locutusStage(layout, W, H), fadeIn: 1100 },
             });
         }
         const offscreen = ownCanvas.transferControlToOffscreen();
@@ -167,16 +182,40 @@ export function BorgQueenEffect(canvas, params = {}) {
         locutusLayer?.motion(reduced);
     });
 
-    // Spike: the layout is built once, so a resize keeps the picture's scale but not the cards' new places
+    // A resize lays the scene out again (after it settles), from the same seed
     /** @type {ResizeObserver | null} */
     let ro = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let relayout = null;
+    let lastSize = '';
     if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver((entries) => {
             const rect = entries[0]?.contentRect;
-            if (!rect) return;
-            current?.worker.postMessage({ type: 'resize', width: Math.round(rect.width), height: Math.round(rect.height) });
-            modelLayer?.resize(Math.round(rect.width), Math.round(rect.height));
-            locutusLayer?.resize(Math.round(rect.width), Math.round(rect.height));
+            if (!rect || !current) return;
+            const w = Math.round(rect.width), h = Math.round(rect.height);
+            if (`${w}x${h}` === lastSize) return;
+            const first = lastSize === '';
+            lastSize = `${w}x${h}`;
+            if (first && w === current.canvas.width && h === current.canvas.height) return;
+            current.worker.postMessage({ type: 'resize', width: w, height: h });
+            modelLayer?.resize(w, h);
+            locutusLayer?.resize(w, h);
+            if (relayout !== null) clearTimeout(relayout);
+            relayout = setTimeout(() => {
+                relayout = null;
+                if (stopped || !current || !sources) return;
+                const layout = sources.buildBorgQueenLayout(w, h, collectCardRects(parent), seeded);
+                current.canvas.dataset.lcardsTargets = String(layout.alcoves.length);
+                current.worker.postMessage({ type: 'layout', layout });
+                if (locutusLayer && layout.locutus) {
+                    const st = locutusStage(layout, w, h);
+                    locutusLayer.restage(st.at, st.unit, w, h);
+                } else if (locutusLayer) {
+                    // No room for him at this size
+                    locutusLayer.stop();
+                    locutusLayer = null;
+                }
+            }, 300);
         });
         ro.observe(parent);
     }
@@ -197,6 +236,8 @@ export function BorgQueenEffect(canvas, params = {}) {
     return () => {
         stopped = true;
         ro?.disconnect();
+        if (relayout !== null) clearTimeout(relayout);
+        relayout = null;
         unsubscribeMotion?.();
         release();
         fallback?.();

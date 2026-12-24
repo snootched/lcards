@@ -126,7 +126,7 @@ const DEFAULT_CONFIG = {
         // Mirrors the connectivity tab's editor defaults so an unconfigured Borg mode
         // renders the same preview shown in the UI instead of a bare/null overlay.
         borgLayers: {
-            canvas:   { preset: 'borg-assimilation', siteCount: 8, tendrilsPerSite: 5, tendrilLength: 600, particleCount: 2, color: 'var(--lcars-martian)', glowColor: 'var(--lcards-yellow)' },
+            canvas:   { preset: 'borg-assimilation' }, // the scene's settings: the preset's defaults (ScreenEffectPresetRegistry.js)
             backdrop: { preset: 'saturate', amount: '200%' },
             color:    { preset: 'color-tint', color: 'rgba(0,60,0,0.25)' },
             paletteHue: 110,

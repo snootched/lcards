@@ -32,7 +32,7 @@ The buttons in the [Quick start](#quick-start) assimilate this page and restore 
 
 **The `lcards.borg_assimilate` action assimilates every connected browser, and `lcards.borg_deassimilate` restores them.** On this page the two buttons below run it here only.
 
-- Clicking anywhere on the screen ends the intro; the screen effects after it stay until you restore.
+- Clicking anywhere on the screen ends the intro; the screen effects after it stay until you restore. On this site a **Restore the page** button shows at the bottom of the screen while it lasts, and Esc does the same.
 - The assimilation is not stored: a page reload, or a browser opened later, shows the normal dashboard.
 
 ```yaml live
@@ -133,17 +133,17 @@ tap_action:
     intro_duration: 30000
 ```
 
-Restore the page with the RESTORE button in the [Quick start](#quick-start). From the browser console:
+While this page is assimilated, a **Restore the page** button shows at the bottom of the screen (or press Esc). From the browser console:
 
 ```js
 window.lcards.borg.assimilate({ intro: { canvas: { scene: 'assault' } } })
 ```
 
 ::: details More about scenes
-- **Where `scene` goes:** in the [actions](/core/borg-actions#lcards-borg-assimilate) it is a field of its own, and so are each scene's settings, in snake_case (`target_count`, `dock_depth`). In the console API and under `intro_layers` they go in `canvas`, in camelCase.
+- **Where `scene` goes:** in the [actions](/core/borg-actions#lcards-borg-assimilate) it is a field of its own, and so are each scene's settings, in snake_case (`alcove_count`, `dock_depth`). In the console API and under `intro_layers` they go in `canvas`, in camelCase.
 - **Connection lost:** the Config Panel's **Connectivity** tab picks the scene for the **Resistance is Futile** display style. LCARdS loads the scene and its models while Home Assistant is reachable, so they play when it is not.
 - **Reduced motion:** with reduced motion set on the device, each scene draws its finished picture once and holds it.
-- **A resize:** when the screen changes size (a rotated tablet, the sidebar), the assault finds the cards again and carries on. The Queen keeps the layout it started with.
+- **A resize:** when the screen changes size (a rotated tablet, the sidebar), the assault finds the cards again and carries on, and the Queen's alcoves are laid out again for the new shape.
 :::
 
 | Key | Type | Default | Description |
@@ -158,7 +158,7 @@ window.lcards.borg.assimilate({ intro: { canvas: { scene: 'assault' } } })
 **In the assault a Borg cube arrives over the dashboard and takes it apart: it cuts sections out and pulls them in, or blows them to debris, until the screen is gone.** The sections are your cards, so each shot lands on something real.
 
 - With `attack: cut` a cutting beam traces a section's outline, then a tractor beam lifts the section out and draws it into the cube. With `attack: blast` a bolt hits it, a ragged hole burns outward and the pieces spin away off the screen.
-- By default the cube takes every section, faster and faster, and then the ending plays. `targetCount` stops it after that many, with the holes left open.
+- By default the cube takes every section, faster and faster, and then the ending plays. With `extent: part` it takes a share of the sections (`portion`) and leaves the rest standing, with the holes open.
 - The pieces that leave are stand-ins drawn over the page. Your cards are untouched, and are back when the dashboard is restored.
 
 ```yaml
@@ -172,13 +172,14 @@ data:
 ```
 
 ```js
-// From the browser console: a sphere cuts out six sections, slowly
+// From the browser console: a sphere cuts out a third of the dashboard, slowly
 window.lcards.borg.assimilate({
   intro: {
     canvas: {
       scene: 'assault',
       src: 'builtin:borg_sphere',
-      targetCount: 6,
+      extent: 'part',
+      portion: 30,
       interval: 2000,
     },
   },
@@ -186,26 +187,27 @@ window.lcards.borg.assimilate({
 ```
 
 ::: details More about the assault
-- **What counts as a section:** every card on the screen. A card that holds other cards (a stack, a layout card) is skipped in favour of the cards inside it, a large card is split into several sections, and very small cards are left alone. A page with no cards gets a grid of sections.
+- **What counts as a section:** every card on the screen. A card that holds other cards (a stack, a layout card) is skipped in favour of the cards inside it, a large card is split into several sections, and very small cards are left alone. A page with no cards (the Config Panel) gets rectangles of mixed sizes, like a dashboard's; settings cards and panel sections count as cards.
 - **Behind the cube:** sections the cube sits in front of are not targets; the ending takes them with the rest.
 - **Slow tablets:** the scene shades only the holes, pieces and beams, so it is light until the ending, which covers the whole screen. `backdrop: black` and `ending: none` are the lightest settings.
-- **The model:** `src` takes any [model](#a-3d-model-in-place-of-the-cube); the cube and the sphere suit the scene. When the model cannot load, the attack still plays, without it.
+- **The ship:** the scene is posed for the cube and the sphere, so `src` takes only those two; anything else plays the cube. When the model cannot load, the attack still plays, without it.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `attack` | string | `cut` | `cut` (cutting beam and tractor beam), `blast` (weapons fire and debris) or `mixed` (each section gets one or the other) |
-| `targetCount` | number | `0` | How many sections the cube takes, up to 64; `0` takes the whole screen |
+| `extent` | string | `whole` | `whole` takes every section, then the ending plays; `part` takes a share of them and leaves the rest |
+| `portion` | number | `50` | With `extent: part`: the percent of the sections taken, 10 to 90 (at least one section, never all) |
 | `interval` | number | `1000` | Milliseconds between the first shots, 250 to 5000. They come faster as the attack goes on, down to a third of this |
 | `backdrop` | string | `mixed` | What shows where a section has gone: `mixed` (stars and drifting gas), `stars`, `gas`, `lattice` (Borg circuitry) or `black` |
-| `ending` | string | `space` | With the whole screen taken: `space` sweeps the rest away and leaves the cube over the backdrop, `lattice` grows Borg circuitry over everything, `none` leaves the holes as they are |
-| `src` | string | `builtin:borg_cube` | The model that attacks: `builtin:borg_cube`, `builtin:borg_sphere`, another built-in model, a `/local/...` file, a URL or a `media-source://` file |
+| `ending` | string | `space` | With `extent: whole`, once every section has gone: `space` sweeps the rest away and leaves the cube over the backdrop, `lattice` grows Borg circuitry over everything, `none` leaves the holes as they are |
+| `src` | string | `builtin:borg_cube` | The ship that attacks: `builtin:borg_cube` or `builtin:borg_sphere` |
 
 ## Queen
 
 **In the Queen scene the Borg Queen is lowered in on cables and docks her spine into the dashboard; tendrils spread from where she docks and alcoves open beside her.** Locutus of Borg stands in the largest alcove.
 
-- The alcoves are sized to the screen, not to your cards: drone alcoves down one side of her, and one tall alcove for Locutus on the other. With `locutus: false` the drones take both sides.
+- You get exactly `alcoveCount` drone alcoves, each holding a drone, as large as that many allow: more alcoves are smaller. They stand down one side of her, with one tall alcove for Locutus on the other; with `locutus: false` the drones take both sides. On a portrait screen they stand in a row under her.
 - `dockDepth` sets how much of her spine goes in, and `dockHold` stops it swaying where it enters, so it reads as plugged in.
 - Docking into the dashboard is LCARdS's own idea. On screen she is lowered into a body, which the model does not have.
 
@@ -232,15 +234,14 @@ window.lcards.borg.assimilate({
 ```
 
 ::: details More about the Queen
-- **Narrow screens:** the alcoves need room beside her. On a narrow screen they get thin, and below a usable width they are left out; she and the tendrils still play.
-- **Empty alcoves:** not every drone alcove is taken; which ones are changes from run to run (`seed` fixes it).
+- **Narrow screens:** on a portrait screen the alcoves move under her socket. Locutus is left out where his alcove would be too narrow to read, and the drones take his room.
 - **Slow tablets:** the Queen and Locutus are two 3D models drawn at once. `locutus: false` leaves one.
 - **The models:** the Borg Queen is by P3nT4gR4m and Locutus of Borg by mtrefurt19, both from Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Credits](/credits).
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `alcoveCount` | number | `8` | Drone alcoves, 0 to 16; no more are drawn than fit the screen |
+| `alcoveCount` | number | `8` | Drone alcoves, 0 to 12: exactly that many, sized to fit (Locutus's alcove is extra) |
 | `locutus` | boolean | `true` | Locutus of Borg in a tall alcove of his own; `false` gives the drones both sides |
 | `tendrilCount` | number | `12` | Tendrils spreading from where she docks, 0 to 24 |
 | `dockDepth` | number | `0.4` | How much of her spine goes into the dashboard, 0 (the tip only touches) to 0.8 |

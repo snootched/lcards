@@ -49,6 +49,30 @@ sections:
         grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
+        text: { name: { content: SPHERE TAKES HALF, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 45000, scene: assault, src: builtin:borg_sphere, extent: part, portion: 50 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: QUEEN 3 ALCOVES, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 30000, scene: queen, alcove_count: 3 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
+        text: { name: { content: QUEEN 12 NO LOCUTUS, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 30000, scene: queen, alcove_count: 12, locutus: false }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
         text: { name: { content: DEASSIMILATE, show: true } }
         tap_action:
           action: perform-action

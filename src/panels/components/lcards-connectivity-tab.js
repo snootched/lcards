@@ -573,7 +573,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 transform: 'uppercase',
                 // Borg SEM layers — defaults match borg-assimilation canvas + standard backdrop/tint.
                 borgLayers: {
-                    canvas:   { preset: 'borg-assimilation', siteCount: 8, tendrilsPerSite: 5, tendrilLength: 600, particleCount: 2, color: 'var(--lcars-martian)', glowColor: 'var(--lcards-yellow)' },
+                    canvas:   { preset: 'borg-assimilation' }, // the scene's settings: the preset's defaults (ScreenEffectPresetRegistry.js)
                     backdrop: { preset: 'saturate', amount: '200%' },
                     color:    { preset: 'color-tint', color: 'rgba(0,60,0,0.25)' },
                     paletteHue: 110,
@@ -813,8 +813,12 @@ export class LCARdSConnectivityTab extends LitElement {
             this._set(`${layersPath}.${slot}`, null);
         } else {
             const existing = this._resolvePath(layersPath)?.[slot] ?? {};
-            // Reset to bare { preset } when switching presets; keep params only if same preset.
-            this._set(`${layersPath}.${slot}`, existing.preset === preset ? existing : { preset });
+            if (existing.preset === preset) return;
+            // Switching presets keeps the settings the new one also has (the Borg scenes'
+            // colours), and drops the rest
+            const keys = new Set((this._getSlotPresets(slot).find(p => p.name === preset)?.params_schema ?? []).map(s => s.key));
+            const kept = Object.fromEntries(Object.entries(existing).filter(([k, v]) => k !== 'preset' && keys.has(k) && v !== undefined && v !== ''));
+            this._set(`${layersPath}.${slot}`, { preset, ...kept });
         }
     }
 
@@ -1343,7 +1347,7 @@ export class LCARdSConnectivityTab extends LitElement {
             `)}
 
             ${presetDef?.params_schema?.length ? html`
-              ${visibleParamSpecs(presetDef.params_schema, (k) => this._getLayerParam(slot, k, layersPath) ?? presetDef.defaults?.[k]).map(spec => this._renderParamField({
+              ${visibleParamSpecs(presetDef.params_schema, (k) => { const v = this._getLayerParam(slot, k, layersPath); return v === '' ? presetDef.defaults?.[k] : v; }).map(spec => this._renderParamField({
                 spec,
                 value:    this._getLayerParam(slot, spec.key, layersPath),
                 fallback: presetDef.defaults?.[spec.key] ?? spec.placeholder,
@@ -1356,6 +1360,8 @@ export class LCARdSConnectivityTab extends LitElement {
     }
 
     _renderParamField({ spec, value, fallback, onChange }) {
+        // Unset reads as '' (_getLayerParam): the field shows the default then
+        const set = value !== undefined && value !== null && value !== '';
         if (spec.type === 'number') {
             const numVal = typeof value    === 'number' ? value
                          : typeof fallback === 'number' ? fallback
@@ -1393,12 +1399,12 @@ export class LCARdSConnectivityTab extends LitElement {
                 .label=${spec.label}
                 .helper=${spec.helper ?? ''}
                 .selector=${{ select: { mode: 'dropdown', options: spec.options ?? [] } }}
-                .value=${value ?? fallback ?? ''}
+                .value=${set ? value : (fallback ?? '')}
                 @value-changed=${(e) => onChange(e.detail.value || undefined)}>
             </ha-selector>
             `;
         }
-        const strVal = (value != null && value !== undefined) ? String(value)
+        const strVal = set ? String(value)
                      : (fallback != null && fallback !== undefined) ? String(fallback)
                      : '';
         if (spec.type === 'model') {

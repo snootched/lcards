@@ -22,7 +22,7 @@ import { BaseService      } from '../BaseService.js';
 import { lcardsLog        } from '../../utils/lcards-logging.js';
 import { injectBorgFont, revertBorgFont } from '../themes/borgFontAssimilation.js';
 import { borgIntroSupported } from '../screen-effects/effects/BorgAssimilationEffect.js';
-import { BORG_SCENES, borgScenePreset } from './borg-scenes.js';
+import { borgScenePreset } from './borg-scenes.js';
 import {
     setAlertModeTransformParameter,
     getAlertModeTransform,
@@ -39,15 +39,25 @@ import {
  * named by `scene` (tendrils, assault, queen) or by `preset`; any other preset plays the tendrils.
  * `intro.backdrop` and `intro.color` go through sem.applySlot() normally.
  */
+/**
+ * Tell the page the assimilation started or ended: a `lcards-borg-changed` event on
+ * window, `detail.assimilated` (the docs site shows a way back while it lasts).
+ * @param {boolean} assimilated
+ */
+function announceBorg(assimilated) {
+    try {
+        window.dispatchEvent(new CustomEvent('lcards-borg-changed', { detail: { assimilated } }));
+    } catch { /* no window (node tests) */ }
+}
+
 const DEFAULTS = {
     /**
-     * Intro layers. Canvas params (siteCount, tendrilsPerSite, etc.) are forwarded
-     * to the scene's SEM effect; these are the tendril scene's, the other scenes take
-     * the two colours only. Backdrop/color are optional
-     * supplementary effects shown alongside the intro and cleared on dismiss.
+     * Intro layers. Canvas params (siteCount, attack, color, …) are forwarded to the
+     * scene's SEM effect, over the preset's defaults (ScreenEffectPresetRegistry.js: the
+     * one place they live, so the config panel shows what plays). Backdrop/color are
+     * optional supplementary effects shown alongside the intro and cleared on dismiss.
      */
     intro: {
-        canvas: { siteCount: 8, tendrilsPerSite: 5, tendrilLength: 600, particleCount: 2, color: 'var(--lcars-martian)', glowColor: 'var(--lcards-yellow)' },
         backdrop: { preset: 'saturate', amount: '200%' },
         color:    { preset: 'color-tint', color: 'rgba(0,60,0,0.25)' },
     },
@@ -180,6 +190,7 @@ export class BorgAssimilationManager extends BaseService {
         }
 
         this._assimilated = true;
+        announceBorg(true);
         lcardsLog.info('[BorgAssimilationManager] Initiating Borg assimilation sequence…');
         playBorgSound('borg_assimilate', sound);
 
@@ -213,14 +224,11 @@ export class BorgAssimilationManager extends BaseService {
             lcardsLog.debug('[BorgAssimilationManager] Intro skipped: OffscreenCanvas or Worker not available');
         } else if (sem) {
             // Merge caller intro per-slot over defaults.
-            // The canvas plays the scene; the tendril defaults are for the tendrils only,
-            // the other scenes share its two colours.
+            // The canvas plays the scene, its settings over the preset's defaults (sem.apply merges them).
             const { scene, preset, ...given } = (intro ?? {}).canvas ?? {};
             const scenePreset = borgScenePreset(scene ?? preset);
-            const { color, glowColor } = DEFAULTS.intro.canvas;
-            const canvasParams = { ...(scenePreset === BORG_SCENES.tendrils ? DEFAULTS.intro.canvas : { color, glowColor }), ...given };
             const introLayers = { ...DEFAULTS.intro, ...(intro ?? {}) };
-            sem.apply(scenePreset, canvasParams);
+            sem.apply(scenePreset, given);
 
             // Backdrop + color: user-defined supplementary layers (optional).
             for (const slot of ['backdrop', 'color']) {
@@ -319,6 +327,7 @@ export class BorgAssimilationManager extends BaseService {
 
         // Mark false first so any in-flight assimilate() persistent-layer guard fires.
         this._assimilated = false;
+        announceBorg(false);
 
         // If the canvas intro is still showing, dismiss it immediately so assimilate()
         // doesn't hang waiting for a user click that will never come.

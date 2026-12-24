@@ -19,7 +19,7 @@ export const QUEEN_DESCEND_MS = 3400;
 export const QUEEN_GROW_MS = 3500;
 /** How long an alcove's doors take to part (ms) */
 export const QUEEN_DOOR_MS = 900;
-export const QUEEN_MAX_ALCOVES = 16;
+export const QUEEN_MAX_ALCOVES = 12;
 
 /** The Queen's place: centre as fractions of the screen, pixels per model unit as a fraction of the shorter side */
 export const QUEEN_STAGE = Object.freeze({ at: [0.5, 0.4], unit: 0.2 });
@@ -75,15 +75,38 @@ function curveFrom(sx, sy, angle, length, bend1, bend2) {
     ];
 }
 
+/** @typedef {{ x: number, y: number, w: number, h: number }} Region */
+
+/**
+ * The grid that holds `n` bays, each twice as tall as wide, as large as `r` allows.
+ * @param {Region} r
+ * @param {number} n
+ * @param {number} gap
+ * @returns {{ rows: number, cols: number, bw: number }}
+ */
+export function fitBays(r, n, gap) {
+    let best = { rows: 1, cols: Math.max(1, n), bw: Infinity };
+    if (n < 1) return best;
+    best.bw = 0;
+    for (let rows = 1; rows <= n; rows++) {
+        const cols = Math.ceil(n / rows);
+        if (rows > 1 && Math.ceil(n / (rows - 1)) === cols) continue; // no empty row
+        const bw = Math.min((r.w - gap * (cols - 1)) / cols, ((r.h - gap * (rows - 1)) / rows) / 2);
+        if (bw > best.bw) best = { rows, cols, bw };
+    }
+    best.bw = Math.max(0, best.bw);
+    return best;
+}
+
 /**
  * @param {number} width
  * @param {number} height
  * @param {{ x: number, y: number, w: number, h: number }[]} _rects - the cards on the screen (not used: the bays are sized to the screen)
  * @param {Object} [params]
- * @param {number} [params.alcoveCount=8]
+ * @param {number} [params.alcoveCount=8] - drone alcoves, 0 to 12: exactly that many, sized to fit
  * @param {number} [params.tendrilCount=12]
  * @param {number} [params.dockDepth=0.4] - how much of her spine goes into the socket, 0 to 0.8
- * @param {boolean} [params.locutus=true] - Locutus stands in a large alcove of his own, on the right; the drones keep the left
+ * @param {boolean} [params.locutus=true] - Locutus stands in a large alcove of his own, on the right (in portrait, the right end of the band); left out where it would be under 40 px wide
  * @param {number} [params.seed]
  * @returns {BorgQueenLayout}
  */
@@ -127,39 +150,68 @@ export function buildBorgQueenLayout(width, height, _rects, params = {}) {
         }
     }
 
-    // Alcoves: bays down both sides of the Queen, sized to the screen (not to the cards, which
-    // are mostly too small for a drone to read): two rows, as many columns as fit, twice as
-    // tall as wide. The nearest to her open first.
+    // Alcoves: exactly `alcoveCount` drone bays, each twice as tall as wide (one drone in
+    // each), as large as that many allow, in the room beside the Queen (landscape) or under
+    // her socket (portrait). Locutus, when on, has a large bay of his own: the right side,
+    // or the right end of the band in portrait. The nearest to her open first.
     const gap = Math.max(8, Math.min(W, H) * 0.014);
     const sideW = W / 2 - unit * 1.45 - gap * 2;
-    const rows = H >= 520 ? 2 : 1;
-    let bh = (H - gap * (rows + 1)) / rows;
-    const cols = Math.max(1, Math.round(sideW / (bh * 0.5 + gap)));
-    const bw = Math.min(bh * 0.5, (sideW - gap * (cols - 1)) / cols);
-    bh = Math.min(bh, bw * 2.1);
-    const top = (H - rows * bh - (rows - 1) * gap) / 2;
-    // Locutus has the whole of one side to himself, in one bay as tall as the screen allows;
-    // the drones keep the other side
-    const withLocutus = params.locutus !== false && bw >= 40;
+    const portrait = sideW < unit * 1.6;
+    /** @type {Region[]} */
+    let droneRegions;
+    /** @type {Region | null} */
+    let locutusRegion = null;
+    if (!portrait) {
+        const left = { x: gap, y: gap, w: sideW, h: H - gap * 2 };
+        const right = { x: W - gap - sideW, y: gap, w: sideW, h: H - gap * 2 };
+        if (params.locutus !== false) { droneRegions = [left]; locutusRegion = right; }
+        else droneRegions = [left, right];
+    } else {
+        const y0 = Math.min(H - gap - 80, socket.y + unit * 0.7);
+        const band = { x: gap, y: y0, w: W - gap * 2, h: H - gap - y0 };
+        if (params.locutus !== false) {
+            const lw = Math.min(band.h * 0.5, band.w * 0.34);
+            locutusRegion = { x: band.x + band.w - lw, y: band.y, w: lw, h: band.h };
+            droneRegions = [{ ...band, w: band.w - lw - gap }];
+        } else droneRegions = [band];
+    }
+    if (locutusRegion && locutusRegion.w < 40) {
+        // Too narrow for him to read: the drones take his room
+        droneRegions = portrait ? [{ x: gap, y: droneRegions[0].y, w: W - gap * 2, h: droneRegions[0].h }] : [...droneRegions, locutusRegion];
+        locutusRegion = null;
+    }
+    // The same bay size in every region: the count split between them, the first taking the odd one
+    const per = droneRegions.map((_, i) => Math.floor(alcoveCount / droneRegions.length) + (i < alcoveCount % droneRegions.length ? 1 : 0));
+    const fits = droneRegions.map((r, i) => fitBays(r, per[i], gap));
+    const bw = Math.min(...fits.map((f) => f.bw)), bh = bw * 2;
     /** @type {{ x: number, y: number, hw: number, hh: number, d: number }[]} */
     const bays = [];
-    if (bw >= 40) {
-        for (const side of withLocutus ? [-1] : [-1, 1]) for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-            const x = queen.x + side * (unit * 1.45 + gap + bw / 2 + c * (bw + gap));
-            const y = top + bh / 2 + r * (bh + gap);
-            bays.push({ x, y, hw: bw / 2, hh: bh / 2, d: Math.hypot(x - queen.x, (y - queen.y) * 0.5) + (side > 0 ? 1 : 0) });
+    droneRegions.forEach((r, i) => {
+        const n = per[i];
+        if (!n) return;
+        const { rows, cols } = fits[i];
+        // The block of bays, centred in its region; a short last row is centred too
+        const blockH = rows * bh + (rows - 1) * gap;
+        for (let k = 0; k < n; k++) {
+            const row = Math.floor(k / cols), inRow = Math.min(cols, n - row * cols);
+            const col = k - row * cols;
+            const rowW = inRow * bw + (inRow - 1) * gap;
+            const x = r.x + (r.w - rowW) / 2 + bw / 2 + col * (bw + gap);
+            const y = r.y + (r.h - blockH) / 2 + bh / 2 + row * (bh + gap);
+            bays.push({ x, y, hw: bw / 2, hh: bh / 2, d: Math.hypot(x - queen.x, (y - queen.y) * 0.5) + i });
         }
-    }
+    });
     bays.sort((a, b) => a.d - b.d);
-    const alcoves = bays.slice(0, alcoveCount).map((b, i) => ({
+    const alcoves = bays.map((b, i) => ({
         x: b.x, y: b.y, hw: b.hw, hh: b.hh,
         openAt: dockAt + 1400 + i * 480 + rand() * 200, seed: rand(), kind: 0,
     }));
     /** @type {BorgQueenLayout['locutus']} */
     let locutus = null;
-    if (withLocutus) {
-        const lh = Math.min(H - gap * 2, sideW * 2.1), lw = Math.min(sideW, lh * 0.5);
-        const bay = { x: queen.x + unit * 1.45 + gap + sideW / 2, y: H / 2, hw: lw / 2, hh: lh / 2 };
+    if (locutusRegion) {
+        const r = locutusRegion;
+        const lh = Math.min(r.h, r.w * 2.1), lw = Math.min(r.w, lh * 0.5);
+        const bay = { x: r.x + r.w / 2, y: r.y + r.h / 2, hw: lw / 2, hh: lh / 2 };
         // The worker draws a drone standing 1.5 s tall, centred 0.15 s under the bay's middle
         // (s as in its alcove shader): the model takes exactly that place
         const s = Math.min((lw / 2) / 0.55, lh / 2);

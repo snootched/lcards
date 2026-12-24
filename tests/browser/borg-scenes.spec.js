@@ -42,10 +42,10 @@ async function noWebgl2(/** @type {import('@playwright/test').Page} */ page) {
 for (const attack of ['cut', 'blast']) {
     test(`assault, ${attack}: draws on WebGL in its worker with the cube under it, and moves`, async ({ page }) => {
         test.setTimeout(60_000);
-        await play(page, 'borg-assault', { attack, targetCount: 4, interval: 400 });
+        await play(page, 'borg-assault', { attack, extent: 'part', portion: 40, interval: 400 });
         const scene = page.locator('canvas[data-lcards-scene="borg-assault"]');
         await expect(scene).toHaveAttribute('data-lcards-ready', 'true', { timeout: 20000 });
-        await expect(scene).toHaveAttribute('data-lcards-targets', '4');
+        await expect(scene).toHaveAttribute('data-lcards-targets', /^[1-9]\d*$/);
         const model = page.locator('canvas[data-lcards-borg-model]');
         await expect(model).toHaveCount(1);
         // the cube is under the worker's canvas, so the beams cross it
@@ -81,14 +81,14 @@ test('assault: with the whole screen taken the ending plays and the cube comes o
 
 test('assault: a resize lays the attack out again, the worker keeps running', async ({ page }) => {
     test.setTimeout(60_000);
-    await play(page, 'borg-assault', { targetCount: 4 });
+    await play(page, 'borg-assault', { extent: 'part', portion: 40 });
     const scene = page.locator('canvas[data-lcards-scene="borg-assault"]');
     await expect(scene).toHaveAttribute('data-lcards-ready', 'true', { timeout: 20000 });
     const before = page.viewportSize() ?? { width: 1280, height: 720 };
     await page.setViewportSize({ width: before.height, height: before.width });
     await page.waitForTimeout(1500);
     await expect(scene).toHaveCount(1);
-    await expect(scene).toHaveAttribute('data-lcards-targets', '4');
+    await expect(scene).toHaveAttribute('data-lcards-targets', /^[1-9]\d*$/);
     const a = await page.screenshot();
     await page.waitForTimeout(700);
     expect(a.equals(await page.screenshot()), 'still drawing after the resize').toBe(false);
@@ -106,6 +106,25 @@ test('queen: draws on WebGL with the Queen and Locutus on the page', async ({ pa
     await shot(page, 'queen');
     await page.waitForTimeout(700);
     expect(first.equals(await page.screenshot()), 'frames differ').toBe(false);
+    await expectNoErrors(page);
+});
+
+test('queen: exactly the alcoves asked for, laid out again on a resize', async ({ page }) => {
+    test.setTimeout(60_000);
+    await play(page, 'borg-queen', { alcoveCount: 5 });
+    const scene = page.locator('canvas[data-lcards-scene="borg-queen"]');
+    await expect(scene).toHaveAttribute('data-lcards-ready', 'true', { timeout: 30000 });
+    // five drones and Locutus's own
+    await expect(scene).toHaveAttribute('data-lcards-targets', '6');
+    const before = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: before.height, height: before.width });
+    await page.waitForTimeout(1500);
+    await expect(scene).toHaveAttribute('data-lcards-targets', '6');
+    await expect(page.locator('canvas[data-lcards-borg-model]')).toHaveCount(2);
+    const a = await page.screenshot();
+    await shot(page, 'queen-portrait');
+    await page.waitForTimeout(700);
+    expect(a.equals(await page.screenshot()), 'still drawing after the resize').toBe(false);
     await expectNoErrors(page);
 });
 

@@ -479,11 +479,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         # scene: tendrils (default) | assault | queen. The page maps it to the
         # scene's screen effect (src/core/borg/borg-scenes.js); the fields below
         # are that scene's own settings.
-        for key in ("scene", "attack", "interval", "backdrop", "ending", "locutus"):
+        for key in ("scene", "attack", "extent", "portion", "interval", "backdrop", "ending", "locutus"):
             if call.data.get(key) is not None:
                 canvas_overrides[key] = call.data[key]
         for key, js_key in (
-            ("target_count", "targetCount"),
             ("alcove_count", "alcoveCount"),
             ("tendril_count", "tendrilCount"),
             ("dock_depth", "dockDepth"),
@@ -508,7 +507,6 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             "particle_count":    "particleCount",
             "glow_color":        "glowColor",
             "cube_style":        "cubeStyle",
-            "target_count":      "targetCount",
             "alcove_count":      "alcoveCount",
             "tendril_count":     "tendrilCount",
             "dock_depth":        "dockDepth",
@@ -730,11 +728,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             # The scene and its settings (src/core/borg/borg-scenes.js)
             vol.Optional("scene"):             vol.In(["tendrils", "assault", "queen"]),
             vol.Optional("attack"):            vol.In(["cut", "blast", "mixed"]),
-            vol.Optional("target_count"):      vol.All(vol.Coerce(int), vol.Range(min=0, max=64)),
+            vol.Optional("extent"):            vol.In(["whole", "part"]),
+            vol.Optional("portion"):           vol.All(vol.Coerce(int), vol.Range(min=10, max=90)),
             vol.Optional("interval"):          vol.All(vol.Coerce(int), vol.Range(min=250, max=5000)),
             vol.Optional("backdrop"):          vol.In(["mixed", "stars", "gas", "lattice", "black"]),
             vol.Optional("ending"):            vol.In(["space", "lattice", "none"]),
-            vol.Optional("alcove_count"):      vol.All(vol.Coerce(int), vol.Range(min=0, max=16)),
+            vol.Optional("alcove_count"):      vol.All(vol.Coerce(int), vol.Range(min=0, max=12)),
             vol.Optional("tendril_count"):     vol.All(vol.Coerce(int), vol.Range(min=0, max=24)),
             vol.Optional("locutus"):           bool,
             vol.Optional("dock_depth"):        vol.All(vol.Coerce(float), vol.Range(min=0, max=0.8)),

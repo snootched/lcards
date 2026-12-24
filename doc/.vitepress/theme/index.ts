@@ -21,6 +21,7 @@ import FontTable from './FontTable.vue'
 import MaterialTable from './MaterialTable.vue'
 import VersionSwitcher from './VersionSwitcher.vue'
 import VersionBanner from './VersionBanner.vue'
+import BorgRestore from './BorgRestore.vue'
 import HowItWorks from './HowItWorks.vue'
 import AstroScaleDiagram from './AstroScaleDiagram.vue'
 import AstroStarterTiles from './AstroStarterTiles.vue'
@@ -172,6 +173,8 @@ export default {
       'nav-bar-title-after': () => h(VersionSwitcher),
       'home-hero-actions-after': () => h(HomeBadges),
       'home-hero-image': () => h(HomeShowcase),
+      // A way back from a Borg assimilation a live demo started (BorgRestore.vue)
+      'layout-bottom': () => h(BorgRestore),
     })
   },
 

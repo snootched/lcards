@@ -39,9 +39,11 @@ describe('borgSceneModels', () => {
         assert.deepEqual(borgSceneModels({ cubeStyle: 'model', cube: false }), []);
     });
 
-    it('assault: always its model, the cube unless src says otherwise', () => {
+    it('assault: always its model, the cube or the sphere', () => {
         assert.deepEqual(borgSceneModels({ scene: 'assault' }), ['builtin:borg_cube']);
         assert.deepEqual(borgSceneModels({ preset: 'borg-assault', src: ' builtin:borg_sphere ' }), ['builtin:borg_sphere']);
+        assert.deepEqual(borgSceneModels({ scene: 'assault', src: 'builtin:borg_queen' }), ['builtin:borg_cube'], 'any other model: the cube');
+        assert.deepEqual(borgSceneModels({ scene: 'assault', src: '/local/x.glb' }), ['builtin:borg_cube']);
     });
 
     it('queen: the Queen, and Locutus unless he is turned off', () => {
@@ -68,19 +70,16 @@ describe('BorgAssimilationManager plays the scene', () => {
         return applied[0];
     }
 
-    it('no scene: the tendrils with their defaults', async () => {
+    it('no scene: the tendrils, with no settings of the manager\'s own (the preset\'s defaults apply)', async () => {
         const { preset, params } = await play();
         assert.equal(preset, 'borg-assimilation');
-        assert.equal(params.siteCount, 8);
-        assert.ok(params.color && params.glowColor);
+        assert.deepEqual(params, {});
     });
 
-    it('scene: assault plays borg-assault with the two colours and the caller\'s settings, no tendril settings', async () => {
+    it('scene: assault plays borg-assault with the caller\'s settings only', async () => {
         const { preset, params } = await play({ canvas: { scene: 'assault', attack: 'blast' } });
         assert.equal(preset, 'borg-assault');
-        assert.equal(params.attack, 'blast');
-        assert.ok(params.color && params.glowColor, 'the Borg colours');
-        assert.ok(!('siteCount' in params) && !('scene' in params) && !('preset' in params));
+        assert.deepEqual(params, { attack: 'blast' });
     });
 
     it('preset: borg-queen (what the connection overlay stores) plays the Queen', async () => {
@@ -108,5 +107,32 @@ describe('connection overlay warm-up for a scene', () => {
         const needs = collectOverlayNeeds(config({ preset: 'borg-queen' }));
         assert.ok(needs.presets.includes('borg-queen'));
         assert.deepEqual(needs.models.sort(), ['builtin:borg_locutus', 'builtin:borg_queen']);
+    });
+});
+
+describe('scene presets: the defaults the config panel shows are the ones that play', () => {
+    it('all three share the Borg colours; the tendrils play 8 sites of 5 tendrils', async () => {
+        const { screenEffectPresetRegistry } = await import('../../src/core/screen-effects/ScreenEffectPresetRegistry.js');
+        const presets = BORG_SCENE_PRESETS.map((n) => screenEffectPresetRegistry.get(n));
+        for (const p of presets) {
+            assert.equal(p.defaults.color, 'var(--lcars-martian)');
+            assert.equal(p.defaults.glowColor, 'var(--lcards-yellow)');
+            // every default belongs to a setting the panel shows
+            const keys = new Set(p.params_schema.map((/** @type {any} */ s) => s.key));
+            for (const k of Object.keys(p.defaults)) assert.ok(keys.has(k), `${k} has a field`);
+        }
+        assert.equal(presets[0].defaults.siteCount, 8);
+        assert.equal(presets[0].defaults.tendrilsPerSite, 5);
+    });
+
+    it('assault: whole or part, the ship a choice of two', async () => {
+        const { screenEffectPresetRegistry } = await import('../../src/core/screen-effects/ScreenEffectPresetRegistry.js');
+        const p = screenEffectPresetRegistry.get('borg-assault');
+        const field = (/** @type {string} */ k) => p.params_schema.find((/** @type {any} */ s) => s.key === k);
+        assert.equal(field('targetCount'), undefined);
+        assert.deepEqual(field('extent').options.map((/** @type {any} */ o) => o.value), ['whole', 'part']);
+        assert.deepEqual(field('portion').when, { key: 'extent', equals: 'part' });
+        assert.deepEqual(field('ending').when, { key: 'extent', not_in: ['part'] });
+        assert.deepEqual(field('src').options.map((/** @type {any} */ o) => o.value), ['builtin:borg_cube', 'builtin:borg_sphere']);
     });
 });

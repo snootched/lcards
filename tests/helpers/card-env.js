@@ -569,8 +569,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                     if (data.intro_duration) opts.duration = data.intro_duration;
                     /** @type {Record<string, any>} the flat fields, as services.py maps them */
                     const canvas = data.cube ? (data.cube === 'none' ? { cube: false } : { cube: true, cubeStyle: data.cube }) : {};
-                    for (const key of ['scene', 'attack', 'interval', 'backdrop', 'ending', 'locutus', 'src']) if (data[key] !== undefined) canvas[key] = data[key];
-                    for (const [key, js] of [['target_count', 'targetCount'], ['alcove_count', 'alcoveCount'], ['tendril_count', 'tendrilCount'], ['dock_depth', 'dockDepth'], ['dock_hold', 'dockHold']]) if (data[key] !== undefined) canvas[js] = data[key];
+                    for (const key of ['scene', 'attack', 'extent', 'portion', 'interval', 'backdrop', 'ending', 'locutus', 'src']) if (data[key] !== undefined) canvas[key] = data[key];
+                    for (const [key, js] of [['alcove_count', 'alcoveCount'], ['tendril_count', 'tendrilCount'], ['dock_depth', 'dockDepth'], ['dock_hold', 'dockHold']]) if (data[key] !== undefined) canvas[js] = data[key];
                     if (Object.keys(canvas).length) opts.intro = { canvas };
                     bam.assimilate(opts);
                 } else if (service === 'borg_deassimilate') bam.deassimilate(opts);

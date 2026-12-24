@@ -21,7 +21,8 @@ import { webglAvailable } from '../../packs/backgrounds/webgl/webgl-support.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { loadChunk } from '../../../utils/update-notice.js';
 import { prefersReducedMotion, onReducedMotionChange } from '../../../utils/reduced-motion.js';
-import { BorgAssimilationEffect, borgIntroSupported, preloadBorgModel, loadModelLayer, DEFAULT_BORG_MODEL } from './BorgAssimilationEffect.js';
+import { BorgAssimilationEffect, borgIntroSupported, preloadBorgModel, loadModelLayer } from './BorgAssimilationEffect.js';
+import { borgAssaultModel } from '../../borg/borg-scenes.js';
 
 /** @type {Promise<typeof import('./borg-assault-sources.js')> | null} */
 let sourcesLoad = null;
@@ -49,12 +50,15 @@ function colorFloats(value, fallback) {
 }
 
 /**
- * Where the dashboard's cards are, relative to `origin`: every `hui-card`
+ * Where the dashboard's cards are, relative to `origin`: every `hui-card`, `ha-card` and
+ * `ha-expansion-panel`
  * under <home-assistant>, through the shadow roots. One walk, when the scene starts.
  * @param {HTMLElement} origin
  * @returns {{ x: number, y: number, w: number, h: number }[]}
  */
 export function collectCardRects(origin) {
+    // Dashboard cards, and the boxes of other pages (the config panel's sections, settings cards)
+    const BOXES = new Set(['hui-card', 'ha-card', 'ha-expansion-panel']);
     const o = origin.getBoundingClientRect();
     /** @type {{ x: number, y: number, w: number, h: number }[]} */
     const out = [];
@@ -63,9 +67,9 @@ export function collectCardRects(origin) {
         for (const el of node.children) {
             if (--budget < 0 || out.length >= 200) return;
             if (el.hasAttribute('data-lcards-screen-effect-portal')) continue;
-            if (el.localName === 'hui-card') {
+            if (BOXES.has(el.localName)) {
                 // hui-card itself has no box worth the name: its card does
-                const r = (el.firstElementChild ?? el).getBoundingClientRect();
+                const r = (el.localName === 'hui-card' ? el.firstElementChild ?? el : el).getBoundingClientRect();
                 if (r.width > 0 && r.height > 0) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
             }
             if (el.shadowRoot) walk(el.shadowRoot);
@@ -83,14 +87,15 @@ export function collectCardRects(origin) {
  * @param {HTMLCanvasElement} canvas - The managed canvas slot element (not transferred).
  * @param {Object} params
  * @param {string} [params.attack='cut']      - 'cut' (cutting beam and tractor beam), 'blast' (weapons fire, debris) or 'mixed'.
- * @param {number} [params.targetCount=0]     - How many sections the cube takes; 0 for the whole screen.
+ * @param {string} [params.extent='whole']   - 'whole' (every section, then the ending) or 'part'.
+ * @param {number} [params.portion=50]        - With extent 'part': the share of the sections taken, 10 to 90 (%).
  * @param {number} [params.interval=1000]     - ms between the first shots (they come faster as it goes on).
  * @param {string} [params.backdrop='mixed']  - Behind the holes: 'mixed' (stars and gas), 'stars', 'gas', 'lattice' or 'black'.
  * @param {string} [params.ending='space']    - With the whole screen taken: 'space' (the rest goes too, the cube alone
  *                                              over the backdrop), 'lattice' (Borg lattice grows over everything) or 'none'.
  * @param {string} [params.color='#00cc44']   - The pieces' colour.
  * @param {string} [params.glowColor='#00ff66'] - Beams and glowing edges.
- * @param {string} [params.src]               - The model, default builtin:borg_cube.
+ * @param {string} [params.src]               - builtin:borg_cube (default) or builtin:borg_sphere.
  * @param {number} [params.seed]              - The same layout every time.
  * @returns {() => void} Cleanup function.
  */
@@ -119,7 +124,7 @@ export function BorgAssaultEffect(canvas, params = {}) {
     /** @type {ReturnType<typeof setTimeout> | null} */
     let raiseTimer = null;
     const size = () => ({ w: parent.clientWidth || window.innerWidth, h: parent.clientHeight || window.innerHeight });
-    const src = typeof params.src === 'string' && params.src.trim() ? params.src.trim() : DEFAULT_BORG_MODEL;
+    const src = borgAssaultModel(params.src);
     const glow = colorFloats(params.glowColor, [0, 1, 0.4]);
 
     // The model first (it is kept once loaded), so the cube is there when the worker's clock starts
