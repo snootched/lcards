@@ -552,6 +552,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                         path: 'tags',
                         label: 'Tags',
                         helper: 'Select existing tags or type new ones for rule targeting'
+                    },
+                    {
+                        type: 'field',
+                        path: 'console'
                     }
                 ]
             },
@@ -619,6 +623,26 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                 ${this._renderStateAttributeSelector()}
 
                 ${this._renderStateClassificationElseSelector()}
+            </lcards-form-section>
+
+            <!-- A console key in place of an entity -->
+            <lcards-form-section
+                header="Console key"
+                description="A value of the card's console to read and write in place of an entity: a timeline, a zoom, a layer's opacity"
+                icon="mdi:console-network"
+                ?expanded=${!!this.config?.control?.key}
+                ?outlined=${true}
+                headerLevel="4">
+
+                ${FormField.renderField(this, 'control.key')}
+                ${this.config?.control?.key && this.config?.entity ? html`<lcards-message data-console-note="entity" type="warning"
+                    .message=${'A slider takes an entity or a console key, not both. Clear one of them.'}></lcards-message>` : ''}
+                ${this.config?.control?.key && !this.config?.console ? html`<lcards-message data-console-note="console" type="warning"
+                    .message=${'A console key needs the card\'s console. Set Console under Card Identification.'}></lcards-message>` : ''}
+                <lcards-grid-layout columns="2">
+                    ${FormField.renderField(this, 'control.default')}
+                    ${FormField.renderField(this, 'control.reset_after')}
+                </lcards-grid-layout>
             </lcards-form-section>
 
             <!-- Visual Range & Direction Configurator -->
@@ -2473,6 +2497,7 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
     _renderActionsTab() {
         return html`
             <lcards-multi-action-editor
+                .cardConsole=${this.config?.console}
                 .hass=${this.hass}
                 .actions=${{
                     tap_action: this.config.tap_action,

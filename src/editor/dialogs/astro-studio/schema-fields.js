@@ -97,10 +97,13 @@ export function settingNumber(s) {
   return rest.length === 1 && isNumberSchema(rest[0]) ? rest[0] : null;
 }
 
-/** A setting value that follows an entity (`{ entity }`) @param {any} v */
-export const isBoundValue = (v) => isObj(v) && (typeof v.entity === 'string'
+/** Names what it reads: an entity, or a console key in its place @param {any} spec */
+const reads = (spec) => typeof spec.entity === 'string' || (typeof spec.key === 'string' && spec.key !== '');
+
+/** A setting value that follows an entity or a console key (`{ entity }`, `{ key }`) @param {any} v */
+export const isBoundValue = (v) => isObj(v) && (reads(v)
   // the shape every editor writes since 2026-12-21
-  || (Object.keys(v).length === 1 && ((isObj(v.map_range) && typeof v.map_range.entity === 'string') || (isObj(v.when) && typeof v.when.entity === 'string'))));
+  || (Object.keys(v).length === 1 && ((isObj(v.map_range) && reads(v.map_range)) || (isObj(v.when) && reads(v.when)))));
 
 /**
  * The `{ entity, ... }` branch of a bindable property (its keys say which
@@ -505,7 +508,7 @@ export function boundIn(value) {
   const out = new Set();
   /** @param {any} v */
   const walk = (v) => {
-    if (isBoundValue(v)) { const e = v.entity ?? v.map_range?.entity ?? v.when?.entity; out.add(e ? String(e) : 'an entity'); return; }
+    if (isBoundValue(v)) { const spec = v.map_range ?? v.when ?? v; const e = spec.entity ?? (spec.key ? `the key ${spec.key}` : undefined); out.add(e ? String(e) : 'an entity'); return; }
     if (typeof v === 'string') { if (/\[\[\[|\{\{|\{[A-Za-z_]/.test(v)) out.add('a template'); return; }
     if (Array.isArray(v)) { v.forEach(walk); return; }
     if (isObj(v)) for (const [k, x] of Object.entries(v)) if (!NOT_SETTINGS.has(k)) walk(x);

@@ -753,7 +753,7 @@ export class LCARdSAstroPointsEditor extends LitElement {
         ${POINT_GROUPS.map((g) => html`
           <lcards-form-section header=${g.header} description=${g.description} icon=${g.icon} nested outlined
             ?expanded=${g.keys.some((k) => point[k] !== undefined)}>
-            <lcards-astro-schema-form .hass=${this.hass} .schema=${POINT_PROPS} .keys=${g.keys} .value=${point}
+            <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this.config?.console} .schema=${POINT_PROPS} .keys=${g.keys} .value=${point}
               .pointIds=${this._points.map((p) => p?.id).filter(Boolean)} .units=${this.config?.units ?? ''}
               @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._replace(index, e.detail.value); }}>
             </lcards-astro-schema-form>

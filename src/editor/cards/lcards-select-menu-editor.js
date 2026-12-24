@@ -32,6 +32,7 @@ import '../components/datasources/lcards-datasource-editor-tab.js';
 import '../components/templates/lcards-template-evaluation-tab.js';
 import { renderInfoGuide } from '../components/shared/info-guide.js';
 import '../components/provenance/lcards-provenance-tab.js';
+import '../components/editors/lcards-action-picker.js';
 import { createDialogFooter, mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { renderEntranceSettings, entranceSettingsStyles } from '../../views/layout-entrance-settings.js';
 
@@ -403,6 +404,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     label: 'Tags',
                     helper: 'Tags for rules engine categorization'
                 })}
+                ${FormField.renderField(this, 'console')}
             </lcards-form-section>
 
             <lcards-form-section
@@ -939,39 +941,39 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     <strong>Per-option actions</strong>: override card-level actions for this option only.
                     Leave as “None” to fall back to the card-level setting.
                 </div>
-                <ha-selector
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Tap action (this option only)'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${opt.tap_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setOptionField(index, 'tap_action',
                             (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
-                <ha-selector
+                </lcards-action-picker>
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Hold action (this option only)'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${opt.hold_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setOptionField(index, 'hold_action',
                             (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
-                <ha-selector
+                </lcards-action-picker>
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Double-tap action (this option only)'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${opt.double_tap_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setOptionField(index, 'double_tap_action',
                             (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
+                </lcards-action-picker>
         `;
     }
 
@@ -1027,17 +1029,17 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 icon="mdi:gesture-tap"
                 ?expanded=${false}
                 outlined>
-                <ha-selector
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Tap action (all options)'}
                     .helper=${'Overrides the default select_option call. Leave blank for default behavior.'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${this.config?.tap_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setConfigValue('tap_action', (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
+                </lcards-action-picker>
             </lcards-form-section>
 
             <lcards-form-section
@@ -1046,16 +1048,16 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 icon="mdi:gesture-tap-button"
                 ?expanded=${false}
                 outlined>
-                <ha-selector
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Hold action'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${this.config?.hold_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setConfigValue('hold_action', (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
+                </lcards-action-picker>
             </lcards-form-section>
 
             <lcards-form-section
@@ -1064,16 +1066,16 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                 icon="mdi:gesture-double-tap"
                 ?expanded=${false}
                 outlined>
-                <ha-selector
+                <lcards-action-picker
                     .hass=${this.hass}
                     .label=${'Double-tap action'}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this.config?.console}
                     .value=${this.config?.double_tap_action || { action: 'none' }}
                     @value-changed=${(e) => {
                         const v = e.detail.value;
                         this._setConfigValue('double_tap_action', (!v || v.action === 'none') ? undefined : v);
                     }}>
-                </ha-selector>
+                </lcards-action-picker>
             </lcards-form-section>
         `;
     }

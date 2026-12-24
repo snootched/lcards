@@ -15,6 +15,7 @@
 
 import { LitElement, html, css } from 'lit';
 import '../shared/lcards-form-section.js';
+import './lcards-action-picker.js';
 
 /** The timing keys each action takes (actionSchema in common-schemas.js), as number boxes. */
 const TIMING_FIELDS = {
@@ -34,7 +35,8 @@ export class LCARdSMultiActionEditor extends LitElement {
         return {
             hass: { type: Object },           // Home Assistant instance
             actions: { type: Object },        // { tap_action, hold_action, double_tap_action }
-            defaults: { type: Object }        // the card's own defaults, e.g. { tap_action: { action: 'toggle' } }
+            defaults: { type: Object },       // the card's own defaults, e.g. { tap_action: { action: 'toggle' } }
+            cardConsole: { attribute: false } // the card's console: what a set-state action with no console writes to
         };
     }
 
@@ -43,6 +45,8 @@ export class LCARdSMultiActionEditor extends LitElement {
         this.hass = null;
         this.actions = {};
         this.defaults = {};
+        /** @type {string | undefined} */
+        this.cardConsole = undefined;
     }
 
     /** @param {string} type @returns {{ action: string }} the card's action when the key is unset */
@@ -90,12 +94,12 @@ export class LCARdSMultiActionEditor extends LitElement {
                     ?outlined=${true}
                     headerLevel="5">
 
-                    <ha-selector
+                    <lcards-action-picker
                         .hass=${this.hass}
-                        .selector=${{ ui_action: {} }}
+                        .cardConsole=${this.cardConsole}
                         .value=${tapAction}
                         @value-changed=${(e) => this._handleActionChange('tap_action', e)}>
-                    </ha-selector>
+                    </lcards-action-picker>
                 </lcards-form-section>
             </div>
 
@@ -108,12 +112,12 @@ export class LCARdSMultiActionEditor extends LitElement {
                     ?outlined=${true}
                     headerLevel="5">
 
-                    <ha-selector
+                    <lcards-action-picker
                         .hass=${this.hass}
-                        .selector=${{ ui_action: {} }}
+                        .cardConsole=${this.cardConsole}
                         .value=${holdAction}
                         @value-changed=${(e) => this._handleActionChange('hold_action', e)}>
-                    </ha-selector>
+                    </lcards-action-picker>
                     ${this._renderTiming('hold_action', holdAction)}
                 </lcards-form-section>
             </div>
@@ -127,12 +131,12 @@ export class LCARdSMultiActionEditor extends LitElement {
                     ?outlined=${true}
                     headerLevel="5">
 
-                    <ha-selector
+                    <lcards-action-picker
                         .hass=${this.hass}
-                        .selector=${{ ui_action: {} }}
+                        .cardConsole=${this.cardConsole}
                         .value=${doubleTapAction}
                         @value-changed=${(e) => this._handleActionChange('double_tap_action', e)}>
-                    </ha-selector>
+                    </lcards-action-picker>
                     ${this._renderTiming('double_tap_action', doubleTapAction)}
                 </lcards-form-section>
             </div>

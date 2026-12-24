@@ -82,6 +82,16 @@ sections:
             map_range: { key: offset, input: [-24, 24], output: [-180, 180], default: 0 }
         tap_action: { action: none }
         grid_options: { columns: 8, rows: 2 }
+      # an on/off setting on a key: the icon shows only while CLOUDS is on
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        icon: mdi:weather-cloudy
+        show_icon:
+          when: { key: layer.clouds.on, state: true }
+        text: { name: { content: "ICON WHILE CLOUDS", show: true } }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
   - type: grid
     column_span: 4
     cards:

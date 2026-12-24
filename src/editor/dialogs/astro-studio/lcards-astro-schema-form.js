@@ -62,6 +62,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
   static get properties() {
     return {
       hass: { attribute: false },
+      /** The card's console: what a key binding with no console of its own reads */
+      cardConsole: { attribute: false },
       /** The properties to show, by key */
       schema: { attribute: false },
       /** The object being edited */
@@ -87,6 +89,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
     super();
     /** @type {{ schema: Record<string, any>, value: Record<string, any> }[] | undefined} */
     this.outer = undefined;
+    /** @type {string | undefined} */
+    this.cardConsole = undefined;
     /** A number that follows an entity: shown as a range or by state, by key (before it has state keys) @type {Map<string, 'range' | 'state'>} */
     this._bindModes = new Map();
     /** @type {any} */
@@ -195,8 +199,8 @@ export class LCARdSAstroSchemaForm extends LitElement {
     };
     this._followEd = {
       get hass() { return form.hass; },
-      // no entity of its own: an entity is always named
-      config: {},
+      // no entity of its own: an entity is always named (the card's console is the keys' default)
+      get config() { return { console: form.cardConsole }; },
       cardType: 'astrometrics',
       _getConfigValue: get,
       _getRawConfigValue: get,
@@ -246,6 +250,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
       const write = () => this._set(key, { map_range: { ...next } });
       return renderFollowPanelWith(key, label, mr, {
         kind: fk, hass: this.hass, entityRequired: true, smooth: true, defaultSmooth: 600, onOff: true,
+        keys: true, cardConsole: this.cardConsole,
         writeKey: (k, v) => { if (v === undefined) delete next[k]; else next[k] = v; write(); },
         writeAll: (all) => { for (const k of Object.keys(next)) delete next[k]; Object.assign(next, all); write(); },
         redraw: () => this.requestUpdate(),
@@ -1087,7 +1092,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
    */
   _sub(properties, value, set) {
     return html`
-      <lcards-astro-schema-form .hass=${this.hass} .schema=${properties} .value=${value} .pointIds=${this.pointIds}
+      <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this.cardConsole} .schema=${properties} .value=${value} .pointIds=${this.pointIds}
         .units=${this.units} .systemIds=${this.systemIds} .outer=${[...(this.outer ?? []), { schema: this.schema ?? {}, value: this.value ?? {} }]}
         @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); set(e.detail.value); }}>
       </lcards-astro-schema-form>`;

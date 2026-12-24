@@ -21,6 +21,7 @@ import { renderPills } from '../components/shared/follow-entity-field.js';
 import '../components/shared/lcards-color-list.js';
 import '../components/shared/lcards-color-picker.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
+import '../components/editors/lcards-action-picker.js';
 import { KEY_ROLES, KEYPAD_LAYOUTS, DEFAULT_KEYPAD_PRESET, normalizeKey } from '../../cards/keypad-config.js';
 
 /** The built-in key sets, in the order the chips show them */
@@ -843,14 +844,14 @@ export class LCARdSKeypadEditor extends LCARdSSelectMenuEditor {
                     </ha-button>
                 </div>`}
             ${key.role === 'action' ? html`
-                <ha-selector .hass=${this.hass} .label=${'Tap action'} .required=${false}
-                    .selector=${{ ui_action: {} }}
+                <lcards-action-picker .hass=${this.hass} .label=${'Tap action'} .required=${false}
+                    .cardConsole=${this.config?.console}
                     .value=${own.tap_action || { action: 'none' }}
                     @value-changed=${(/** @type {any} */ e) => {
                         const v = e.detail.value;
                         this._setKeyField(index, 'tap_action', !v || v.action === 'none' ? undefined : v);
                     }}>
-                </ha-selector>` : ''}
+                </lcards-action-picker>` : ''}
         `;
     }
 }

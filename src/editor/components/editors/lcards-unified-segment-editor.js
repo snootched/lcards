@@ -320,6 +320,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                         description=${`For every segment of the group${entity && !level ? ' (default: a tap opens more-info)' : ''}`}
                         ?expanded=${false}>
                         <lcards-multi-action-editor
+                            .cardConsole=${this.editor?.config?.console}
                             .hass=${this.hass}
                             .actions=${this._getSegmentActions(name)}
                             @value-changed=${(/** @type {CustomEvent} */ e) => this._handleSegmentActionsChange(name, e)}>
@@ -428,6 +429,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                     Applied to all segments unless overridden (${basePath})
                 </div>
                 <lcards-multi-action-editor
+                    .cardConsole=${this.editor?.config?.console}
                     .hass=${this.hass}
                     .actions=${this._getDefaultActions()}
                     @value-changed=${this._handleDefaultActionsChange}>
@@ -589,6 +591,7 @@ export class LCARdSUnifiedSegmentEditor extends LitElement {
                         Override default actions for this segment
                     </div>
                     <lcards-multi-action-editor
+                        .cardConsole=${this.editor?.config?.console}
                         .hass=${this.hass}
                         .actions=${this._getSegmentActions(segmentId)}
                         @value-changed=${(e) => this._handleSegmentActionsChange(segmentId, e)}>

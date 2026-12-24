@@ -533,7 +533,8 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
             outlined: true,
             children: [
                 { type: 'field', path: 'id', label: 'Card ID', helper: '[Optional] Custom ID for targeting with rules and animations' },
-                { type: 'field', path: 'tags', label: 'Tags', helper: 'Select existing tags or type new ones for rule targeting' }
+                { type: 'field', path: 'tags', label: 'Tags', helper: 'Select existing tags or type new ones for rule targeting' },
+                { type: 'field', path: 'console' }
             ]
         });
 
@@ -767,6 +768,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                 </ha-selector>
             </lcards-form-section>
             <lcards-multi-action-editor
+                .cardConsole=${this.config?.console}
                 .hass=${this.hass}
                 .actions=${{
                     tap_action: this.config.tap_action,

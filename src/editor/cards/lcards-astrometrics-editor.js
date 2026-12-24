@@ -90,6 +90,7 @@ export class LCARdSAstrometricsEditor extends LCARdSBaseEditor {
                 headerLevel="4">
                 ${FormField.renderField(this, 'id', { label: 'Card ID', helper: 'Unique identifier for rules engine targeting' })}
                 ${FormField.renderField(this, 'tags', { label: 'Tags', helper: 'Tags for rules engine categorization' })}
+                ${FormField.renderField(this, 'console')}
             </lcards-form-section>
 
             <lcards-form-section

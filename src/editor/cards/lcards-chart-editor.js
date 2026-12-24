@@ -131,6 +131,8 @@ export class LCARdSChartEditor extends LCARdSBaseEditor {
                     label: 'Tags',
                     helper: 'Tags for rules engine categorization'
                 })}
+
+                ${FormField.renderField(this, 'console')}
             </lcards-form-section>
 
             <!-- Sizing -->

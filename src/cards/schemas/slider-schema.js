@@ -246,18 +246,33 @@ export function getSliderSchema(options = {}) {
                         type: 'string',
                         pattern: '^[a-z0-9_.-]{1,64}$',
                         description: 'A console key to read and write in place of an entity (the card needs console, and no entity). Give min, max and step: no entity supplies them (default 0 to 100 in steps of 1).',
-                        examples: ['time.offset_h', 'layer.clouds.opacity']
+                        examples: ['time.offset_h', 'layer.clouds.opacity'],
+                        'x-ui-hints': {
+                            label: 'Console key',
+                            helper: 'A key of the card\'s console to read and write in place of an entity, like time.offset.',
+                            selector: { text: {} }
+                        }
                     },
-                    default: {
+                    default: scoped({ key: 'key', set: true }, {
                         type: 'number',
-                        description: 'With key: the value shown while the key has no value, and where reset_after returns to.'
-                    },
-                    reset_after: {
+                        description: 'With key: the value shown while the key has no value, and where reset_after returns to.',
+                        'x-ui-hints': {
+                            label: 'Default',
+                            helper: 'Shown while the key has no value. Empty: the lowest value.',
+                            selector: { number: { mode: 'box', step: 'any' } }
+                        }
+                    }),
+                    reset_after: scoped({ key: 'key', set: true }, {
                         type: 'number',
                         minimum: 1,
                         description: 'With key and default: this many seconds after the slider was last moved, the key returns to default.',
-                        examples: [300]
-                    },
+                        examples: [300],
+                        'x-ui-hints': {
+                            label: 'Return after',
+                            helper: 'Seconds without a touch before the key returns to Default. Empty: it stays where it was left.',
+                            selector: { number: { mode: 'box', min: 1, unit_of_measurement: 's' } }
+                        }
+                    }),
                     locked: {
                         type: 'boolean',
                         description: 'true: the slider only shows the value. Default false when the slider can set its attribute (see attribute), else true; a slider that can set nothing stays read-only even with false.',

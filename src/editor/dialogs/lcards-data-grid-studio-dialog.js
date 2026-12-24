@@ -41,6 +41,7 @@ import { dataGridSchema } from '../../cards/schemas/data-grid-schema.js';
 import { appliesAlong } from '../utils/applies-when.js';
 import { copyTextToClipboard } from '../../utils/clipboard-utils.js';
 import { renderTargetFilter } from '../components/shared/target-filter.js';
+import '../components/editors/lcards-action-picker.js';
 
 const COLOR_STATES = ['default', 'active', 'inactive', 'unavailable', 'zero', 'non_zero'];
 const FORMAT_OPTIONS = [
@@ -1187,12 +1188,12 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
 
             <lcards-form-section header="Cell Actions" description="What tapping a cell does" icon="mdi:gesture-tap" ?expanded=${false}>
                 <span class="field-label">Default tap action for entity cells</span>
-                <ha-selector
+                <lcards-action-picker
                     .hass=${this.hass}
-                    .selector=${{ ui_action: {} }}
+                    .cardConsole=${this._workingConfig?.console}
                     .value=${this._workingConfig.cell_tap_action}
                     @value-changed=${(e) => this._setConfigValue('cell_tap_action', e.detail.value)}>
-                </ha-selector>
+                </lcards-action-picker>
                 <div class="hint">Leave empty to keep cells inert. Cells with their own tap action (cell editor) use that instead.</div>
             </lcards-form-section>
         `;
@@ -1317,12 +1318,12 @@ export class LCARdSDataGridStudioDialogV4 extends LitElement {
                     <div class="overrides-body">
                         ${['tap_action', 'hold_action', 'double_tap_action'].map(key => html`
                             <span class="field-label">${key.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}</span>
-                            <ha-selector
+                            <lcards-action-picker
                                 .hass=${this.hass}
-                                .selector=${{ ui_action: {} }}
+                                .cardConsole=${this._workingConfig?.console}
                                 .value=${this._getConfigValue(`${path}.${key}`)}
                                 @value-changed=${(ev) => this._setConfigValue(`${path}.${key}`, ev.detail.value)}>
-                            </ha-selector>
+                            </lcards-action-picker>
                         `)}
                     </div>
                 </details>

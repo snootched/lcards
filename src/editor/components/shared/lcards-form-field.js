@@ -165,6 +165,7 @@ export class LCARdSFormFieldHelper {
         // Return ha-selector template directly (no wrapper element)
         return html`
             <ha-selector
+                data-field=${path}
                 .hass=${editor.hass}
                 .selector=${selectorConfig}
                 .value=${value}

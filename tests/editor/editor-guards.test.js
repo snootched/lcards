@@ -137,3 +137,21 @@ test('card editors commit through the base editor, never by dispatching config-c
     }
     assert.deepEqual(offenders, []);
 });
+
+test('actions are picked with lcards-action-picker, not a bare ui_action selector', () => {
+    // the picker wraps Home Assistant's selector and adds the console key choice (set-state)
+    const ALLOWED = new Set([
+        'src/editor/components/editors/lcards-action-picker.js',
+        'src/editor/components/shared/lcards-form-field.js',   // a schema node with format: action
+    ]);
+    const hits = [];
+    for (const root of ROOTS) {
+        for (const file of files(root)) {
+            const rel = relative(process.cwd(), file);
+            if (ALLOWED.has(rel)) continue;
+            // (a selector limited to some actions, the keypad's submit_action, is not the general picker)
+            if (/ui_action:\s*\{\s*\}/.test(readFileSync(file, 'utf8'))) hits.push(rel);
+        }
+    }
+    assert.deepEqual(hits, [], 'use <lcards-action-picker> (src/editor/components/editors/lcards-action-picker.js)');
+});

@@ -561,7 +561,8 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
             ],
             basicFields: [
                 { path: 'id', label: 'Card ID', helper: '[Optional] Custom ID for targeting with rules and animations' },
-                { path: 'tags', label: 'Tags', helper: 'Select existing tags or type new ones for rule targeting' }
+                { path: 'tags', label: 'Tags', helper: 'Select existing tags or type new ones for rule targeting' },
+                { path: 'console' }
             ],
             showBasicSection: true,
             basicSectionHeader: 'Card Identification'
@@ -2236,6 +2237,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                 </ha-selector>
             </lcards-form-section>
             <lcards-multi-action-editor
+                .cardConsole=${this.config?.console}
                 .hass=${this.hass}
                 .actions=${{
                     tap_action: this.config.tap_action,
@@ -3260,6 +3262,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                     @value-changed=${(e) => this._setSegmentEntity(key, e.detail.value)}>
                 </ha-selector>
                 <lcards-multi-action-editor
+                    .cardConsole=${this.config?.console}
                     .hass=${this.hass}
                     .actions=${{
                         tap_action: segment.tap_action,

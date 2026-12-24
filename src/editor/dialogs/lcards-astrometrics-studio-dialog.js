@@ -1044,7 +1044,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
       ${SCENE_GROUPS.map((g) => html`
         <lcards-form-section data-group=${g.id} header=${g.header} icon=${g.icon} description=${g.hint} outlined ?expanded=${g.id === 'look' || g.id === 'time' || g.id === 'units'}>
           ${g.parts.map((part) => html`
-            <lcards-astro-schema-form .hass=${this.hass} .schema=${schemaAt(part.path)} .keys=${part.keys} .value=${valueAt(part.path)}
+            <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this._workingConfig?.console} .schema=${schemaAt(part.path)} .keys=${part.keys} .value=${valueAt(part.path)}
               .pointIds=${this._pointIds} .units=${cfg.units ?? ''}
               @form-changed=${(/** @type {CustomEvent} */ e) => (part.path
                 ? this._setTop(part.path, Object.keys(e.detail.value).length ? e.detail.value : undefined)
@@ -1098,7 +1098,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
     const camera = isObj(this._workingConfig.camera) ? this._workingConfig.camera : {};
     /** @param {string[]} keys */
     const form = (keys) => html`
-      <lcards-astro-schema-form .hass=${this.hass} .schema=${props} .keys=${keys} .value=${camera} .pointIds=${this._pointIds}
+      <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this._workingConfig?.console} .schema=${props} .keys=${keys} .value=${camera} .pointIds=${this._pointIds}
         .units=${this._workingConfig.units ?? ''} .choices=${{ view: Object.keys(viewsOf(camera)) }}
         @form-changed=${(/** @type {CustomEvent} */ e) => this._setTop('camera', Object.keys(e.detail.value).length ? e.detail.value : undefined)}>
       </lcards-astro-schema-form>`;
@@ -1196,7 +1196,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
           <ha-input class="view-name" .label=${'Name'} .value=${name}
             @change=${(/** @type {Event} */ e) => this._renameView(name, /** @type {any} */ (e.target).value)}></ha-input>
           ${this._viewError ? html`<lcards-message type="error">${this._viewError}</lcards-message>` : nothing}
-          <lcards-astro-schema-form .hass=${this.hass} .schema=${viewProps} .keys=${Object.keys(viewProps)} .value=${view} .pointIds=${this._pointIds}
+          <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this._workingConfig?.console} .schema=${viewProps} .keys=${Object.keys(viewProps)} .value=${view} .pointIds=${this._pointIds}
             .units=${this._workingConfig.units ?? ''}
             @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._setCamera(setView(this._workingConfig.camera, name, e.detail.value)); }}>
           </lcards-astro-schema-form>` : nothing}
@@ -1396,7 +1396,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
         ${starter.params.length ? html`
           <lcards-form-section header="Settings" icon="mdi:tune-variant" outlined expanded>
             ${fitted ? html`<p class="hint starter-fit">Sized to fit this ${this._system ? 'system' : 'scene'} (its units have no name). Change the sizes as you like.</p>` : nothing}
-            <lcards-astro-schema-form .hass=${this.hass} .schema=${starterParamSchema(starter)} .value=${values}
+            <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this._workingConfig?.console} .schema=${starterParamSchema(starter)} .value=${values}
               .pointIds=${this._pointIds} .choices=${starterParamChoices(starter)} .units=${units}
               @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); this._setStarterParams(starter, e.detail.value); }}>
             </lcards-astro-schema-form>
@@ -1726,7 +1726,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
     const groupFor = (/** @type {string} */ k) => (k === 'id' || obj?.type === 'system' ? 'main' : groupOf(k, props[k]));
     /** @param {string[]} list */
     const form = (list) => html`
-      <lcards-astro-schema-form .hass=${this.hass} .schema=${props} .keys=${list} .value=${obj} .pointIds=${this._pointIds}
+      <lcards-astro-schema-form .hass=${this.hass} .cardConsole=${this._workingConfig?.console} .schema=${props} .keys=${list} .value=${obj} .pointIds=${this._pointIds}
         .units=${this._units} .systemIds=${this._systemIds}
         @form-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); set({ type: obj.type, ...e.detail.value }); }}>
       </lcards-astro-schema-form>`;

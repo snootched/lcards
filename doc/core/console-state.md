@@ -32,6 +32,7 @@ The docs site has no Home Assistant behind it, so the consoles here live in the 
 - A toggle or a step on a key that has no value yet starts from the action's `default`.
 - `value: null` removes the key, which returns every card that follows it to its own default.
 - The action writes to the card's `console`. Add `console` to the action to write to another one.
+- In the card editor, an action has the choice **Console key** beside Home Assistant's own actions: type the key and choose what a press does.
 
 ```yaml live
 # Tap: steps the level up by 20, and the border grows with it.
@@ -86,6 +87,7 @@ hold_action:
 - A text reads as a state: `sea_temperature: 1` gives 1 while the key holds that text.
 - In `when`, a key with no value and no `default` is off. It never falls back to the setting's own default.
 - Add `console` beside `key` to follow a key of another console.
+- In the card editor and the Astrometrics Studio, the link button beside a setting opens the follow panel: choose **Console key** at its top and type the key.
 
 ```yaml live
 # Tap to toggle the key. The icon shows only while it is on (when),
@@ -141,6 +143,7 @@ tap_action:
 - No entity supplies the range, so give `min`, `max` and `step`.
 - The key follows the handle while it is dragged, so the cards that follow it move with your finger.
 - `reset_after` returns the key to `default` once the slider has been left alone for that many seconds, so a display left in the past goes back to now.
+- In the slider editor these are in the Console key section of the Slider Track tab; the card's `console` is under Card Identification, as on every card.
 
 ```yaml live
 # Drag it and let go: five seconds later it returns to 0.

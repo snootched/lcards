@@ -760,7 +760,8 @@ test('Entity or Template: the panel flips between the two and keeps each one\'s 
     await mountEditor(page, 'lcards-button', { type: 'custom:lcards-button', entity: 'light.demo', preset: 'lozenge', height: 72 });
     await settle(page);
     const count = (sel) => page.evaluate((s) => window.__deep(s).length, sel);
-    const pill = (path, i) => page.evaluate(({ path, i }) => window.__deep(`[data-follow-mode="${path}"] ha-button`)[i].click(), { path, i });
+    // (0: Entity, 1: Template; Console key sits between them)
+    const pill = (path, i) => page.evaluate(({ path, i }) => window.__deep(`[data-follow-mode="${path}"] ha-button[data-value="${i ? 'template' : 'entity'}"]`)[0].click(), { path, i });
     const mode = (path) => page.evaluate((p) => window.__deep(`[data-follow-mode="${p}"]`)[0]?.getAttribute('data-mode'), path);
     const box = () => page.evaluate(() => window.__deep('[data-follow-key="height~template"]')[0]?.value);
     const type = (text) => page.evaluate((t) => window.__deep('[data-follow-key="height~template"]')[0].dispatchEvent(new CustomEvent('value-changed', { detail: { value: t } })), text);
@@ -855,21 +856,25 @@ test('Entity or Template: a switch has the choice too, a template from YAML flip
     const modes = await page.evaluate(() => window.__deep('[data-follow-mode]').map((el) => `${el.getAttribute('data-follow-mode')}=${el.getAttribute('data-mode')}`));
     expect(modes).toContain('width=template');
     expect(modes).toContain('text.name.show=entity');
-    expect(modes.some((m) => m.includes('color'))).toBe(false);
+    // a colour takes an entity or a console key, and no template
+    const colourPills = await page.evaluate(() => window.__deep('[data-follow-mode*="color"] ha-button').map((b) => b.getAttribute('data-value')));
+    expect(colourPills.length).toBeGreaterThan(0);
+    expect(colourPills).not.toContain('template');
+    expect(colourPills).toContain('key');
 
     // a switch: to Template (true: it was on while linked), and back to its condition
-    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button')[1].click());
+    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button[data-value="template"]')[0].click());
     await settle(page);
     expect(await at(page, 'text.name.show')).toBe('[[[ return true ]]]');
-    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button')[0].click());
+    await page.evaluate(() => window.__deep('[data-follow-mode="text.name.show"] ha-button[data-value="entity"]')[0].click());
     await settle(page);
     expect(await at(page, 'text.name.show')).toEqual({ when: { state: 'on' } });
 
     // a template that came from YAML: Entity starts a new link, Template brings the code back
-    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button')[0].click());
+    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button[data-value="entity"]')[0].click());
     await settle(page);
     expect(Object.keys(await at(page, 'width'))).toEqual(['map_range']);
-    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button')[1].click());
+    await page.evaluate(() => window.__deep('[data-follow-mode="width"] ha-button[data-value="template"]')[0].click());
     await settle(page);
     expect(await at(page, 'width')).toBe('[[[ return 150 ]]]');
     expect(errors).toEqual([]);

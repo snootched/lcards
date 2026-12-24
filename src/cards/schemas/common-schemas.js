@@ -2405,6 +2405,11 @@ export const cardLevelProperties = {
         type: 'string',
         pattern: '^[a-z0-9_-]{1,32}$',
         description: 'The console this card belongs to: the named set of keys that set-state writes and key bindings follow.',
+        'x-ui-hints': {
+            label: 'Console',
+            helper: 'The console this card belongs to, like weather. Cards that name the same console share its keys.',
+            selector: { text: {} }
+        },
     },
     sounds: soundsSchema,
     variables: {
