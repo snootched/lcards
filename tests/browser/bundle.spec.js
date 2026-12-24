@@ -107,7 +107,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 540,000 until 2026-12-18: target exclude (resolveTarget), the chart placeholder by
     // type and the sankey look keys in the chart schema took it to 540.3 KB br.
     // 550,000 until 2026-12-22: the keypad card took it to 552.0 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(560_000);
+    // 560,000 until 2026-12-24: console state (ConsoleStateService, console keys in followed
+    // values, the set-state action and their schema keys) took it to 560.3 KB br.
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(570_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {
