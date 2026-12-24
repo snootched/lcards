@@ -324,12 +324,12 @@ data:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `siteCount` | number | `7` | Number of injection sites, 1 to 20 |
-| `tendrilsPerSite` | number | `8` | Tendrils grown from each site, 1 to 24 |
+| `siteCount` | number | `8` | Number of injection sites, 1 to 20 |
+| `tendrilsPerSite` | number | `5` | Tendrils grown from each site, 1 to 24 |
 | `tendrilLength` | number | `600` | Longest tendril reach in px, 100 to 1200 |
 | `particleCount` | number | `2` | Particles travelling each tendril, 0 to 6; `0` turns them off |
-| `color` | colour | `#00cc44` | Tendril, branch and site colour |
-| `glowColor` | colour | `#00ff66` | Glow at each site and round the particles |
+| `color` | colour | `var(--lcars-martian)` | Tendril, branch and site colour |
+| `glowColor` | colour | `var(--lcards-yellow)` | Glow at each site and round the particles |
 | `renderer` | string | `auto` | `auto` or `webgl`: the WebGL intro where the browser supports it; `canvas`: the classic intro |
 | `cube` | boolean | `true` | WebGL: the Borg cube in the middle |
 | `cubeStyle` | string | `detailed` | WebGL: `detailed` (solid cube with machinery, rail lattice, pulsing glows and a halo), `classic` (wireframe) or `model` (a [3D model](/core/borg#a-3d-model-in-place-of-the-cube)) |
@@ -351,15 +351,16 @@ data:
     canvas:
       preset: borg-assault
       attack: blast
-      targetCount: 6
+      extent: part
+      portion: 50
   duration: 20000
 ```
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| [Assault keys](../borg#assault) | | | `attack`, `targetCount`, `interval`, `backdrop`, `ending`, `src` |
-| `color` | string | `#00cc44` | The dashboard pieces |
-| `glowColor` | string | `#00ff66` | Beams and glowing edges |
+| [Assault keys](../borg#assault) | | | `attack`, `extent`, `portion`, `interval`, `backdrop`, `ending`, `src`, `pieces` |
+| `color` | string | `var(--lcars-martian)` | The dashboard pieces |
+| `glowColor` | string | `var(--lcards-yellow)` | Beams and glowing edges |
 | `seed` | number | - | A number gives the same attack every time |
 
 #### `borg-queen`
@@ -381,8 +382,8 @@ data:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | [Queen keys](../borg#queen) | | | `alcoveCount`, `locutus`, `tendrilCount`, `dockDepth`, `dockHold` |
-| `color` | string | `#00cc44` | Tendrils and alcoves |
-| `glowColor` | string | `#00ff66` | Glows and lamps |
+| `color` | string | `var(--lcars-martian)` | Tendrils and alcoves |
+| `glowColor` | string | `var(--lcards-yellow)` | Glows and lamps |
 | `seed` | number | - | A number gives the same layout every time |
 
 ## Home Assistant Service

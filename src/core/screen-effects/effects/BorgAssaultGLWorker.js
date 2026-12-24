@@ -10,13 +10,18 @@
  * pieces and beams are shaded (no full-screen pass):
  *   1. Holes: space behind each opened section, its scorched or glowing rim,
  *      and the cutting beam's trace round a section being cut.
- *   2. Pieces: cut sections on their way to the cube, shards adrift.
+ *   2. Pieces: cut sections on their way to the cube, shards adrift. Each shows a piece of
+ *      LCARS interface (or console plating) laid out from its section's seed, with a
+ *      molten cut edge (or a charred, glowing one); a cut piece is assimilated, Borg
+ *      circuitry spreading from the edge the tractor beam holds, on its way in.
  *   3. Beams, bolts, tractor cones and glows, built on the CPU each frame.
  *
  * Messages in:
- *   { type: 'start',  canvas, layout, colors: { color, glow }, options, reducedMotion }
+ *   { type: 'start',  canvas, layout, colors: { color, glow, palette }, options, reducedMotion }
+ *     palette: four [r, g, b] for the pieces' LCARS faces; options.pieces 0 (interface) or 1 (plating)
  *   { type: 'resize', width, height }
  *   { type: 'layout', layout }   the screen changed: new places, the clock keeps running
+ *   { type: 'palette', palette } the dashboard's colours, read again once the assimilation's have settled
  *   { type: 'motion', reduced }
  *   { type: 'stop' }
  * Messages out:
@@ -196,8 +201,9 @@ void main() {
 const SHARD_VS = COMMON + `
 uniform float u_pullMs;
 in vec2 a_center; in vec2 a_local; in vec2 a_uv; in vec2 a_q; in float a_start; in float a_kind;
-in vec2 a_vel; in float a_spin; in float a_depth; in float a_seed;
+in vec2 a_vel; in float a_spin; in float a_depth; in float a_seed; in vec2 a_size; in float a_sec;
 out vec2 v_uv; out vec2 v_q; out float v_age; out float v_kind; out float v_face; out float v_fade; out float v_seed;
+out vec2 v_size; out float v_sec; out vec2 v_dir; out float v_pull;
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
 void main() {
     float age = u_time - a_start;
@@ -230,29 +236,142 @@ void main() {
         fade = step(0.0, age) * (1.0 - smoothstep(5.0, 9.0, zoom)) * smoothstep(0.12, 0.3, zoom);
     }
     v_uv = a_uv; v_q = a_q; v_age = age; v_kind = a_kind; v_face = face; v_fade = fade; v_seed = a_seed;
+    v_size = a_size; v_sec = a_sec;
+    // A cut piece: the way to the cube, in the section's own frame, and how far along the pull it is
+    v_dir = a_kind < 0.5 ? normalize(a_vel - a_center + vec2(0.0001)) : vec2(0.0);
+    v_pull = a_kind < 0.5 ? clamp(age / u_pullMs, 0.0, 1.0) : 0.0;
     gl_Position = fade <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(toClip(c + l), 0.0, 1.0);
 }`;
 
 const SHARD_FS = COMMON + `
+uniform vec3 u_pal[4];
+uniform int u_pieces;
 in vec2 v_uv; in vec2 v_q; in float v_age; in float v_kind; in float v_face; in float v_fade; in float v_seed;
+in vec2 v_size; in float v_sec; in vec2 v_dir; in float v_pull;
 out vec4 o;
+float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+vec3 pal(float h) {
+    int i = int(floor(h * 3.999));
+    return i == 0 ? u_pal[0] : i == 1 ? u_pal[1] : i == 2 ? u_pal[2] : u_pal[3];
+}
+// A piece of LCARS interface, laid out in the section's pixels from its seed: an elbow
+// (top bar into a segmented side bar), rows of rounded buttons with dark labels, a readout
+vec3 lcarsFace(vec2 uv, vec2 S, float s) {
+    vec2 p = uv * S;
+    float m = min(S.x, S.y);
+    float bh = clamp(m * 0.11, 8.0, 30.0);
+    float sw = clamp(S.x * 0.15, 16.0, 80.0);
+    float r = bh * 0.9;
+    float R = bh * 1.8;
+    vec3 c = vec3(0.0);
+    vec3 ca = pal(hash(vec2(s, 1.0)));
+    // the elbow: top bar and side bar, a round outer corner, a filleted inner one
+    float top = step(p.y, bh) * step(p.x, S.x - bh * 0.3);
+    float side = step(p.x, sw);
+    float inner = 0.0;
+    if (p.x >= sw && p.x < sw + r && p.y >= bh && p.y < bh + r) inner = step(r, length(p - vec2(sw + r, bh + r)));
+    float outer = (p.x < R && p.y < R) ? step(length(p - vec2(R)), R) : 1.0;
+    float elbow = max(max(top, side), inner) * outer;
+    // the top bar ends in a gap and a short rounded cap
+    float capX = S.x - bh * 3.2;
+    float cap = step(sdBox(p - vec2(S.x - bh * 1.4, bh * 0.5), vec2(bh * 1.1, bh * 0.5), bh * 0.5), 0.0);
+    elbow *= 1.0 - step(capX, p.x) * top;
+    c = mix(c, ca, elbow);
+    c = mix(c, pal(hash(vec2(s, 4.0))), cap);
+    // the side bar in segments of their own colours, black slits between
+    if (side > 0.5 && p.y > bh + r) {
+        float segH = bh * (2.0 + 1.5 * hash(vec2(s, 6.0)));
+        float k = floor((p.y - bh - r) / segH);
+        c = pal(hash(vec2(s, k + 7.0))) * (1.0 - step(fract((p.y - bh - r) / segH), 0.12));
+        // a small number block at the foot of a segment
+        float fy = fract((p.y - bh - r) / segH) * segH;
+        c *= 1.0 - 0.85 * step(sw * 0.45, p.x) * step(p.x, sw * 0.9) * step(segH - bh * 0.75, fy) * step(fy, segH - bh * 0.3);
+    }
+    // rows of buttons in the space the elbow frames
+    vec2 q = p - vec2(sw + r + bh * 0.7, bh + r * 0.6);
+    vec2 area = S - vec2(sw + r + bh * 1.1, bh + r * 0.6 + bh * 0.4);
+    if (q.x > 0.0 && q.y > 0.0 && q.x < area.x && q.y < area.y) {
+        float rowH = bh * 1.3;
+        float ri = floor(q.y / rowH);
+        float fy = q.y - ri * rowH;
+        float hr = hash(vec2(s * 7.0 + 1.0, ri));
+        float len = area.x * (0.3 + 0.65 * hash(vec2(s * 3.0 + 2.0, ri)));
+        float d = sdBox(vec2(q.x - len * 0.5, fy - rowH * 0.36), vec2(len * 0.5, rowH * 0.36), rowH * 0.36);
+        float on = step(d, 0.0) * step(0.28, hr);
+        float label = step(len - rowH * 3.0, q.x) * step(q.x, len - rowH * 0.7) * step(abs(fy - rowH * 0.36), rowH * 0.1);
+        c = mix(c, pal(hash(vec2(s, ri + 13.0))) * (1.0 - 0.9 * label), on);
+        // a readout beside a short button: blocks of "digits"
+        float dx = q.x - len - rowH * 0.8;
+        float dig = step(0.0, dx) * step(dx, rowH * 3.0) * step(0.55, hr) * step(fract(dx / (rowH * 0.6)), 0.7)
+            * step(abs(fy - rowH * 0.36), rowH * 0.28);
+        c = mix(c, pal(hash(vec2(s, 21.0))) * 0.9, dig);
+    }
+    return c;
+}
+// The back of a console: dark plating in panels, seams, a few lit conduits
+vec3 platingFace(vec2 uv, vec2 S, float s) {
+    vec2 p = uv * S;
+    float cell = clamp(min(S.x, S.y) * 0.34, 28.0, 120.0);
+    vec2 g = p / cell + vec2(hash(vec2(s, 2.0)), hash(vec2(s, 3.0)));
+    vec2 id = floor(g), f = fract(g);
+    float shade = 0.75 + 0.25 * hash(id + s);
+    vec3 c = vec3(0.07, 0.075, 0.08) * shade + 0.02 * noise(p * 0.35);
+    float seam = 1.0 - smoothstep(0.0, 0.04, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
+    c *= 1.0 - 0.6 * seam;
+    float rivet = step(length(f - 0.1), 0.03) + step(length(f - vec2(0.9, 0.1)), 0.03);
+    c += 0.06 * rivet;
+    float lit = step(0.7, hash(vec2(id.y, s * 5.0)));
+    float conduit = lit * (1.0 - smoothstep(0.0, 0.035, abs(f.y - 0.5))) * (0.6 + 0.4 * sin(p.x * 0.05 + u_time * 0.004 + s * 9.0));
+    c += u_glow * 0.55 * conduit;
+    return c;
+}
+// Borg circuitry over a piece being assimilated
+vec3 borgFace(vec2 uv, vec2 S, float s) {
+    vec2 p = uv * S / 14.0;
+    vec2 f = fract(p), id = floor(p);
+    float h = hash(id + s);
+    float line = (h < 0.5 ? step(abs(f.x - 0.5), 0.07) : step(abs(f.y - 0.5), 0.07)) * step(0.3, hash(id + 2.0));
+    float node = step(length(f - 0.5), 0.16) * step(0.8, h);
+    vec3 c = vec3(0.01, 0.03, 0.02) + u_color * 0.08;
+    c += u_color * (0.6 * line + 1.0 * node) * (0.7 + 0.3 * sin(u_time * 0.006 + h * 6.28));
+    return c;
+}
+vec3 hotColor(float h) {
+    vec3 c = mix(vec3(0.45, 0.03, 0.0), vec3(1.0, 0.45, 0.08), smoothstep(0.0, 0.55, h));
+    return mix(c, vec3(1.0, 0.95, 0.8), smoothstep(0.7, 1.0, h));
+}
 void main() {
-    // A stand-in panel: header band, side bar, a few rows of "text"
     vec2 uv = v_uv;
-    vec3 col = u_color * 0.4;
-    float bar = step(uv.x, 0.07);
-    col = mix(col, u_color * 0.95, step(uv.y, 0.16) * (1.0 - bar));
-    col = mix(col, u_glow * 0.6, bar);
-    float row = floor(uv.y * 8.0);
-    float rows = step(0.3, fract(uv.y * 8.0)) * step(hash(vec2(row, 3.0)), 0.7) * step(0.2, uv.y)
-        * step(0.13, uv.x) * step(uv.x, 0.3 + 0.6 * hash(vec2(row, 9.0)));
-    col += u_glow * 0.22 * rows;
+    vec2 S = max(v_size, vec2(1.0));
+    vec3 col = u_pieces == 1 ? platingFace(uv, S, v_sec) : lcarsFace(uv, S, v_sec);
+    if (v_kind < 0.5) {
+        // Assimilated on the way in: circuitry spreads from the edge the tractor beam holds
+        float lead = dot(uv - 0.5, vec2(v_dir.x, v_dir.y));
+        float front = 0.75 - 1.6 * smoothstep(0.1, 0.85, v_pull);
+        float wob = (noise(uv * S / 22.0 + v_sec * 11.0) - 0.5) * 0.18;
+        float taken = smoothstep(front - 0.02, front + 0.02, lead + wob);
+        col = mix(col, borgFace(uv, S, v_sec), taken);
+        col += u_color * 1.2 * exp(-pow((lead + wob - front) * 28.0, 2.0)) * step(0.05, v_pull) * step(v_pull, 0.97);
+    }
     // The back of a tumbling shard is bare
-    if (v_face < 0.0) col = u_color * 0.1 + u_glow * 0.05 * step(0.5, fract(uv.x * 6.0 + uv.y * 3.0));
-    col *= 0.4 + 0.6 * abs(v_face);
-    float rim = smoothstep(0.84, 1.0, max(abs(v_q.x), abs(v_q.y)));
-    float heat = v_kind < 0.5 ? 0.4 : exp(-max(v_age, 0.0) / 1400.0);
-    col += mix(u_glow, vec3(1.0), heat * 0.5) * rim * (0.12 + heat);
+    if (v_face < 0.0) col = vec3(0.06, 0.065, 0.07) + 0.03 * noise(uv * S * 0.2);
+    col *= 0.45 + 0.55 * abs(v_face);
+    // How far this pixel is from the piece's edge, in pixels
+    vec2 fw = max(fwidth(v_q), vec2(1e-4));
+    float e = min((1.0 - abs(v_q.x)) / fw.x, (1.0 - abs(v_q.y)) / fw.y);
+    float flick = 0.75 + 0.5 * noise(vec2((v_q.x + v_q.y) * 9.0 + v_seed * 31.0, u_time * 0.012));
+    if (v_kind < 0.5) {
+        // Molten where the beam cut: white hot, cooling to a dull red as it goes
+        float heat = exp(-max(v_age, 0.0) / 1100.0);
+        float band = exp(-e / (1.5 + 4.0 * heat));
+        col = mix(col, hotColor(heat * flick), clamp(band * (0.55 + heat), 0.0, 1.0));
+    } else {
+        // Blown off: a charred edge with embers on it, dying down
+        float heat = exp(-max(v_age, 0.0) / 1600.0);
+        col *= 1.0 - 0.75 * exp(-e / 5.0);
+        float ember = exp(-e / 1.6) * step(0.45, noise(vec2((v_q.x - v_q.y) * 14.0, v_seed * 17.0)));
+        col += hotColor(heat * flick) * ember * (0.25 + 1.2 * heat);
+    }
     float a = v_fade * 0.97;
     o = vec4(min(col, vec3(1.0)) * a, a);
 }`;
@@ -372,15 +491,16 @@ function _holeData(targets) {
     return verts;
 }
 
-/** Pieces: 15 floats a vertex */
+/** Pieces: 18 floats a vertex */
 function _shardData(shards) {
-    const verts = new Float32Array(shards.length * 4 * 15);
+    const verts = new Float32Array(shards.length * 4 * 18);
     let v = 0;
     for (const s of shards) {
         for (let i = 0; i < 4; i++) {
             verts.set([s.x, s.y, s.corners[i * 2], s.corners[i * 2 + 1], s.uv[i * 2], s.uv[i * 2 + 1],
-                CORNERS[i][0], CORNERS[i][1], s.start, s.kind, s.vx, s.vy, s.spin, s.depth, s.seed], v);
-            v += 15;
+                CORNERS[i][0], CORNERS[i][1], s.start, s.kind, s.vx, s.vy, s.spin, s.depth, s.seed,
+                s.sw ?? 200, s.sh ?? 150, s.sec ?? s.seed], v);
+            v += 18;
         }
     }
     return verts;
@@ -461,6 +581,8 @@ let _reduced = false;
 let _draw = null;
 /** Replace the layout (set by _start) */
 let _setLayout = (_layout) => {};
+/** Replace the pieces' palette (set by _start) */
+let _setPalette = (_palette) => {};
 
 function _fallback(reason) {
     _running = false;
@@ -493,7 +615,7 @@ function _start(canvas, layout, colors, options) {
         holeMesh = _quads(gl, hole, _holeData(holes), [['a_center', 2], ['a_half', 2], ['a_corner', 2],
             ['a_fire', 1], ['a_open', 1], ['a_kind', 1], ['a_impact', 2], ['a_seed', 1]]);
         shardMesh = _quads(gl, shard, _shardData(layout.shards), [['a_center', 2], ['a_local', 2], ['a_uv', 2], ['a_q', 2],
-            ['a_start', 1], ['a_kind', 1], ['a_vel', 2], ['a_spin', 1], ['a_depth', 1], ['a_seed', 1]]);
+            ['a_start', 1], ['a_kind', 1], ['a_vel', 2], ['a_spin', 1], ['a_depth', 1], ['a_seed', 1], ['a_size', 2], ['a_sec', 1]]);
     };
     build();
     _setLayout = (next) => { layout = next; build(); if (_reduced) _redraw(); };
@@ -504,10 +626,13 @@ function _start(canvas, layout, colors, options) {
     const uniforms = (prog, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(prog, n)]));
     const common = ['u_res', 'u_time', 'u_color', 'u_glow'];
     const uHole = uniforms(hole, [...common, 'u_cutMs', 'u_backdrop', 'u_endBackdrop', 'u_endMs']);
-    const uShard = uniforms(shard, [...common, 'u_pullMs']);
+    const uShard = uniforms(shard, [...common, 'u_pullMs', 'u_pal', 'u_pieces']);
     const uBeam = uniforms(beam, common);
 
     const { cutMs, pullMs, boltMs } = options;
+    // The dashboard's four role colours, for the pieces' LCARS faces (12 floats)
+    const palette = new Float32Array((colors.palette && colors.palette.length === 4 ? colors.palette : [colors.color, colors.glow, colors.color, colors.glow]).flat());
+    _setPalette = (next) => { if (Array.isArray(next) && next.length === 4) { palette.set(next.flat()); if (_reduced) _redraw(); } };
     const startT = performance.now();
     let frames = 0, statsAt = startT;
     let readySent = false;
@@ -608,12 +733,17 @@ function _start(canvas, layout, colors, options) {
             gl.uniform1i(uHole.u_endBackdrop, options.endBackdrop | 0);
             gl.uniform1f(uHole.u_endMs, options.endMs);
             gl.bindVertexArray(holeMesh.vao);
-            gl.drawElements(gl.TRIANGLES, holeMesh.quads * 6, gl.UNSIGNED_INT, 0);
+            // Once the ending has crossed the whole screen it covers every hole: draw it alone
+            const covered = Number.isFinite(layout.endAt) && layout.endAt >= 0 && time > layout.endAt + options.endMs;
+            const first = covered ? holeMesh.quads - 1 : 0;
+            gl.drawElements(gl.TRIANGLES, (holeMesh.quads - first) * 6, gl.UNSIGNED_INT, first * 6 * 4);
         }
         if (shardMesh.quads) {
             gl.useProgram(shard);
             setCommon(uShard, w, h, time);
             gl.uniform1f(uShard.u_pullMs, pullMs);
+            gl.uniform3fv(uShard.u_pal, palette);
+            gl.uniform1i(uShard.u_pieces, options.pieces === 1 ? 1 : 0);
             gl.bindVertexArray(shardMesh.vao);
             gl.drawElements(gl.TRIANGLES, shardMesh.quads * 6, gl.UNSIGNED_INT, 0);
         }
@@ -675,6 +805,11 @@ self.onmessage = (e) => {
 
     if (type === 'layout') {
         _setLayout(e.data.layout);
+        return;
+    }
+
+    if (type === 'palette') {
+        _setPalette(e.data.palette);
         return;
     }
 

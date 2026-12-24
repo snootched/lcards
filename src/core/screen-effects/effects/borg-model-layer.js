@@ -185,6 +185,7 @@ export function emergence(time, cubeAt) {
 /**
  * @typedef {Object} BorgModelLayer
  * @property {(w: number, h: number) => void} resize
+ * @property {(at: number[], unit?: number, w?: number, h?: number) => void} restage - move the model: a new centre (fractions of the screen) and size
  * @property {(reduced: boolean) => void} motion
  * @property {() => void} stop
  * @property {() => void} raise - put the canvas over the worker's (a model started under it)
@@ -219,7 +220,9 @@ export function emergence(time, cubeAt) {
 export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, reducedMotion, onLost, stage = {} }) {
     const camD = stage.camD ?? CAM_D;
     const boxUnits = stage.boxUnits ?? BOX_UNITS;
-    const [atX = 0.5, atY = 0.5] = stage.at ?? [];
+    let [atX = 0.5, atY = 0.5] = stage.at ?? [];
+    let unitFrac = stage.unit ?? 0.2;
+    let lastW = W, lastH = H;
     // The assault scene's cube arrives from far off
     const arrives = stage.camD !== undefined;
     const pres = model.presentation ?? {};
@@ -294,7 +297,8 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
     const portrait = pres.style === 'portrait';
 
     const layout = (/** @type {number} */ w, /** @type {number} */ h) => {
-        unitPx = Math.min(w, h) * (stage.unit ?? 0.2);
+        lastW = w; lastH = h;
+        unitPx = Math.min(w, h) * unitFrac;
         side = Math.max(16, Math.round(unitPx * boxUnits));
         canvas.width = side;
         canvas.height = side;
@@ -380,6 +384,13 @@ export function startBorgModelLayer({ parent, after, model, cubeAt, W, H, glow, 
         stats,
         resize(w, h) {
             if (stopped) return;
+            layout(w, h);
+            if (raf === null) raf = requestAnimationFrame(frame);
+        },
+        restage(at, unit, w = lastW, h = lastH) {
+            if (stopped) return;
+            [atX, atY] = at;
+            if (unit !== undefined) unitFrac = unit;
             layout(w, h);
             if (raf === null) raf = requestAnimationFrame(frame);
         },

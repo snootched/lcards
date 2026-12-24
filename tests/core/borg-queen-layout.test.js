@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buildBorgQueenLayout, queenDockDepth, queenSocketOffset, QUEEN_DOCK_DEPTH, QUEEN_DESCEND_MS, QUEEN_STAGE,
+    buildBorgQueenLayout, fitBays, queenDockDepth, queenSocketOffset, QUEEN_DOCK_DEPTH, QUEEN_DESCEND_MS, QUEEN_STAGE, QUEEN_MAX_ALCOVES,
 } from '../../src/core/screen-effects/effects/borg-queen-layout.js';
 
 const W = 1440, H = 900;
@@ -70,15 +70,47 @@ describe('buildBorgQueenLayout', () => {
         assert.ok(a.alcoves.every((bay) => bay.hh >= 150), 'tall enough for a drone to read');
     });
 
-    it('alcoveCount caps the drone bays; 0 leaves only Locutus', () => {
-        assert.equal(buildBorgQueenLayout(W, H, [], { seed: 3, locutus: false, alcoveCount: 2 }).alcoves.length, 2);
+    // The count is what you get, on every screen (it was capped by a fixed grid: 8 gave 4)
+    for (const [w, h] of [[1920, 1080], [1440, 900], [1340, 800], [1007, 602], [800, 1280], [390, 844]]) {
+        it(`${w}x${h}: exactly alcoveCount drone bays, twice as tall as wide, on the screen and apart`, () => {
+            for (const locutus of [true, false]) for (const n of [0, 1, 3, 8, QUEEN_MAX_ALCOVES, 40]) {
+                const l = buildBorgQueenLayout(w, h, [], { seed: 3, locutus, alcoveCount: n });
+                const drones = l.alcoves.filter((a) => a.kind === 0);
+                assert.equal(drones.length, Math.min(n, QUEEN_MAX_ALCOVES), `locutus ${locutus}, ${n}`);
+                assert.ok(drones.every((a) => Math.abs(a.hh - a.hw * 2) < 0.01 && a.hw * 2 >= 20));
+                assert.ok(l.alcoves.every((a) => a.x - a.hw >= -0.01 && a.x + a.hw <= w + 0.01 && a.y - a.hh >= -0.01 && a.y + a.hh <= h + 0.01));
+                for (const a of l.alcoves) for (const b of l.alcoves) {
+                    if (a !== b) assert.ok(Math.abs(a.x - b.x) >= a.hw + b.hw - 0.01 || Math.abs(a.y - b.y) >= a.hh + b.hh - 0.01, 'no two overlap');
+                }
+            }
+        });
+    }
+
+    it('more alcoves are smaller; 0 leaves only Locutus', () => {
+        const few = buildBorgQueenLayout(W, H, [], { seed: 3, alcoveCount: 2 }).alcoves.find((a) => a.kind === 0);
+        const many = buildBorgQueenLayout(W, H, [], { seed: 3, alcoveCount: 12 }).alcoves.find((a) => a.kind === 0);
+        assert.ok(few && many && many.hw < few.hw);
         const none = buildBorgQueenLayout(W, H, [], { seed: 3, alcoveCount: 0 });
         assert.deepEqual(none.alcoves.map((a) => a.kind), [3]);
     });
 
-    it('a screen too narrow for bays has none, and still a Queen', () => {
+    it('portrait: the bays go in a band under the socket, Locutus at its right end', () => {
+        const l = buildBorgQueenLayout(800, 1280, [], { seed: 3 });
+        const his = l.alcoves.find((a) => a.kind === 3);
+        assert.ok(his && l.locutus);
+        assert.ok(l.alcoves.every((a) => a.y - a.hh > l.socket.y), 'all under the socket');
+        assert.ok(l.alcoves.filter((a) => a.kind === 0).every((a) => a.x < his.x));
+    });
+
+    it('a phone still has the Queen, her alcoves and Locutus', () => {
         const l = buildBorgQueenLayout(360, 640, [], { seed: 3 });
-        assert.ok(l.alcoves.every((a) => a.hw * 2 >= 40));
+        assert.equal(l.alcoves.filter((a) => a.kind === 0).length, 8);
         assert.ok(Number.isFinite(l.settledAt) && l.cables.length === 6);
+    });
+
+    it('fitBays picks the grid that gives the largest bays', () => {
+        assert.deepEqual(fitBays({ x: 0, y: 0, w: 300, h: 800 }, 2, 0), { rows: 2, cols: 1, bw: 200 });
+        assert.deepEqual(fitBays({ x: 0, y: 0, w: 800, h: 400 }, 4, 0), { rows: 1, cols: 4, bw: 200 });
+        assert.equal(fitBays({ x: 0, y: 0, w: 100, h: 100 }, 0, 0).rows, 1);
     });
 });

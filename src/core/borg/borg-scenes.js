@@ -34,6 +34,19 @@ export function borgScenePreset(value) {
     return /** @type {readonly string[]} */ (BORG_SCENE_PRESETS).includes(key) ? key : BORG_SCENES.tendrils;
 }
 
+/** The ships the assault can be fought by (the scene is posed for these two); the first is the default */
+export const BORG_ASSAULT_MODELS = Object.freeze(['builtin:borg_cube', 'builtin:borg_sphere']);
+
+/**
+ * The assault's model from its `src` setting: the cube for anything but the sphere.
+ * @param {unknown} src
+ * @returns {string}
+ */
+export function borgAssaultModel(src) {
+    const s = typeof src === 'string' ? src.trim() : '';
+    return /** @type {readonly string[]} */ (BORG_ASSAULT_MODELS).includes(s) ? s : BORG_ASSAULT_MODELS[0];
+}
+
 /**
  * The 3D models a scene's canvas settings show, for the warm-up (the offline
  * intro cannot fetch them).
@@ -43,7 +56,7 @@ export function borgScenePreset(value) {
 export function borgSceneModels(canvas = {}) {
     const preset = borgScenePreset(canvas.scene ?? canvas.preset);
     const src = typeof canvas.src === 'string' && canvas.src.trim() ? canvas.src.trim() : 'builtin:borg_cube';
-    if (preset === BORG_SCENES.assault) return [src];
+    if (preset === BORG_SCENES.assault) return [borgAssaultModel(canvas.src)];
     if (preset === BORG_SCENES.queen) return canvas.locutus === false ? ['builtin:borg_queen'] : ['builtin:borg_queen', 'builtin:borg_locutus'];
     return canvas.cube !== false && canvas.cubeStyle === 'model' ? [src] : [];
 }

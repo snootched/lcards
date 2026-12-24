@@ -61,15 +61,36 @@ import { visibleParamSpecs, renderModelParamField } from '../../editor/component
 import '../../editor/components/editors/lcards-font-selector.js';
 import '../../editor/components/editors/lcards-position-picker.js';
 import { surfaceStyles } from '../../editor/base/surface-styles.js';
+import { renderPictureTiles, pictureTileStyles, MODE_TILES, SCENE_TILES } from './connectivity-tiles.js';
+import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
+import { showTestEscape } from '../../utils/test-escape.js';
 
 // ---------------------------------------------------------------------------
 // Dropdown option lists
 // ---------------------------------------------------------------------------
 
-const MODE_OPTIONS = [
-    { value: 'text', label: 'Simple text' },
-    { value: 'card', label: 'Custom card (YAML)' },
-    { value: 'borg', label: 'Resistance is Futile' },
+
+/** The titled groups a preset's settings can name (`group` on a params_schema entry), in this order */
+const PARAM_GROUPS = [
+    { id: 'attack',   label: 'Attack',               icon: 'mdi:target' },
+    { id: 'scene',    label: 'Alcoves and tendrils', icon: 'mdi:account-group-outline' },
+    { id: 'tendrils', label: 'Tendrils',             icon: 'mdi:vector-polyline' },
+    { id: 'docking',  label: 'Docking',              icon: 'mdi:connection' },
+    { id: 'look',     label: 'Look',                 icon: 'mdi:eye-outline' },
+    { id: 'signal',   label: 'Signal corruption',    icon: 'mdi:sine-wave' },
+    { id: 'colours',  label: 'Colours',              icon: 'mdi:palette' },
+];
+
+/** Under both card editors, so their columns line up */
+const CARD_YAML_HINT = html`<div class="hint">The YAML of any card, as on a dashboard: for example <code>type: markdown</code>, then <code>content: "# Offline"</code> on the next line.</div>`;
+
+/** Font weights for the message (a typed value still works) */
+const WEIGHT_OPTIONS = [
+    { value: '300', label: 'Light (300)' },
+    { value: '400', label: 'Regular (400)' },
+    { value: '500', label: 'Medium (500)' },
+    { value: '600', label: 'Semi-bold (600)' },
+    { value: '700', label: 'Bold (700)' },
 ];
 
 /** The overlay's dismiss setting (x-ui-hints.when): Borg mode runs the assimilation, which has no dismissable overlay */
@@ -135,7 +156,7 @@ export class LCARdSConnectivityTab extends LitElement {
         /** True after any _set() call until the next save or reload. */
         _isDirty:       { type: Boolean, state: true },
         /** True when the user has clicked Clear and we're waiting for confirmation. */
-        _confirmClear:  { type: Boolean, state: true },
+        _subTab:        { type: String, state: true },
         /** True when a remote device updated settings while this tab has unsaved edits. */
         _remoteUpdatePending: { type: Boolean, state: true },
         /** Brief confirmation state after a reload broadcast — clears after 2 s. */
@@ -164,11 +185,15 @@ export class LCARdSConnectivityTab extends LitElement {
         this._scopedLoading    = false;
         this._loadGeneration   = 0;
         this._isDirty               = false;
-        this._confirmClear          = false;
+        /** The open sub-tab: overlay, effects or behaviour */
+        this._subTab                = 'overlay';
         this._remoteUpdatePending   = false;
         this._reloadSent            = null;
         this._dirtyServiceKeys      = new Set();
         this._boundHandleOverlayDismiss       = () => { this._testActive = false; };
+        this._boundBorgChanged                = (/** @type {any} */ e) => { if (!e.detail?.assimilated && this._editConfig?.message?.mode === 'borg') this._testActive = false; };
+        /** @type {(() => void) | null} removes the End test button shown over a running test */
+        this._removeTestEscape                = null;
         this._boundHandleRemoteConfigChange   = () => this._handleRemoteConfigChange();
     }
 
@@ -189,11 +214,16 @@ export class LCARdSConnectivityTab extends LitElement {
         super.connectedCallback();
         this._loadConfig();
         document.addEventListener('lcards-connection-overlay-dismissed', this._boundHandleOverlayDismiss);
+        // a Borg test ended elsewhere (the console, an action): the test is over here too
+        window.addEventListener('lcards-borg-changed', this._boundBorgChanged);
         document.addEventListener('lcards-connection-config-changed', this._boundHandleRemoteConfigChange);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._removeTestEscape?.();
+        this._removeTestEscape = null;
+        window.removeEventListener('lcards-borg-changed', this._boundBorgChanged);
         document.removeEventListener('lcards-connection-overlay-dismissed', this._boundHandleOverlayDismiss);
         document.removeEventListener('lcards-connection-config-changed', this._boundHandleRemoteConfigChange);
     }
@@ -430,7 +460,6 @@ export class LCARdSConnectivityTab extends LitElement {
         const savedOpts  = this._scopeInfoOpts();
         this._saving       = true;
         this._error        = null;
-        this._confirmClear = false;
         try {
             const cleared = await window.lcards?.connectionOverlay?.clearConfig(savedScope, savedOpts);
             if (cleared === false) {
@@ -522,14 +551,6 @@ export class LCARdSConnectivityTab extends LitElement {
         this._reconnectedContentYaml = cfg.reconnected?.content ? yaml.dump(cfg.reconnected.content, { indent: 2 }) : '';
     }
 
-    _requestClearScope() {
-        this._confirmClear = true;
-    }
-
-    _cancelClearScope() {
-        this._confirmClear = false;
-    }
-
     /** Clear a single flat key override at the current scope, then reload. */
     async _clearScopedValue(key) {
         const sss = window.lcards?.core?.scopedSettingsService;
@@ -573,7 +594,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 transform: 'uppercase',
                 // Borg SEM layers — defaults match borg-assimilation canvas + standard backdrop/tint.
                 borgLayers: {
-                    canvas:   { preset: 'borg-assimilation', siteCount: 8, tendrilsPerSite: 5, tendrilLength: 600, particleCount: 2, color: 'var(--lcars-martian)', glowColor: 'var(--lcards-yellow)' },
+                    canvas:   { preset: 'borg-assimilation' }, // the scene's settings: the preset's defaults (ScreenEffectPresetRegistry.js)
                     backdrop: { preset: 'saturate', amount: '200%' },
                     color:    { preset: 'color-tint', color: 'rgba(0,60,0,0.25)' },
                     paletteHue: 110,
@@ -621,6 +642,22 @@ export class LCARdSConnectivityTab extends LitElement {
     // -------------------------------------------------------------------------
     // Test controls
     // -------------------------------------------------------------------------
+
+    /**
+     * While a test runs, an End test button over the overlay (which covers the bar, and in
+     * the Borg style turns the panel's text to the Borg font); Esc does the same.
+     * @param {Map<string, unknown>} changed
+     */
+    updated(changed) {
+        super.updated?.(changed);
+        if (!changed.has('_testActive')) return;
+        if (this._testActive && !this._removeTestEscape) {
+            this._removeTestEscape = showTestEscape({ onEnd: () => this._handleTestHide(), startEl: this });
+        } else if (!this._testActive && this._removeTestEscape) {
+            this._removeTestEscape();
+            this._removeTestEscape = null;
+        }
+    }
 
     _handleTestShow() {
         const mode = this._editConfig?.message?.mode ?? 'text';
@@ -813,8 +850,12 @@ export class LCARdSConnectivityTab extends LitElement {
             this._set(`${layersPath}.${slot}`, null);
         } else {
             const existing = this._resolvePath(layersPath)?.[slot] ?? {};
-            // Reset to bare { preset } when switching presets; keep params only if same preset.
-            this._set(`${layersPath}.${slot}`, existing.preset === preset ? existing : { preset });
+            if (existing.preset === preset) return;
+            // Switching presets keeps the settings the new one also has (the Borg scenes'
+            // colours), and drops the rest
+            const keys = new Set((this._getSlotPresets(slot).find(p => p.name === preset)?.params_schema ?? []).map(s => s.key));
+            const kept = Object.fromEntries(Object.entries(existing).filter(([k, v]) => k !== 'preset' && keys.has(k) && v !== undefined && v !== ''));
+            this._set(`${layersPath}.${slot}`, { preset, ...kept });
         }
     }
 
@@ -835,7 +876,6 @@ export class LCARdSConnectivityTab extends LitElement {
         this._scopeInfo = { scope: newScope, userId: info.userId ?? null, deviceId: info.deviceId ?? null, isAdminTarget: info.isAdminTarget ?? false };
         this._isDirty          = false;
         this._dirtyServiceKeys = new Set();
-        this._confirmClear     = false;
         this._scopedValues = null;
         // Force-reload so this load always wins over any concurrently-running stale
         // load (e.g. from a previous scope tab click that started before this one).
@@ -894,6 +934,13 @@ export class LCARdSConnectivityTab extends LitElement {
         // Convenience: badge + clear for common scope-unaware overlays (no SEM badge).
         const hasScopeData   = CONN_OVERLAY_ALL_KEYS.some(k => hasOverride(k));
 
+        const ctx = { cfg, messageMode, reconnectedEnabled, fieldBadge, fieldClearBtn };
+        const tabs = [
+            { id: 'overlay',   label: 'Overlay',   icon: 'mdi:monitor-shimmer' },
+            { id: 'effects',   label: 'Effects',   icon: 'mdi:layers-triple' },
+            { id: 'behaviour', label: 'Behaviour', icon: 'mdi:tune-variant' },
+        ];
+
         return html`
           <div class="studio-layout">
 
@@ -914,194 +961,129 @@ export class LCARdSConnectivityTab extends LitElement {
 
           <div class="scrollable-body">
 
-            <!-- ── Feature overview ──────────────────────────────────── -->
+            <!-- ── What it is, the scope, and the master switch ───────── -->
             <lcards-message type="info">
               Shows a full-screen overlay when the browser loses its connection to Home Assistant (useful for kiosks).
-              Preview it with <em>Simulate Disconnect</em> at the bottom.
+              Try it with <em>Simulate disconnect</em> below.
             </lcards-message>
 
-            <!-- ── Scope selector ────────────────────────────────────── -->
-            <lcards-scope-selector
-              .hass=${this.hass}
-              showGlobal
-              ?disabled=${this._saving || this._loading}
-              @scope-changed=${this._handleScopeChange}>
-            </lcards-scope-selector>
-
-            ${this._isDirty ? html`
-              <lcards-message type="warning">
-                <strong>Unsaved changes</strong>: your edits won't take effect until you click <em>Save</em> below.
-              </lcards-message>
-            ` : ''}
-
-            <!-- ── General ────────────────────────────────────────────── -->
-            <lcards-form-section
-              header="General"
-              icon="mdi:wifi-off"
-              ?expanded=${true}
-              ?outlined=${true}>
-              <div class="control-row">
-                <ha-selector
-                  .hass=${this.hass}
-                  .label=${'Enable connection overlay'}
-                  .helper=${'Show full-screen overlay when Home Assistant connection is lost'}
-                  .selector=${{ boolean: {} }}
-                  .value=${cfg.enabled}
-                  @value-changed=${(e) => this._set('enabled', e.detail.value)}>
-                </ha-selector>
+            <div class="head-row">
+              <lcards-scope-selector
+                .hass=${this.hass}
+                showGlobal
+                ?disabled=${this._saving || this._loading}
+                @scope-changed=${this._handleScopeChange}>
+              </lcards-scope-selector>
+              <div class="enable-row">
+                <ha-switch
+                  .checked=${!!cfg.enabled}
+                  @change=${(e) => this._set('enabled', e.target.checked)}>
+                  Enable connection overlay
+                </ha-switch>
                 ${fieldBadge(CONN_OVERLAY_ENABLED)}
                 ${fieldClearBtn(CONN_OVERLAY_ENABLED)}
               </div>
-              ${whenHolds(DISMISS_APPLIES, (k) => cfg.message?.[k]) ? html`<div class="control-row">
-                <ha-selector
-                  .hass=${this.hass}
-                  .label=${'Allow user to dismiss'}
-                  .helper=${'User can click the overlay backdrop to dismiss it'}
-                  .selector=${{ boolean: {} }}
-                  .value=${cfg.dismiss}
-                  @value-changed=${(e) => this._set('dismiss', e.detail.value)}>
-                </ha-selector>
-                ${fieldBadge(CONN_OVERLAY_DISMISS)}
-                ${fieldClearBtn(CONN_OVERLAY_DISMISS)}
-              </div>` : ''}
-              <div class="control-row">
-                <ha-selector
-                  .hass=${this.hass}
-                  .label=${'Disconnect tolerance (ms)'}
-                  .helper=${'Delay before showing the overlay after a disconnect. Use 2000–5000 on mobile or unstable connections to avoid spurious triggers.'}
-                  .selector=${{ number: { min: 0, max: 30000, step: 500, mode: 'box', unit_of_measurement: 'ms' } }}
-                  .value=${cfg.disconnect_delay_ms ?? 2500}
-                  @value-changed=${(e) => this._set('disconnect_delay_ms', e.detail.value)}>
-                </ha-selector>
-                ${fieldBadge(CONN_OVERLAY_DISCONNECT_DELAY)}
-                ${fieldClearBtn(CONN_OVERLAY_DISCONNECT_DELAY)}
-              </div>
-            </lcards-form-section>
+            </div>
 
-            <!-- ── Screen Overlay ────────────────────────────────────────────── -->
+            <ha-tab-group @wa-tab-show=${this._handleSubTabChange}>
+              ${tabs.map(t => html`
+                <ha-tab-group-tab value=${t.id} ?active=${this._subTab === t.id}>
+                  <ha-icon icon=${t.icon}></ha-icon>
+                  ${t.label}
+                </ha-tab-group-tab>
+              `)}
+            </ha-tab-group>
+
+            <div class="tab-panel">
+              ${this._subTab === 'effects' ? this._renderEffectsTab(ctx)
+                : this._subTab === 'behaviour' ? this._renderBehaviourTab(ctx)
+                : this._renderOverlayTab(ctx)}
+            </div>
+
+          </div>
+
+          ${this._renderActionBar(hasScopeData)}
+          </div>
+        `;
+    }
+
+    /** @param {Event} e */
+    _handleSubTabChange(e) {
+        const value = /** @type {any} */ (e.target)?.activeTab?.getAttribute('value');
+        if (value) this._subTab = value;
+    }
+
+    /**
+     * Overlay tab: the display style tiles, then that style's settings.
+     * @param {any} ctx
+     */
+    _renderOverlayTab({ cfg, messageMode, reconnectedEnabled, fieldBadge, fieldClearBtn }) {
+        // Borg: the scene is a row under the style tiles, in the same section, so picking
+        // the style adds a row and moves nothing
+        const stored = this._getLayerPreset('canvas', 'message.borgLayers');
+        const scene = /** @type {readonly string[]} */ (BORG_SCENE_PRESETS).includes(stored) ? stored : BORG_SCENE_PRESETS[0];
+        const style = html`
             <lcards-form-section
-              header="Screen Overlay"
-              icon="mdi:message-text-outline"
-              ?expanded=${false}
+              header="Display style"
+              icon="mdi:monitor-shimmer"
+              description="What shows while the connection is lost."
+              ?expanded=${true}
               ?outlined=${true}>
-
-              <!-- Mode selector -->
-              <div class="control-row">
-                <ha-selector
-                  .hass=${this.hass}
-                  .label=${'Display style'}
-                  .helper=${'Simple text with basic styling controls; Custom card renders any Home Assistant card YAML'}
-                  .selector=${{ select: { mode: 'dropdown', options: MODE_OPTIONS } }}
-                  .value=${messageMode}
-                  @value-changed=${(e) => this._set('message.mode', e.detail.value)}>
-                </ha-selector>
-              </div>
-
+              ${renderPictureTiles({ tiles: MODE_TILES, value: messageMode, label: 'Display style', onPick: (v) => this._set('message.mode', v) })}
               ${messageMode === 'borg' ? html`
+                <div class="tile-row-head">
+                  <ha-icon icon="mdi:cube-outline"></ha-icon>
+                  <span class="tile-row-title">Scene</span>
+                  <span class="tile-row-hint">Which assimilation plays. The Borg leave when the connection returns.</span>
+                </div>
+                ${renderPictureTiles({ tiles: SCENE_TILES, value: scene, label: 'Scene', onPick: (v) => this._setLayerPreset('canvas', v, 'message.borgLayers') })}
+              ` : ''}
+            </lcards-form-section>`;
+        if (messageMode === 'borg') {
+            return html`
+              ${style}
+              ${this._renderSlotPanel('canvas', 'Scene settings', 'mdi:tune-variant', 'message.borgLayers', {
+                  only: BORG_SCENE_PRESETS, part: 'params',
+                  note: 'The assault and the Queen need a device that draws in 3D (WebGL); without it the tendrils play. Slower devices may need lower settings.' })}
+            `;
+        }
+        return html`
+            ${style}
 
-                <lcards-message type="info">
-                  On disconnect the Borg assimilation sequence runs instead of the overlay, and reverses on reconnect.
-                  Messages and custom cards aren't used.
-                </lcards-message>
-
-                ${this._renderSlotPanel('canvas',   'Scene',           'mdi:monitor-shimmer', 'message.borgLayers', { only: BORG_SCENE_PRESETS, presetLabel: 'Scene', note: 'The assault and the Queen need WebGL; where it is missing the tendrils play. Lower settings may be required for some devices.' })}
-                ${this._renderSlotPanel('backdrop', 'Backdrop Filter', 'mdi:image-filter-center-focus', 'message.borgLayers')}
-                ${this._renderSlotPanel('color',    'Colour Tint',     'mdi:palette',         'message.borgLayers')}
-
+            ${messageMode === 'text' ? html`
+              <div class="section-grid">
                 <lcards-form-section
-                  header="Palette Hue"
-                  icon="mdi:palette-swatch"
-                  description="The UI colour palette is shifted toward this hue when assimilation is active. Default is 110° (Borg yellow-green)."
-                  ?expanded=${true}
-                  ?outlined=${true}>
-                  <ha-selector
-                    .hass=${this.hass}
-                    .label=${'Palette hue (degrees)'}
-                    .helper=${'0° = red · 60° = yellow · 110° = Borg green (default) · 180° = cyan · 240° = blue · 300° = magenta'}
-                    .selector=${{ number: { min: 0, max: 359, step: 1, mode: 'slider' } }}
-                    .value=${this._editConfig?.message?.borgLayers?.paletteHue ?? 110}
-                    @value-changed=${(e) => {
-                        this._set('message.borgLayers.paletteHue', e.detail.value);
-                    }}>
-                  </ha-selector>
-                </lcards-form-section>
-
-                <lcards-form-section
-                  header="Font Swap"
-                  icon="mdi:format-font"
-                  description="Replace the dashboard font with the Borg typeface during assimilation."
-                  ?expanded=${true}
-                  ?outlined=${true}>
-                  <ha-selector
-                    .hass=${this.hass}
-                    .label=${'Enable Borg font replacement'}
-                    .helper=${'When disabled, all other assimilation effects still run; only the font stays unchanged'}
-                    .selector=${{ boolean: {} }}
-                    .value=${this._editConfig?.message?.borgLayers?.fontSwap ?? true}
-                    @value-changed=${(e) => {
-                        this._set('message.borgLayers.fontSwap', e.detail.value);
-                    }}>
-                  </ha-selector>
-                </lcards-form-section>
-
-              ` : messageMode === 'text' ? html`
-
-                <!-- Text mode: Connection Lost subsection -->
-                <lcards-form-section
-                  header="Connection Lost"
+                  header="Connection lost"
                   icon="mdi:wifi-off"
-                  description="Text and style shown when the connection is lost."
+                  description="The message while the connection is lost."
                   ?expanded=${true}
                   ?outlined=${true}>
                   ${this._renderTextStyleControls(MSG_KEYS, cfg.message, '#93e1ff', fieldBadge, fieldClearBtn)}
                 </lcards-form-section>
 
-                <!-- Text mode: Connection Restored subsection -->
                 <lcards-form-section
-                  header="Connection Restored"
+                  header="Connection restored"
                   icon="mdi:wifi-check"
-                  description="Optional brief confirmation when the connection returns."
-                  ?expanded=${reconnectedEnabled}
+                  description="An optional short message when the connection returns."
+                  ?expanded=${true}
                   ?outlined=${true}>
-                  <div class="control-row">
-                    <ha-selector
-                      .hass=${this.hass}
-                      .label=${'Show reconnect message'}
-                      .selector=${{ boolean: {} }}
-                      .value=${reconnectedEnabled}
-                      @value-changed=${(e) => this._set('reconnected.enabled', e.detail.value)}>
-                    </ha-selector>
-                    ${fieldBadge(CONN_OVERLAY_RECON_ENABLED)}
-                    ${fieldClearBtn(CONN_OVERLAY_RECON_ENABLED)}
-                  </div>
+                  ${this._renderReconnectToggle(reconnectedEnabled, fieldBadge, fieldClearBtn)}
                   <div class="${reconnectedEnabled ? '' : 'dimmed'}">
                     ${this._renderTextStyleControls(RECON_KEYS, cfg.reconnected, '#4caf50', fieldBadge, fieldClearBtn)}
-                    <div class="control-row">
-                      <ha-selector
-                        .hass=${this.hass}
-                        .label=${'Auto-dismiss after (seconds)'}
-                        .helper=${'Overlay clears automatically after this many seconds'}
-                        .selector=${{ number: { min: 1, max: 30, step: 1, mode: 'box' } }}
-                        .value=${cfg.reconnected?.auto_dismiss_seconds ?? 3}
-                        @value-changed=${(e) => this._set('reconnected.auto_dismiss_seconds', e.detail.value)}>
-                      </ha-selector>
-                      ${fieldBadge(CONN_OVERLAY_RECON_DISMISS_SECS)}
-                      ${fieldClearBtn(CONN_OVERLAY_RECON_DISMISS_SECS)}
-                    </div>
+                    ${this._renderAutoDismiss(cfg, fieldBadge, fieldClearBtn)}
                   </div>
                 </lcards-form-section>
-
-              ` : html`
-
-                <!-- Card mode: Connection Lost Card subsection -->
+              </div>
+            ` : html`
+              <div class="section-grid">
                 <lcards-form-section
-                  header="Connection Lost Card"
+                  header="Connection lost card"
                   icon="mdi:wifi-off"
-                  description="Any Home Assistant card shown when disconnected. Replaces the text message."
+                  description="Any Home Assistant card shown while the connection is lost."
                   ?expanded=${true}
                   ?outlined=${true}>
                   ${this._contentYamlError ? html`
-                    <div class="banner warning" style="margin-bottom:8px">
+                    <div class="banner warning">
                       <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
                       ${this._contentYamlError}
                     </div>
@@ -1112,60 +1094,48 @@ export class LCARdSConnectivityTab extends LitElement {
                     mode="yaml"
                     @value-changed=${(e) => { this._contentYaml = e.detail.value; this._contentYamlError = null; this._isDirty = true; this._dirtyServiceKeys.add(CONN_OVERLAY_CONTENT); }}>
                   </ha-code-editor>
-                  <div class="control-row" style="margin-top:12px">
+                  ${CARD_YAML_HINT}
+                  <div class="field-grid card-size">
                     <lcards-position-picker
                       .value=${cfg.position ?? 'center'}
                       .label=${'Position'}
-                      .helper=${'Where to anchor the card within the overlay'}
+                      .helper=${'Where the card sits on the screen'}
                       @value-changed=${(e) => this._set('position', e.detail.value)}>
                     </lcards-position-picker>
-                  </div>
-                  <lcards-message type="info">
-                    Layout cards (grids, stacks) may need a size here: CSS units such as 400px, 30vw or auto.
-                  </lcards-message>
-                  <div class="control-row">
-                    <ha-selector
-                      .hass=${this.hass}
-                      .label=${'Width'}
-                      .helper=${'CSS width: e.g. 400px, 40vw, auto'}
-                      .selector=${{ text: {} }}
-                      .value=${cfg.width ?? 'auto'}
-                      @value-changed=${(e) => this._set('width', e.detail.value)}>
-                    </ha-selector>
-                  </div>
-                  <div class="control-row">
-                    <ha-selector
-                      .hass=${this.hass}
-                      .label=${'Height'}
-                      .helper=${'CSS height: e.g. 300px, 30vh, auto'}
-                      .selector=${{ text: {} }}
-                      .value=${cfg.height ?? 'auto'}
-                      @value-changed=${(e) => this._set('height', e.detail.value)}>
-                    </ha-selector>
+                    <div class="size-fields">
+                      <ha-selector
+                        .hass=${this.hass}
+                        .required=${false}
+                        .label=${'Width'}
+                        .helper=${'CSS width: 400px, 40vw, auto'}
+                        .selector=${{ text: {} }}
+                        .value=${cfg.width ?? 'auto'}
+                        @value-changed=${(e) => this._set('width', e.detail.value)}>
+                      </ha-selector>
+                      <ha-selector
+                        .hass=${this.hass}
+                        .required=${false}
+                        .label=${'Height'}
+                        .helper=${'CSS height: 300px, 30vh, auto'}
+                        .selector=${{ text: {} }}
+                        .value=${cfg.height ?? 'auto'}
+                        @value-changed=${(e) => this._set('height', e.detail.value)}>
+                      </ha-selector>
+                      <div class="hint">Layout cards (grids, stacks) may need a size here.</div>
+                    </div>
                   </div>
                 </lcards-form-section>
 
-                <!-- Card mode: Connection Restored Card subsection -->
                 <lcards-form-section
-                  header="Connection Restored Card"
+                  header="Connection restored card"
                   icon="mdi:wifi-check"
-                  description="Optional card shown briefly when the connection returns. Leave empty to fall back to a text message."
-                  ?expanded=${reconnectedEnabled}
+                  description="An optional card shown briefly when the connection returns. Left empty, the Simple text style's restored message shows instead."
+                  ?expanded=${true}
                   ?outlined=${true}>
-                  <div class="control-row">
-                    <ha-selector
-                      .hass=${this.hass}
-                      .label=${'Show reconnect message'}
-                      .selector=${{ boolean: {} }}
-                      .value=${reconnectedEnabled}
-                      @value-changed=${(e) => this._set('reconnected.enabled', e.detail.value)}>
-                    </ha-selector>
-                    ${fieldBadge(CONN_OVERLAY_RECON_ENABLED)}
-                    ${fieldClearBtn(CONN_OVERLAY_RECON_ENABLED)}
-                  </div>
+                  ${this._renderReconnectToggle(reconnectedEnabled, fieldBadge, fieldClearBtn)}
                   <div class="${reconnectedEnabled ? '' : 'dimmed'}">
                     ${this._reconnectedContentYamlError ? html`
-                      <div class="banner warning" style="margin-bottom:8px">
+                      <div class="banner warning">
                         <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
                         ${this._reconnectedContentYamlError}
                       </div>
@@ -1176,126 +1146,217 @@ export class LCARdSConnectivityTab extends LitElement {
                       mode="yaml"
                       @value-changed=${(e) => { this._reconnectedContentYaml = e.detail.value; this._reconnectedContentYamlError = null; this._isDirty = true; this._dirtyServiceKeys.add(CONN_OVERLAY_RECON_CONTENT); }}>
                     </ha-code-editor>
-                    <div class="control-row" style="margin-top:12px">
-                      <ha-selector
-                        .hass=${this.hass}
-                        .label=${'Auto-dismiss after (seconds)'}
-                        .helper=${'Overlay clears automatically after this many seconds'}
-                        .selector=${{ number: { min: 1, max: 30, step: 1, mode: 'box' } }}
-                        .value=${cfg.reconnected?.auto_dismiss_seconds ?? 3}
-                        @value-changed=${(e) => this._set('reconnected.auto_dismiss_seconds', e.detail.value)}>
-                      </ha-selector>
-                      ${fieldBadge(CONN_OVERLAY_RECON_DISMISS_SECS)}
-                      ${fieldClearBtn(CONN_OVERLAY_RECON_DISMISS_SECS)}
-                    </div>
+                    ${CARD_YAML_HINT}
+                    ${this._renderAutoDismiss(cfg, fieldBadge, fieldClearBtn)}
                   </div>
                 </lcards-form-section>
+              </div>
+            `}
+        `;
+    }
 
-              `}
+    /**
+     * Effects tab: the screen effect layers (or, in Borg style, the assimilation's look).
+     * @param {any} ctx
+     */
+    _renderEffectsTab({ messageMode }) {
+        if (messageMode === 'borg') {
+            return html`
+              <div class="section-grid">
+                ${this._renderSlotPanel('backdrop', 'Backdrop filter', 'mdi:image-filter-center-focus', 'message.borgLayers')}
+                ${this._renderSlotPanel('color',    'Colour overlay',  'mdi:palette',                   'message.borgLayers')}
+                <lcards-form-section
+                  header="Palette and font"
+                  icon="mdi:palette-swatch"
+                  description="How the dashboard itself changes while it is assimilated."
+                  ?expanded=${true}
+                  ?outlined=${true}>
+                  <ha-selector
+                    .hass=${this.hass}
+                    .required=${false}
+                    .label=${'Palette hue (degrees)'}
+                    .helper=${'The colours shift toward this hue. 0 red · 60 yellow · 110 Borg green (default) · 180 cyan · 240 blue · 300 magenta'}
+                    .selector=${{ number: { min: 0, max: 359, step: 1, mode: 'slider' } }}
+                    .value=${this._editConfig?.message?.borgLayers?.paletteHue ?? 110}
+                    @value-changed=${(e) => this._set('message.borgLayers.paletteHue', e.detail.value)}>
+                  </ha-selector>
+                  <div class="switch-field">
+                    <ha-switch
+                      .checked=${this._editConfig?.message?.borgLayers?.fontSwap ?? true}
+                      @change=${(e) => this._set('message.borgLayers.fontSwap', e.target.checked)}>
+                      Borg font
+                    </ha-switch>
+                    <div class="hint">The dashboard's text turns to the Borg typeface; off keeps the font and plays the rest</div>
+                  </div>
+                </lcards-form-section>
+              </div>
+            `;
+        }
+        return html`
+          <lcards-message type="info">
+            Full-screen effects behind and over the message while the connection is lost. Set a layer to None to leave it out.
+          </lcards-message>
+          <div class="section-grid">
+            ${this._renderSlotPanel('canvas',   'Canvas effect',   'mdi:image-multiple')}
+            ${this._renderSlotPanel('color',    'Colour overlay',  'mdi:palette')}
+            ${this._renderSlotPanel('backdrop', 'Backdrop filter', 'mdi:blur')}
+          </div>
+        `;
+    }
 
-            </lcards-form-section>
-
-            <!-- ── Effect Layers ──────────────────────────────────────── -->
-            ${messageMode !== 'borg' ? html`
-            <lcards-form-section
-              header="Effect Layers"
-              icon="mdi:layers-triple"
-              description="Configure each effect layer independently. Leave a slot set to None to disable it."
-              ?expanded=${false}
-              ?outlined=${true}>
-              <lcards-message type="info">
-                <strong>Screen Effect Layers</strong>
-                <p style="margin:8px 0 0 0; font-size: var(--ha-font-size-s); line-height:1.4;">
-                  Configure the full-screen effect composition applied during disconnection.
-                  Presets and parameters are loaded from the registered SEM catalog.
-                </p>
-              </lcards-message>
-              ${this._renderSlotPanel('canvas',   'Canvas Effect',    'mdi:image-multiple')}
-              ${this._renderSlotPanel('color',    'Colour Overlay',   'mdi:palette')}
-              ${this._renderSlotPanel('backdrop', 'Backdrop Filter',  'mdi:blur')}
-            </lcards-form-section>
-            ` : ''}
-
-            <!-- ── Test Controls ──────────────────────────────────────── -->
-            <lcards-form-section
-              header="Test Controls"
-              icon="mdi:flask-outline"
-              description="Trigger the overlay live to preview your current panel settings. No save required."
-              ?expanded=${true}
-              ?outlined=${true}>
+    /**
+     * Behaviour tab: dismissing, the delay before it shows.
+     * @param {any} ctx
+     */
+    _renderBehaviourTab({ cfg, fieldBadge, fieldClearBtn }) {
+        return html`
+          <lcards-form-section
+            header="Behaviour"
+            icon="mdi:tune-variant"
+            description="When the overlay shows, and whether it can be put away."
+            ?expanded=${true}
+            ?outlined=${true}>
+            <div class="field-grid">
               <div class="control-row">
-                <ha-button
-                  ?disabled=${this._testActive}
-                  @click=${this._handleTestShow}>
-                  <ha-icon slot="icon" icon="mdi:wifi-off"></ha-icon>
-                  Simulate Disconnect
-                </ha-button>
-                <ha-button
-                  @click=${this._handleTestReconnect}>
-                  <ha-icon slot="icon" icon="mdi:wifi"></ha-icon>
-                  Simulate Reconnect
-                </ha-button>
-                <ha-button
-                  @click=${this._handleTestHide}>
-                  <ha-icon slot="icon" icon="mdi:close-circle-outline"></ha-icon>
-                  Clear Test
-                </ha-button>
+                <ha-selector
+                  .hass=${this.hass}
+                  .required=${false}
+                  .label=${'Disconnect tolerance'}
+                  .helper=${'Wait this long after a disconnect before showing it. 2000 to 5000 on phones or unsteady connections avoids false alarms.'}
+                  .selector=${{ number: { min: 0, max: 30000, step: 500, mode: 'box', unit_of_measurement: 'ms' } }}
+                  .value=${cfg.disconnect_delay_ms ?? 2500}
+                  @value-changed=${(e) => this._set('disconnect_delay_ms', e.detail.value)}>
+                </ha-selector>
+                ${fieldBadge(CONN_OVERLAY_DISCONNECT_DELAY)}
+                ${fieldClearBtn(CONN_OVERLAY_DISCONNECT_DELAY)}
               </div>
-            </lcards-form-section>
-
-            <!-- ── Actions ────────────────────────────────────────────── -->
-            ${this._confirmClear ? html`
-              <div class="banner warning">
-                <ha-icon icon="mdi:alert"></ha-icon>
-                <span>This will remove <strong>all ${this._scopeInfo.scope}-scoped overrides</strong> for the connection overlay: fields will fall back to lower scopes. Are you sure?</span>
-                <div class="confirm-actions">
-                  <ha-button variant="danger" ?disabled=${this._saving} @click=${this._resetScope}>
-                    ${this._saving ? 'Resetting…' : 'Yes, reset all'}
-                  </ha-button>
-                  <ha-button appearance="plain" ?disabled=${this._saving} @click=${this._cancelClearScope}>Cancel</ha-button>
+              ${whenHolds(DISMISS_APPLIES, (k) => cfg.message?.[k]) ? html`<div class="switch-field">
+                <div class="switch-line">
+                  <ha-switch
+                    .checked=${cfg.dismiss !== false}
+                    @change=${(e) => this._set('dismiss', e.target.checked)}>
+                    Allow user to dismiss
+                  </ha-switch>
+                  ${fieldBadge(CONN_OVERLAY_DISMISS)}
+                  ${fieldClearBtn(CONN_OVERLAY_DISMISS)}
                 </div>
-              </div>
-            ` : ''}
-            <div class="action-row">
-              <ha-button
-                variant="danger"
-                ?disabled=${this._saving || !hasScopeData || this._confirmClear}
-                title="Remove all stored overrides at this scope; fields fall back to lower scopes"
-                @click=${this._requestClearScope}>
-                <ha-icon slot="icon" icon="mdi:delete-sweep-outline"></ha-icon>
-                Reset ${this._scopeInfo.scope}
+                <div class="hint">A tap on the overlay puts it away until the next disconnect</div>
+              </div>` : html`<div class="switch-field">
+                <ha-switch disabled>Allow user to dismiss</ha-switch>
+                <div class="hint">Not in the Borg style: a tap ends the intro, and the assimilation stays until the connection returns.</div>
+              </div>`}
+            </div>
+          </lcards-form-section>
+        `;
+    }
+
+    /**
+     * The "show a reconnect message" switch of both styles, in its section's header, so the
+     * restored section's fields line up with the lost section's
+     */
+    _renderReconnectToggle(reconnectedEnabled, fieldBadge, fieldClearBtn) {
+        return html`
+          <div class="header-switch" slot="header-icons" @click=${(e) => e.stopPropagation()}>
+            ${fieldBadge(CONN_OVERLAY_RECON_ENABLED)}
+            ${fieldClearBtn(CONN_OVERLAY_RECON_ENABLED)}
+            <ha-switch
+              .checked=${reconnectedEnabled}
+              title="Show when the connection returns"
+              @change=${(e) => this._set('reconnected.enabled', e.target.checked)}>
+              Show
+            </ha-switch>
+          </div>
+        `;
+    }
+
+    /** How long the reconnect message stays */
+    _renderAutoDismiss(cfg, fieldBadge, fieldClearBtn) {
+        return html`
+          <div class="control-row">
+            <ha-selector
+              .hass=${this.hass}
+              .required=${false}
+              .label=${'Auto-dismiss after (seconds)'}
+              .helper=${'It clears by itself after this many seconds'}
+              .selector=${{ number: { min: 1, max: 30, step: 1, mode: 'box' } }}
+              .value=${cfg.reconnected?.auto_dismiss_seconds ?? 3}
+              @value-changed=${(e) => this._set('reconnected.auto_dismiss_seconds', e.detail.value)}>
+            </ha-selector>
+            ${fieldBadge(CONN_OVERLAY_RECON_DISMISS_SECS)}
+            ${fieldClearBtn(CONN_OVERLAY_RECON_DISMISS_SECS)}
+          </div>
+        `;
+    }
+
+    /**
+     * The bar at the bottom: try it, save it; the rarer actions in a menu.
+     * @param {boolean} hasScopeData
+     */
+    _renderActionBar(hasScopeData) {
+        const scope = this._scopeInfo.scope;
+        return html`
+          <div class="action-bar">
+            <div class="bar-group">
+              <ha-button appearance="outlined" ?disabled=${this._testActive} @click=${this._handleTestShow}>
+                <ha-icon slot="start" icon="mdi:wifi-off"></ha-icon>
+                Simulate disconnect
               </ha-button>
-              <ha-button
-                ?disabled=${this._saving || !this._isDirty}
-                title="Discard unsaved changes and revert to stored values"
-                @click=${this._discardChanges}>
-                <ha-icon slot="icon" icon="mdi:undo"></ha-icon>
-                Discard changes
+              <ha-button appearance="outlined" @click=${this._handleTestReconnect}>
+                <ha-icon slot="start" icon="mdi:wifi"></ha-icon>
+                Simulate reconnect
               </ha-button>
-              <ha-button
-                ?disabled=${this._saving || !this._isDirty}
-                @click=${this._saveConfig}>
-                ${this._saving ? 'Saving…' : `Save (${this._scopeInfo.scope})`}
-              </ha-button>
-              <ha-button
-                ?disabled=${this._saving || this._reloadSent === 'config'}
-                title="Push current stored config to all connected browsers"
-                @click=${this._reloadAllDevices}>
-                <ha-icon slot="icon" icon=${this._reloadSent === 'config' ? 'mdi:check' : 'mdi:refresh-auto'}></ha-icon>
-                ${this._reloadSent === 'config' ? 'Sent!' : 'Push Live Config'}
-              </ha-button>
-              <ha-button
-                variant="warning"
-                ?disabled=${this._saving || this._reloadSent === 'pages'}
-                title="Force a full page reload on all connected browsers (disruptive)"
-                @click=${this._reloadAllPages}>
-                <ha-icon slot="icon" icon=${this._reloadSent === 'pages' ? 'mdi:check' : 'mdi:reload-alert'}></ha-icon>
-                ${this._reloadSent === 'pages' ? 'Sent!' : 'Reload All Clients'}
+              <ha-button appearance="plain" @click=${this._handleTestHide}>
+                <ha-icon slot="start" icon="mdi:close-circle-outline"></ha-icon>
+                Clear test
               </ha-button>
             </div>
-
-          </div></div>
+            <div class="bar-group">
+              ${this._isDirty ? html`<span class="unsaved">Unsaved changes</span>` : ''}
+              <ha-button appearance="plain" ?disabled=${this._saving || !this._isDirty} @click=${this._discardChanges}>
+                Discard
+              </ha-button>
+              <ha-button variant="brand" ?disabled=${this._saving || !this._isDirty} @click=${this._saveConfig}>
+                ${this._saving ? 'Saving…' : `Save (${scope})`}
+              </ha-button>
+              <ha-dropdown placement="top-end" @wa-select=${(e) => this._onBarMenu(e.detail?.item?.value, hasScopeData)}>
+                <ha-icon-button slot="trigger" .label=${'More actions'}>
+                  <ha-icon icon="mdi:dots-vertical"></ha-icon>
+                </ha-icon-button>
+                <ha-dropdown-item value="push" ?disabled=${this._saving || this._reloadSent === 'config'}>
+                  <ha-icon slot="icon" icon=${this._reloadSent === 'config' ? 'mdi:check' : 'mdi:refresh-auto'}></ha-icon>
+                  ${this._reloadSent === 'config' ? 'Sent' : 'Push the saved settings to every browser'}
+                </ha-dropdown-item>
+                <ha-dropdown-item value="reload" ?disabled=${this._saving || this._reloadSent === 'pages'}>
+                  <ha-icon slot="icon" icon=${this._reloadSent === 'pages' ? 'mdi:check' : 'mdi:reload-alert'}></ha-icon>
+                  ${this._reloadSent === 'pages' ? 'Sent' : 'Reload every browser'}
+                </ha-dropdown-item>
+                <div class="menu-sep" role="separator"></div>
+                <ha-dropdown-item value="reset" variant="danger" ?disabled=${this._saving || !hasScopeData}>
+                  <ha-icon slot="icon" icon="mdi:delete-sweep-outline"></ha-icon>
+                  Reset ${scope} settings
+                </ha-dropdown-item>
+              </ha-dropdown>
+            </div>
+          </div>
         `;
+    }
+
+    /**
+     * @param {string | undefined} value
+     * @param {boolean} hasScopeData
+     */
+    async _onBarMenu(value, hasScopeData) {
+        if (value === 'push') this._reloadAllDevices();
+        else if (value === 'reload') this._reloadAllPages();
+        else if (value === 'reset' && hasScopeData) {
+            const scope = this._scopeInfo.scope;
+            const ok = await showConfirmDeleteDialog({
+                title: `Reset ${scope} settings?`,
+                message: `This removes every connection overlay setting stored for ${scope}; each falls back to the scope below it.`,
+                confirmText: 'Reset',
+            });
+            if (ok) this._resetScope();
+        }
     }
 
     _getSlotPresets(slot) {
@@ -1312,8 +1373,11 @@ export class LCARdSConnectivityTab extends LitElement {
      * @param {readonly string[]} [o.only] - the presets to choose from, in this order, the first when none is stored (no "None")
      * @param {string} [o.presetLabel] - the dropdown's label
      * @param {string} [o.note] - a line above the dropdown
+     * @param {readonly import('./connectivity-tiles.js').PictureTile[]} [o.tiles] - picture tiles in place of the dropdown (one per preset of `only`)
+     * @param {'preset' | 'params'} [o.part] - only the preset picker, or only the preset's settings (two sections)
+     * @param {string} [o.description] - the section's description line
      */
-    _renderSlotPanel(slot, label, slotIcon, layersPath = 'layers', { only, presetLabel = 'Effect Preset', note } = {}) {
+    _renderSlotPanel(slot, label, slotIcon, layersPath = 'layers', { only, presetLabel = 'Effect preset', note, tiles, part, description } = {}) {
         const all          = this._getSlotPresets(slot);
         const presets      = only ? only.map(name => all.find(p => p.name === name)).filter(Boolean) : all;
         const stored       = this._getLayerPreset(slot, layersPath);
@@ -1329,12 +1393,14 @@ export class LCARdSConnectivityTab extends LitElement {
           <lcards-form-section
             header=${label}
             icon=${slotIcon}
+            description=${description ?? nothing}
             ?expanded=${!!activePreset && activePreset !== '__none__'}
             ?outlined=${true}>
             ${note ? html`<lcards-message type="info">${note}</lcards-message>` : ''}
-            ${keyed(activePreset, html`
+            ${part === 'params' ? '' : tiles ? renderPictureTiles({ tiles, value: activePreset, label, onPick: (v) => this._setLayerPreset(slot, v, layersPath) }) : keyed(activePreset, html`
               <ha-selector
                 .hass=${this.hass}
+                .required=${true}
                 .label=${presetLabel}
                 .selector=${{ select: { mode: 'dropdown', options }}}
                 .value=${activePreset}
@@ -1342,20 +1408,52 @@ export class LCARdSConnectivityTab extends LitElement {
               </ha-selector>
             `)}
 
-            ${presetDef?.params_schema?.length ? html`
-              ${visibleParamSpecs(presetDef.params_schema, (k) => this._getLayerParam(slot, k, layersPath) ?? presetDef.defaults?.[k]).map(spec => this._renderParamField({
-                spec,
-                value:    this._getLayerParam(slot, spec.key, layersPath),
-                fallback: presetDef.defaults?.[spec.key] ?? spec.placeholder,
-                onChange: (val) => this._setLayerParam(slot, spec.key, val, layersPath),
-              }))}
-            ` : ''}
+            ${part !== 'preset' && presetDef?.params_schema?.length ? this._renderParams(slot, presetDef, layersPath) : ''}
 
           </lcards-form-section>
         `;
     }
 
+    /**
+     * A preset's settings: in titled groups when its specs name one (the Borg scenes), each
+     * group a nested section whose fields sit two to a row, a switch across the row.
+     * @param {string} slot
+     * @param {any} presetDef
+     * @param {string} layersPath
+     */
+    _renderParams(slot, presetDef, layersPath) {
+        const specs = visibleParamSpecs(presetDef.params_schema, (k) => { const v = this._getLayerParam(slot, k, layersPath); return v === '' ? presetDef.defaults?.[k] : v; });
+        const field = (/** @type {any} */ spec) => html`
+          <div class="param ${spec.wide ? 'wide' : ''}">
+            ${this._renderParamField({
+                spec,
+                value:    this._getLayerParam(slot, spec.key, layersPath),
+                fallback: presetDef.defaults?.[spec.key] ?? spec.placeholder,
+                onChange: (val) => this._setLayerParam(slot, spec.key, val, layersPath),
+            })}
+          </div>`;
+        if (!specs.some((s) => s.group)) return html`<div class="field-grid params">${specs.map(field)}</div>`;
+        return html`
+          <div class="param-groups">
+            ${PARAM_GROUPS.filter((g) => specs.some((s) => s.group === g.id)).map((g) => html`
+              <lcards-form-section
+                header=${g.label}
+                icon=${g.icon}
+                ?expanded=${true}
+                ?outlined=${true}
+                ?nested=${true}>
+                <div class="group-grid">
+                  ${specs.filter((s) => s.group === g.id).map(field)}
+                </div>
+              </lcards-form-section>
+            `)}
+          </div>
+        `;
+    }
+
     _renderParamField({ spec, value, fallback, onChange }) {
+        // Unset reads as '' (_getLayerParam): the field shows the default then
+        const set = value !== undefined && value !== null && value !== '';
         if (spec.type === 'number') {
             const numVal = typeof value    === 'number' ? value
                          : typeof fallback === 'number' ? fallback
@@ -1363,6 +1461,7 @@ export class LCARdSConnectivityTab extends LitElement {
             return html`
               <ha-selector
                 .hass=${this.hass}
+                .required=${false}
                 .label=${spec.label}
                 .helper=${spec.helper ?? ''}
                 .selector=${{ number: {
@@ -1375,30 +1474,32 @@ export class LCARdSConnectivityTab extends LitElement {
             `;
         }
         if (spec.type === 'boolean') {
+            // the switch next to its label, not at the far end of the row
             return html`
-            <ha-selector
-                .hass=${this.hass}
-                .label=${spec.label}
-                .helper=${spec.helper ?? ''}
-                .selector=${{ boolean: {} }}
-                .value=${typeof value === 'boolean' ? value : fallback !== false}
-                @value-changed=${(e) => onChange(e.detail.value)}>
-            </ha-selector>
+            <div class="switch-field">
+                <ha-switch
+                    .checked=${typeof value === 'boolean' ? value : fallback !== false}
+                    @change=${(e) => onChange(e.target.checked)}>
+                    ${spec.label}
+                </ha-switch>
+                ${spec.helper ? html`<div class="hint">${spec.helper}</div>` : ''}
+            </div>
             `;
         }
         if (spec.type === 'select') {
             return html`
             <ha-selector
                 .hass=${this.hass}
+                .required=${true}
                 .label=${spec.label}
                 .helper=${spec.helper ?? ''}
                 .selector=${{ select: { mode: 'dropdown', options: spec.options ?? [] } }}
-                .value=${value ?? fallback ?? ''}
+                .value=${set ? value : (fallback ?? '')}
                 @value-changed=${(e) => onChange(e.detail.value || undefined)}>
             </ha-selector>
             `;
         }
-        const strVal = (value != null && value !== undefined) ? String(value)
+        const strVal = set ? String(value)
                      : (fallback != null && fallback !== undefined) ? String(fallback)
                      : '';
         if (spec.type === 'model') {
@@ -1411,7 +1512,7 @@ export class LCARdSConnectivityTab extends LitElement {
                 <lcards-color-picker
                   .hass=${this.hass}
                   .value=${strVal}
-                  .showPreview=${true}
+                  .showPreview=${false}
                   @value-changed=${(e) => onChange(e.detail.value || undefined)}>
                 </lcards-color-picker>
                 ${spec.helper ? html`
@@ -1424,6 +1525,7 @@ export class LCARdSConnectivityTab extends LitElement {
         return html`
           <ha-selector
             .hass=${this.hass}
+            .required=${false}
             .label=${spec.label}
             .helper=${spec.helper ?? (spec.placeholder ? `e.g. ${spec.placeholder}` : '')}
             .selector=${{ text: {} }}
@@ -1451,6 +1553,7 @@ export class LCARdSConnectivityTab extends LitElement {
           <div class="control-row">
             <ha-selector
               .hass=${this.hass}
+              .required=${false}
               .label=${'Message text'}
               .selector=${{ text: {} }}
               .value=${textCfg?.text ?? ''}
@@ -1468,7 +1571,7 @@ export class LCARdSConnectivityTab extends LitElement {
             <lcards-color-picker
               .hass=${this.hass}
               .value=${textCfg?.color ?? defaultColor}
-              .showPreview=${true}
+              .showPreview=${false}
               @value-changed=${(e) => this._set(`${prefix}.color`, e.detail.value)}>
             </lcards-color-picker>
           </div>
@@ -1489,6 +1592,7 @@ export class LCARdSConnectivityTab extends LitElement {
             <div class="typo-cell">
               <ha-selector
                 .hass=${this.hass}
+                .required=${false}
                 .label=${'Size'}
                 .selector=${{ number: { min: 1, max: 200, step: 1, mode: 'box', unit_of_measurement: 'px' } }}
                 .value=${textCfg?.size ?? 26}
@@ -1502,9 +1606,9 @@ export class LCARdSConnectivityTab extends LitElement {
             <div class="typo-cell">
               <ha-selector
                 .hass=${this.hass}
+                .required=${true}
                 .label=${'Weight'}
-                .helper=${'e.g. 400, 700, bold, lighter'}
-                .selector=${{ text: {} }}
+                .selector=${{ select: { mode: 'dropdown', custom_value: true, options: WEIGHT_OPTIONS } }}
                 .value=${textCfg?.weight ?? '400'}
                 @value-changed=${(e) => this._set(`${prefix}.weight`, e.detail.value)}>
               </ha-selector>
@@ -1516,6 +1620,7 @@ export class LCARdSConnectivityTab extends LitElement {
             <div class="typo-cell">
               <ha-selector
                 .hass=${this.hass}
+                .required=${true}
                 .label=${'Transform'}
                 .selector=${{ select: { mode: 'dropdown', options: TRANSFORM_OPTIONS } }}
                 .value=${textCfg?.transform ?? 'uppercase'}
@@ -1535,7 +1640,7 @@ export class LCARdSConnectivityTab extends LitElement {
     // -------------------------------------------------------------------------
 
     static get styles() {
-        return [surfaceStyles, css`
+        return [surfaceStyles, pictureTileStyles, css`
             :host {
                 flex: 1;
                 display: flex;
@@ -1575,19 +1680,134 @@ export class LCARdSConnectivityTab extends LitElement {
             .control-row:last-child { border-bottom: none; }
             .control-row ha-selector { flex: 1; }
 
-            .action-row {
+            /* The scope chips and the master switch, side by side when there is room */
+            .head-row {
                 display: flex;
-                justify-content: space-between;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: 12px;
-                padding: 8px 0;
+                gap: var(--ha-space-2) var(--ha-space-6);
+            }
+            .head-row lcards-scope-selector { flex: 0 1 auto; }
+            .enable-row {
+                display: flex;
+                align-items: center;
+                gap: var(--ha-space-2);
+                min-height: 40px;
             }
 
-            .confirm-actions {
+            /* The scene row under the style tiles */
+            .tile-row-head {
                 display: flex;
-                gap: 8px;
-                margin-left: auto;
-                flex-shrink: 0;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ha-space-2);
+                margin: var(--ha-space-4) 0 var(--ha-space-2);
+                padding-top: var(--ha-space-3);
+                border-top: var(--ha-border-width-sm) solid var(--divider-color);
+            }
+            .tile-row-head ha-icon { --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+            .tile-row-title { font-size: var(--ha-font-size-m); font-weight: var(--ha-font-weight-medium); }
+            .tile-row-hint { font-size: var(--ha-font-size-s); color: var(--secondary-text-color); }
+
+            /* A switch in a section header */
+            .header-switch {
+                display: flex;
+                align-items: center;
+                gap: var(--ha-space-1);
+                margin-inline-end: var(--ha-space-2);
+            }
+
+            /* A preset's settings in titled groups: fields two to a row, a switch across it */
+            .param-groups {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ha-space-3);
+                margin-top: var(--ha-space-3);
+            }
+            .group-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+                gap: var(--ha-space-3) var(--ha-space-6);
+                align-items: start;
+            }
+            .switch-field {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ha-space-1);
+                padding: var(--ha-space-2) 0;
+            }
+            .switch-field .hint { padding: 0; }
+            .switch-line { display: flex; align-items: center; gap: var(--ha-space-2); }
+            .group-grid .param.wide { grid-column: 1 / -1; }
+            .field-grid.params { row-gap: var(--ha-space-3); }
+            /* wrapped onto a second line, Save stays on the right */
+            .action-bar .bar-group:last-child { margin-inline-start: auto; }
+            .header-switch ha-switch { margin-inline-end: var(--ha-space-2); }
+
+            ha-tab-group { display: block; }
+            ha-tab-group-tab ha-icon { --mdc-icon-size: 18px; margin-inline-end: var(--ha-space-1); }
+            .tab-panel {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ha-space-3);
+            }
+            .tab-panel > lcards-form-section,
+            .section-grid > lcards-form-section {
+                --lcards-section-spacing: 0;
+            }
+
+            /* Sections side by side on a wide panel, one column when narrow */
+            .section-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+                gap: var(--ha-space-3);
+                align-items: start;
+            }
+            /* Fields two (or more) to a row on a wide panel */
+            .field-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+                column-gap: var(--ha-space-4);
+                align-items: start;
+            }
+            .field-grid.params { margin-top: var(--ha-space-2); }
+            .field-grid.card-size { margin-top: var(--ha-space-3); }
+            .size-fields {
+                display: flex;
+                flex-direction: column;
+                gap: var(--ha-space-2);
+            }
+            .hint {
+                font-size: var(--ha-font-size-s);
+                color: var(--secondary-text-color);
+                padding: var(--ha-space-2) 0;
+            }
+
+            /* The bar at the bottom: stays in view while the settings scroll */
+            .action-bar {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: center;
+                gap: var(--ha-space-2);
+                padding: var(--ha-space-2) var(--ha-space-4);
+                border-top: var(--ha-border-width-sm) solid var(--divider-color);
+                background: var(--card-background-color, var(--primary-background-color));
+            }
+            .bar-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ha-space-2);
+            }
+            .unsaved {
+                font-size: var(--ha-font-size-s);
+                color: var(--warning-color);
+            }
+            .menu-sep {
+                height: var(--ha-border-width-sm);
+                margin: var(--ha-space-1) 0;
+                background: var(--divider-color);
             }
 
             .loading {

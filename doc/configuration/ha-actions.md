@@ -432,7 +432,7 @@ data:
 |-----|------|---------|-------------|
 | `intro_duration` | number | wait for a click | End the intro after this many ms, `1000` to `60000`; a click still ends it earlier |
 | `scene` | string | `tendrils` | The [scene](/core/borg#scenes): `tendrils`, `assault` (a Borg cube takes the dashboard apart) or `queen` (the Borg Queen docks into it) |
-| `attack`, `target_count`, `interval`, `backdrop`, `ending` | - | - | The [assault](/core/borg#assault) scene's settings; [Borg Actions](/core/borg-actions#lcards-borg-assimilate) lists them |
+| `attack`, `extent`, `portion`, `interval`, `backdrop`, `ending`, `pieces` | - | - | The [assault](/core/borg#assault) scene's settings; [Borg Actions](/core/borg-actions#lcards-borg-assimilate) lists them |
 | `alcove_count`, `tendril_count`, `locutus`, `dock_depth`, `dock_hold` | - | - | The [Queen](/core/borg#queen) scene's settings |
 | `site_count` | number | `8` | Injection sites on the screen, `1` to `20` |
 | `tendrils_per_site` | number | `5` | Tendrils per injection site, `1` to `20` |

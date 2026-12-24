@@ -74,6 +74,9 @@ export const ASSAULT_CUBE = Object.freeze({
  * @property {number} spin - rad/s (kind 0: total turn)
  * @property {number} depth - kind 1: toward (+) or away from (-) the viewer
  * @property {number} seed
+ * @property {number} sec - its section's seed: the pieces of one section share their drawing
+ * @property {number} sw - its section's size (px): the drawing on it is laid out in pixels
+ * @property {number} sh
  *
  * @typedef {Object} BorgAssaultLayout
  * @property {number} width
@@ -89,13 +92,14 @@ export const ASSAULT_CUBE = Object.freeze({
 /**
  * The sections to aim at, from the rectangles of the cards on the screen:
  * containers dropped, large cards split, tiny ones skipped. With too few to
- * make a scene, a grid over the screen.
+ * make a scene, sections like a dashboard's (dashboardSections).
  * @param {AssaultRect[]} rects
  * @param {number} W
  * @param {number} H
+ * @param {() => number} [rand]
  * @returns {AssaultRect[]}
  */
-export function assaultSections(rects, W, H) {
+export function assaultSections(rects, W, H, rand = Math.random) {
     const MIN = 44;
     let list = (rects ?? [])
         .map((r) => {
@@ -114,22 +118,98 @@ export function assaultSections(rects, W, H) {
     const maxW = Math.max(240, W * 0.26), maxH = Math.max(200, H * 0.3);
     /** @type {AssaultRect[]} */
     const out = [];
-    for (const r of list) {
-        const cols = Math.max(1, Math.ceil(r.w / maxW)), rows = Math.max(1, Math.ceil(r.h / maxH));
-        for (let c = 0; c < cols; c++) for (let q = 0; q < rows; q++) {
-            out.push({ x: r.x + (r.w * c) / cols, y: r.y + (r.h * q) / rows, w: r.w / cols, h: r.h / rows });
-        }
-    }
+    // A large card in uneven pieces, so it does not read as a grid
+    for (const r of list) out.push(...cutUneven(r, maxW, maxH, 0, rand));
     if (out.length >= 6) return out;
+    return dashboardSections(W, H, rand);
+}
 
-    // No cards to be found: a grid
-    const cols = W >= H ? 5 : 3, rows = W >= H ? 3 : 5, gap = 12;
-    const cw = (W - gap * (cols + 1)) / cols, ch = (H - gap * (rows + 1)) / rows;
-    const grid = [];
-    for (let c = 0; c < cols; c++) for (let q = 0; q < rows; q++) {
-        grid.push({ x: gap + c * (cw + gap), y: gap + q * (ch + gap), w: cw, h: ch });
+/**
+ * A rectangle cut again and again across the side that is most over its
+ * limit, at an uneven place (30 to 70% along), until every piece is within
+ * `maxW` x `maxH`. No piece is cut below 44 px.
+ * @param {AssaultRect} r
+ * @param {number} maxW
+ * @param {number} maxH
+ * @param {number} gap - between the two pieces of a cut
+ * @param {() => number} rand
+ * @returns {AssaultRect[]}
+ */
+export function cutUneven(r, maxW, maxH, gap, rand) {
+    const MIN = 44;
+    /** @type {AssaultRect[]} */
+    const out = [];
+    const stack = [r];
+    while (stack.length && out.length < 400) {
+        const p = /** @type {AssaultRect} */ (stack.pop());
+        const overW = p.w / maxW, overH = p.h / maxH;
+        const across = overW >= overH ? 'w' : 'h';
+        const len = p[across];
+        if (Math.max(overW, overH) <= 1 || len < MIN * 2 + gap) { out.push(p); continue; }
+        const lo = Math.max(MIN, len * 0.3), hi = Math.min(len - MIN - gap, len * 0.7);
+        const at = lo + rand() * Math.max(0, hi - lo);
+        const a = { ...p }, b = { ...p };
+        if (across === 'w') { a.w = at; b.x = p.x + at + gap; b.w = p.w - at - gap; }
+        else { a.h = at; b.y = p.y + at + gap; b.h = p.h - at - gap; }
+        stack.push(a, b);
     }
-    return grid;
+    return out;
+}
+
+/**
+ * What is left of `f` round `t`: the bands above and below it, then left and
+ * right of it, those at least `min` px on each side.
+ * @param {AssaultRect} f
+ * @param {AssaultRect} t
+ * @param {number} [min=44]
+ * @returns {AssaultRect[]}
+ */
+export function subtractRect(f, t, min = 44) {
+    const x0 = Math.max(f.x, t.x), y0 = Math.max(f.y, t.y);
+    const x1 = Math.min(f.x + f.w, t.x + t.w), y1 = Math.min(f.y + f.h, t.y + t.h);
+    if (x1 <= x0 || y1 <= y0) return [f];
+    return [
+        { x: f.x, y: f.y, w: f.w, h: y0 - f.y },
+        { x: f.x, y: y1, w: f.w, h: f.y + f.h - y1 },
+        { x: f.x, y: y0, w: x0 - f.x, h: y1 - y0 },
+        { x: x1, y: y0, w: f.x + f.w - x1, h: y1 - y0 },
+    ].filter((r) => r.w >= min && r.h >= min && r.w > 0 && r.h > 0);
+}
+
+/**
+ * What of a W x H screen none of `taken` covers, as rectangles at least 44 px
+ * on each side (the gutters between cards are left out).
+ * @param {number} W
+ * @param {number} H
+ * @param {AssaultRect[]} taken
+ * @returns {AssaultRect[]}
+ */
+export function freeRects(W, H, taken) {
+    const MIN = 44;
+    /** @type {AssaultRect[]} */
+    let free = [{ x: 0, y: 0, w: W, h: H }];
+    for (const t of taken) {
+        /** @type {AssaultRect[]} */
+        const next = [];
+        for (const f of free) next.push(...subtractRect(f, t, 0));
+        free = next.filter((r) => r.w >= MIN && r.h >= MIN);
+        if (free.length > 300) free = free.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 300);
+    }
+    return free;
+}
+
+/**
+ * Sections like a dashboard's, for a screen with no cards to aim at: the
+ * screen cut unevenly (cutUneven) into rectangles of mixed sizes, with a
+ * gutter between them.
+ * @param {number} W
+ * @param {number} H
+ * @param {() => number} [rand]
+ * @returns {AssaultRect[]}
+ */
+export function dashboardSections(W, H, rand = Math.random) {
+    const gap = Math.max(8, Math.min(W, H) * 0.012);
+    return cutUneven({ x: gap, y: gap, w: W - gap * 2, h: H - gap * 2 }, Math.max(160, W * 0.36), Math.max(140, H * 0.4), gap, rand);
 }
 
 /**
@@ -157,9 +237,10 @@ export function perimeterPoint(cx, cy, hw, hh, f) {
  * @param {AssaultRect[]} rects - the cards on the screen, relative to the effect's canvas
  * @param {Object} [params]
  * @param {string} [params.attack='cut'] - 'cut' | 'blast' | 'mixed'
- * @param {number} [params.targetCount=0] - how many sections; 0 for every section on the screen
+ * @param {string} [params.extent='whole'] - 'whole' (every section, then the ending) | 'part'
+ * @param {number} [params.portion=50] - with extent 'part': the share of the sections taken, 10 to 90 (%)
  * @param {number} [params.interval=1000] - ms between the first shots; they come faster as the attack goes on
- * @param {string} [params.ending='space'] - 'space' | 'lattice' | 'none' (only with every section taken)
+ * @param {string} [params.ending='space'] - 'space' | 'lattice' | 'none' (extent 'whole' only)
  * @param {number} [params.seed] - same layout every time when a number
  * @returns {BorgAssaultLayout}
  */
@@ -170,18 +251,33 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
         const n = Number(v);
         return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
     };
-    const targetCount = Math.round(num(params.targetCount, 0, ASSAULT_MAX_TARGETS, 0)) || ASSAULT_MAX_TARGETS;
+    const whole = params.extent !== 'part';
+    const portion = num(params.portion, 10, 90, 50) / 100;
     const interval = num(params.interval, 250, 5000, 1000);
     const attack = params.attack === 'blast' || params.attack === 'mixed' ? params.attack : 'cut';
 
     const unit = Math.min(W, H) * ASSAULT_CUBE.unit;
     const cube = { x: W * ASSAULT_CUBE.at[0], y: H * ASSAULT_CUBE.at[1], unit };
 
-    // Not the sections the cube sits in front of
-    const sections = assaultSections(rects, W, H).filter((r) => {
-        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-        return Math.abs(cx - cube.x) > unit * 1.5 || Math.abs(cy - cube.y) > unit * 1.6;
-    });
+    // Not the sections the cube sits in front of: more than a tenth of one under its outline
+    // (seen edge on from below it spans about 1.5 units either side, 1.9 up and 1.1 down)
+    const box = { x0: cube.x - unit * 1.5, x1: cube.x + unit * 1.5, y0: cube.y - unit * 1.9, y1: cube.y + unit * 1.1 };
+    const clear = (/** @type {AssaultRect} */ r) => {
+        const ox = Math.max(0, Math.min(r.x + r.w, box.x1) - Math.max(r.x, box.x0));
+        const oy = Math.max(0, Math.min(r.y + r.h, box.y1) - Math.max(r.y, box.y0));
+        return ox * oy <= r.w * r.h * 0.1;
+    };
+    const found = assaultSections(rects, W, H, rand);
+    const cubeRect = { x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 };
+    /** @type {AssaultRect[]} */
+    const sections = [];
+    // A section partly behind the cube: the parts of it outside the cube's outline
+    for (const r of found) sections.push(...(clear(r) ? [r] : subtractRect(r, cubeRect)));
+    // The whole screen: the room no card covers (a header, a tab bar, margins) is taken too
+    if (whole) {
+        const maxW = Math.max(240, W * 0.26), maxH = Math.max(200, H * 0.3);
+        for (const r of freeRects(W, H, [...found, cubeRect])) sections.push(...cutUneven(r, maxW, maxH, 0, rand));
+    }
     for (let i = sections.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [sections[i], sections[j]] = [sections[j], sections[i]];
@@ -194,7 +290,9 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
     const shards = [];
     let at = cubeAt + ASSAULT_ARRIVE_MS * 0.8;
     let lastOpen = at;
-    const taken = sections.slice(0, targetCount);
+    // Part of the screen: that share of the sections, at least one, never all of them
+    const count = whole ? sections.length : Math.max(1, Math.min(sections.length - 1, Math.round(sections.length * portion)));
+    const taken = sections.slice(0, Math.min(ASSAULT_MAX_TARGETS, count));
     for (const r of taken) {
         const m = attack === 'mixed' ? (rand() < 0.5 ? 0 : 1) : attack === 'blast' ? 1 : 0;
         const hw = r.w / 2, hh = r.h / 2, x = r.x + hw, y = r.y + hh;
@@ -213,6 +311,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
             shards.push({
                 x, y, corners: [-hw, -hh, hw, -hh, -hw, hh, hw, hh], uv: [0, 0, 1, 0, 0, 1, 1, 1],
                 kind: 0, start: openAt, vx: ex, vy: ey, spin: (rand() - 0.5) * 1.6, depth: 0, seed: rand(),
+                sec: seed, sw: r.w, sh: r.h,
             });
         } else if (shards.length < ASSAULT_MAX_SHARDS - 16) {
             // A jittered grid: neighbours share their corners, so the pieces fit until they part
@@ -242,6 +341,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
                     kind: 1, start: openAt + Math.min(220, dist * 0.5),
                     vx: ((dx / dist) * ca - (dy / dist) * sa) * speed, vy: ((dx / dist) * sa + (dy / dist) * ca) * speed,
                     spin: (rand() - 0.5) * 2.4, depth: rand() * 0.95 - 0.45, seed: rand(),
+                    sec: seed, sw: r.w, sh: r.h,
                 });
             }
         }
@@ -250,8 +350,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
     }
 
     // With every section gone, what is left of the screen goes too
-    const all = taken.length === sections.length;
-    const endAt = all && params.ending !== 'none' ? lastOpen + 400 : Infinity;
+    const endAt = whole && params.ending !== 'none' ? lastOpen + 400 : Infinity;
     const settledAt = Number.isFinite(endAt) ? endAt + ASSAULT_END_MS + 600 : lastOpen + 2500;
     return { width: W, height: H, cube, cubeAt, targets, shards, endAt, settledAt };
 }

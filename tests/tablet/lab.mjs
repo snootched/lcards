@@ -124,6 +124,8 @@ class KsHost {
     }
     async load() {
         await this.checkHomeAssistant();
+        // the app keeps the old main chunk across dev builds; clearing reloads the page
+        await this.cmd('clearWebCache'); await sleep(15000);
         await this.cmd('loadDashboard', { dashboard: TABLET_LAB_DASHBOARD });
         await sleep(3000);
         await this.cmd('haNavigate', { path: LAB_PATH.slice(1) }).catch(() => {});
@@ -243,6 +245,7 @@ async function main() {
 
     await host.load();
     await inject();
+    log('bundle', await host.eval(`performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /lcards-main/.test(n)).map((n) => n.split('/').pop()).join(' ')`));
     log('env', JSON.stringify({ ua: env.ua, gpu: env.gpu, ks: env.kioskSatellite, lcards: env.lcards }));
 
     const ctx = {

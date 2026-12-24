@@ -36,6 +36,8 @@ async function stubWorkerRaf(page) {
 
 /**
  * Mount, take a blank shot, play the intro, and say whether anything got drawn.
+ * The layout is pinned (sites, tendrils per site, seed): another count moves every
+ * site's random start, and a layout whose first site starts after 4 s is still blank here.
  * @param {import('@playwright/test').Page} page
  * @param {Object} params
  */
@@ -44,7 +46,7 @@ async function drawsWithoutWorkerRaf(page, params) {
     await mountCase(page, 'button-on-show');
     const blank = await page.screenshot();
     await page.evaluate((p) => {
-        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, seed: 7, ...p });
+        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, tendrilsPerSite: 8, seed: 7, ...p });
     }, params);
     const canvas = page.locator('canvas[data-lcards-renderer]');
     await expect(canvas).toHaveCount(1);
@@ -76,7 +78,7 @@ async function drawsWithWorkerRaf(page, params) {
     await mountCase(page, 'button-on-show');
     const blank = await page.screenshot();
     await page.evaluate((p) => {
-        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, seed: 7, ...p });
+        window.lcards.core.screenEffectManager.play('borg-assimilation', { duration: 30000, siteCount: 4, tendrilsPerSite: 8, seed: 7, ...p });
     }, params);
     await expect(page.locator('canvas[data-lcards-renderer]')).toHaveCount(1);
     await page.waitForTimeout(3000);

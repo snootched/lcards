@@ -114,7 +114,7 @@ void main() {
             float px = 1.0 / s;
             float hsh = hash(vec2(ci, v_seed * 91.0));
             bool model = v_kind > 2.5;
-            bool taken = !model && hsh > 0.22;   // not every alcove holds a drone
+            bool taken = !model;                 // every drone bay holds a drone: the count is what you see
             float pulse = 0.8 + 0.2 * sin(t * 0.0025 + hsh * 6.283);
 
             // The disc behind the head, and how far this pixel is from it
@@ -352,7 +352,7 @@ function _quads(gl, prog, data, attrs) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, _quadIndices(quads), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, buf, quads, floats };
+    return { vao, buf, ib, quads, floats };
 }
 
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -375,7 +375,8 @@ function _panelData(panels) {
 function _mesh(gl, prog, data, attrs, indices) {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     const stride = attrs.reduce((n, [, size]) => n + size, 0) * 4;
     let offset = 0;
@@ -384,10 +385,11 @@ function _mesh(gl, prog, data, attrs, indices) {
         if (loc >= 0) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset); }
         offset += size * 4;
     }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: indices.length };
+    return { vao, count: indices.length, buf, ib };
 }
 
 function _bz(t, p0, p1, p2, p3) {
@@ -491,6 +493,8 @@ let _rafId = null;
 let _running = false;
 let _reduced = false;
 let _draw = null;
+/** Replace the layout (set by _start) */
+let _setLayout = (_layout) => {};
 
 function _fallback(reason) {
     _running = false;
@@ -508,17 +512,30 @@ function _start(canvas, layout, colors, options) {
     const strip = _compile(gl, STRIP_VS, STRIP_FS);
     const line = _compile(gl, LINE_VS, LINE_FS);
 
-    const { queen, socket, arriveAt, dockAt } = layout;
-    const unit = queen.unit;
-    const panels = [
-        { x: queen.x, y: queen.y + unit * 0.2, hw: unit * 3.4, hh: unit * 3.6, openAt: Math.max(0, arriveAt - 500), kind: 2, seed: 0 },
-        ...layout.alcoves,
-        { x: socket.x, y: socket.y, hw: socket.r, hh: socket.r, openAt: dockAt - 450, kind: 1, seed: 0 },
-    ];
-    const panelMesh = _quads(gl, panel, _panelData(panels), [['a_center', 2], ['a_half', 2], ['a_corner', 2], ['a_open', 1], ['a_kind', 1], ['a_seed', 1]]);
-    const sd = _stripData(layout.curves);
-    const stripMesh = _mesh(gl, strip, sd.verts, [['a_pos', 2], ['a_across', 1], ['a_t', 1], ['a_core', 1],
-        ['a_start', 1], ['a_dur', 1], ['a_hue', 1], ['a_seed', 1], ['a_kind', 1]], sd.idx);
+    // The layout's meshes, built again when the screen changes (a 'layout' message)
+    let { queen, socket, arriveAt, dockAt } = layout;
+    let unit = queen.unit;
+    /** @type {any} */
+    let panelMesh = null;
+    /** @type {any} */
+    let stripMesh = null;
+    const drop = (m) => { if (m) { gl.deleteVertexArray(m.vao); if (m.buf) gl.deleteBuffer(m.buf); if (m.ib) gl.deleteBuffer(m.ib); } };
+    const build = () => {
+        ({ queen, socket, arriveAt, dockAt } = layout);
+        unit = queen.unit;
+        const panels = [
+            { x: queen.x, y: queen.y + unit * 0.2, hw: unit * 3.4, hh: unit * 3.6, openAt: Math.max(0, arriveAt - 500), kind: 2, seed: 0 },
+            ...layout.alcoves,
+            { x: socket.x, y: socket.y, hw: socket.r, hh: socket.r, openAt: dockAt - 450, kind: 1, seed: 0 },
+        ];
+        drop(panelMesh); drop(stripMesh);
+        panelMesh = _quads(gl, panel, _panelData(panels), [['a_center', 2], ['a_half', 2], ['a_corner', 2], ['a_open', 1], ['a_kind', 1], ['a_seed', 1]]);
+        const sd = _stripData(layout.curves);
+        stripMesh = _mesh(gl, strip, sd.verts, [['a_pos', 2], ['a_across', 1], ['a_t', 1], ['a_core', 1],
+            ['a_start', 1], ['a_dur', 1], ['a_hue', 1], ['a_seed', 1], ['a_kind', 1]], sd.idx);
+    };
+    build();
+    _setLayout = (next) => { layout = next; build(); if (_reduced) _redraw(); };
     const LINE_QUADS = 16;
     const lineMesh = _quads(gl, line, LINE_QUADS, [['a_pos', 2], ['a_uv', 2], ['a_kind', 1], ['a_alpha', 1]]);
     const lineData = new Float32Array(LINE_QUADS * 4 * 6);
@@ -660,6 +677,11 @@ self.onmessage = (e) => {
             _canvas.height = Math.max(1, e.data.height);
         }
         if (_reduced) _redraw();
+        return;
+    }
+
+    if (type === 'layout') {
+        _setLayout(e.data.layout);
         return;
     }
 

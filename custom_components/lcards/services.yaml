@@ -1136,18 +1136,33 @@ borg_assimilate:
             - cut
             - blast
             - mixed
-    target_count:
-      name: Targets (assault)
+    extent:
+      name: How Much It Takes (assault)
       description: >
-        Scene `assault`: how many sections of the dashboard the cube takes.
-        0 (default) takes the whole screen, and then the ending plays.
+        Scene `assault`: `whole` (default) takes every section of the
+        dashboard, then the ending plays. `part` takes a share of them (see
+        portion) and leaves the rest of the dashboard standing.
       required: false
-      default: 0
+      default: whole
+      selector:
+        select:
+          options:
+            - whole
+            - part
+    portion:
+      name: Share of the Sections (assault)
+      description: >
+        Scene `assault` with extent `part`: the percent of the sections on the
+        screen the cube takes, 10 to 90. Each card is a section; a large card
+        is split. Default: 50.
+      required: false
+      default: 50
       selector:
         number:
-          min: 0
-          max: 64
-          step: 1
+          min: 10
+          max: 90
+          step: 5
+          unit_of_measurement: "%"
     interval:
       name: Time Between Shots (assault)
       description: >
@@ -1180,7 +1195,7 @@ borg_assimilate:
     ending:
       name: Ending (assault)
       description: >
-        Scene `assault`, with the whole screen taken: `space` (default) sweeps
+        Scene `assault` with extent `whole`, once every section has gone: `space` (default) sweeps
         the rest of the screen away and leaves the cube alone, `lattice` grows
         Borg circuitry over everything, `none` leaves the holes as they are.
       required: false
@@ -1191,17 +1206,32 @@ borg_assimilate:
             - space
             - lattice
             - none
-    alcove_count:
-      name: Alcoves (queen)
+    pieces:
+      name: Pieces (assault)
       description: >
-        Scene `queen`: how many drone alcoves open beside the Queen. Default: 8
-        (as many as fit the screen).
+        Scene `assault`: what the pieces that come away show. `interface`
+        (default): LCARS panels in the dashboard's own colours, with molten
+        cut edges, assimilated on the way into the cube. `plating`: the dark
+        plating behind a console.
+      required: false
+      default: interface
+      selector:
+        select:
+          options:
+            - interface
+            - plating
+    alcove_count:
+      name: Drone Alcoves (queen)
+      description: >
+        Scene `queen`: how many drones stand in alcoves beside the Queen, 0 to
+        12. You get exactly that many: the alcoves get smaller the more there
+        are. Locutus has his own, on top of these. Default: 8.
       required: false
       default: 8
       selector:
         number:
           min: 0
-          max: 16
+          max: 12
           step: 1
     tendril_count:
       name: Tendrils (queen)
@@ -1337,8 +1367,9 @@ borg_assimilate:
         built-in model (`builtin:borg_cube`, `builtin:borg_sphere`,
         `builtin:borg_queen`, or any other built-in model), a glTF or GLB file
         in `/config/www` (`/local/my-model.glb`), or a URL. Default: the
-        built-in Borg cube. Scene `assault` always shows a model: set this to
-        `builtin:borg_sphere` for a sphere in place of the cube.
+        built-in Borg cube. Scene `assault` takes the cube or the sphere only:
+        `builtin:borg_sphere` for a sphere in place of the cube (anything else
+        plays the cube).
       required: false
       example: builtin:borg_queen
       selector:
