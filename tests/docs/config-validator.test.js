@@ -715,3 +715,32 @@ test('a Jinja2 or token template on a number setting warns (only a JavaScript te
     assert.deepEqual(codes({ ...base, text: { name: { content: '{{ states("sensor.a") }}', color: '{{ "red" }}' } } }), []);
     assert.equal(check({ ...base, style: { border: { width: '[[[ return 4 ]]]' } }, icon_style: { rotation: '[[[ return 4 ]]]' } }).filter(i => i.severity === 'error').length, 0);
 });
+
+test('console keys: a card with console checks clean; a key, a set-state or a slider key with no console to belong to warns', () => {
+    const keyed = {
+        type: 'custom:lcards-button', preset: 'lozenge',
+        style: { border: { width: { map_range: { key: 'level', input: [0, 100], output: [0, 16], default: 4 } } } },
+        show_icon: { when: { key: 'layer.clouds.on', state: true } },
+        tap_action: { action: 'set-state', key: 'level', step: 10, min: 0, max: 100 },
+    };
+    const of = (config) => check(config).filter(i => i.code === 'console-key').map(i => i.path).sort();
+    // with a console the config is valid as a whole: the schema knows key, console and set-state
+    assert.deepEqual(check({ ...keyed, console: 'weather' }), []);
+    assert.deepEqual(of(keyed), ['show_icon.when.key', 'style.border.width.map_range.key', 'tap_action.action']);
+    // a value or an action that names its own console needs none on the card
+    assert.deepEqual(of({
+        type: 'custom:lcards-button', preset: 'lozenge',
+        style: { border: { width: { map_range: { key: 'level', console: 'energy', default: 4 } } } },
+        tap_action: { action: 'set-state', console: 'energy', key: 'level', toggle: true },
+    }), []);
+    // a slider's key target
+    assert.deepEqual(of({ type: 'custom:lcards-slider', control: { key: 'time.offset', min: 0, max: 10 } }), ['control.key']);
+    assert.deepEqual(check({ type: 'custom:lcards-slider', console: 'weather', control: { key: 'time.offset', min: -24, max: 24, step: 1, default: 0, reset_after: 300 } }), []);
+    // the astrometrics card, in the shape the editors write
+    assert.deepEqual(check({
+        type: 'custom:lcards-astrometrics-card', console: 'weather',
+        objects: [{ type: 'sphere', id: 'shell', radius: 20, opacity: { map_range: { key: 'layer.clouds.opacity', default: 0.5 } } }],
+    }), []);
+    // a bad key or console name is a schema error
+    assert.ok(check({ ...keyed, console: 'Weather Console' }).some(i => i.severity === 'error' && i.path === 'console'));
+});

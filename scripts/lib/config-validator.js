@@ -609,6 +609,29 @@ export function legacyActionIssues(node) {
 }
 
 /**
+ * Console keys that belong to no console: a `key` in `map_range` or `when`, a `set-state`
+ * action, or a slider's `control.key`, on a card that names no `console` and where the
+ * value names none either. Such a setting follows nothing and such an action does nothing.
+ * @param {any} node - one card's config
+ * @returns {Array<{ path: string, message: string }>}
+ */
+export function consoleKeyIssues(node) {
+  const out = [];
+  if (!node || typeof node !== 'object' || (typeof node.console === 'string' && node.console)) return out;
+  const names = (/** @type {any} */ v) => typeof v?.console === 'string' && v.console !== '';
+  const hasKey = (/** @type {any} */ v) => v && typeof v === 'object' && !Array.isArray(v) && typeof v.key === 'string' && v.key !== '';
+  walk(node, '', (value, path) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    for (const form of ['map_range', 'when']) {
+      if (hasKey(value[form]) && !names(value[form])) out.push({ path: `${path}.${form}.key`, message: `this follows the console key "${value[form].key}", but the card names no console: add console: <name> to the card (or console inside ${form})` });
+    }
+    if (value.action === 'set-state' && !names(value)) out.push({ path: `${path}.action`, message: 'set-state writes a console key, but the card names no console: add console: <name> to the card (or to the action)' });
+  });
+  if (hasKey(node.control)) out.push({ path: 'control.key', message: 'control.key needs console: <name> on the card (the card will not load without it)' });
+  return out;
+}
+
+/**
  * Home Assistant's code editor (card dialogs, the raw dashboard editor) reads
  * YAML 1.1 since Home Assistant 2026.8: unquoted on, off, y, n, yes, no (any
  * case) become true / false. A key `true` or a boolean where text belongs is
@@ -1134,6 +1157,7 @@ export function createConfigValidator({ entries, registries = null }) {
     for (const r of plainJinjaStateIssues(node, tag)) add('info', 'jinja-state', r.path, r.message);
     for (const r of legacyActionIssues(node)) add('warning', 'legacy-action', r.path, r.message);
     for (const r of mapRangeTypos(node, tag)) add('warning', 'map-range-word', r.path, r.message);
+    for (const r of consoleKeyIssues(node)) add('warning', 'console-key', r.path, r.message);
     for (const r of gridAreaIssues(node)) add('error', 'grid-areas', r.path, r.message);
     return issues;
   }
