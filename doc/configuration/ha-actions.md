@@ -479,6 +479,7 @@ data:
 - The values go where the console keeps them: per device, per user, or shared by everyone. An administrator sets that when the console is created; a console nobody declared is kept per device.
 - A console kept per device needs a device target, and one kept per user a user target. With no target the action fails, so a typo never reaches every display. A shared console takes no target.
 - An empty `value` removes the key, which returns it to its default.
+- What a console is, and how cards write and follow its keys: [Console State](/core/console-state).
 
 ### lcards.set_console_state
 

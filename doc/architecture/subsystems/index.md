@@ -28,6 +28,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [Portal Overlay Manager](#portal-overlay-manager) | `portalOverlayManager` | `PortalOverlayManager` (`core/services/PortalOverlayManager.js`) | Named full-screen overlay slots in the effect portal |
 | [Rules Engine](#rules-engine) | `rulesManager` | `RulesEngine` (`core/rules/RulesEngine.js`) | Condition evaluation, style patches on overlays |
 | [Scoped Settings](#scoped-settings) | `scopedSettingsService` | `ScopedSettingsService` (`core/services/ScopedSettingsService.js`) | Device, user, global settings waterfall |
+| [Console State](#console-state) | `consoleStateService` | `ConsoleStateService` (`core/services/ConsoleStateService.js`) | Console values: controls write them, displays follow them |
 | [Screen Effect System](#screen-effect-system) | `screenEffectManager` | `ScreenEffectManager` (`core/screen-effects/ScreenEffectManager.js`) | Full-screen composited effect layers |
 | [Sound System](#sound-system) | `soundManager` | `SoundManager` (`core/sound/SoundManager.js`) | Event-driven audio with scheme mapping |
 | [Style Preset Manager](#style-preset-manager) | `stylePresetManager` | `StylePresetManager` (`core/presets/StylePresetManager.js`) | Named preset bundles loaded from packs |
@@ -256,6 +257,16 @@ Consult this when implementing conditional styling, state-dependent animations, 
 Implements a waterfall (device, then user, then global, then a caller fallback) for LCARdS settings stored in the integration backend. Reads return the most specific value set; writes target one scope. Global writes need a Home Assistant admin.
 
 Consult this when adding new settings that need per-device or per-user overrides.
+
+---
+
+## Console State
+
+**`window.lcards.core.consoleStateService`** · [Full reference →](./console-state.md)
+
+Holds console values (a named set of keys that controls write and displays follow) in memory, saves them through the integration after a quiet time and tells subscribers. A card names its console; the scope and defaults come from the console's declaration.
+
+Consult this when a control and a display need to share a value that is not a Home Assistant entity.
 
 ---
 

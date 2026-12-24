@@ -1,0 +1,205 @@
+---
+title: Console State
+description: A console is a named set of values that controls write and cards follow, with no helper entities. Buttons and sliders set its keys; any setting that can follow an entity can follow a key.
+---
+
+# Console State
+
+**A console is a named set of values that the controls on a dashboard write and its displays follow, without creating a helper entity for each one.** A button switches a layer on, a slider moves a timeline, and every card that names the same console follows along.
+
+- A card joins a console by naming it: `console: weather`. Cards that name the same console share its keys.
+- A key holds a number, on or off, or a short text. Keys are named by you, with dots by convention: `layer.clouds.on`, `time.offset`.
+- Values are kept per device unless an administrator says otherwise, so the tablet in the hall and the one in the kitchen each keep their own view.
+- The LCARdS integration saves the values, so a reload brings them back. Without the integration a console still works until the page is reloaded.
+
+::: tip The examples on this page
+The docs site has no Home Assistant behind it, so the consoles here live in the page: tap and drag freely, and a reload starts them over.
+:::
+
+| Page section | What it covers |
+|--------------|----------------|
+| [Writing a Key](#writing-a-key) | The `set-state` action: set, toggle or step |
+| [Following a Key](#following-a-key) | `key` in `map_range` and `when` |
+| [A Slider on a Key](#a-slider-on-a-key) | `control.key`, with a default and a return timer |
+| [From an Automation](#from-an-automation) | The `lcards.set_console_state` action |
+| [Who Shares a Console](#who-shares-a-console) | Per device, per user or shared by everyone |
+
+## Writing a Key
+
+**The `set-state` action writes one key of the card's console: it sets a value, toggles on and off, or steps a number.** Use it as a `tap_action`, `hold_action` or `double_tap_action` on any card that takes actions.
+
+- Give exactly one of `value`, `toggle` and `step`.
+- A toggle or a step on a key that has no value yet starts from the action's `default`.
+- `value: null` removes the key, which returns every card that follows it to its own default.
+- The action writes to the card's `console`. Add `console` to the action to write to another one.
+
+```yaml live
+# Tap: steps the level up by 20, and the border grows with it.
+# Hold: removes the key, so the border returns to its default.
+type: custom:lcards-button
+console: demo_write
+preset: lozenge
+text:
+  name:
+    content: TAP TO STEP
+    show: true
+style:
+  border:
+    color: var(--lcars-orange)
+    width:
+      map_range:
+        key: level
+        input: [0, 100]
+        output: [0, 16]
+        default: 4
+tap_action:
+  action: set-state
+  key: level
+  step: 20
+  min: 0
+  max: 100
+  default: 20
+hold_action:
+  action: set-state
+  key: level
+  value: null
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `action` | string | required | `set-state` |
+| `key` | string | required | The key to write: lowercase letters, digits, `.`, `-` and `_`, at most 64 |
+| `value` | number / boolean / string / null | - | Sets the key to this. `null` removes it |
+| `toggle` | boolean | - | `true` switches an on/off key to the other value |
+| `step` | number | - | Adds this to a number key; a negative number steps down |
+| `min` | number | - | With `step`: the lowest value the key may reach |
+| `max` | number | - | With `step`: the highest value the key may reach |
+| `default` | number / boolean / string | off for a toggle, `0` for a step | With `toggle` or `step`: where to start from while the key has no value |
+| `console` | string | the card's `console` | Another console to write to |
+
+## Following a Key
+
+**Any setting that can [follow an entity](follow-an-entity) can follow a console key: write `key` where you would write `entity`.** Everything else is the same: `input` and `output`, a value per state, `default`, `smooth`.
+
+- A number is used as it is, or mapped from `input` onto `output`.
+- On and off read as the states `on` and `off`, so the state words `active` and `inactive` work.
+- A text reads as a state: `sea_temperature: 1` gives 1 while the key holds that text.
+- In `when`, a key with no value and no `default` is off. It never falls back to the setting's own default.
+- Add `console` beside `key` to follow a key of another console.
+
+```yaml live
+# Tap to toggle the key. The icon shows only while it is on (when),
+# and the background takes a colour per state (map_range).
+type: custom:lcards-button
+console: demo_follow
+preset: lozenge
+icon: mdi:weather-cloudy
+show_icon:
+  when:
+    key: layer.clouds.on
+    state: true
+text:
+  name:
+    content: CLOUDS
+    show: true
+style:
+  card:
+    color:
+      background:
+        map_range:
+          key: layer.clouds.on
+          active: var(--lcars-orange)
+          inactive: var(--lcars-gray)
+          default: var(--lcars-gray)
+tap_action:
+  action: set-state
+  key: layer.clouds.on
+  toggle: true
+```
+
+::: details More about following a key
+- **Defaults:** while a key has no value, a console that an administrator declared gives its declared default. Otherwise the binding's own `default` is used, and without one the setting keeps its own default.
+- **Gliding:** a number or colour that follows a key glides to its new value as it does for an entity (`smooth`).
+- **Rules:** a rule on the same setting still wins over a followed value.
+- **Astrometrics:** settings of points and objects follow a key in the same form, and the ones that ease in place for an entity (opacity, radius, size, spin) ease for a key too.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `map_range.key` | string | - | The console key to follow, in place of `entity` |
+| `map_range.console` | string | the card's `console` | The console the key belongs to |
+| `when.key` | string | - | The console key to compare, in place of `entity` |
+| `when.console` | string | the card's `console` | The console the key belongs to |
+| `when.default` | boolean | off for a key; the setting's own default for an entity | On or off while nothing can be compared |
+| [The other keys](follow-an-entity#numbers-and-colours) | | | `input`, `output`, `clamp`, `smooth`, `default`, a value per state, and the comparisons of `when` |
+
+## A Slider on a Key
+
+**A slider with `control.key` reads and writes a console key in place of an entity.** Use it for a value that only the dashboard cares about: a timeline, a zoom, a layer's opacity.
+
+- The card needs `console` and no `entity`. Both together is a config error.
+- No entity supplies the range, so give `min`, `max` and `step`.
+- The key follows the handle while it is dragged, so the cards that follow it move with your finger.
+- `reset_after` returns the key to `default` once the slider has been left alone for that many seconds, so a display left in the past goes back to now.
+
+```yaml live
+# Drag it and let go: five seconds later it returns to 0.
+type: custom:lcards-slider
+console: demo_slider
+preset: shaped-horizontal
+component: shaped
+text:
+  name:
+    content: OFFSET
+control:
+  key: time.offset
+  min: -24
+  max: 24
+  step: 1
+  default: 0
+  reset_after: 5
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `console` | string | required with `control.key` | The console the key belongs to (a card-level key) |
+| `control.key` | string | - | The console key to read and write |
+| `control.min` | number | `0` | Lowest value |
+| `control.max` | number | `100` | Highest value |
+| `control.step` | number | `1` | Step between values |
+| `control.default` | number | `control.min` | The value shown while the key has no value, and where `reset_after` returns to |
+| `control.reset_after` | number | - | Seconds without a touch before the key returns to `control.default`. Needs `control.default` |
+
+## From an Automation
+
+**The `lcards.set_console_state` action writes a console's keys from an automation or a script.** For example, switch a wall display to the radar layer when rain starts.
+
+- A console kept per device needs a device target, and one kept per user a user target. With no target the action fails, so a typo never reaches every display.
+- A shared console takes no target.
+
+This example is plain YAML for an automation's actions, which cannot run on this site. The fields are on the [Home Assistant Actions](../configuration/ha-actions#console-actions) page.
+
+```yaml
+action: lcards.set_console_state
+data:
+  console: weather
+  key: layer.clouds.on
+  value: false
+  target_device_names:
+    - Hallway
+```
+
+## Who Shares a Console
+
+**A console keeps its values in one of three places: per device, per user, or shared by everyone.** A console that nobody set up is kept per device, which suits a wall display: what one tablet shows does not change another.
+
+- Per device means per browser. The same person on a phone and on a tablet has two sets of values.
+- An administrator can declare a console per user (the values follow the person to every device) or shared (every display shows the same, and any signed-in user may change it). Declaring is done with the integration's `lcards/console/declare` command, described under [Console State](../development/backend-api#console-state) in the developer docs.
+- A declaration can also give each key a default, and mark a key as not saved: it is shared between the cards on a page and starts over on a reload. A time offset is a good example, so a display never stays in the past.
+- A console holds at most 200 keys.
+
+| Scope | Values belong to | Who may write |
+|-------|------------------|---------------|
+| `device` | One browser | Anyone signed in on that browser |
+| `user` | One Home Assistant user, on every device | That user |
+| `shared` | Everyone | Any signed-in user, once an administrator has declared the console shared |
