@@ -22,6 +22,7 @@ moved_anchors:
 | [Sound](#sound-actions) | `lcards.play_sound` |
 | [Astrometrics](#astrometrics-actions) | `lcards.fly_to`, `lcards.set_clock` |
 | [Charts](#chart-actions) | `lcards.split_chart` |
+| [Consoles](#console-actions) | `lcards.set_console_state` |
 | [Portal Overlay](#portal-overlay-actions) | `lcards.show_portal_card`, `lcards.clear_portal_card` |
 | [Borg Assimilation](#borg-assimilation-actions) | `lcards.borg_assimilate`, `lcards.borg_deassimilate` |
 | [Frontend Control](#frontend-control-actions) | `lcards.reload`, `lcards.set_log_level` |
@@ -468,6 +469,49 @@ data:
 | `revert_transition_style` | string | `fade_only` | Palette transition back to normal: `fade_only`, `flash`, `blur_fade` or `off` |
 | `sound` | string | the `borg_deassimilate` [sound event](/core/borg#sounds) | A sound for this call, as for `lcards.borg_assimilate` |
 | [Targeting](#targeting) | - | every browser | `target_device_ids`, `target_device_names`, `target_user_ids`, `target_user_names` |
+
+---
+
+## Console Actions
+
+**Write the values of a console from an automation**, for example to switch every wall display to the radar layer when rain starts. A console is a named set of keys that the controls on a dashboard write and its displays follow.
+
+- The values go where the console keeps them: per device, per user, or shared by everyone. An administrator sets that when the console is created; a console nobody declared is kept per device.
+- A console kept per device needs a device target, and one kept per user a user target. With no target the action fails, so a typo never reaches every display. A shared console takes no target.
+- An empty `value` removes the key, which returns it to its default.
+
+### lcards.set_console_state
+
+**Sets one key, or several at once.** Give `key` and `value`, or `values`.
+
+```yaml
+# Turn the cloud layer off on the hallway tablet
+action: lcards.set_console_state
+data:
+  console: weather
+  key: layer.clouds.on
+  value: false
+  target_device_names:
+    - Hallway
+```
+
+```yaml
+# A shared console: every display follows
+action: lcards.set_console_state
+data:
+  console: wall
+  values:
+    field: air_temperature
+    layer.clouds.on: true
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `console` | string | required | The console's id: lowercase letters, digits, `-` and `_`, at most 32 |
+| `key` | string | - | One key to write: lowercase letters, digits, `.`, `-` and `_`, at most 64 |
+| `value` | number / boolean / string | removes the key | The value for `key`. A string holds at most 256 characters |
+| `values` | object | - | Several keys and their values |
+| [Targeting](#targeting) | - | none | `target_device_ids`, `target_device_names`, `target_user_ids`, `target_user_names`. Required for a console kept per device or per user |
 
 ---
 

@@ -867,6 +867,80 @@ set_clock:
         text:
           multiple: true
 
+
+set_console_state:
+  name: Set console state
+  description: >
+    Write values of an LCARdS console: the named set of keys that the controls
+    of a console write and its displays follow. The values go where the console
+    keeps them: per device, per user, or shared by everyone.
+  fields:
+    console:
+      name: Console
+      description: The console's id, as cards name it with `console`.
+      required: true
+      example: weather
+      selector:
+        text:
+    key:
+      name: Key
+      description: One key to write. Give a key and a value, or values.
+      required: false
+      example: layer.clouds.on
+      selector:
+        text:
+    value:
+      name: Value
+      description: >
+        The value for the key: a number, true or false, or text. Leave it empty
+        to remove the key, so it returns to its default.
+      required: false
+      example: true
+      selector:
+        object:
+    values:
+      name: Values
+      description: Several keys at once, as key and value pairs.
+      required: false
+      example: '{"field": "air_temperature", "layer.clouds.on": false}'
+      selector:
+        object:
+    target_device_ids:
+      name: Target Device IDs
+      description: >
+        The browser/device UUIDs to write to. A console kept per device needs
+        at least one device target; a shared console takes none.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_user_ids:
+      name: Target User IDs
+      description: >
+        The Home Assistant users to write to. A console kept per user needs at
+        least one user target; a shared console takes none.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_device_names:
+      name: Target Device Names
+      description: >
+        Limit to devices by their friendly display name. Resolved server-side.
+      required: false
+      selector:
+        text:
+          multiple: true
+    target_user_names:
+      name: Target User Names
+      description: >
+        Limit to Home Assistant users by their display name. Resolved server-side.
+        Case-insensitive.
+      required: false
+      selector:
+        text:
+          multiple: true
+
 split_chart:
   name: Split chart
   description: >

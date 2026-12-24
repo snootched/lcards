@@ -62,6 +62,7 @@ from homeassistant.components import websocket_api
 from .support import async_collect_backend_diagnostics
 from .device_access import OWNER_KEY, device_read_allowed, device_write_data, record_owner
 from .palette import palette_change, palette_for_name
+from . import console as console_state
 from . import font_store
 from .font_views import CSS_URL
 from .fonts import (
@@ -196,6 +197,8 @@ def async_setup_ws(hass: HomeAssistant) -> None:
         ws_fonts_native,
         # Support / diagnostics (admin)
         ws_lcards_diagnostics,
+        # Console state (console.py): subscribe, get, set, declare
+        *console_state.COMMANDS,
     )
     for cmd in commands:
         websocket_api.async_register_command(hass, cmd)
@@ -255,7 +258,8 @@ async def ws_lcards_info(
             # their own sessions through lcards/fire_event.
             # storage_get_many: lcards/storage/get_many reads several global keys at once.
             # kiosk_palette: lcards/palette/get and the palette_changed event.
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native"],
+            # console_state: the lcards/console/* commands (console.py).
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY],
         },
     )
 

@@ -80,12 +80,15 @@ graph TB
 | `__init__.py` | Entry point: the minimum Home Assistant version gate, static paths and WebSocket commands (`async_setup`), then log level, storage, actions, JS injection, sidebar panel and the options listener (`async_setup_entry`), and the matching cleanup (`async_unload_entry`) |
 | `frontend.py` | Registers the two static paths, injects `lcards.js?v=<version>&log=<level>` with `add_extra_js_url`, keeps one Lovelace module resource for Cast, and removes legacy resource entries |
 | `config_flow.py` | Single-instance setup flow (no input) and the options flow (panel, title, icon, log level, preview features) |
-| `websocket_api.py` | Registers the 30 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics) |
+| `websocket_api.py` | Registers the 34 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics, and the console commands from `console.py`) |
+| `console.py` | Console state: the four `lcards/console/*` commands, their store (`.storage/lcards_console`, saved after a short delay) and delivery to the subscriptions in a change's scope |
+| `console_rules.py` | Pure rules for console state: names, scopes, declarations, what a write stores and who hears of it, the limits ([Weather Layer Contract](../development/weather-contract#console-state)) |
+| `weather_layers/` | The weather layer catalogue (`catalogue.json`) and its JSON Schema. Data only so far: nothing fetches it yet |
 | `fonts.py` | Pure rules for the font manager: file names and formats, font metadata (family, weight, style from TTF, OTF, WOFF and WOFF2), the fonts record and the user fonts stylesheet ([Font Manager](#font-manager)) |
 | `font_store.py` | The fonts record in storage, the fonts folder listing, the `fonts_changed` event |
 | `font_views.py` | HTTP views: the user fonts stylesheet (`/api/lcards/fonts.css`) and the admin upload (`/api/lcards/fonts/upload`) |
 | `palette.py` | Pure rules for device palettes: cleaning, lookup by device name, when a write announces `palette_changed` ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)) |
-| `services.py` | Registers the 18 `lcards.*` actions: alert modes, frontend control, screen effects, sound, astrometrics, portal overlays and the Borg Easter egg |
+| `services.py` | Registers the 20 `lcards.*` actions: alert modes, frontend control, screen effects, sound, astrometrics, charts, console state, portal overlays and the Borg Easter egg |
 | `services.yaml` | Action names, descriptions and field selectors shown in Developer tools > Actions and the automation editor |
 | `storage.py` | `LCARdSStorage`: a flat key/value store on Home Assistant's `Store` helper (`.storage/lcards`), with the `_user_<id>` / `_device_<id>` record helpers |
 | `media_source.py` | `LCARdSMediaSource`: a read-only "LCARdS" folder in Home Assistant's media browser (bundled images, sounds, ship blueprints, models, and the user's own models) |
@@ -333,6 +336,10 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 | `lcards/fonts/save` | admin | `ws_fonts_save` | `fonts` | `{ record }`; `bad_record` with the reason |
 | `lcards/fonts/delete` | admin | `ws_fonts_delete` | `file`, `force?` | `{ ok, file, used_by, revision }`; `invalid_file`, `not_found`, `in_use` (without `force`) |
 | `lcards/fonts/native` | any user | `ws_fonts_native` | none | `{ revision, fonts: [ { key, name, group, faces: [ { url, weight, style } ], size_adjust } ] }`: the fonts an Android app can draw (TTF/OTF), resolved like the stylesheet; for the LCARdS Voice Skin's Font setting (`fonts.native_fonts()`) |
+| `lcards/console/subscribe` | any user | `console.ws_console_subscribe` | `console`, `device_id?` | empty result, then `snapshot` and `change` messages in the caller's scope |
+| `lcards/console/get` | any user | `console.ws_console_get` | `console`, `device_id?` | `{ console, scope, declaration, values }` |
+| `lcards/console/set` | any user (20 writes in 10 seconds per connection) | `console.ws_console_set` | `console`, `device_id?`, `values`, `origin?`, `seq?` | `{ console, scope }`; `invalid_format`, `rate_limited` |
+| `lcards/console/declare` | admin | `console.ws_console_declare` | `console`, `scope` (`null` removes), `keys?` | `{ console, changed, declaration }` |
 
 The user commands always take the user ID from `connection.user.id`, never from the request. A device ID is a routing key the browser chooses (a UUID in `localStorage`), not a credential. What each storage command does to the store, and the `replace` semantics, are in [Persistent Storage](internals/storage); the client wrapper is [Scoped Settings](subsystems/scoped-settings#websocket-commands); call examples are in [Backend API](../development/backend-api).
 
@@ -346,7 +353,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `version` | `DOMAIN_VERSION`, the full version with any `-dev.N` suffix |
 | `storage_key_count` | number of top-level keys in the store (scoped records included), or `null` before `async_setup_entry` |
 | `options` | the five options with defaults filled in, or `null` when there is no config entry |
-| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native"]` |
+| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state"]` |
 
 | Capability | Meaning |
 |---|---|
@@ -356,6 +363,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `own_user_reload` | A non-admin may send `reload_connection_config` to their own sessions through `lcards/fire_event` |
 | `fonts` | The font manager: `lcards/fonts/*`, `/api/lcards/fonts.css` and the upload view |
 | `fonts_native` | `lcards/fonts/native`, the font list for native apps |
+| `console_state` | The `lcards/console/*` commands |
 
 Capabilities let a newer frontend run against an older backend: the frontend checks for a capability before using the feature ([Integration Service: capabilities](subsystems/integration-service#capabilities)).
 
@@ -428,7 +436,7 @@ The `lcards.set_log_level` action changes both at runtime without saving the opt
 
 ## Home Assistant Services (Actions)
 
-`async_setup_services()` (`services.py:255-696`) registers 18 actions in `async_setup_entry()`; `async_remove_services()` removes the names in `_ALL_SERVICES` on unload. Field schemas use `probatio`.
+`async_setup_services()` (`services.py:255-696`) registers 20 actions in `async_setup_entry()`; `async_remove_services()` removes the names in `_ALL_SERVICES` on unload. Field schemas use `probatio`.
 
 | Action | Fields (besides targeting) | Without targeting | With targeting |
 |---|---|---|---|
@@ -443,6 +451,7 @@ The `lcards.set_log_level` action changes both at runtime without saving the opt
 | `lcards.fly_to` | `card_id`, `view` or `point`, `duration?`, `warp?` | `fly_to` event | same, targeted |
 | `lcards.split_chart` | `card_id`, `split?` (`toggle`, `split`, `join`) | `split_chart` event | same, targeted |
 | `lcards.set_clock` | `card_id`, `date` and/or `rate` | `set_clock` event | same, targeted |
+| `lcards.set_console_state` | `console`, `key` and `value`, or `values` | writes a shared console; refused for a device or user console | writes each targeted device's or user's record of the console. No event: subscribers hear on `lcards/console/subscribe` |
 | `lcards.show_portal_card` | `content`, `layers?`, `position?`, `width?`, `height?`, `duration?`, `dismiss?` | `show_portal_card` event | same, targeted |
 | `lcards.clear_portal_card` | none | `clear_portal_card` event | same, targeted |
 | `lcards.borg_assimilate` | `intro_duration?`, `transition_style?`, `site_count?`, `tendrils_per_site?`, `tendril_length?`, `particle_count?`, `renderer?`, `cube?`, `corruption?`, `overrun?`, `suppress_persistent?`, `font_swap?`, `palette_hue?` (0-359), `sound?`, `intro_layers?`, `persistent_layers?` | `borg_assimilate` event | same, targeted |

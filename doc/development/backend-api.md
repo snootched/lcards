@@ -43,7 +43,7 @@ class MyCard extends LCARdSCard {
 
 ## Command Summary
 
-All 23 commands, registered by `async_setup_ws()` (`websocket_api.py:123-164`). A `?` marks an optional field. The [Home Assistant Integration](../architecture/ha-integration#websocket-api) table lists the same commands with their handlers.
+The commands browser code calls, registered by `async_setup_ws()`. A `?` marks an optional field. The [Home Assistant Integration](../architecture/ha-integration#websocket-api) table lists the same commands with their handlers.
 
 | Command | Auth | Request fields | Result |
 |---|---|---|---|
@@ -71,6 +71,10 @@ All 23 commands, registered by `async_setup_ws()` (`websocket_api.py:123-164`). 
 | `lcards/storage/devices/get` | admin | `device_id` | `{ device_id, value }` |
 | `lcards/storage/devices/set` | admin | `device_id`, `data` (`owner_user_id` sets the owner), `replace?` | `{ ok, device_id, keys }` |
 | `lcards/storage/devices/clear` | admin | `device_id` | `{ ok, removed, device_id }` |
+| `lcards/console/subscribe` | any user | `console`, `device_id?` | empty result, then a `snapshot` message and one `change` message per later write in the caller's scope. Capability `console_state` |
+| `lcards/console/get` | any user | `console`, `device_id?` | `{ console, scope, declaration, values }` |
+| `lcards/console/set` | any user | `console`, `device_id?`, `values`, `origin?`, `seq?` | `{ console, scope }` |
+| `lcards/console/declare` | admin | `console`, `scope` (`null` removes), `keys?` | `{ console, changed, declaration }` |
 
 ---
 
@@ -102,6 +106,7 @@ const info = await this.hass.connection.sendMessagePromise({ type: 'lcards/info'
 | `scoped_storage` | The per-user and per-device commands (`lcards/storage/user/*`, `users/*`, `device/*`, `devices/*`) exist |
 | `scoped_storage_replace` | The four scoped `set` commands take `replace: true` (see [Scoped storage: replace](#scoped-storage-replace)) |
 | `own_user_reload` | A non-admin may send `reload_connection_config` to their own sessions with `lcards/fire_event` (see [`lcards/fire_event`](#lcards-fire-event)) |
+| `console_state` | The `lcards/console/*` commands exist (see [Console State](#console-state)) |
 
 Check a capability before using the feature, so a newer frontend still works against an older backend: `integrationService.capabilities.has('scoped_storage_replace')`. The probe lifecycle is [Integration Service: Lifecycle](../architecture/subsystems/integration-service#lifecycle).
 
@@ -406,9 +411,48 @@ A backend without the `scoped_storage_replace` capability refuses the unknown `r
 
 ---
 
+## Console State
+
+**A console is a named set of key and value pairs, kept per device, per user or shared. The format and its limits are in the [Weather Layer Contract](weather-contract#console-state).**
+
+- The scope comes from the console's declaration, never from the caller: a console nobody declared is kept per device. The user id comes from the connection, and `device_id` is needed only for a device console.
+- A write is checked (names, value types against the declaration, 200 keys a console), merged and saved after a short delay. A `null` value removes the key.
+- A key declared `saved: false` is delivered to subscribers and never stored.
+- Changes arrive on the subscription, not on `lcards_event`, and only in the writer's scope: that device, that user, or every subscriber of a shared console.
+- At most 20 writes in 10 seconds per connection; more are refused with `rate_limited`.
+
+```javascript
+const unsubscribe = await this.hass.connection.subscribeMessage(
+  (message) => {
+    // { type: 'snapshot', console, scope, declaration, values }, then
+    // { type: 'change', console, values, origin, seq } for each write
+  },
+  { type: 'lcards/console/subscribe', console: 'weather', device_id: deviceId },
+);
+
+await this.hass.connection.sendMessagePromise({
+  type: 'lcards/console/set',
+  console: 'weather',
+  device_id: deviceId,
+  values: { 'layer.clouds.on': false },
+  origin: pageId,
+  seq: 12,
+});
+```
+
+| Field | Meaning |
+|---|---|
+| `values` | Key and value pairs. A value is a number, a boolean, a string of at most 256 characters, or `null` |
+| `origin`, `seq` | An id the page makes for itself and a number it counts up. Both come back with the change, so a page ignores its own writes and any change older than its last local write to that key |
+| `declaration` | `{ scope, keys: { <key>: { type, default, saved } } }`, or `null` for a console nobody declared |
+
+Errors are `invalid_format` with the field named in the message, `rate_limited`, and `unauthorized` for `declare` from a user who is not an administrator. Cards use the console state service, not these commands directly.
+
+---
+
 ## Home Assistant Actions
 
-**The integration registers 18 `lcards.*` actions; most reach the browsers as `lcards_event`s on the push channel.**
+**The integration registers 20 `lcards.*` actions; most reach the browsers as `lcards_event`s on the push channel.**
 
 | Group | Actions |
 |---|---|
@@ -416,6 +460,8 @@ A backend without the `scoped_storage_replace` capability refuses the unknown `r
 | Frontend control | `reload`, `set_log_level` |
 | Screen effects and sound | `trigger_effect`, `clear_effect`, `play_sound` |
 | Astrometrics | `fly_to`, `set_clock` |
+| Charts | `split_chart` |
+| Consoles | `set_console_state` (writes the console store and tells its subscribers; not an `lcards_event`) |
 | Portal overlay | `show_portal_card`, `clear_portal_card` |
 | Borg | `borg_assimilate`, `borg_deassimilate` |
 

@@ -16,6 +16,7 @@ Provides the lcards.* action namespace:
   lcards.fly_to           — fly an astrometrics card's camera to a view or point
   lcards.split_chart      — split a chart card into a small chart per series, or join it back
   lcards.set_clock        — set an astrometrics card's scene date and rate
+  lcards.set_console_state — write values of a console (console.py)
 
 All services accept four optional targeting fields (all may be combined):
 
@@ -57,6 +58,8 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN, LOG_LEVEL_OPTIONS, _LOG_LEVEL_MAP
+
+from . import console as console_state
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -210,6 +213,7 @@ SERVICE_BORG_DEASSIMILATE = "borg_deassimilate"  # Easter egg — restores norma
 SERVICE_FLY_TO            = "fly_to"
 SERVICE_SET_CLOCK         = "set_clock"
 SERVICE_SPLIT_CHART       = "split_chart"
+SERVICE_SET_CONSOLE_STATE = "set_console_state"
 
 _ALL_SERVICES = [
     SERVICE_SET_ALERT_MODE,
@@ -231,6 +235,7 @@ _ALL_SERVICES = [
     SERVICE_FLY_TO,
     SERVICE_SET_CLOCK,
     SERVICE_SPLIT_CHART,
+    SERVICE_SET_CONSOLE_STATE,
 ]
 
 
@@ -411,6 +416,24 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         _LOGGER.info("LCARdS service: set_clock %r", payload)
         device_ids, user_ids = await _async_resolve_targets(hass, call)
         _fire_targeted_event(hass, "set_clock", payload, device_ids, user_ids)
+
+    async def handle_set_console_state(call: ServiceCall) -> None:
+        """Write values of a console, in the console's own scope.
+
+        ``key`` and ``value``, or ``values`` (an object). A device console
+        needs device targets and a user console user targets; a shared one
+        takes none. Keys declared unsaved reach open pages only.
+        """
+        values = dict(call.data.get("values") or {})
+        if call.data.get("key") is not None:
+            values[call.data["key"]] = call.data.get("value")
+        if not values:
+            raise ServiceValidationError("LCARdS: set_console_state needs a key and value, or values")
+        device_ids, user_ids = await _async_resolve_targets(hass, call)
+        error = await console_state.async_action_set(hass, call.data["console"], values, device_ids, user_ids)
+        if error:
+            raise ServiceValidationError(f"LCARdS: {error}")
+        _LOGGER.info("LCARdS service: set_console_state %r (%d key(s))", call.data["console"], len(values))
 
     async def handle_clear_effect(call: ServiceCall) -> None:
         """Clear screen effects on target LCARdS frontends.
@@ -689,6 +712,16 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                 msg="set_clock needs a date or a rate",
             ),
         ),
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_CONSOLE_STATE, handle_set_console_state,
+        schema=vol.Schema({
+            vol.Required("console"): vol.All(str, vol.Length(min=1, max=32)),
+            vol.Optional("key"):     vol.All(str, vol.Length(min=1, max=64)),
+            vol.Optional("value"):   vol.Any(None, bool, int, float, str),
+            vol.Optional("values"):  dict,
+            **_TARGET_FIELDS,
+        }),
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SHOW_PORTAL_CARD, handle_show_portal_card,
