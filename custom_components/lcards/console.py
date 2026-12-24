@@ -24,7 +24,6 @@ from __future__ import annotations
 import logging
 import time
 from typing import Any
-from weakref import WeakKeyDictionary
 
 import probatio as vol
 
@@ -58,7 +57,8 @@ class ConsoleManager:
         # subscription id -> (console, device_id, user_id, send)
         self._subs: dict[int, tuple[str, Any, str, Any]] = {}
         self._next = 0
-        self._rates: WeakKeyDictionary = WeakKeyDictionary()
+        # id(connection) -> recent write times; a connection object takes no weak reference
+        self._rates: dict[int, list] = {}
 
     async def async_load(self) -> None:
         self.store = rules.read_store(await self._file.async_load())
@@ -105,8 +105,12 @@ class ConsoleManager:
                 send({"type": "snapshot", **rules.snapshot(self.store, console, sub_ref)})
 
     def rate_allowed(self, connection) -> bool:
-        allowed, times = rules.rate_allowed(self._rates.get(connection, []), time.monotonic())
-        self._rates[connection] = times
+        now = time.monotonic()
+        # forget connections that have been quiet for a whole window (closed ones among them)
+        for key in [k for k, times in self._rates.items() if not times or now - times[-1] >= rules.RATE_WINDOW]:
+            del self._rates[key]
+        allowed, times = rules.rate_allowed(self._rates.get(id(connection), []), now)
+        self._rates[id(connection)] = times
         return allowed
 
     @callback
