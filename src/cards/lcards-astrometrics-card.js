@@ -43,6 +43,7 @@ import { BackgroundAnimationRenderer } from '../core/packs/backgrounds/Backgroun
 import { WEBGL_RESTORED_EVENT, webglLost } from '../core/packs/backgrounds/webgl/webgl-support.js';
 import { WarpDrive } from '../core/astrometrics/warp-drive.js';
 import { warpFollow, warpFollowOn } from '../core/astrometrics/warp-follow.js';
+import { consoleEntity } from '../core/bindings/follow-value.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
 import { flattenSystems, objectById } from '../core/astrometrics/names.js';
@@ -679,6 +680,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._sceneWaiters = [];
         this._onPickKey = this._onPickKey.bind(this);
         this._onEntityChange = this._onEntityChange.bind(this);
+        /** @type {string[]} the console keys the settings read, as followSource() ids (_updateTrackedEntities) */
+        this._consoleSources = [];
         /** @type {Function[]} the entity subscriptions' unsubscribe functions (_subscribeEntities) */
         this._entityUnsubs = [];
         /** @type {string | null} the entities they follow, joined */
@@ -1068,7 +1071,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const b of this._settings) {
             if (changed && !b.entities.some((e) => changed.has(e))) continue;
             if (b.spec) {
-                const entity = this._entityState(b.spec.entity);
+                const entity = this._entityState(b.entities[0]);
                 this._applySetting(b, b.kind === 'date' ? runtime.dateValue(b.spec, entity)
                     : b.kind === 'bool' ? runtime.whenValue(b.spec, entity)
                     : b.kind === 'color' ? runtime.entityColor(b.spec, entity, entity ? this._classifyEntityState(entity) : 'unavailable')
@@ -1306,7 +1309,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (typeof p?.entity === 'string' && p.entity) tracked.add(p.entity);
         }
         for (const b of this._bindings) tracked.add(b.entityId);
-        for (const b of this._settings) b.entities.forEach((e) => tracked.add(e));
+        // a setting that follows a console key reads the console state service, not an entity
+        /** @type {Set<string>} */
+        const consoleSources = new Set();
+        for (const b of this._settings) b.entities.forEach((e) => (this._runtime?.consoleSource(e) ? consoleSources : tracked).add(e));
+        this._consoleSources = [...consoleSources];
         if (this._tour?.entity) tracked.add(this._tour.entity);
         if (this._lookEntity) tracked.add(this._lookEntity.entity);
         if (this._warpEntity) tracked.add(this._warpEntity.entity);
@@ -1324,6 +1331,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * @returns {any}
      */
     _entityState(entityId) {
+        // a console key, in an entity state's shape (true and false as on and off)
+        const source = entityId ? this._runtime?.consoleSource(entityId) : null;
+        if (source) return consoleEntity(window.lcards?.core?.consoleStateService?.get(source.console, source.key)) ?? null;
         return entityId ? this.getEntityState(entityId) : null;
     }
 
@@ -1339,11 +1349,18 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _subscribeEntities() {
         if (!this._singletons?.systemsManager || !this.isConnected) return;
         const ids = [...new Set(this._trackedEntities ?? [])].filter((id) => typeof id === 'string' && id);
-        const key = ids.join('|');
+        const sources = this._consoleSources ?? [];
+        const key = [...ids, ...sources].join('|');
         if (key === this._subscribedKey) return;
         this._entityUnsubs.forEach((off) => off());
         this._subscribedKey = key;
         this._entityUnsubs = ids.map((id) => this.subscribeToEntity(id, this._onEntityChange));
+        // console keys: a change is gathered with the entities' and refreshed with them
+        const consoles = window.lcards?.core?.consoleStateService;
+        for (const id of sources) {
+            const source = this._runtime?.consoleSource(id);
+            if (consoles && source) this._entityUnsubs.push(consoles.subscribe(source.console, [source.key], () => this._onEntityChange(id)));
+        }
     }
 
     /**

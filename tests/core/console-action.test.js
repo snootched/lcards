@@ -122,3 +122,39 @@ test('dynamic values: keys are read from the console, entities from Home Assista
     const bare = dynamicValues(specs, () => undefined, { cardEntity: 'light.desk', cardConsole: 'weather' });
     assert.deepEqual(bare.map((v) => [v.path.join('.'), v.value]), [['style.opacity', 0.5]]);
 });
+
+test('astrometrics: a setting follows a console key through the same binding, read as one id', async () => {
+    const { collectBindings, mapEntity, whenValue, followSource, consoleSource, isBinding, isTourView } = await import('../../src/core/astrometrics/bindings.js');
+    assert.ok(isBinding({ map_range: { key: 'zoom' } }) && isBinding({ key: 'zoom' }) && isBinding({ when: { key: 'on', state: true } }));
+    assert.ok(!isTourView({ key: 'zoom' }), 'a tour follows an entity');
+    assert.equal(followSource({ entity: 'light.x' }, 'weather'), 'light.x');
+    assert.equal(followSource({ key: 'layer.clouds.opacity' }, 'weather'), 'console!weather!layer.clouds.opacity');
+    assert.equal(followSource({ key: 'zoom', console: 'energy' }, 'weather'), 'console!energy!zoom');
+    assert.equal(followSource({ key: 'zoom' }, null), null, 'no console to belong to');
+    assert.deepEqual(consoleSource('console!weather!layer.clouds.opacity'), { console: 'weather', key: 'layer.clouds.opacity' });
+    assert.equal(consoleSource('light.x'), null);
+
+    const bindings = collectBindings({
+        console: 'weather',
+        clock: { rate: { map_range: { key: 'time.rate', default: 1 } } },
+        objects: [
+            { type: 'sphere', id: 'earth', radius: 15, opacity: { map_range: { key: 'layer.clouds.opacity' } } },
+            { type: 'sphere', id: 'moon', radius: { map_range: { key: 'zoom', console: 'energy', input: [0, 10], output: [1, 3] } }, spin: { map_range: { entity: 'input_number.spin' } } },
+        ],
+    });
+    const reads = Object.fromEntries(bindings.map((b) => [`${b.id}.${b.path.join('.')}`, b.entities]));
+    assert.deepEqual(reads, {
+        'earth.opacity': ['console!weather!layer.clouds.opacity'],
+        'moon.radius': ['console!energy!zoom'],
+        'moon.spin': ['input_number.spin'],
+        '.clock.rate': ['console!weather!time.rate'],
+    });
+    assert.ok(bindings.find((b) => b.id === 'earth')?.live, 'opacity still eases in place');
+
+    assert.equal(mapEntity({ key: 'zoom', input: [0, 10], output: [1, 3] }, consoleEntity(5)), 2);
+    assert.equal(mapEntity({ key: 'layer.clouds.opacity' }, consoleEntity(0.4)), 0.4);
+    assert.equal(mapEntity({ key: 'on', active: 1, inactive: 0.2 }, consoleEntity(true)), 1);
+    assert.equal(mapEntity({ key: 'zoom', default: 7 }, undefined), 7);
+    assert.equal(whenValue({ key: 'on', state: true }, consoleEntity(true)), true);
+    assert.equal(whenValue({ key: 'on', state: true }, undefined), false);
+});

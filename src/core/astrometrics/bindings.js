@@ -51,7 +51,7 @@ import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS, SETTING_WORDS, objectIds } from './n
 import { stateKeyFor } from '../../utils/state-color-resolver.js';
 import { isColorValue } from '../themes/color-syntax.js';
 import { resolveFollow } from '../bindings/follow-value.js';
-import { walkSettings, isBinding, followSpec, withValues } from './follow-walk.js';
+import { walkSettings, isBinding, followSpec, withValues, followSource } from './follow-walk.js';
 import { isMapRangeValue, isWhenValue, resolveWhen } from '../bindings/dynamic-values.js';
 
 /** How long a live key eases to a new value, ms (`smooth` on the binding) */
@@ -71,7 +71,7 @@ export const LIVE_OBJECT_KEYS = /** @type {const} */ (['opacity', 'radius', 'siz
  * @property {(string | number)[]} path - from the point or object (or the card) down to the key
  * @property {Record<string, any> | null} spec - the mapping form, or null for a template
  * @property {string | null} template - the template text
- * @property {string[]} entities - what it reads (the mapping's entity; a template's references)
+ * @property {string[]} entities - what it reads (the mapping's entity, or its console key as a followSource() id; a template's references)
  * @property {boolean} live - the scene changes it in place and eases (else the object rebuilds)
  * @property {number} [most] - a live key the object builds for the most it can reach (LIVE_TYPE_KEYS `most`)
  * @property {number} smooth - ease time, ms (0: step)
@@ -80,10 +80,10 @@ export const LIVE_OBJECT_KEYS = /** @type {const} */ (['opacity', 'radius', 'siz
  */
 
 /** @param {any} v */
-export { isBinding, followSpec, upgradeFollowValues, SKIP, withValues } from './follow-walk.js';
+export { isBinding, followSpec, upgradeFollowValues, SKIP, withValues, followSource, consoleSource } from './follow-walk.js';
 
-/** An on/off setting that follows an entity: `{ when: { entity, state | above | ... } }` @param {any} v */
-export const isWhenBinding = (v) => isWhenValue(v) && typeof v.when.entity === 'string' && v.when.entity !== '';
+/** An on/off setting that follows an entity or a console key: `{ when: { entity | key, state | above | ... } }` @param {any} v */
+export const isWhenBinding = (v) => isWhenValue(v) && isBinding(v);
 
 /** A setting's value that follows something: an entity (either shape) or a template @param {any} v */
 const isSettingValue = (v) => isBinding(v) || isWhenBinding(v) || isTemplateValue(v);
@@ -97,9 +97,13 @@ export const isTemplateValue = (v) => typeof v === 'string' && TemplateDetector.
  * @param {(string | number)[]} path
  * @param {any} v
  * @param {SettingBinding['kind']} [kind]
+ * @param {string} [type] - the object's type
+ * @param {string | null} [cardConsole] - the card's console, for a console key that names none
  * @returns {SettingBinding | null}
  */
-function makeBinding(scope, id, path, v, kind = 'number', type = '') {
+function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole = null) {
+  /** what a mapping reads: nothing for a console key with no console to belong to @param {any} spec */
+  const reads = (spec) => { const source = followSource(spec, cardConsole); return source ? [source] : []; };
   const key = path[path.length - 1];
   const joined = path.join('.');
   if (kind === 'number' && scope !== 'card' && WHOLE_NUMBER_KEYS.includes(/** @type {any} */ (key))) kind = 'whole';
@@ -109,14 +113,14 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '') {
     || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate')));
   const cap = live ? own?.most?.[joined] : undefined;
   if (isWhenBinding(v)) {
-    return { scope, id, path, spec: v.when, template: null, entities: [v.when.entity], live: false, smooth: 0, kind: 'bool' };
+    return { scope, id, path, spec: v.when, template: null, entities: reads(v.when), live: false, smooth: 0, kind: 'bool' };
   }
   if (isBinding(v)) {
     v = followSpec(v);
     const smooth = Number(v.smooth);
     const top = pairOf(v.output);
     const most = cap === undefined ? {} : { most: top ? Math.min(cap, Math.max(0, Math.ceil(Math.max(top[0], top[1])))) : cap };
-    return { scope, id, path, spec: v, template: null, entities: [v.entity], live, smooth: Number.isFinite(smooth) && smooth >= 0 ? smooth : DEFAULT_SMOOTH_MS, kind, ...most };
+    return { scope, id, path, spec: v, template: null, entities: reads(v), live, smooth: Number.isFinite(smooth) && smooth >= 0 ? smooth : DEFAULT_SMOOTH_MS, kind, ...most };
   }
   if (isTemplateValue(v)) {
     return { scope, id, path, spec: null, template: v, entities: [...templateRefs(v).entities], live, smooth: DEFAULT_SMOOTH_MS, kind, ...(cap === undefined ? {} : { most: cap }) };
@@ -137,20 +141,22 @@ export function collectBindings(config) {
   /** @type {SettingBinding[]} */
   const out = [];
   const add = (/** @type {SettingBinding | null} */ b) => { if (b) out.push(b); };
+  // a console key belongs to the value's own console, else the card's
+  const cardConsole = typeof config?.console === 'string' && config.console ? config.console : null;
   for (const p of Array.isArray(config?.points) ? config.points : []) {
     if (!p || typeof p !== 'object' || p.id === undefined) continue;
-    walkSettings(p, [], (path, v) => add(makeBinding('point', String(p.id), path, v)), true, isSettingValue);
+    walkSettings(p, [], (path, v) => add(makeBinding('point', String(p.id), path, v, 'number', '', cardConsole)), true, isSettingValue);
   }
   const objects = Array.isArray(config?.objects) ? config.objects : [];
   const ids = objectIds(objects);
   objects.forEach((o, i) => {
     if (!o || typeof o !== 'object' || o.type === 'system') return;
-    walkSettings(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''))), false, isSettingValue);
+    walkSettings(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''), cardConsole)), false, isSettingValue);
   });
-  add(makeBinding('card', '', ['time_scale'], config?.time_scale));
-  add(makeBinding('card', '', ['warp_factor'], config?.warp_factor));
-  add(makeBinding('card', '', ['clock', 'rate'], config?.clock?.rate));
-  add(makeBinding('card', '', ['clock', 'date'], config?.clock?.date, 'date'));
+  add(makeBinding('card', '', ['time_scale'], config?.time_scale, 'number', '', cardConsole));
+  add(makeBinding('card', '', ['warp_factor'], config?.warp_factor, 'number', '', cardConsole));
+  add(makeBinding('card', '', ['clock', 'rate'], config?.clock?.rate, 'number', '', cardConsole));
+  add(makeBinding('card', '', ['clock', 'date'], config?.clock?.date, 'date', '', cardConsole));
   return out;
 }
 
@@ -322,7 +328,7 @@ export function dateValue(spec, raw) {
  * `camera.view` bound to an entity (a guided tour): `{ entity, attribute?, views? }`.
  * @param {any} view
  */
-export const isTourView = (view) => isBinding(view);
+export const isTourView = (view) => isBinding(view) && typeof view.entity === 'string' && view.entity !== '';
 
 /**
  * Where a tour goes for an entity's value: a number picks `views[n]` (from

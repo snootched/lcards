@@ -133,7 +133,7 @@ export function stripSchemaRestrictions(node) {
  */
 function isSettingSchema(schema) {
   const alts = schema?.anyOf;
-  return Array.isArray(alts) && alts.some(b => b?.type === 'number') && alts.some(b => b?.properties?.entity && b?.required?.includes('entity'));
+  return Array.isArray(alts) && alts.some(b => b?.type === 'number') && alts.some(b => b?.properties?.entity && (b?.required?.includes('entity') || b?.anyOf?.some((/** @type {any} */ a) => a?.required?.includes('entity'))));
 }
 
 /** `oneOf` read as `anyOf` (CoreValidationService tolerates a value matching several branches). */
@@ -891,10 +891,10 @@ export function astrometricsIssues(node) {
   const bindingTypos = (/** @type {any} */ v, /** @type {string} */ at, top = false) => {
     if (!v || typeof v !== 'object') return;
     if (Array.isArray(v)) { v.forEach((x, i) => bindingTypos(x, `${at}[${i}]`)); return; }
-    if (typeof v.entity === 'string') {
+    if (typeof v.entity === 'string' || typeof v.key === 'string') {
       for (const [k, x] of Object.entries(v)) {
         if (typeof x !== 'number' || /** @type {readonly string[]} */ (SETTING_WORDS).includes(k) || STATE_WORDS.has(k) || /^(above|at_least|below|at_most|between|between_exclusive):/.test(k)) continue;
-        const best = closest(k, SETTING_WORDS.filter((w) => w !== 'entity'));
+        const best = closest(k, SETTING_WORDS.filter((w) => w !== 'entity' && w !== 'key' && w !== 'console'));
         if (best) warn(`${at}.${k}`, `"${k}" is read as a state named ${k}: did you mean ${best}?`);
       }
       return;

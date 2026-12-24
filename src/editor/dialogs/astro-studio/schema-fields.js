@@ -69,7 +69,8 @@ const isPointRef = (s) => Array.isArray(s?.oneOf) && s.oneOf.length === 2
   && s.oneOf.some((/** @type {any} */ b) => hasType(b, 'string') && !b.enum) && s.oneOf.some((/** @type {any} */ b) => isTuple(b) && b.minItems === 3);
 
 /** The `{ entity, ... }` branch of a bindable setting (R4b) @param {any} b */
-const isBindingSchema = (b) => hasType(b, 'object') && !!b?.properties?.entity && Array.isArray(b?.required) && b.required.includes('entity');
+const isBindingSchema = (b) => hasType(b, 'object') && !!b?.properties?.entity
+  && ((Array.isArray(b?.required) && b.required.includes('entity')) || (Array.isArray(b?.anyOf) && b.anyOf.some((/** @type {any} */ a) => Array.isArray(a?.required) && a.required.includes('entity'))));
 
 /** The `{ map_range: ... }` and `{ when: ... }` branches (the shape the editors write since 2026-12-21) @param {any} b */
 const isWrappedFollowSchema = (b) => hasType(b, 'object') && (!!b?.properties?.map_range || !!b?.properties?.when) && Array.isArray(b?.required);

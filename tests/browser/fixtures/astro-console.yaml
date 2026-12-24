@@ -1,0 +1,33 @@
+# Console keys on the astrometrics card (astro-console.spec.js writes them through the
+# console state service): a bubble's opacity follows a key of the card's console (eases in
+# place), and a glow's size follows a key of another console.
+type: custom:lcards-astrometrics-card
+id: astro_console
+console: bridge
+height: 400
+camera:
+  view: near
+  views:
+    near: { target: [0, 0, 0], yaw: 0, tilt: 20, distance: 120 }
+points:
+  - { id: centre, xyz: [0, 0, 0], label: STATION }
+objects:
+  - type: sphere
+    id: bubble
+    radius: 30
+    fill: { color: var(--lcars-blue) }
+    opacity:
+      map_range:
+        key: shields
+        input: [0, 100]
+        output: [0, 0.6]
+        default: 0.1
+  - type: glow
+    id: core
+    size:
+      map_range:
+        key: power
+        console: engineering
+        input: [0, 100]
+        output: [10, 60]
+        smooth: 0

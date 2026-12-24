@@ -21,7 +21,8 @@ import {
     actionSchema, simpleColorSchema, backgroundAnimationSchema, gridOptionsSchema, cardIdSchema, tagsSchema,
     cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema,
     cardMaxWidthSchema, cardZIndexSchema, rulesSchema, soundsSchema, stateColorSchema, textFieldProperties, entitySchema,
-    stateClassificationSchema, triggersUpdateSchema, dataSourcesSchema
+    stateClassificationSchema, triggersUpdateSchema, dataSourcesSchema,
+    cardLevelProperties,
 } from './common-schemas.js';
 import {
     SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
@@ -43,11 +44,14 @@ const number = (description, extra = {}) => ({ type: 'number', description, ...e
  */
 const settingBinding = {
     type: 'object',
-    required: ['entity'],
+    // an entity, or a console key in its place
+    anyOf: [{ required: ['entity'] }, { required: ['key'] }],
     additionalProperties: { type: 'number', description: 'The setting\'s value in a state ("playing", "home", "heat") or a range ("above:80", "below:20", "between:20:80"), as the state colours match them.' },
     description: 'Follow an entity: its state (or attribute) mapped from input to output (the map_range keys used across LCARdS), held at the ends, or a value per state (the state colour keys: active, inactive, unavailable, zero, non_zero, above:N, below:N, between:A:B, or any state). A matching state key wins, then the range; with no state keys an active entity (on, playing, home) reads as the high end of input and an inactive one as the low end. No number: default, else the key\'s own default.',
     properties: {
         entity: { type: 'string', pattern: '^[a-z_]+\\.[a-z0-9_]+$', description: 'The entity to follow.' },
+        key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'Follow a console key in place of an entity: a number is used as it is, true and false read as on and off, text as a state.' },
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With key: the console the key belongs to. Default: the card\'s own console.' },
         attribute: { type: 'string', description: 'Read (and match state keys against) this attribute instead of the state. brightness_pct reads a light\'s brightness as 0 to 100 % (0 while off). Without one and without state keys, an active entity (on, playing, home) reads as the high end of input and an inactive one as the low end.' },
         active: { type: 'number', description: 'The setting\'s value while the entity is active (on, playing, home, open).' },
         inactive: { type: 'number', description: 'The setting\'s value while the entity is inactive (off, idle, not_home, closed).' },
@@ -82,7 +86,7 @@ const settingMapRange = {
     // the keys inside are the flat form's (settingBinding): the config checker reads them by
     // unwrapping, as a second full copy in every setting's anyOf makes the compiled validator
     // too large to run
-    properties: { map_range: { type: 'object', required: ['entity'], description: settingBinding.description } }
+    properties: { map_range: { type: 'object', anyOf: [{ required: ['entity'] }, { required: ['key'] }], description: settingBinding.description } }
 };
 
 /**
@@ -1778,6 +1782,7 @@ export const astrometricsSchema = {
         max_width: cardMaxWidthSchema,
         z_index: cardZIndexSchema,
         rules: rulesSchema,
+        console: cardLevelProperties.console,
         sounds: soundsSchema,
         state_classification: stateClassificationSchema,
         triggers_update: triggersUpdateSchema,

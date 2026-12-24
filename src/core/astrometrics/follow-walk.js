@@ -17,11 +17,42 @@ const isWhenValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && 
 /** The keys of a followed value: inside `map_range` or `when`, or the flat form as it is @param {any} v */
 export const followSpec = (v) => (isMapRangeValue(v) ? v.map_range : isWhenValue(v) ? v.when : v);
 
-/** A followed value (either shape) with an entity @param {any} v */
+/** A followed value (either shape) with an entity, or with a console key in its place @param {any} v */
 export const isBinding = (v) => {
   const spec = followSpec(v);
-  return !!spec && typeof spec === 'object' && !Array.isArray(spec) && typeof spec.entity === 'string' && spec.entity !== '';
+  return !!spec && typeof spec === 'object' && !Array.isArray(spec)
+    && ((typeof spec.entity === 'string' && spec.entity !== '') || (typeof spec.key === 'string' && spec.key !== ''));
 };
+
+/** The mark of a console key among entity ids: no entity id holds a `!` */
+const CONSOLE_MARK = 'console!';
+
+/**
+ * What a followed value reads, as one id: its entity, or for a console key
+ * `console!<console>!<key>` (the console being the value's own, else the card's).
+ * A key with no console to belong to reads nothing (null).
+ * @param {Record<string, any>} spec - the keys inside `map_range` or `when`, or the flat form
+ * @param {string | null | undefined} [cardConsole]
+ * @returns {string | null}
+ */
+export function followSource(spec, cardConsole) {
+  if (typeof spec?.entity === 'string' && spec.entity !== '') return spec.entity;
+  if (typeof spec?.key !== 'string' || spec.key === '') return null;
+  const id = typeof spec.console === 'string' && spec.console ? spec.console : cardConsole;
+  return typeof id === 'string' && id ? `${CONSOLE_MARK}${id}!${spec.key}` : null;
+}
+
+/**
+ * The console and key of a followSource() id, or null for an entity id.
+ * @param {any} id
+ * @returns {{ console: string, key: string } | null}
+ */
+export function consoleSource(id) {
+  if (typeof id !== 'string' || !id.startsWith(CONSOLE_MARK)) return null;
+  const rest = id.slice(CONSOLE_MARK.length);
+  const at = rest.indexOf('!');
+  return at > 0 ? { console: rest.slice(0, at), key: rest.slice(at + 1) } : null;
+}
 
 /** Keys never walked for bindings: text, actions, references and what is not a setting */
 export const SKIP = new Set([
