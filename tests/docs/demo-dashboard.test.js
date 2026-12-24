@@ -339,7 +339,10 @@ test('controls drive their own view: alert buttons only where something reacts t
             const others = JSON.stringify(cards.filter(c => c !== s));
             // a test lamp's level or hue helper drives the lamp (a template light)
             const lamp = LAMP_OF_HELPER[s.entity];
-            assert.ok(others.includes(s.entity) || (lamp && others.includes(lamp)), `${v.file}: the ${s.text?.name?.content ?? s.entity} slider drives nothing on the view`);
+            // a slider on a console key (control.key) drives the cards that follow that key
+            const key = s.control?.key;
+            const followed = key ? others.includes(`"key":"${key}"`) : others.includes(s.entity) || (lamp && others.includes(lamp));
+            assert.ok(followed, `${v.file}: the ${s.text?.name?.content ?? s.entity ?? key} slider drives nothing on the view`);
             assert.ok(s.text?.name?.content, `${v.file}: a slider without a name (say what it drives)`);
         }
     }

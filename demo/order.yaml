@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, follow-one-shape, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, follow-one-shape, console-state, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -97,6 +97,15 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: console-state
+        summary: "Console state: buttons and sliders write the keys of a console, and cards follow them, with no entity behind any of it"
+        description:
+          - "Every card here names the console demo. CLOUDS toggles a key and takes its own colour from it. LEVEL -10 and LEVEL +10 step a number between 0 and 100; RESET removes the key, which returns it to its default of 50; the LEVEL slider drags it."
+          - "BORDER grows its border with LEVEL, and the blue shell round the globe fades in and out with it, easing as it does for an entity."
+          - "RETURNS IN 5 S: drag it and leave it. Five seconds later it goes back to 0 by itself (control.reset_after); ICON turns its icon with it."
+          - "The values are kept per device: open the view in a second browser and it has its own. Reload: the level is where you left it."
+        session: "Weather console phase 1"
+        public: false
       - file: keypad
         summary: "Keypad: keys type a code on the card, a send key sends it once; presets, roles, your own keys"
         description:

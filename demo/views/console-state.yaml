@@ -1,0 +1,109 @@
+# Console state (weather console, phase 1): a console is a named set of keys that
+# controls write and displays follow. Every card here names the console "demo";
+# nothing on this view is a Home Assistant entity. The values are kept per device,
+# so another browser has its own; a reload keeps them (the integration saves them).
+title: Console state
+path: console-state
+type: sections
+max_columns: 4
+sections:
+  # the controls: each writes a key of the console
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        text: { name: { content: "CLOUDS", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: layer.clouds.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: layer.clouds.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        text: { name: { content: "LEVEL -10", show: true } }
+        tap_action: { action: set-state, key: level, step: -10, min: 0, max: 100, default: 50 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        text: { name: { content: "LEVEL +10", show: true } }
+        tap_action: { action: set-state, key: level, step: 10, min: 0, max: 100, default: 50 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        text: { name: { content: "RESET", show: true } }
+        tap_action: { action: set-state, key: level, value: null }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        console: demo
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: LEVEL } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        control: { key: level, min: 0, max: 100, step: 1, default: 50 }
+        grid_options: { columns: 12, rows: 1 }
+      - type: custom:lcards-slider
+        console: demo
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: "RETURNS IN 5 S" } }
+        style: { shaped: { text_bands: { left: { size: 180 } } } }
+        control: { key: offset, min: -24, max: 24, step: 1, default: 0, reset_after: 5 }
+        grid_options: { columns: 12, rows: 1 }
+  # the displays: each follows a key
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        text: { name: { content: "BORDER", show: true } }
+        style:
+          border:
+            color: var(--lcars-orange)
+            width:
+              map_range: { key: level, input: [0, 100], output: [0, 20], default: 10 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
+        show_icon: true
+        icon: mdi:cloud
+        text: { name: { content: "ICON", show: true } }
+        icon_style:
+          rotation:
+            map_range: { key: offset, input: [-24, 24], output: [-180, 180], default: 0 }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 2 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: console_demo_globe
+        console: demo
+        height: 320
+        camera:
+          view: home
+          views:
+            home: { target: [0, 0, 0], yaw: 20, tilt: 20, distance: 90 }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 20
+            image: builtin:earth_blue_marble
+            spin: 4
+          # the shell's opacity follows LEVEL and eases in place
+          - type: sphere
+            id: shell
+            radius: 24
+            fill: { color: var(--lcars-blue) }
+            opacity:
+              map_range: { key: level, input: [0, 100], output: [0, 0.7], default: 0.35 }
+        grid_options: { columns: 24, rows: 6 }
