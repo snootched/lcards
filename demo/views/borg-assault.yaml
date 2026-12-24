@@ -57,6 +57,14 @@ sections:
         grid_options: { columns: 8, rows: 1 }
       - type: custom:lcards-button
         preset: lozenge
+        text: { name: { content: CONSOLE PLATING, show: true } }
+        tap_action:
+          action: perform-action
+          perform_action: lcards.borg_assimilate
+          data: { intro_duration: 45000, scene: assault, attack: mixed, pieces: plating }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        preset: lozenge
         text: { name: { content: QUEEN 3 ALCOVES, show: true } }
         tap_action:
           action: perform-action

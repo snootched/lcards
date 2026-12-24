@@ -195,6 +195,16 @@ describe('buildBorgAssaultLayout', () => {
         assert.ok(Number.isFinite(layout.endAt), 'the whole screen: the ending sweeps away the sections past the limit');
     });
 
+    it('every piece carries its section: the seed and size its LCARS face is drawn from', () => {
+        const { targets, shards } = buildBorgAssaultLayout(W, H, cards(), { seed: 4, attack: 'mixed' });
+        const seeds = new Set(targets.map((t) => t.seed));
+        assert.ok(shards.length > 0 && shards.every((p) => seeds.has(p.sec) && p.sw > 0 && p.sh > 0));
+        // the shards of one blast share one face
+        const blast = targets.find((t) => t.mode === 1);
+        const its = shards.filter((p) => p.kind === 1 && p.sec === blast?.seed);
+        assert.ok(its.length > 1 && its.every((p) => p.sw === its[0].sw && p.sh === its[0].sh));
+    });
+
     it('survives odd input', () => {
         const layout = buildBorgAssaultLayout(0, 0, /** @type {any} */ (null), /** @type {any} */ ({ extent: 7, portion: 'x', interval: NaN }));
         assert.ok(Number.isFinite(layout.settledAt));

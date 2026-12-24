@@ -74,6 +74,9 @@ export const ASSAULT_CUBE = Object.freeze({
  * @property {number} spin - rad/s (kind 0: total turn)
  * @property {number} depth - kind 1: toward (+) or away from (-) the viewer
  * @property {number} seed
+ * @property {number} sec - its section's seed: the pieces of one section share their drawing
+ * @property {number} sw - its section's size (px): the drawing on it is laid out in pixels
+ * @property {number} sh
  *
  * @typedef {Object} BorgAssaultLayout
  * @property {number} width
@@ -308,6 +311,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
             shards.push({
                 x, y, corners: [-hw, -hh, hw, -hh, -hw, hh, hw, hh], uv: [0, 0, 1, 0, 0, 1, 1, 1],
                 kind: 0, start: openAt, vx: ex, vy: ey, spin: (rand() - 0.5) * 1.6, depth: 0, seed: rand(),
+                sec: seed, sw: r.w, sh: r.h,
             });
         } else if (shards.length < ASSAULT_MAX_SHARDS - 16) {
             // A jittered grid: neighbours share their corners, so the pieces fit until they part
@@ -337,6 +341,7 @@ export function buildBorgAssaultLayout(width, height, rects, params = {}) {
                     kind: 1, start: openAt + Math.min(220, dist * 0.5),
                     vx: ((dx / dist) * ca - (dy / dist) * sa) * speed, vy: ((dx / dist) * sa + (dy / dist) * ca) * speed,
                     spin: (rand() - 0.5) * 2.4, depth: rand() * 0.95 - 0.45, seed: rand(),
+                    sec: seed, sw: r.w, sh: r.h,
                 });
             }
         }

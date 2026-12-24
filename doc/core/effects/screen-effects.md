@@ -358,7 +358,7 @@ data:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| [Assault keys](../borg#assault) | | | `attack`, `extent`, `portion`, `interval`, `backdrop`, `ending`, `src` |
+| [Assault keys](../borg#assault) | | | `attack`, `extent`, `portion`, `interval`, `backdrop`, `ending`, `src`, `pieces` |
 | `color` | string | `var(--lcars-martian)` | The dashboard pieces |
 | `glowColor` | string | `var(--lcards-yellow)` | Beams and glowing edges |
 | `seed` | number | - | A number gives the same attack every time |

@@ -1,8 +1,13 @@
 ---
 description: "The LCARdS connection overlay: a full-screen screen shown when a browser loses its connection to Home Assistant, as styled text, any card or the Borg assimilation, over effect layers you choose, set for everyone, one user or one device."
 moved_anchors:
-  messages: /configuration/connectivity#screen-overlay
-  reload-controls: /configuration/connectivity#broadcast-buttons
+  messages: /configuration/connectivity#overlay
+  reload-controls: /configuration/connectivity#more-actions
+  screen-overlay: /configuration/connectivity#overlay
+  general: /configuration/connectivity#behaviour
+  effect-layers: /configuration/connectivity#effects
+  test-controls: /configuration/connectivity#the-bar-at-the-bottom
+  broadcast-buttons: /configuration/connectivity#more-actions
 ---
 
 # Connection Overlay
@@ -14,7 +19,7 @@ moved_anchors:
 - Settings can be the same everywhere, or differ for one user or one device.
 
 ::: tip Try it
-**Simulate Disconnect** at the bottom of the tab shows the overlay with your current settings, saved or not, while the dashboard keeps running.
+**Simulate disconnect**, in the bar at the bottom of the tab, shows the overlay with your current settings, saved or not, while the dashboard keeps running.
 :::
 
 ---
@@ -23,7 +28,7 @@ moved_anchors:
 
 **LCARdS watches each browser's connection to Home Assistant and shows the overlay when it drops.**
 
-- After a drop it waits for the [disconnect tolerance](#general) (2.5 seconds by default) before showing the overlay, so short blips during a restart or a network handover pass unseen.
+- After a drop it waits for the [disconnect tolerance](#behaviour) (2.5 seconds by default) before showing the overlay, so short blips during a restart or a network handover pass unseen.
 - When the connection is back, and has held for a second, the overlay goes. A short **Connection Restored** message can show first.
 - The overlay covers everything on the page, Home Assistant's own sidebar and header included. It does not wait for the alert mode: during an alert it shows over the alert overlay, and its effect layers take the place of the alert's.
 
@@ -31,36 +36,26 @@ moved_anchors:
 
 ## Setting up
 
-**Open LCARdS Config > Connectivity, change the settings, and click Save.**
+**Open LCARdS Config > Connectivity, turn on Enable connection overlay, change the settings, and click Save.**
 
-- Nothing is live until you save. A banner says when there are unsaved changes; **Discard changes** goes back to the stored values.
-- Pick the [scope](#scope-and-per-device-overrides) first (Global, User or Device): **Save** writes to that one.
-
----
-
-## General
-
-**Turns the overlay on, lets people close it, and sets how long a drop must last before it shows.**
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| **Enable connection overlay** | off | Show the overlay when the connection to Home Assistant is lost |
-| **Allow user to dismiss** | on | A click on the overlay's backdrop closes it. It comes back at the next disconnect |
-| **Disconnect tolerance (ms)** | `2500` | How long to wait after a drop before showing the overlay, `0` to `30000`. `0` shows it at once; 2000 to 5000 suits phones and shaky connections |
+- Pick the [scope](#scope-and-per-device-overrides) first (Global, User or Device), next to the **Enable connection overlay** switch: **Save** writes to that one.
+- The settings are in three tabs: [Overlay](#overlay) (what shows), [Effects](#effects) (the full-screen effects with it) and [Behaviour](#behaviour) (when it shows, and closing it).
+- Nothing is live until you save. The [bar at the bottom](#the-bar-at-the-bottom) stays in view: it says when there are unsaved changes, and holds **Discard** and **Save**.
 
 ---
 
-## Screen Overlay
+## Overlay
 
-**What the overlay shows when the connection is lost, and when it comes back.** The section is collapsed at first.
+**What the overlay shows when the connection is lost, and when it comes back.**
 
 ### Display style
 
-**Display style picks one of three kinds of overlay.**
+**The display style picks one of three kinds of overlay, each shown as a picture of what it looks like.** Click one; its settings show under it.
 
 - **Simple text:** styled text over the effect layers. See [Simple text mode](#simple-text-mode).
-- **Custom card (YAML):** any Home Assistant card, centred or placed where you like. See [Custom card mode](#custom-card-mode).
+- **Custom card:** any Home Assistant card, centred or placed where you like. See [Custom card mode](#custom-card-mode).
 - **Resistance is Futile:** the Borg assimilation runs instead of an overlay. See [Borg mode](#borg-mode).
+- The tiles also work from the keyboard: the arrow keys move between them.
 
 ### Simple text mode
 
@@ -83,7 +78,7 @@ moved_anchors:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| **Show reconnect message** | on | Show the message on reconnect. Off: the overlay just goes |
+| **Show when the connection returns** | on | Show the message on reconnect. Off: the overlay just goes |
 | **Message text** | `Connection Established` | The text shown on reconnect |
 | **Text colour** | `var(--primary-color)` | Any CSS colour, CSS variable or theme token |
 | **Font**, **Size**, **Weight**, **Transform** | as for Connection Lost | Set separately from the lost message |
@@ -125,50 +120,52 @@ style:
 | Setting | Default | Description |
 |---------|---------|-------------|
 | **YAML editor** | empty | A card shown on reconnect. Empty: the text reconnect message shows instead |
-| **Show reconnect message** | on | Show the card (or text) on reconnect |
+| **Show when the connection returns** | on | Show the card (or text) on reconnect |
 | **Auto-dismiss after (seconds)** | `3` | How long it stays, `1` to `30` seconds |
 
 ### Borg mode
 
 **Resistance is Futile: on disconnect the [Borg assimilation](/core/borg) runs instead of an overlay, and reverses when the connection is back.** The dashboard turns Borg green, its font changes, and the assimilation intro plays over it.
 
-- The assimilation starts once the [disconnect tolerance](#general) has passed, as the overlay does, so a short blip shows nothing. A click ends the intro; the Borg colours and effects stay until the connection returns, when the normal deassimilation plays.
-- Messages, cards and the Effect Layers section are not used. Instead the mode has its own **Canvas Effect** (always the Borg intro, with its settings), **Backdrop Filter**, **Colour Tint**, **Palette Hue** and **Font Swap**.
-- **Simulate Disconnect** runs the assimilation with these settings; **Simulate Reconnect** or **Clear Test** reverses it.
+- The assimilation starts once the [disconnect tolerance](#behaviour) has passed, as the overlay does, so a short blip shows nothing. A click ends the intro; the Borg colours and effects stay until the connection returns, when the normal deassimilation plays.
+- **Scene** picks which intro plays, as a picture tile each: the [tendrils](/core/borg#scenes), the [assault](/core/borg#assault) or the [Queen](/core/borg#queen). **Scene settings** under it holds that scene's settings.
+- Messages and cards are not used. The [Effects](#effects) tab holds the assimilation's look instead: the backdrop filter, the colour tint, the palette hue and the Borg font.
+- **Simulate disconnect** runs the assimilation with these settings; **Simulate reconnect** or **Clear test** reverses it.
 
-| Setting | Default | Description |
-|---------|---------|-------------|
-| **Canvas Effect** | the Borg intro: 8 sites, 5 tendrils each, 600 px, 2 particles | The intro's settings: renderer, injection sites, tendrils, particles, colours, cube, signal corruption and overrun. See [intro.canvas](/core/borg#intro-canvas) |
-| **Backdrop Filter** | `saturate` `200%` | A filter on the dashboard during the intro, or **None (disabled)** |
-| **Colour Tint** | `color-tint`, a dark green | A colour over the dashboard during the intro, or **None (disabled)** |
-| **Palette hue (degrees)** | `110` | The hue the dashboard colours turn toward, `0` to `359`: `0` red, `60` yellow, `110` Borg green, `180` cyan, `240` blue, `300` magenta |
-| **Enable Borg font replacement** | on | Off: the dashboard keeps its font; everything else still runs |
+| Setting | Tab | Default | Description |
+|---------|-----|---------|-------------|
+| **Scene** | Overlay | Tendrils | Which intro plays: Tendrils, Assault or Queen |
+| **Scene settings** | Overlay | the scene's | The scene's own settings: for the tendrils see [intro.canvas](/core/borg#intro-canvas), for the others [Assault](/core/borg#assault) and [Queen](/core/borg#queen) |
+| **Backdrop filter** | Effects | `saturate` `200%` | A filter on the dashboard during the intro, or **None (disabled)** |
+| **Colour tint** | Effects | `color-tint`, a dark green | A colour over the dashboard during the intro, or **None (disabled)** |
+| **Palette hue (degrees)** | Effects | `110` | The hue the dashboard colours turn toward, `0` to `359`: `0` red, `60` yellow, `110` Borg green, `180` cyan, `240` blue, `300` magenta |
+| **Borg font** | Effects | on | Off: the dashboard keeps its font; everything else still runs |
 
 ---
 
-## Effect Layers
+## Effects
 
-**Three full-screen effect layers behind the message, each set on its own: an animated canvas, a colour overlay and a backdrop filter.** The section is collapsed at first, and is hidden in Borg mode.
+**The Effects tab holds three full-screen effect layers behind the message, each set on its own: an animated canvas, a colour overlay and a backdrop filter.** In Borg mode it holds the assimilation's look instead (see [Borg mode](#borg-mode)).
 
 | Layer | What it does | Default |
 |-------|--------------|---------|
-| **Canvas Effect** | An animation drawn over the page: static, pixelate, glitch, scanlines | `static` at 0.55 opacity |
-| **Colour Overlay** | A colour over the page | `color-tint` with `rgba(0,0,0,0.55)` |
-| **Backdrop Filter** | A CSS filter on everything behind it: blur, saturate, grayscale and more | **None (disabled)** |
+| **Canvas effect** | An animation drawn over the page: static, pixelate, glitch, scanlines | `static` at 0.55 opacity |
+| **Colour overlay** | A colour over the page | `color-tint` with `rgba(0,0,0,0.55)` |
+| **Backdrop filter** | A CSS filter on everything behind it: blur, saturate, grayscale and more | **None (disabled)** |
 
 ### Configuring a slot
 
-**Pick an Effect Preset for a layer; its settings appear under it.** The list holds the built-in [screen effects](/core/effects/screen-effects) and any a content pack adds. **None (disabled)** turns the layer off.
+**Pick an effect preset for a layer; its settings appear under it.** The list holds the built-in [screen effects](/core/effects/screen-effects) and any a content pack adds. **None (disabled)** turns the layer off.
 
 | Preset | Layer | Settings |
 |--------|-------|----------|
-| `static` | Canvas | Opacity, Grain Scale, Tint Color, Tint Strength |
-| `pixelate` | Canvas | Pixel Size, Opacity, Light Variance, Base Lightness, Tint Color, Tint Strength |
-| `glitch` | Canvas | Intensity, Max Shift, Band Height, Opacity, FPS |
-| `scanlines` | Canvas | Line Height, Opacity, Scroll Speed |
-| `color-tint` | Colour | Tint Color (any CSS colour; use `rgba()` for transparency) |
+| `static` | Canvas | Opacity, Grain scale, Tint colour, Tint strength |
+| `pixelate` | Canvas | Pixel size, Opacity, Light variance, Base lightness, Tint colour, Tint strength |
+| `glitch` | Canvas | Intensity, Maximum shift, Band height, Opacity, Frames per second |
+| `scanlines` | Canvas | Line height, Opacity, Scroll speed |
+| `color-tint` | Colour | Tint colour (any CSS colour; use `rgba()` for transparency) |
 | `vignette` | Colour | Opacity |
-| `blur` | Backdrop | Blur Amount (`8px`) |
+| `blur` | Backdrop | Blur amount (`8px`) |
 | `saturate` | Backdrop | Amount (`200%`) |
 | `grayscale` | Backdrop | Amount (`100%`) |
 | `contrast` | Backdrop | Amount (`200%`) |
@@ -178,16 +175,30 @@ Mix them freely: a `grayscale` backdrop with a `color-tint` overlay and no canva
 
 ---
 
-## Test Controls
+## Behaviour
 
-**Preview the overlay with your current settings, saved or not.** The dashboard keeps running behind it; nothing is actually disconnected.
+**When the overlay shows, and whether people can close it.**
 
-- **Simulate Disconnect** shows the overlay (and is greyed out while it shows).
-- **Simulate Reconnect** plays what happens when the connection comes back, the restored message included.
-- **Clear Test** removes it.
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Enable connection overlay** | off | Show the overlay when the connection to Home Assistant is lost. This switch is at the top of the tab, next to the scope |
+| **Disconnect tolerance (ms)** | `2500` | How long to wait after a drop before showing the overlay, `0` to `30000`. `0` shows it at once; 2000 to 5000 suits phones and shaky connections |
+| **Allow user to dismiss** | on | A tap on the overlay closes it. It comes back at the next disconnect. Not in Borg mode, where a tap ends the intro and the assimilation stays until the connection returns |
+
+---
+
+## The bar at the bottom
+
+**A bar at the bottom of the tab stays in view while the settings scroll: it previews the overlay and saves the settings.** The dashboard keeps running behind a preview; nothing is actually disconnected.
+
+- **Simulate disconnect** shows the overlay with your current settings, saved or not (it is greyed out while it shows).
+- **Simulate reconnect** plays what happens when the connection comes back, the restored message included.
+- **Clear test** removes it. The overlay covers the bar while a test runs, so an **End test** button shows over it (in a plain font the Borg style cannot change), and Esc does the same.
+- **Discard** goes back to the stored values, and **Save (scope)** writes your changes to the scope picked at the top. The bar says when there are unsaved changes.
+- The menu at the end of the bar holds the actions you need less often: see [More actions](#more-actions).
 
 ::: tip Workflow
-Change a setting, click **Simulate Disconnect**, look, adjust, repeat. When it looks right, click **Save**.
+Change a setting, click **Simulate disconnect**, look, adjust, repeat. When it looks right, click **Save**.
 :::
 
 ---
@@ -208,7 +219,7 @@ Device  →  User  →  Global
 
 - Pick the scope with the switch at the top of the tab. Each setting shows a badge for where its value comes from; the clear button next to it removes the override at this scope.
 - **Save (scope)** writes only the settings you changed, so the others keep coming from the scopes below.
-- **Reset (scope)** removes every override stored at that scope, after a confirmation.
+- **Reset (scope) settings**, in the bar's menu, removes every override stored at that scope, after a confirmation.
 
 ### Admin: editing another device or user
 
@@ -217,14 +228,15 @@ Device  →  User  →  Global
 - If you have the tab open on a device whose settings another administrator changes, and you have no unsaved edits, the tab refreshes itself.
 - With unsaved edits, a banner says **Settings were updated from another device** with **Discard edits & refresh**; your edits stay until you choose.
 
-### Broadcast buttons
+### More actions
 
-**Two administrator buttons at the bottom act on every connected browser.**
+**The menu at the end of the bar holds two administrator actions on every connected browser, and the reset.**
 
-| Button | Effect |
+| Action | Effect |
 |--------|--------|
-| **Push Live Config** | Every connected browser reads its overlay settings again, with no page reload. Use it for a device that was offline when you saved |
-| **Reload All Clients** | Every connected browser reloads its page. A last resort |
+| **Push the saved settings to every browser** | Every connected browser reads its overlay settings again, with no page reload. Use it for a device that was offline when you saved |
+| **Reload every browser** | Every connected browser reloads its page. A last resort |
+| **Reset (scope) settings** | Removes every override stored at the picked scope, after a confirmation |
 
 ---
 
@@ -235,7 +247,7 @@ Device  →  User  →  Global
 To keep only the overrides you meant at device scope:
 
 1. Open **Connectivity**, pick the **Device** scope for that device and note which settings should differ from the user or global ones.
-2. Click **Reset device** to remove all its device overrides.
+2. Pick **Reset device settings** in the bar's menu to remove all its device overrides.
 3. Change and save only the settings you want to pin to the device.
 
 Afterwards only those settings show a **device** badge.

@@ -297,12 +297,13 @@
    "license_files": [
     "scripts/data/licenses/CC-BY-4.0.txt"
    ],
-   "uses": "Two textured 3D models made by the author for a Star Trek mod of Evochron Legacy SE, published on Sketchfab under CC BY 4.0: the Borg cube (the Borg intro's default model, builtin:borg_cube) and a Borg sphere (builtin:borg_sphere), also available to the astrometrics card.",
+   "uses": "Two textured 3D models made by the author for a Star Trek mod of Evochron Legacy SE, published on Sketchfab under CC BY 4.0: the Borg cube (the Borg intro's default model, builtin:borg_cube) and a Borg sphere (builtin:borg_sphere), also available to the astrometrics card. The cube also shows in the config panel's Assault scene tile picture (src/assets/images/connectivity/scene-assault.webp, a screenshot of the scene).",
    "summary": "The Borg cube and Borg sphere models",
    "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization), indices as 16-bit. Meshes, materials and the file's own credit are unchanged.",
    "paths": [
     "src/assets/models/sketchfab/borg-cube.glb",
-    "src/assets/models/sketchfab/borg-sphere.glb"
+    "src/assets/models/sketchfab/borg-sphere.glb",
+    "src/assets/images/connectivity/scene-assault.webp"
    ],
    "ships": [
     "bundle"
@@ -321,11 +322,12 @@
    "license_files": [
     "scripts/data/licenses/CC-BY-4.0.txt"
    ],
-   "uses": "A textured 3D model of the Borg Queen of Star Trek: First Contact (head, shoulders, spine and cables), sculpted by the author in Oculus Medium and published on Sketchfab under CC BY 4.0: a Borg intro model (builtin:borg_queen), also available to the astrometrics card.",
+   "uses": "A textured 3D model of the Borg Queen of Star Trek: First Contact (head, shoulders, spine and cables), sculpted by the author in Oculus Medium and published on Sketchfab under CC BY 4.0: a Borg intro model (builtin:borg_queen), also available to the astrometrics card. The Queen also shows in the config panel's Queen scene tile picture (src/assets/images/connectivity/scene-queen.webp, a screenshot of the scene).",
    "summary": "The Borg Queen model",
    "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization), indices as 16-bit. Meshes, materials and the file's own credit are unchanged. The Borg intro moves the spine and cables in its vertex shader; the file is not changed for that.",
    "paths": [
-    "src/assets/models/sketchfab/borg-queen.glb"
+    "src/assets/models/sketchfab/borg-queen.glb",
+    "src/assets/images/connectivity/scene-queen.webp"
    ],
    "ships": [
     "bundle"
@@ -344,7 +346,7 @@
    "license_files": [
     "scripts/data/licenses/CC-BY-4.0.txt"
    ],
-   "uses": "A textured 3D model of Locutus of Borg of Star Trek: The Next Generation (a standing figure), published by the author on Sketchfab under CC BY 4.0. The file's material and node names (tripo_material, tripo_node) say it was generated with Tripo, an image-to-3D tool; the picture it was generated from is not known. A Borg intro model (builtin:borg_locutus): he stands in the alcove beside the Queen; also available to the astrometrics card.",
+   "uses": "A textured 3D model of Locutus of Borg of Star Trek: The Next Generation (a standing figure), published by the author on Sketchfab under CC BY 4.0. The file's material and node names (tripo_material, tripo_node) say it was generated with Tripo, an image-to-3D tool; the picture it was generated from is not known. A Borg intro model (builtin:borg_locutus): he stands in the alcove beside the Queen; also available to the astrometrics card. Locutus also shows in the config panel's Queen scene tile picture (src/assets/images/connectivity/scene-queen.webp, a screenshot of the scene, registered under the Borg Queen model's entry).",
    "summary": "The Locutus of Borg model",
    "changes": "Sketchfab's 1K-texture download, converted by scripts/convert-sketchfab-models.mjs: its seven mesh parts joined into one mesh and reduced from about 746,000 to 70,000 triangles (meshoptimizer), the node tree removed, the texture coordinates renumbered (colour 0, normal 1, metal and roughness 2, the unused set dropped), textures re-encoded as WebP (EXT_texture_webp), normals and tangents stored as bytes (KHR_mesh_quantization). The material and the file's own credit are unchanged.",
    "paths": [
@@ -364,6 +366,10 @@
    "src/assets/images/astro-studio/**",
    "src/assets/images/chart-types/**",
    "src/assets/images/picker/**",
+   "src/assets/images/connectivity/scene-tendrils.webp",
+   "src/assets/images/connectivity/mode-borg.webp",
+   "src/assets/images/connectivity/mode-card.webp",
+   "src/assets/images/connectivity/mode-text.webp",
    "src/assets/images/saturn-rings-profile.webp",
    "scripts/data/picture-theme.json",
    "scripts/data/third-party.json",

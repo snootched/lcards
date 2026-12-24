@@ -139,6 +139,7 @@ data:
 | `interval` | number | `1000` | Assault: milliseconds between the first shots, 250 to 5000 |
 | `backdrop` | string | `mixed` | Assault: what shows where a section has gone: `mixed`, `stars`, `gas`, `lattice` or `black` |
 | `ending` | string | `space` | Assault with `extent: whole`, once every section has gone: `space`, `lattice` or `none` |
+| `pieces` | string | `interface` | Assault: what the pieces show, `interface` (LCARS panels in the dashboard's colours) or `plating` (the back of a console) |
 | `alcove_count` | number | `8` | [Queen](/core/borg#queen): drone alcoves, 0 to 12, exactly that many |
 | `tendril_count` | number | `12` | Queen: tendrils from where she docks, 0 to 24 |
 | `locutus` | boolean | `true` | Queen: Locutus of Borg in an alcove of his own; `false` gives the drones both sides |

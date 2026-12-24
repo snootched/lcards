@@ -159,7 +159,7 @@ window.lcards.borg.assimilate({ intro: { canvas: { scene: 'assault' } } })
 
 - With `attack: cut` a cutting beam traces a section's outline, then a tractor beam lifts the section out and draws it into the cube. With `attack: blast` a bolt hits it, a ragged hole burns outward and the pieces spin away off the screen.
 - By default the cube takes every section, faster and faster, and then the ending plays. With `extent: part` it takes a share of the sections (`portion`) and leaves the rest standing, with the holes open.
-- The pieces that leave are stand-ins drawn over the page. Your cards are untouched, and are back when the dashboard is restored.
+- The pieces that leave are drawn over the page: pieces of LCARS interface in your dashboard's own colours, with edges still molten from the cut. A piece the tractor beam takes is assimilated on its way in, Borg circuitry spreading over it from the side the beam holds. `pieces: plating` shows the dark plating behind a console instead. Your cards are untouched, and are back when the dashboard is restored.
 
 ```yaml
 # From an automation: weapons fire, Borg circuitry behind the holes and over everything at the end
@@ -202,6 +202,7 @@ window.lcards.borg.assimilate({
 | `backdrop` | string | `mixed` | What shows where a section has gone: `mixed` (stars and drifting gas), `stars`, `gas`, `lattice` (Borg circuitry) or `black` |
 | `ending` | string | `space` | With `extent: whole`, once every section has gone: `space` sweeps the rest away and leaves the cube over the backdrop, `lattice` grows Borg circuitry over everything, `none` leaves the holes as they are |
 | `src` | string | `builtin:borg_cube` | The ship that attacks: `builtin:borg_cube` or `builtin:borg_sphere` |
+| `pieces` | string | `interface` | What the pieces that come away show: `interface` (LCARS panels in the dashboard's colours) or `plating` (the back of a console) |
 
 ## Queen
 
@@ -383,7 +384,7 @@ window.lcards.borg.assimilate({
 
 **The classic intro is the original Canvas2D animation: signal flicker, injection sites, Bézier tendrils with nano-probe particles and bridges between them.** Set `renderer: canvas` to play it; every `intro.canvas` key above except the WebGL ones applies.
 
-- In the Config Panel, pick **Classic (Canvas2D)** under Renderer in the Borg canvas effect.
+- In the Config Panel, pick **Simple (flat)** under Renderer in the Borg canvas effect.
 
 ```yaml
 # From an automation

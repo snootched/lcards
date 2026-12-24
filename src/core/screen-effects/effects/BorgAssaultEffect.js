@@ -17,6 +17,7 @@
  */
 
 import { parseColor } from '../../themes/color-syntax.js';
+import { resolveColor } from '../../themes/resolve-color.js';
 import { webglAvailable } from '../../packs/backgrounds/webgl/webgl-support.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { loadChunk } from '../../../utils/update-notice.js';
@@ -47,6 +48,22 @@ export function preloadBorgAssault() {
 function colorFloats(value, fallback) {
     const c = parseColor(typeof value === 'string' ? value : '');
     return c ? [c.r / 255, c.g / 255, c.b / 255] : fallback;
+}
+
+/**
+ * Four colours of the dashboard, as 0-1 floats, for the pieces' LCARS faces: the LCARdS
+ * orange family the buttons and panels default to (which the Borg palette turns green)
+ * and the theme's quaternary role for contrast, read from the page's CSS variables (no
+ * pixels), so the pieces are in the dashboard's colours of the moment.
+ * @param {Element} el - where CSS variables are read
+ * @returns {number[][]}
+ */
+export function dashboardPalette(el) {
+    const roles = [
+        ['var(--lcards-orange)', [1, 0.6, 0]], ['var(--lcards-orange-medium-light)', [1, 0.75, 0.4]],
+        ['var(--lcards-orange-dark)', [0.75, 0.35, 0]], ['var(--lcars-ui-quaternary, var(--lcards-gray-medium))', [0.6, 0.6, 0.65]],
+    ];
+    return roles.map(([value, fallback]) => colorFloats(resolveColor(value, { concrete: true, element: el, fallback: '' }), /** @type {number[]} */ (fallback)));
 }
 
 /**
@@ -96,6 +113,7 @@ export function collectCardRects(origin) {
  * @param {string} [params.color='#00cc44']   - The pieces' colour.
  * @param {string} [params.glowColor='#00ff66'] - Beams and glowing edges.
  * @param {string} [params.src]               - builtin:borg_cube (default) or builtin:borg_sphere.
+ * @param {string} [params.pieces='interface'] - What the pieces show: 'interface' (LCARS in the dashboard's colours) or 'plating' (the back of a console).
  * @param {number} [params.seed]              - The same layout every time.
  * @returns {() => void} Cleanup function.
  */
@@ -110,6 +128,8 @@ export function BorgAssaultEffect(canvas, params = {}) {
     }
 
     let stopped = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let paletteTimer = null;
     /** @type {(() => void) | null} the tendril intro's cleanup, once the scene has given way to it */
     let fallback = null;
     // One layout seed for the run, so a resize lays the same attack out again
@@ -182,13 +202,20 @@ export function BorgAssaultEffect(canvas, params = {}) {
             type: 'start',
             canvas: offscreen,
             layout,
-            colors: { color: colorFloats(params.color, [0, 0.8, 0.27]), glow },
+            colors: { color: colorFloats(params.color, [0, 0.8, 0.27]), glow, palette: dashboardPalette(parent) },
             options: {
                 cutMs: mod.ASSAULT_CUT_MS, pullMs: mod.ASSAULT_PULL_MS, boltMs: mod.ASSAULT_BOLT_MS, endMs: mod.ASSAULT_END_MS,
                 backdrop, endBackdrop: params.ending === 'lattice' ? mod.ASSAULT_BACKDROPS.lattice : backdrop,
+                pieces: params.pieces === 'plating' ? 1 : 0,
             },
             reducedMotion,
         }, [offscreen]);
+        // The palette was read as the scene started, while the assimilation's colours were
+        // still fading in: read it again once they have settled (before the first piece comes loose)
+        paletteTimer = setTimeout(() => {
+            paletteTimer = null;
+            if (!stopped) current?.worker.postMessage({ type: 'palette', palette: dashboardPalette(parent) });
+        }, 2000);
     }).catch((err) => lcardsLog.warn('[BorgAssaultEffect] Could not start the scene:', err));
 
     const unsubscribeMotion = onReducedMotionChange((reduced) => {
@@ -243,7 +270,8 @@ export function BorgAssaultEffect(canvas, params = {}) {
     function release() {
         if (raiseTimer !== null) clearTimeout(raiseTimer);
         if (relayout !== null) clearTimeout(relayout);
-        raiseTimer = relayout = null;
+        if (paletteTimer !== null) clearTimeout(paletteTimer);
+        raiseTimer = relayout = paletteTimer = null;
         modelLayer?.stop();
         modelLayer = null;
         const run = current;

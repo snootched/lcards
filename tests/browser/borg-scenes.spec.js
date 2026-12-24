@@ -63,6 +63,17 @@ for (const attack of ['cut', 'blast']) {
     });
 }
 
+test('assault, pieces: plating: the console plating face compiles and draws', async ({ page }) => {
+    test.setTimeout(60_000);
+    await play(page, 'borg-assault', { attack: 'mixed', pieces: 'plating', extent: 'part', portion: 50, interval: 300 });
+    const scene = page.locator('canvas[data-lcards-scene="borg-assault"]');
+    await expect(scene).toHaveAttribute('data-lcards-ready', 'true', { timeout: 20000 });
+    await page.waitForTimeout(4500);
+    await shot(page, 'assault-plating');
+    await expect(page.locator('canvas[data-lcards-renderer="canvas"]')).toHaveCount(0);
+    await expectNoErrors(page);
+});
+
 test('assault: with the whole screen taken the ending plays and the cube comes out on top', async ({ page }) => {
     test.setTimeout(90_000);
     await play(page, 'borg-assault', { attack: 'blast', interval: 250 });

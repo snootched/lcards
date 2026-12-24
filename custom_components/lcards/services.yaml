@@ -1206,6 +1206,20 @@ borg_assimilate:
             - space
             - lattice
             - none
+    pieces:
+      name: Pieces (assault)
+      description: >
+        Scene `assault`: what the pieces that come away show. `interface`
+        (default): LCARS panels in the dashboard's own colours, with molten
+        cut edges, assimilated on the way into the cube. `plating`: the dark
+        plating behind a console.
+      required: false
+      default: interface
+      selector:
+        select:
+          options:
+            - interface
+            - plating
     alcove_count:
       name: Drone Alcoves (queen)
       description: >
