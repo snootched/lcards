@@ -88,7 +88,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // history preload, statistics running totals, the latest-value chart lookback and the
     // template stats) took it to 2.403 MB; the editor side (token suggestion) stays lazy.
     // 2,450,000 until 2026-12-22: the keypad card (keys, entry, submit; on the select menu) took it to 2.462 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_500_000);
+    // 2,500,000 until 2026-12-24: console state (the service, console keys in followed values on
+    // every card and the astrometrics card, set-state, the slider's key target) took it to 2.5016 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_550_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that

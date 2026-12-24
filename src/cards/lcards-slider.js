@@ -377,6 +377,10 @@ export class LCARdSSlider extends LCARdSButton {
         // (possibly mid-tween) visual position, applied imperatively by
         // _updateAnimatedElements() on top of the already-correct full render.
         this._displayValue = 0;
+        /** @type {(() => void) | null} the console key subscription (control.key) */
+        this._keyUnsubscribe = null;
+        /** @type {any} the timer of control.reset_after */
+        this._keyResetTimer = null;
         this._displayMarkerValues = [];
         // The glide under way (the follower below while it moves), else null
         /** @type {any} */
@@ -485,6 +489,12 @@ export class LCARdSSlider extends LCARdSButton {
 
         // Update entity context (reads style.track.type from merged style)
         this._updateEntityContext();
+        // a console key in place of the entity
+        if (this._keyTarget()) {
+            this._sliderValue = this._keyValue();
+            if (!this._valueTween) this._displayValue = this._sliderValue;
+        }
+        this._followKey();
 
         // Load SVG component if specified
         if (config.component) {
@@ -926,9 +936,11 @@ export class LCARdSSlider extends LCARdSButton {
             this.requestUpdate();
         });
 
-        // Initialize slider value from entity
+        // Initialize slider value from entity (or from its console key)
         if (this._entity) {
             this._sliderValue = this._getEntityValue(this._entity);
+        } else if (this._keyTarget()) {
+            this._sliderValue = this._keyValue();
         }
         this._displayValue = this._sliderValue;
         this._displayMarkerValues = [...(this._resolvedMarkerValues || [])];
@@ -1086,6 +1098,78 @@ export class LCARdSSlider extends LCARdSButton {
      * Separates control range (what user can set) from display range (what visuals show)
      * @private
      */
+    /**
+     * The console key this slider reads and writes (`control.key` on the card's `console`),
+     * or null: then it reads and sets its entity.
+     * @returns {{ console: string, key: string } | null}
+     * @private
+     */
+    _keyTarget() {
+        const key = this.config?.control?.key;
+        const id = this.config?.console;
+        return typeof key === 'string' && key && typeof id === 'string' && id ? { console: id, key } : null;
+    }
+
+    /**
+     * The console key's value as the slider shows it: its number, else `control.default`,
+     * else the low end, held inside the range.
+     * @returns {number}
+     * @private
+     */
+    _keyValue() {
+        const target = this._keyTarget();
+        const { min = 0, max = 100 } = this._controlConfig ?? {};
+        const raw = target ? window.lcards?.core?.consoleStateService?.get(target.console, target.key) : undefined;
+        const fallback = Number(this.config?.control?.default);
+        const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : Number.isFinite(fallback) ? fallback : min;
+        return Math.min(Math.max(n, Math.min(min, max)), Math.max(min, max));
+    }
+
+    /**
+     * Follow the console key: a change from elsewhere (another control, another display, an
+     * automation) moves the handle, unless it is being dragged. Called for each new config
+     * and on connect.
+     * @private
+     */
+    _followKey() {
+        this._keyUnsubscribe?.();
+        this._keyUnsubscribe = null;
+        const target = this._keyTarget();
+        const consoles = window.lcards?.core?.consoleStateService;
+        if (!target || !consoles || !this.isConnected) return;
+        const take = () => {
+            if (this._isDragging || this._liveSender?.holding()) return;
+            const value = this._keyValue();
+            if (value === this._sliderValue) return;
+            this._sliderValue = value;
+            if (!this._valueTween) this._displayValue = value;
+            this._invalidateMemoization();
+            this.requestUpdate();
+        };
+        this._keyUnsubscribe = consoles.subscribe(target.console, [target.key], take);
+        take();
+    }
+
+    /**
+     * `control.reset_after`: that many seconds after the last write, the key returns to
+     * `control.default` (a timeline left in the past goes back to now).
+     * @private
+     */
+    _armKeyReset() {
+        clearTimeout(this._keyResetTimer);
+        this._keyResetTimer = null;
+        const seconds = Number(this.config?.control?.reset_after);
+        const home = Number(this.config?.control?.default);
+        if (!(seconds > 0) || !Number.isFinite(home)) return;
+        this._keyResetTimer = setTimeout(() => {
+            this._keyResetTimer = null;
+            const target = this._keyTarget();
+            // still in hand: wait again
+            if (this._isDragging || this._liveSender?.holding()) { this._armKeyReset(); return; }
+            if (target) window.lcards?.core?.consoleStateService?.set(target.console, { [target.key]: home });
+        }, seconds * 1000);
+    }
+
     _updateControlConfig() {
         const config = this.config;
         const entity = this._entity;
@@ -1099,7 +1183,9 @@ export class LCARdSSlider extends LCARdSButton {
         // anything else is shown read-only, whatever control.locked says.
         const rawAttribute = config.control?.attribute ?? this._getDefaultAttribute();
         const attribute = this._resolveControlAttribute(rawAttribute);
-        const settable = !!controlSetter(this._domain, attribute);
+        // a console key (control.key) takes the place of the entity: always settable
+        const keyed = !!this._keyTarget();
+        const settable = keyed || !!controlSetter(this._domain, attribute);
         if (config.control?.locked === false && !settable) {
             lcardsLog.warn(`[LCARdSSlider] ${config.entity}: ${attribute ? `attribute '${attribute}'` : 'the state'} of a ${this._domain} entity can't be set from a slider; it is shown read-only`);
         }
@@ -1121,7 +1207,8 @@ export class LCARdSSlider extends LCARdSButton {
             locked: !settable || (config.control?.locked ?? false),
             invertValue: !!invertValue,
             // the entity follows the handle while it is dragged: lights by default
-            liveUpdate: config.control?.live_update ?? this._domain === 'light',
+            // (a console key too: the console state service saves once the handle rests)
+            liveUpdate: config.control?.live_update ?? (keyed || this._domain === 'light'),
             // how a press on the track works (control.drag): jump, handle or relative
             drag: ['handle', 'relative'].includes(config.control?.drag) ? config.control.drag : 'jump',
             attributeName: typeof attribute === 'string' ? attribute : null
@@ -4136,11 +4223,13 @@ export class LCARdSSlider extends LCARdSButton {
      */
     _pushLiveValue() {
         const control = this._controlConfig;
-        if (!control?.liveUpdate || control.locked || !this.hass || !this.config.entity) return;
+        if (!control?.liveUpdate || control.locked || !(this._keyTarget() || (this.hass && this.config.entity))) return;
         const value = this._sliderValue;
         if (!Number.isFinite(value)) return;
         if (this._domain === 'light' && (control.attributeName ?? 'brightness') === 'brightness' && value <= control.min) return;
-        this._liveSender ??= createLiveSender({ send: (v) => this._sendEntityValue(v) });
+        // a console key has no late echo to wait out (the service drops this page's own), so it
+        // takes a change from elsewhere as soon as the handle is let go
+        this._liveSender ??= createLiveSender({ send: (v) => this._sendEntityValue(v), ...(this._keyTarget() ? { hold: 0, interval: 0 } : {}) });
         this._liveSender.push(value);
     }
 
@@ -4159,6 +4248,13 @@ export class LCARdSSlider extends LCARdSButton {
      * @private
      */
     async _sendEntityValue(value) {
+        const target = this._keyTarget();
+        if (target) {
+            // the console key: memory and its followers at once, saved after a quiet time
+            window.lcards?.core?.consoleStateService?.set(target.console, { [target.key]: value });
+            this._armKeyReset();
+            return;
+        }
         if (!this.hass || !this.config.entity) return;
 
         const domain = this._domain;
@@ -6051,12 +6147,25 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * @override
+     */
+    connectedCallback() {
+        super.connectedCallback();
+        // a console key is followed only while the card is on the page
+        if (this.config) this._followKey();
+    }
+
+    /**
      * Cleanup on card removal
      * @override
      */
     disconnectedCallback() {
         super.disconnectedCallback();
         this._animationContainer = null;
+        this._keyUnsubscribe?.();
+        this._keyUnsubscribe = null;
+        clearTimeout(this._keyResetTimer);
+        this._keyResetTimer = null;
 
         // Stop any in-flight value_tween glide
         this._stopValueFollow();
@@ -6207,7 +6316,20 @@ export class LCARdSSlider extends LCARdSButton {
         }
     }
 
-    /**
+        /**
+     * @param {any} config
+     * @override
+     */
+    setConfig(config) {
+        // a slider reads and writes one thing: its entity, or a console key
+        if (config?.control?.key !== undefined && config?.control?.key !== null) {
+            if (config.entity) throw new Error('control.key and entity cannot be used together: the slider reads and writes one of them');
+            if (!config.console) throw new Error('control.key needs console on the card: the console the key belongs to');
+        }
+        super.setConfig(config);
+    }
+
+/**
      * Get stub config for card picker
      * @returns {Object}
      */

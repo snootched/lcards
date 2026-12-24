@@ -242,6 +242,22 @@ export function getSliderSchema(options = {}) {
                         description: 'Entity attribute the slider shows and sets. Default per domain: light brightness, cover current_position, fan percentage, climate and water_heater temperature, media_player volume_level, humidifier humidity, valve current_valve_position; input_number and number use their state. Also settable: light color_temp_kelvin, cover current_tilt_position, climate target_temp_low, target_temp_high and humidity. Any other attribute is shown read-only.',
                         examples: ['brightness', 'color_temp_kelvin', 'current_tilt_position', 'target_temp_high']
                     },
+                    key: {
+                        type: 'string',
+                        pattern: '^[a-z0-9_.-]{1,64}$',
+                        description: 'A console key to read and write in place of an entity (the card needs console, and no entity). Give min, max and step: no entity supplies them (default 0 to 100 in steps of 1).',
+                        examples: ['time.offset_h', 'layer.clouds.opacity']
+                    },
+                    default: {
+                        type: 'number',
+                        description: 'With key: the value shown while the key has no value, and where reset_after returns to.'
+                    },
+                    reset_after: {
+                        type: 'number',
+                        minimum: 1,
+                        description: 'With key and default: this many seconds after the slider was last moved, the key returns to default.',
+                        examples: [300]
+                    },
                     locked: {
                         type: 'boolean',
                         description: 'true: the slider only shows the value. Default false when the slider can set its attribute (see attribute), else true; a slider that can set nothing stays read-only even with false.',

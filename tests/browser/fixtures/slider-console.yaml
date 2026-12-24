@@ -1,0 +1,11 @@
+# A slider on a console key in place of an entity (slider-console.spec.js): it reads and
+# writes time.offset on the card's console, and shows control.default until the key has a value.
+type: custom:lcards-slider
+console: bridge
+preset: pills-basic
+control:
+  key: time.offset
+  min: -20
+  max: 20
+  step: 1
+  default: 0
