@@ -733,7 +733,10 @@ function _start(canvas, layout, colors, options) {
             gl.uniform1i(uHole.u_endBackdrop, options.endBackdrop | 0);
             gl.uniform1f(uHole.u_endMs, options.endMs);
             gl.bindVertexArray(holeMesh.vao);
-            gl.drawElements(gl.TRIANGLES, holeMesh.quads * 6, gl.UNSIGNED_INT, 0);
+            // Once the ending has crossed the whole screen it covers every hole: draw it alone
+            const covered = Number.isFinite(layout.endAt) && layout.endAt >= 0 && time > layout.endAt + options.endMs;
+            const first = covered ? holeMesh.quads - 1 : 0;
+            gl.drawElements(gl.TRIANGLES, (holeMesh.quads - first) * 6, gl.UNSIGNED_INT, first * 6 * 4);
         }
         if (shardMesh.quads) {
             gl.useProgram(shard);

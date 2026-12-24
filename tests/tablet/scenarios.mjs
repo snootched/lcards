@@ -321,6 +321,7 @@ export const SCENARIOS = [
     ...[
         ['borg-assault-cut', 'Borg assault, cutting beam, the whole screen and the ending', { scene: 'assault', attack: 'cut', intro_duration: 45000 }, 40000],
         ['borg-assault-blast', 'Borg assault, weapons fire, the whole screen and the ending', { scene: 'assault', attack: 'blast', intro_duration: 40000 }, 34000],
+        ['borg-assault-plating', 'Borg assault, cutting beam, console plating on the pieces', { scene: 'assault', attack: 'cut', pieces: 'plating', intro_duration: 45000 }, 40000],
         ['borg-assault-light', 'Borg assault, weapons fire, black behind the holes, no ending', { scene: 'assault', attack: 'blast', backdrop: 'black', ending: 'none', intro_duration: 30000 }, 24000],
         ['borg-queen', 'Borg Queen scene with Locutus (two models)', { scene: 'queen', intro_duration: 30000 }, 25000],
         ['borg-queen-solo', 'Borg Queen scene without Locutus (one model)', { scene: 'queen', locutus: false, intro_duration: 30000 }, 25000],
