@@ -1,0 +1,1 @@
+const s=/\[\[\[[\s\S]*\]\]\]|\{\{[\s\S]*\}\}|\{%|\{[a-zA-Z_][\w.:-]*\}/;function e(t){return typeof t=="string"&&s.test(t)}const n=/^\s*\[\[\[[\s\S]*\]\]\]\s*$/;function i(t){return typeof t=="string"&&n.test(t)}export{i as a,e as i};
