@@ -47,7 +47,7 @@
  */
 import { TemplateDetector } from '../templates/TemplateDetector.js';
 import { templateRefs } from '../templates/template-refs.js';
-import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS, SETTING_WORDS, objectIds } from './names.js';
+import { WHOLE_NUMBER_KEYS, LIVE_TYPE_KEYS, LAYER_LIVE_KEYS, SETTING_WORDS, objectIds, layerIds, layerLiveKey } from './names.js';
 import { stateKeyFor } from '../../utils/state-color-resolver.js';
 import { isColorValue } from '../themes/color-syntax.js';
 import { resolveFollow } from '../bindings/follow-value.js';
@@ -73,6 +73,7 @@ export const LIVE_OBJECT_KEYS = /** @type {const} */ (['opacity', 'radius', 'siz
  * @property {string | null} template - the template text
  * @property {string[]} entities - what it reads (the mapping's entity, or its console key as a followSource() id; a template's references)
  * @property {boolean} live - the scene changes it in place and eases (else the object rebuilds)
+ * @property {string} [liveKey] - the key the scene takes it under, when not the path: a sphere layer's setting by layer id (`layers.<id>.opacity`), so reordering the list moves no binding
  * @property {number} [most] - a live key the object builds for the most it can reach (LIVE_TYPE_KEYS `most`)
  * @property {number} smooth - ease time, ms (0: step)
  * @property {'number' | 'whole' | 'date' | 'color' | 'bool'} kind - `bool`: an on/off setting through `when`; clock.date resolves to a date, a whole-number key (WHOLE_NUMBER_KEYS) to a
@@ -99,9 +100,10 @@ export const isTemplateValue = (v) => typeof v === 'string' && TemplateDetector.
  * @param {SettingBinding['kind']} [kind]
  * @param {string} [type] - the object's type
  * @param {string | null} [cardConsole] - the card's console, for a console key that names none
+ * @param {any} [item] - the object's config (a sphere's layers are named by their ids)
  * @returns {SettingBinding | null}
  */
-function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole = null) {
+function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole = null, item = null) {
   /** what a mapping reads: nothing for a console key with no console to belong to @param {any} spec */
   const reads = (spec) => { const source = followSource(spec, cardConsole); return source ? [source] : []; };
   const key = path[path.length - 1];
@@ -112,6 +114,20 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole
     || !!own?.keys.includes(joined)
     || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate')));
   const cap = live ? own?.most?.[joined] : undefined;
+  // a sphere layer's opacity and visible ease a weight in place, on and off included
+  if (scope === 'object' && type === 'sphere' && path.length === 3 && path[0] === 'layers' && typeof path[1] === 'number'
+    && LAYER_LIVE_KEYS.includes(/** @type {any} */ (key)) && Array.isArray(item?.layers)) {
+    const liveKey = layerLiveKey(/** @type {string} */ (layerIds(item.layers)[path[1]]), String(key));
+    const onOff = key === 'visible';
+    if (isWhenBinding(v)) return { scope, id, path, spec: v.when, template: null, entities: reads(v.when), live: true, liveKey, smooth: DEFAULT_SMOOTH_MS, kind: 'bool' };
+    if (isBinding(v)) {
+      const spec = followSpec(v);
+      const smooth = Number(spec.smooth);
+      return { scope, id, path, spec, template: null, entities: reads(spec), live: true, liveKey, smooth: Number.isFinite(smooth) && smooth >= 0 ? smooth : DEFAULT_SMOOTH_MS, kind: 'number' };
+    }
+    if (isTemplateValue(v)) return { scope, id, path, spec: null, template: v, entities: [...templateRefs(v).entities], live: true, liveKey, smooth: DEFAULT_SMOOTH_MS, kind: onOff ? 'bool' : 'number' };
+    return null;
+  }
   if (isWhenBinding(v)) {
     return { scope, id, path, spec: v.when, template: null, entities: reads(v.when), live: false, smooth: 0, kind: 'bool' };
   }
@@ -151,7 +167,7 @@ export function collectBindings(config) {
   const ids = objectIds(objects);
   objects.forEach((o, i) => {
     if (!o || typeof o !== 'object' || o.type === 'system') return;
-    walkSettings(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''), cardConsole)), false, isSettingValue);
+    walkSettings(o, [], (path, v, kind) => add(makeBinding('object', /** @type {string} */ (ids[i]), path, v, kind ?? 'number', String(o.type ?? ''), cardConsole, o)), false, isSettingValue);
   });
   add(makeBinding('card', '', ['time_scale'], config?.time_scale, 'number', '', cardConsole));
   add(makeBinding('card', '', ['warp_factor'], config?.warp_factor, 'number', '', cardConsole));
@@ -388,7 +404,11 @@ export function settingConfig(config, settings, values) {
       card.push([b.path, null]);
       continue;
     }
-    const v = b.live && b.path[0] === 'opacity' && b.path.length === 1 ? 1 : (values.get(bindingKey(b)) ?? null);
+    // (a sphere layer whose `visible` follows something is built hidden until its first value is in:
+    // a hidden layer loads nothing, and the value reaches it through its live key)
+    const v = b.live && b.path[0] === 'opacity' && b.path.length === 1 ? 1
+      : b.liveKey && b.path[b.path.length - 1] === 'visible' ? false
+        : (values.get(bindingKey(b)) ?? null);
     const k = `${b.scope}:${b.id}`;
     if (!byItem.has(k)) byItem.set(k, []);
     const entries = /** @type {any[]} */ (byItem.get(k));

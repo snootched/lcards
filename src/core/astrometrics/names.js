@@ -347,6 +347,48 @@ export function usesEffects(config) {
   return objects.some((o) => o && (/** @type {readonly string[]} */ (EFFECT_TYPES).includes(o.type) || o.fill?.effect));
 }
 
+/** How a sphere layer mixes with what is under it (`layers[].blend`) */
+export const LAYER_BLENDS = /** @type {const} */ (['normal', 'add', 'screen']);
+
+/** The settings of a sphere layer that change in place (they ease a weight; nothing rebuilds) */
+export const LAYER_LIVE_KEYS = /** @type {const} */ (['opacity', 'visible']);
+
+/**
+ * Each layer's id on its sphere: its own, or `layer#n` by its place in the list.
+ * @param {any[]} layers
+ * @returns {string[]}
+ */
+export function layerIds(layers) {
+  return layers.map((l, i) => (l && typeof l === 'object' && l.id !== undefined && l.id !== null && l.id !== '' ? String(l.id) : `layer#${i + 1}`));
+}
+
+/**
+ * The live key of a layer setting, addressed by layer id so reordering the list moves no binding.
+ * @param {string} layerId @param {string} key
+ */
+export const layerLiveKey = (layerId, key) => `layers.${layerId}.${key}`;
+
+/**
+ * The layer id and setting of a live key, or null for any other key. (A layer id may hold dots.)
+ * @param {string} key
+ * @returns {{ layer: string, key: string } | null}
+ */
+export function parseLayerLiveKey(key) {
+  if (typeof key !== 'string' || !key.startsWith('layers.')) return null;
+  const at = key.lastIndexOf('.');
+  const name = key.slice(at + 1);
+  return at > 7 && (/** @type {readonly string[]} */ (LAYER_LIVE_KEYS)).includes(name) ? { layer: key.slice(7, at), key: name } : null;
+}
+
+/**
+ * Whether a config needs the layers chunk: a sphere with `layers`.
+ * @param {any} config
+ */
+export function usesLayers(config) {
+  const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
+  return objects.some((o) => o && o.type === 'sphere' && Array.isArray(o.layers) && o.layers.length > 0);
+}
+
 /**
  * Whether a config needs the model chunk (the glTF loader): a `model` object.
  * @param {any} config

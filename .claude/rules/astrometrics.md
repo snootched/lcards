@@ -22,6 +22,7 @@ The full design (module map, lifecycle, frame loop, builder contract, live keys,
 - `loadRuntime()` in the card is the one dynamic import of the runtime; `index.js` re-exports only what the card needs. Add a re-export there rather than importing a runtime module statically from the card.
 - The schema is a lazy chunk too: `ensureAstrometricsSchema()` imports it and registers it with the config manager. Never import `astrometrics-schema.js` statically from main-chunk code.
 - Effects (`src/core/astrometrics/effects/`) and models (`src/core/astrometrics/model/`) are separate lazy chunks, loaded by `missingChunks()` in `scene-runtime.js` when `usesEffects(cfg)` / `usesModels(cfg)` (`names.js`) say so. A new type built in either chunk must be added to those predicates.
+- Sphere layers (`src/core/astrometrics/layers/`) are a lazy chunk too, loaded when `usesLayers(cfg)`: the layer material, the pictures and the page's texture budget. `sphere.js` reaches it only through `ctx.layers`; nothing in the runtime chunk imports it. The pure part (`layer-list.js`: slots, loop timing, budget) is tested in node; anything a layer's `opacity` or `visible` does changes a weight in place (`live()`), never a rebuild or a new program.
 - `edit-tools.js` loads on the first `setEditMode(hooks)`; `tribute.js` on its trigger. The editor, Studio and `starters/` live only in the lazy editor chunk.
 - There is no `manualChunks` in `vite.config.js`: every chunk boundary is a dynamic `import()`. A static import across one silently merges chunks.
 - `tests/browser/bundle.spec.js` fails if the runtime or schema reaches the main chunk, if the runtime chunk passes 210 KB raw / 68 KB brotli, or if `edit-tools` stops being its own chunk.
@@ -31,6 +32,7 @@ The full design (module map, lifecycle, frame loop, builder contract, live keys,
 
 - Every config name lives in `src/core/astrometrics/names.js`: `OBJECT_TYPES`, `TYPE_GUIDE`, `UNITS`, `PLACEMENT_FORMS`, `SATELLITE_NAMES`, `SATELLITE_GROUPS`. Add new enums there, not in the schema or runtime.
 - Keys a type changes in place without a rebuild go in `LIVE_TYPE_KEYS` (joined paths such as `radius.0`); generic live keys are `LIVE_OBJECT_KEYS` in `bindings.js`.
+- A sphere layer's live keys are named by layer id (`layers.<id>.opacity`, the binding's `liveKey`), not by list position; a rule targets a layer as `<object id>.<layer id>`.
 - Whole-number keys that can follow entities go in `WHOLE_NUMBER_KEYS`, so a binding is rounded and an entity moving within one step does not rebuild.
 - Objects without an `id` are named `type#n` by `objectIds()`; find and patch them with `objectById()` / `withObjectPatches()`. The Studio's `scopedObjectIds()` (`astro-studio/systems.js`) must agree.
 - Systems are flattened with `flattenSystems()` before anything reads points or objects; ids are card-wide.

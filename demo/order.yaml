@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -107,6 +107,15 @@ releases:
           - "The values are kept per device: open the view in a second browser and it has its own. Reload: the level is where you left it."
           - "In the editor: open any card here. A setting's link button now offers Console key beside Entity; the Actions tab has a Console key choice with the set-state fields; Console is under Card Identification; the slider's key, default and return timer are on Slider Track; the Astrometrics Studio's link panel takes a key too."
         session: "Weather console phase 1"
+        public: false
+      - file: astro-layers
+        summary: "Sphere layers: pictures over a globe's map, switched and faded from console keys, one of them a loop of eight pictures"
+        description:
+          - "FIELD, CLOUDS and LOOP each toggle a key of the console layers; the layer whose visible follows it fades in or out. Nothing is rebuilt and no shader is compiled: only a weight changes."
+          - "The CLOUDS slider sets that layer's opacity while it shows."
+          - "LOOP plays eight pictures in turn, crossfading the whole time, once all eight are loaded. A layer loads nothing until it is first shown, and gives its pictures back after a minute hidden."
+          - "The built-in planet maps stand in for weather pictures: the layer catalogue and its server come in phase 3."
+        session: "Weather console phase 2"
         public: false
       - file: keypad
         summary: "Keypad: keys type a code on the card, a send key sends it once; presets, roles, your own keys"

@@ -1,0 +1,100 @@
+# Sphere layers (weather console, phase 2): pictures wrapped round a sphere over its
+# map, drawn by one material. The buttons write keys of the console "layers"; each
+# layer's visible follows one, so a tap only fades a layer in or out. The built-in
+# planet maps stand in for weather pictures until the layer catalogue exists (phase 3).
+title: Sphere layers
+path: astro-layers
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: layers
+        preset: lozenge
+        text: { name: { content: "FIELD", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: field.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: field.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: layers
+        preset: lozenge
+        text: { name: { content: "CLOUDS", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: clouds.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: clouds.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: layers
+        preset: lozenge
+        text: { name: { content: "LOOP", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: loop.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: loop.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        console: layers
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: "CLOUDS" } }
+        style: { shaped: { text_bands: { left: { size: 120 } } } }
+        control: { key: clouds.opacity, min: 0, max: 100, step: 1, default: 50 }
+        grid_options: { columns: 12, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: layers_demo_globe
+        console: layers
+        height: 600
+        camera:
+          view: home
+          views:
+            home: { target: [0, 0, 0], yaw: 20, tilt: 20, distance: 70 }
+            # pinched in: the globe fills the card (the tablet scenario measures both)
+            close: { target: [0, 0, 0], yaw: 20, tilt: 20, distance: 27 }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 20
+            spin: 4
+            line_width: 0
+            image: builtin:earth_blue_marble
+            layers:
+              - id: field
+                src: builtin:mars_viking
+                opacity: 0.5
+                visible: { when: { key: field.on, state: true } }
+              - id: clouds
+                src: builtin:venus_magellan
+                blend: screen
+                opacity:
+                  map_range: { key: clouds.opacity, input: [0, 100], output: [0, 1], default: 0.5 }
+                visible: { when: { key: clouds.on, state: true } }
+              # eight pictures in turn, crossfading the whole time (the spike's play mode)
+              - id: loop
+                opacity: 0.7
+                interval: 400
+                crossfade: 400
+                visible: { when: { key: loop.on, state: true } }
+                frames:
+                  - builtin:io_galileo
+                  - builtin:europa_galileo
+                  - builtin:ganymede_galileo
+                  - builtin:callisto_galileo
+                  - builtin:titan_cassini
+                  - builtin:triton_voyager
+                  - builtin:pluto_new_horizons
+                  - builtin:charon_new_horizons
+        grid_options: { columns: full, rows: 11 }

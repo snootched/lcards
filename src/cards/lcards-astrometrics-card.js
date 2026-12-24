@@ -46,7 +46,7 @@ import { warpFollow, warpFollowOn } from '../core/astrometrics/warp-follow.js';
 import { consoleEntity } from '../core/bindings/follow-value.js';
 import { resolveStateColor } from '../utils/state-color-resolver.js';
 import { deepMergeImmutable } from '../utils/deepMerge.js';
-import { flattenSystems, objectById } from '../core/astrometrics/names.js';
+import { flattenSystems, objectById, layerIds, layerLiveKey } from '../core/astrometrics/names.js';
 import { registerAstrometricsCard, unregisterAstrometricsCard } from './astrometrics-registry.js';
 import { cameraButtonLayout, timeMode, BUTTONS_IDLE_MS, TIME_STOPS, timeStop, PAD_AREAS, dpadPaths, padTokenStyle } from './astrometrics-buttons.js';
 import { DATE_STOPS, dateStop, formatSceneDate, LIVE_RATE } from '../core/astrometrics/clock.js';
@@ -629,8 +629,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._bindings = [];
         /** @type {Set<string>} points already warned about (binding without numbers) */
         this._bindingWarned = new Set();
-        /** @type {{ points: Set<string>, objects: Set<string> }} ids registered as rule targets */
-        this._sceneTargets = { points: new Set(), objects: new Set() };
+        /** @type {{ points: Set<string>, objects: Set<string>, layers: Map<string, { object: string, layer: string }> }} ids registered as rule targets (a sphere's layer as `<object id>.<layer id>`) */
+        this._sceneTargets = { points: new Set(), objects: new Set(), layers: new Map() };
+        /** @type {Map<string, number>} a rule's value on a sphere layer's opacity or visible, by object id and live key: it wins over a followed value */
+        this._layerRuleValues = new Map();
         /** @type {any} the config _flat was made from */
         this._flatFor = undefined;
         /** @type {any} the config with systems flattened (_flatConfig) */
@@ -941,6 +943,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 if (before && JSON.stringify(before.clock ?? null) !== JSON.stringify(config.clock ?? null)) this._clockSet = null;
                 this._sceneKey = key;
                 this._registerSceneTargets();
+                // the new config's followed settings first: the old ones are paths into the old config
+                this._collectSettings();
                 this._scene.setConfig(this._withScenePatches(config));
                 this._warpKey = this._cardWarpKey();
                 this._rebuildPointData();
@@ -1089,6 +1093,13 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     : runtime.mapNumber(null, out), !changed);
             }).catch((/** @type {any} */ error) => lcardsLog.warn(`[LCARdSAstrometricsCard] ${key}: template failed`, error));
         }
+        // a new scene has none of the rules' layer values either
+        if (!changed && this._layerRuleValues.size) {
+            this._scene.setLive([...this._layerRuleValues].map(([k, value]) => {
+                const [id, key] = /** @type {[string, string]} */ (k.split('\u0000'));
+                return { id, key, value, smooth: 0 };
+            }));
+        }
         const flight = this._flightWarpEntity;
         if (flight && (!changed || changed.has(flight.entity))) {
             this._scene.setFlightWarp(warpFollowOn(flight, this._entityState(flight.entity)));
@@ -1144,7 +1155,13 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             return;
         }
         if (b.live) {
-            this._scene.setLive([{ id: b.id, key: path, value: typeof value === 'number' ? value : null, smooth: b.smooth }]);
+            // (a sphere layer's key goes by layer id; its on and off ease as 1 and 0; a rule on it wins)
+            const liveKey = b.liveKey ?? path;
+            if (b.liveKey && this._layerRuleValues.has(`${b.id}\u0000${liveKey}`)) return;
+            // (a layer's visible that cannot tell, an entity that is gone, shows: the key's own default)
+            const live = typeof value === 'boolean' ? (value ? 1 : 0) : typeof value === 'number' ? value : b.kind === 'bool' && b.liveKey ? 1 : null;
+            this._scene.setLive([{ id: b.id, key: liveKey, value: live, smooth: b.smooth }]);
+            if (b.liveKey) return;
             // a size scales against the size the object was built at: built before the first value, it has
             // none, so the first value also rebuilds it at that size
             const sized = path === 'radius' || path === 'size';
@@ -1437,6 +1454,16 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const flat = this._flatConfig();
         for (const p of Array.isArray(flat?.points) ? flat.points : []) add(p, 'astrometrics-point', this._sceneTargets.points);
         for (const o of Array.isArray(flat?.objects) ? flat.objects : []) add(o, 'astrometrics-object', this._sceneTargets.objects);
+        // a sphere's layers: `<object id>.<layer id>` (all cards share one target map, and two globes would both have a `clouds`)
+        for (const o of Array.isArray(flat?.objects) ? flat.objects : []) {
+            if (o?.type !== 'sphere' || !Array.isArray(o.layers) || o.id === undefined || o.id === null || o.id === '') continue;
+            layerIds(o.layers).forEach((layer, i) => {
+                const id = `${o.id}.${layer}`;
+                if (!o.layers[i] || typeof o.layers[i] !== 'object' || this._sceneTargets.layers.has(id)) return;
+                systems.registerOverlay(id, { id, type: 'astrometrics-layer', tags: Array.isArray(o.layers[i].tags) ? o.layers[i].tags : [], sourceCardId: this._cardGuid, entity: null });
+                this._sceneTargets.layers.set(id, { object: String(o.id), layer });
+            });
+        }
         // A config change while registered: evaluate the rules again for the new ids
         if (had && this._rulesCallback && this.hass) {
             this._singletons?.rulesEngine?.markAllDirty();
@@ -1447,8 +1474,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     /** @private */
     _unregisterSceneTargets() {
         const systems = this._singletons?.systemsManager;
-        for (const id of [...this._sceneTargets.points, ...this._sceneTargets.objects]) systems?.unregisterOverlay(id);
-        this._sceneTargets = { points: new Set(), objects: new Set() };
+        for (const id of [...this._sceneTargets.points, ...this._sceneTargets.objects, ...this._sceneTargets.layers.keys()]) systems?.unregisterOverlay(id);
+        this._sceneTargets = { points: new Set(), objects: new Set(), layers: new Map() };
     }
 
     /**
@@ -1460,6 +1487,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
     _applyRulePatches(overlayPatches) {
         super._applyRulePatches(overlayPatches);
         const targets = this._sceneTargets;
+        this._applyLayerRules(overlayPatches);
         /** @type {Record<string, any[]>} */
         const byId = {};
         for (const patch of Array.isArray(overlayPatches) ? overlayPatches : []) {
@@ -1501,6 +1529,55 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             this._refreshLabels({ all: true, ids });
         }
         lcardsLog.debug(`[LCARdSAstrometricsCard] Rule patches on ${changed.join(', ')}`);
+    }
+
+    /**
+     * Rule patches on a sphere's layers (`<object id>.<layer id>`): `opacity` and `visible`
+     * ease in place, as when they follow an entity, and win over a followed value. A rule
+     * that lets go gives the setting back to what it follows, else to the config.
+     * @private
+     * @param {any[]} overlayPatches
+     */
+    _applyLayerRules(overlayPatches) {
+        const targets = this._sceneTargets.layers;
+        if (!targets.size && !this._layerRuleValues.size) return;
+        /** @type {Map<string, number>} */
+        const next = new Map();
+        // highest priority first from the engine: the first value of a key wins
+        for (const patch of Array.isArray(overlayPatches) ? overlayPatches : []) {
+            const target = typeof patch?.id === 'string' ? targets.get(patch.id) : undefined;
+            if (!target) continue;
+            const keys = normalizeScenePatch(patch);
+            /** @param {string} key @param {number | null} value */
+            const put = (key, value) => {
+                const k = `${target.object}\u0000${layerLiveKey(target.layer, key)}`;
+                if (value !== null && !next.has(k)) next.set(k, value);
+            };
+            put('opacity', typeof keys.opacity === 'number' && Number.isFinite(keys.opacity) ? keys.opacity : null);
+            put('visible', typeof keys.visible === 'boolean' ? (keys.visible ? 1 : 0) : null);
+        }
+        const prev = this._layerRuleValues;
+        this._layerRuleValues = next;
+        /** @type {{ id: string, key: string, value: number | null, smooth: number }[]} */
+        const send = [];
+        for (const k of new Set([...prev.keys(), ...next.keys()])) {
+            if (prev.get(k) === next.get(k)) continue;
+            const [id, key] = /** @type {[string, string]} */ (k.split('\u0000'));
+            send.push({ id, key, value: next.get(k) ?? this._followedLayerValue(id, key), smooth: 600 });
+        }
+        if (send.length) this._scene?.setLive(send);
+    }
+
+    /**
+     * What a sphere layer's setting follows gives now, as the scene takes it; null without one.
+     * @private
+     * @param {string} id - the object @param {string} liveKey
+     * @returns {number | null}
+     */
+    _followedLayerValue(id, liveKey) {
+        const b = this._settings.find((x) => x.scope === 'object' && x.id === id && x.liveKey === liveKey);
+        const value = b && this._runtime ? this._settingValues.get(this._runtime.bindingKey(b)) : null;
+        return typeof value === 'boolean' ? (value ? 1 : 0) : typeof value === 'number' ? value : null;
     }
 
     /**

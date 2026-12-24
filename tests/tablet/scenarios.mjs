@@ -124,6 +124,38 @@ const BURST_RECORDER = `(() => {
     return 'ok';
 })()`;
 /**
+ * Sphere layers (weather console phase 2): the demo view astro-layers, whose three layers
+ * follow keys of the console "layers". Frame gaps are measured on the page, the scene's own
+ * frame count beside them, and the compiled programs and the texture budget before and after.
+ */
+const LAYERS_PATH = '/lcards-demo-2/astro-layers';
+const LAYERS_RECORDER = `(() => {
+    const deep = (root, sel) => { const out = []; const walk = (r) => { for (const el of r.querySelectorAll('*')) { if (el.matches(sel)) out.push(el); if (el.shadowRoot) walk(el.shadowRoot); } }; walk(root); return out; };
+    const card = () => deep(document, 'lcards-astrometrics-card').find((c) => c._scene);
+    const r = window.__lcLayers = { results: {} };
+    r.ready = () => { const c = card(); const d = c && c._scene.debug(); return !!(d && d.ready && d.world && d.world.objects.get('earth') && d.world.objects.get('earth').layers); };
+    r.set = (values) => { window.lcards.core.consoleStateService.set('layers', values); return 'ok'; };
+    r.view = (name) => { card()._scene.flyTo(name, { duration: 0 }); return 'ok'; };
+    // (the stats call is asynchronous, and a host's eval may not wait: poll, then read)
+    r.programs = null;
+    r.poll = () => { window.lcards.debug.webgl.stats().then((st) => { r.programs = st.programs; }); return 'ok'; };
+    r.info = () => { const d = card()._scene.debug(); const l = d.world.objects.get('earth').layers.debug(); return JSON.stringify({ programs: r.programs, bytes: l.bytes, inUse: l.inUse, limit: l.limit, slots: l.slots.length, loop: l.layers.loop, builds: d.builds, objectBuilds: d.objectBuilds }); };
+    r.measure = (name, ms) => {
+        const gaps = []; let last = 0; const t0 = performance.now(); const f0 = card()._scene.debug().frames;
+        const step = (t) => {
+            if (last) gaps.push(t - last);
+            last = t;
+            if (t - t0 < ms) { requestAnimationFrame(step); return; }
+            gaps.sort((a, b) => a - b);
+            const median = gaps[gaps.length >> 1];
+            r.results[name] = { frames: gaps.length, sceneFrames: card()._scene.debug().frames - f0, median: +median.toFixed(2), p95: +gaps[Math.floor(gaps.length * 0.95)].toFixed(2), worst: +gaps[gaps.length - 1].toFixed(2), late: gaps.filter((g) => g > median * 1.5).length };
+        };
+        requestAnimationFrame(step);
+        return 'ok';
+    };
+    return 'ok';
+})()`;
+/**
  * Home (reports/perf-animejs5, phase 8): the gallery's Bridge dashboard (about 100
  * buttons, a chart, a data grid, elbows, a select menu and sliders), opened from the
  * lab view, then a scripted minute of household activity: a reading changes every 2 s,
@@ -217,6 +249,71 @@ export const SCENARIOS = [
             for (const [entity_id, value] of Object.entries(ctx.burstNumbers ?? {})) {
                 if (value != null && !Number.isNaN(Number(value))) await ctx.ha.callService('input_number', 'set_value', { entity_id, value: Number(value) }).catch(() => {});
             }
+            await ctx.navigate(ctx.LAB_PATH).catch(() => {});
+        },
+    },
+    {
+        id: 'layers', title: 'sphere layers: three layers toggled from keys, one playing an eight-picture loop, whole globe and close', hosts: ALL, optIn: true, kinds: ['page'],
+        async run(ctx) {
+            const alert = await requireGreenAlert(ctx);
+            await ctx.navigate(LAYERS_PATH);
+            await ctx.sleep(8000);
+            await ctx.host.eval(LAYERS_RECORDER);
+            for (let i = 0; i < 40 && parseEval(await ctx.host.eval('window.__lcLayers.ready()')) !== true; i++) await ctx.sleep(500);
+            const call = (js) => ctx.host.eval(`window.__lcLayers.${js}`);
+            const info = async () => { await call('poll()'); await ctx.sleep(300); return parseEval(await call('info()')); };
+            const measure = async (name) => { await call(`measure(${JSON.stringify(name)}, 10000)`); await ctx.sleep(11000); };
+            const off = { 'field.on': false, 'clouds.on': false, 'loop.on': false };
+            await call(`set(${JSON.stringify(off)})`);
+            await ctx.sleep(2000);
+            ctx.mark('baseline');
+            const before = await info();
+            await measure('whole, no layers');
+            ctx.mark('act');
+            // toggle each layer on (the first showing of each loads and uploads its pictures)
+            await call(`set(${JSON.stringify({ 'field.on': true })})`);
+            await ctx.sleep(3000);
+            await call(`set(${JSON.stringify({ 'clouds.on': true })})`);
+            await ctx.sleep(3000);
+            await call(`set(${JSON.stringify({ 'loop.on': true })})`);
+            for (let i = 0; i < 60 && !(await info()).loop.playing; i++) await ctx.sleep(500);
+            const loaded = await info();
+            await measure('whole, three layers, loop playing');
+            await call('view("close")');
+            await ctx.sleep(1500);
+            await measure('close, three layers, loop playing');
+            // toggling while it plays: every layer off and on again, twice
+            await call('measure("close, toggling", 10000)');
+            for (let i = 0; i < 4; i++) {
+                await call(`set(${JSON.stringify(i % 2 ? { 'field.on': true, 'clouds.on': true } : { 'field.on': false, 'clouds.on': false })})`);
+                await ctx.sleep(2400);
+            }
+            await ctx.sleep(1500);
+            await call(`set(${JSON.stringify(off)})`);
+            await ctx.sleep(2000);
+            await measure('close, no layers');
+            await call('view("home")');
+            ctx.mark('wake');
+            const after = await info();
+            const results = parseEval(await ctx.host.eval('JSON.stringify(window.__lcLayers.results)'));
+            const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
+            const summary = {
+                host: ctx.host.name, lcards: version, alert, viewport: await viewportOf(ctx), results,
+                // no program after the first frame, nothing rebuilt, pictures inside the budget
+                programs: { before: before.programs, loaded: loaded.programs, after: after.programs },
+                rebuilt: after.builds - before.builds + (after.objectBuilds - before.objectBuilds),
+                textureMB: { loaded: +(loaded.bytes / 1048576).toFixed(1), inUse: +(loaded.inUse / 1048576).toFixed(1), limit: +(loaded.limit / 1048576).toFixed(0) },
+                loop: loaded.loop,
+            };
+            ctx.log('  layers', JSON.stringify(summary));
+            const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
+            mkdirSync(dir, { recursive: true });
+            appendFileSync(resolve(dir, 'layers.jsonl'), JSON.stringify({ date: new Date().toISOString(), tag: ctx.opt('tag'), ...summary }) + '\n');
+            await ctx.sleep(2000);
+            ctx.mark('end');
+        },
+        async cleanup(ctx) {
+            await ctx.host.eval(`window.__lcLayers && window.__lcLayers.set(${JSON.stringify({ 'field.on': null, 'clouds.on': null, 'loop.on': null })})`).catch(() => {});
             await ctx.navigate(ctx.LAB_PATH).catch(() => {});
         },
     },

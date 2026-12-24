@@ -842,6 +842,7 @@ export default withMermaid(defineConfig({
                     { text: 'Ships and Stations',         link: '/cards/astrometrics/objects/ships' },
                   ],
                 },
+                { text: 'Sphere Layers', link: '/cards/astrometrics/layers' },
                 { text: 'Camera and Views', link: '/cards/astrometrics/camera' },
                 { text: 'Scene and Looks',  link: '/cards/astrometrics/scene' },
                 { text: 'Live Data', link: '/cards/astrometrics/data' },

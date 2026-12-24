@@ -184,9 +184,9 @@ export function _setMode(next) {
   mode = next;
 }
 
-/** Live users, whether a context exists, contexts created so far (tests, benchmarks) */
+/** Live users, whether a context exists, contexts created so far, shader programs compiled and held (tests, benchmarks) */
 export function stats() {
-  return { users: users.size, context: !!renderer, created, width, height, mode };
+  return { users: users.size, context: !!renderer, created, width, height, mode, programs: renderer?.info.programs?.length ?? null };
 }
 
 /** Tests and benchmarks: the shared canvas (to simulate a context loss) */

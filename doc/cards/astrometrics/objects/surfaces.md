@@ -604,6 +604,7 @@ objects:
 | `image` | string / object | - | A map on the body instead of `fill.color`: the picture, or the two keys below |
 | `image.src` | string | - | The map: `builtin:<name>`, `/local/...` or `media-source://...` |
 | `image.opacity` | number | `1` | Map opacity, `0` to `1` |
+| `layers` | list | - | [Pictures over the map](../layers): clouds, a field of data, a loop of frames |
 | `occlude` | boolean | `true` | Hide labels behind the sphere. `false` shows them through it |
 | `body` | string | - | A [real body](../scale#the-real-solar-system): turn the sphere as it really is at the scene date |
 | `deform` | list | - | Warps of the planet, as on a [grid](#deformed-grids) |

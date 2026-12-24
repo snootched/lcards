@@ -1,0 +1,60 @@
+# Sphere layers (astro-layers.spec.js): pictures over the map, drawn by one material.
+# clouds and its opacity follow keys of the card's console; field is plain and takes a rule;
+# loop plays eight pictures. The built-in maps stand in for weather pictures.
+type: custom:lcards-astrometrics-card
+id: astro_layers
+console: layers_test
+height: 400
+camera:
+  view: near
+  views:
+    near: { target: [0, 0, 0], yaw: 0, tilt: 20, distance: 90 }
+rules:
+  - id: hide_field
+    when:
+      entity: input_boolean.lcards_test_toggle
+      state: "on"
+    apply:
+      overlays:
+        earth.field:
+          visible: false
+objects:
+  - type: sphere
+    id: earth
+    radius: 20
+    line_width: 0
+    image: builtin:earth_blue_marble
+    layers:
+      - id: field
+        src: builtin:mars_viking
+        opacity: 0.5
+      - id: clouds
+        src: builtin:venus_magellan
+        blend: screen
+        opacity:
+          map_range:
+            key: clouds.opacity
+            input: [0, 100]
+            output: [0, 1]
+            default: 0.4
+        visible:
+          when:
+            key: clouds.on
+            state: true
+      - id: loop
+        visible:
+          when:
+            key: loop.on
+            state: true
+        opacity: 0.7
+        interval: 200
+        crossfade: 200
+        frames:
+          - builtin:io_galileo
+          - builtin:europa_galileo
+          - builtin:ganymede_galileo
+          - builtin:callisto_galileo
+          - builtin:titan_cassini
+          - builtin:triton_voyager
+          - builtin:pluto_new_horizons
+          - builtin:charon_new_horizons

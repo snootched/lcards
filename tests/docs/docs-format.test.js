@@ -34,6 +34,7 @@ const FORMATTED = [
   'doc/cards/astrometrics/points.md',
   'doc/cards/astrometrics/data.md',
   'doc/cards/astrometrics/effects.md',
+  'doc/cards/astrometrics/layers.md',
   'doc/cards/button/index.md',
   'doc/cards/button/styles.md',
   'doc/cards/button/icons.md',

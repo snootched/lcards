@@ -47,7 +47,7 @@ import { easeStep } from './bindings.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
-import { usesEffects, usesModels, flattenSystems, withObjectPatches } from './names.js';
+import { usesEffects, usesModels, usesLayers, flattenSystems, withObjectPatches } from './names.js';
 import { parseLook, lookTargets, stepLook, lookAlpha, partWeights, switchesParts, PART_KINDS } from './looks.js';
 
 const DEG = Math.PI / 180;
@@ -448,6 +448,9 @@ export function createAstroScene(host, config, options = {}) {
       textures.add(t);
       return t;
     },
+    fileUrl: (src) => fileUrl(src, 'image'),
+    // (a context that is gone uploads nothing: the scene is rebuilt when it returns)
+    uploadTexture: (t) => { try { renderer?.initTexture(t); } catch { /* at its first draw */ } },
     loadModel: (src) => {
       const models = ctx.models;
       if (!models) return null;
@@ -909,7 +912,7 @@ export function createAstroScene(host, config, options = {}) {
     rig.limits = limitsNow(baseLimits);
   }
 
-  /** @type {{ effects?: Promise<void>, models?: Promise<void> }} the lazy chunks loading */
+  /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void> }} the lazy chunks loading */
   const chunkLoads = {};
   /** Bumped per waiting build, so only the last one builds when the chunks arrive */
   let chunkWait = 0;
@@ -931,6 +934,12 @@ export function createAstroScene(host, config, options = {}) {
       want.push(chunkLoads.models ??= import('./model/index.js').then((m) => { ctx.models = m; }, (error) => {
         lcardsLog.warn('[Astrometrics] could not load the model loader:', error);
         ctx.models = null;
+      }));
+    }
+    if (usesLayers(cfg) && ctx.layers === undefined) {
+      want.push(chunkLoads.layers ??= import('./layers/index.js').then((m) => { ctx.layers = m; }, (error) => {
+        lcardsLog.warn('[Astrometrics] could not load the sphere layers:', error);
+        ctx.layers = null;
       }));
     }
     return want;

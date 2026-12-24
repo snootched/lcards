@@ -56,7 +56,7 @@ export function consoleSource(id) {
 
 /** Keys never walked for bindings: text, actions, references and what is not a setting */
 export const SKIP = new Set([
-  'id', 'type', 'tags', 'label', 'text', 'tap_action', 'hold_action', 'card', 'entity', 'src', 'image', 'at', 'object',
+  'id', 'type', 'tags', 'label', 'text', 'tap_action', 'hold_action', 'card', 'entity', 'src', 'frames', 'image', 'at', 'object',
   'part', 'cell', 'sky', 'body', 'center', 'orbit', 'points', 'from', 'to', 'point', 'color', 'colors',
   // fill.effect's colour keys (the background presets' names)
   'fill_color', 'color_a', 'color_b', 'light', 'marker', 'style', 'shape', 'pattern', 'preset', 'axis_labels', 'material',

@@ -46,7 +46,16 @@ export function buildSphere(cfg, ctx) {
   const effect = fillFor(cfg, ctx, { radius: R, base: [baseColor[0], baseColor[1], baseColor[2], num(fill.opacity, 0.85) * (baseColor[3] ?? 1)], solid: true });
   /** @type {import('three').Material} */
   let bodyMat;
+  // layers: pictures over the map, drawn by one material with the body (the layers chunk)
+  const layered = Array.isArray(cfg.layers) && cfg.layers.length && ctx.layers
+    ? ctx.layers.sphereLayers(cfg, ctx, {
+      // (shared by every pass; the body is added below and turned with it)
+      geometry: new SphereGeometry(R * 0.995, 64, 32),
+      base: effect ? null : { map: map.src ? ctx.loadTexture(String(map.src)) : null, color: baseColor, opacity: map.src ? num(map.opacity, 1) : num(fill.opacity, 0.85) }
+    })
+    : null;
   if (effect) bodyMat = effect.material;
+  else if (layered) bodyMat = /** @type {any} */ (layered.meshes[0]).material;
   else {
     const fillMat = new MeshBasicMaterial({ transparent: true, depthWrite: true });
     if (map.src) {
@@ -60,7 +69,7 @@ export function buildSphere(cfg, ctx) {
     bodyMat = fillMat;
   }
   // Just inside the grid, so the near lines pass the depth test
-  const body = new Mesh(new SphereGeometry(R * 0.995, 64, 32), bodyMat);
+  const body = new Mesh(layered ? /** @type {any} */ (layered.meshes[0]).geometry : new SphereGeometry(R * 0.995, 64, 32), bodyMat);
   // three's sphere has u = 0 at -x; turn it so the texture's centre faces +z (lon 0)
   body.rotation.y = -Math.PI / 2;
   body.renderOrder = 0;
@@ -69,9 +78,17 @@ export function buildSphere(cfg, ctx) {
   // the body's own sphere is turned: deform it in the node's frame
   body.geometry.rotateY(body.rotation.y);
   body.rotation.y = 0;
+  // the passes of layers alone (over an animated fill, or layers past eight) share the body's geometry
+  const over = layered ? layered.meshes.slice(effect ? 0 : 1) : [];
+  for (const m of over) node.add(m);
+  if (layered) {
+    out.layers = layered;
+    out.live = (key, value) => layered.live(key, value ?? null);
+    out.dispose = () => layered.dispose();
+  }
   // A mapped or painted body is the realistic part, the lines the diagram's; in the diagram look a
   // plain body (the fill colour, sharing the body's geometry) stands in for the map (looks.js)
-  if (effect || map.src) {
+  if (effect || map.src || layered) {
     const plainMat = new MeshBasicMaterial({ transparent: true, depthWrite: true });
     plainMat.color.setRGB(baseColor[0], baseColor[1], baseColor[2], SRGBColorSpace);
     plainMat.opacity = num(fill.opacity, 0.85) * (baseColor[3] ?? 1);
@@ -91,10 +108,10 @@ export function buildSphere(cfg, ctx) {
       out.gridFaces.push(wire);
       diagramOnly.push(wire);
     }
-    out.lookParts = { diagram: [face], realistic: [body], diagramOnly };
+    out.lookParts = { diagram: [face], realistic: [body, ...over], diagramOnly };
   }
   const geos = [/** @type {any} */ (face.children[0]).geometry, body.geometry];
-  out.tick = combineTicks(deformTicker(cfg, 'sphere', out, [-R, R], geos, []), scanTicker(cfg, ctx, out.gridFaces), effect?.tick);
+  out.tick = combineTicks(deformTicker(cfg, 'sphere', out, [-R, R], geos, []), scanTicker(cfg, ctx, out.gridFaces), effect?.tick, layered ? (dt) => layered.tick(dt) : null);
   bodyTurn(out);
   return out;
 }

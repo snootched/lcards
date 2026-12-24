@@ -46,6 +46,9 @@ export const DEFAULT_COLORS = {
  * @property {(url: string) => any} loadTexture - three.js texture, redraws when loaded
  * @property {typeof import('../effects/index.js') | null} [effects] - the effects chunk, when the config uses it (`usesEffects`)
  * @property {typeof import('../model/index.js') | null} [models] - the model chunk, when the config has a model (`usesModels`)
+ * @property {typeof import('../layers/index.js') | null} [layers] - the layers chunk, when a sphere has layers (`usesLayers`)
+ * @property {(src: string) => Promise<string>} [fileUrl] - where a picture is (builtin:, media-source://, a path)
+ * @property {(texture: import('three').Texture) => void} [uploadTexture] - put a texture on the GPU now, not at its first draw
  * @property {(src: string) => (Promise<import('three/examples/jsm/loaders/GLTFLoader.js').GLTF> | null)} [loadModel] - a model file, parsed (once per src)
  * @property {() => Map<string, BuiltObject>} [objects] - the scene's objects by id, live (set by buildScene)
  */
@@ -93,6 +96,7 @@ export const DEFAULT_COLORS = {
  *   builder sets it every layout pass
  * @property {(source: object, lights: { at: number[], radius: number, color: number[], level: number }[]) => void} [setLights] - a volume nebula: lights from one source (lightning), world
  * @property {(world: number[]) => boolean} [contains] - whether a world position is inside its region (a volume nebula)
+ * @property {import('../layers/sphere-layers.js').SphereLayers} [layers] - a sphere's layer set (the layers chunk)
  * @property {(key: string, value: number | null) => boolean} [live] - a setting that follows an entity, changed in place
  *   (names.js LIVE_TYPE_KEYS; a joined path such as radius.0): true when it took it; null puts the built value back
  * @property {[any, string, number[]][]} [colorInputs] - every colour the build asked for: [value, fallback, what it resolved to] (scene-builder.js; a theme change that leaves them all the same leaves the object alone)

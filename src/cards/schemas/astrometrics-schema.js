@@ -26,7 +26,8 @@ import {
 } from './common-schemas.js';
 import {
     SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
-    WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES
+    WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES,
+    LAYER_BLENDS
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
 import { scoped } from './scoped.js';
@@ -1020,6 +1021,27 @@ const sphereObject = {
                     opacity: setting('Map opacity, 0 to 1.', { minimum: 0, maximum: 1, default: 1 })
                 }
             }]
+        },
+        layers: {
+            type: 'array',
+            description: 'Pictures wrapped round the body over its image, blended in list order, the first at the bottom: clouds, a temperature field, a radar picture. Each is an equirectangular picture like image, with see-through parts. They turn with the sphere and hide with it; over a fill.effect they are drawn on the effect. Opacity and visible change in place, with a fade, and can follow an entity or a console key.',
+            'x-ui-hints': { group: 'appearance' },
+            items: {
+                type: 'object',
+                additionalProperties: false,
+                description: 'One layer: a picture (src), or several played as a loop (frames).',
+                properties: {
+                    id: { type: 'string', description: 'The layer\'s name on this sphere, unique among its layers. A rule targets it as <sphere id>.<layer id>. Default: layer#N by its place in the list.' },
+                    src: { type: 'string', assetSource: 'image', description: 'The picture: an equirectangular image, longitude 0 in the middle, see-through where the body should show. A built-in one (builtin:<name>), a path or URL (/local/clouds.png), or a Home Assistant media item (media-source://...). Give src or frames.', examples: ['/local/clouds.png'] },
+                    frames: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'Several pictures played as a loop, in order, each like src (frames wins over src). The loop starts once every picture is loaded, and holds still under reduced motion.' },
+                    interval: scoped({ key: 'frames', set: true }, { type: 'number', minimum: 50, default: 400, description: 'With frames: how long each picture of the loop shows, ms. Default 400.' }),
+                    crossfade: scoped({ key: 'frames', set: true }, { type: 'number', minimum: 0, default: 800, description: 'With frames: how long one picture fades into the next, ms, at most interval. 0 cuts. Default 800.' }),
+                    opacity: setting('Layer opacity, 0 to 1. Changes in place with a fade when it follows an entity or a console key.', { minimum: 0, maximum: 1, default: 1 }),
+                    visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the layer. It fades in and out in place when it follows an entity or a console key. A hidden layer loads nothing until it is first shown, and gives its pictures back after a minute hidden.' },
+                    blend: { type: 'string', enum: [...LAYER_BLENDS], default: 'normal', description: 'How the layer mixes with what is under it.', enumDescriptions: { normal: 'Covers what is under it', add: 'Adds its light (glows, lightning)', screen: 'Lightens without burning out (clouds, haze)' } },
+                    tags: { type: 'array', items: { type: 'string' }, description: 'Tags for rules (a rule can target tag:<name>).' }
+                }
+            }
         },
         occlude: { type: 'boolean', default: true, description: 'Hide labels and cards behind the sphere.' },
         deform: { type: 'array', items: deformSchema, description: 'Deformations of the planet, applied in order (as on a grid sphere): wobble, bend, twist, noise. The body, lines and points on it move with them.' },

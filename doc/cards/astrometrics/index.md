@@ -54,6 +54,7 @@ description: "The LCARdS Astrometrics card (custom:lcards-astrometrics-card): 3D
 | [Starters](./starters) | Every ready-made scene and part as a live card with its YAML |
 | [Points](./points) | Named places: where they sit, labels, markers, actions, cards pinned to them |
 | [Objects](./objects) | Which object type to use for what, and the keys every object takes |
+| [Sphere Layers](./layers) | Pictures over a sphere's map: clouds, a field, a loop, switched and faded from entities |
 | [Camera and Views](./camera) | Named views, controls, the on-card buttons, following a point, limits |
 | [Scene and Looks](./scene) | Units and motion, the diagram and realistic looks, stars, background, labels |
 | [Live Data](./data) | Points and settings that follow entities, templates, rules, a guided tour |
