@@ -1761,3 +1761,33 @@ borg_deassimilate:
       selector:
         text:
           multiple: true
+
+weather_refresh:
+  name: Refresh weather layers
+  description: >
+    Fetch LCARdS weather layers now, without waiting for their schedule. Only
+    layers that are enabled on the Weather sources page can be fetched.
+  fields:
+    layer:
+      name: Layer
+      description: >
+        The layer to fetch, by its id. Leave it empty to fetch every layer a
+        display is using.
+      required: false
+      example: clouds
+      selector:
+        text:
+
+weather_clear_cache:
+  name: Clear weather layer cache
+  description: >
+    Delete the weather pictures LCARdS keeps in the Home Assistant cache
+    folder. They are fetched again when a display next shows the layer.
+  fields:
+    layer:
+      name: Layer
+      description: The layer to clear, by its id. Leave it empty to clear every layer.
+      required: false
+      example: clouds
+      selector:
+        text:

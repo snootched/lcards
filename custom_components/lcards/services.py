@@ -60,6 +60,7 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import DOMAIN, LOG_LEVEL_OPTIONS, _LOG_LEVEL_MAP
 
 from . import console as console_state
+from .weather_layers.manager import manager_of as weather_manager_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -214,6 +215,8 @@ SERVICE_FLY_TO            = "fly_to"
 SERVICE_SET_CLOCK         = "set_clock"
 SERVICE_SPLIT_CHART       = "split_chart"
 SERVICE_SET_CONSOLE_STATE = "set_console_state"
+SERVICE_WEATHER_REFRESH   = "weather_refresh"
+SERVICE_WEATHER_CLEAR     = "weather_clear_cache"
 
 _ALL_SERVICES = [
     SERVICE_SET_ALERT_MODE,
@@ -236,6 +239,8 @@ _ALL_SERVICES = [
     SERVICE_SET_CLOCK,
     SERVICE_SPLIT_CHART,
     SERVICE_SET_CONSOLE_STATE,
+    SERVICE_WEATHER_REFRESH,
+    SERVICE_WEATHER_CLEAR,
 ]
 
 
@@ -434,6 +439,31 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         if error:
             raise ServiceValidationError(f"LCARdS: {error}")
         _LOGGER.info("LCARdS service: set_console_state %r (%d key(s))", call.data["console"], len(values))
+
+    def _weather(call: ServiceCall):
+        """The weather manager and the layer an action names (None: all)."""
+        manager = weather_manager_of(hass)
+        if manager is None:
+            raise ServiceValidationError("LCARdS: weather layers are not running")
+        written = call.data.get("layer")
+        if written is None:
+            return manager, None
+        layer = manager.layer_id(written)
+        if layer is None:
+            raise ServiceValidationError(f"LCARdS: unknown weather layer {written!r}")
+        return manager, layer
+
+    async def handle_weather_refresh(call: ServiceCall) -> None:
+        """Fetch one weather layer, or every layer in use, now."""
+        manager, layer = _weather(call)
+        started = manager.refresh(layer)
+        _LOGGER.info("LCARdS service: weather_refresh %r", started)
+
+    async def handle_weather_clear(call: ServiceCall) -> None:
+        """Delete the cached frames of one weather layer, or of all."""
+        manager, layer = _weather(call)
+        await manager.async_clear(layer)
+        _LOGGER.info("LCARdS service: weather_clear_cache %r", layer or "all")
 
     async def handle_clear_effect(call: ServiceCall) -> None:
         """Clear screen effects on target LCARdS frontends.
@@ -721,6 +751,18 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             vol.Optional("value"):   vol.Any(None, bool, int, float, str),
             vol.Optional("values"):  dict,
             **_TARGET_FIELDS,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_WEATHER_REFRESH, handle_weather_refresh,
+        schema=vol.Schema({
+            vol.Optional("layer"): vol.All(str, vol.Length(min=1, max=64)),
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_WEATHER_CLEAR, handle_weather_clear,
+        schema=vol.Schema({
+            vol.Optional("layer"): vol.All(str, vol.Length(min=1, max=64)),
         }),
     )
     hass.services.async_register(

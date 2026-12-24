@@ -80,15 +80,15 @@ graph TB
 | `__init__.py` | Entry point: the minimum Home Assistant version gate, static paths and WebSocket commands (`async_setup`), then log level, storage, actions, JS injection, sidebar panel and the options listener (`async_setup_entry`), and the matching cleanup (`async_unload_entry`) |
 | `frontend.py` | Registers the two static paths, injects `lcards.js?v=<version>&log=<level>` with `add_extra_js_url`, keeps one Lovelace module resource for Cast, and removes legacy resource entries |
 | `config_flow.py` | Single-instance setup flow (no input) and the options flow (panel, title, icon, log level, preview features) |
-| `websocket_api.py` | Registers the 34 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics, and the console commands from `console.py`) |
+| `websocket_api.py` | Registers the 42 `lcards/*` WebSocket commands (probe, global storage, push channel, scoped storage, event relay, device palettes, fonts, diagnostics, the console commands from `console.py` and the weather commands from `weather_layers/ws.py`) |
 | `console.py` | Console state: the four `lcards/console/*` commands, their store (`.storage/lcards_console`, saved after a short delay) and delivery to the subscriptions in a change's scope |
 | `console_rules.py` | Pure rules for console state: names, scopes, declarations, what a write stores and who hears of it, the limits ([Weather Layer Contract](../development/weather-contract#console-state)) |
-| `weather_layers/` | The weather layer catalogue (`catalogue.json`) and its JSON Schema. Data only so far: nothing fetches it yet |
+| `weather_layers/` | Weather layers: the catalogue (`catalogue.json`, its JSON Schema), the fetch schedule, the frame cache, the layer endpoint and the `lcards/weather/*` commands. See [Weather layers](#weather-layers) |
 | `fonts.py` | Pure rules for the font manager: file names and formats, font metadata (family, weight, style from TTF, OTF, WOFF and WOFF2), the fonts record and the user fonts stylesheet ([Font Manager](#font-manager)) |
 | `font_store.py` | The fonts record in storage, the fonts folder listing, the `fonts_changed` event |
 | `font_views.py` | HTTP views: the user fonts stylesheet (`/api/lcards/fonts.css`) and the admin upload (`/api/lcards/fonts/upload`) |
 | `palette.py` | Pure rules for device palettes: cleaning, lookup by device name, when a write announces `palette_changed` ([Kiosk Satellite Bridge](subsystems/kiosk-satellite-bridge.md)) |
-| `services.py` | Registers the 20 `lcards.*` actions: alert modes, frontend control, screen effects, sound, astrometrics, charts, console state, portal overlays and the Borg Easter egg |
+| `services.py` | Registers the 22 `lcards.*` actions: alert modes, frontend control, screen effects, sound, astrometrics, charts, console state, weather layers, portal overlays and the Borg Easter egg |
 | `services.yaml` | Action names, descriptions and field selectors shown in Developer tools > Actions and the automation editor |
 | `storage.py` | `LCARdSStorage`: a flat key/value store on Home Assistant's `Store` helper (`.storage/lcards`), with the `_user_<id>` / `_device_<id>` record helpers |
 | `media_source.py` | `LCARdSMediaSource`: a read-only "LCARdS" folder in Home Assistant's media browser (bundled images, sounds, ship blueprints, models, and the user's own models) |
@@ -340,6 +340,14 @@ Saving reloads the entry (unload, then setup), so every option applies without a
 | `lcards/console/get` | any user | `console.ws_console_get` | `console`, `device_id?` | `{ console, scope, declaration, values }` |
 | `lcards/console/set` | any user (20 writes in 10 seconds per connection) | `console.ws_console_set` | `console`, `device_id?`, `values`, `origin?`, `seq?` | `{ console, scope }`; `invalid_format`, `rate_limited` |
 | `lcards/console/declare` | admin | `console.ws_console_declare` | `console`, `scope` (`null` removes), `keys?` | `{ console, changed, declaration }` |
+| `lcards/weather/catalogue` | any user | `weather_layers.ws` | none | the catalogue with `enabled`, `available` and `source` on each layer |
+| `lcards/weather/frames` | any user | `weather_layers.ws` | `layer` | `{ contract, layer, source, offered, frames }` |
+| `lcards/weather/status` | any user | `weather_layers.ws` | none | per layer: in use, last and next fetch, frames, bytes, last error. Never a key |
+| `lcards/weather/subscribe` | any user | `weather_layers.ws` | `layers` | empty result; the layers stay in use while the subscription is open |
+| `lcards/weather/settings/get` | admin | `weather_layers.ws` | none | the settings record; a key is reported only as `has_key` |
+| `lcards/weather/settings/set` | admin | `weather_layers.ws` | `changes` | the merged record, keys masked; `invalid_format` names the field |
+| `lcards/weather/clear` | admin | `weather_layers.ws` | `layer?` | deletes cached frames of one layer, or of all |
+| `lcards/weather/refresh` | admin | `weather_layers.ws` | `layer?` | `{ layers }`: the layers a fetch was started for |
 
 The user commands always take the user ID from `connection.user.id`, never from the request. A device ID is a routing key the browser chooses (a UUID in `localStorage`), not a credential. What each storage command does to the store, and the `replace` semantics, are in [Persistent Storage](internals/storage); the client wrapper is [Scoped Settings](subsystems/scoped-settings#websocket-commands); call examples are in [Backend API](../development/backend-api).
 
@@ -353,7 +361,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `version` | `DOMAIN_VERSION`, the full version with any `-dev.N` suffix |
 | `storage_key_count` | number of top-level keys in the store (scoped records included), or `null` before `async_setup_entry` |
 | `options` | the five options with defaults filled in, or `null` when there is no config entry |
-| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state"]` |
+| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state", "weather_layers"]` |
 
 | Capability | Meaning |
 |---|---|
@@ -364,6 +372,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `fonts` | The font manager: `lcards/fonts/*`, `/api/lcards/fonts.css` and the upload view |
 | `fonts_native` | `lcards/fonts/native`, the font list for native apps |
 | `console_state` | The `lcards/console/*` commands |
+| `weather_layers` | The layer endpoint (`/api/lcards/weather/*`) and the `lcards/weather/*` commands |
 
 Capabilities let a newer frontend run against an older backend: the frontend checks for a capability before using the feature ([Integration Service: capabilities](subsystems/integration-service#capabilities)).
 
@@ -412,6 +421,36 @@ Layer C: `tests/ha/fonts.spec.js`. The rules in node: `tests/support/fonts.test.
 
 ---
 
+## Weather Layers
+
+`weather_layers/` fetches pictures of the weather once on the server and serves them to every display from a cache, so no display contacts a weather provider. The formats other code may rely on (the catalogue, the endpoint, the frame list) are the [Weather Layer Contract](../development/weather-contract); this section is how the package is built.
+
+| Module | Holds |
+|---|---|
+| `policy.py` | Every decision, as pure functions with no Home Assistant imports: reading the catalogue and the settings, what a source offers, the model run that covers a time, the request for a frame, what a reply means, which frame to fetch next, in use, the request budget, eviction, which frame the endpoint serves. Run from `tests/support/weather-policy.test.js` |
+| `cache.py` | The files: one per frame, named by data time and run, an `index.json` per layer and source, scaled copies, the rebuild from file names. Synchronous, always called in an executor job. Pillow is imported only where a picture is opened |
+| `catalogue.py` | Loads `catalogue.json` once at start in an executor job; a bad entry is logged and left out |
+| `store.py` | The settings store, `.storage/lcards_weather` |
+| `fetcher.py` | One function that sends a request it was handed, on Home Assistant's shared session, and returns the reply |
+| `manager.py` | The running state: subscriptions, the 15 second tick, at most two fetches at once, storing, the `weather_frame` event, status, the administrator's commands |
+| `views.py` | The four endpoint views |
+| `ws.py` | The eight `lcards/weather/*` commands |
+
+- **Registered once, started with the entry.** The views and commands are registered in `async_setup` and look the manager up in `hass.data` per request, because `async_setup_entry` runs again on every options change and a view cannot be registered twice. The manager starts in `async_setup_entry` and stops in `async_unload_entry`. A failure to start is logged and never stops the cards from loading.
+- **Everything starts off.** A layer is fetched only while it is enabled (an administrator, on the Weather sources page), available (a source that needs a key has one) and in use: a `lcards/weather/subscribe` subscription names it, one closed within the last ten minutes, or it was requested through the endpoint within the longer of 24 hours and three of its steps. Last-use times are written to the index, so they survive a restart.
+- **The schedule.** Each layer in use is looked at every `refresh` seconds plus up to 10%. One look fetches at most one frame: the newest if the cache lacks it, else one older frame back to the layer's history. A forecast keeps the frame for the valid time now, from the newest listed run that covers it; future frames are fetched only when a display asks, at most four per layer per cycle.
+- **Provider rules.** Every request sets `User-Agent: LCARdS/<version> (+https://lcards.unimatrix01.ca)`, sends no `Cache-Control` or `Pragma` header and no cache-busting value, and is conditional where the source gave an `ETag` or `Last-Modified`. Sources that list their times are asked with a per-layer capabilities request. Each host has a budget of 30 requests a minute and 2,000 a day; a fetch over it waits for the next cycle. `tests/support/weather-policy.test.js` asserts each of these on the requests `policy.py` builds and runs the schedule for a simulated 48 hours.
+- **A reply is a frame only if it is a picture.** A WMS can answer status 200 with an XML error. `policy.classify_reply()` reads the first bytes, and `cache.inspect()` decodes the picture with Pillow. A fully transparent picture for a time newer than the layer's `settle` is "not published yet" and is not stored.
+- **Failures** back off 1, 2, 4 minutes and so on to an hour, with one warning in the log per streak. Error text has stored keys taken out before it is kept or logged.
+- **Keys.** The settings store is not the LCARdS settings store, which any signed-in user can read. `lcards/weather/settings/get` reports a key only as `has_key`, and diagnostics leave the store out.
+- **The cache** is `hass.config.cache_path("lcards", "weather")` (`.cache/lcards/weather/`), which Home Assistant leaves out of backups. Anything in it can vanish. After each store, frames older than a layer's history go first, then the oldest across all layers while the total is over the size cap; the newest frame of a layer in use always stays.
+- **Layers with a box** (the North American radar) are asked for the whole globe at the cached size, so the source returns a transparent picture with the data in place. Nothing is composed on the server.
+- **A development catalogue.** `lcards_weather_dev.json` in the Home Assistant config folder, in the catalogue's format, is added to the shipped catalogue at start (logged as a warning). The Home Assistant test suite uses it to point test layers at a local fixture server (`tests/ha/weather-fixture.mjs`), because tests never contact a provider.
+
+**Checking a change.** The pure modules run from node (`tests/support/weather-policy.test.js`). The manager can be driven end to end without the running Home Assistant by `tests/ha/weather_smoke.py`, which runs inside the dev container's Python against a fixture source of its own. The views, commands and actions need a restart and are covered by the Home Assistant suite.
+
+---
+
 ## Logging
 
 All Python files use `logging.getLogger(__name__)` under `custom_components.lcards`.
@@ -452,6 +491,8 @@ The `lcards.set_log_level` action changes both at runtime without saving the opt
 | `lcards.split_chart` | `card_id`, `split?` (`toggle`, `split`, `join`) | `split_chart` event | same, targeted |
 | `lcards.set_clock` | `card_id`, `date` and/or `rate` | `set_clock` event | same, targeted |
 | `lcards.set_console_state` | `console`, `key` and `value`, or `values` | writes a shared console; refused for a device or user console | writes each targeted device's or user's record of the console. No event: subscribers hear on `lcards/console/subscribe` |
+| `lcards.weather_refresh` | `layer?` | fetches one layer, or every layer in use, now. No event until a frame is stored (`weather_frame`) | not targeted |
+| `lcards.weather_clear_cache` | `layer?` | deletes cached frames of one layer, or of all | not targeted |
 | `lcards.show_portal_card` | `content`, `layers?`, `position?`, `width?`, `height?`, `duration?`, `dismiss?` | `show_portal_card` event | same, targeted |
 | `lcards.clear_portal_card` | none | `clear_portal_card` event | same, targeted |
 | `lcards.borg_assimilate` | `intro_duration?`, `transition_style?`, `site_count?`, `tendrils_per_site?`, `tendril_length?`, `particle_count?`, `renderer?`, `cube?`, `corruption?`, `overrun?`, `suppress_persistent?`, `font_swap?`, `palette_hue?` (0-359), `sound?`, `intro_layers?`, `persistent_layers?` | `borg_assimilate` event | same, targeted |

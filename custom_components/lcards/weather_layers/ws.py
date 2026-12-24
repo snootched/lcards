@@ -1,0 +1,145 @@
+"""Weather layers: the ``lcards/weather/*`` websocket commands.
+
+Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe`` (the
+contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
+``refresh``. A provider key never leaves the server: ``settings/get`` reports
+only that one is stored.
+
+Registered once from ``async_setup_ws``; each looks the manager up per request.
+"""
+from __future__ import annotations
+
+import probatio as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant
+
+from ..const import DOMAIN
+from . import policy
+from .manager import manager_of
+
+_NOT_RUNNING = "not_running"
+_UNAUTHORIZED = "unauthorized"
+_INVALID = "invalid_format"
+_NOT_FOUND = "not_found"
+
+_LAYER = vol.All(str, vol.Length(min=1, max=64))
+
+
+def _manager(hass, connection, msg, admin: bool = False):
+    if admin and not connection.user.is_admin:
+        connection.send_error(msg["id"], _UNAUTHORIZED, "Admin access required")
+        return None
+    manager = manager_of(hass)
+    if manager is None:
+        connection.send_error(msg["id"], _NOT_RUNNING, "LCARdS weather layers are not running")
+    return manager
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/catalogue"})
+@websocket_api.async_response
+async def ws_weather_catalogue(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/catalogue: the catalogue with enabled, available and the source in use."""
+    manager = _manager(hass, connection, msg)
+    if manager is not None:
+        connection.send_result(msg["id"], policy.public_catalogue(manager.catalogue, manager.settings))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/frames", vol.Required("layer"): _LAYER})
+@websocket_api.async_response
+async def ws_weather_frames(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/frames: what one layer's source offers and what the cache holds."""
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    lid = manager.layer_id(msg["layer"])
+    frames = manager.frames(lid) if lid else None
+    if frames is None:
+        connection.send_error(msg["id"], _NOT_FOUND, "Unknown layer")
+        return
+    connection.send_result(msg["id"], frames)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/status"})
+@websocket_api.async_response
+async def ws_weather_status(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/status: per layer, last and next fetch, bytes cached, last error."""
+    manager = _manager(hass, connection, msg)
+    if manager is not None:
+        connection.send_result(msg["id"], manager.status())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/subscribe", vol.Required("layers"): vol.All([_LAYER], vol.Length(max=64))})
+@websocket_api.async_response
+async def ws_weather_subscribe(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/subscribe: keep the named layers in use while the subscription is open."""
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    connection.subscriptions[msg["id"]] = manager.hold(msg["layers"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/settings/get"})
+@websocket_api.async_response
+async def ws_weather_settings_get(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/settings/get (administrator): the record, keys masked."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is not None:
+        connection.send_result(msg["id"], policy.masked_settings(manager.settings))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/settings/set", vol.Required("changes"): dict})
+@websocket_api.async_response
+async def ws_weather_settings_set(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/settings/set (administrator): merge changes; the schedule looks again."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is None:
+        return
+    error = await manager.async_set(msg["changes"])
+    if error:
+        connection.send_error(msg["id"], _INVALID, error)
+        return
+    connection.send_result(msg["id"], policy.masked_settings(manager.settings))
+
+
+def _one_layer(manager, connection, msg):
+    """(ok, layer id or None for all)."""
+    if "layer" not in msg or msg["layer"] is None:
+        return True, None
+    lid = manager.layer_id(msg["layer"])
+    if lid is None:
+        connection.send_error(msg["id"], _NOT_FOUND, "Unknown layer")
+        return False, None
+    return True, lid
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/clear", vol.Optional("layer"): vol.Any(None, _LAYER)})
+@websocket_api.async_response
+async def ws_weather_clear(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/clear (administrator): delete the cached frames of one layer, or of all."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is None:
+        return
+    ok, lid = _one_layer(manager, connection, msg)
+    if ok:
+        await manager.async_clear(lid)
+        connection.send_result(msg["id"], {"layer": lid})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/refresh", vol.Optional("layer"): vol.Any(None, _LAYER)})
+@websocket_api.async_response
+async def ws_weather_refresh(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/refresh (administrator): fetch one layer, or every layer in use, now."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is None:
+        return
+    ok, lid = _one_layer(manager, connection, msg)
+    if ok:
+        connection.send_result(msg["id"], {"layers": manager.refresh(lid)})
+
+
+COMMANDS = (
+    ws_weather_catalogue, ws_weather_frames, ws_weather_status, ws_weather_subscribe,
+    ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh,
+)

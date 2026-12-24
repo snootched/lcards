@@ -63,6 +63,8 @@ from .support import async_collect_backend_diagnostics
 from .device_access import OWNER_KEY, device_read_allowed, device_write_data, record_owner
 from .palette import palette_change, palette_for_name
 from . import console as console_state
+from . import weather_layers
+from .weather_layers import ws as weather_ws
 from . import font_store
 from .font_views import CSS_URL
 from .fonts import (
@@ -199,6 +201,8 @@ def async_setup_ws(hass: HomeAssistant) -> None:
         ws_lcards_diagnostics,
         # Console state (console.py): subscribe, get, set, declare
         *console_state.COMMANDS,
+        # Weather layers (weather_layers/ws.py): catalogue, frames, status, subscribe, settings, clear, refresh
+        *weather_ws.COMMANDS,
     )
     for cmd in commands:
         websocket_api.async_register_command(hass, cmd)
@@ -259,7 +263,8 @@ async def ws_lcards_info(
             # storage_get_many: lcards/storage/get_many reads several global keys at once.
             # kiosk_palette: lcards/palette/get and the palette_changed event.
             # console_state: the lcards/console/* commands (console.py).
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY],
+            # weather_layers: the layer endpoint and the lcards/weather/* commands (weather_layers/).
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY, weather_layers.CAPABILITY],
         },
     )
 

@@ -23,6 +23,7 @@ moved_anchors:
 | [Astrometrics](#astrometrics-actions) | `lcards.fly_to`, `lcards.set_clock` |
 | [Charts](#chart-actions) | `lcards.split_chart` |
 | [Consoles](#console-actions) | `lcards.set_console_state` |
+| [Weather Layers](#weather-layer-actions) | `lcards.weather_refresh`, `lcards.weather_clear_cache` |
 | [Portal Overlay](#portal-overlay-actions) | `lcards.show_portal_card`, `lcards.clear_portal_card` |
 | [Borg Assimilation](#borg-assimilation-actions) | `lcards.borg_assimilate`, `lcards.borg_deassimilate` |
 | [Frontend Control](#frontend-control-actions) | `lcards.reload`, `lcards.set_log_level` |
@@ -513,6 +514,43 @@ data:
 | `value` | number / boolean / string | removes the key | The value for `key`. A string holds at most 256 characters |
 | `values` | object | - | Several keys and their values |
 | [Targeting](#targeting) | - | none | `target_device_ids`, `target_device_names`, `target_user_ids`, `target_user_names`. Required for a console kept per device or per user |
+
+---
+
+## Weather Layer Actions
+
+**Fetch weather layers now, or empty their cache.** LCARdS fetches the weather pictures a display is showing on a schedule and keeps them in the Home Assistant cache folder; these two actions step in by hand or from an automation.
+
+- Only layers an administrator enabled on the Weather sources page are ever fetched.
+- Neither action takes a target: the pictures are shared by every display.
+
+### lcards.weather_refresh
+
+**Fetches one layer, or every layer a display is using, without waiting for its schedule.**
+
+```yaml
+# Fetch the cloud layer now
+action: lcards.weather_refresh
+data:
+  layer: clouds
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `layer` | string | every layer in use | The layer's id |
+
+### lcards.weather_clear_cache
+
+**Deletes the cached pictures of one layer, or of all.** They are fetched again when a display next shows the layer.
+
+```yaml
+# Delete every cached weather picture
+action: lcards.weather_clear_cache
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `layer` | string | every layer | The layer's id |
 
 ---
 

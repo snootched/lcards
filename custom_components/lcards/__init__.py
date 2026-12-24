@@ -48,6 +48,7 @@ from .storage import LCARdSStorage
 from .websocket_api import async_setup_ws
 from .font_views import async_register_font_views
 from .services import async_setup_services, async_remove_services
+from . import weather_layers
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -71,6 +72,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await async_register_static_path(hass)
     async_setup_ws(hass)
     async_register_font_views(hass)
+    # The weather layer endpoint: registered once here; the manager starts with the config entry.
+    weather_layers.async_register(hass)
     # Ensure hass.data[DOMAIN] exists so storage + frontend can write to it
     # before a config entry is active (e.g. the resource_url key).
     hass.data.setdefault(DOMAIN, {})
@@ -150,6 +153,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     storage = await LCARdSStorage(hass).async_load()
     hass.data.setdefault(DOMAIN, {})["storage"] = storage
 
+    # Weather layers: the catalogue, the cache and the fetch schedule. Nothing is
+    # fetched until an administrator enables a layer and a display shows it.
+    try:
+        await weather_layers.async_setup_weather_layers(hass)
+    except Exception:  # noqa: BLE001 - weather layers must never stop the cards from loading
+        _LOGGER.exception("LCARdS: weather layers could not start")
+
     # Register HA services (lcards.red_alert, lcards.set_alert_mode, etc.)
     await async_setup_services(hass)
 
@@ -187,6 +197,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """
     _LOGGER.debug("LCARdS: unloading config entry")
     async_remove_services(hass)
+    await weather_layers.async_unload_weather_layers(hass)
     await async_remove_frontend_script_resource(hass)
 
     try:

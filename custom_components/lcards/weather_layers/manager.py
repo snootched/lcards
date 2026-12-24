@@ -1,0 +1,515 @@
+"""Weather layers: the manager.
+
+Holds what is in use, runs the schedule, fetches inside the request budget,
+stores frames and answers the endpoint. Every decision is asked of policy.py;
+every file is touched in an executor job through cache.py; every request goes
+through fetcher.py.
+
+One manager exists while the config entry is set up (``hass.data``); the views
+and websocket commands are registered once at start and look it up per request.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import time
+from datetime import timedelta
+from email.utils import parsedate_to_datetime
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
+
+from ..const import DOMAIN, DOMAIN_VERSION
+from . import cache, policy
+from .fetcher import FetchError, async_get
+from .store import WeatherStore
+
+_LOGGER = logging.getLogger(__name__)
+
+CAPABILITY = "weather_layers"
+DATA = f"{DOMAIN}_weather"
+TICK = timedelta(seconds=15)
+EVENT = "lcards_event"
+USE_WRITE_EVERY = 600.0
+RETRY_AFTER = 10
+
+
+class WeatherManager:
+    """The loaded catalogue, settings, cache indexes and the schedule."""
+
+    def __init__(self, hass: HomeAssistant, catalogue: dict, root: str) -> None:
+        self.hass = hass
+        self.catalogue = catalogue
+        self.root = root
+        self.store = WeatherStore(hass, catalogue)
+        self.indexes: dict = {}
+        self._caps: dict = {}          # (layer, source) -> {"data", "at"}
+        self._state: dict = {}         # layer -> schedule and status
+        self._subs: dict = {}          # layer -> open subscriptions naming it
+        self._released: dict = {}      # layer -> when its last subscription closed
+        self._budget: dict = {}        # host -> request times
+        self._busy: set = set()        # layers with a check running
+        self._pending: dict = {}       # (layer, time) -> task of an on-demand fetch
+        self._use_written: dict = {}
+        self._slots = asyncio.Semaphore(policy.MAX_CONCURRENT)
+        self._tasks: set = set()
+        self._unsub = None
+
+    @property
+    def settings(self) -> dict:
+        return self.store.settings
+
+    # ── Start and stop ───────────────────────────────────────────────────────
+
+    async def async_start(self) -> None:
+        await self.store.async_load()
+        self.indexes = await self.hass.async_add_executor_job(cache.read_all, self.root)
+        self._unsub = async_track_time_interval(self.hass, self._tick, TICK)
+
+    async def async_stop(self) -> None:
+        if self._unsub:
+            self._unsub()
+            self._unsub = None
+        for task in list(self._tasks):
+            task.cancel()
+        self._tasks.clear()
+
+    def _spawn(self, coro) -> asyncio.Task:
+        task = self.hass.async_create_background_task(coro, "lcards weather")
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    # ── Lookups ──────────────────────────────────────────────────────────────
+
+    def layer_id(self, text) -> str | None:
+        return policy.layer_id(self.catalogue, text)
+
+    def feed(self, layer: str) -> dict | None:
+        return policy.feed_of(self.catalogue, self.settings, layer)
+
+    def _folder(self, layer: str, feed: dict) -> str | None:
+        return cache.feed_dir(self.root, layer, feed["source"])
+
+    def _index(self, layer: str, feed: dict) -> dict:
+        return self.indexes.setdefault((layer, feed["source"]), cache.empty_index())
+
+    def _st(self, layer: str) -> dict:
+        return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "demand": [0.0, 0]})
+
+    def _keys(self) -> list:
+        return list(self.settings["keys"].values())
+
+    def _usable(self, layer: str) -> bool:
+        state = policy.layer_state(self.catalogue, self.settings, layer)
+        return state["enabled"] and state["available"]
+
+    def _in_use(self, layer: str, feed: dict, now: float) -> bool:
+        index = self._index(layer, feed)
+        step = policy.duration(feed["time"].get("step")) or 0.0
+        return policy.in_use(self._subs.get(layer, 0) > 0, self._released.get(layer), index.get("last_used"), now, step)
+
+    # ── In use ───────────────────────────────────────────────────────────────
+
+    @callback
+    def hold(self, layers: list):
+        """Keep layers in use while a subscription is open; returns the release."""
+        held = [lid for lid in {self.layer_id(x) for x in layers} if lid]
+        for lid in held:
+            self._subs[lid] = self._subs.get(lid, 0) + 1
+            self._st(lid)["next"] = min(self._st(lid)["next"], time.time())
+
+        @callback
+        def _release() -> None:
+            now = time.time()
+            for lid in held:
+                self._subs[lid] = max(0, self._subs.get(lid, 0) - 1)
+                if not self._subs[lid]:
+                    self._released[lid] = now
+
+        return _release
+
+    def _mark_used(self, layer: str, feed: dict, now: float) -> None:
+        """A request through the endpoint counts as use; the time is saved now and then so it survives a restart."""
+        index = self._index(layer, feed)
+        index["last_used"] = now
+        key = (layer, feed["source"])
+        if now - self._use_written.get(key, 0.0) > USE_WRITE_EVERY:
+            self._use_written[key] = now
+            folder = self._folder(layer, feed)
+            if folder:
+                self.hass.async_add_executor_job(_write_index_quietly, folder, dict(index, frames=list(index["frames"])))
+
+    # ── Schedule ─────────────────────────────────────────────────────────────
+
+    @callback
+    def _tick(self, _now=None) -> None:
+        now = time.time()
+        for layer in self.catalogue["layers"]:
+            if layer in self._busy or not self._usable(layer):
+                continue
+            feed = self.feed(layer)
+            if feed is None or self._st(layer)["next"] > now or not self._in_use(layer, feed, now):
+                continue
+            self._busy.add(layer)
+            self._spawn(self._check(layer, feed))
+
+    async def _check(self, layer: str, feed: dict, force: bool = False) -> None:
+        """One scheduled look at a layer: the newest frame first, else one older frame."""
+        state = self._st(layer)
+        try:
+            async with self._slots:
+                outcome = await self._check_once(layer, feed, force)
+        except FetchError as err:
+            outcome = policy.redact(err, self._keys())
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - one layer's trouble must not stop the schedule
+            _LOGGER.exception("LCARdS: weather layer %s", layer)
+            outcome = policy.redact(f"{type(err).__name__}: {err}", self._keys())
+        finally:
+            self._busy.discard(layer)
+        now = time.time()
+        if outcome is None:
+            state.update(failures=0, error=None, error_at=None, next=policy.next_check(now, feed["refresh"], random.random()))
+        elif outcome == "wait":  # over the request budget: the next cycle
+            state["next"] = policy.next_check(now, feed["refresh"], random.random())
+        else:
+            state["failures"] += 1
+            if state["failures"] == 1:  # one warning per streak, not per attempt
+                _LOGGER.warning("LCARdS: weather layer %s could not be fetched: %s", layer, outcome)
+            state.update(error=outcome, error_at=now, next=now + policy.retry_delay(state["failures"]))
+
+    async def _check_once(self, layer: str, feed: dict, force: bool) -> str | None:
+        now = time.time()
+        if feed["time"]["mode"] == "latest":
+            return await self._fetch_latest(layer, feed, force)
+        caps = await self._capabilities(layer, feed, fresh=True)
+        if caps == "wait":
+            return "wait"
+        index = self._index(layer, feed)
+        state = self._st(layer)
+        state["skip"] = {t: until for t, until in state["skip"].items() if until > now}
+        frames = index["frames"]
+        if feed["time"]["mode"] == "forecast" and caps:
+            # A frame from a run that a newer one has replaced counts as missing.
+            frames = [f for f in frames if f.get("run") == policy.run_for(caps, f["time"])]
+        wanted = policy.wanted_times(feed, self.settings["layers"].get(layer), caps, now)
+        target = policy.next_fetch(wanted, frames, state["skip"])
+        if target is None:
+            return None
+        return await self._fetch_frame(layer, feed, target, caps)
+
+    async def _capabilities(self, layer: str, feed: dict, fresh: bool = False):
+        """The source's own list of times, read again at most once per refresh."""
+        key = (layer, feed["source"])
+        request = policy.capabilities_request(feed, DOMAIN_VERSION, *self._auth(feed))
+        if request is None:
+            return None
+        held = self._caps.get(key)
+        now = time.time()
+        if held and (not fresh or now - held["at"] < feed["refresh"] * 0.9):
+            return held["data"]
+        if not self._spend(request["url"], now):
+            return held["data"] if held else "wait"
+        status, _headers, body = await async_get(async_get_clientsession(self.hass), request, 2_000_000)
+        if status != 200:
+            raise FetchError(f"capabilities: status {status}")
+        data = policy.read_capabilities(body)
+        if not data["times"]:
+            raise FetchError("capabilities: the source lists no times")
+        self._caps[key] = {"data": data, "at": now}
+        return data
+
+    def _auth(self, feed: dict) -> tuple:
+        source = self.catalogue["sources"].get(feed["source"], {})
+        return source.get("auth"), self.settings["keys"].get(feed["source"])
+
+    def _spend(self, url: str, now: float) -> bool:
+        host = policy.host_of(url)
+        allowed, kept = policy.budget_allows(self._budget.get(host, []), now)
+        self._budget[host] = kept
+        return allowed
+
+    async def _fetch_frame(self, layer: str, feed: dict, target: float, caps, again: bool = True) -> str | None:
+        """Fetch and store one dated or forecast frame. Returns None, "wait" or an error text."""
+        run = None
+        if feed["time"]["mode"] == "forecast":
+            run = policy.run_for(caps or {}, target)
+            if run is None:
+                return "no model run covers that time"
+        request = policy.frame_request(feed, DOMAIN_VERSION, target, run, None, None, *self._auth(feed))
+        now = time.time()
+        if not self._spend(request["url"], now):
+            return "wait"
+        status, headers, body = await async_get(async_get_clientsession(self.hass), request)
+        kind, detail = policy.classify_reply(status, headers.get("content-type"), body[:600])
+        if kind == "nomatch" and again and caps is not None:
+            # The run has gone or does not cover the time: read the list again, ask once more.
+            self._caps.pop((layer, feed["source"]), None)
+            caps = await self._capabilities(layer, feed, fresh=True)
+            if caps == "wait":
+                return "wait"
+            return await self._fetch_frame(layer, feed, target, caps, again=False)
+        if kind != "frame":
+            return detail or kind
+        decodes, transparent = await self.hass.async_add_executor_job(cache.inspect, body)
+        if not decodes:
+            return "the reply does not decode as a picture"
+        state = self._st(layer)
+        settle = policy.duration(feed["time"].get("settle"))
+        if transparent and settle is not None and now - target < settle:
+            # Not published yet: nothing is stored, and it is asked for again next cycle.
+            state["skip"][target] = now + feed["refresh"] * 0.9
+            return None
+        frame = policy.frame_record(target, run, feed["time"].get("basis", "observed"), now, 0 if transparent else len(body), detail, transparent)
+        await self._store(layer, feed, frame, None if transparent else body)
+        return None
+
+    async def _fetch_latest(self, layer: str, feed: dict, force: bool) -> str | None:
+        """A newest-only source: one conditional request; an unchanged reply stores nothing."""
+        index = self._index(layer, feed)
+        now = time.time()
+        if not force and isinstance(index.get("expires"), (int, float)) and index["expires"] > now:
+            return None  # the source said its picture is good until then
+        request = policy.frame_request(feed, DOMAIN_VERSION, None, None, index.get("etag"), index.get("modified"), *self._auth(feed))
+        if not self._spend(request["url"], now):
+            return "wait"
+        status, headers, body = await async_get(async_get_clientsession(self.hass), request)
+        age = policy.max_age(headers.get("cache-control"))
+        index["expires"] = now + age if age else None
+        kind, detail = policy.classify_reply(status, headers.get("content-type"), body[:600])
+        if kind == "unchanged":
+            self._st(layer)["last_fetch"] = now
+            return None
+        if kind != "frame":
+            return detail or kind
+        decodes, transparent = await self.hass.async_add_executor_job(cache.inspect, body)
+        if not decodes or transparent:
+            return "the reply does not decode as a picture" if not decodes else "the picture is empty"
+        modified = None
+        if headers.get("last-modified"):
+            try:
+                modified = parsedate_to_datetime(headers["last-modified"]).timestamp()
+            except (TypeError, ValueError):
+                modified = None
+        sidecar = None
+        side = policy.sidecar_request(feed, DOMAIN_VERSION)
+        if side is not None and self._spend(side["url"], now):
+            try:
+                side_status, _h, side_body = await async_get(async_get_clientsession(self.hass), side, 1_000_000)
+                sidecar = json.loads(side_body) if side_status == 200 else None
+            except (FetchError, ValueError):
+                sidecar = None
+        when, basis = policy.frame_time(feed, now, modified, sidecar)
+        index["etag"] = headers.get("etag")
+        index["modified"] = headers.get("last-modified")
+        frame = policy.frame_record(when, None, basis, now, len(body), detail, False, headers.get("etag"))
+        await self._store(layer, feed, frame, body)
+        return None
+
+    async def _store(self, layer: str, feed: dict, frame: dict, data) -> None:
+        folder = self._folder(layer, feed)
+        if folder is None:
+            return
+        index = self._index(layer, feed)
+        await self.hass.async_add_executor_job(cache.store_frame, folder, index, frame, data)
+        self._st(layer)["last_fetch"] = frame["fetched"]
+        await self._evict()
+        self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": layer, "time": policy.iso(frame["time"]), "run": policy.iso(frame.get("run"))})
+
+    async def _evict(self) -> None:
+        now = time.time()
+        feeds = []
+        for (layer, source), index in self.indexes.items():
+            entry = self.catalogue["layers"].get(layer)
+            feed = next((f for f in entry["sources"] if f["source"] == source), None) if entry else None
+            if feed is None:
+                continue
+            history, keep = policy.history_of(feed, self.settings["layers"].get(layer))
+            active = self.feed(layer)
+            feeds.append({
+                "key": (layer, source), "frames": index["frames"], "history": history, "keep": keep,
+                "step": policy.duration(feed["time"].get("step")) or 0.0,
+                "in_use": active is not None and active["source"] == source and self._in_use(layer, feed, now),
+            })
+        drops: dict = {}
+        for key, when, run in policy.evict(feeds, self.settings["cache_max_mb"] * 1024 * 1024, now):
+            drops.setdefault(key, []).append((when, run))
+        for (layer, source), items in drops.items():
+            folder = cache.feed_dir(self.root, layer, source)
+            if folder:
+                await self.hass.async_add_executor_job(cache.drop_frames, folder, self.indexes[(layer, source)], items)
+
+    # ── The endpoint ─────────────────────────────────────────────────────────
+
+    def frames(self, layer: str) -> dict | None:
+        """The contract's frame list of a layer."""
+        feed = self.feed(layer)
+        if feed is None:
+            return None
+        held = self._caps.get((layer, feed["source"]))
+        index = self._index(layer, feed)
+        return {
+            "contract": policy.CONTRACT, "layer": layer, "source": feed["source"],
+            "offered": policy.offered(feed, held["data"] if held else None, time.time()),
+            "frames": [policy.public_frame(f) for f in index["frames"]],
+        }
+
+    async def async_frame(self, layer: str, when: float | None, width=None) -> tuple:
+        """What the endpoint answers for a time (None: the newest).
+
+        ``("frame", frame, bytes, source)``, ``("fetching", seconds)``,
+        ``("none", nearest frame or None)`` or ``("disabled",)``.
+        """
+        feed = self.feed(layer)
+        if feed is None or not self._usable(layer):
+            return ("disabled",)
+        now = time.time()
+        self._mark_used(layer, feed, now)
+        self._st(layer)["next"] = min(self._st(layer)["next"], now)  # a layer just come into use is looked at now
+        index = self._index(layer, feed)
+        frames = index["frames"]
+        exact = next((f for f in frames if when is not None and f["time"] == when and not f.get("empty")), None)
+        frame = exact or policy.choose_frame(frames, when, policy.max_gap_of(feed))
+        if frame is None and when is not None and feed["time"]["mode"] != "latest":
+            # Nothing cached near that time: fetch it if the source offers it.
+            held = self._caps.get((layer, feed["source"]))
+            caps = held["data"] if held else None
+            if caps is None and feed["time"].get("discover") == "capabilities":
+                self._ask(layer, feed, None)
+                return ("fetching", RETRY_AFTER)
+            target = policy.snap(feed, caps, when, now)
+            if target is not None and not any(f["time"] == target for f in frames):
+                if self._ask(layer, feed, target):
+                    return ("fetching", RETRY_AFTER)
+        if frame is None and not frames and not self._st(layer)["failures"]:
+            # Nothing fetched yet for a layer that has just come into use.
+            self._tick()
+            return ("fetching", RETRY_AFTER)
+        if frame is None:
+            return ("none", policy.nearest_frame(frames, when) if when is not None else None)
+        folder = self._folder(layer, feed)
+        native = feed["size"][0]
+        scaled = width if width in policy.SIZES and width < native else None
+        data = await self.hass.async_add_executor_job(cache.read_frame, folder, frame, scaled) if folder else None
+        if data is None:  # the file has gone: the cache rebuilds
+            frames.remove(frame)
+            return ("none", None)
+        return ("frame", frame, data, feed["source"])
+
+    def _ask(self, layer: str, feed: dict, target) -> bool:
+        """Start an on-demand fetch, at most a few per layer per cycle. False when over that limit."""
+        key = (layer, target)
+        if key in self._pending:
+            return True
+        now = time.time()
+        demand = self._st(layer)["demand"]
+        if now - demand[0] > feed["refresh"]:
+            demand[0], demand[1] = now, 0
+        if demand[1] >= policy.ON_DEMAND_PER_CYCLE:
+            return False
+        demand[1] += 1
+        task = self._spawn(self._on_demand(layer, feed, target))
+        self._pending[key] = task
+        task.add_done_callback(lambda _t: self._pending.pop(key, None))
+        return True
+
+    async def _on_demand(self, layer: str, feed: dict, target) -> None:
+        state = self._st(layer)
+        try:
+            async with self._slots:
+                caps = await self._capabilities(layer, feed)
+                if caps == "wait" or target is None:
+                    return
+                outcome = await self._fetch_frame(layer, feed, target, caps)
+        except FetchError as err:
+            outcome = policy.redact(err, self._keys())
+        if outcome not in (None, "wait"):
+            state.update(error=outcome, error_at=time.time())
+
+    # ── Status and administration ────────────────────────────────────────────
+
+    def status(self) -> dict:
+        """Per layer: last fetch, next fetch, bytes cached, last error. Never a key."""
+        now = time.time()
+        layers = {}
+        total = 0
+        for (_layer, _source), index in self.indexes.items():
+            total += sum(f.get("bytes", 0) for f in index["frames"])
+        for layer in self.catalogue["layers"]:
+            feed = self.feed(layer)
+            state = self._st(layer)
+            index = self._index(layer, feed) if feed else cache.empty_index()
+            usable = self._usable(layer)
+            using = bool(feed) and usable and self._in_use(layer, feed, now)
+            layers[layer] = {
+                **policy.layer_state(self.catalogue, self.settings, layer),
+                "in_use": using,
+                "last_fetch": policy.iso(state["last_fetch"]),
+                "next_fetch": policy.iso(max(state["next"], now)) if using else None,
+                "frames": len(index["frames"]),
+                "newest": policy.iso(index["frames"][-1]["time"]) if index["frames"] else None,
+                "bytes": sum(f.get("bytes", 0) for f in index["frames"]),
+                "error": state["error"],
+                "error_at": policy.iso(state["error_at"]),
+            }
+        return {"contract": policy.CONTRACT, "layers": layers, "bytes": total, "cache_max_mb": self.settings["cache_max_mb"]}
+
+    async def async_set(self, changes) -> str | None:
+        """Merge settings; a layer switched off loses its frames, and the schedule looks again."""
+        before = {lid: e.get("enabled") for lid, e in self.settings["layers"].items()}
+        error = await self.store.async_merge(changes)
+        if error:
+            return error
+        for lid, entry in self.settings["layers"].items():
+            if before.get(lid) and not entry.get("enabled"):
+                await self.async_clear(lid)
+            self._st(lid)["next"] = 0.0
+        await self._evict()
+        return None
+
+    async def async_clear(self, layer: str | None = None) -> None:
+        """Delete the cached frames of one layer (every source of it), or of all."""
+        for (lid, source), index in list(self.indexes.items()):
+            if layer is not None and lid != layer:
+                continue
+            folder = cache.feed_dir(self.root, lid, source)
+            if folder:
+                await self.hass.async_add_executor_job(cache.clear, folder)
+            self.indexes[(lid, source)] = cache.empty_index()
+            self._caps.pop((lid, source), None)
+            self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": lid, "time": None, "run": None})
+
+    @callback
+    def refresh(self, layer: str | None = None) -> list:
+        """Fetch one layer, or every layer in use, now. Returns the layers started."""
+        now = time.time()
+        started = []
+        for lid in self.catalogue["layers"]:
+            if layer is not None and lid != layer:
+                continue
+            feed = self.feed(lid)
+            if feed is None or not self._usable(lid) or lid in self._busy:
+                continue
+            if layer is None and not self._in_use(lid, feed, now):
+                continue
+            self._busy.add(lid)
+            self._spawn(self._check(lid, feed, force=True))
+            started.append(lid)
+        return started
+
+
+def _write_index_quietly(folder: str, index: dict) -> None:
+    try:
+        cache.write_index(folder, index)
+    except OSError:
+        pass
+
+
+def manager_of(hass: HomeAssistant) -> WeatherManager | None:
+    """The running manager, or None while the integration is not set up."""
+    return hass.data.get(DATA)
