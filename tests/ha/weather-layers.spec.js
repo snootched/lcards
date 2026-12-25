@@ -55,6 +55,8 @@ test.afterAll(async () => {
     for (const release of held.splice(0)) await Promise.resolve(release()).catch(() => {});
     if (admin) {
         await reset().catch(() => {});
+        // (the two requests without a login leave Home Assistant's "invalid authentication" notice)
+        await admin.callService('persistent_notification', 'dismiss', { notification_id: 'http-login' }).catch(() => {});
         admin.close();
     }
     await provider?.close();
