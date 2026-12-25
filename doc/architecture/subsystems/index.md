@@ -29,6 +29,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [Rules Engine](#rules-engine) | `rulesManager` | `RulesEngine` (`core/rules/RulesEngine.js`) | Condition evaluation, style patches on overlays |
 | [Scoped Settings](#scoped-settings) | `scopedSettingsService` | `ScopedSettingsService` (`core/services/ScopedSettingsService.js`) | Device, user, global settings waterfall |
 | [Console State](#console-state) | `consoleStateService` | `ConsoleStateService` (`core/services/ConsoleStateService.js`) | Console values: controls write them, displays follow them |
+| [Weather Layers](#weather-layers) | `weatherLayerService` | `WeatherLayerService` (`core/services/WeatherLayerService.js`) | The integration's weather layer catalogue, frame lists and frames |
 | [Screen Effect System](#screen-effect-system) | `screenEffectManager` | `ScreenEffectManager` (`core/screen-effects/ScreenEffectManager.js`) | Full-screen composited effect layers |
 | [Sound System](#sound-system) | `soundManager` | `SoundManager` (`core/sound/SoundManager.js`) | Event-driven audio with scheme mapping |
 | [Style Preset Manager](#style-preset-manager) | `stylePresetManager` | `StylePresetManager` (`core/presets/StylePresetManager.js`) | Named preset bundles loaded from packs |
@@ -267,6 +268,16 @@ Consult this when adding new settings that need per-device or per-user overrides
 Holds console values (a named set of keys that controls write and displays follow) in memory, saves them through the integration after a quiet time and tells subscribers. A card names its console; the scope and defaults come from the console's declaration.
 
 Consult this when a control and a display need to share a value that is not a Home Assistant entity.
+
+---
+
+## Weather Layers
+
+**`window.lcards.core.weatherLayerService`** · [Full reference →](./weather-layer-service.md)
+
+Reads the weather layer catalogue and frame lists from the integration, loads a frame with an authenticated request, and holds one subscription naming every layer a card on the page shows, which is what keeps a layer fetched. It never chooses a frame: a sphere layer picks one from the list for the scene date.
+
+Consult this when something should show a picture the integration fetched, or when a layer stays on LOADING, NO DATA or NO SERVICE.
 
 ---
 
