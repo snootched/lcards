@@ -56,9 +56,11 @@ test('pick: a time the cache lacks is asked for only when the source offers it',
     assert.equal(pickFrame(forecast, air, T('2027-02-01T00:00:00Z')).state, 'nodata');
     // a forecast's cached frame never stands in for a later hour: that hour is asked for
     assert.equal(pickFrame(forecast, air, T('2026-12-24T23:00:00Z'), T('2026-12-25T00:00:00Z')).ask, '2026-12-24T23:00:00Z');
-    // an empty frame is never chosen
+    // an empty frame is never chosen; with nothing else fetched yet the layer is still loading its first frame
     const empty = { frames: [{ time: '2026-12-24T10:00:00Z', empty: true }], offered: {} };
-    assert.equal(pickFrame(empty, RAIN, T('2026-12-24T10:00:00Z')).state, 'nodata');
+    assert.deepEqual(pickFrame(empty, RAIN, T('2026-12-24T10:00:00Z')), { state: 'loading', key: null, ask: 'latest' });
+    // a layer that has just come into use, before the server has fetched anything or read what the source offers
+    assert.deepEqual(pickFrame(list([], { from: null, to: null }), air, T('2026-12-24T18:30:00Z')), { state: 'loading', key: null, ask: 'latest' });
 });
 
 test('pick: a newest-only source has no gap limit, and its first picture is on the way', () => {

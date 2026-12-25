@@ -22,7 +22,7 @@ objects:
     image: builtin:earth_blue_marble
     layers:
       - layer: clouds
-        crossfade: 400
+        crossfade: 1500
       - layer: rain
         time: latest
         opacity: 0.8

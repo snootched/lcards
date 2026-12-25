@@ -350,7 +350,7 @@ export const SCENARIOS = [
             await call(`set(${JSON.stringify(all(true))})`);
             // each layer loads its frame through the integration (a first fetch can take a while)
             let loaded = await info();
-            for (let i = 0; i < 90 && Object.values(loaded.states).some((st) => st === 'loading' || st.endsWith('(no frame)') && st.startsWith('ok')); i++) { await ctx.sleep(1000); loaded = await info(); }
+            for (let i = 0; i < 120 && Object.values(loaded.states).some((st) => st !== 'ok'); i++) { await ctx.sleep(1000); loaded = await info(); }
             await measure('whole, four layers');
             await call('view("close")');
             await ctx.sleep(1500);

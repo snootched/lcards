@@ -196,6 +196,15 @@ async def main():
         check("every request carries the LCARdS User-Agent", all(r[2].get("User-Agent", "").startswith("LCARdS/") for r in source.requests), ua)
         check("no request bypasses a cache", not any("no-cache" in json.dumps(r[2]).lower() or "Pragma" in r[2] for r in source.requests))
 
+        # A layer in use keeps its schedule however often it is asked for or subscribed to again.
+        asked = source.count("wms", layers="rain")
+        for _ in range(5):
+            manager.hold(["test_rain"])()
+            await manager.async_frame("test_rain", None)
+        manager._tick()  # noqa: SLF001
+        await settle(manager)
+        check("requests and new subscriptions do not hurry a layer that is in use", source.count("wms", layers="rain") == asked, f"{source.count('wms', layers='rain') - asked} extra")
+
         # One older frame a cycle, back to the history (2 hours of half-hourly frames: five in all).
         for _ in range(6):
             await cycle(manager, "test_rain")

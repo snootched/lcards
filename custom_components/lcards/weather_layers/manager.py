@@ -118,9 +118,14 @@ class WeatherManager:
     def hold(self, layers: list):
         """Keep layers in use while a subscription is open; returns the release."""
         held = [lid for lid in {self.layer_id(x) for x in layers} if lid]
+        now = time.time()
         for lid in held:
+            # Only a layer that comes into use is looked at now: one that already was keeps its
+            # schedule, however often pages subscribe again (a card showing and hiding a layer).
+            feed = self.feed(lid)
+            if feed is not None and not self._in_use(lid, feed, now):
+                self._st(lid)["next"] = min(self._st(lid)["next"], now)
             self._subs[lid] = self._subs.get(lid, 0) + 1
-            self._st(lid)["next"] = min(self._st(lid)["next"], time.time())
 
         @callback
         def _release() -> None:
@@ -369,8 +374,11 @@ class WeatherManager:
         if feed is None or not self._usable(layer):
             return ("disabled",)
         now = time.time()
+        if not self._in_use(layer, feed, now):
+            # A layer just come into use is looked at now. A request for a layer already in use
+            # never moves its schedule: frames are asked for far more often than a source may be.
+            self._st(layer)["next"] = min(self._st(layer)["next"], now)
         self._mark_used(layer, feed, now)
-        self._st(layer)["next"] = min(self._st(layer)["next"], now)  # a layer just come into use is looked at now
         index = self._index(layer, feed)
         frames = index["frames"]
         exact = next((f for f in frames if when is not None and f["time"] == when and not f.get("empty")), None)

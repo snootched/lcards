@@ -77,6 +77,8 @@ export function pickFrame(list, time, want, now = Date.now()) {
   if (want === 'latest') {
     return newest ? { state: 'ok', key: newest.key, ask: newest.key } : { state: 'loading', key: null, ask: 'latest' };
   }
+  // nothing fetched yet (the layer has just come into use): its first frame is on the way
+  if (!newest) return { state: 'loading', key: null, ask: 'latest' };
   const mode = time?.mode ?? 'dated';
   // a newest-only source has no gap limit: its last picture stands until the next one
   const gap = mode === 'latest' ? null : isoDuration(time?.max_gap) ?? isoDuration(time?.step);
@@ -90,8 +92,6 @@ export function pickFrame(list, time, want, now = Date.now()) {
   if (Number.isFinite(from) && Number.isFinite(to) && want >= from && want <= to + (gap ?? 0) * 1000) {
     return { state: 'loading', key: null, ask: isoTime(want) };
   }
-  // a newest-only layer that has fetched nothing yet: its first picture is on the way
-  if (mode === 'latest' && !frames.length) return { state: 'loading', key: null, ask: 'latest' };
   return { state: 'nodata', key: null, ask: null };
 }
 
