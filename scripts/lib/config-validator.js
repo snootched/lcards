@@ -323,6 +323,7 @@ export function registryIssues(node, tag, reg) {
     items.objects.forEach(({ o, at }) => {
       if (o?.type === 'image') check(`${at}.src`, builtinOnly(o.src), images, 'built-in image');
       if (o?.type === 'sphere' || o?.type === 'ring') check(`${at}.image`, builtinOnly(o.image), images, 'built-in image');
+      if (o?.type === 'sphere') check(`${at}.night.image`, builtinOnly(o.night?.image), images, 'built-in image');
     });
     // A sphere layer's `layer:` names a weather layer of the catalogue (the hyphen form and aliases mean the same)
     if (reg.weather_layers?.ids) {
@@ -868,6 +869,9 @@ export function astrometricsIssues(node) {
       if (!isPoint(ref)) err(`${at}.satellite`, `no point "${ref}"${nearPoint(ref)}`);
       else if (sp && sp.satellite === undefined) err(`${at}.satellite`, `point "${ref}" is not a satellite (give it satellite:)`);
     }
+    // day and night shading reads the Sun's direction for a real body
+    if (o.type === 'sphere' && o.lighting === 'sun' && !isLiteral(o.body)) warn(`${at}.lighting`, 'lighting: sun needs body: (the real body whose Sun this is, such as earth); without it the sphere is evenly lit');
+    if (o.type === 'sphere' && o.night !== undefined && o.lighting !== 'sun') warn(`${at}.night`, 'night is for a sphere with lighting: sun');
     if (o.type === 'satellites') {
       if (o.group === undefined && !(Array.isArray(o.satellites) && o.satellites.length)) err(at, 'satellites draws a group or a list: give it group: or satellites:');
       if (Array.isArray(o.satellites)) o.satellites.forEach((ref, i) => satelliteName(`${at}.satellites[${i}]`, ref));

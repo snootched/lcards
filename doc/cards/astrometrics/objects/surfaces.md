@@ -604,7 +604,8 @@ objects:
 | `image` | string / object | - | A map on the body instead of `fill.color`: the picture, or the two keys below |
 | `image.src` | string | - | The map: `builtin:<name>`, `/local/...` or `media-source://...` |
 | `image.opacity` | number | `1` | Map opacity, `0` to `1` |
-| `layers` | list | - | [Pictures over the map](../layers): clouds, a field of data, a loop of frames |
+| `layers` | list | - | [Pictures over the map](../layers): live weather layers, pictures of your own, a loop of frames |
+| `atmosphere`, `lighting`, `night` | | | [Day, night and atmosphere](#day-night-and-atmosphere) |
 | `occlude` | boolean | `true` | Hide labels behind the sphere. `false` shows them through it |
 | `body` | string | - | A [real body](../scale#the-real-solar-system): turn the sphere as it really is at the scene date |
 | `deform` | list | - | Warps of the planet, as on a [grid](#deformed-grids) |
@@ -646,6 +647,66 @@ objects:
     line_spacing_deg: 30
     color: var(--lcars-blue)
 ```
+
+### Day, night and atmosphere
+
+**`lighting: sun` lights the side of a planet that faces the Sun and leaves the other side in shade, at the scene clock's date.** The line between day and night is the real one: it sits where dawn and dusk are right now, and it moves when the clock does. `night.image` shows a map of its own on the dark side, and `atmosphere` adds a rim of air.
+
+- Lighting needs `body`: the Sun's direction is worked out for that body. It works for any real body, not only the Earth.
+- A sphere with `body` is turned as the real planet is, so the Sun stays on one side of the scene and the planet turns under it, once a day. Which side you see depends on the date and on the view's `yaw`.
+- The atmosphere is dim on the night side when the planet is lit. Its `intensity` can follow an entity or a console key and changes in place.
+- [Layers](../layers) stay bright all round unless they set `lit: true`. Clouds look right lit; data such as a temperature field stays readable unlit.
+
+```yaml live
+# Starting at the June solstice, an hour of the day each second: the Earth
+# turns under the line, and city lights come on as places cross into night.
+type: custom:lcards-astrometrics-card
+height: 340
+clock:
+  date: "2026-06-21T12:00:00Z"
+  # an hour of the day each second: the Earth turns under the line
+  rate: 1 h/s
+camera:
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: 115
+      tilt: 20
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    body: earth
+    radius: 14
+    line_width: 0
+    image: builtin:earth_blue_marble
+    lighting: sun
+    night:
+      image: builtin:earth_night_lights
+    atmosphere:
+      color: var(--lcars-blue)
+```
+
+::: details More about day, night and atmosphere
+- **How exact:** the Sun's place over the planet is within half a degree of the real one, about 50 km on the Earth, which is far inside the soft edge.
+- **The soft edge:** `night.terminator` is its width in degrees. The real twilight band is about 6 degrees wide.
+- **The night map** shows only where it is brighter than the shaded day map, so city lights sit on a dark planet without a seam at the edge.
+- **With `fill.effect`:** the effect paints the body and is not shaded; the atmosphere still shows.
+- **Without `body`:** `lighting: sun` does nothing, and the checker says so.
+- **Looks:** in the diagram look the mapped body is hidden, and the atmosphere with it.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `lighting` | string | `none` | `sun`: day and night as they are at the scene clock's date. Needs `body` |
+| `night.shade` | number | `0.75` | How dark the unlit side is, `0` (as bright as day) to `1` (black) |
+| `night.image` | string | - | A map for the unlit side, like `image`. `builtin:earth_night_lights` is the Earth at night |
+| `night.terminator` | number | `6` | Width of the soft edge between day and night, degrees |
+| `atmosphere` | boolean / object | off | A glowing rim of air and a tint toward the limb. `true` for the defaults |
+| `atmosphere.color` | colour | `theme:colors.ui.tertiary` | The air's colour |
+| `atmosphere.thickness` | number | `0.04` | How far the rim reaches past the body, as a fraction of its radius |
+| `atmosphere.intensity` | number / follow form | `1` | How bright, `0` to `2` |
+| `layers[].lit` | boolean | `false` | The [layer](../layers) darkens on the night side with the body |
 
 ### Built-in planet maps
 
@@ -704,6 +765,7 @@ objects:
 | `image` | Planet | Source |
 |---|---|---|
 | `builtin:earth_blue_marble` | Earth | NASA Earth Observatory, Blue Marble: Next Generation (July 2004) |
+| `builtin:earth_night_lights` | Earth at night, for [`night.image`](#day-night-and-atmosphere) | NASA Earth Observatory, Black Marble 2016 (Suomi NPP VIIRS) |
 | `builtin:moon_lroc` | Moon | NASA Scientific Visualization Studio, CGI Moon Kit (Lunar Reconnaissance Orbiter colour) |
 | `builtin:mercury_messenger` | Mercury | USGS Astrogeology, MESSENGER MDIS colour global mosaic |
 | `builtin:venus_magellan` | Venus (the surface under its clouds) | USGS Astrogeology, Magellan radar mosaic in synthetic colour |

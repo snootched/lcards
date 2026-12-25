@@ -15,6 +15,8 @@ import { gridFace } from '../grid-mesh-material.js';
 import { sphereGeometry } from '../surface.js';
 import { built, num, gridLook, scanTicker, combineTicks, fillFor, bodyTurn, sub, DEFAULT_COLORS } from './common.js';
 import { deformTicker } from './grid.js';
+import { sunDirection } from '../ephemeris.js';
+import { usesPlanetLook } from '../names.js';
 
 const DEG = Math.PI / 180;
 
@@ -46,13 +48,34 @@ export function buildSphere(cfg, ctx) {
   const effect = fillFor(cfg, ctx, { radius: R, base: [baseColor[0], baseColor[1], baseColor[2], num(fill.opacity, 0.85) * (baseColor[3] ?? 1)], solid: true });
   /** @type {import('three').Material} */
   let bodyMat;
+  // the planet look (the layers chunk): day and night from the Sun's real direction, a map for
+  // the night side, an atmosphere. Lighting needs a body: the Sun's direction is that body's.
+  const planet = usesPlanetLook(cfg) && ctx.layers ? true : false;
+  const atmo = cfg.atmosphere === true ? {} : cfg.atmosphere && typeof cfg.atmosphere === 'object' ? cfg.atmosphere : null;
+  const night = sub(cfg.night);
+  const lit = planet && cfg.lighting === 'sun' && !!sunDirection(String(cfg.body ?? ''), 0);
+  const atmoColor = atmo ? ctx.color(atmo.color, 'theme:colors.ui.tertiary') : null;
+  const intensity = atmo ? Math.min(2, Math.max(0, num(atmo.intensity, 1))) : 0;
+  /** How strong the air at the limb is on the body itself, for an atmosphere of this intensity */
+  const rimOf = (/** @type {number} */ i) => 0.45 * i;
   // layers: pictures over the map, drawn by one material with the body (the layers chunk)
-  const layered = Array.isArray(cfg.layers) && cfg.layers.length && ctx.layers
+  const layered = ((Array.isArray(cfg.layers) && cfg.layers.length) || planet) && ctx.layers
     ? ctx.layers.sphereLayers(cfg, ctx, {
       // (shared by every pass; the body is added below and turned with it)
       geometry: new SphereGeometry(R * 0.995, 64, 32),
-      base: effect ? null : { map: map.src ? ctx.loadTexture(String(map.src)) : null, color: baseColor, opacity: map.src ? num(map.opacity, 1) : num(fill.opacity, 0.85) }
+      base: effect ? null : { map: map.src ? ctx.loadTexture(String(map.src)) : null, color: baseColor, opacity: map.src ? num(map.opacity, 1) : num(fill.opacity, 0.85) },
+      look: planet ? {
+        lighting: lit,
+        shade: Math.min(1, Math.max(0, num(night.shade, 0.75))),
+        // (half the soft edge's width in degrees, as the sine the shader compares with)
+        terminator: Math.max(1e-3, Math.sin(Math.min(90, Math.max(0, num(night.terminator, 6))) * 0.5 * DEG)),
+        night: typeof night.image === 'string' && night.image !== '' && !effect ? ctx.loadTexture(night.image) : null,
+        rim: atmoColor ? [atmoColor[0], atmoColor[1], atmoColor[2], rimOf(intensity)] : null
+      } : null
     })
+    : null;
+  const shell = atmo && atmoColor && ctx.layers
+    ? ctx.layers.atmosphereShell({ radius: R, thickness: Math.min(0.5, Math.max(0.005, num(atmo.thickness, 0.04))), color: atmoColor, intensity, lighting: lit })
     : null;
   if (effect) bodyMat = effect.material;
   else if (layered) bodyMat = /** @type {any} */ (layered.meshes[0]).material;
@@ -81,10 +104,20 @@ export function buildSphere(cfg, ctx) {
   // the passes of layers alone (over an animated fill, or layers past eight) share the body's geometry
   const over = layered ? layered.meshes.slice(effect ? 0 : 1) : [];
   for (const m of over) node.add(m);
-  if (layered) {
-    out.layers = layered;
-    out.live = (key, value) => layered.live(key, value ?? null);
-    out.dispose = () => layered.dispose();
+  if (shell) node.add(shell.mesh);
+  if (layered || shell) {
+    if (layered) out.layers = layered;
+    out.live = (key, value) => {
+      if (key === 'atmosphere.intensity') {
+        const i = typeof value === 'number' && Number.isFinite(value) ? Math.min(2, Math.max(0, value)) : intensity;
+        shell?.setIntensity(i);
+        layered?.setRim(rimOf(i));
+        ctx.requestFrame();
+        return true;
+      }
+      return layered ? layered.live(key, value ?? null) : false;
+    };
+    out.dispose = () => { layered?.dispose(); shell?.dispose(); };
   }
   // A mapped or painted body is the realistic part, the lines the diagram's; in the diagram look a
   // plain body (the fill colour, sharing the body's geometry) stands in for the map (looks.js)
@@ -108,10 +141,21 @@ export function buildSphere(cfg, ctx) {
       out.gridFaces.push(wire);
       diagramOnly.push(wire);
     }
-    out.lookParts = { diagram: [face], realistic: [body, ...over], diagramOnly };
+    out.lookParts = { diagram: [face], realistic: [body, ...over, ...(shell ? [shell.mesh] : [])], diagramOnly };
   }
   const geos = [/** @type {any} */ (face.children[0]).geometry, body.geometry];
   out.tick = combineTicks(deformTicker(cfg, 'sphere', out, [-R, R], geos, []), scanTicker(cfg, ctx, out.gridFaces), effect?.tick, layered ? (dt) => layered.tick(dt) : null);
   bodyTurn(out);
+  if (lit) {
+    // the Sun's direction in the body's own frame, at the scene clock's date: the terminator is the real one
+    const turn = out.onDate;
+    out.onDate = (ms) => {
+      turn?.(ms);
+      const d = sunDirection(String(cfg.body), ms);
+      if (!d) return;
+      layered?.setSun(d);
+      shell?.setSun(d);
+    };
+  }
   return out;
 }

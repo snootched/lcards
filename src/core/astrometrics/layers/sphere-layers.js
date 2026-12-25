@@ -76,6 +76,8 @@ async function loadPicture(url, width) {
  * @property {Mesh[]} meshes - the passes, first the body (or the first pass of layers alone)
  * @property {(dt: number) => boolean} tick - true while a loop plays
  * @property {(key: string, value: number | null) => boolean} live - a layer's opacity or visible, by layer id
+ * @property {(direction: number[]) => void} setSun - toward the Sun in the body's own frame (day and night shading)
+ * @property {(strength: number) => void} setRim - how strong the air at the limb is
  * @property {() => void} dispose
  * @property {() => (import('./frames.js').LayerTag & { line: string })[]} tags - a source tag for each visible catalogue layer, in list order, with its line of text
  * @property {() => any} debug
@@ -100,13 +102,15 @@ async function loadPicture(url, width) {
  * @param {any} cfg - the sphere's config
  * @param {import('../objects/common.js').BuildContext & { fileUrl?: (src: string) => Promise<string>, uploadTexture?: (t: Texture) => void }} ctx -
  *   `ctx.weather` is the weather layer service (catalogue layers), `ctx.layersChanged` tells the card its source tags changed
- * @param {{ geometry: import('three').BufferGeometry, base: { map: Texture | null, color: number[], opacity: number } | null }} o -
- *   base: what the body shows under the layers; null when something else paints the body (fill.effect) and the layers go over it
- * @returns {SphereLayers | null} null without a layer that has a picture
+ * @param {{ geometry: import('three').BufferGeometry, base: { map: Texture | null, color: number[], opacity: number } | null,
+ *   look?: { lighting: boolean, shade: number, terminator: number, night: Texture | null, rim: number[] | null } | null }} o -
+ *   base: what the body shows under the layers; null when something else paints the body (fill.effect) and the layers go over it.
+ *   look: the planet look (day and night, a night map, the air at the limb); with one the body uses this material even without layers
+ * @returns {SphereLayers | null} null with nothing to draw: no layer that has a picture and no planet look
  */
 export function sphereLayers(cfg, ctx, o) {
   const defs = normalizeLayers(cfg.layers);
-  if (!defs.length) return null;
+  if (!defs.length && !(o.look && o.base)) return null;
   const passes = Math.max(1, Math.ceil(defs.length / SLOTS));
   const clear = blankTexture();
   /** @type {import('three').ShaderMaterial[]} */
@@ -125,6 +129,17 @@ export function sphereLayers(cfg, ctx, o) {
       }
       /** @type {any} */ (u.uBaseColor).value = [o.base.color[0], o.base.color[1], o.base.color[2], o.base.color[3] ?? 1];
       /** @type {any} */ (u.uBaseOpacity).value = o.base.opacity;
+    }
+    if (o.look) {
+      // day and night reach every pass (a lit layer in a later pass darkens too); the night map and the limb only the body
+      const u = /** @type {any} */ (mat.uniforms);
+      u.uLighting.value = o.look.lighting ? 1 : 0;
+      u.uShade.value = o.look.shade;
+      u.uTerminator.value = o.look.terminator;
+      if (p === 0 && o.base) {
+        if (o.look.night) { o.look.night.colorSpace = NoColorSpace; u.uNight.value = o.look.night; u.uNightOn.value = 1; }
+        if (o.look.rim) u.uRim.value = [...o.look.rim];
+      }
     }
     if (p > 0 || !o.base) { mat.polygonOffsetFactor = -(p + 1); mat.polygonOffsetUnits = -(p + 1); }
     const mesh = new Mesh(o.geometry, mat);
@@ -411,6 +426,7 @@ export function sphereLayers(cfg, ctx, o) {
         u.uLayers.value[i] = s ? /** @type {any} */ (layers[s.layer]).textures[s.frame] : clear;
         u.uWeights.value[i] = s ? s.weight : 0;
         u.uBlends.value[i] = s ? s.blend : 0;
+        u.uLit.value[i] = s && /** @type {any} */ (layers[s.layer]).def.lit ? 1 : 0;
       }
     });
   }
@@ -453,6 +469,13 @@ export function sphereLayers(cfg, ctx, o) {
       if (l.feed && before !== weight(l) > 0) tagsChanged();
       return true;
     },
+    setSun(direction) {
+      for (const mat of mats) /** @type {any} */ (mat.uniforms).uSun.value = direction;
+    },
+    setRim(strength) {
+      const u = /** @type {any} */ (mats[0]?.uniforms);
+      if (u && o.look?.rim) u.uRim.value = [u.uRim.value[0], u.uRim.value[1], u.uRim.value[2], strength];
+    },
     tags() {
       /** @type {(import('./frames.js').LayerTag & { line: string })[]} */
       const out = [];
@@ -483,6 +506,7 @@ export function sphereLayers(cfg, ctx, o) {
     debug() {
       return {
         passes,
+        look: o.look ? { lighting: o.look.lighting, sun: [.../** @type {any} */ (mats[0]?.uniforms).uSun.value], shade: o.look.shade, night: !!o.look.night, rim: /** @type {any} */ (mats[0]?.uniforms).uRim.value[3] } : null,
         slots: slots.map((s) => ({ layer: /** @type {any} */ (layers[s.layer]).def.id, frame: s.frame, weight: s.weight, blend: s.blend })),
         weights: mats.flatMap((mat) => [.../** @type {any} */ (mat.uniforms).uWeights.value]),
         layers: Object.fromEntries(layers.map((l) => [l.def.id, {

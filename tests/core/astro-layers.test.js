@@ -19,7 +19,7 @@ test('the layer list: ids, a still picture or a loop, defaults and limits', () =
         null,
     ]);
     assert.deepEqual(layers.map((l) => l.id), ['sst', 'layer#2', 'radar']);
-    assert.deepEqual(layers[0], { id: 'sst', frames: ['/local/sst.png'], layer: null, time: 'clock', interval: 400, crossfade: 800, opacity: 0.6, visible: true, blend: 0 });
+    assert.deepEqual(layers[0], { id: 'sst', frames: ['/local/sst.png'], layer: null, time: 'clock', interval: 400, crossfade: 800, opacity: 0.6, visible: true, blend: 0, lit: false });
     assert.equal(layers[1].blend, 2);
     assert.equal(layers[1].visible, false);
     // a loop's fade is never longer than its step
@@ -38,6 +38,12 @@ test('live keys are addressed by layer id, dots and all', () => {
     assert.equal(parseLayerLiveKey('opacity'), null);
     assert.equal(usesLayers({ objects: [{ type: 'sphere', layers: [{ src: 'x' }] }] }), true);
     assert.equal(usesLayers({ objects: [{ type: 'sphere', layers: [] }, { type: 'glow' }] }), false);
+    // the planet look is in the same chunk: an atmosphere, day and night, or a night map
+    assert.equal(usesLayers({ objects: [{ type: 'sphere', atmosphere: true }] }), true);
+    assert.equal(usesLayers({ objects: [{ type: 'sphere', atmosphere: { intensity: 0.5 } }] }), true);
+    assert.equal(usesLayers({ objects: [{ type: 'sphere', lighting: 'sun', body: 'earth' }] }), true);
+    assert.equal(usesLayers({ objects: [{ type: 'sphere', night: { image: 'builtin:earth_night_lights' } }] }), true);
+    assert.equal(usesLayers({ objects: [{ type: 'sphere', lighting: 'none', atmosphere: false, night: { shade: 0.5 } }] }), false);
     assert.equal(usesLayers({ objects: [{ type: 'system', id: 's', objects: [{ type: 'sphere', layers: [{ src: 'x' }] }] }] }), true);
 });
 

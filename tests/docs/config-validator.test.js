@@ -766,3 +766,13 @@ test('astrometrics: a sphere layer names a weather layer of the catalogue', () =
     assert.deepEqual(out.filter((m) => m.includes('layers[')), ['warning objects[0].layers[4].layer: unknown weather layer "cluods" (did you mean "clouds"?)'], out.join('\n'));
     assert.equal(out.filter((m) => m.startsWith('error')).length, 0, out.join('\n'));
 });
+
+test('astrometrics: day and night shading needs a body, and night needs the shading', () => {
+    const astro = (sphere) => ({ type: 'custom:lcards-astrometrics-card', objects: [{ type: 'sphere', id: 'earth', radius: 15, image: 'builtin:earth_blue_marble', ...sphere }] });
+    assert.deepEqual(messages(check(astro({ body: 'earth', lighting: 'sun', atmosphere: true, night: { image: 'builtin:earth_night_lights', shade: 0.8, terminator: 8 }, layers: [{ src: '/local/clouds.png', lit: true }] }))), []);
+    assert.deepEqual(messages(check(astro({ atmosphere: { color: 'var(--lcars-blue)', thickness: 0.05, intensity: { map_range: { entity: 'input_number.lcards_test_shields', output: [0, 2] } } } }))), []);
+    assert.deepEqual(messages(check(astro({ lighting: 'sun' }))), ['warning objects[0].lighting: lighting: sun needs body: (the real body whose Sun this is, such as earth); without it the sphere is evenly lit']);
+    assert.deepEqual(messages(check(astro({ body: 'earth', night: { shade: 0.5 } }))), ['warning objects[0].night: night is for a sphere with lighting: sun']);
+    assert.ok(messages(check(astro({ body: 'earth', lighting: 'sun', night: { image: 'builtin:earth_nite_lights' } }))).some((m) => m.includes('unknown built-in image')));
+    assert.ok(messages(check(astro({ lighting: 'moon' }))).some((m) => m.startsWith('error objects[0].lighting')));
+});

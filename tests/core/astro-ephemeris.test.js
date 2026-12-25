@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  sunDirection, subsolarPoint,
   position, heliocentric, orientation, sphereAxes, axialTilt, periods, orbitPath, toScene,
   BODIES, BODY_NAMES, outOfRange, daysJ2000, AU_KM
 } from '../../src/core/astrometrics/ephemeris.js';
@@ -180,4 +181,30 @@ test('the valid range: 3000 BC to 3000 AD', () => {
   assert.equal(outOfRange(Date.UTC(2026, 0, 1)), false);
   assert.equal(outOfRange(Date.UTC(3100, 0, 1)), true);
   assert.ok(Math.abs(daysJ2000(Date.UTC(2000, 0, 1, 12))) < 1e-9);
+});
+
+test('the Sun overhead: the subsolar point at the solstices, an equinox and noon at Greenwich', () => {
+  // (the IAU rotation model is in J2000 axes: precession since then leaves the longitude about 0.4 degrees east)
+  const near = (/** @type {number} */ a, /** @type {number} */ b, tol = 0.6) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
+  const at = (/** @type {string} */ iso) => /** @type {{ lat: number, lon: number }} */ (subsolarPoint('earth', Date.parse(iso)));
+  // March equinox 2026, 20 March 14:46 UTC: the Sun on the equator. The equation of time is -7.4 minutes,
+  // so local noon is where it is 12:07 solar time: 39.6 degrees west
+  near(at('2026-03-20T14:46:00Z').lat, 0, 0.05);
+  near(at('2026-03-20T14:46:00Z').lon, -39.6);
+  // June solstice 2026, 21 June 08:25 UTC: the Tropic of Cancer, 54.2 degrees east
+  near(at('2026-06-21T08:25:00Z').lat, 23.44, 0.05);
+  near(at('2026-06-21T08:25:00Z').lon, 54.2);
+  // December solstice 2026, 21 December 20:50 UTC: the Tropic of Capricorn
+  near(at('2026-12-21T20:50:00Z').lat, -23.44, 0.05);
+  // six hours later the Earth has turned a quarter: the Sun is overhead 90 degrees further west
+  const a = at('2026-06-21T12:00:00Z'), b = at('2026-06-21T18:00:00Z');
+  near(a.lon - b.lon, 90, 0.1);
+  // a unit vector in the sphere's own axes (y the pole); nothing for the Sun itself or an unknown body
+  const d = /** @type {number[]} */ (sunDirection('earth', Date.parse('2026-06-21T12:00:00Z')));
+  near(Math.hypot(d[0], d[1], d[2]), 1, 1e-9);
+  near(d[1], Math.sin(23.44 * Math.PI / 180), 1e-3);
+  assert.equal(sunDirection('sun', 0), null);
+  assert.equal(sunDirection('vulcan', 0), null);
+  // Mars has seasons of its own: the Sun never strays past its 25.2 degree tilt
+  assert.ok(Math.abs(/** @type {any} */ (subsolarPoint('mars', Date.parse('2026-06-21T12:00:00Z'))).lat) <= 25.3);
 });

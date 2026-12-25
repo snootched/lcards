@@ -1,0 +1,58 @@
+# The planet look (weather console, phase 4): day and night from the Sun's real direction at
+# the scene clock's date, city lights on the dark side, an atmosphere. The Earth turns as it
+# really does (body: earth), so the Sun stays on one side and the planet turns under it.
+# The slider sets how bright the atmosphere is, in place. The time slider under the D-pad
+# moves the clock: at a day a second the Earth spins under the line between day and night.
+title: Planet look
+path: astro-planet
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-slider
+        console: planet_demo
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: "ATMOSPHERE" } }
+        style: { shaped: { text_bands: { left: { size: 150 } } } }
+        control: { key: air, min: 0, max: 200, step: 5, default: 100 }
+        grid_options: { columns: 12, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: planet_demo_globe
+        console: planet_demo
+        height: 640
+        clock:
+          date: now
+          rate: live
+        camera:
+          view: home
+          buttons: true
+          views:
+            home: { target: [0, 0, 0], yaw: 30, tilt: 20, distance: 62 }
+            close: { target: [0, 0, 0], yaw: 30, tilt: 20, distance: 34 }
+        backdrop:
+          stars: { count: 1200 }
+        objects:
+          - type: sphere
+            id: earth
+            body: earth
+            radius: 20
+            line_width: 0
+            image: builtin:earth_blue_marble
+            lighting: sun
+            night: { image: builtin:earth_night_lights }
+            atmosphere:
+              color: var(--lcars-blue)
+              intensity:
+                map_range: { key: air, input: [0, 100], output: [0, 1], clamp: false, default: 1 }
+            layers:
+              # clouds darken with the planet; they show once Clouds is enabled in Weather sources
+              - layer: clouds
+                blend: screen
+                lit: true
+        grid_options: { columns: full, rows: 12 }

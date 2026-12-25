@@ -40,6 +40,7 @@ export const BUDGET_BYTES = 256 * 1024 * 1024;
  * @property {number | null} opacity - 0..1 as configured; null: a catalogue layer's own default
  * @property {boolean} visible - as configured
  * @property {number} blend - index in LAYER_BLENDS
+ * @property {boolean} lit - darkens on the night side with the body (`lighting: sun`)
  */
 
 /** @param {any} v @param {number} d @returns {number} */
@@ -78,7 +79,8 @@ export function normalizeLayers(list) {
       opacity: layer && typeof l.opacity !== 'number' ? null : Math.min(1, Math.max(0, number(l.opacity, 1))),
       // (a visible that follows something and has no value yet is hidden: a hidden layer loads nothing)
       visible: l.visible === undefined || l.visible === true,
-      blend: Math.max(0, LAYER_BLENDS.indexOf(l.blend))
+      blend: Math.max(0, LAYER_BLENDS.indexOf(l.blend)),
+      lit: l.lit === true
     });
   });
   return out;

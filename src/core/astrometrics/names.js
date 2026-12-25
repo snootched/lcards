@@ -240,7 +240,9 @@ export const LIVE_TYPE_KEYS = {
   nebula: { keys: ['drift', 'drift.0', 'drift.1', 'density'] },
   crystalline: { keys: ['glow', 'opacity'] },
   // a well's depth and morph (other grid shapes rebuild)
-  grid: { keys: ['depth', 'well.morph'] }
+  grid: { keys: ['depth', 'well.morph'] },
+  // how bright a planet's atmosphere is
+  sphere: { keys: ['atmosphere.intensity'] }
 };
 
 /** The words of a number that follows an entity (bindings.js); any other key is a state (or range) and its value */
@@ -402,13 +404,25 @@ export function parseLayerLiveKey(key) {
   return at > 7 && (/** @type {readonly string[]} */ (LAYER_LIVE_KEYS)).includes(name) ? { layer: key.slice(7, at), key: name } : null;
 }
 
+/** `lighting` on a sphere: none, or lit by the Sun at the scene clock's date */
+export const SPHERE_LIGHTING = /** @type {const} */ (['none', 'sun']);
+
 /**
- * Whether a config needs the layers chunk: a sphere with `layers`.
+ * Whether a sphere has the planet look: an atmosphere, day and night shading, or a night map.
+ * @param {any} o - a sphere's config
+ */
+export function usesPlanetLook(o) {
+  return !!o && (o.atmosphere === true || (!!o.atmosphere && typeof o.atmosphere === 'object') || o.lighting === 'sun'
+    || (!!o.night && typeof o.night === 'object' && typeof o.night.image === 'string' && o.night.image !== ''));
+}
+
+/**
+ * Whether a config needs the layers chunk: a sphere with `layers`, or with the planet look.
  * @param {any} config
  */
 export function usesLayers(config) {
   const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
-  return objects.some((o) => o && o.type === 'sphere' && Array.isArray(o.layers) && o.layers.length > 0);
+  return objects.some((o) => o && o.type === 'sphere' && ((Array.isArray(o.layers) && o.layers.length > 0) || usesPlanetLook(o)));
 }
 
 /**

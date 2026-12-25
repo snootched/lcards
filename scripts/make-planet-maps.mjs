@@ -30,6 +30,12 @@ const USGS = 'https://planetarymaps.usgs.gov/mosaic';
 
 /** key → source (`out` is the file name under src/assets/images/) */
 export const MAPS = {
+  earth_night_lights: {
+    out: 'nasa-black-marble-earth-night-2048.webp',
+    // (eoimages.gsfc.nasa.gov serves the same file, when it answers)
+    url: 'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg',
+    source: 'NASA Earth Observatory, Black Marble 2016 (Joshua Stevens, Suomi NPP VIIRS data from Miguel Román, NASA GSFC), 3 km global map'
+  },
   moon_lroc: {
     out: 'nasa-lroc-moon-2048.webp',
     url: 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_2k.tif',

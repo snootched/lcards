@@ -441,6 +441,35 @@ export function sphereAxes(name, ms) {
 }
 
 /**
+ * The direction to the Sun from a body at a date, in the body's sphere axes
+ * (sphereAxes: local +y its north pole, +z longitude 0 on the equator, +x
+ * longitude 90 east). A unit vector; what day and night shading reads.
+ * @param {string} name
+ * @param {number} ms
+ * @returns {Vec | null} null for an unknown name, and for the Sun itself
+ */
+export function sunDirection(name, ms) {
+  const p = heliocentric(name, ms);
+  const a = sphereAxes(name, ms);
+  if (!p || !a || name === 'sun') return null;
+  const s = toScene([-p[0], -p[1], -p[2]]);
+  const len = Math.hypot(s[0], s[1], s[2]) || 1;
+  const dot = (/** @type {Vec} */ v) => (s[0] * v[0] + s[1] * v[1] + s[2] * v[2]) / len;
+  return [dot(a.x), dot(a.y), dot(a.z)];
+}
+
+/**
+ * Where the Sun is overhead on a body at a date: latitude and east longitude, degrees.
+ * @param {string} name
+ * @param {number} ms
+ * @returns {{ lat: number, lon: number } | null}
+ */
+export function subsolarPoint(name, ms) {
+  const d = sunDirection(name, ms);
+  return d ? { lat: Math.asin(Math.max(-1, Math.min(1, d[1]))) / DEG, lon: Math.atan2(d[0], d[2]) / DEG } : null;
+}
+
+/**
  * A body's axial tilt: the angle between its pole and its orbit's pole
  * (degrees; above 90 spins backward). For the Sun, to the ecliptic.
  * @param {string} name

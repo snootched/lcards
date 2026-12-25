@@ -160,6 +160,12 @@ export const LCARDS_IMAGES_PACK = {
             category: 'planets',
             description: 'Earth, an equirectangular map for globes (2048 x 1024, longitude 0 in the middle): NASA Earth Observatory, Blue Marble: Next Generation (July 2004). NASA texture maps are not subject to copyright in the United States.',
         },
+        earth_night_lights: {
+            url: '/lcards/images/nasa-black-marble-earth-night-2048.webp',
+            label: 'Earth at night (Black Marble)',
+            category: 'planets',
+            description: 'Earth at night, an equirectangular map for globes (2048 x 1024, longitude 0 in the middle), for the unlit side of a sphere (night.image): NASA Earth Observatory, Black Marble 2016 (images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA Goddard Space Flight Center). NASA imagery is not subject to copyright in the United States.',
+        },
         moon_lroc: {
             url: '/lcards/images/nasa-lroc-moon-2048.webp',
             label: 'Moon (LRO)',

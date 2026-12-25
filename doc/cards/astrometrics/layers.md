@@ -72,6 +72,7 @@ objects:
 | `layers[].opacity` | number | `1` | Layer opacity, `0` to `1` |
 | `layers[].visible` | boolean | `true` | `false` hides the layer |
 | `layers[].blend` | string | `normal` | `normal` covers what is under it, `add` adds its light, `screen` lightens without burning out |
+| `layers[].lit` | boolean | `false` | On a sphere with [`lighting: sun`](./objects/surfaces#day-night-and-atmosphere): the layer darkens on the night side with the body |
 | `layers[].tags` | list | - | Tags for rules (`tag:<name>`) |
 
 ## Weather Layers

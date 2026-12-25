@@ -75,8 +75,11 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     await ready(page, { fetchDelay: '700' });
     await write(page, { 'air.on': true });
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
+    // (its fade-in from the key has finished)
+    await expect.poll(async () => (await layers(page)).layers.air.weight, { timeout: 5000 }).toBeCloseTo(0.7, 5);
     const now = (await layers(page)).layers.air.shown;
-    expect(await tags(page)).toContainEqual(expect.stringMatching(/^SAMPLE FORECAST MODEL · AIR TEMPERATURE · \d+ [A-Z]{3} \d\d:\d\d · RUN \d+ [A-Z]{3} \d\dZ$/));
+    // (the card reads the tags a moment after the layer's state changes)
+    await expect.poll(() => tags(page), { timeout: 5000 }).toContainEqual(expect.stringMatching(/^SAMPLE FORECAST MODEL · AIR TEMPERATURE · \d+ [A-Z]{3} \d\d:\d\d · RUN \d+ [A-Z]{3} \d\dZ$/));
 
     // five hours ahead: inside the forecast, not cached. The last frame stays up, dimmed, and the tag says LOADING
     await setClock(page, 5);
@@ -84,7 +87,7 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     const loading = await layers(page);
     expect(loading.layers.air.shown).toBe(now);
     expect(loading.slots.find((s) => s.layer === 'air').weight).toBeCloseTo(0.35, 6);
-    expect((await tags(page)).some((t) => /AIR TEMPERATURE .* · LOADING$/.test(t))).toBe(true);
+    await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE .* · LOADING$/.test(t)), { timeout: 5000 }).toBe(true);
     // the frame arrives (the service fetched it): the layer moves to it
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
     const ahead = (await layers(page)).layers.air.shown;
@@ -101,7 +104,7 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     await setClock(page, 24 * 365);
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('nodata');
     expect((await layers(page)).slots.some((s) => s.layer === 'air')).toBe(false);
-    expect((await tags(page)).some((t) => /AIR TEMPERATURE · NO DATA$/.test(t))).toBe(true);
+    await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE · NO DATA$/.test(t)), { timeout: 5000 }).toBe(true);
     // `time: latest` does not follow the clock
     expect((await layers(page)).layers.rain.state).toBe('ok');
     await expectNoErrors(page);

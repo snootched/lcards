@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -125,6 +125,15 @@ releases:
           - "Bottom left: the source tags, with each provider's credit line, the layer's name and the time of its data. A tap opens the full credits on the card."
           - "The time slider moves the scene clock and the layers follow: back as far as pictures were kept, and ahead into the temperature forecast (LOADING while the server fetches a frame it does not have yet)."
         session: "Weather console phase 3"
+        public: false
+      - file: astro-planet
+        summary: "Planet look: real day and night on the Earth, city lights on the dark side and an atmosphere"
+        description:
+          - "The line between day and night is where it really is right now. The Earth turns as it really does, so the Sun stays on one side of the scene and the planet turns under it."
+          - "Use the time slider under the D-pad (date mode) to run the clock: at an hour a second the continents move under the line, and the city lights come on as they cross it."
+          - "ATMOSPHERE sets how bright the rim of air is, in place. Orbit round to the dark side: the rim stays as a thin ring."
+          - "Clouds darken with the planet (lit: true) once the Clouds layer is enabled in LCARdS Config > Weather sources."
+        session: "Weather console phase 4"
         public: false
       - file: keypad
         summary: "Keypad: keys type a code on the card, a send key sends it once; presets, roles, your own keys"

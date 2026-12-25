@@ -27,7 +27,8 @@ import {
 import {
     SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
     WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES,
-    LAYER_BLENDS
+    LAYER_BLENDS,
+    SPHERE_LIGHTING
 } from '../../core/astrometrics/names.js';
 import { LABEL_POSITION_NAMES, LABEL_OMITTED_KEYS } from '../../core/astrometrics/label-text.js';
 import { scoped } from './scoped.js';
@@ -1041,10 +1042,22 @@ const sphereObject = {
                     opacity: setting('Layer opacity, 0 to 1. Changes in place with a fade when it follows an entity or a console key. Default 1, or a weather layer\'s own opacity from the catalogue.', { minimum: 0, maximum: 1, default: 1 }),
                     visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the layer. It fades in and out in place when it follows an entity or a console key. A hidden layer loads nothing until it is first shown, and gives its pictures back after a minute hidden.' },
                     blend: { type: 'string', enum: [...LAYER_BLENDS], default: 'normal', description: 'How the layer mixes with what is under it.', enumDescriptions: { normal: 'Covers what is under it', add: 'Adds its light (glows, lightning)', screen: 'Lightens without burning out (clouds, haze)' } },
+                    lit: { type: 'boolean', default: false, description: 'With lighting: sun on the sphere: the layer darkens on the night side with the body, as clouds do. Default false: a layer of data stays bright all round, so it remains readable.' },
                     tags: { type: 'array', items: { type: 'string' }, description: 'Tags for rules (a rule can target tag:<name>).' }
                 }
             }
         },
+        atmosphere: part('A glowing rim of air round the body, and a tint toward its limb: true for the defaults, or { color, thickness, intensity }. Default off. Dim on the night side with lighting: sun.', {
+            color: objectColor('The air\'s colour. Default theme:colors.ui.tertiary.'),
+            thickness: number('How far the rim reaches past the body, as a fraction of its radius. Default 0.04.', { minimum: 0.005, maximum: 0.5, default: 0.04 }),
+            intensity: setting('How bright, 0 to 2. Changes in place when it follows an entity or a console key.', { minimum: 0, maximum: 2, default: 1 })
+        }, { toggle: true }),
+        lighting: { type: 'string', enum: [...SPHERE_LIGHTING], default: 'none', 'x-ui-hints': { group: 'appearance' }, enumDescriptions: { none: 'Evenly lit all round', sun: 'Day and night as they are at the scene clock\'s date' }, description: 'sun: the side facing the Sun at the scene clock\'s date is lit and the other side is in shade, so the line between day and night is the real one and moves with the clock. Needs body (the Sun\'s direction is that body\'s). Not on a fill.effect. Default none.' },
+        night: scoped({ key: 'lighting', equals: 'sun' }, part('With lighting: sun: the unlit side.', {
+            shade: number('How dark the unlit side is, 0 (as bright as day) to 1 (black). Default 0.75.', { minimum: 0, maximum: 1, default: 0.75 }),
+            image: { type: 'string', assetSource: 'image', description: 'A map shown on the unlit side, such as city lights: equirectangular like image. builtin:earth_night_lights is the Earth at night.', examples: ['builtin:earth_night_lights'] },
+            terminator: number('The width of the soft edge between day and night, degrees. Default 6.', { minimum: 0, maximum: 90, default: 6 })
+        })),
         occlude: { type: 'boolean', default: true, description: 'Hide labels and cards behind the sphere.' },
         deform: { type: 'array', items: deformSchema, description: 'Deformations of the planet, applied in order (as on a grid sphere): wobble, bend, twist, noise. The body, lines and points on it move with them.' },
         body: { type: 'string', enum: [...BODY_NAMES], description: 'Turn the sphere as this real body is turned at the scene clock\'s date (IAU rotation models): its north pole where the body\'s points, its day the real sidereal day, and longitude 0 of its map where the body\'s prime meridian is, so latlon points sit over the real places. spin and rotation do not apply. Pair it with a point that has the same body.' }

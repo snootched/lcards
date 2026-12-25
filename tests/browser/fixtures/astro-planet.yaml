@@ -1,0 +1,35 @@
+# The planet look (astro-planet.spec.js): day and night from the Sun's real direction at a fixed
+# date, the night map on the dark side, an atmosphere. 21 June 2026, 12:00 UTC: the Sun is
+# overhead near 23.4 N, 0.4 W, so longitude 0 faces the camera in full day and the far side is night.
+type: custom:lcards-astrometrics-card
+id: astro_planet
+console: planet_test
+height: 400
+clock:
+  date: "2026-06-21T12:00:00Z"
+  rate: 0
+camera:
+  view: day
+  views:
+    day: { target: [0, 0, 0], yaw: 0, tilt: 0, distance: 90 }
+objects:
+  - type: sphere
+    id: earth
+    body: earth
+    radius: 20
+    line_width: 0
+    image: builtin:earth_blue_marble
+    lighting: sun
+    night:
+      image: builtin:earth_night_lights
+      shade: 0.8
+      terminator: 8
+    atmosphere:
+      color: var(--lcars-blue)
+      thickness: 0.05
+      intensity:
+        map_range:
+          key: air
+          input: [0, 100]
+          output: [0, 2]
+          default: 1
