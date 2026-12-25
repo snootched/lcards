@@ -666,7 +666,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._clockRate = LIVE_RATE;
         /** @type {'speed' | 'date'} what the time slider sets with `buttons.time: both` */
         this._timeShows = 'date';
-        /** @type {{ date: number, rate: number, wall: number } | null} a date or rate the slider or an action set (kept when the scene is made again) */
+        /** @type {{ date: number, rate: number, offset?: number, wall: number } | null} a date, rate or offset the slider or an action set (kept when the scene is made again) */
         this._clockSet = null;
         /** @type {'real' | 'visible'} models at their real size, or drawn larger to stay visible (the size button) */
         this._modelScale = 'real';
@@ -919,7 +919,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         if (this._timeScale !== null) this._scene.setTimeScale(this._timeScale);
         if (this._clockSet) {
             const c = this._clockSet;
-            this._scene.setClock({ date: c.date + (performance.now() - c.wall) * c.rate * 86400, rate: c.rate });
+            this._scene.setClock({ date: c.date + (performance.now() - c.wall) * c.rate * 86400, rate: c.rate, ...(c.offset !== undefined ? { offset: c.offset } : {}) });
         }
         this._rebuildPointData();
         this._syncBackground();
@@ -1227,6 +1227,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             }
             else if (path === 'clock.rate' && value !== null) this._scene.setClock({ rate: value });
             else if (path === 'clock.date' && value !== null) this._scene.setClock({ date: value });
+            // (a timeline: the offset follows a key or an entity; with no value yet, none)
+            else if (path === 'clock.offset') this._scene.setClock({ offset: typeof value === 'number' ? value : 0 });
             return;
         }
         if (b.live) {
@@ -1682,7 +1684,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         // set-clock on this card (no card, or its own id) sets the date here
         if (action.action === 'set-clock' && (action.card === undefined || action.card === this.config?.id)) {
             this._playSound(key === 'tap_action' ? 'card_tap' : 'card_hold');
-            this.setClock({ date: action.date, rate: action.rate });
+            this.setClock({ date: action.date, rate: action.rate, offset: action.offset });
             return true;
         }
         // point-card on this card (no card, or its own id): a point's card opens or closes here
@@ -1930,13 +1932,22 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * Set the scene date and or rate (the registry, `lcards.set_clock`, the
      * time slider and set-clock actions call this). It stays until the
      * config's `clock` changes.
-     * @param {{ date?: any, rate?: any }} opts - date: now, ISO or ms; rate: live or days per second
+     * @param {{ date?: any, rate?: any, offset?: any }} opts - date: now, ISO or ms; rate: live or days per second; offset: hours added to the date
      * @returns {boolean} false before the scene is ready, or when a value was not understood
      */
     setClock(opts = {}) {
+        // An offset that follows a key or an entity belongs to that source: set-clock leaves it alone
+        // (a console's NOW button writes 0 to the key). A plain one goes back to 0 with `date: now`,
+        // unless the call gives its own, so NOW still lands on now.
+        const cfg = this.config?.clock?.offset;
+        const followed = cfg !== undefined && cfg !== null && typeof cfg === 'object';
+        const offset = followed ? undefined
+            : opts.offset !== undefined && opts.offset !== null && opts.offset !== '' ? opts.offset
+                : opts.date === 'now' ? 0 : undefined;
         const clock = {
             ...(opts.date !== undefined && opts.date !== null && opts.date !== '' ? { date: opts.date } : {}),
-            ...(opts.rate !== undefined && opts.rate !== null && opts.rate !== '' ? { rate: opts.rate } : {})
+            ...(opts.rate !== undefined && opts.rate !== null && opts.rate !== '' ? { rate: opts.rate } : {}),
+            ...(offset !== undefined ? { offset } : {})
         };
         if (!this._scene) {
             lcardsLog.debug('[LCARdSAstrometricsCard] set-clock before the scene is ready: ignored');
@@ -1944,7 +1955,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         }
         const ok = this._scene.setClock(clock);
         const c = this._scene.clock();
-        this._clockSet = { date: c.date, rate: c.rate, wall: performance.now() };
+        // (kept without the offset, which is put back on its own: after a view switch the date is set again)
+        this._clockSet = { date: c.date - (c.offset ?? 0) * 3600000, rate: c.rate, offset: followed ? undefined : c.offset, wall: performance.now() };
         if (!ok) lcardsLog.warn(`[LCARdSAstrometricsCard] set-clock: could not read ${JSON.stringify(clock)} (date: now or an ISO date; rate: live or days per second)`);
         return ok;
     }

@@ -46,7 +46,10 @@ test('pick: the newest frame at or before the time, within max_gap', () => {
 test('pick: a time the cache lacks is asked for only when the source offers it', () => {
     const frames = list(['2026-12-24T10:00:00Z'], { from: '2026-12-21T10:00:00Z', to: '2026-12-24T10:00:00Z' });
     // a day back: offered, not cached
-    assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-23T10:10:00Z')), { state: 'loading', key: null, ask: '2026-12-23T10:10:00Z' });
+    // (asked for by the layer's step: a clock that runs on does not make a new request every second)
+    assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-23T10:10:00Z')), { state: 'loading', key: null, ask: '2026-12-23T10:00:00Z' });
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-23T10:29:59Z')).ask, '2026-12-23T10:00:00Z');
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-23T10:30:00Z')).ask, '2026-12-23T10:30:00Z');
     // a week back: past what the source keeps
     assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-17T10:00:00Z')), { state: 'nodata', key: null, ask: null });
     // a forecast ahead

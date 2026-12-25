@@ -461,6 +461,7 @@ objects:
 - **From other cards:** `tap_action` with `action: set-clock`, `card: sol` (the astrometrics card's `id`), `date: now` and `rate: 30` on any LCARdS card; leave out `card` on the astrometrics card itself.
 - **From automations:** the [`lcards.set_clock`](/configuration/ha-actions#lcards-set-clock) action, with `card_id`, `date` and or `rate`; `date` can be a date and time helper's state.
 - **From an entity:** `date` and `rate` can follow an entity (`date` an `input_datetime`), or a template ([Settings from entities](./data#settings-from-entities)).
+- **A timeline:** `clock.offset` adds hours to the date while the date keeps running: `0` is now, `-24` yesterday at this hour, `48` two days ahead. Let it follow a [console key](../../core/console-state) that a slider writes (`offset` with `map_range` and `key`), and the slider moves the whole scene in time: planets, day and night, and [weather layers](./layers#weather-layers). While it follows something, `set-clock` leaves it alone; a NOW button writes `0` to the key instead.
 - **Spins follow the clock exactly,** however fast it runs: at a year a second a planet turns hundreds of times a second and looks still or slow (the wagon-wheel effect). Slow the date down to watch it turn.
 :::
 
@@ -468,6 +469,7 @@ objects:
 |---|---|---|---|
 | `clock.date` | string | `now` | The date the scene starts at: `now`, or an ISO date or date and time (`2026-10-30`, `1969-07-20T20:17:00Z`; a date alone is midnight UTC) |
 | `clock.rate` | number / string | `live` | How fast the date runs: `live`, days per second, or with a unit (`1 h/s`) |
+| `clock.offset` | number / follow form | `0` | Hours added to the date. A number, or `map_range` to follow an entity or a console key |
 
 ## Earth satellites
 

@@ -303,6 +303,7 @@ data:
 | `card_id` | string | required | The astrometrics card's `id` |
 | `date` | string | keeps running | `now`, or an ISO date and time (`2026-10-30`, `2026-10-30T12:00:00Z`). A date and time helper's state works too (local time) |
 | `rate` | string / number | unchanged | Days per second (`1` a day a second, `0` holds it, negative runs back), `live` for real time, or with a unit as the time slider shows it: `1 h/s`, `30 d/s`, `1 y/s` (units `s`, `min`, `h`, `d`, `w`, `mo`, `y`) |
+| `offset` | number | unchanged | Hours added to the date: `-24` is the same hour yesterday. With `date: now` and no `offset` it goes back to `0`; a card whose offset follows a console key or an entity ignores it |
 | [Targeting](#targeting) | - | every browser | `target_device_ids`, `target_device_names`, `target_user_ids`, `target_user_names` |
 
 ---

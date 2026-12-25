@@ -119,6 +119,29 @@ test('BODY_NAMES (names.js, for the schema) lists exactly the ephemeris bodies; 
   assert.ok(PLACEMENT_FORMS.includes('body'));
 });
 
+test('SceneClock offset: hours on top of the date, which keeps running under it', () => {
+  const c = new SceneClock(() => T0);
+  c.set({ offset: -24 }, 0);
+  assert.equal(c.date(0), T0 - 86400000, 'a day back');
+  assert.ok(Math.abs(c.date(1000) - (T0 - 86400000 + 1000)) < 1e-6, 'still running, live');
+  // moving the offset moves only the offset: the date under it is not shifted twice
+  c.set({ offset: 48 }, 1000);
+  assert.ok(Math.abs(c.date(1000) - (T0 + 1000 + 2 * 86400000)) < 1e-6);
+  c.set({ offset: 0 }, 1000);
+  assert.ok(Math.abs(c.date(1000) - (T0 + 1000)) < 1e-6, 'back to the date itself');
+  // a new date keeps the offset; a new rate too
+  c.set({ offset: 6 }, 1000);
+  c.set({ date: '2000-01-01T12:00:00Z', rate: 0 }, 1000);
+  assert.equal(c.date(5000), Date.UTC(2000, 0, 1, 18));
+  // nothing is no offset; a value that is not a number is refused and changes nothing
+  assert.equal(c.set({ offset: null }, 5000), true);
+  assert.equal(c.offset, 0);
+  assert.equal(c.set({ offset: 'tomorrow' }, 5000), false);
+  assert.equal(c.offset, 0);
+  assert.equal(c.set({ offset: '12' }, 5000), true, 'a number as text (a service field) is read');
+  assert.equal(c.offset, 12);
+});
+
 test('registry setClock: the card by id, a date or a rate needed', async () => {
   const { astrometricsRegistry, registerAstrometricsCard, unregisterAstrometricsCard } = await import('../../src/cards/astrometrics-registry.js');
   const calls = [];
@@ -129,6 +152,8 @@ test('registry setClock: the card by id, a date or a rate needed', async () => {
     assert.deepEqual(calls[0], { date: 'now', rate: 1 });
     assert.equal(astrometricsRegistry.setClock('sol', { rate: 30, date: '' }), 1);
     assert.deepEqual(calls[1], { rate: 30 }, 'empty values left out');
+    assert.equal(astrometricsRegistry.setClock('sol', { offset: -24 }), 1, 'an offset alone is enough');
+    assert.deepEqual(calls[2], { offset: -24 });
     assert.equal(astrometricsRegistry.setClock('sol', {}), 0, 'nothing to set');
     assert.equal(astrometricsRegistry.setClock('other', { rate: 1 }), 0, 'no such card');
   } finally {

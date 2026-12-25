@@ -489,7 +489,7 @@ The `lcards.set_log_level` action changes both at runtime without saving the opt
 | `lcards.play_sound` | `event_type` or `asset_key` (one is required) | `play_sound` event | same, targeted |
 | `lcards.fly_to` | `card_id`, `view` or `point`, `duration?`, `warp?` | `fly_to` event | same, targeted |
 | `lcards.split_chart` | `card_id`, `split?` (`toggle`, `split`, `join`) | `split_chart` event | same, targeted |
-| `lcards.set_clock` | `card_id`, `date` and/or `rate` | `set_clock` event | same, targeted |
+| `lcards.set_clock` | `card_id`, `date`, `rate` and/or `offset` | `set_clock` event | same, targeted |
 | `lcards.set_console_state` | `console`, `key` and `value`, or `values` | writes a shared console; refused for a device or user console | writes each targeted device's or user's record of the console. No event: subscribers hear on `lcards/console/subscribe` |
 | `lcards.weather_refresh` | `layer?` | fetches one layer, or every layer in use, now. No event until a frame is stored (`weather_frame`) | not targeted |
 | `lcards.weather_clear_cache` | `layer?` | deletes cached frames of one layer, or of all | not targeted |

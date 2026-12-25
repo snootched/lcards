@@ -105,16 +105,17 @@ export const astrometricsRegistry = {
     /**
      * Set the scene date and or rate of every connected card with this `id`.
      * @param {string} id
-     * @param {{ date?: any, rate?: any }} opts - date: now or ISO; rate: live or days per second
+     * @param {{ date?: any, rate?: any, offset?: any }} opts - date: now or ISO; rate: live or days per second; offset: hours
      * @returns {number} how many cards took it
      */
     setClock(id, opts = {}) {
         const clock = {
             ...(opts.date !== undefined && opts.date !== null && opts.date !== '' ? { date: opts.date } : {}),
-            ...(opts.rate !== undefined && opts.rate !== null && opts.rate !== '' ? { rate: opts.rate } : {})
+            ...(opts.rate !== undefined && opts.rate !== null && opts.rate !== '' ? { rate: opts.rate } : {}),
+            ...(opts.offset !== undefined && opts.offset !== null && opts.offset !== '' ? { offset: opts.offset } : {})
         };
         if (!Object.keys(clock).length) {
-            lcardsLog.warn(`[Astrometrics] set-clock for '${id}' needs a date or a rate`);
+            lcardsLog.warn(`[Astrometrics] set-clock for '${id}' needs a date, a rate or an offset`);
             return 0;
         }
         const matches = [...cards].filter((c) => c.config?.id === id);

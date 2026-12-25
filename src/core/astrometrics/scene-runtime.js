@@ -113,6 +113,7 @@ const KEY_COMMANDS = {
  * @property {number} date - the scene date, ms
  * @property {number} rate - days per second (1/86400 is real time, 0 holds)
  * @property {boolean} running
+ * @property {number} offset - hours added to the date (already in `date`)
  */
 
 /**
@@ -184,7 +185,7 @@ const KEY_COMMANDS = {
  *   (models with their own `size` keep it); not saved, a config change of `model_scale` sets it again
  * @property {() => 'real' | 'visible'} modelScale
  * @property {() => boolean} hasRealModels - whether any model is drawn at its real size (the toggle does something)
- * @property {(opts: { date?: any, rate?: any }) => boolean} setClock - set the scene date (now, ISO, ms) and or rate (live, days per second); false when a value was not understood
+ * @property {(opts: { date?: any, rate?: any, offset?: any }) => boolean} setClock - set the scene date (now, ISO, ms), its rate (live, days per second) and or its offset (hours); false when a value was not understood
  * @property {() => AstroClockState} clock - the scene date and rate now
  * @property {(on: boolean | null) => void} setFlightWarp - camera.warp from an entity: fly-tos streak (true) or not; null as configured
  * @property {(level: number, factor: number) => void} setCruise - at warp (warp-drive.js): the backdrop stars and dust stream along the view, `level` 0 to 1 of the way to the warp factor
@@ -639,7 +640,8 @@ export function createAstroScene(host, config, options = {}) {
     if (key === clockCfg) return;
     clockCfg = key;
     const c = cfg.clock && typeof cfg.clock === 'object' ? cfg.clock : {};
-    if (!sceneClock.set({ date: c.date ?? 'now', rate: c.rate ?? 'live' }, performance.now())) {
+    // (an offset that follows a key or an entity arrives through setClock; in the config it is then null)
+    if (!sceneClock.set({ date: c.date ?? 'now', rate: c.rate ?? 'live', offset: typeof c.offset === 'number' ? c.offset : 0 }, performance.now())) {
       lcardsLog.warn(`[Astrometrics] clock: could not read ${JSON.stringify(c)} (date: now or an ISO date; rate: live or days per second)`);
     }
     dateNow = sceneClock.date(performance.now());
@@ -648,7 +650,7 @@ export function createAstroScene(host, config, options = {}) {
 
   /** The clock now, for the time slider and the card */
   function clockState() {
-    return { date: dateNow, rate: sceneClock.rate, running: sceneClock.running };
+    return { date: dateNow, rate: sceneClock.rate, running: sceneClock.running, offset: sceneClock.offset };
   }
 
   /** The start view: by name, else the first; null with no views */

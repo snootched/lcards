@@ -832,6 +832,18 @@ set_clock:
       example: 1
       selector:
         text:
+    offset:
+      name: Offset
+      description: >
+        Hours added to the date: 0 is the date itself, -24 the same hour
+        yesterday, 48 two days ahead. With date `now` and no offset it goes back
+        to 0. A card whose offset follows a console key or an entity ignores it.
+      required: false
+      example: -24
+      selector:
+        number:
+          mode: box
+          step: any
     target_device_ids:
       name: Target Device IDs
       description: >

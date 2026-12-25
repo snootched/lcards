@@ -612,6 +612,7 @@ objects:
 | `warp` | boolean | the view's `warp`, else `camera.warp` | `fly-to`: `true` streaks the stars on the way, `false` never |
 | `date` | string | - | `set-clock`: the [scene date](./scale#the-scene-clock), `now` or an ISO date |
 | `rate` | number / string | - | `set-clock`: days per second, or `live` |
+| `offset` | number | - | `set-clock`: hours added to the date. With `date: now` and no `offset` it goes back to `0` |
 | `model_scale` | string | `toggle` | `set-model-scale`: `real`, `visible` or `toggle`, as in [visible size](./objects/ships#visible-size). Not saved |
 
 ## Cards on points

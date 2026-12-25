@@ -6,6 +6,7 @@
  *
  *   date: now | an ISO date ("2026-10-30", "2026-10-30T12:00:00Z")
  *   rate: live (real time) | days per second (0 holds, negative runs back)
+ *   offset: hours added to the date (a timeline: 0 is the date itself, -24 a day back)
  *
  * @module core/astrometrics/clock
  */
@@ -97,6 +98,8 @@ export class SceneClock {
     this.wall = 0;
     /** Days per second */
     this.rate = LIVE_RATE;
+    /** Hours added to the date (a timeline control moves this, the date keeps running under it) */
+    this.offset = 0;
   }
 
   /**
@@ -105,18 +108,24 @@ export class SceneClock {
    * @returns {number} ms
    */
   date(wall) {
-    return this.base + (wall - this.wall) * this.rate * 86400;
+    return this.base + (wall - this.wall) * this.rate * 86400 + this.offset * 3600000;
   }
 
   /**
    * Set the date, the rate, or both; the other keeps running on.
-   * @param {{ date?: any, rate?: any }} opts - as in config (`now`, ISO, `live`, days per second)
+   * @param {{ date?: any, rate?: any, offset?: any }} opts - as in config (`now`, ISO, `live`, days per second; offset in hours)
    * @param {number} wall
    * @returns {boolean} false when a value was not understood (nothing changes for it)
    */
-  set({ date, rate } = {}, wall) {
+  set({ date, rate, offset } = {}, wall) {
     let ok = true;
-    const now = this.date(wall);
+    // (the date under the offset: the offset is added on top, whatever the date does)
+    const now = this.date(wall) - this.offset * 3600000;
+    if (offset !== undefined) {
+      const hours = offset === null || offset === '' ? 0 : Number(offset);
+      if (Number.isFinite(hours)) this.offset = hours;
+      else ok = false;
+    }
     this.wall = wall;
     this.base = now;
     if (date !== undefined) {

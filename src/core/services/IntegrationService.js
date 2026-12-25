@@ -722,7 +722,7 @@ export class IntegrationService extends BaseService {
                 break;
             }
             case 'set_clock': {
-                const set = window.lcards?.cards?.astrometrics?.setClock(payload.card_id, { date: payload.date, rate: payload.rate }) ?? 0;
+                const set = window.lcards?.cards?.astrometrics?.setClock(payload.card_id, { date: payload.date, rate: payload.rate, offset: payload.offset }) ?? 0;
                 lcardsLog.info(`[IntegrationService] set_clock '${payload.card_id}': ${set} card(s) here`);
                 break;
             }

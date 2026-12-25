@@ -112,7 +112,7 @@ function makeBinding(scope, id, path, v, kind = 'number', type = '', cardConsole
   const own = scope === 'object' ? LIVE_TYPE_KEYS[type] : undefined;
   const live = kind !== 'color' && ((scope === 'object' && path.length === 1 && LIVE_OBJECT_KEYS.includes(/** @type {any} */ (key)))
     || !!own?.keys.includes(joined)
-    || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate')));
+    || (scope === 'card' && (joined === 'time_scale' || joined === 'clock.rate' || joined === 'clock.offset')));
   const cap = live ? own?.most?.[joined] : undefined;
   // a sphere layer's opacity and visible ease a weight in place, on and off included
   if (scope === 'object' && type === 'sphere' && path.length === 3 && path[0] === 'layers' && typeof path[1] === 'number'
@@ -173,6 +173,7 @@ export function collectBindings(config) {
   add(makeBinding('card', '', ['warp_factor'], config?.warp_factor, 'number', '', cardConsole));
   add(makeBinding('card', '', ['clock', 'rate'], config?.clock?.rate, 'number', '', cardConsole));
   add(makeBinding('card', '', ['clock', 'date'], config?.clock?.date, 'date', '', cardConsole));
+  add(makeBinding('card', '', ['clock', 'offset'], config?.clock?.offset, 'number', '', cardConsole));
   return out;
 }
 

@@ -523,6 +523,11 @@ export const actionSchema = {
             description: 'set-clock only: how fast the scene date runs, days per second (1 is a day a second, 0 holds it, negative runs back), or live for real time. Leave out to keep the rate.',
             examples: ['live', 1, 30]
         },
+        offset: {
+            type: 'number',
+            description: 'set-clock only: hours added to the scene date (0 is the date itself, -24 a day back, 48 two days ahead). Leave out to keep it; with date: now it goes back to 0. Ignored while the card\'s clock.offset follows a key or an entity.',
+            examples: [0, -24]
+        },
         model_scale: {
             type: 'string',
             enum: ['real', 'visible', 'toggle'],

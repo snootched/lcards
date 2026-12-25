@@ -1802,7 +1802,8 @@ export const astrometricsSchema = {
                     description: 'How fast the date runs: live (real time, the default), paused (0), or an amount of time per second. In YAML days per second (1 is a day a second, 30 a month, 365.25 a year; 0 holds it; negative runs back), or with a unit as the time slider shows it: 1 h/s (an hour a second), 30 d/s, 1 y/s, -1 d/s (units s, min, h, d, w, mo, y). Or { entity, output } to follow an entity, or a template.',
                     anyOf: [{ type: 'number' }, { type: 'string', enum: ['live'] }, { type: 'string', pattern: RATE_PATTERN }, settingBinding, settingMapRange, settingTemplate],
                     default: 'live'
-                }
+                },
+                offset: setting('Hours added to the date: 0 is the date itself, -24 the same hour yesterday, 48 two days ahead. The date keeps running under it. Let it follow a console key or an entity and a slider becomes a timeline: the whole scene moves in time with no date arithmetic. Default 0.', { default: 0 })
             }
         },
         points: { type: 'array', description: 'Named points with optional labels and markers (the placement system).', items: pointSchema },

@@ -90,7 +90,10 @@ export function pickFrame(list, time, want, now = Date.now()) {
   const from = Date.parse(list.offered?.from ?? '');
   const to = Date.parse(list.offered?.to ?? '');
   if (Number.isFinite(from) && Number.isFinite(to) && want >= from && want <= to + (gap ?? 0) * 1000) {
-    return { state: 'loading', key: null, ask: isoTime(want) };
+    // asked for by the layer's step, not to the second: the scene date runs on, and each new
+    // time would be a new request (the endpoint serves the frame at or before the time asked)
+    const step = (isoDuration(time?.step) ?? 0) * 1000;
+    return { state: 'loading', key: null, ask: isoTime(step > 0 ? Math.max(from, Math.floor(want / step) * step) : want) };
   }
   return { state: 'nodata', key: null, ask: null };
 }

@@ -72,7 +72,8 @@ test('a new frame crossfades in: two slots while it fades, then one, and nothing
 });
 
 test('a time the cache lacks: LOADING until the frame arrives; outside what the source offers: NO DATA and hidden', async ({ page }) => {
-    await ready(page, { fetchDelay: '700' });
+    // (a slow fetch, so the LOADING state lasts long enough to be seen between two polls)
+    await ready(page, { fetchDelay: '2500' });
     await write(page, { 'air.on': true });
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
     // (its fade-in from the key has finished)
@@ -189,5 +190,45 @@ test('a frame decoded from an authenticated reply is the right way up', { tag: '
     expect(north[2]).toBeLessThan(60);
     expect(south[2]).toBeGreaterThan(200);
     expect(south[0]).toBeLessThan(60);
+    await expectNoErrors(page);
+});
+
+test('clock.offset follows a key: a timeline moves the scene and its weather layers, and NOW belongs to the key', async ({ page }) => {
+    await ready(page);
+    const clock = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.clock());
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), { ...config, clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0 } } } });
+    await write(page, { 'air.on': true });
+    await expect.poll(async () => (await layers(page))?.layers?.air?.state, { timeout: 15_000 }).toBe('ok');
+    expect((await clock()).offset).toBe(0);
+    const now = (await layers(page)).layers.air.shown;
+    const before = await scene(page);
+
+    // five hours ahead on the timeline: the scene date moves, and the forecast layer goes to that hour
+    await write(page, { 'time.offset_h': 5 });
+    await expect.poll(async () => (await clock()).offset, { timeout: 5000 }).toBe(5);
+    expect(Math.abs((await clock()).date - (Date.now() + 5 * 3600e3))).toBeLessThan(5000);
+    await expect.poll(async () => (await layers(page)).layers.air.shown, { timeout: 15_000 }).not.toBe(now);
+    expect(Date.parse((await layers(page)).layers.air.shown) - Date.parse(now)).toBe(5 * 3600e3);
+    // a set-clock NOW leaves a followed offset alone: the key owns it
+    await page.evaluate(() => /** @type {any} */ (window).__card.setClock({ date: 'now', rate: 'live', offset: 0 }));
+    expect((await clock()).offset).toBe(5);
+    // the console's NOW writes 0 to the key
+    await write(page, { 'time.offset_h': 0 });
+    await expect.poll(async () => (await clock()).offset, { timeout: 5000 }).toBe(0);
+    await expect.poll(async () => (await layers(page)).layers.air.shown, { timeout: 15_000 }).toBe(now);
+    // moving the timeline rebuilt nothing
+    const after = await scene(page);
+    expect([after.builds, after.objectBuilds]).toEqual([before.builds, before.objectBuilds]);
+
+    // a plain offset: set-clock sets it, and date: now puts it back to 0 unless the call gives one
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), { ...config, id: 'astro_weather_plain', clock: { date: 'now', rate: 'live', offset: -24 } });
+    await expect.poll(async () => (await clock())?.offset, { timeout: 15_000 }).toBe(-24);
+    await page.evaluate(() => /** @type {any} */ (window).__card.setClock({ offset: 12 }));
+    expect((await clock()).offset).toBe(12);
+    await page.evaluate(() => /** @type {any} */ (window).__card.setClock({ date: 'now' }));
+    expect((await clock()).offset).toBe(0);
+    await page.evaluate(() => /** @type {any} */ (window).__card.setClock({ date: 'now', offset: 6 }));
+    expect((await clock()).offset).toBe(6);
     await expectNoErrors(page);
 });

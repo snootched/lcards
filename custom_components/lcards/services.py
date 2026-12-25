@@ -415,7 +415,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         ``rate`` is ``live``, days per second, or with a unit (``1 h/s``, ``30 d/s``). At least one of them.
         """
         payload: dict = {"card_id": call.data["card_id"]}
-        for key in ("date", "rate"):
+        for key in ("date", "rate", "offset"):
             if call.data.get(key) is not None:
                 payload[key] = call.data[key]
         _LOGGER.info("LCARdS service: set_clock %r", payload)
@@ -734,12 +734,14 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                     # with a unit, as the time slider shows it: 1 h/s, 30 d/s, 1 y/s
                     vol.All(str, vol.Match(r"^\s*-?\d+(\.\d+)?\s*(s|min|h|d|w|mo|y)\s*(/\s*s)?\s*$")),
                 ),
+                vol.Optional("offset"):  vol.Coerce(float),
                 **_TARGET_FIELDS,
             }),
             vol.Any(
                 vol.Schema({vol.Required("date"): object}, extra=vol.ALLOW_EXTRA),
                 vol.Schema({vol.Required("rate"): object}, extra=vol.ALLOW_EXTRA),
-                msg="set_clock needs a date or a rate",
+                vol.Schema({vol.Required("offset"): object}, extra=vol.ALLOW_EXTRA),
+                msg="set_clock needs a date, a rate or an offset",
             ),
         ),
     )

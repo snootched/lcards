@@ -731,7 +731,7 @@ export class LCARdSActionHandler {
                 break;
             case 'set-clock':
                 // An astrometrics card's scene date and rate, by the card's id
-                /** @type {any} */ (window).lcards?.cards?.astrometrics?.setClock(actionConfig.card, { date: actionConfig.date, rate: actionConfig.rate });
+                /** @type {any} */ (window).lcards?.cards?.astrometrics?.setClock(actionConfig.card, { date: actionConfig.date, rate: actionConfig.rate, offset: actionConfig.offset });
                 break;
             case 'set-state': {
                 // A console key (ConsoleStateService): set, toggle or step. The console is the
