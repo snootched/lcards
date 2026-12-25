@@ -170,6 +170,23 @@ test('the bundled starter tool lists every starter and links a setting to an ent
     const part = spawnSync(process.execPath, [tool, 'build', 'planet', 'prefix=bajor', '--into', file], { encoding: 'utf8' });
     assert.equal(part.status, 0, part.stderr);
     assert.ok(part.stdout.includes('light.floor_lamp') && /id: bajor_/.test(part.stdout));
+    // layout starters: a frame and the weather console, as a view or a layout card the checker accepts
+    assert.ok(ids.includes('frame_classic_bracket') && ids.includes('weather_console'));
+    const frame = spawnSync(process.execPath, [tool, 'build', 'frame_classic_bracket', 'heading=Deck four', '--as', 'card'], { encoding: 'utf8' });
+    assert.equal(frame.status, 0, frame.stderr);
+    assert.ok(/^type: custom:lcards-layout-card$/m.test(frame.stdout) && frame.stdout.includes('DECK FOUR') && /display/.test(frame.stdout));
+    const consoleView = spawnSync(process.execPath, [tool, 'build', 'weather_console', 'layers=[clouds, air-temperature]', 'arrangement=phone'], { encoding: 'utf8' });
+    assert.equal(consoleView.status, 0, consoleView.stderr);
+    // (the tool carries the catalogue: the temperature is a field, so it writes the one field key)
+    assert.ok(/^type: custom:lcards-layout-view$/m.test(consoleView.stdout) && /key: field\n\s+value: air_temperature/.test(consoleView.stdout), consoleView.stdout.slice(0, 400));
+    for (const [name, text] of [['frame.yaml', frame.stdout], ['console.yaml', `views:\n  - ${consoleView.stdout.trimEnd().replace(/\n/g, '\n    ')}\n`]]) {
+        writeFileSync(join(dir, name), text);
+        const ok = spawnSync(process.execPath, [join(skill, 'scripts/lcards-validate.mjs'), '--strict', join(dir, name)], { encoding: 'utf8' });
+        assert.equal(ok.status, 0, `${name}: ${ok.stdout}${ok.stderr}`);
+    }
+    const noInto = spawnSync(process.execPath, [tool, 'build', 'weather_console', '--into', file], { encoding: 'utf8' });
+    assert.equal(noInto.status, 1);
+    assert.match(noInto.stderr, /layout starter/);
     // mistakes are named, not built
     const bad = spawnSync(process.execPath, [tool, 'build', 'wormhole', 'power=banana'], { encoding: 'utf8' });
     assert.notEqual(bad.status, 0);

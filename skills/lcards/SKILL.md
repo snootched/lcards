@@ -53,6 +53,16 @@ Most users don't know how much LCARdS can do (animations, alert modes, sounds, s
 - Astrometrics settings that follow an entity (any number or colour on a point or object, the card's `time_scale`, `warp_factor`, `clock.rate`, `clock.date`) use the same `map_range` as every card (see Rules: the entity is required, as the card has none of its own), with a value per state and `default`: `size: { map_range: { entity: media_player.tv, playing: 1, paused: 0.4, default: 0 } }`. A point's or object's `visible`, the card's `warp` and `camera.warp` take `when` (`warp: { when: { entity: input_boolean.engage } }`). Write `map_range`; the older flat form (`{ entity, output, ... }` without the wrapper) still works, so when a user's YAML has it, leave it unless they ask (the Studio rewrites it on save). For a light's brightness use `attribute: brightness_pct` (0 to 100 %, 0 while off); `brightness` is 0 to 255 (`references/docs/cards/astrometrics/data.md`).
 - Without code execution, tell the user to add the starter in the Astrometrics Studio (edit the card, **Open Astrometrics Studio**, **Starters**), which has the same settings and a link button for an entity.
 
+## Layout starters
+
+**Start a whole screen from a layout starter when one fits: an empty LCARS frame to fill, or the weather console.** The same starter tool builds them; `list` shows them with kind `view` (frames) and `console`.
+
+- A frame (`frame_classic_bracket`, `frame_picard_console` and the others) is a Dashboard Gallery screen without its content: sweeps, bars and block columns placed, and named empty areas in `grid-template-areas` (such as `display`, `readings`, `controls`). `show <id>` describes it; `heading=` sets its title text. Put the user's cards into the areas with `view_layout: { grid-area: <name> }`.
+- `weather_console` builds a globe with live weather layers, a button and an opacity slider for each layer, readouts and a timeline. Ask for the user's home longitude, their weather entity and which layers they enabled (`layers=[clouds, precipitation]`); `arrangement` is `tablet`, `desktop` or `phone`. Tell the user to enable those layers in LCARdS Config, on the Weather sources tab.
+- `build <id> key=value ...` prints a `custom:lcards-layout-view` entry for the dashboard's `views:`; `--as card` prints the same layout as one `custom:lcards-layout-card`. Check the result with the checker like any other YAML.
+- A console built with the tool keeps its control values per device. To keep them per user or shared, the user builds it in the Layout Studio instead, which registers the choice with the integration.
+- Without code execution, tell the user to open the Layout Studio (edit a layout card and choose **Open Layout Studio**, or on a layout view in edit mode choose **Studio**) and pick from its **Starters** tab.
+
 ## Checking YAML the user pastes
 
 When the user pastes LCARdS YAML (theirs, or written by another tool) and asks why it doesn't work or to check it: save it to a file and run the checker on it, then explain each error and warning in plain words at its path, and give the corrected YAML. Run the checker again on your fix. Without code execution, compare each key with the card's schema and each name with `registries.json`.
@@ -130,5 +140,5 @@ Many LCARdS users also run **HA-LCARS**, the LCARS theme for all of Home Assista
 - `references/uix/`: the UIX styling docs (`quick-start.md`, `faq.md`, `using/cards.md`, `using/templates.md`, `using/themes.md`, `concepts/dom.md`, ...). From the UIX documentation by Darryn Capes-Davis (Lint-Free Technology), CC BY 4.0 (prose) and MIT (examples); each page names its source and licence. For UIX Forge and Broker, see the UIX site.
 - `THIRD_PARTY_NOTICES.md`: credits and licence texts for the HA-LCARS and UIX material above. When you quote or pass on a large part of those references, keep their credit line.
 - `scripts/lcards-preview-link.mjs` (and `.py` for Python): a link to the docs' preview page with the YAML inside, and a page file that opens it (step 9).
-- `scripts/lcards-starter.mjs`: astrometrics starters as card YAML, with their settings (see "Astrometrics").
+- `scripts/lcards-starter.mjs`: astrometrics starters as card YAML and layout starters (frames, the weather console) as a view or a layout card, with their settings (see "Astrometrics" and "Layout starters").
 - `scripts/lcards-validate.mjs`: the config checker (`--json` for machine-readable output, `--strict` to fail on warnings). It also warns on a misspelt `var(--lcars-...)`. In the Claude Code plugin it runs by itself on every LCARdS YAML file you write and reports the result, a pass included; read and fix what it reports, and tell the user the final file passed.
