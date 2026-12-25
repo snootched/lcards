@@ -643,6 +643,10 @@ export class LCARdSSliderEditor extends LCARdSBaseEditor {
                     ${FormField.renderField(this, 'control.default')}
                     ${FormField.renderField(this, 'control.reset_after')}
                 </lcards-grid-layout>
+                ${this.config?.control?.detent !== null && typeof this.config?.control?.detent === 'object'
+                    ? html`<lcards-message data-console-note="detent" type="info"
+                        .message=${`The detent is ${this.config.control.detent.value}, within ${this.config.control.detent.steps ?? 2} steps: its number of steps is set in YAML.`}></lcards-message>`
+                    : FormField.renderField(this, 'control.detent')}
             </lcards-form-section>
 
             <!-- Visual Range & Direction Configurator -->

@@ -1042,7 +1042,7 @@ const sphereObject = {
                     opacity: setting('Layer opacity, 0 to 1. Changes in place with a fade when it follows an entity or a console key. Default 1, or a weather layer\'s own opacity from the catalogue.', { minimum: 0, maximum: 1, default: 1 }),
                     visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the layer. It fades in and out in place when it follows an entity or a console key. A hidden layer loads nothing until it is first shown, and gives its pictures back after a minute hidden.' },
                     blend: { type: 'string', enum: [...LAYER_BLENDS], default: 'normal', description: 'How the layer mixes with what is under it.', enumDescriptions: { normal: 'Covers what is under it', add: 'Adds its light (glows, lightning)', screen: 'Lightens without burning out (clouds, haze)' } },
-                    lit: { type: 'boolean', default: false, description: 'With lighting: sun on the sphere: the layer darkens on the night side with the body, as clouds do. Default false: a layer of data stays bright all round, so it remains readable.' },
+                    lit: scoped({ key: '../lighting', equals: 'sun' }, { type: 'boolean', default: false, description: 'With lighting: sun on the sphere: the layer darkens on the night side with the body, as clouds do. Default false: a layer of data stays bright all round, so it remains readable.' }),
                     tags: { type: 'array', items: { type: 'string' }, description: 'Tags for rules (a rule can target tag:<name>).' }
                 }
             }

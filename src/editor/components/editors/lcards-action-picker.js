@@ -28,12 +28,19 @@ const WAYS = [
     { value: 'toggle', label: 'Toggle on and off' },
     { value: 'value', label: 'Set a value' },
     { value: 'step', label: 'Step a number up or down' },
+    { value: 'play', label: 'Play a number (step it on a timer)' },
     { value: 'remove', label: 'Remove the key (back to its default)' },
 ];
-const WAY_KEYS = ['value', 'toggle', 'step', 'min', 'max', 'default'];
+const WAY_KEYS = ['value', 'toggle', 'step', 'min', 'max', 'default', 'play', 'interval'];
+/** What a press does to a key that plays (`play`) */
+const PLAY_MODES = [
+    { value: 'toggle', label: 'Start, or stop when it is playing' },
+    { value: 'start', label: 'Start' },
+    { value: 'stop', label: 'Stop' },
+];
 
 /** @param {any} action @returns {string} the way a set-state action writes */
-const wayOf = (action) => (action?.step !== undefined ? 'step' : action?.toggle !== undefined ? 'toggle' : action?.value === null ? 'remove' : action?.value !== undefined ? 'value' : 'toggle');
+const wayOf = (action) => (action?.play !== undefined ? 'play' : action?.step !== undefined ? 'step' : action?.toggle !== undefined ? 'toggle' : action?.value === null ? 'remove' : action?.value !== undefined ? 'value' : 'toggle');
 
 /** Typed text as a console value: a number, true or false, else the text @param {string} text */
 const typedValue = (text) => {
@@ -141,6 +148,7 @@ export class LCARdSActionPicker extends LitElement {
         const next = Object.fromEntries(Object.entries(action).filter(([k]) => !WAY_KEYS.includes(k)));
         if (way === 'toggle') next.toggle = true;
         else if (way === 'step') next.step = 1;
+        else if (way === 'play') { next.play = 'toggle'; next.step = 1; }
         else if (way === 'remove') next.value = null;
         else next.value = true;
         this._write(next);
@@ -211,6 +219,24 @@ export class LCARdSActionPicker extends LitElement {
                     ${this._number('max', 'Highest', 'Empty: no upper limit.')}
                 </div>
                 ${this._number('default', 'Start from', 'While the key has no value. Empty: 0.')}` : nothing}
+            ${way === 'play' ? html`
+                ${select('play', { select: { mode: 'dropdown', options: PLAY_MODES } }, action.play === true ? 'start' : action.play === false ? 'stop' : 'toggle', 'A press',
+                    'While it plays, the key <key>.playing is true: a button\'s colour can follow it. A touch on the key\'s slider stops it too.',
+                    (v) => this._put('play', v === 'start' ? true : v === 'stop' ? false : 'toggle'))}
+                ${action.play === false ? nothing : html`
+                    <div class="pair">
+                        ${this._typed('step', 'Step', 'Added on each step. Negative plays backwards.', action.step ?? 1, (text) => {
+                            const n = Number(text);
+                            if (text !== '' && Number.isFinite(n) && n !== 0) this._put('step', n);
+                            return String(text !== '' && Number.isFinite(n) && n !== 0 ? n : action.step ?? 1);
+                        }, 'number')}
+                        ${this._number('interval', 'Step time (ms)', 'How long each step lasts. Empty: 250.')}
+                    </div>
+                    <div class="pair">
+                        ${this._number('min', 'Lowest', 'Play stops here when it runs backwards.')}
+                        ${this._number('max', 'Highest', 'Play stops here.')}
+                    </div>
+                    ${this._number('default', 'Start from', 'While the key has no value. Empty: 0.')}`}` : nothing}
         `;
     }
 

@@ -165,6 +165,23 @@ test('the action picker writes a set-state action', async () => {
     await typeInto(page, `${tap} >> [data-action-key="console"]`, 'wall');
     expect((await saved('tap_action')).console).toBe('wall');
 
+    // play: the key steps on a timer; its step time and range, and what a press does
+    await choose(page, `${tap} >> [data-action-key="way"]`, 'Play a number (step it on a timer)');
+    expect(await saved('tap_action')).toEqual({ action: 'set-state', key: 'layer.clouds.on', console: 'wall', play: 'toggle', step: 1 });
+    await typeInto(page, `${tap} >> [data-action-key="interval"]`, 500);
+    await typeInto(page, `${tap} >> [data-action-key="min"]`, -24);
+    await typeInto(page, `${tap} >> [data-action-key="max"]`, 48);
+    expect(await saved('tap_action')).toEqual({ action: 'set-state', key: 'layer.clouds.on', console: 'wall', play: 'toggle', step: 1, interval: 500, min: -24, max: 48 });
+    await choose(page, `${tap} >> [data-action-key="play"]`, 'Start');
+    expect((await saved('tap_action')).play).toBe(true);
+    // Stop needs no range: its fields leave the form (the YAML keeps them)
+    await choose(page, `${tap} >> [data-action-key="play"]`, 'Stop');
+    expect((await saved('tap_action')).play).toBe(false);
+    await expect(page.locator(`${tap} >> [data-action-key="interval"] >> visible=true`)).toHaveCount(0);
+    // another way takes the play keys out
+    await choose(page, `${tap} >> [data-action-key="way"]`, 'Remove the key (back to its default)');
+    expect(await saved('tap_action')).toEqual({ action: 'set-state', key: 'layer.clouds.on', console: 'wall', value: null });
+
     // a hold action that was a Home Assistant action: its timing keys stay on the set-state action
     const hold = 'lcards-action-picker >> nth=1';
     await clickOn(page, `${hold} >> ha-button[data-value="console"]`);
@@ -190,6 +207,9 @@ test('the slider: a console key, its default and return timer', async () => {
     await typeInto(page, field('control.default'), 0);
     await typeInto(page, field('control.reset_after'), 300);
     expect(await saved('control')).toEqual({ min: -24, max: 24, step: 1, key: 'time.offset', default: 0, reset_after: 300 });
+    // the detent: a release near this value lands on it
+    await typeInto(page, field('control.detent'), 0);
+    expect((await saved('control')).detent).toBe(0);
     // an entity beside the key is a mistake the editor points out
     await expect(page.locator('[data-console-note] >> visible=true')).toHaveCount(0);
 
