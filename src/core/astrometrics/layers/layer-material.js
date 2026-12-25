@@ -26,14 +26,14 @@ import { SLOTS } from './layer-list.js';
 const VERT = /* glsl */`
   varying vec2 vUv;
   varying vec3 vLocal;   // the surface normal in the body's own frame (a sphere: its position)
-  varying vec3 vNormal;  // ... and in view space
-  varying vec3 vView;
+  varying float vEdge;   // how edge on the surface is seen, 0 facing the camera to 1 at the limb, cubed
   void main() {
     vUv = uv;
     vLocal = normalize(position);
-    vNormal = normalize(normalMatrix * normal);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vView = -mv.xyz;
+    // worked out per vertex: it changes slowly over the body, and per pixel it cost frames on a tablet
+    float facing = clamp(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)), 0.0, 1.0);
+    vEdge = (1.0 - facing) * (1.0 - facing) * (1.0 - facing);
     gl_Position = projectionMatrix * mv;
   }`;
 
@@ -56,8 +56,7 @@ const FRAG = /* glsl */`
   uniform vec4 uRim;              // the air seen edge on: colour, and strength in a
   varying vec2 vUv;
   varying vec3 vLocal;
-  varying vec3 vNormal;
-  varying vec3 vView;
+  varying float vEdge;
   // c is premultiplied; s is a picture's straight colour
   vec4 blendLayer(vec4 c, vec4 s, float w, int m) {
     float a = s.a * w;
@@ -70,7 +69,8 @@ const FRAG = /* glsl */`
   #define LAYER(i) if (uWeights[i] > 0.0) { vec4 s = texture2D(uLayers[i], vUv); s.rgb *= mix(1.0, light, uLit[i]); c = blendLayer(c, s, uWeights[i], uBlends[i]); }
   void main() {
     // how much daylight this point has: 1 in the day, 0 at night, soft across the terminator
-    float day = uLighting > 0.5 ? smoothstep(-uTerminator, uTerminator, dot(normalize(vLocal), uSun)) : 1.0;
+    // (vLocal is a unit vector at each vertex; between them it is short by far less than the soft edge is wide)
+    float day = uLighting > 0.5 ? smoothstep(-uTerminator, uTerminator, dot(vLocal, uSun)) : 1.0;
     float light = mix(1.0 - uShade, 1.0, day);
     vec4 c = vec4(0.0);
     if (uBaseMode > 0.5) {
@@ -78,14 +78,14 @@ const FRAG = /* glsl */`
       float a = uBaseMode > 1.5 ? uBaseOpacity : uBaseColor.a * uBaseOpacity;
       base *= light;
       // the night side shows its own map (city lights) where it is brighter than the shaded day map
-      if (uNightOn > 0.5) base = max(base, texture2D(uNight, vUv).rgb * (1.0 - day));
+      // (read only on the night side and across the edge: in full daylight it adds nothing)
+      if (uNightOn > 0.5 && day < 0.999) base = max(base, texture2D(uNight, vUv).rgb * (1.0 - day));
       c = vec4(base, 1.0) * a;
     }
     LAYER(0) LAYER(1) LAYER(2) LAYER(3) LAYER(4) LAYER(5) LAYER(6) LAYER(7)
     if (uRim.a > 0.0) {
       // thicker air toward the limb, on the sunlit side
-      float edge = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 3.0);
-      c.rgb += uRim.rgb * (edge * uRim.a * mix(0.15, 1.0, day)) * c.a;
+      c.rgb += uRim.rgb * (vEdge * uRim.a * mix(0.15, 1.0, day)) * c.a;
     }
     gl_FragColor = c * uOpacity;
   }`;
