@@ -583,8 +583,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     border: none;
                     background: none;
                     text-align: start;
-                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
-                    font-size: var(--ha-font-size-xs);
+                    font-family: var(--lcars-font, 'Antonio'), 'Antonio', sans-serif;
+                    font-size: var(--ha-font-size-s);
                     letter-spacing: 0.5px;
                     line-height: 1.2;
                     color: var(--lcards-moonlight);
@@ -610,8 +610,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     gap: var(--ha-space-1);
                     max-width: 45%;
                     margin: var(--ha-space-2);
-                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
-                    font-size: var(--ha-font-size-xs);
+                    font-family: var(--lcars-font, 'Antonio'), 'Antonio', sans-serif;
+                    font-size: var(--ha-font-size-s);
                     letter-spacing: 0.5px;
                     color: var(--lcards-moonlight);
                     text-shadow: 0 0 3px var(--primary-background-color), 0 0 3px var(--primary-background-color);
@@ -640,7 +640,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     border: var(--ha-border-width-sm) solid var(--lcars-orange, var(--lcards-orange-medium));
                     border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
                     background: color-mix(in srgb, var(--primary-background-color) 92%, transparent);
-                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
+                    font-family: var(--lcars-font, 'Antonio'), 'Antonio', sans-serif;
                     font-size: var(--ha-font-size-s);
                     color: var(--lcards-moonlight);
                     user-select: text;
