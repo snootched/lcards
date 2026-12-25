@@ -13,7 +13,7 @@
 
 import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
-import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
+import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, entityKeySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
 import { getElbowTypeNames } from '../../core/packs/components/elbows/index.js';
 
@@ -165,6 +165,7 @@ export function getElbowSchema(options = {}) {
             // ============================================================================
 
             entity: entitySchema,
+            entity_key: entityKeySchema,
 
             ranges_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',

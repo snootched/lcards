@@ -735,6 +735,15 @@ test('console keys: a card with console checks clean; a key, a set-state or a sl
     }), []);
     // a slider's key target
     assert.deepEqual(of({ type: 'custom:lcards-slider', control: { key: 'time.offset', min: 0, max: 10 } }), ['control.key']);
+    // a card's entity from a key (entity_key): the five cards with a card entity take it
+    for (const type of ['button', 'elbow', 'slider', 'select-menu', 'keypad']) {
+        const followed = { type: `custom:lcards-${type}`, entity_key: 'place.weather' };
+        assert.deepEqual(of(followed), ['entity_key'], type);
+        assert.deepEqual(check({ ...followed, console: 'weather' }).filter(i => i.severity === 'error'), [], type);
+    }
+    // ...and a card without one does not know the key
+    assert.ok(check({ type: 'custom:lcards-chart', console: 'weather', entity_key: 'place.weather', sources: [{ entity: 'sensor.a' }] }).some(i => i.path === 'entity_key'));
+    assert.ok(check({ type: 'custom:lcards-button', console: 'weather', entity_key: 'Place Weather' }).some(i => i.severity === 'error' && i.path === 'entity_key'));
     assert.deepEqual(check({ type: 'custom:lcards-slider', console: 'weather', control: { key: 'time.offset', min: -24, max: 24, step: 1, default: 0, reset_after: 300 } }), []);
     // the astrometrics card, in the shape the editors write
     assert.deepEqual(check({

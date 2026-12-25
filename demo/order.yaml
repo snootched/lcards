@@ -83,7 +83,7 @@ topics:
         views: [fonts]
   - id: data
     title: Data and rules
-    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, follow-one-shape, console-state, data-sources, history-load]
+    views: [rules, labels, templates, dynamic-values, dynamic-glide, dynamic-shapes, follow-one-shape, console-state, entity-key, data-sources, history-load]
   - id: alerts
     title: Alerts and animation
     groups:
@@ -97,6 +97,15 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: entity-key
+        summary: "An entity from a console key: tap a button and the panel's cards show and control that entity"
+        description:
+          - "POWER, SHIELDS and HUMIDITY write an entity id to a key of the console panel. The three cards beside them name that key in entity_key, so the readout, the slider and the gauge change to the entity you tapped. Drag the slider: it sets the followed helper."
+          - "HOME (CLEAR) removes the key, and the cards return to their own entity (power)."
+          - "LIGHTS and DOORS do the same for a toggle button that has no entity of its own: it is empty until one is chosen, toggles the chosen one, and NONE empties it again."
+          - "In the editor: open a panel card. Entity from a console key is under the entity field."
+        session: "Weather console: entity from a key"
+        public: false
       - file: console-state
         summary: "Console state: buttons and sliders write the keys of a console, and cards follow them, with no entity behind any of it"
         description:

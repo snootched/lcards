@@ -61,6 +61,7 @@ Each write carries this page's `origin` (a random id made at start) and a `seq` 
 | The astrometrics card | A binding reads one id, the entity or `console!<console>!<key>` (`follow-walk.js` `followSource()`), so its refresh path is the entities' own |
 | The `set-state` action | `LCARdSActionHandler`, with the value worked out in `core/bindings/console-action.js` |
 | The slider | `control.key`: reads, writes while dragged, and `control.reset_after` |
+| A card's entity | `entity_key` (button, elbow, slider, select menu, keypad: `static ENTITY_KEY`). `LCARdSCard.setConfig()` keeps the config as written and works from a copy whose `entity` is the id the key holds (`core/bindings/entity-key.js`); `_followEntityKey()` subscribes while the card is connected, and a key that names another id calls `setConfig()` again with the written config, so everything that reads `config.entity` follows by the path a config change takes. The first render waits for the console's saved values (`_holdFirstRender()`). An MSD forwards every `hass` to an embedded card that has the key (`MsdControlsRenderer`) |
 
 ---
 
@@ -68,6 +69,7 @@ Each write carries this page's `origin` (a random id made at start) and a `seq` 
 
 | Test | Covers |
 |---|---|
+| `tests/core/entity-key.test.js`, `tests/browser/entity-key.spec.js` | `entity_key`: resolving, following, falling back, reconnect, the nodes kept across a change |
 | `tests/core/console-state.test.js` | The service on a scripted connection: snapshot, save after quiet, unsaved keys, echoes and pending writes, no capability |
 | `tests/core/console-action.test.js` | `set-state`, keys in followed values, the astrometrics bindings |
 | `tests/support/console-rules.test.js` | The integration's rules (`console_rules.py`), run in python3 |

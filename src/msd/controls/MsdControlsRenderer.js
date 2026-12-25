@@ -607,7 +607,10 @@ export class MsdControlsRenderer {
     // (`attribute`, entity-id comparison values) are still evaluated
     // client-side from hass.states (frontend src/common/condition/translate.ts).
     const hasVisibility = Array.isArray(overlay.card?.visibility) && overlay.card.visibility.length > 0;
-    const alwaysUpdate = overlay.triggers_update === 'all' || hasVisibility;
+    // A card whose entity comes from a console key (entity_key): which entity that
+    // is changes without a new config, so its ids cannot be read from the config.
+    const followsKey = JSON.stringify(overlay.card ?? null).includes('"entity_key"');
+    const alwaysUpdate = overlay.triggers_update === 'all' || hasVisibility || followsKey;
     if (alwaysUpdate) {
       this._alwaysUpdateControls.add(overlayId);
     } else {

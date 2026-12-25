@@ -11,7 +11,7 @@ description: Make a card setting follow an entity. A number, a colour or an on/o
 - In YAML, write the setting as `map_range` (numbers and colours), as `when` (on and off), or as a JavaScript template.
 - A linked number or colour glides to its new value instead of jumping (on a chart it changes at once).
 - It works on the button, elbow, slider, chart, data grid, select menu and astrometrics card, in the same form.
-- A setting can follow a [console key](console-state#following-a-key) in place of an entity: a value the dashboard's own controls write.
+- A setting can follow a [console key](console-state#following-a-key) in place of an entity: a value the dashboard's own controls write. The card's entity itself can come from a key too: [An Entity From a Key](console-state#an-entity-from-a-key).
 
 ::: tip Try it
 Open any button in the editor, go to the Config tab and click the link button beside Height. Pick an entity, and the button's height follows it.

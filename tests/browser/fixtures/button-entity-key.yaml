@@ -1,0 +1,8 @@
+# The button's entity comes from a console key (entity-key.spec.js, editor-roundtrip.spec.js)
+type: custom:lcards-button
+console: bridge
+entity: light.demo
+entity_key: room.light
+preset: lozenge
+tap_action:
+  action: toggle

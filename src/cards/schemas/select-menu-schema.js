@@ -16,7 +16,7 @@ import {
     actionSchema,
     stateColorSchema,
     gridOptionsSchema,
-    entitySchema,
+    entitySchema, entityKeySchema,
     cardIdSchema,
     tagsSchema,
     cardHeightSchema,
@@ -285,6 +285,7 @@ export function getSelectMenuSchema(options = {}) {
                 description: 'input_select (or select) entity whose options become buttons',
                 'x-ui-hints': { label: 'Entity (input_select)', domain: 'input_select,select' }
             },
+            entity_key: entityKeySchema,
 
             id: cardIdSchema,
             tags: tagsSchema,

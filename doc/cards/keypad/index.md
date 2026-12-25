@@ -202,6 +202,7 @@ entry_key: pin
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `entity` | string | needed unless `submit_action` is set | Where the entry goes: an alarm panel, a lock, `input_text`, `text`, `input_number` or `number` |
+| `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
 | `arm_mode` | string | `away` | How ENT arms a disarmed alarm: `home`, `away`, `night` or `vacation` |
 | `submit_action` | object | - | An action to send the entry to instead of the entity: `perform_action`, `data`, `target` |
 | `entry_key` | string | `code` | The `submit_action` data key the entry goes in |

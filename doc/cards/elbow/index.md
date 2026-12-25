@@ -139,6 +139,7 @@ tap_action:
 | `elbow.segments` | object | - | The two elbows of the segmented style: see [elbow.segments](./bars#elbow-segments) |
 | `elbow.frame` | object | - | Sides and corners of `type: frame`: see [Frames](./frame) |
 | `entity` | string | - | The entity whose state picks the [fill colour](./appearance#colours) and the actions act on |
+| `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
 | `text` | object | - | Text on the bars or in the open area: see [Text labels](./appearance#text-labels) |
 | `tap_action` | object | `none` | What a tap does; `hold_action` and `double_tap_action` too. See [Actions](/core/actions) |
 | `interactive` | boolean | `true` with an action or a switchable entity, else `false` | `false` turns off the hover and pressed colours; actions still run. See [interactive](/core/actions#interactive) |

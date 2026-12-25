@@ -6337,6 +6337,7 @@ export class LCARdSSlider extends LCARdSButton {
         // a slider reads and writes one thing: its entity, or a console key
         if (config?.control?.key !== undefined && config?.control?.key !== null) {
             if (config.entity) throw new Error('control.key and entity cannot be used together: the slider reads and writes one of them');
+            if (config.entity_key) throw new Error('control.key and entity_key cannot be used together: the slider reads and writes one of them');
             if (!config.console) throw new Error('control.key needs console on the card: the console the key belongs to');
         }
         super.setConfig(config);

@@ -126,6 +126,7 @@ hold_action:
 |-----|------|---------|-------------|
 | `type` | string | required | `custom:lcards-select-menu` |
 | `entity` | string | - | The `input_select` or `select` entity whose options become buttons and whose state marks the selected one |
+| `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
 | `preset` | string | - | The [button preset](../button/#presets) every option button uses (`lozenge`, `bullet`, `capped`, `outline`, `toggle-tab` ...) |
 | `grid` | object | one column | How the buttons are arranged: see [grid](./layout#grid) |
 | `options` | object / list | the entity's options | Labels, icons, styles and actions per option, and which options show: see [options](./options#options) |

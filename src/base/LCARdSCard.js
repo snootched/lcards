@@ -44,6 +44,7 @@ import { isComputedColor } from '../core/themes/color-syntax.js';
 import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
+import { entityKeyOf, entityFromKey, withEntity } from '../core/bindings/entity-key.js';
 import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities, dynamicKeys } from '../core/bindings/dynamic-values.js';
 import { ACTIVE_STATES } from '../utils/entity-states.js';
 import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
@@ -292,6 +293,16 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Card state
         this._entity = null;
+        /** @type {any} the config as written, while its entity follows a console key (entity_key) */
+        this._writtenConfig = null;
+        /** @type {string | undefined} the entity id entity_key resolved to */
+        this._resolvedEntity = undefined;
+        /** @type {(() => void) | null} */
+        this._entityKeyOff = null;
+        /** @type {Promise<unknown> | null} the first render waits for the console an entity_key reads */
+        this._entityKeyWait = null;
+        /** @type {(() => void) | null} */
+        this._entityKeyRelease = null;
         this._singletons = null;
         this._initialized = false;
 
@@ -464,6 +475,17 @@ export class LCARdSCard extends LCARdSNativeCard {
         if (!config) {
             throw new Error('Invalid configuration');
         }
+
+        // A card whose entity follows a console key (entity_key) works from a config
+        // whose `entity` is already the id the key holds: nothing below knows the key.
+        // The config as written is kept, to resolve again when the key changes.
+        const follows = /** @type {any} */ (this.constructor).ENTITY_KEY === true && !!entityKeyOf(config);
+        this._writtenConfig = follows ? config : null;
+        if (follows) {
+            this._resolvedEntity = this._entityFromKey();
+            config = withEntity(config, this._resolvedEntity);
+        }
+        this._followEntityKey();
 
         // CRITICAL: setConfig MUST be synchronous for Home Assistant!
         // Store raw config immediately, then process asynchronously
@@ -882,10 +904,9 @@ export class LCARdSCard extends LCARdSNativeCard {
     _onConfigSet(config) {
         super._onConfigSet(config);
 
-        // Store entity reference if present
-        if (config.entity && this.hass) {
-            this._entity = this.hass.states[config.entity];
-        }
+        // Store entity reference if present (a config without an entity lets go of
+        // the last one: an entity taken out, or a key that names none)
+        this._entity = (config.entity && this.hass?.states?.[config.entity]) || null;
 
         // Load rules from config into RulesEngine if singletons are ready. Every
         // config change sets this card's rules again: changed rules are replaced and
@@ -1074,6 +1095,9 @@ export class LCARdSCard extends LCARdSNativeCard {
         super._onConnected();
         // console keys are followed only while the card is on the page
         this._followConsoleKeys();
+        // ...and the key the entity comes from may have changed meanwhile
+        this._followEntityKey();
+        this._entityKeyChanged();
 
         // Re-populate the per-card light-colour CSS variable when the card reconnects
         // (e.g. after HA enters/exits edit mode). _onHassChanged is NOT re-fired on
@@ -2018,6 +2042,65 @@ export class LCARdSCard extends LCARdSNativeCard {
     }
 
     /**
+     * The entity id the config as written resolves to now (entity_key).
+     * @returns {string | undefined}
+     * @private
+     */
+    _entityFromKey() {
+        return entityFromKey(this._writtenConfig, (id, key) => window.lcards?.core?.consoleStateService?.get(id, key));
+    }
+
+    /**
+     * Follow the console key the card's entity comes from (`entity_key`), while the
+     * card is on the page. Called for each new config and on connect.
+     * @protected
+     */
+    _followEntityKey() {
+        this._unfollowEntityKey();
+        const follows = this._writtenConfig ? entityKeyOf(this._writtenConfig) : null;
+        const service = window.lcards?.core?.consoleStateService;
+        if (!follows || !service || !this.isConnected) return;
+        // The console's saved values are on their way: the first render waits for
+        // them (_holdFirstRender()), so the card is not drawn with `entity` first
+        if (!this._firstRenderHeld && !service.isLoaded(follows.console)) {
+            this._entityKeyWait = new Promise((resolve) => { this._entityKeyRelease = () => resolve(undefined); });
+        }
+        this._entityKeyOff = service.subscribe(follows.console, [follows.key], () => {
+            this._entityKeyChanged();
+            this._releaseEntityKeyWait();
+        });
+    }
+
+    /** @protected */
+    _unfollowEntityKey() {
+        this._entityKeyOff?.();
+        this._entityKeyOff = null;
+        this._releaseEntityKeyWait();
+    }
+
+    /** @private */
+    _releaseEntityKeyWait() {
+        this._entityKeyRelease?.();
+        this._entityKeyRelease = null;
+        this._entityKeyWait = null;
+    }
+
+    /**
+     * The key may hold another entity now: the card takes its config again, as
+     * written, and so follows the new entity by the path every config change takes
+     * (subscriptions, templates, rules, actions). Nothing happens while the id is
+     * the same.
+     * @protected
+     */
+    _entityKeyChanged() {
+        if (this._writtenConfig && this._entityFromKey() !== this._resolvedEntity) {
+            lcardsLog.debug(`[LCARdSCard] entity_key: ${this._getDisplayId()} follows another entity`, { was: this._resolvedEntity });
+            // the outermost setConfig: a subclass's own (migrations, checks) runs too
+            this.setConfig(this._writtenConfig);
+        }
+    }
+
+    /**
      * Work out the dynamic values again and, when one changed, apply the patches
      * again (the rules' last ones with the dynamic values beneath them).
      * @protected
@@ -2899,6 +2982,8 @@ export class LCARdSCard extends LCARdSNativeCard {
     /**
      * What the first render after the placeholder waits for, at most 250 ms:
      *
+     * - the saved values of the console an `entity_key` reads, so the card is not
+     *   drawn with its own `entity` and then with the one the key holds;
      * - the merged config: a few microtasks away, but Lit's own update needs fewer,
      *   so the card was first drawn with the raw config (presets missing) and again
      *   once the merge landed;
@@ -2913,6 +2998,8 @@ export class LCARdSCard extends LCARdSNativeCard {
      */
     async _holdFirstRender() {
         const arrivals = (async () => {
+            // the console an entity_key reads (its answer may bring a new config)
+            if (this._entityKeyWait) await this._entityKeyWait;
             if (this._configMergePending) await this._configMergePending;
             if (this._templateUpdateScheduled && this._templatePassDone && !this._configHasJinja2()) {
                 this._renderWaitsForTemplatePass = true;
@@ -4530,6 +4617,7 @@ export class LCARdSCard extends LCARdSNativeCard {
     _onDisconnected() {
         super._onDisconnected();
         this._unfollowConsoleKeys();
+        this._unfollowEntityKey();
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
         // a glide cut short carries on from where it is when the card is back

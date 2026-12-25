@@ -506,6 +506,7 @@ export class LCARdSButtonEditor extends LCARdSBaseEditor {
                                 }
                             }}>
                         </ha-selector>
+                        ${this._renderEntityKeyField()}
                     `
                 },
                 {

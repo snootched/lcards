@@ -236,6 +236,8 @@ export class LCARdSKeypadEditor extends LCARdSSelectMenuEditor {
                         label: 'Entity',
                         helper: 'An alarm panel or lock takes the entry as its code; a text or number entity is set to it',
                     })}
+                    ${this._renderEntityKeyField()}
+                    ${FormField.renderField(this, 'console')}
                     ${FormField.renderField(this, 'arm_mode', {
                         label: 'Arm mode',
                         helper: 'How the send key arms an alarm that is disarmed',

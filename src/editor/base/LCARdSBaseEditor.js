@@ -1328,6 +1328,20 @@ export class LCARdSBaseEditor extends LitElement {
     }
 
     /**
+     * The card's `entity_key` field (the entity comes from a console key), with a
+     * note while the card names no console. Rendered under the entity field.
+     * @returns {import('lit').TemplateResult}
+     * @protected
+     */
+    _renderEntityKeyField() {
+        return html`
+            ${FormField.renderField(this, 'entity_key')}
+            ${this.config?.entity_key && !this.config?.console ? html`<lcards-message data-entity-key-note="console" type="warning"
+                .message=${'A console key needs the card\'s console. Set Console under Card Identification.'}></lcards-message>` : ''}
+        `;
+    }
+
+    /**
      * Clean config when switching modes (preset, component, svg)
      * Creates a new config with only the common properties and mode-specific properties
      *
@@ -1339,7 +1353,7 @@ export class LCARdSBaseEditor extends LitElement {
      */
     _cleanConfigForMode(baseConfig, mode, validKeys = []) {
         // Common properties to always preserve
-        const commonKeys = ['type', 'entity', 'id', 'tap_action', 'hold_action', 'double_tap_action', 'style'];
+        const commonKeys = ['type', 'entity', 'entity_key', 'console', 'id', 'tap_action', 'hold_action', 'double_tap_action', 'style'];
 
         // Start with common properties
         const newConfig = {};

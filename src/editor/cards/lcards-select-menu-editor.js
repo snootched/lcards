@@ -371,6 +371,7 @@ export class LCARdSSelectMenuEditor extends LCARdSBaseEditor {
                     .value=${this.config?.entity || ''}
                     @value-changed=${(e) => this._setConfigValue('entity', e.detail.value || undefined)}>
                 </ha-selector>
+                ${this._renderEntityKeyField()}
             </lcards-form-section>
 
             <lcards-form-section

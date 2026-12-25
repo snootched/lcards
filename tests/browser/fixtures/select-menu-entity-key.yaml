@@ -1,0 +1,5 @@
+# The select menu's entity comes from a console key (editor-roundtrip.spec.js)
+type: custom:lcards-select-menu
+console: bridge
+entity: input_select.demo_mode
+entity_key: room.mode

@@ -85,6 +85,9 @@ export class LCARdSSelectMenu extends LCARdSCard {
     /** Card type identifier for CoreConfigManager */
     static CARD_TYPE = 'select-menu';
 
+    /** The card's entity can come from a console key (`entity_key`, LCARdSCard.setConfig) */
+    static ENTITY_KEY = true;
+
     static get properties() {
         return {
             ...super.properties,

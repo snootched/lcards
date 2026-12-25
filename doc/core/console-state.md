@@ -21,6 +21,7 @@ The docs site has no Home Assistant behind it, so the consoles here live in the 
 | [Writing a Key](#writing-a-key) | The `set-state` action: set, toggle or step |
 | [Following a Key](#following-a-key) | `key` in `map_range` and `when` |
 | [A Slider on a Key](#a-slider-on-a-key) | `control.key`, with a default and a return timer |
+| [An Entity From a Key](#an-entity-from-a-key) | `entity_key`: a card shows the entity a key names |
 | [From an Automation](#from-an-automation) | The `lcards.set_console_state` action |
 | [Who Shares a Console](#who-shares-a-console) | Per device, per user or shared by everyone |
 
@@ -195,6 +196,72 @@ control:
   detent: 0
   reset_after: 60
 ```
+
+## An Entity From a Key
+
+**With `entity_key`, a card's entity is whatever entity id a console key holds, so one card can show the thing you last tapped.** A button writes an entity id to the key with `set-state`, and every card that names that key in `entity_key` follows the new entity: its state, its colours, its text and its actions.
+
+- `entity` stays as it is and is the card's entity while the key has no value. Leave it out for a card that shows nothing until something is chosen.
+- The key belongs to the card's `console`, so the card needs one.
+- A value that is not an entity id is ignored and the card stays on `entity`. An id that does not exist shows as unavailable, like a mistyped `entity`.
+- It works on the button, elbow, slider, select menu and keypad. A select menu or keypad needs an entity of the kind it takes.
+- In the card editor the field is under the entity: **Entity from a console key**.
+
+```yaml live
+# Tap a room: the gauge follows that room's sensor.
+type: custom:lcards-layout-card
+layout:
+  height: 190px
+  grid-gap: 6px
+  grid-template-columns: 1fr 1fr
+  grid-template-rows: 48px 130px
+cards:
+  - type: custom:lcards-button
+    console: demo_entity
+    preset: lozenge
+    min_height: 0
+    text:
+      name:
+        content: TEMPERATURE
+        show: true
+    tap_action:
+      action: set-state
+      key: room.sensor
+      value: sensor.demo_temperature
+  - type: custom:lcards-button
+    console: demo_entity
+    preset: lozenge
+    min_height: 0
+    text:
+      name:
+        content: HUMIDITY
+        show: true
+    tap_action:
+      action: set-state
+      key: room.sensor
+      value: sensor.demo_humidity
+  - type: custom:lcards-slider
+    console: demo_entity
+    entity: sensor.demo_temperature
+    entity_key: room.sensor
+    preset: gauge-basic
+    view_layout:
+      grid-column: 1 / 3
+```
+
+::: details More about an entity from a key
+- **Templates:** `{entity.state}`, `[[[ entity.state ]]]` and `config.entity` in Jinja2 all read the followed entity.
+- **When the page opens:** the card waits a moment for the console's saved value, so it does not show `entity` first and then switch.
+- **Visibility:** a Home Assistant visibility condition on "current entity" tests `entity`, not the followed one. Home Assistant cannot read a console key.
+- **A slider** takes `entity_key` or `control.key`, not both: one follows an entity, the other is the value itself.
+- **Other entities of a card** (a chart's sources, a button segment's own entity) do not take a key.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `entity_key` | string | - | A console key that holds the entity id the card shows and controls |
+| `entity` | string | - | The card's entity while the key has no value |
+| `console` | string | required with `entity_key` | The console the key belongs to (a card-level key) |
 
 ## Playing a Key
 

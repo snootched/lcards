@@ -1,0 +1,100 @@
+# A card's entity from a console key (entity_key): the buttons on the left write an
+# entity id to a key of the console "panel", and the cards on the right show and
+# control whatever entity the key holds. Each panel card names its own entity too,
+# which is what it shows until something is chosen.
+title: Entity from a key
+path: entity-key
+type: sections
+max_columns: 4
+sections:
+  # choose a number: the readout and the slider follow it
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "POWER", show: true } }
+        tap_action: { action: set-state, key: place.level, value: input_number.lcards_test_power }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "SHIELDS", show: true } }
+        tap_action: { action: set-state, key: place.level, value: input_number.lcards_test_shields }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "HUMIDITY", show: true } }
+        tap_action: { action: set-state, key: place.level, value: input_number.lcards_test_humidity }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "HOME (CLEAR)", show: true } }
+        tap_action: { action: set-state, key: place.level, value: null }
+        grid_options: { columns: 8, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: panel
+        entity: input_number.lcards_test_power
+        entity_key: place.level
+        preset: lozenge
+        text:
+          name: { content: "{entity.attributes.friendly_name}", show: true }
+          state: { content: "{entity.state}", show: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        console: panel
+        entity: input_number.lcards_test_power
+        entity_key: place.level
+        preset: shaped-horizontal
+        component: shaped
+        text: { name: { content: "FOLLOWED" } }
+        style: { shaped: { text_bands: { left: { size: 140 } } } }
+        grid_options: { columns: 16, rows: 1 }
+      - type: custom:lcards-slider
+        console: panel
+        entity: input_number.lcards_test_power
+        entity_key: place.level
+        preset: gauge-basic
+        text: { name: { content: "FOLLOWED GAUGE" } }
+        grid_options: { columns: 24, rows: 2 }
+  # choose a switch: one toggle button follows it, and has no entity until one is chosen
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "LIGHTS", show: true } }
+        tap_action: { action: set-state, key: place.switch, value: input_boolean.lcards_test_lights }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "DOORS", show: true } }
+        tap_action: { action: set-state, key: place.switch, value: input_boolean.lcards_test_doors }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: panel
+        preset: lozenge
+        text: { name: { content: "NONE", show: true } }
+        tap_action: { action: set-state, key: place.switch, value: null }
+        grid_options: { columns: 8, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: panel
+        entity_key: place.switch
+        preset: lozenge
+        show_icon: true
+        text:
+          name: { content: "{entity.attributes.friendly_name}", show: true }
+          state: { content: "{entity.state}", show: true }
+        tap_action: { action: toggle }
+        grid_options: { columns: 8, rows: 1 }

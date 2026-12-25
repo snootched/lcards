@@ -986,6 +986,23 @@ export const paddingSchema = {
 };
 
 /**
+ * `entity_key`: the card's entity comes from a console key (button, elbow, slider,
+ * select menu, keypad). `entity` stays an entity id and is what the card shows
+ * while the key names none. Resolved in LCARdSCard.setConfig (core/bindings/entity-key.js).
+ */
+export const entityKeySchema = {
+    type: 'string',
+    pattern: '^[a-z0-9_.-]{1,64}$',
+    description: 'A console key that holds the entity id this card shows and controls (the card needs console). While the key has no value, or a value that is not an entity id, the card uses entity. A set-state action on another card writes the key.',
+    examples: ['place.weather', 'room.light'],
+    'x-ui-hints': {
+        label: 'Entity from a console key',
+        helper: 'A key of the card\'s console that holds an entity id, like place.weather. The card then follows that entity, and uses Entity above while the key is empty.',
+        selector: { text: {} }
+    }
+};
+
+/**
  * Entity schema - HA entity ID
  */
 export const entitySchema = {

@@ -1,0 +1,23 @@
+# An MSD control whose card takes its entity from a console key (entity-key.spec.js):
+# the MSD cannot read the followed entity from the card's config, so it hands
+# every hass on to that card.
+type: custom:lcards-msd-card
+msd:
+  base_svg:
+    source: none
+  view_box: [0, 0, 400, 120]
+  overlays:
+    - id: follow_ctl
+      type: control
+      position: [40, 20]
+      size: [320, 80]
+      card:
+        type: custom:lcards-button
+        preset: lozenge
+        console: bridge
+        entity: light.demo
+        entity_key: room.light
+        text:
+          state:
+            content: "IS {entity.state}"
+            show: true

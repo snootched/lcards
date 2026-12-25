@@ -1,0 +1,6 @@
+# The slider's entity comes from a console key (editor-roundtrip.spec.js)
+type: custom:lcards-slider
+console: bridge
+entity: sensor.demo_temperature
+entity_key: room.level
+preset: gauge-basic
