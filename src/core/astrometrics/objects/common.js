@@ -228,6 +228,8 @@ export function applyRotation(node, config) {
 export function bodyTurn(out) {
   const name = out.config?.body;
   if (name === undefined || name === null || name === '' || !sphereAxes(String(name), 0)) return;
+  // `turn: false`: the globe holds still (its own rotation and spin apply); the body only sets the Sun (sphere.js)
+  if (out.config?.turn === false) return;
   out.spin = 0;
   out.moving = true;
   const m = new Matrix4();

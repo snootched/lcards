@@ -608,6 +608,7 @@ objects:
 | `atmosphere`, `lighting`, `night` | | | [Day, night and atmosphere](#day-night-and-atmosphere) |
 | `occlude` | boolean | `true` | Hide labels behind the sphere. `false` shows them through it |
 | `body` | string | - | A [real body](../scale#the-real-solar-system): turn the sphere as it really is at the scene date |
+| `turn` | boolean | `true` | With `body`: `false` holds the globe still, so [day and night sweep across it](#day-night-and-atmosphere) |
 | `deform` | list | - | Warps of the planet, as on a [grid](#deformed-grids) |
 | `scan` | object | off | A [scan band](../effects#scan-bands) from pole to pole: `scan.period` and `scan.color` |
 
@@ -654,6 +655,7 @@ objects:
 
 - Lighting needs `body`: the Sun's direction is worked out for that body. It works for any real body, not only the Earth.
 - A sphere with `body` is turned as the real planet is, so the Sun stays on one side of the scene and the planet turns under it, once a day. Which side you see depends on the date and on the view's `yaw`.
+- `turn: false` holds the globe still instead: the map stays put and day and night sweep across it, like a world clock. Use it when the view should stay on one place, such as your home.
 - The atmosphere is dim on the night side when the planet is lit. Its `intensity` can follow an entity or a console key and changes in place.
 - [Layers](../layers) stay bright all round unless they set `lit: true`. Clouds look right lit; data such as a temperature field stays readable unlit.
 
@@ -707,6 +709,37 @@ objects:
 | `atmosphere.thickness` | number | `0.04` | How far the rim reaches past the body, as a fraction of its radius |
 | `atmosphere.intensity` | number / follow form | `1` | How bright, `0` to `2` |
 | `layers[].lit` | boolean | `false` | The [layer](../layers) darkens on the night side with the body |
+
+**A steady globe.** With `turn: false` the camera stays over one part of the world and the day moves across it:
+
+```yaml live
+# The map holds still, facing Africa and Europe. An hour each second:
+# night crosses them from the east.
+type: custom:lcards-astrometrics-card
+height: 340
+clock:
+  date: "2026-06-21T12:00:00Z"
+  rate: 1 h/s
+camera:
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 20
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    body: earth
+    turn: false
+    radius: 14
+    line_width: 0
+    image: builtin:earth_blue_marble
+    lighting: sun
+    night:
+      image: builtin:earth_night_lights
+    atmosphere: true
+```
 
 ### Built-in planet maps
 

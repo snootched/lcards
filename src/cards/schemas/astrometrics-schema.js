@@ -1060,7 +1060,8 @@ const sphereObject = {
         })),
         occlude: { type: 'boolean', default: true, description: 'Hide labels and cards behind the sphere.' },
         deform: { type: 'array', items: deformSchema, description: 'Deformations of the planet, applied in order (as on a grid sphere): wobble, bend, twist, noise. The body, lines and points on it move with them.' },
-        body: { type: 'string', enum: [...BODY_NAMES], description: 'Turn the sphere as this real body is turned at the scene clock\'s date (IAU rotation models): its north pole where the body\'s points, its day the real sidereal day, and longitude 0 of its map where the body\'s prime meridian is, so latlon points sit over the real places. spin and rotation do not apply. Pair it with a point that has the same body.' }
+        body: { type: 'string', enum: [...BODY_NAMES], description: 'Turn the sphere as this real body is turned at the scene clock\'s date (IAU rotation models): its north pole where the body\'s points, its day the real sidereal day, and longitude 0 of its map where the body\'s prime meridian is, so latlon points sit over the real places. spin and rotation do not apply. Pair it with a point that has the same body.' },
+        turn: scoped({ key: 'body', set: true }, { type: 'boolean', default: true, description: 'With body: false holds the globe still instead of turning it as the real body turns. The sphere keeps its own rotation and spin, and lighting: sun still takes the Sun from the body, so day and night sweep across a steady map as the scene clock runs, like a world clock. Points and layers stay where they are on the map. Default true.' })
     }
 };
 

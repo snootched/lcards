@@ -135,3 +135,31 @@ test('a lit layer darkens with the body; lighting needs a body', async ({ page }
     await expect.poll(async () => (await layers(page))?.look?.lighting, { timeout: 20_000 }).toBe(false);
     await expectNoErrors(page);
 });
+
+test('turn: false holds the globe still: the map stays put and day and night sweep across it with the clock', async ({ page }) => {
+    await ready(page);
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), { ...config, objects: [{ ...config.objects[0], turn: false }] });
+    await expect.poll(async () => (await layers(page))?.look?.lighting, { timeout: 20_000 }).toBe(true);
+    await page.waitForTimeout(1500);
+    const turned = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world.objects.get('earth').node.quaternion.toArray());
+    // the globe is not turned: the Atlantic and Africa face the camera at yaw 0, whatever the date
+    expect(await turned()).toEqual([0, 0, 0, 1]);
+    // noon at Greenwich: the Sahara, up and right of the middle of the view, is in daylight
+    const noon = brightness(await colourAt(page, 40, -40, 'planet-still-noon'));
+    // midnight there: the same place, now dark
+    await setClock(page, '2026-06-22T00:00:00Z');
+    await page.waitForTimeout(500);
+    const midnight = brightness(await colourAt(page, 40, -40, 'planet-still-midnight'));
+    expect(await turned()).toEqual([0, 0, 0, 1]);
+    expect(noon).toBeGreaterThan(40);
+    expect(midnight).toBeLessThan(noon * 0.45);
+    // dusk: the Sun is over 90 W, so the west of the view is in day and the east in night
+    await setClock(page, '2026-06-21T18:00:00Z');
+    await page.waitForTimeout(500);
+    // (the western Sahara against the Congo basin: land on both sides of the line)
+    const west = brightness(await colourAt(page, 10, -35, 'planet-still-dusk'));
+    const east = brightness(await colourAt(page, 70, 20));
+    expect(west).toBeGreaterThan(east * 1.8);
+    await expectNoErrors(page);
+});
