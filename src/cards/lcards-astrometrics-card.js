@@ -1255,7 +1255,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             else if (path === 'clock.rate' && value !== null) this._scene.setClock({ rate: value });
             else if (path === 'clock.date' && value !== null) this._scene.setClock({ date: value });
             // (a timeline: the offset follows a key or an entity; with no value yet, none)
-            else if (path === 'clock.offset') this._scene.setClock({ offset: typeof value === 'number' ? value : 0 });
+            // `smooth` on the binding: the date glides to the new offset, so a played timeline sweeps (none: a step)
+            else if (path === 'clock.offset') this._scene.setClock({ offset: typeof value === 'number' ? value : 0, glide: Math.max(0, Number(b.spec?.smooth) || 0) });
             return;
         }
         if (b.live) {

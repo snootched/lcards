@@ -100,6 +100,26 @@ export class SceneClock {
     this.rate = LIVE_RATE;
     /** Hours added to the date (a timeline control moves this, the date keeps running under it) */
     this.offset = 0;
+    /** A glide to `offset`: from these hours, started at this wall time, over this long (ms; 0: none) */
+    this.glide = { from: 0, wall: 0, ms: 0 };
+  }
+
+  /**
+   * The offset in effect now, hours: `offset`, or on the way to it while it glides
+   * (linear, so steps arriving as fast as they glide make one even sweep).
+   * @param {number} wall - performance.now()
+   */
+  offsetAt(wall) {
+    const g = this.glide;
+    if (!(g.ms > 0)) return this.offset;
+    const t = (wall - g.wall) / g.ms;
+    if (t >= 1) return this.offset;
+    return g.from + (this.offset - g.from) * Math.max(0, t);
+  }
+
+  /** Whether the offset is still on its way (redraw every frame) @param {number} wall */
+  gliding(wall) {
+    return this.glide.ms > 0 && wall - this.glide.wall < this.glide.ms;
   }
 
   /**
@@ -108,23 +128,27 @@ export class SceneClock {
    * @returns {number} ms
    */
   date(wall) {
-    return this.base + (wall - this.wall) * this.rate * 86400 + this.offset * 3600000;
+    return this.base + (wall - this.wall) * this.rate * 86400 + this.offsetAt(wall) * 3600000;
   }
 
   /**
    * Set the date, the rate, or both; the other keeps running on.
-   * @param {{ date?: any, rate?: any, offset?: any }} opts - as in config (`now`, ISO, `live`, days per second; offset in hours)
+   * @param {{ date?: any, rate?: any, offset?: any, glide?: number }} opts - as in config (`now`, ISO, `live`, days per second; offset in hours); `glide`: ms the offset takes to get there (0 or none: at once)
    * @param {number} wall
    * @returns {boolean} false when a value was not understood (nothing changes for it)
    */
-  set({ date, rate, offset } = {}, wall) {
+  set({ date, rate, offset, glide } = {}, wall) {
     let ok = true;
     // (the date under the offset: the offset is added on top, whatever the date does)
-    const now = this.date(wall) - this.offset * 3600000;
+    const shown = this.offsetAt(wall);
+    const now = this.date(wall) - shown * 3600000;
     if (offset !== undefined) {
       const hours = offset === null || offset === '' ? 0 : Number(offset);
-      if (Number.isFinite(hours)) this.offset = hours;
-      else ok = false;
+      if (Number.isFinite(hours)) {
+        // from where it is now (mid-glide too), so a new step never jumps back
+        this.glide = glide && glide > 0 && hours !== shown ? { from: shown, wall, ms: glide } : { from: hours, wall, ms: 0 };
+        this.offset = hours;
+      } else ok = false;
     }
     this.wall = wall;
     this.base = now;

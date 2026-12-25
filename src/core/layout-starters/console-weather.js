@@ -18,6 +18,8 @@
 
 /** The Earth's radius in scene units */
 const R = 20;
+/** A play step, ms: an hour of the timeline */
+const PLAY_INTERVAL = 250;
 const ON = 'theme:colors.card.buttonOn';
 const OFF = 'theme:colors.card.buttonOff';
 
@@ -188,7 +190,8 @@ export default {
     // ── The globe ──
     const globe = {
       type: 'custom:lcards-astrometrics-card', id: `${id}_globe`, console: id, height: '100%', ...place('globe'),
-      clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+      // (the date glides to each new offset in the time a play step takes: an even sweep, not hourly frames)
+      clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0, smooth: PLAY_INTERVAL } } },
       camera: {
         view: 'orbit',
         // the D-pad stays; the timeline below is the time control
@@ -247,7 +250,7 @@ export default {
       cards: [
         // NOW is lit while the timeline is away from now
         button('now', 'Now', { key: 'time.offset_h', zero: OFF, non_zero: ON, default: OFF }, { key: 'time.offset_h', value: 0 }),
-        button('play', 'Play', { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF }, { key: 'time.offset_h', play: 'toggle', step: 1, interval: 250, min: -back, max: Math.max(ahead, 0), default: 0 }),
+        button('play', 'Play', { key: 'time.offset_h.playing', active: ON, inactive: OFF, default: OFF }, { key: 'time.offset_h', play: 'toggle', step: 1, interval: PLAY_INTERVAL, min: -back, max: Math.max(ahead, 0), default: 0 }),
         {
           type: 'custom:lcards-slider', id: `${id}_timeline`, console: id, preset: 'timeline', min_height: 0,
           control: { key: 'time.offset_h', min: -back, max: Math.max(ahead, 24), step: 1, default: 0, detent: 0, reset_after: 300 }

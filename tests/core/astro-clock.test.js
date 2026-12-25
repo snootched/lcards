@@ -119,6 +119,30 @@ test('BODY_NAMES (names.js, for the schema) lists exactly the ephemeris bodies; 
   assert.ok(PLACEMENT_FORMS.includes('body'));
 });
 
+test('SceneClock glide: the offset moves to a new value at an even pace; steps as fast as they glide make one sweep', () => {
+  const c = new SceneClock(() => T0);
+  c.set({ rate: 0 }, 0);
+  const hours = (/** @type {number} */ wall) => (c.date(wall) - T0) / 3600000;
+  c.set({ offset: 1, glide: 250 }, 0);
+  assert.equal(c.offset, 1, 'the target at once');
+  assert.ok(Math.abs(hours(0)) < 1e-9 && Math.abs(hours(125) - 0.5) < 1e-9 && Math.abs(hours(250) - 1) < 1e-9);
+  assert.equal(c.gliding(125), true);
+  // the next step arrives as the first lands: no jump, the same pace
+  c.set({ offset: 2, glide: 250 }, 250);
+  assert.ok(Math.abs(hours(375) - 1.5) < 1e-9 && Math.abs(hours(600) - 2) < 1e-9);
+  assert.equal(c.gliding(600), false);
+  // a step that arrives early starts from where the date is, never back
+  c.set({ offset: 3, glide: 250 }, 600);
+  c.set({ offset: 4, glide: 250 }, 700);
+  assert.ok(Math.abs(hours(700) - 2.4) < 1e-9 && hours(800) > 2.4 && Math.abs(hours(950) - 4) < 1e-9);
+  // no glide is a step, and a new date or rate mid-glide keeps the date continuous
+  c.set({ offset: 0 }, 1000);
+  assert.ok(Math.abs(hours(1000)) < 1e-9);
+  c.set({ offset: 10, glide: 1000 }, 1000);
+  c.set({ rate: 0 }, 1500);
+  assert.ok(Math.abs(hours(1500) - 5) < 1e-9 && Math.abs(hours(2000) - 10) < 1e-9);
+});
+
 test('SceneClock offset: hours on top of the date, which keeps running under it', () => {
   const c = new SceneClock(() => T0);
   c.set({ offset: -24 }, 0);

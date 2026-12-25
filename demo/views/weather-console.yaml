@@ -208,6 +208,7 @@ cards:
         map_range:
           key: time.offset_h
           default: 0
+          smooth: 250
     camera:
       view: orbit
       buttons:

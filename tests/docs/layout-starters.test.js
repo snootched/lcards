@@ -145,7 +145,9 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual([earth.body, earth.turn, earth.lighting], ['earth', false, 'sun']);
     assert.deepEqual([globe.camera.views.orbit.yaw, globe.camera.views.orbit.tilt], [-79.4, 43.7]);
     assert.equal(globe.camera.buttons.time, false, 'the timeline is the time control');
-    assert.deepEqual(globe.clock.offset, { map_range: { key: 'time.offset_h', default: 0 } });
+    // the date glides to each new offset in the time one play step takes: an even sweep
+    assert.deepEqual(globe.clock.offset, { map_range: { key: 'time.offset_h', default: 0, smooth: 250 } });
+    assert.equal(flat(out.view.cards).find((c) => c.tap_action?.play).tap_action.interval, 250);
     // the field under the overlays, clouds on top
     assert.deepEqual(earth.layers.map((l) => l.id), ['air_temperature', 'precipitation', 'radar_north_america', 'clouds']);
     const written = new Set();

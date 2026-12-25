@@ -185,7 +185,7 @@ const KEY_COMMANDS = {
  *   (models with their own `size` keep it); not saved, a config change of `model_scale` sets it again
  * @property {() => 'real' | 'visible'} modelScale
  * @property {() => boolean} hasRealModels - whether any model is drawn at its real size (the toggle does something)
- * @property {(opts: { date?: any, rate?: any, offset?: any }) => boolean} setClock - set the scene date (now, ISO, ms), its rate (live, days per second) and or its offset (hours); false when a value was not understood
+ * @property {(opts: { date?: any, rate?: any, offset?: any, glide?: number }) => boolean} setClock - set the scene date (now, ISO, ms), its rate (live, days per second) and or its offset (hours; `glide`: ms it takes to get there); false when a value was not understood
  * @property {() => AstroClockState} clock - the scene date and rate now
  * @property {(on: boolean | null) => void} setFlightWarp - camera.warp from an entity: fly-tos streak (true) or not; null as configured
  * @property {(level: number, factor: number) => void} setCruise - at warp (warp-drive.js): the backdrop stars and dust stream along the view, `level` 0 to 1 of the way to the warp factor
@@ -1094,8 +1094,11 @@ export function createAstroScene(host, config, options = {}) {
     if (usesClock) {
       for (const b of world.list) b.onDate?.(dateNow);
       if (sceneClock.fast && !reduced) moving = true;
-      if (sceneClock.running && cfg.clock) refreshSky();
-      if (sceneClock.running) options.onClock?.(clockState());
+      // a timeline on its way to a new offset draws every frame until it is there
+      const gliding = sceneClock.gliding(performance.now());
+      if (gliding) moving = true;
+      if ((sceneClock.running || gliding) && cfg.clock) refreshSky();
+      if (sceneClock.running || gliding) options.onClock?.(clockState());
     }
     if (live.size && stepLive(performance.now())) moving = true;
     // colour changes crossfading in place (recolor.js); under reduced motion they land at once
@@ -2352,7 +2355,8 @@ export function createAstroScene(host, config, options = {}) {
     finishOutline: () => outlineEdit?.editor.finish() ?? false,
     hasRealModels: () => !!world?.list.some((b) => !!b.magnify),
     setClock(opts) {
-      const ok = sceneClock.set(opts ?? {}, performance.now());
+      // (no glide under reduced motion: the date lands at once)
+      const ok = sceneClock.set(reduced ? { ...(opts ?? {}), glide: 0 } : opts ?? {}, performance.now());
       dateNow = sceneClock.date(performance.now());
       if (cfg.clock) refreshSky();
       options.onClock?.(clockState());

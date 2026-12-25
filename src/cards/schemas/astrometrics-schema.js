@@ -64,7 +64,7 @@ const settingBinding = {
         output: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2, description: '[low, high] of the setting the input maps to. Leave out to use the entity\'s number as it is.' },
         clamp: { type: 'boolean', default: true, description: 'false: a value outside input carries on past the ends of output (default true: held at the ends).' },
         default: { type: 'number', description: 'The setting\'s value while the entity has no number (unavailable, or a light that is off has no brightness). Left out: the key\'s own default.' },
-        smooth: { type: 'number', minimum: 0, description: 'opacity, radius, size and spin ease to a new value over this many ms (default 600; 0 steps). Other keys step.' }
+        smooth: { type: 'number', minimum: 0, description: 'opacity, radius, size and spin ease to a new value over this many ms (default 600; 0 steps). clock.offset glides to a new value at an even pace over it, so a played timeline sweeps (none or 0: it steps). Other keys step.' }
     }
 };
 

@@ -97,7 +97,7 @@ sections:
           date: now
           rate: live
           offset:
-            map_range: { key: time.offset_h, default: 0 }
+            map_range: { key: time.offset_h, default: 0, smooth: 250 }
         camera:
           view: home
           buttons: true

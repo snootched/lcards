@@ -207,6 +207,30 @@ test('a frame decoded from an authenticated reply is the right way up', { tag: '
     await expectNoErrors(page);
 });
 
+test('clock.offset with smooth: the date glides to the new offset at an even pace, then the scene rests', async ({ page }) => {
+    await ready(page);
+    const clock = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.clock());
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), { ...config, id: 'astro_weather_glide', clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 3000 } } } });
+    await expect.poll(async () => (await clock())?.offset, { timeout: 15_000 }).toBe(0);
+    const before = await scene(page);
+    const t0 = Date.now();
+    await write(page, { 'time.offset_h': 10 });
+    // the target is there at once; the date is on its way
+    await expect.poll(async () => (await clock()).offset, { timeout: 2000 }).toBe(10);
+    const ahead = async () => ((await clock()).date - Date.now()) / 3600e3;
+    await page.waitForTimeout(Math.max(0, 1200 - (Date.now() - t0)));
+    const mid = await ahead();
+    expect(mid).toBeGreaterThan(1);
+    expect(mid).toBeLessThan(9);
+    await expect.poll(ahead, { timeout: 6000 }).toBeGreaterThan(9.99);
+    expect(await ahead()).toBeLessThan(10.01);
+    // gliding rebuilt nothing
+    const after = await scene(page);
+    expect([after.builds, after.objectBuilds]).toEqual([before.builds, before.objectBuilds]);
+    await expectNoErrors(page);
+});
+
 test('clock.offset follows a key: a timeline moves the scene and its weather layers, and NOW belongs to the key', async ({ page }) => {
     await ready(page);
     const clock = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.clock());
