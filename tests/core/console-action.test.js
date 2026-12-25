@@ -158,3 +158,31 @@ test('astrometrics: a setting follows a console key through the same binding, re
     assert.equal(whenValue({ key: 'on', state: true }, consoleEntity(true)), true);
     assert.equal(whenValue({ key: 'on', state: true }, undefined), false);
 });
+
+test('set-state with play: its own way, with step as how far each step goes', async () => {
+    const { isPlayAction, playOptions, playStep } = await import('../../src/core/bindings/console-action.js');
+    assert.equal(isPlayAction({ key: 'time.offset_h', play: 'toggle' }), true);
+    assert.equal(isPlayAction({ key: 'time.offset_h', play: false }), true);
+    assert.equal(isPlayAction({ key: 'time.offset_h', play: 'yes' }), false);
+    assert.equal(isPlayAction({ key: 'time.offset_h', step: 1 }), false);
+    // play with a step is one action, not two ways at once; play with a value or a toggle is not valid
+    assert.equal(isConsoleAction({ key: 'time.offset_h', play: 'toggle', step: 3, min: -72, max: 168 }), true);
+    assert.equal(isConsoleAction({ key: 'time.offset_h', play: true }), true);
+    assert.equal(isConsoleAction({ key: 'time.offset_h', play: true, value: 4 }), false);
+    assert.equal(isConsoleAction({ key: 'time.offset_h', play: true, toggle: true }), false);
+    assert.equal(isConsoleAction({ key: 'time.offset_h', play: true, step: 'fast' }), false);
+    assert.equal(isConsoleAction({ play: true }), false);
+
+    assert.deepEqual(playOptions({ key: 'k', play: true }), { step: 1, interval: 250, min: undefined, max: undefined, start: undefined });
+    assert.deepEqual(playOptions({ key: 'k', play: true, step: 3, interval: 10, min: -72, max: 168, default: 0 }), { step: 3, interval: 50, min: -72, max: 168, start: 0 });
+    const o = playOptions({ key: 'k', play: true, step: 3, min: -72, max: 168, default: 0 });
+    assert.deepEqual(playStep(0, o), { value: 3, done: false });
+    assert.deepEqual(playStep(undefined, o), { value: 3, done: false }, 'no value yet: from the default');
+    assert.deepEqual(playStep(166, o), { value: 168, done: true }, 'the end of the range ends the play');
+    assert.deepEqual(playStep(168, o), { value: 168, done: true });
+    // backward: to min
+    const back = playOptions({ key: 'k', play: true, step: -6, min: -72, max: 0 });
+    assert.deepEqual(playStep(-70, back), { value: -72, done: true });
+    // no range: it plays on
+    assert.deepEqual(playStep(1e6, playOptions({ key: 'k', play: true })), { value: 1000001, done: false });
+});

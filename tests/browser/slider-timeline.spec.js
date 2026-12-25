@@ -47,3 +47,37 @@ test('a release near NOW lands on NOW; further away it stays where it was let go
     await expect.poll(() => key(page), { timeout: 5000 }).toBe(0);
     await expectNoErrors(page);
 });
+
+test('a PLAY button runs the timeline: the key steps, the handle follows, and a touch on the slider stops it', async ({ page }) => {
+    await mountCase(page, 'slider-timeline', { width: '900', height: '70' });
+    await expect.poll(async () => (await labels(page)).includes('NOW'), { timeout: 10_000 }).toBe(true);
+    const playing = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('time_test', 'time.offset_h.playing'));
+    const button = await page.evaluateHandle(() => /** @type {any} */ (window).__mountExtra({
+        type: 'custom:lcards-button', console: 'time_test', preset: 'lozenge',
+        text: { name: { content: 'PLAY', show: true } },
+        tap_action: { action: 'set-state', key: 'time.offset_h', play: 'toggle', step: 2, interval: 80, min: -72, max: 168, default: 0 },
+    }));
+    const tap = async () => { const box = await /** @type {any} */ (button).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+    await tap();
+    await expect.poll(playing, { timeout: 5000 }).toBe(true);
+    await expect.poll(async () => (await key(page)) >= 6, { timeout: 5000 }).toBe(true);
+    // the slider's handle is where the key is
+    await expect.poll(async () => page.evaluate(() => /** @type {any} */ (window).__card._sliderValue === /** @type {any} */ (window).lcards.core.consoleStateService.get('time_test', 'time.offset_h'))).toBe(true);
+    // a second tap stops it
+    await tap();
+    await expect.poll(playing, { timeout: 5000 }).toBe(false);
+    const stopped = await key(page);
+    await page.waitForTimeout(400);
+    expect(await key(page)).toBe(stopped);
+    // playing again, a press on the slider takes over
+    await tap();
+    await expect.poll(playing, { timeout: 5000 }).toBe(true);
+    const box = await page.locator('#mount > *').first().boundingBox();
+    await page.mouse.click(box.x + ((100 + 72) / 240) * box.width, box.y + box.height / 2);
+    await expect.poll(playing, { timeout: 5000 }).toBe(false);
+    const held = await key(page);
+    expect(Math.abs(held - 100)).toBeLessThan(6);
+    await page.waitForTimeout(400);
+    expect(await key(page)).toBe(held);
+    await expectNoErrors(page);
+});

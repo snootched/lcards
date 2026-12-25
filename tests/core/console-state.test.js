@@ -229,3 +229,77 @@ test('an unsubscribed listener hears nothing more', async () => {
     service.set('weather', { field: 'b' });
     assert.equal(count, 1);
 });
+
+test('play: the key steps on a timer to the end of its range; a write from anything else stops it', async () => {
+    const { service, settle, sets } = make({ capable: false });
+    await settle();
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    try {
+        /** @type {string[]} */
+        const heard = [];
+        service.subscribe('weather', null, (keys) => heard.push(...keys));
+        const options = { step: 2, interval: 250, min: -4, max: 6, start: 0 };
+        assert.equal(service.play('weather', 'time.offset_h', options, 'toggle'), true);
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), true);
+        assert.equal(service.get('weather', 'time.offset_h.playing'), true, 'a flag for the button\'s look');
+        assert.equal(service.get('weather', 'time.offset_h'), undefined, 'nothing moves before the first step');
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), 2, 'from the default');
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), 4);
+        // the end of the range: it lands on max and stops
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), 6);
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), false);
+        assert.equal(service.get('weather', 'time.offset_h.playing'), false);
+        mock.timers.tick(1000);
+        assert.equal(service.get('weather', 'time.offset_h'), 6, 'no more steps');
+        assert.ok(heard.includes('time.offset_h') && heard.includes('time.offset_h.playing'));
+
+        // started at the end, it starts over from the other end
+        assert.equal(service.play('weather', 'time.offset_h', options, true), true);
+        assert.equal(service.get('weather', 'time.offset_h'), -4);
+        mock.timers.tick(250);
+        assert.equal(service.get('weather', 'time.offset_h'), -2);
+        // a touch: the slider writes the key, and play stops where the hand put it
+        service.set('weather', { 'time.offset_h': 1 });
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), false);
+        assert.equal(service.get('weather', 'time.offset_h.playing'), false);
+        mock.timers.tick(1000);
+        assert.equal(service.get('weather', 'time.offset_h'), 1);
+
+        // toggle stops a running play; false stops; a write to another key does not
+        service.play('weather', 'time.offset_h', options, 'toggle');
+        service.set('weather', { field: 'air_temperature' });
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), true);
+        assert.equal(service.play('weather', 'time.offset_h', options, 'toggle'), false);
+        assert.equal(service.isPlaying('weather', 'time.offset_h'), false);
+        service.play('weather', 'time.offset_h', options, true);
+        assert.equal(service.play('weather', 'time.offset_h', options, false), false);
+        // a bad name plays nothing
+        assert.equal(service.play('Weather', 'time.offset_h', options), false);
+        assert.equal(service.play('weather', 'k'.repeat(60), options), false, 'no room for the .playing flag');
+        void sets;
+    } finally {
+        mock.timers.reset();
+    }
+});
+
+test('play: the playing flag is never saved', async () => {
+    const { service, feeds, settle, sets } = make();
+    service.subscribe('weather', null, () => {});
+    await settle();
+    feeds.get('weather')?.({ type: 'snapshot', console: 'weather', scope: 'device', declaration: DECLARATION, values: {} });
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    try {
+        service.play('weather', 'layer.clouds.opacity', { step: 0.1, interval: 100, max: 1 }, true);
+        mock.timers.tick(100);
+        service.stop('weather', 'layer.clouds.opacity');
+        mock.timers.tick(SAVE_DELAY + 10);
+        const saved = Object.assign({}, ...sets().map((m) => m.values));
+        assert.ok('layer.clouds.opacity' in saved, 'the played key is saved like any write');
+        assert.ok(!Object.keys(saved).some((k) => k.endsWith('.playing')), JSON.stringify(saved));
+    } finally {
+        mock.timers.reset();
+    }
+});

@@ -491,7 +491,7 @@ export const actionSchema = {
         },
         value: {
             type: ['number', 'string', 'boolean', 'null'],
-            description: 'set-state only: the value to set. null removes the key, which returns it to its default. Give one of value, toggle or step.'
+            description: 'set-state only: the value to set. null removes the key, which returns it to its default. Give one of value, toggle, step or play.'
         },
         toggle: {
             type: 'boolean',
@@ -499,7 +499,18 @@ export const actionSchema = {
         },
         step: {
             type: 'number',
-            description: 'set-state only: add this to a number key (negative steps down), held inside min and max when they are given.'
+            description: 'set-state only: add this to a number key (negative steps down), held inside min and max when they are given. With play: how far each step goes (default 1).'
+        },
+        play: {
+            description: 'set-state only: play a number key. It steps by step every interval ms until it reaches max (min when the step is negative), where it stops. true starts, false stops, toggle switches. Anything else that writes the key (a touch on its slider) stops it too. While it plays, the key <key>.playing is true, so a button\'s look can follow it. Started at the end of the range, it starts over from the other end.',
+            anyOf: [{ type: 'boolean' }, { type: 'string', enum: ['toggle'] }],
+            examples: ['toggle']
+        },
+        interval: {
+            type: 'number',
+            minimum: 50,
+            default: 250,
+            description: 'set-state with play: how long each step lasts, ms. Default 250.'
         },
         min: {
             type: 'number',

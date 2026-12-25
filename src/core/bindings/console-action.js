@@ -21,9 +21,46 @@
  */
 export function isConsoleAction(action) {
     if (!action || typeof action.key !== 'string' || action.key === '') return false;
+    // play steps the key on a timer: `step` is then how far each step goes, not a way of its own
+    if (isPlayAction(action)) return action.value === undefined && action.toggle !== true && (action.step === undefined || Number.isFinite(Number(action.step)));
     const ways = [action.value !== undefined, action.toggle === true, action.step !== undefined].filter(Boolean).length;
     if (ways !== 1) return false;
     return action.step === undefined || Number.isFinite(Number(action.step));
+}
+
+/**
+ * Whether a set-state action plays its key: `play: true` starts, `false` stops, `toggle` switches.
+ * @param {Record<string, any> | null | undefined} action
+ * @returns {boolean}
+ */
+export function isPlayAction(action) {
+    return !!action && (action.play === true || action.play === false || action.play === 'toggle');
+}
+
+/**
+ * How a play action steps its key: every `interval` ms by `step`, from the key's value (else
+ * `default`, else `min`, else 0), up to `max`, where it stops.
+ * @param {Record<string, any>} action
+ * @returns {{ step: number, interval: number, min: number | undefined, max: number | undefined, start: number | undefined }}
+ */
+export function playOptions(action) {
+    const num = (/** @type {any} */ v) => (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    return { step: num(action.step) || 1, interval: Math.max(50, num(action.interval) ?? 250), min: num(action.min), max: num(action.max), start: num(action.default) };
+}
+
+/**
+ * The key's value after one step of play, and whether play ends there (the end of the range).
+ * @param {any} current - the key's value now
+ * @param {{ step: number, interval?: number, min?: number, max?: number, start?: number }} o
+ * @returns {{ value: number, done: boolean }}
+ */
+export function playStep(current, o) {
+    const from = typeof current === 'number' && Number.isFinite(current) ? current : o.start ?? o.min ?? 0;
+    let value = Math.round((from + o.step) * 10000) / 10000;
+    let done = false;
+    if (o.step > 0 && o.max !== undefined && value >= o.max) { value = o.max; done = true; }
+    if (o.step < 0 && o.min !== undefined && value <= o.min) { value = o.min; done = true; }
+    return { value, done };
 }
 
 /**

@@ -73,8 +73,10 @@ hold_action:
 | `value` | number / boolean / string / null | - | Sets the key to this. `null` removes it |
 | `toggle` | boolean | - | `true` switches an on/off key to the other value |
 | `step` | number | - | Adds this to a number key; a negative number steps down |
-| `min` | number | - | With `step`: the lowest value the key may reach |
-| `max` | number | - | With `step`: the highest value the key may reach |
+| `min` | number | - | With `step` or `play`: the lowest value the key may reach |
+| `max` | number | - | With `step` or `play`: the highest value the key may reach |
+| `play` | boolean / string | - | Plays a number key: `true` starts, `false` stops, `toggle` switches. See [Playing a Key](#playing-a-key) |
+| `interval` | number | `250` | With `play`: how long each step lasts, ms (at least 50) |
 | `default` | number / boolean / string | off for a toggle, `0` for a step | With `toggle` or `step`: where to start from while the key has no value |
 | `console` | string | the card's `console` | Another console to write to |
 
@@ -193,6 +195,60 @@ control:
   detent: 0
   reset_after: 60
 ```
+
+## Playing a Key
+
+**`set-state` with `play` steps a number key on a timer, so one button runs a timeline by itself.** Because it moves the key, everything that follows the key moves with it: the slider's handle, the globe's date, its weather layers.
+
+- Each step adds `step` to the key, every `interval` milliseconds, until the key reaches `max` (or `min` when the step is negative). There it stops.
+- Anything else that writes the key stops it too, so a touch on the slider takes over at once.
+- While it plays, the key `<key>.playing` is `true`. Let the button's colour follow it to show that it is running.
+- Started at the end of the range, it starts over from the other end.
+
+```yaml live
+# PLAY runs the timeline forward an hour every quarter second;
+# tap it again, or touch the slider, to stop.
+type: custom:lcards-button
+console: demo_timeline
+preset: lozenge
+text:
+  name:
+    content: PLAY
+    show: true
+style:
+  card:
+    color:
+      background:
+        map_range:
+          key: time.offset_h.playing
+          active: var(--lcars-orange)
+          inactive: var(--lcars-gray)
+          default: var(--lcars-gray)
+tap_action:
+  action: set-state
+  key: time.offset_h
+  play: toggle
+  step: 1
+  interval: 250
+  min: -72
+  max: 168
+  default: 0
+```
+
+::: details More about playing
+- **One page:** the timer runs in the page that started it. Another display on the same console sees the key move only if the console is shared, or kept per user and it is the same user.
+- **Saving:** the played key is saved like any other write, unless its console declares it unsaved. The `.playing` flag is never saved, so a reload always starts stopped.
+- **Key names:** the flag needs room for `.playing`, so a played key is at most 56 characters long.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `play` | boolean / string | required | `true` starts, `false` stops, `toggle` switches |
+| `step` | number | `1` | How far each step goes; negative plays backward |
+| `interval` | number | `250` | How long each step lasts, ms |
+| `min` | number | - | Where a backward play stops, and where a forward one starts over from |
+| `max` | number | - | Where a forward play stops |
+| `default` | number | `min`, else `0` | Where to start from while the key has no value |
 
 ## From an Automation
 

@@ -22,6 +22,7 @@
  */
 import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
+import { playStep } from '../bindings/console-action.js';
 
 /** Quiet time before a write is saved, ms */
 export const SAVE_DELAY = 500;
@@ -63,6 +64,10 @@ export class ConsoleStateService extends BaseService {
         this._integration = deps.integration ?? (() => window.lcards?.core?.integrationService);
         this._deviceId = deps.deviceId ?? (() => window.lcards?.core?.deviceIdentityManager?.getDeviceId?.() ?? null);
         this._connection = deps.connection ?? (() => this._hass?.connection ?? null);
+        /** @type {Map<string, any>} keys being played, by `<console>|<key>`: their timers */
+        this._players = new Map();
+        /** this service's own writes while it plays a key (any other write to that key stops it) */
+        this._playing = false;
     }
 
     /** @param {any} hass @override */
@@ -134,11 +139,14 @@ export class ConsoleStateService extends BaseService {
         this._open(console);
         const changed = [];
         for (const [key, raw] of entries) {
+            // a touch: anything else that writes a key being played stops the play
+            if (!this._playing && this._players.has(`${console}|${key}`)) this.stop(console, key);
             const value = raw === undefined ? null : raw;
             const before = this.get(console, key);
             if (value === null) rec.values.delete(key);
             else rec.values.set(key, value);
-            if (rec.keys[key]?.saved !== false) rec.pending[key] = value;
+            // (a key's `.playing` flag is this page's own: never saved)
+            if (rec.keys[key]?.saved !== false && !(this._playing && key.endsWith('.playing'))) rec.pending[key] = value;
             if (this.get(console, key) !== before) changed.push(key);
         }
         if (changed.length) this._notify(rec, changed);
@@ -147,6 +155,61 @@ export class ConsoleStateService extends BaseService {
             rec.timer = setTimeout(() => this._save(console), SAVE_DELAY);
         }
         return true;
+    }
+
+    /**
+     * Play a number key: step it on a timer until the end of its range, a stop, or a write to
+     * the key from anything else (a touch on its slider). While it plays, the key
+     * `<key>.playing` is true (a button's look can follow it); it is never saved.
+     * @param {string} console
+     * @param {string} key
+     * @param {{ step: number, interval: number, min?: number, max?: number, start?: number }} options
+     * @param {boolean | 'toggle'} [mode] - true starts, false stops, toggle switches
+     * @returns {boolean} whether the key plays now
+     */
+    play(console, key, options, mode = 'toggle') {
+        if (!isConsoleId(console) || !isConsoleKey(key) || !isConsoleKey(`${key}.playing`)) return false;
+        const id = `${console}|${key}`;
+        const on = mode === 'toggle' ? !this._players.has(id) : mode === true;
+        this.stop(console, key);
+        if (!on) return false;
+        const own = (/** @type {Record<string, any>} */ values) => { this._playing = true; try { this.set(console, values); } finally { this._playing = false; } };
+        // already at the end of the range: play starts over from the other end
+        const first = playStep(this.get(console, key), options);
+        if (first.done && this.get(console, key) === first.value) {
+            own({ [key]: options.step > 0 ? options.min ?? options.start ?? 0 : options.max ?? options.start ?? 0 });
+        }
+        own({ [`${key}.playing`]: true });
+        this._players.set(id, setInterval(() => {
+            const next = playStep(this.get(console, key), options);
+            own({ [key]: next.value });
+            if (next.done) this.stop(console, key);
+        }, options.interval));
+        return true;
+    }
+
+    /**
+     * Stop playing a key (nothing when it is not playing).
+     * @param {string} console
+     * @param {string} key
+     */
+    stop(console, key) {
+        const id = `${console}|${key}`;
+        const timer = this._players.get(id);
+        if (timer === undefined) return;
+        clearInterval(timer);
+        this._players.delete(id);
+        this._playing = true;
+        try { this.set(console, { [`${key}.playing`]: false }); } finally { this._playing = false; }
+    }
+
+    /**
+     * Whether a key is being played on this page.
+     * @param {string} console
+     * @param {string} key
+     */
+    isPlaying(console, key) {
+        return this._players.has(`${console}|${key}`);
     }
 
     /**

@@ -124,7 +124,7 @@ releases:
           - "CLOUDS, RAIN, RADAR and TEMPERATURE each toggle a key of the console weather_demo; the layer fades in or out. A layer loads nothing until it is first shown."
           - "The globe has the planet look (phase 4): real day and night held still over North America, city lights, an atmosphere; the clouds darken with it."
           - "Bottom left: the source tags, with each provider's credit line, the layer's name and the time of its data. A tap opens the full credits on the card."
-          - "The time slider moves the scene clock and the layers follow: back as far as pictures were kept, and ahead into the temperature forecast (LOADING while the server fetches a frame it does not have yet)."
+          - "The timeline under the buttons (phase 5): drag it and the globe moves in time, day and night with it; the layers go to the frame for that hour (LOADING while the server fetches a forecast frame). Let go near NOW and it snaps to it; PLAY runs it forward an hour every quarter second and stops at a touch; left alone for five minutes it returns to NOW."
         session: "Weather console phase 3"
         public: false
       - file: astro-planet

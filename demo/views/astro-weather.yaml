@@ -57,6 +57,38 @@ sections:
   - type: grid
     column_span: 4
     cards:
+      # the timeline: the slider writes time.offset_h, and the globe's clock.offset follows it
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "NOW", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: time.offset_h, zero: var(--lcars-gray), non_zero: var(--lcars-orange), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: time.offset_h, value: 0 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "PLAY", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: time.offset_h.playing, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: time.offset_h, play: toggle, step: 1, interval: 250, min: -24, max: 72, default: 0 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-slider
+        console: weather_demo
+        preset: timeline
+        text: { name: { content: "TIMELINE" } }
+        control: { key: time.offset_h, min: -24, max: 72, step: 1, default: 0, detent: 0, reset_after: 300 }
+        grid_options: { columns: full, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
       - type: custom:lcards-astrometrics-card
         id: weather_demo_globe
         console: weather_demo
@@ -64,6 +96,8 @@ sections:
         clock:
           date: now
           rate: live
+          offset:
+            map_range: { key: time.offset_h, default: 0 }
         camera:
           view: home
           buttons: true

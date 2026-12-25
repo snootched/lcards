@@ -28,6 +28,8 @@ lcards/console/subscribe  →  snapshot (declaration, scope, values), then each 
 
 ## API
 
+`play(console, key, options, mode)` steps a number key on a timer (`set-state` with `play`): each tick writes `playStep()` of the key's value (`src/core/bindings/console-action.js`) through `set()`, so every follower moves as for any write. It stops at the end of the range, on `stop()`, or when anything else writes the key (`set()` checks for a player on each key it is given and is told apart from the player's own writes by `_playing`). `<key>.playing` is true meanwhile and is never put in `pending`, so it is never saved.
+
 | Method | Behaviour |
 |---|---|
 | `get(console, key)` | The value now, from memory |
