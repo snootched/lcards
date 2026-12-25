@@ -138,6 +138,7 @@ style:
 | `style.ring.scale.tick_marks.minor.color` | colour / state map | theme | Minor tick colour |
 | `style.ring.scale.tick_marks.minor.enabled` | boolean | `true` | `false` hides the minor ticks while keeping the block |
 | `style.ring.scale.labels.show_unit` | boolean | `true` | Add the unit to each label |
+| `style.ring.scale.labels.format` | string | `number` | `hours_from_now` reads the value as hours from now: NOW at `0`, else the weekday and day |
 | `style.ring.scale.labels.unit` | string | entity unit | Unit to add; wins over the entity's unit |
 | `style.ring.scale.labels.color` | colour / state map | theme | Label colour |
 | `style.ring.scale.labels.font_size` | number | `12` | Label size, px |

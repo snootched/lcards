@@ -90,6 +90,7 @@ style:
 | `gauge-basic` | Ruler gauge: tick marks, labels and a fill bar |
 | `gauge-left-border` | Ruler gauge with a left cap |
 | `gauge-left-border-rounded` | Ruler gauge with a left cap and a rounded right end |
+| `timeline` | A ruler in hours from now: a tick a day with its date, NOW at zero ([a timeline](../../core/console-state#a-slider-on-a-key)) |
 | `shaped-vertical` | Upright lozenge fill with text above and below ([shaped](./components#shaped-component)) |
 | `shaped-horizontal` | Flat lozenge fill with text left and right ([shaped](./components#shaped-component)) |
 | `ring` | Three-quarter ring, name above a large value ([ring](./components#ring-gauge)) |

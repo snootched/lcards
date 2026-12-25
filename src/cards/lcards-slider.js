@@ -85,6 +85,7 @@
 
 
 import { html, css } from 'lit';
+import { hoursFromNowLabel, detentValue } from './slider-timeline.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -2870,7 +2871,9 @@ export class LCARdSSlider extends LCARdSButton {
         const labelsEnabled = labelConfig?.enabled !== false;
         // style.gauge.scale.labels.unit takes priority over entity unit (via _displayConfig.unit).
         // style.gauge.scale.labels.show_unit: false suppresses unit entirely.
-        const labelUnit = labelConfig?.show_unit !== false
+        // (a scale of hours from now reads as days: no unit)
+        const asDays = labelConfig?.format === 'hours_from_now';
+        const labelUnit = labelConfig?.show_unit !== false && !asDays
             ? (labelConfig?.unit ?? this._displayConfig.unit ?? '')
             : '';
         const labelPadding = labelConfig?.padding || 3; // Padding between tick and label
@@ -2878,8 +2881,8 @@ export class LCARdSSlider extends LCARdSButton {
         // user's number format without grouping, so a fractional interval reads 1,5 / 2
         // rather than repeating rounded values or showing floating-point noise.
         const intervalDecimals = (String(majorInterval).split('.')[1] ?? '').length;
-        const tickLabel = (/** @type {number} */ value) => haFormatNumber(this.hass, Number(value.toFixed(intervalDecimals)),
-            { maximumFractionDigits: intervalDecimals, useGrouping: false });
+        const tickLabel = (/** @type {number} */ value) => (asDays ? hoursFromNowLabel(Number(value.toFixed(intervalDecimals)))
+            : haFormatNumber(this.hass, Number(value.toFixed(intervalDecimals)), { maximumFractionDigits: intervalDecimals, useGrouping: false }));
 
         // Label color - state-aware resolution for tick labels
         const tickLabelColor = this._resolveColorValue(String(this._resolveStateValue({
@@ -4239,6 +4242,15 @@ export class LCARdSSlider extends LCARdSButton {
      * @param {number} value
      */
     async _setEntityValue(value) {
+        // control.detent: a release near its value lands on it (a timeline let go near NOW goes to NOW)
+        const snapped = detentValue(value, this.config?.control?.detent, Number(this._controlConfig?.step));
+        if (snapped !== value) {
+            value = snapped;
+            this._sliderValue = value;
+            if (!this._valueTween) this._displayValue = value;
+            this._invalidateMemoization();
+            this.requestUpdate();
+        }
         if (this._liveSender) return this._liveSender.finish(value);
         return this._sendEntityValue(value);
     }
@@ -5008,6 +5020,7 @@ export class LCARdSSlider extends LCARdSButton {
         const labels = (lc && lc.enabled !== false) ? {
             interval: fit.major,
             unit: lc.show_unit !== false ? (lc.unit ?? this._displayConfig.unit ?? '') : '',
+            asDays: lc.format === 'hours_from_now',
             fontSize: lc.font_size ?? 12,
             padding: lc.padding ?? 3,
             color: lc.color
@@ -5024,7 +5037,7 @@ export class LCARdSSlider extends LCARdSButton {
         const { labels } = this._ringScaleConfig();
         if (!labels) return [];
         return scaleValues(this._displayConfig.min, this._displayConfig.max, labels.interval)
-            .map(v => ({ value: v, text: `${this._toEntityValue(v)}${labels.unit}` }));
+            .map(v => ({ value: v, text: labels.asDays ? hoursFromNowLabel(Number(this._toEntityValue(v))) : `${this._toEntityValue(v)}${labels.unit}` }));
     }
 
     /**

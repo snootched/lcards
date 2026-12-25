@@ -172,6 +172,27 @@ control:
 | `control.step` | number | `1` | Step between values |
 | `control.default` | number | `control.min` | The value shown while the key has no value, and where `reset_after` returns to |
 | `control.reset_after` | number | - | Seconds without a touch before the key returns to `control.default`. Needs `control.default` |
+| `control.detent` | number / object | - | A value the slider settles on: a release within two steps of it lands on it. A number, or the two keys below |
+| `control.detent.value` | number | required | The value it settles on |
+| `control.detent.steps` | number | `2` | How many steps either side still land on it |
+
+**A timeline.** The `timeline` preset draws the slider as a ruler in hours from now: a tick a day with its date, and NOW at zero. With `control.detent: 0` a release near NOW lands on NOW. An astrometrics card whose [`clock.offset`](../cards/astrometrics/scale#the-scene-clock) follows the same key then moves in time with the slider.
+
+```yaml live
+# Three days back, a week ahead. Let go near NOW and it snaps to it;
+# left alone for a minute it goes back by itself.
+type: custom:lcards-slider
+console: demo_timeline
+preset: timeline
+control:
+  key: time.offset_h
+  min: -72
+  max: 168
+  step: 1
+  default: 0
+  detent: 0
+  reset_after: 60
+```
 
 ## From an Automation
 

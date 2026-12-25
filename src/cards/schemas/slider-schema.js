@@ -273,6 +273,23 @@ export function getSliderSchema(options = {}) {
                             selector: { number: { mode: 'box', min: 1, unit_of_measurement: 's' } }
                         }
                     }),
+                    detent: {
+                        description: 'A value the slider settles on: a release within a few steps of it lands on it exactly. A number (within two steps), or { value, steps }. A timeline uses 0, so letting go near NOW goes to NOW.',
+                        anyOf: [
+                            { type: 'number' },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                required: ['value'],
+                                properties: {
+                                    value: { type: 'number', description: 'The value the slider settles on.' },
+                                    steps: { type: 'number', minimum: 0, default: 2, description: 'How many steps either side of it still land on it. Default 2.' }
+                                }
+                            }
+                        ],
+                        examples: [0],
+                        'x-ui-hints': { label: 'Detent', helper: 'A release within two steps of this value lands on it. Empty: none.', selector: { number: { mode: 'box', step: 'any' } } }
+                    },
                     locked: {
                         type: 'boolean',
                         description: 'true: the slider only shows the value. Default false when the slider can set its attribute (see attribute), else true; a slider that can set nothing stays read-only even with false.',
@@ -754,6 +771,11 @@ export function getSliderSchema(options = {}) {
                                         type: 'object',
                                         properties: {
                                             enabled: scoped({ key: '../tick_marks.major.enabled', not_in: [false] }, { type: 'boolean' }),
+                                            format: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], {
+                                                type: 'string', enum: ['number', 'hours_from_now'], default: 'number',
+                                                description: 'What the labels say. number (default): the value. hours_from_now: the value is read as hours from now, as on a timeline: 0 reads NOW and every other label is the weekday and day it falls on (FRI 26), with no unit.',
+                                                enumDescriptions: { number: 'The value', hours_from_now: 'The day, counting the value as hours from now' }
+                                            }),
                                             show_unit: scoped([{ key: 'enabled', not_in: [false] }, { key: '../tick_marks.major.enabled', not_in: [false] }], {
                                                 type: 'boolean',
                                                 description: 'Show unit suffix on scale labels. Set false to hide even when entity has unit_of_measurement.',
@@ -1312,6 +1334,7 @@ export function getSliderSchema(options = {}) {
                                         description: 'Value labels at the major tick interval (tick_marks.major.interval, default 10). Shown when this block is set.',
                                         properties: {
                                             enabled: { type: 'boolean', default: true, description: 'Show the labels (default true once the block is set)' },
+                                            format: { type: 'string', enum: ['number', 'hours_from_now'], default: 'number', description: 'What the labels say. number (default): the value. hours_from_now: the value is read as hours from now: 0 reads NOW and every other label is the weekday and day it falls on (FRI 26), with no unit.', enumDescriptions: { number: 'The value', hours_from_now: 'The day, counting the value as hours from now' } },
                                             show_unit: { type: 'boolean', default: true, description: 'Add the unit to each label. Set false to hide it even when the entity has a unit.' },
                                             unit: scoped({ key: 'show_unit', not_in: [false] }, { type: 'string', description: 'Unit suffix for the labels. Takes priority over the display unit and the entity unit_of_measurement.', examples: ['%', '°C'] }),
                                             color: { ...stateColorSchema, description: 'Label colour. Default theme:components.slider.gauge.label.color.default.' },

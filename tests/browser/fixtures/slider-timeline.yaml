@@ -1,0 +1,12 @@
+# The timeline preset (slider-timeline.spec.js): a slider whose value is hours from now,
+# written to a console key. Three days back, a week ahead; a release near NOW lands on NOW.
+type: custom:lcards-slider
+console: time_test
+preset: timeline
+control:
+  key: time.offset_h
+  min: -72
+  max: 168
+  step: 1
+  default: 0
+  detent: 0

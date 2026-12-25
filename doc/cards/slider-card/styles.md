@@ -146,6 +146,7 @@ style:
 | `scale.tick_marks.minor.width` | number | `1` | Minor tick width, px |
 | `scale.labels.enabled` | boolean | `true` | Show the value labels |
 | `scale.labels.show_unit` | boolean | `true` | Add the unit to each label |
+| `scale.labels.format` | string | `number` | `number`: the value. `hours_from_now`: the value read as hours from now, so `0` reads NOW and the rest the weekday and day (FRI 26) |
 | `scale.labels.unit` | string | entity unit | Unit on the labels |
 | `scale.labels.color` | colour | theme | Label colour |
 | `scale.labels.font_size` | number | `14` | Label size, px |

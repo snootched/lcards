@@ -211,6 +211,33 @@ export const SLIDER_PRESETS = {
   },
 
   // =====================================
+  // TIMELINE PRESET - A ruler in hours from now
+  // =====================================
+  // For a slider whose value is an offset in hours (control.key with min below 0 and max
+  // above it): a tick every six hours, a taller one each day labelled with its weekday and
+  // day, and NOW at zero. Pair it with control.detent: 0 so a release near NOW lands on it.
+  'timeline': {
+    extends: 'slider.gauge-basic',
+    description: 'A timeline in hours from now: a tick a day with its date, NOW at zero',
+    compatibleComponents: ['default'],
+
+    style: {
+      gauge: {
+        // a thin strip along the top edge from the start to the time shown, and a line at that time
+        progress_bar: { height: 6, align: 'start' },
+        indicator: { enabled: true, type: 'line' },
+        scale: {
+          tick_marks: {
+            major: { enabled: true, interval: 24 },
+            minor: { enabled: true, interval: 6 }
+          },
+          labels: { enabled: true, format: 'hours_from_now', show_unit: false, font_size: 12 }
+        }
+      }
+    }
+  },
+
+  // =====================================
   // GAUGE PRESET - Ruler style with left border
   // =====================================
   'gauge-left-border': {
