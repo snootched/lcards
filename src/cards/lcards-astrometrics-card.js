@@ -168,7 +168,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             _clockRate: { type: Number, state: true },
             _timeShows: { type: String, state: true },
             _modelScale: { type: String, state: true },
-            _hasRealModels: { type: Boolean, state: true }
+            _hasRealModels: { type: Boolean, state: true },
+            _layerTags: { type: Array, state: true },
+            _creditsOpen: { type: Boolean, state: true }
         };
     }
 
@@ -568,6 +570,71 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     font-size: 14px;
                     opacity: 0.8;
                 }
+                /* Source tags: each visible weather layer's credit line, name and data time */
+                .astro-tags {
+                    position: absolute;
+                    display: flex;
+                    flex-direction: column;
+                    gap: var(--ha-space-1);
+                    max-width: calc(100% - var(--ha-space-4));
+                    margin: var(--ha-space-2);
+                    padding: 0;
+                    border: none;
+                    background: none;
+                    text-align: start;
+                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
+                    font-size: var(--ha-font-size-xs);
+                    letter-spacing: 0.5px;
+                    line-height: 1.2;
+                    color: var(--lcards-moonlight);
+                    text-shadow: 0 0 3px var(--primary-background-color), 0 0 3px var(--primary-background-color);
+                    pointer-events: none;
+                }
+                button.astro-tags { pointer-events: auto; cursor: pointer; }
+                button.astro-tags:focus-visible { outline: var(--ha-border-width-md) solid var(--lcars-orange, var(--lcards-orange-medium)); outline-offset: var(--ha-space-1); }
+                .astro-tags[data-pos^='top'] { top: 0; }
+                .astro-tags[data-pos^='bottom'] { bottom: 0; }
+                .astro-tags[data-pos^='center'] { top: 50%; translate: 0 -50%; }
+                .astro-tags[data-pos$='left'] { left: 0; }
+                .astro-tags[data-pos$='right'] { right: 0; text-align: end; }
+                .astro-tags[data-pos$='center'] { left: 50%; translate: -50% 0; text-align: center; }
+                .astro-tags[data-pos='center'] { translate: -50% -50%; }
+                .astro-tags span[data-state='loading'], .astro-tags span[data-state='nodata'], .astro-tags span[data-state='noservice'], .astro-tags span[data-state='off'] { opacity: 0.7; }
+                .astro-tags span[data-stale] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-credits {
+                    position: absolute;
+                    inset: var(--ha-space-3);
+                    margin: auto;
+                    max-width: 480px;
+                    height: fit-content;
+                    max-height: calc(100% - var(--ha-space-6));
+                    overflow: auto;
+                    display: flex;
+                    flex-direction: column;
+                    gap: var(--ha-space-3);
+                    padding: var(--ha-space-4);
+                    border: var(--ha-border-width-sm) solid var(--lcars-orange, var(--lcards-orange-medium));
+                    border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+                    background: color-mix(in srgb, var(--primary-background-color) 92%, transparent);
+                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
+                    font-size: var(--ha-font-size-s);
+                    color: var(--lcards-moonlight);
+                    user-select: text;
+                }
+                .astro-credits .title { font-size: var(--ha-font-size-l); letter-spacing: 1px; color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-credits .source { display: flex; flex-direction: column; gap: var(--ha-space-1); }
+                .astro-credits .name { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-credits a { color: inherit; overflow-wrap: anywhere; }
+                .astro-credits button {
+                    align-self: flex-end;
+                    padding: var(--ha-space-1) var(--ha-space-4);
+                    border: none;
+                    border-radius: var(--ha-border-radius-pill);
+                    background: var(--lcars-orange, var(--lcards-orange-medium));
+                    color: var(--primary-background-color);
+                    font: inherit;
+                    cursor: pointer;
+                }
             `
         ];
     }
@@ -576,6 +643,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         super();
         /** @type {import('../core/astrometrics/scene-runtime.js').AstroSceneApi | null} */
         this._scene = null;
+        /** @type {(import('../core/astrometrics/layers/frames.js').LayerTag & { line: string })[]} */
+        this._layerTags = [];
+        this._creditsOpen = false;
+        this._tagsQueued = false;
         /** @type {BackgroundAnimationRenderer | null} */
         this._backgroundRenderer = null;
         /** @type {string | null} why the scene cannot draw (a FAILURES key) */
@@ -822,6 +893,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
             onClock: (c) => this._onClock(c),
+            weather: window.lcards?.core?.weatherLayerService ?? null,
+            onLayers: () => this._refreshLayerTags(),
             onModelScale: (mode, has) => {
                 this._modelScale = mode;
                 this._hasRealModels = has;
@@ -894,6 +967,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._tourAt = null;
         this._scene?.dispose();
         this._scene = null;
+        this._layerTags = [];
+        this._creditsOpen = false;
         this._sceneKey = '';
         this._backgroundRenderer?.destroy();
         this._backgroundRenderer = null;
@@ -1721,6 +1796,59 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._refreshBackgroundAnimationColors();
     }
 
+    /**
+     * A catalogue layer's source tag changed (the scene says so): read them again.
+     * Several layers change in one go, so the read waits for the end of the task.
+     * @private
+     */
+    _refreshLayerTags() {
+        if (this._tagsQueued) return;
+        this._tagsQueued = true;
+        queueMicrotask(() => {
+            this._tagsQueued = false;
+            const tags = this._scene?.layerTags() ?? [];
+            if (JSON.stringify(tags.map((t) => [t.line, t.state, t.stale])) === JSON.stringify((this._layerTags ?? []).map((t) => [t.line, t.state, t.stale]))) return;
+            this._layerTags = tags;
+            if (!tags.length) this._creditsOpen = false;
+        });
+    }
+
+    /**
+     * The source tags: one line per visible weather layer (its credit line, name and data
+     * time), and the credits panel a tap opens. Plain HTML over the scene, so the text is sharp.
+     * @private
+     */
+    _renderSourceTags() {
+        const tags = this._layerTags ?? [];
+        const raw = this.config?.source_tags;
+        if (!tags.length || raw === false) return '';
+        const o = raw && typeof raw === 'object' ? raw : {};
+        const max = Math.max(1, Math.round(Number.isFinite(o.max) ? o.max : 4));
+        const shown = tags.length > max ? tags.slice(0, max - 1) : tags;
+        const lines = html`
+            ${shown.map((t) => html`<span data-state=${t.state} ?data-stale=${t.stale}>${t.line}</span>`)}
+            ${tags.length > shown.length ? html`<span>${`+ ${tags.length - shown.length} MORE`}</span>` : ''}`;
+        const position = typeof o.position === 'string' ? o.position : 'bottom-left';
+        if (o.credits === false) return html`<div class="astro-tags" data-pos=${position}>${lines}</div>`;
+        // one entry per source, however many layers it feeds
+        const sources = [...new Map(tags.filter((t) => t.source).map((t) => [t.source.name, t])).values()];
+        return html`
+            <button type="button" class="astro-tags" data-pos=${position} aria-label="Data sources and credits"
+                @click=${() => { this._creditsOpen = true; }}>${lines}</button>
+            ${this._creditsOpen ? html`
+                <div class="astro-credits" role="dialog" aria-label="Data sources">
+                    <div class="title">DATA SOURCES</div>
+                    ${sources.map((t) => html`
+                        <div class="source">
+                            <span class="name">${t.source.name}: ${tags.filter((x) => x.source?.name === t.source.name).map((x) => x.name).join(', ')}</span>
+                            <span>${t.source.credit}</span>
+                            ${[t.source.url, t.source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
+                        </div>`)}
+                    <button type="button" @click=${() => { this._creditsOpen = false; }}>CLOSE</button>
+                </div>` : ''}
+        `;
+    }
+
     /** @protected */
     _renderCard() {
         // card picker: a picture of a real scene (no WebGL for a thumbnail)
@@ -1739,6 +1867,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                         <span>${this._pick.missed ? `MISSED: TAP ON ${this._pick.object ? this._pick.object.toUpperCase() : 'THE GROUND'}` : `TAP TO PLACE ${this._pick.label.toUpperCase()}`}</span>
                         <button type="button" @click=${() => this._endPick(null)}>CANCEL</button>
                     </div>` : ''}
+                ${failure ? '' : this._renderSourceTags()}
                 ${failure ? html`
                     <div class="astro-failure" role="status">
                         <div class="title">3D VIEW UNAVAILABLE</div>

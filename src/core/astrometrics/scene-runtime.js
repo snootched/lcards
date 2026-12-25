@@ -47,7 +47,7 @@ import { easeStep } from './bindings.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
-import { usesEffects, usesModels, usesLayers, flattenSystems, withObjectPatches } from './names.js';
+import { usesEffects, usesModels, usesLayers, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
 import { parseLook, lookTargets, stepLook, lookAlpha, partWeights, switchesParts, PART_KINDS } from './looks.js';
 
 const DEG = Math.PI / 180;
@@ -134,6 +134,8 @@ const KEY_COMMANDS = {
  * @property {(mode: 'real' | 'visible', hasRealModels: boolean) => void} [onModelScale] - the model scale changed (the V key, an
  *   action), or whether any model is at its real size did: the button's state, and whether it shows
  * @property {(clock: AstroClockState) => void} [onClock] - the scene date moved or its rate changed (every frame while it runs): the time slider's readout
+ * @property {any} [weather] - the weather layer service, for spheres that show catalogue layers
+ * @property {() => void} [onLayers] - a catalogue layer's source tag changed: read `layerTags()` again
  * @property {(card: Record<string, any>) => HTMLElement | null} [mountCard] - build the element for a point's Lovelace card (`card.card`); without it points show no cards
  * @property {(el: HTMLElement, hass: any) => void} [setCardHass] - give a mounted card hass
  */
@@ -170,6 +172,7 @@ const KEY_COMMANDS = {
  * @typedef {Object} AstroSceneApi
  * @property {(config: any) => void} setConfig
  * @property {(hass: any) => void} setHass
+ * @property {() => (import('./layers/frames.js').LayerTag & { line: string })[]} layerTags - a source tag for every visible catalogue layer
  * @property {(view: string | Record<string, any>, opts?: { duration?: number, warp?: boolean }) => Promise<void>} flyTo
  * @property {(scale: number) => void} setTimeScale - how fast the scene's motion runs (1 as configured, 0 holds it)
  * @property {(id: string, mode?: 'open' | 'close' | 'toggle') => boolean} pointCard - open, close or toggle a point's tap card (and select the point); false when the point has no tap card
@@ -449,6 +452,9 @@ export function createAstroScene(host, config, options = {}) {
       return t;
     },
     fileUrl: (src) => fileUrl(src, 'image'),
+    // catalogue layers on a sphere: the weather layer service, and a word to the card when their source tags change
+    weather: options.weather ?? null,
+    layersChanged: () => options.onLayers?.(),
     // (a context that is gone uploads nothing: the scene is rebuilt when it returns)
     uploadTexture: (t) => { try { renderer?.initTexture(t); } catch { /* at its first draw */ } },
     loadModel: (src) => {
@@ -965,7 +971,9 @@ export function createAstroScene(host, config, options = {}) {
       || (Array.isArray(cfg.objects) && cfg.objects.some((o) => o?.sky));
     usesClock = (Array.isArray(cfg.points) && cfg.points.some((p) => p?.body !== undefined || p?.satellite !== undefined))
       || (Array.isArray(cfg.objects) && cfg.objects.some((o) => o?.body !== undefined || o?.orbit !== undefined || o?.type === 'satellites'))
-      || (usesSky && !!cfg.clock);
+      || (usesSky && !!cfg.clock)
+      // a catalogue layer shows the frame for the scene date
+      || catalogueLayers(cfg).length > 0;
     applyClock();
     applyModelScale();
     if (usesSky) refreshSky();
@@ -2509,6 +2517,10 @@ export function createAstroScene(host, config, options = {}) {
     setLabelValues,
     updatePoints,
     patch,
+    /** A source tag for every visible catalogue layer, in object and then list order */
+    layerTags() {
+      return (world?.list ?? []).flatMap((b) => b.layers?.tags() ?? []);
+    },
     sky: () => sky,
     recolor() {
       if (!recolorInPlace()) build();

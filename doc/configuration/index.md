@@ -23,6 +23,7 @@ Start with [First setup](../getting-started/installation#_3-first-setup): create
 | [Alert Mode Lab](./alert-mode-lab) | How each alert mode recolours your dashboards |
 | [Sound Configuration](./sounds) | Sound schemes, categories, per-event sounds, browser autoplay |
 | [Fonts](./fonts) | The fonts LCARdS includes, adding your own in the Fonts tab, HA-LCARS's Tungsten |
+| [Weather Sources](./weather-sources) | The weather layers your dashboards show, their sources, the cache and the credits |
 | [Home Assistant Actions](./ha-actions) | The `lcards.*` actions for automations and scripts |
 | [Using browser_mod](./browser-mod) | LCARdS effects next to browser_mod popups |
 | [Connectivity](./connectivity) | The overlay shown when the dashboard loses Home Assistant |
@@ -35,7 +36,7 @@ Start with [First setup](../getting-started/installation#_3-first-setup): create
 
 - If the entry is missing, open **Settings > Devices & services > LCARdS > Configure** and turn on **Show sidebar panel**. It appears at once, with no restart.
 - The same screen sets the sidebar title and icon, the log level and preview features: see [Integration options](../getting-started/installation#integration-options).
-- A link can open a tab directly: `/lcards-config?tab=theme`. The tab names are `welcome`, `helpers`, `theme`, `connectivity`, `sounds`, `fonts`, `users`, `packs` and `storage`.
+- A link can open a tab directly: `/lcards-config?tab=theme`. The tab names are `welcome`, `helpers`, `theme`, `connectivity`, `sounds`, `fonts`, `weather`, `users`, `packs` and `storage`.
 
 ---
 
@@ -100,6 +101,15 @@ See [Sound Configuration](./sounds).
 - Administrators add and delete files and change fonts; everyone else sees the tab read-only.
 
 See [Fonts](./fonts).
+
+### Weather Sources
+
+**Chooses the weather layers your dashboards can show on a globe: clouds, rain, radar and forecasts.**
+
+- Every layer is off until an administrator switches it on; the integration then fetches its pictures on the server and shares them with every display.
+- The tab also sets how much history is kept and how large the cache may grow, and lists the credit each provider asks for.
+
+See [Weather Sources](./weather-sources).
 
 ### Users & Devices
 

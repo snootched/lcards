@@ -324,7 +324,19 @@ export function registryIssues(node, tag, reg) {
       if (o?.type === 'image') check(`${at}.src`, builtinOnly(o.src), images, 'built-in image');
       if (o?.type === 'sphere' || o?.type === 'ring') check(`${at}.image`, builtinOnly(o.image), images, 'built-in image');
     });
-    // A NORAD id the snapshot does not have: it needs a live entity (a group member can have none)
+    // A sphere layer's `layer:` names a weather layer of the catalogue (the hyphen form and aliases mean the same)
+    if (reg.weather_layers?.ids) {
+      const known = [...reg.weather_layers.ids, ...Object.keys(reg.weather_layers.aliases ?? {})];
+      items.objects.forEach(({ o, at }) => {
+        if (o?.type !== 'sphere' || !Array.isArray(o.layers)) return;
+        o.layers.forEach((l, i) => {
+          if (!isLiteral(l?.layer)) return;
+          const id = l.layer.trim().toLowerCase().replace(/-/g, '_');
+          // (a layer an administrator added is known only to their Home Assistant)
+          if (!id.startsWith('user_')) check(`${at}.layers[${i}].layer`, id, known, 'weather layer');
+        });
+      });
+    }
     const shipped = reg.astrometrics.satellite_ids;
     if (Array.isArray(shipped)) {
       const noOrbit = (path, ref, hint) => {

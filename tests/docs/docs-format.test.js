@@ -17,6 +17,7 @@ const FORMATTED = [
   'doc/cards/keypad/index.md',
   'doc/cards/layout-view/index.md',
   'doc/configuration/fonts.md',
+  'doc/configuration/weather-sources.md',
   'doc/getting-started/dashboard-strategies.md',
   'doc/getting-started/section-strategies.md',
   'doc/cards/common.md',

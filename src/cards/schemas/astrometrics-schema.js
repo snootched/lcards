@@ -1029,14 +1029,16 @@ const sphereObject = {
             items: {
                 type: 'object',
                 additionalProperties: false,
-                description: 'One layer: a picture (src), or several played as a loop (frames).',
+                description: 'One layer: a weather layer from the catalogue (layer), a picture of your own (src), or several played as a loop (frames).',
                 properties: {
-                    id: { type: 'string', description: 'The layer\'s name on this sphere, unique among its layers. A rule targets it as <sphere id>.<layer id>. Default: layer#N by its place in the list.' },
+                    id: { type: 'string', description: 'The layer\'s name on this sphere, unique among its layers. A rule targets it as <sphere id>.<layer id>. Default: the layer it shows (layer), else layer#N by its place in the list.' },
+                    layer: { type: 'string', pattern: '^[A-Za-z0-9]+([_-][A-Za-z0-9]+)*$', description: 'A weather layer from the LCARdS catalogue, by its id: clouds, precipitation, radar_north_america, air_temperature. The integration fetches its pictures and every display shows them from there; an administrator enables layers on the Weather sources page of LCARdS Config. Give layer, src or frames.', examples: ['clouds'] },
+                    time: scoped({ key: 'layer', set: true }, { type: 'string', default: 'clock', description: 'With layer: which of its pictures to show. clock (default): the one for the scene clock\'s date, so the layer follows the timeline. latest: always the newest. Or a fixed time, ISO 8601 in UTC (2026-12-23T12:00Z).', examples: ['latest'] }),
                     src: { type: 'string', assetSource: 'image', description: 'The picture: an equirectangular image, longitude 0 in the middle, see-through where the body should show. A built-in one (builtin:<name>), a path or URL (/local/clouds.png), or a Home Assistant media item (media-source://...). Give src or frames.', examples: ['/local/clouds.png'] },
                     frames: { type: 'array', items: { type: 'string' }, minItems: 1, description: 'Several pictures played as a loop, in order, each like src (frames wins over src). The loop starts once every picture is loaded, and holds still under reduced motion.' },
                     interval: scoped({ key: 'frames', set: true }, { type: 'number', minimum: 50, default: 400, description: 'With frames: how long each picture of the loop shows, ms. Default 400.' }),
-                    crossfade: scoped({ key: 'frames', set: true }, { type: 'number', minimum: 0, default: 800, description: 'With frames: how long one picture fades into the next, ms, at most interval. 0 cuts. Default 800.' }),
-                    opacity: setting('Layer opacity, 0 to 1. Changes in place with a fade when it follows an entity or a console key.', { minimum: 0, maximum: 1, default: 1 }),
+                    crossfade: scoped({ any: [{ key: 'frames', set: true }, { key: 'layer', set: true }] }, { type: 'number', minimum: 0, default: 800, description: 'How long one picture fades into the next, ms: the pictures of a loop (frames, at most interval), or a weather layer\'s old picture into its new one (layer). 0 cuts. Default 800.' }),
+                    opacity: setting('Layer opacity, 0 to 1. Changes in place with a fade when it follows an entity or a console key. Default 1, or a weather layer\'s own opacity from the catalogue.', { minimum: 0, maximum: 1, default: 1 }),
                     visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the layer. It fades in and out in place when it follows an entity or a console key. A hidden layer loads nothing until it is first shown, and gives its pictures back after a minute hidden.' },
                     blend: { type: 'string', enum: [...LAYER_BLENDS], default: 'normal', description: 'How the layer mixes with what is under it.', enumDescriptions: { normal: 'Covers what is under it', add: 'Adds its light (glows, lightning)', screen: 'Lightens without burning out (clouds, haze)' } },
                     tags: { type: 'array', items: { type: 'string' }, description: 'Tags for rules (a rule can target tag:<name>).' }
@@ -1805,6 +1807,27 @@ export const astrometricsSchema = {
         z_index: cardZIndexSchema,
         rules: rulesSchema,
         console: cardLevelProperties.console,
+        source_tags: {
+            description: 'The source tags: one line over the scene for each visible weather layer, with the credit its provider asks for, the layer\'s name and the time of its data. On by default when a sphere shows a weather layer. false hides them (the credit is still owed: show it somewhere on the dashboard); an object places them.',
+            'x-ui-hints': { group: 'appearance' },
+            anyOf: [
+                { type: 'boolean' },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        position: {
+                            type: 'string',
+                            enum: ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'],
+                            default: 'bottom-left',
+                            description: 'Where the tags sit on the card.'
+                        },
+                        max: { type: 'number', minimum: 1, maximum: 12, default: 4, description: 'How many lines show; with more layers the last line counts the rest.' },
+                        credits: { type: 'boolean', default: true, description: 'A tap on the tags opens a panel on the card with each source\'s full credit, its page and its licence. false: the tags are plain text.' }
+                    }
+                }
+            ]
+        },
         sounds: soundsSchema,
         state_classification: stateClassificationSchema,
         triggers_update: triggersUpdateSchema,

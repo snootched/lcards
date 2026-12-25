@@ -181,7 +181,8 @@ test('size budget: the astrometrics runtime and schema are lazy chunks of their 
     expect(readFileSync(new URL(`chunks/${layers}`, DIST), 'utf8').includes(marker), 'the layer material in the layers chunk').toBe(true);
     expect(readFileSync(new URL(`chunks/${runtime}`, DIST), 'utf8').includes(marker), 'the layer material in the runtime chunk').toBe(false);
     expect(mainSource.includes(marker), 'the layer material in the main chunk').toBe(false);
-    expect(size(/** @type {string} */ (layers))).toBeLessThanOrEqual(12_000);
+    // 2026-12-24, phase 3: catalogue layers (frame choice, loading, crossfade, source tags) took it to 16.4 KB raw
+    expect(size(/** @type {string} */ (layers))).toBeLessThanOrEqual(20_000);
     // E6: the scene effects (nebula and their noise shaders) are a chunk of their own, loaded only
     // when a config uses them; 6 KB raw when it began (2026-10-25)
     const effects = js.find(f => readFileSync(new URL(`chunks/${f}`, DIST), 'utf8').includes('pull the gradient inside'));

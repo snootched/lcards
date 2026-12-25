@@ -1,0 +1,95 @@
+# Weather layers (weather console, phase 3): live layers from the LCARdS catalogue on a globe.
+# The integration fetches each layer once on the server; this card only asks Home Assistant.
+# Before it shows anything, enable the layers in LCARdS Config > Weather sources.
+# The buttons write keys of the console "weather_demo"; each layer's visible follows one.
+title: Weather layers
+path: astro-weather
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "CLOUDS", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: clouds.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-orange) }
+        tap_action: { action: set-state, key: clouds.on, toggle: true, default: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "RAIN", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: rain.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: rain.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "RADAR", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: radar.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: radar.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: weather_demo
+        preset: lozenge
+        text: { name: { content: "TEMPERATURE", show: true } }
+        style:
+          card:
+            color:
+              background:
+                map_range: { key: air.on, active: var(--lcars-orange), inactive: var(--lcars-gray), default: var(--lcars-gray) }
+        tap_action: { action: set-state, key: air.on, toggle: true }
+        grid_options: { columns: 8, rows: 1 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: weather_demo_globe
+        console: weather_demo
+        height: 640
+        clock:
+          date: now
+          rate: live
+        camera:
+          view: home
+          buttons: true
+          views:
+            # North America, where the radar layer has data
+            home: { target: [0, 0, 0], yaw: -100, tilt: 35, distance: 62 }
+            close: { target: [0, 0, 0], yaw: -100, tilt: 40, distance: 34 }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 20
+            line_width: 0
+            image: builtin:earth_blue_marble
+            layers:
+              # a field covers the planet
+              - id: air
+                layer: air_temperature
+                visible: { when: { key: air.on, state: true } }
+              - id: rain
+                layer: precipitation
+                visible: { when: { key: rain.on, state: true } }
+              - id: radar
+                layer: radar_north_america
+                visible: { when: { key: radar.on, state: true } }
+              - id: clouds
+                layer: clouds
+                blend: screen
+                visible: { when: { key: clouds.on, state: true, default: true } }
+        grid_options: { columns: full, rows: 12 }

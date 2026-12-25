@@ -1,0 +1,226 @@
+/**
+ * Catalogue layers, the pure part (src/core/astrometrics/layers/frames.js): which frame a
+ * layer shows for a time, and what its source tag says; the layer list with `layer` and
+ * `time`; and the weather layer service against a scripted connection.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pickFrame, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime } from '../../src/core/astrometrics/layers/frames.js';
+import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
+import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
+import { WeatherLayerService, cleanLayerId } from '../../src/core/services/WeatherLayerService.js';
+
+const T = (text) => Date.parse(text);
+const list = (times, offered = {}) => ({ frames: times.map((time) => ({ time, empty: false })), offered });
+const RAIN = { mode: 'dated', step: 'PT30M', lag: 'PT8H', max_gap: 'PT1H' };
+
+test('durations and layer times', () => {
+    assert.deepEqual(['PT6H', 'P1D', 'PT30M', 'P1DT12H', 'P', '6h', null].map(isoDuration), [21600, 86400, 1800, 129600, null, null, null]);
+    assert.equal(layerTime(undefined), 'clock');
+    assert.equal(layerTime('clock'), 'clock');
+    assert.equal(layerTime('latest'), 'latest');
+    assert.equal(layerTime('2026-12-23T12:00Z'), T('2026-12-23T12:00:00Z'));
+    assert.equal(layerTime('next tuesday'), 'clock');
+    assert.equal(isoTime(T('2026-12-23T12:00:00.750Z')), '2026-12-23T12:00:00Z');
+});
+
+test('pick: the newest frame at or before the time, within max_gap', () => {
+    const frames = list(['2026-12-24T09:00:00Z', '2026-12-24T09:30:00Z', '2026-12-24T10:00:00Z'], { from: '2026-12-21T10:00:00Z', to: '2026-12-24T10:00:00Z' });
+    assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-24T09:45:00Z')), { state: 'ok', key: '2026-12-24T09:30:00Z', ask: '2026-12-24T09:30:00Z' });
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-24T10:00:00Z')).key, '2026-12-24T10:00:00Z');
+    const now = T('2026-12-24T18:00:00Z');
+    // an hour past the newest is still inside max_gap
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-24T11:00:00Z'), now).key, '2026-12-24T10:00:00Z');
+    // the source runs eight hours behind: up to the present its newest frame stands (the tag says how old)
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-24T13:00:00Z'), now).key, '2026-12-24T10:00:00Z');
+    assert.equal(pickFrame(frames, RAIN, now, now).key, '2026-12-24T10:00:00Z');
+    // but not for a time in the future, and an older frame never stands in across a gap
+    assert.equal(pickFrame(frames, RAIN, T('2026-12-25T13:00:00Z'), now).state, 'nodata');
+    const gappy = list(['2026-12-24T06:00:00Z', '2026-12-24T10:00:00Z'], { from: '2026-12-24T06:00:00Z', to: '2026-12-24T06:00:00Z' });
+    assert.equal(pickFrame(gappy, RAIN, T('2026-12-24T08:30:00Z'), now).state, 'nodata');
+    assert.equal(pickFrame(frames, RAIN, 'latest').key, '2026-12-24T10:00:00Z');
+    // not read yet
+    assert.deepEqual(pickFrame(null, RAIN, 0), { state: 'loading', key: null, ask: null });
+});
+
+test('pick: a time the cache lacks is asked for only when the source offers it', () => {
+    const frames = list(['2026-12-24T10:00:00Z'], { from: '2026-12-21T10:00:00Z', to: '2026-12-24T10:00:00Z' });
+    // a day back: offered, not cached
+    assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-23T10:10:00Z')), { state: 'loading', key: null, ask: '2026-12-23T10:10:00Z' });
+    // a week back: past what the source keeps
+    assert.deepEqual(pickFrame(frames, RAIN, T('2026-12-17T10:00:00Z')), { state: 'nodata', key: null, ask: null });
+    // a forecast ahead
+    const air = { mode: 'forecast', step: 'PT1H', max_gap: 'PT3H' };
+    const forecast = list(['2026-12-24T18:00:00Z'], { from: '2026-12-23T00:00:00Z', to: '2027-01-03T12:00:00Z' });
+    assert.equal(pickFrame(forecast, air, T('2026-12-26T00:00:00Z')).ask, '2026-12-26T00:00:00Z');
+    assert.equal(pickFrame(forecast, air, T('2027-02-01T00:00:00Z')).state, 'nodata');
+    // a forecast's cached frame never stands in for a later hour: that hour is asked for
+    assert.equal(pickFrame(forecast, air, T('2026-12-24T23:00:00Z'), T('2026-12-25T00:00:00Z')).ask, '2026-12-24T23:00:00Z');
+    // an empty frame is never chosen
+    const empty = { frames: [{ time: '2026-12-24T10:00:00Z', empty: true }], offered: {} };
+    assert.equal(pickFrame(empty, RAIN, T('2026-12-24T10:00:00Z')).state, 'nodata');
+});
+
+test('pick: a newest-only source has no gap limit, and its first picture is on the way', () => {
+    const clouds = { mode: 'latest', step: 'PT3H' };
+    const frames = list(['2026-12-23T12:00:00Z', '2026-12-24T09:00:00Z'], { from: null, to: null });
+    assert.equal(pickFrame(frames, clouds, T('2026-12-24T23:00:00Z')).key, '2026-12-24T09:00:00Z');
+    assert.equal(pickFrame(frames, clouds, T('2026-12-23T18:00:00Z')).key, '2026-12-23T12:00:00Z');
+    // before the cache began there is nothing
+    assert.equal(pickFrame(frames, clouds, T('2026-12-01T00:00:00Z')).state, 'nodata');
+    assert.deepEqual(pickFrame(list([]), clouds, T('2026-12-24T23:00:00Z')), { state: 'loading', key: null, ask: 'latest' });
+    assert.deepEqual(pickFrame(list([]), clouds, 'latest'), { state: 'loading', key: null, ask: 'latest' });
+});
+
+test('source tags: the contract\'s lines', () => {
+    const base = { id: 'x', layer: 'x', source: null, stale: false };
+    assert.equal(tagLine({ ...base, name: 'Precipitation rate', credit: 'NASA GIBS', state: 'ok', dataTime: '2026-12-23T14:30:00Z', basis: 'observed', run: null }, true), 'NASA GIBS · PRECIPITATION RATE · 23 DEC 14:30');
+    assert.equal(tagLine({ ...base, name: 'Air temperature', credit: 'Environment and Climate Change Canada', state: 'ok', dataTime: '2026-12-25T12:00:00Z', basis: 'valid', run: '2026-12-24T00:00:00Z' }, true),
+        'ENVIRONMENT AND CLIMATE CHANGE CANADA · AIR TEMPERATURE · 25 DEC 12:00 · RUN 24 DEC 00Z');
+    assert.equal(tagLine({ ...base, name: 'Clouds', credit: 'Contains modified EUMETSAT data', state: 'ok', dataTime: '2026-12-23T15:10:00Z', basis: 'fetched', run: null }, true), 'CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10');
+    const rain = { ...base, name: 'Rain', credit: 'NASA GIBS', dataTime: '2026-12-23T14:30:00Z', basis: 'observed', run: null };
+    assert.equal(tagLine({ ...rain, state: 'ok', stale: true }, true), 'NASA GIBS · RAIN · 23 DEC 14:30 · STALE');
+    assert.equal(tagLine({ ...rain, state: 'loading' }, true), 'NASA GIBS · RAIN · 23 DEC 14:30 · LOADING');
+    assert.equal(tagLine({ ...rain, state: 'loading', dataTime: null }, true), 'NASA GIBS · RAIN · LOADING');
+    assert.equal(tagLine({ ...rain, state: 'nodata', dataTime: null }, true), 'NASA GIBS · RAIN · NO DATA');
+    assert.equal(tagLine({ ...rain, state: 'noservice', credit: '' }, true), 'RAIN · NO SERVICE');
+    assert.equal(tagLine({ ...rain, state: 'off' }, true), 'NASA GIBS · RAIN · NOT ENABLED');
+    assert.equal(tagTime('nope'), '');
+    assert.equal(tagRun('2026-12-24T12:00:00Z'), '24 DEC 12Z');
+    // stale: older than twice the step plus the delay (half-hourly, eight hours behind: nine hours)
+    assert.equal(isStale(RAIN, '2026-12-24T10:00:00Z', T('2026-12-24T18:59:00Z')), false);
+    assert.equal(isStale(RAIN, '2026-12-24T10:00:00Z', T('2026-12-24T19:01:00Z')), true);
+    assert.equal(isStale({}, '2026-12-24T10:00:00Z', T('2027-01-01T00:00:00Z')), false);
+});
+
+test('the layer list: a catalogue layer has no pictures of its own, and its id is the layer it shows', () => {
+    const cfg = [
+        { layer: 'clouds' },
+        { layer: 'Sea-Temperature', time: 'latest', opacity: 0.4 },
+        { id: 'mine', src: '/local/a.png', layer: 'clouds' },
+        { layer: 'air_temperature', time: '2026-12-25T12:00Z', visible: { when: { key: 'x' } } },
+        { layer: 'clouds' },
+        { layer: '' },
+    ];
+    assert.deepEqual(layerIds(cfg), ['clouds', 'sea_temperature', 'mine', 'air_temperature', 'clouds', 'layer#6']);
+    const defs = normalizeLayers(cfg);
+    assert.deepEqual(defs.map((d) => [d.id, d.layer, d.time, d.opacity, d.visible, d.frames.length]), [
+        ['clouds', 'clouds', 'clock', null, true, 0],                 // no opacity: the catalogue's own
+        ['sea_temperature', 'sea_temperature', 'latest', 0.4, true, 0],
+        ['mine', null, 'clock', 1, true, 1],                           // a picture of the user's own wins over layer
+        ['air_temperature', 'air_temperature', T('2026-12-25T12:00:00Z'), null, false, 0],
+        // (the second unnamed clouds has the first one's id and is left out, as is the entry with nothing)
+    ]);
+    assert.equal(catalogueLayerId(' Radar-North-America '), 'radar_north_america');
+    assert.deepEqual(catalogueLayers({ objects: [{ type: 'sphere', layers: cfg }, { type: 'sphere', layers: [{ src: 'x' }] }, { type: 'grid' }] }), ['clouds', 'sea_temperature', 'air_temperature']);
+    assert.deepEqual(catalogueLayers({ objects: [{ type: 'sphere', layers: [{ src: 'x' }] }] }), []);
+});
+
+// ── The service ─────────────────────────────────────────────────────────────
+
+const CATALOGUE = {
+    contract: 1,
+    sources: { eccc: { name: 'Environment and Climate Change Canada', credit_short: 'Environment and Climate Change Canada' }, nasa: { name: 'NASA GIBS', credit_short: 'NASA GIBS' } },
+    layers: {
+        precipitation: { name: 'Precipitation rate', kind: 'overlay', aliases: ['rain'], default_opacity: 1, enabled: true, available: true, source: 'nasa', sources: [{ source: 'nasa', time: RAIN, refresh: 1800, size: [2048, 1024] }] },
+        clouds: { name: 'Clouds', kind: 'overlay', aliases: [], enabled: false, available: true, source: 'b', sources: [{ source: 'a', time: { mode: 'latest' } }, { source: 'b', time: { mode: 'latest', step: 'PT3H' }, refresh: 10800 }] },
+    },
+};
+
+function scripted({ capabilities = ['weather_layers'] } = {}) {
+    const sent = [];
+    const subs = [];
+    const fetched = [];
+    const state = { frames: { precipitation: { layer: 'precipitation', offered: {}, frames: [{ time: '2026-12-24T10:00:00Z' }] } }, reply: null };
+    const hass = {
+        connection: {
+            async sendMessagePromise(msg) {
+                sent.push(msg);
+                if (msg.type === 'lcards/weather/catalogue') return structuredClone(CATALOGUE);
+                if (msg.type === 'lcards/weather/frames') { if (!state.frames[msg.layer]) throw new Error('not_found'); return structuredClone(state.frames[msg.layer]); }
+                throw new Error(`unexpected ${msg.type}`);
+            },
+            async subscribeMessage(_cb, msg) {
+                const sub = { layers: msg.layers, open: true };
+                subs.push(sub);
+                return () => { sub.open = false; };
+            },
+        },
+        async fetchWithAuth(url) { fetched.push(url); return state.reply; },
+    };
+    const service = new WeatherLayerService({ integration: () => ({ capabilities: new Set(capabilities) }), hass: () => hass });
+    return { service, sent, subs, fetched, state };
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test('the service: the catalogue once, a layer by id, alias or hyphen form, with the feed of the source in use', async () => {
+    const { service, sent } = scripted();
+    assert.equal(service.layer('rain'), null, 'nothing before the catalogue is read');
+    await service.catalogue();
+    await service.catalogue();
+    assert.equal(sent.filter((m) => m.type === 'lcards/weather/catalogue').length, 1);
+    assert.equal(service.resolve('Rain'), 'precipitation');
+    assert.equal(service.resolve('nope'), null);
+    const rain = service.layer('rain');
+    assert.deepEqual([rain.id, rain.name, rain.enabled, rain.source, rain.credit.credit_short, rain.time.max_gap, rain.default_opacity], ['precipitation', 'Precipitation rate', true, 'nasa', 'NASA GIBS', 'PT1H', 1]);
+    // the chosen source's feed, not the first listed
+    assert.deepEqual([service.layer('clouds').time.step, service.layer('clouds').enabled], ['PT3H', false]);
+    assert.equal(cleanLayerId(' Sea-Temperature '), 'sea_temperature');
+});
+
+test('the service: watching holds one subscription for every layer shown, replaced when the set changes', async () => {
+    const { service, subs, sent, state } = scripted();
+    let told = 0;
+    const stopRain = service.watch('rain', () => { told++; });
+    await tick();
+    assert.deepEqual(subs.map((s) => [s.layers, s.open]), [[['rain'], true]]);
+    assert.ok(told >= 1, 'the watcher hears once the frame list is in');
+    assert.deepEqual(service.frames('rain').frames, [{ time: '2026-12-24T10:00:00Z' }]);
+    const stopClouds = service.watch('clouds', () => {});
+    await tick();
+    assert.deepEqual(subs.map((s) => [s.layers, s.open]), [[['rain'], false], [['clouds', 'rain'], true]]);
+    // a new frame is stored: the list is read again and the watcher told
+    state.frames.precipitation.frames.push({ time: '2026-12-24T10:30:00Z' });
+    const before = told;
+    service.handleEvent({ action: 'weather_frame', layer: 'precipitation', time: '2026-12-24T10:30:00Z' });
+    await tick();
+    assert.equal(service.frames('rain').frames.length, 2);
+    assert.ok(told > before);
+    // settings changed: the catalogue is read again
+    service.handleEvent({ action: 'weather_settings' });
+    await tick();
+    assert.equal(sent.filter((m) => m.type === 'lcards/weather/catalogue').length, 2);
+    stopRain(); stopClouds();
+    await tick();
+    assert.equal(subs.filter((s) => s.open).length, 0, 'nothing watched: no subscription left open');
+});
+
+test('the service: a frame is what the endpoint said, never a guess', async () => {
+    const { service, fetched, state } = scripted();
+    await service.catalogue();
+    const reply = (status, headers = {}) => ({ status, headers: new Map(Object.entries(headers)), blob: async () => 'PICTURE' });
+    state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T09:30:00Z', 'X-LCARdS-Time-Basis': 'observed', 'X-LCARdS-Source': 'nasa' });
+    assert.deepEqual(await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024), { status: 'ok', blob: 'PICTURE', dataTime: '2026-12-24T09:30:00Z', basis: 'observed', run: undefined, source: 'nasa' });
+    assert.equal(fetched[0], '/api/lcards/weather/precipitation/2026-12-24T09%3A45%3A00Z?size=1024');
+    state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T10:00:00Z', 'X-LCARdS-Run': '2026-12-24T00:00:00Z' });
+    assert.equal((await service.loadFrame('precipitation', null, 999)).run, '2026-12-24T00:00:00Z');
+    assert.equal(fetched[1], '/api/lcards/weather/precipitation/latest', 'the newest; an odd width is not sent');
+    state.reply = reply(503, { 'Retry-After': '10' });
+    assert.deepEqual(await service.loadFrame('rain', '2026-12-26T00:00:00Z'), { status: 'fetching', retryAfter: 10 });
+    state.reply = reply(404, { 'X-LCARdS-Nearest': '2026-12-24T10:00:00Z' });
+    assert.deepEqual(await service.loadFrame('rain', '2020-01-01T00:00:00Z'), { status: 'none', nearest: '2026-12-24T10:00:00Z' });
+    state.reply = reply(409);
+    assert.deepEqual(await service.loadFrame('rain', null), { status: 'disabled' });
+    state.reply = reply(500);
+    assert.deepEqual(await service.loadFrame('rain', null), { status: 'error' });
+});
+
+test('the service: without the weather_layers capability nothing is asked for', async () => {
+    const { service, sent, subs, fetched } = scripted({ capabilities: ['console_state'] });
+    assert.equal(service.available, false);
+    service.watch('clouds', () => {});
+    await tick();
+    assert.equal(await service.catalogue(), null);
+    assert.deepEqual(await service.loadFrame('clouds', null), { status: 'error' });
+    assert.deepEqual([sent.length, subs.length, fetched.length], [0, 0, 0]);
+});

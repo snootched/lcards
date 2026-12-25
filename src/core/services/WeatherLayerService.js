@@ -1,0 +1,310 @@
+/**
+ * @fileoverview WeatherLayerService: the only code that knows the weather layer
+ * endpoint (doc/development/weather-contract.md).
+ *
+ * The integration fetches weather pictures once on the server and serves them
+ * from a cache; this service reads its catalogue and frame lists, loads a frame
+ * with an authenticated request, and holds one subscription naming every layer
+ * a card on the page is showing. That subscription is what keeps a layer
+ * fetched.
+ *
+ * - `layer()` and `frames()` are synchronous, from memory; `watch()` loads them
+ *   and calls back when either changes (a `weather_frame` or `weather_settings`
+ *   event from the integration).
+ * - `loadFrame()` never guesses: it returns what the endpoint said (the frame
+ *   and its own time, or that it is being fetched, or that there is none).
+ * - Without the integration's `weather_layers` capability nothing is asked
+ *   for, and `available` is false: a layer's source tag then reads NO SERVICE.
+ *
+ * Which frame a layer shows is decided where it is drawn
+ * (core/astrometrics/layers/frames.js), not here.
+ *
+ * @module core/services/WeatherLayerService
+ */
+import { BaseService } from '../BaseService.js';
+import { lcardsLog } from '../../utils/lcards-logging.js';
+
+const BASE = '/api/lcards/weather';
+/** Widths the endpoint scales a frame to */
+const SIZES = [256, 512, 1024];
+
+/** A layer id as written anywhere: lowercase, hyphens as underscores @param {any} id @returns {string} */
+export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
+
+/**
+ * @typedef {Object} WeatherLayerInfo
+ * @property {string} id - the catalogue id (an alias or the hyphen form resolves to it)
+ * @property {string} name @property {string} kind
+ * @property {boolean} enabled @property {boolean} available
+ * @property {string | null} source - the source in use
+ * @property {any} credit - that source's catalogue entry (name, url, credit, credit_short, licence_url)
+ * @property {any} time - the feed's `time` (mode, basis, step, lag, max_gap, ...)
+ * @property {number} refresh @property {number[]} size
+ * @property {number | undefined} default_opacity
+ * @property {any} legend @property {string | undefined} unit
+ */
+
+/**
+ * @typedef {Object} WeatherFrameResult
+ * @property {'ok' | 'fetching' | 'none' | 'disabled' | 'error'} status
+ * @property {Blob} [blob] - the picture (ok)
+ * @property {string} [dataTime] - the frame's own time (ok)
+ * @property {string} [basis] @property {string | null} [run] @property {string | null} [source]
+ * @property {number} [retryAfter] - seconds (fetching)
+ * @property {string | null} [nearest] - the nearest time there is (none)
+ */
+
+export class WeatherLayerService extends BaseService {
+    /**
+     * @param {{ integration?: () => any, hass?: () => any }} [deps] - for tests and the docs demos;
+     *   by default the core's integration service and the Home Assistant object it was given
+     */
+    constructor(deps = {}) {
+        super();
+        this._hass = null;
+        this._integration = deps.integration ?? (() => window.lcards?.core?.integrationService);
+        this._getHass = deps.hass ?? (() => this._hass);
+        /** @type {any} */
+        this._catalogue = null;
+        /** @type {Promise<any> | null} */
+        this._catalogueLoad = null;
+        /** @type {Map<string, any>} frame lists by catalogue id */
+        this._frames = new Map();
+        /** @type {Map<string, Set<() => void>>} watchers by layer id as written */
+        this._watchers = new Map();
+        /** @type {Set<() => void>} told of any change (the Weather sources page) */
+        this._listeners = new Set();
+        /** @type {(() => void) | null} */
+        this._unsubscribe = null;
+        this._subscribed = '';
+        this._syncQueued = false;
+        /** @type {Record<string, string> | null} */
+        this._aliases = null;
+    }
+
+    /** @param {any} hass @override */
+    updateHass(hass) {
+        this._hass = hass;
+        // layers asked for before Home Assistant, or the integration's answer, was there
+        if (hass && this._watchers.size && !this._catalogue && !this._catalogueLoad && this.available) {
+            this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
+            this._sync();
+        }
+    }
+
+    /** Whether the integration serves weather layers */
+    get available() {
+        return !!this._integration()?.capabilities?.has?.('weather_layers');
+    }
+
+    /** The catalogue as last read, or null */
+    get catalogueNow() {
+        return this._catalogue;
+    }
+
+    /**
+     * The catalogue (read once and kept; read again after a settings change).
+     * @param {boolean} [fresh] - read it again
+     * @returns {Promise<any>} null without the integration
+     */
+    catalogue(fresh = false) {
+        if (fresh) this._catalogueLoad = null;
+        return this._loadCatalogue();
+    }
+
+    /** @private @returns {Promise<any>} */
+    _loadCatalogue() {
+        if (this._catalogueLoad) return this._catalogueLoad;
+        const connection = this._getHass()?.connection;
+        if (!connection || !this.available) return Promise.resolve(this._catalogue);
+        const load = this._catalogueLoad = connection.sendMessagePromise({ type: 'lcards/weather/catalogue' }).then((/** @type {any} */ result) => {
+            this._catalogue = result ?? null;
+            this._aliases = null;
+            this._tell(null);
+            return this._catalogue;
+        }, (/** @type {any} */ error) => {
+            lcardsLog.warn('[WeatherLayerService] could not read the catalogue', error?.message ?? error);
+            this._catalogueLoad = null;
+            return this._catalogue;
+        });
+        return load;
+    }
+
+    /**
+     * The catalogue id a written id means (an alias, the hyphen form), or null when the
+     * catalogue has no such layer (or is not loaded yet).
+     * @param {any} written
+     * @returns {string | null}
+     */
+    resolve(written) {
+        const id = cleanLayerId(written);
+        const layers = this._catalogue?.layers;
+        if (!id || !layers) return null;
+        if (layers[id]) return id;
+        if (!this._aliases) {
+            /** @type {Record<string, string>} */
+            const aliases = {};
+            for (const [lid, layer] of Object.entries(layers)) for (const alias of /** @type {any} */ (layer).aliases ?? []) aliases[alias] ??= lid;
+            this._aliases = aliases;
+        }
+        return this._aliases[id] ?? null;
+    }
+
+    /**
+     * A layer as the catalogue has it, with the feed of the source in use. Null until the
+     * catalogue is loaded, and for an id it does not have.
+     * @param {any} written
+     * @returns {WeatherLayerInfo | null}
+     */
+    layer(written) {
+        const id = this.resolve(written);
+        if (!id) return null;
+        const layer = this._catalogue.layers[id];
+        const feed = layer.sources?.find((/** @type {any} */ f) => f.source === layer.source) ?? layer.sources?.[0] ?? {};
+        return {
+            id, name: layer.name, kind: layer.kind, enabled: !!layer.enabled, available: !!layer.available,
+            source: layer.source ?? null, credit: this._catalogue.sources?.[layer.source] ?? null,
+            time: feed.time ?? {}, refresh: feed.refresh ?? 3600, size: feed.size ?? [2048, 1024],
+            default_opacity: layer.default_opacity, legend: layer.legend, unit: layer.unit
+        };
+    }
+
+    /**
+     * A layer's frame list as last read (`{ offered, frames }`), or null.
+     * @param {any} written
+     */
+    frames(written) {
+        const id = this.resolve(written);
+        return id ? this._frames.get(id) ?? null : null;
+    }
+
+    /**
+     * Show a layer: keeps it in use, loads its frame list and calls back when the
+     * catalogue or the list changes.
+     * @param {any} written - a layer id
+     * @param {() => void} callback
+     * @returns {() => void} stop
+     */
+    watch(written, callback) {
+        const key = cleanLayerId(written);
+        let set = this._watchers.get(key);
+        if (!set) { set = new Set(); this._watchers.set(key, set); }
+        set.add(callback);
+        this._loadCatalogue().then(() => { if (set.has(callback)) this._loadFrames(key); });
+        this._sync();
+        return () => {
+            set.delete(callback);
+            if (!set.size && this._watchers.get(key) === set) this._watchers.delete(key);
+            this._sync();
+        };
+    }
+
+    /**
+     * Hear of any change: the catalogue, a frame list, a stored frame.
+     * @param {() => void} callback
+     * @returns {() => void} stop
+     */
+    listen(callback) {
+        this._listeners.add(callback);
+        return () => { this._listeners.delete(callback); };
+    }
+
+    /** @private @param {string | null} id - a catalogue id, null: everything */
+    _tell(id) {
+        for (const [key, set] of this._watchers) {
+            if (id !== null && this.resolve(key) !== id) continue;
+            for (const callback of [...set]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] a watcher threw', error); } }
+        }
+        for (const callback of [...this._listeners]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] a listener threw', error); } }
+    }
+
+    /** @private @param {string} written */
+    _loadFrames(written) {
+        const id = this.resolve(written);
+        const connection = this._getHass()?.connection;
+        if (!id || !connection || !this.available) { this._tell(id); return; }
+        connection.sendMessagePromise({ type: 'lcards/weather/frames', layer: id }).then((/** @type {any} */ result) => {
+            this._frames.set(id, result);
+            this._tell(id);
+        }, (/** @type {any} */ error) => lcardsLog.debug(`[WeatherLayerService] no frame list for ${id}`, error?.message ?? error));
+    }
+
+    /**
+     * One subscription names every watched layer; it is replaced when that set changes.
+     * (Home Assistant's connection sends it again by itself after a reconnect.)
+     * @private
+     */
+    _sync() {
+        if (this._syncQueued) return;
+        this._syncQueued = true;
+        queueMicrotask(() => {
+            this._syncQueued = false;
+            const layers = [...this._watchers.keys()].sort();
+            const wanted = layers.join(',');
+            const connection = this._getHass()?.connection;
+            if (wanted === this._subscribed || !connection || !this.available) return;
+            this._subscribed = wanted;
+            const previous = this._unsubscribe;
+            this._unsubscribe = null;
+            const open = layers.length
+                ? connection.subscribeMessage(() => { /* nothing arrives on it: it only holds the layers */ }, { type: 'lcards/weather/subscribe', layers })
+                : Promise.resolve(null);
+            open.then((/** @type {any} */ unsubscribe) => {
+                // the new one is open before the old one closes, so a layer in both never falls out of use
+                try { previous?.(); } catch { /* the connection has gone */ }
+                if (this._subscribed === wanted) this._unsubscribe = unsubscribe;
+                else { try { unsubscribe?.(); } catch { /* gone */ } }
+            }, (/** @type {any} */ error) => {
+                lcardsLog.warn('[WeatherLayerService] could not hold the layers in use', error?.message ?? error);
+                this._subscribed = '';
+            });
+        });
+    }
+
+    /**
+     * An event from the integration (IntegrationService passes them on).
+     * @param {any} payload
+     */
+    handleEvent(payload) {
+        if (payload?.action === 'weather_settings') {
+            this._catalogueLoad = null;
+            this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
+        } else if (payload?.action === 'weather_frame' && typeof payload.layer === 'string') {
+            if ([...this._watchers.keys()].some((key) => this.resolve(key) === payload.layer)) this._loadFrames(payload.layer);
+            else for (const callback of [...this._listeners]) callback();
+        }
+    }
+
+    /**
+     * Load one frame: the one at `time`, or the nearest earlier one within the layer's max_gap
+     * (the endpoint decides, and says which it sent). Null time: the newest.
+     * @param {any} written - a layer id
+     * @param {string | null} time - ISO 8601, UTC
+     * @param {number} [width] - ask for the frame scaled to this width (256, 512 or 1024)
+     * @returns {Promise<WeatherFrameResult>}
+     */
+    async loadFrame(written, time, width) {
+        const id = this.resolve(written) ?? cleanLayerId(written);
+        const hass = this._getHass();
+        if (!hass?.fetchWithAuth || !this.available) return { status: 'error' };
+        const size = width && SIZES.includes(width) ? `?size=${width}` : '';
+        try {
+            const reply = await hass.fetchWithAuth(`${BASE}/${encodeURIComponent(id)}/${time ? encodeURIComponent(time) : 'latest'}${size}`);
+            if (reply.status === 200) {
+                return {
+                    status: 'ok', blob: await reply.blob(),
+                    dataTime: reply.headers.get('X-LCARdS-Data-Time') ?? time ?? undefined,
+                    basis: reply.headers.get('X-LCARdS-Time-Basis') ?? 'observed',
+                    run: reply.headers.get('X-LCARdS-Run'), source: reply.headers.get('X-LCARdS-Source')
+                };
+            }
+            if (reply.status === 503) return { status: 'fetching', retryAfter: Number(reply.headers.get('Retry-After')) || 10 };
+            if (reply.status === 404) return { status: 'none', nearest: reply.headers.get('X-LCARdS-Nearest') };
+            if (reply.status === 409) return { status: 'disabled' };
+            return { status: 'error' };
+        } catch (error) {
+            lcardsLog.debug(`[WeatherLayerService] frame ${id} ${time ?? 'latest'} failed`, /** @type {any} */ (error)?.message ?? error);
+            return { status: 'error' };
+        }
+    }
+}

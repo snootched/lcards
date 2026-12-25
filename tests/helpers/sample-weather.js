@@ -1,0 +1,196 @@
+/**
+ * A stand-in for the weather layer service (src/core/services/WeatherLayerService.js)
+ * with pictures drawn in the browser: for the browser tests, and for the docs site,
+ * which has no integration and must never contact a weather provider.
+ *
+ * It answers as the integration's endpoint does: a frame at a time, or the nearest
+ * earlier one within the layer's max_gap; "being fetched" for a time the source
+ * offers and the cache lacks (the frame arrives a moment later); nothing outside
+ * what the source offers.
+ *
+ * Browser-safe (no node imports). Controls for tests are on the returned object:
+ * `calls` (every frame asked for), `paint` (the colour of a picture), `addFrame()`,
+ * `setEnabled()`, `available`.
+ */
+
+const HOUR = 3600e3;
+const iso = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z');
+const floor = (ms, step) => Math.floor(ms / step) * step;
+const duration = (text) => {
+    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(text ?? '');
+    return m ? ((Number(m[1]) || 0) * 86400 + (Number(m[2]) || 0) * 3600 + (Number(m[3]) || 0) * 60) * 1000 : null;
+};
+
+const SOURCES = {
+    sample_satellite: { name: 'Sample satellite', url: 'https://lcards.unimatrix01.ca', credit: 'Sample pictures drawn in the browser, standing in for a satellite source.', credit_short: 'Sample satellite', requires_key: false },
+    sample_model: { name: 'Sample forecast model', url: 'https://lcards.unimatrix01.ca', licence_url: 'https://lcards.unimatrix01.ca/credits', credit: 'Sample pictures drawn in the browser, standing in for a forecast model.', credit_short: 'Sample forecast model', requires_key: false },
+};
+
+/** The four proving layers of the real catalogue, in the same time shapes */
+const LAYERS = {
+    clouds: { name: 'Clouds', kind: 'overlay', default_opacity: 0.6, source: 'sample_satellite', colour: [255, 255, 255], time: { mode: 'latest', basis: 'fetched', from: 'fetched', step: 'PT3H' }, refresh: 10800 },
+    precipitation: { name: 'Precipitation rate', kind: 'overlay', aliases: ['rain'], default_opacity: 1, source: 'sample_satellite', colour: [70, 150, 255], time: { mode: 'dated', basis: 'observed', step: 'PT30M', lag: 'PT1H', max_gap: 'PT1H' }, refresh: 1800 },
+    radar_north_america: { name: 'Radar, North America', kind: 'overlay', default_opacity: 0.9, source: 'sample_model', colour: [90, 255, 130], time: { mode: 'dated', basis: 'observed', step: 'PT6M', lag: 'PT6M', max_gap: 'PT12M' }, refresh: 360 },
+    air_temperature: { name: 'Air temperature', kind: 'field', unit: '°C', default_opacity: 0.7, source: 'sample_model', colour: [255, 120, 40], time: { mode: 'forecast', basis: 'valid', step: 'PT1H', max_gap: 'PT3H' }, refresh: 3600 },
+    sea_temperature: { name: 'Sea temperature', kind: 'field', default_opacity: 0.6, source: 'sample_satellite', colour: [40, 200, 200], time: { mode: 'dated', basis: 'observed', step: 'P1D', max_gap: 'P1D' }, refresh: 21600, enabled: false },
+};
+
+/**
+ * @param {{ now?: () => number, fetchDelay?: number, size?: number[] }} [opts] - `fetchDelay`: ms before a frame asked for on demand arrives
+ */
+export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600, size = [512, 256] } = {}) {
+    const t0 = now();
+    /** @type {Record<string, { time: string, run: string | null, basis: string }[]>} */
+    const frames = {};
+    /** @type {Record<string, { from: string | null, to: string | null, step: string }>} */
+    const offered = {};
+    const run = iso(floor(t0 - 3 * HOUR, 12 * HOUR));
+    for (const [id, layer] of Object.entries(LAYERS)) {
+        const step = duration(layer.time.step) ?? HOUR;
+        const newest = floor(t0 - (duration(layer.time.lag) ?? 0), Math.min(step, HOUR));
+        if (layer.time.mode === 'latest') {
+            frames[id] = [newest - 3 * HOUR, newest].map((t) => ({ time: iso(t), run: null, basis: 'fetched' }));
+            offered[id] = { from: null, to: null, step: layer.time.step };
+        } else if (layer.time.mode === 'forecast') {
+            const hour = floor(t0, HOUR);
+            frames[id] = [3, 2, 1, 0].map((h) => ({ time: iso(hour - h * HOUR), run, basis: 'valid' }));
+            offered[id] = { from: iso(hour - 24 * HOUR), to: iso(hour + 48 * HOUR), step: layer.time.step };
+        } else {
+            frames[id] = [5, 4, 3, 2, 1, 0].map((n) => ({ time: iso(newest - n * step), run: null, basis: 'observed' }));
+            offered[id] = { from: iso(newest - 24 * step), to: iso(newest), step: layer.time.step };
+        }
+    }
+    /** @type {Map<string, Set<() => void>>} */
+    const watchers = new Map();
+    const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
+    const resolve = (written) => {
+        const id = clean(written);
+        if (LAYERS[id]) return id;
+        return Object.keys(LAYERS).find((lid) => LAYERS[lid].aliases?.includes(id)) ?? null;
+    };
+    const tell = (id) => { for (const callback of [...(watchers.get(id) ?? [])]) callback(); };
+    const pending = new Set();
+
+    const service = {
+        available: true,
+        /** Every frame asked for: `{ layer, time, width }` */
+        calls: /** @type {{ layer: string, time: string | null, width: number | undefined }[]} */ ([]),
+        fetchDelay,
+        /**
+         * The colour of a picture, `[r, g, b, a]` (0..255), or `{ north, south }` (a colour for each
+         * half, to tell which way up a picture is drawn), or null for the drawn pattern.
+         * @type {((layer: string, time: string) => number[] | { north: number[], south: number[] } | null) | null}
+         */
+        paint: null,
+        updateHass() {},
+        get catalogueNow() {
+            if (!service.available) return null;
+            return { contract: 1, sources: SOURCES, layers: Object.fromEntries(Object.keys(LAYERS).map((id) => [id, service.layer(id)])) };
+        },
+        catalogue: async () => service.catalogueNow,
+        resolve,
+        layer(written) {
+            const id = resolve(written);
+            if (!id || !service.available) return null;
+            const l = LAYERS[id];
+            return { id, name: l.name, kind: l.kind, enabled: l.enabled !== false, available: true, source: l.source, credit: SOURCES[l.source], time: l.time, refresh: l.refresh, size, default_opacity: l.default_opacity, legend: undefined, unit: l.unit };
+        },
+        frames(written) {
+            const id = resolve(written);
+            return id ? { contract: 1, layer: id, source: LAYERS[id].source, offered: offered[id], frames: frames[id].map((f) => ({ ...f, fetched: f.time, bytes: 1000, empty: false })) } : null;
+        },
+        watch(written, callback) {
+            const id = resolve(written) ?? clean(written);
+            if (!watchers.has(id)) watchers.set(id, new Set());
+            watchers.get(id).add(callback);
+            queueMicrotask(() => { if (watchers.get(id)?.has(callback)) callback(); });
+            return () => { watchers.get(id)?.delete(callback); if (!watchers.get(id)?.size) watchers.delete(id); };
+        },
+        listen: () => () => {},
+        /** The layers a display is showing now */
+        watched: () => [...watchers.keys()].sort(),
+        /** A new frame arrived (as a `weather_frame` event would say) */
+        addFrame(written, time, extra = {}) {
+            const id = resolve(written);
+            if (!id || frames[id].some((f) => f.time === time)) return;
+            frames[id].push({ time, run: LAYERS[id].time.mode === 'forecast' ? run : null, basis: LAYERS[id].time.basis, ...extra });
+            frames[id].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+            tell(id);
+        },
+        setEnabled(written, enabled) {
+            const id = resolve(written);
+            if (!id) return;
+            LAYERS[id].enabled = enabled;
+            tell(id);
+        },
+        async loadFrame(written, time, width) {
+            const id = resolve(written);
+            service.calls.push({ layer: id ?? String(written), time, width });
+            if (!service.available || !id) return { status: 'error' };
+            const layer = LAYERS[id];
+            if (layer.enabled === false) return { status: 'disabled' };
+            const list = frames[id];
+            const want = time ? Date.parse(time) : null;
+            const gap = layer.time.mode === 'latest' ? null : duration(layer.time.max_gap) ?? duration(layer.time.step);
+            let frame = null;
+            if (want === null) frame = list[list.length - 1] ?? null;
+            else for (const f of list) { if (Date.parse(f.time) <= want) frame = f; }
+            if (frame && want !== null && gap !== null && want - Date.parse(frame.time) > gap) frame = null;
+            if (!frame) {
+                const from = Date.parse(offered[id].from ?? '');
+                const to = Date.parse(offered[id].to ?? '');
+                if (want !== null && want >= from && want <= to) {
+                    const step = duration(layer.time.step) ?? HOUR;
+                    const at = iso(floor(want, step));
+                    if (!pending.has(`${id}|${at}`)) {
+                        pending.add(`${id}|${at}`);
+                        setTimeout(() => { pending.delete(`${id}|${at}`); service.addFrame(id, at); }, service.fetchDelay);
+                    }
+                    return { status: 'fetching', retryAfter: Math.max(0.05, service.fetchDelay / 1000) };
+                }
+                return { status: 'none', nearest: list[0]?.time ?? null };
+            }
+            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint, width ? [width, width / 2] : size), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source };
+        },
+    };
+    return service;
+}
+
+/** One picture, as a PNG blob: a flat colour (tests), or drifting patches with the layer's name and time (the docs) */
+async function picture(id, layer, time, paint, [w, h]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+    const flat = paint?.(id, time);
+    const fill = (c, y0, y1) => { g.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(c[3] ?? 255) / 255})`; g.fillRect(0, y0, w, y1 - y0); };
+    if (Array.isArray(flat)) fill(flat, 0, h);
+    else if (flat) { fill(flat.north, 0, h / 2); fill(flat.south, h / 2, h); }
+    else {
+        const seed = (Date.parse(time) / (duration(layer.time.step) ?? HOUR)) % 1000;
+        const [r, gr, b] = layer.colour;
+        if (layer.kind === 'field') {
+            // a field covers the planet: bands by latitude, warm in the middle
+            const grad = g.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, 'rgba(60, 90, 255, 0.9)');
+            grad.addColorStop(0.5 + 0.1 * Math.sin(seed), `rgba(${r}, ${gr}, ${b}, 0.9)`);
+            grad.addColorStop(1, 'rgba(60, 90, 255, 0.9)');
+            g.fillStyle = grad;
+            g.fillRect(0, 0, w, h);
+        }
+        // patches that drift a little from frame to frame
+        for (let i = 0; i < 26; i++) {
+            const x = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+            const y = ((Math.sin(i * 78.233) * 12543.123) % 1 + 1) % 1;
+            const cx = ((x + seed * 0.013) % 1) * w;
+            const cy = (0.12 + y * 0.76) * h;
+            const rad = (0.03 + (i % 5) * 0.012) * w;
+            const blob = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+            blob.addColorStop(0, `rgba(${r}, ${gr}, ${b}, ${layer.kind === 'field' ? 0.5 : 0.95})`);
+            blob.addColorStop(1, `rgba(${r}, ${gr}, ${b}, 0)`);
+            g.fillStyle = blob;
+            g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        }
+    }
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+}

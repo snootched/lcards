@@ -110,6 +110,7 @@ declare global {
         'lcards-theme-token-browser-tab': import('../editor/components/theme-browser/lcards-theme-token-browser-tab.js').LCARdSThemeTokenBrowserTab;
         'lcards-unified-segment-editor': import('../editor/components/editors/lcards-unified-segment-editor.js').LCARdSUnifiedSegmentEditor;
         'lcards-users-devices-tab': import('../panels/components/lcards-users-devices-tab.js').LCARdsUsersDevicesTab;
+        'lcards-weather-sources-tab': import('../panels/components/lcards-weather-sources-tab.js').LCARdSWeatherSourcesTab;
         'lcards-yaml-editor': import('../editor/components/yaml/lcards-yaml-editor.js').LCARdSYamlEditor;
         'lcards-yaml-options-panel': import('../editor/components/yaml/lcards-yaml-options-panel.js').LCARdSYamlOptionsPanel;
         'lcards-zone-list-editor': import('../editor/components/lcards-zone-list-editor.js').LCARdSZoneListEditor;

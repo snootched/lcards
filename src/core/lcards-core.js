@@ -42,6 +42,7 @@ import { IntegrationService } from './services/IntegrationService.js';
 import { DeviceIdentityManager } from './services/DeviceIdentityManager.js';
 import { ScopedSettingsService } from './services/ScopedSettingsService.js';
 import { ConsoleStateService } from './services/ConsoleStateService.js';
+import { WeatherLayerService } from './services/WeatherLayerService.js';
 import { ScreenEffectManager } from './screen-effects/ScreenEffectManager.js';
 import { BorgAssimilationManager } from './borg/BorgAssimilationManager.js';
 import { ConnectionOverlayService } from './services/ConnectionOverlayService.js';
@@ -85,6 +86,7 @@ class LCARdSCore {
         this.kioskSatelliteBridge = null;  // Shares the resolved palette with Kiosk Satellite apps
         this.scopedSettingsService = null; // Per-user / per-device settings waterfall
         this.consoleStateService = null;   // Console values: controls write them, displays follow them
+        this.weatherLayerService = null;   // Weather layers: the catalogue, frame lists and frames from the integration
         this.connectionOverlayService = null; // Connection-lost overlay (Phase 2h)
         this.portalOverlayManager     = null;  // Shared portal overlay lifecycle engine
 
@@ -329,6 +331,10 @@ class LCARdSCore {
             // Create ConsoleStateService: depends on integration + device identity (both looked up when used).
             this.consoleStateService = new ConsoleStateService();
             lcardsLog.debug('[LCARdSCore] ✅ ConsoleStateService created');
+
+            // Create WeatherLayerService: depends on integration (looked up when used).
+            this.weatherLayerService = new WeatherLayerService();
+            lcardsLog.debug('[LCARdSCore] ✅ WeatherLayerService created');
 
             // Create PortalOverlayManager — shared portal overlay lifecycle engine.
             // Provides named-slot show/hide API consumed by ConnectionOverlayService,
@@ -598,6 +604,9 @@ class LCARdSCore {
 
         if (this.consoleStateService) {
             this.consoleStateService.updateHass(hass);
+        }
+        if (this.weatherLayerService) {
+            this.weatherLayerService.updateHass(hass);
         }
 
         if (this.portalOverlayManager) {

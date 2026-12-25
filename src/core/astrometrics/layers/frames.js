@@ -1,0 +1,160 @@
+/**
+ * Catalogue layers, the pure part: which frame a layer shows for a time, and
+ * what its source tag says. No three.js, no DOM, no service.
+ *
+ * A catalogue layer (`layer: clouds`) gets its pictures from the integration's
+ * weather layer endpoint. The card never guesses a time: it picks from the
+ * layer's frame list (what the cache holds), and asks for a time the cache
+ * lacks only when the source offers it.
+ *
+ * Tests: tests/core/astro-layer-frames.test.js.
+ *
+ * @module core/astrometrics/layers/frames
+ */
+
+/** How long a new choice of frame must rest before it is loaded (a timeline drag loads only where it stops), ms */
+export const PICK_REST = 250;
+/** Frames a layer keeps as textures beside the one it shows */
+export const SPARE_FRAMES = 1;
+
+/**
+ * Seconds in an ISO 8601 duration (weeks, days, hours, minutes, seconds), or null.
+ * @param {any} text
+ * @returns {number | null}
+ */
+export function isoDuration(text) {
+  const m = typeof text === 'string' ? /^P(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(text) : null;
+  if (!m || text === 'P' || text === 'PT') return null;
+  const [w, d, h, mi, s] = m.slice(1).map((x) => (x ? Number(x) : 0));
+  return /** @type {number} */ (w) * 604800 + /** @type {number} */ (d) * 86400 + /** @type {number} */ (h) * 3600 + /** @type {number} */ (mi) * 60 + /** @type {number} */ (s);
+}
+
+/** @param {number} ms @returns {string} `2026-12-23T12:00:00Z` */
+export const isoTime = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z');
+
+/**
+ * A layer's `time` as the layer set reads it: the scene clock, always the newest, or a fixed time.
+ * @param {any} value - `clock` (default), `latest`, or an ISO time
+ * @returns {'clock' | 'latest' | number} a fixed time in ms
+ */
+export function layerTime(value) {
+  if (value === 'latest') return 'latest';
+  if (typeof value === 'string' && value !== 'clock') {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return 'clock';
+}
+
+/**
+ * @typedef {Object} FramePick
+ * @property {'ok' | 'loading' | 'nodata'} state
+ * @property {string | null} key - the frame to show (its time, as the frame list writes it)
+ * @property {string | null} ask - what to ask the endpoint for: the frame's exact time, `latest`,
+ *   or a time the cache lacks and the source offers
+ */
+
+/**
+ * The frame for a time, from the layer's frame list.
+ * - `latest`: the newest frame.
+ * - a time: the newest frame at or before it and within the layer's `max_gap`.
+ * - a time after the source's newest frame, up to the present: that newest frame. A source
+ *   that runs hours behind has nothing nearer to now, and the tag says how old it is.
+ * - nothing cached there, but inside what the source offers: ask for that time
+ *   (the endpoint fetches it and answers when it has it).
+ * - otherwise the layer has no data for that time.
+ * @param {{ frames?: any[], offered?: { from?: string | null, to?: string | null } } | null} list - null: not read yet
+ * @param {any} time - the feed's `time` from the catalogue (mode, step, max_gap)
+ * @param {'latest' | number} want - ms
+ * @param {number} [now] - the present, ms
+ * @returns {FramePick}
+ */
+export function pickFrame(list, time, want, now = Date.now()) {
+  if (!list) return { state: 'loading', key: null, ask: null };
+  const frames = (list.frames ?? []).filter((f) => f && !f.empty && typeof f.time === 'string')
+    .map((f) => ({ key: f.time, at: Date.parse(f.time) })).filter((f) => Number.isFinite(f.at)).sort((a, b) => a.at - b.at);
+  const newest = frames[frames.length - 1];
+  if (want === 'latest') {
+    return newest ? { state: 'ok', key: newest.key, ask: newest.key } : { state: 'loading', key: null, ask: 'latest' };
+  }
+  const mode = time?.mode ?? 'dated';
+  // a newest-only source has no gap limit: its last picture stands until the next one
+  const gap = mode === 'latest' ? null : isoDuration(time?.max_gap) ?? isoDuration(time?.step);
+  let best = null;
+  for (const f of frames) { if (f.at <= want) best = f; else break; }
+  if (best && (gap === null || want - best.at <= gap * 1000)) return { state: 'ok', key: best.key, ask: best.key };
+  // past the newest frame an observed source has, and not in the future: the newest there is
+  if (best && best === newest && mode !== 'forecast' && want <= now + (gap ?? 0) * 1000) return { state: 'ok', key: best.key, ask: best.key };
+  const from = Date.parse(list.offered?.from ?? '');
+  const to = Date.parse(list.offered?.to ?? '');
+  if (Number.isFinite(from) && Number.isFinite(to) && want >= from && want <= to + (gap ?? 0) * 1000) {
+    return { state: 'loading', key: null, ask: isoTime(want) };
+  }
+  // a newest-only layer that has fetched nothing yet: its first picture is on the way
+  if (mode === 'latest' && !frames.length) return { state: 'loading', key: null, ask: 'latest' };
+  return { state: 'nodata', key: null, ask: null };
+}
+
+/**
+ * Whether a frame reads as stale at a time: older than twice the layer's step plus its delay.
+ * @param {any} time - the feed's `time`
+ * @param {string | null | undefined} dataTime @param {number} at - ms
+ */
+export function isStale(time, dataTime, at) {
+  const t = Date.parse(dataTime ?? '');
+  const step = isoDuration(time?.step);
+  if (!Number.isFinite(t) || step === null) return false;
+  return at - t > (2 * step + (isoDuration(time?.lag) ?? 0)) * 1000;
+}
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const two = (/** @type {number} */ n) => String(n).padStart(2, '0');
+
+/**
+ * A time as a source tag writes it, in the viewer's time zone: `23 DEC 14:30`.
+ * @param {string | null | undefined} iso @param {boolean} [utc] - tests
+ */
+export function tagTime(iso, utc = false) {
+  const d = new Date(iso ?? '');
+  if (!Number.isFinite(d.getTime())) return '';
+  return utc
+    ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`
+    : `${d.getDate()} ${MONTHS[d.getMonth()]} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** A model run as a tag writes it, in UTC as forecasters name runs: `24 DEC 00Z` @param {string | null | undefined} iso */
+export function tagRun(iso) {
+  const d = new Date(iso ?? '');
+  return Number.isFinite(d.getTime()) ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${two(d.getUTCHours())}Z` : '';
+}
+
+/**
+ * @typedef {Object} LayerTag
+ * @property {string} id - the layer's id on its sphere
+ * @property {string} layer - the catalogue id
+ * @property {string} name @property {string} credit - the source's short credit line
+ * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off'} state
+ * @property {string | null} dataTime @property {string | null} basis @property {string | null} run
+ * @property {boolean} stale
+ * @property {any} source - the source's catalogue entry (the credits panel)
+ */
+
+/**
+ * One source tag line: the credit line, the layer's name, the time of its data and its state.
+ * `NASA GIBS · PRECIPITATION RATE · 23 DEC 14:30`
+ * @param {LayerTag} tag @param {boolean} [utc] - tests
+ * @returns {string}
+ */
+export function tagLine(tag, utc = false) {
+  const parts = [tag.credit, tag.name].filter(Boolean);
+  if (tag.dataTime && tag.state !== 'noservice' && tag.state !== 'off') {
+    parts.push(`${tag.basis === 'fetched' ? 'RECEIVED ' : ''}${tagTime(tag.dataTime, utc)}`);
+    if (tag.run) parts.push(`RUN ${tagRun(tag.run)}`);
+  }
+  if (tag.state === 'noservice') parts.push('NO SERVICE');
+  else if (tag.state === 'off') parts.push('NOT ENABLED');
+  else if (tag.state === 'nodata') parts.push('NO DATA');
+  else if (tag.state === 'loading') parts.push('LOADING');
+  else if (tag.stale) parts.push('STALE');
+  return parts.join(' · ').toUpperCase();
+}

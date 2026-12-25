@@ -470,6 +470,8 @@ class WeatherManager:
                 await self.async_clear(lid)
             self._st(lid)["next"] = 0.0
         await self._evict()
+        # Open pages read the catalogue again: what is enabled, and from which source, may have changed.
+        self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})
         return None
 
     async def async_clear(self, layer: str | None = None) -> None:

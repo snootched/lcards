@@ -353,13 +353,35 @@ export const LAYER_BLENDS = /** @type {const} */ (['normal', 'add', 'screen']);
 /** The settings of a sphere layer that change in place (they ease a weight; nothing rebuilds) */
 export const LAYER_LIVE_KEYS = /** @type {const} */ (['opacity', 'visible']);
 
+/** A catalogue layer id as written anywhere: lowercase, hyphens as underscores @param {any} id @returns {string} */
+export const catalogueLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
+
 /**
- * Each layer's id on its sphere: its own, or `layer#n` by its place in the list.
+ * Each layer's id on its sphere: its own, else the catalogue layer it shows (`layer`),
+ * else `layer#n` by its place in the list.
  * @param {any[]} layers
  * @returns {string[]}
  */
 export function layerIds(layers) {
-  return layers.map((l, i) => (l && typeof l === 'object' && l.id !== undefined && l.id !== null && l.id !== '' ? String(l.id) : `layer#${i + 1}`));
+  return layers.map((l, i) => {
+    if (l && typeof l === 'object' && l.id !== undefined && l.id !== null && l.id !== '') return String(l.id);
+    return (l && typeof l === 'object' && catalogueLayerId(l.layer)) || `layer#${i + 1}`;
+  });
+}
+
+/**
+ * The catalogue layers a config shows, as written (cleaned): every sphere layer with `layer`.
+ * @param {any} config
+ * @returns {string[]}
+ */
+export function catalogueLayers(config) {
+  const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
+  const out = new Set();
+  for (const o of objects) {
+    if (!o || o.type !== 'sphere' || !Array.isArray(o.layers)) continue;
+    for (const l of o.layers) { const id = catalogueLayerId(l?.layer); if (id) out.add(id); }
+  }
+  return [...out];
 }
 
 /**

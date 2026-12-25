@@ -491,6 +491,8 @@ export default withMermaid(defineConfig({
               { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
               { text: 'Sound Configuration', link: '/configuration/sounds' },
               { text: 'Fonts', link: '/configuration/fonts' },
+            { text: 'Weather Sources', link: '/configuration/weather-sources' },
+              { text: 'Weather Sources', link: '/configuration/weather-sources' },
             ],
           },
           {
@@ -876,6 +878,7 @@ export default withMermaid(defineConfig({
             { text: 'Alert Mode Lab',    link: '/configuration/alert-mode-lab' },
             { text: 'Sound Configuration', link: '/configuration/sounds' },
             { text: 'Fonts', link: '/configuration/fonts' },
+            { text: 'Weather Sources', link: '/configuration/weather-sources' },
           ],
         },
         {

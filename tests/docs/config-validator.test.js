@@ -744,3 +744,25 @@ test('console keys: a card with console checks clean; a key, a set-state or a sl
     // a bad key or console name is a schema error
     assert.ok(check({ ...keyed, console: 'Weather Console' }).some(i => i.severity === 'error' && i.path === 'console'));
 });
+
+test('astrometrics: a sphere layer names a weather layer of the catalogue', () => {
+    assert.deepEqual(registries.weather_layers.ids.filter((id) => ['clouds', 'precipitation', 'radar_north_america', 'air_temperature'].includes(id)).length, 4);
+    assert.equal(registries.weather_layers.aliases.rain, 'precipitation');
+    const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
+    const out = messages(check(astro({
+        objects: [{
+            type: 'sphere', id: 'earth', radius: 15, image: 'builtin:earth_blue_marble',
+            layers: [
+                { layer: 'clouds', time: 'latest' },
+                { layer: 'rain' },                       // an alias
+                { layer: 'Radar-North-America' },        // the hyphen form
+                { layer: 'user_local_radar' },           // an administrator's own layer: known only to their Home Assistant
+                { layer: 'cluods' },
+                { id: 'mine', src: '/local/my-layer.png' },
+            ],
+        }],
+        source_tags: { position: 'top-left', max: 3 },
+    })));
+    assert.deepEqual(out.filter((m) => m.includes('layers[')), ['warning objects[0].layers[4].layer: unknown weather layer "cluods" (did you mean "clouds"?)'], out.join('\n'));
+    assert.equal(out.filter((m) => m.startsWith('error')).length, 0, out.join('\n'));
+});

@@ -20,7 +20,21 @@ export function loadBundle() {
     // Under the site's base (/, /dev/, /v/<version>/): each docs channel runs its own bundle.
     const src = `${import.meta.env?.BASE_URL ?? '/'}lcards/lcards.js`
     script.src = `${src}?v=docs`
-    script.onload = resolve
+    // The docs have no integration, and never contact a weather provider: weather layers
+    // (`layer: clouds` on a sphere) come from a sample service that draws its pictures here.
+    // The core makes its own service while it starts, so this one is pinned over it.
+    script.onload = () => import('../../../tests/helpers/sample-weather.js').then(({ sampleWeatherService }) => {
+      const pin = () => {
+        const core = window.lcards?.core
+        if (!core) return false
+        const weather = sampleWeatherService({ fetchDelay: 1200 })
+        Object.defineProperty(core, 'weatherLayerService', { configurable: true, get: () => weather, set: () => {} })
+        return true
+      }
+      // (the stub loads its main chunk itself: the core is there a moment after the tag's load event)
+      if (pin()) return resolve()
+      const timer = setInterval(() => { if (pin()) { clearInterval(timer); resolve() } }, 20)
+    }, reject)
     script.onerror = () => reject(new Error(`could not load ${src} (run npm run build; for the built site, npm run docs:build)`))
     document.head.appendChild(script)
   })

@@ -1,6 +1,6 @@
 ---
 title: Sphere Layers
-description: Pictures wrapped round a sphere over its map on the astrometrics card - clouds, a field of data, a loop of frames - with opacity and visibility that follow an entity or a console key.
+description: Pictures wrapped round a sphere over its map on the astrometrics card - live weather layers from the LCARdS catalogue, pictures of your own, a loop of frames - with opacity and visibility that follow an entity or a console key.
 ---
 
 # Sphere Layers
@@ -10,10 +10,13 @@ description: Pictures wrapped round a sphere over its map on the astrometrics ca
 - A layer is an equirectangular picture like the sphere's `image` (longitude 0 in the middle), see-through where the body should show.
 - Layers turn with the sphere, with `spin` or `body`, and hide with it.
 - Switching a layer on and off or changing its opacity only fades it. Nothing is rebuilt, so buttons and sliders can drive layers freely.
+- A layer is a picture of your own (`src`), or a live weather layer that LCARdS fetches for you (`layer`).
 
 | Page section | What it covers |
 |--------------|----------------|
 | [layers](#layers) | A picture over the map, its opacity and how it blends |
+| [Weather Layers](#weather-layers) | `layer`: clouds, rain, radar and forecasts from the LCARdS catalogue, kept up to date |
+| [Source Tags](#source-tags) | The credit line each weather layer shows, and the credits panel |
 | [Showing and Hiding](#showing-and-hiding) | `opacity` and `visible` that follow an entity or a console key, and rules |
 | [A Loop of Pictures](#a-loop-of-pictures) | `frames`: several pictures played in turn |
 
@@ -64,12 +67,127 @@ objects:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `layers` | list | - | The layers of a [sphere](./objects/surfaces#sphere), the first at the bottom |
-| `layers[].id` | string | `layer#N` | The layer's name on its sphere. Rules target `<sphere id>.<layer id>` |
-| `layers[].src` | string | - | The picture: `builtin:<name>`, `/local/...` or `media-source://...`. Give `src` or `frames` |
+| `layers[].id` | string | the `layer` it shows, else `layer#N` | The layer's name on its sphere. Rules target `<sphere id>.<layer id>` |
+| `layers[].src` | string | - | The picture: `builtin:<name>`, `/local/...` or `media-source://...`. Give `src`, `frames` or [`layer`](#weather-layers) |
 | `layers[].opacity` | number | `1` | Layer opacity, `0` to `1` |
 | `layers[].visible` | boolean | `true` | `false` hides the layer |
 | `layers[].blend` | string | `normal` | `normal` covers what is under it, `add` adds its light, `screen` lightens without burning out |
 | `layers[].tags` | list | - | Tags for rules (`tag:<name>`) |
+
+## Weather Layers
+
+**With `layer` a sphere layer shows a live weather layer from the LCARdS catalogue: clouds, rain, radar or a forecast.** The LCARdS integration fetches the pictures once on your Home Assistant server and every display shows them from there, so a tablet never contacts a weather service itself.
+
+- Every weather layer is off until an administrator enables it on the Weather sources page of LCARdS Config. A layer that is not enabled shows nothing and says so on its tag.
+- A layer shows the picture for the [scene clock](./scale#the-scene-clock)'s date, so it follows the time slider: the past as far back as pictures were kept, and a forecast ahead. A new picture fades in when it arrives.
+- A picture that is not on the server yet (a forecast a few days ahead) is fetched when a display asks for it. Until it arrives the last picture stays up, dimmed, and the tag reads LOADING.
+- Where a layer has nothing for the scene date, it hides and its tag reads NO DATA.
+
+The pictures in the examples on this page are drawn by this site as stand-ins: the docs have no Home Assistant to ask.
+
+```yaml live
+# Clouds over a temperature field, both for the scene date.
+type: custom:lcards-astrometrics-card
+height: 320
+clock:
+  date: now
+  rate: live
+camera:
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: 20
+      tilt: 15
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    radius: 14
+    spin: 5
+    line_width: 0
+    image: builtin:earth_blue_marble
+    layers:
+      # a field covers the planet: show one at a time
+      - layer: air_temperature
+      # an overlay is mostly see-through
+      - layer: clouds
+        blend: screen
+```
+
+| Layer | Shows | Covers | Time |
+|---|---|---|---|
+| `clouds` | Clouds, from satellite pictures | The globe | The newest picture, every 3 hours |
+| `precipitation` (also `rain`) | Rain and snowfall rate | The globe | Half-hourly, some hours behind |
+| `radar_north_america` | Rain radar | Canada and the United States | Every 6 minutes, the last 3 hours |
+| `air_temperature` | Air temperature at 2 m, a forecast | The globe | Hourly, now to 10 days ahead |
+
+::: details More about weather layers
+- **Names:** an id may be written with hyphens (`radar-north-america`), and a layer may have other names (`rain`). They all mean the same layer.
+- **Layers that run behind:** some sources publish hours after the fact (the rain layer is about eight hours behind). At the present their newest picture stands, and the tag shows its real time.
+- **Which picture:** `time: clock` (the default) follows the scene clock. `time: latest` always shows the newest picture, whatever the clock says. A fixed time such as `2026-12-23T12:00Z` shows that picture.
+- **Opacity:** left out, a weather layer uses its own opacity from the catalogue (clouds are half see-through, radar nearly solid).
+- **Fields and overlays:** a field (air temperature) covers the whole planet, so show one at a time. An overlay (clouds, rain, radar) is mostly see-through and stacks freely.
+- **Without the integration,** or with one older than this feature, a weather layer shows nothing and its tag reads NO SERVICE.
+- **A newest-only layer** (clouds) has no past of its own: the past you can scroll back to is what your server has kept since the layer was enabled.
+- **Memory:** a weather layer keeps the picture it shows and one spare, so stepping back and forth between two times does not load again.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `layers[].layer` | string | - | A weather layer from the catalogue, by its id. Give `layer`, `src` or `frames` |
+| `layers[].time` | string | `clock` | `clock`: the picture for the scene clock's date. `latest`: always the newest. Or a fixed ISO 8601 time in UTC |
+| `layers[].crossfade` | number | `800` | How long an old picture fades into a new one, ms. `0` cuts |
+| `layers[].opacity` | number / follow form | the layer's own | As for any layer; see [Showing and Hiding](#showing-and-hiding) |
+
+## Source Tags
+
+**Each visible weather layer shows one line over the scene: the credit its provider asks for, the layer's name and the time of its data.** The tags are on by default as soon as a sphere shows a weather layer, because the providers require the credit wherever their pictures are shown.
+
+- A tap on the tags opens a panel on the card with each provider's full credit, its page and its licence. Nothing opens outside the dashboard unless you tap a link in the panel.
+- The time is in your own time zone. RECEIVED before it means the provider gives no time for its picture, so it is the time your server fetched it. A forecast adds its model run.
+- The end of a line tells you when something is off: STALE (the picture is older than it should be), LOADING, NO DATA, NOT ENABLED or NO SERVICE.
+
+```yaml live
+# Tags in the top left; three weather layers, so three lines.
+type: custom:lcards-astrometrics-card
+height: 320
+clock:
+  date: now
+  rate: live
+source_tags:
+  position: top-left
+camera:
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: -100
+      tilt: 30
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    radius: 14
+    line_width: 0
+    image: builtin:earth_blue_marble
+    layers:
+      - layer: precipitation
+      - layer: radar_north_america
+      - layer: clouds
+        blend: screen
+```
+
+::: details More about source tags
+- **Hiding them:** `source_tags: false` hides the tags but not the duty: show the providers' credit somewhere on the dashboard instead. The Weather sources page lists every credit.
+- **Many layers:** with more lines than `max`, the last line counts the rest (`+ 2 MORE`); the panel still lists every source.
+- **Pictures of your own** (`src`, `frames`) show no tag.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `source_tags` | boolean / object | `true` | `false` hides the tags; an object places them |
+| `source_tags.position` | string | `bottom-left` | `top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right` |
+| `source_tags.max` | number | `4` | How many lines show, `1` to `12` |
+| `source_tags.credits` | boolean | `true` | A tap opens the credits panel. `false`: plain text |
 
 ## Showing and Hiding
 

@@ -19,6 +19,7 @@
  *   window.__reconfigure(config)  setConfig on the live card with a frozen config
  *   window.__setRegistries({ entities, devices, areas })  replace Home Assistant registries (labels)
  *   window.__mountExtra(config)   mount a second card next to the first (same hass); resolves to it
+ *   window.__weather    with ?weather=1: the sample weather layer service the cards use (tests/helpers/sample-weather.js)
  */
 import yaml from '/vendor/js-yaml/dist/js-yaml.mjs';
 import { defineHaStubs, createDemoEnv, deepFreeze } from '/helpers/card-env.js';
@@ -116,6 +117,13 @@ async function mount() {
     if (!/^\/[\w\-/]*\/$/.test(base)) throw new Error(`bad base ${base}`);
     await import(`${base}lcards.js?${scriptQuery}`);
     await customElements.whenDefined('lcards-button');
+    // ?weather=1: catalogue layers come from a sample service with pictures drawn here (no integration, no provider).
+    // The core makes its own service while it starts, so this one is pinned over it.
+    if (params.get('weather')) {
+        const { sampleWeatherService } = await import('/helpers/sample-weather.js');
+        window.__weather = sampleWeatherService({ now: () => Number(params.get('now')) || Date.now(), fetchDelay: Number(params.get('fetchDelay')) || 300 });
+        Object.defineProperty(window.lcards.core, 'weatherLayerService', { configurable: true, get: () => window.__weather, set: () => {} });
+    }
     if (!caseName) { window.__ready = true; return; }
 
     const res = await fetch(`/fixtures/${caseName}.yaml`);

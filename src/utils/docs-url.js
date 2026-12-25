@@ -104,4 +104,5 @@ export const PANEL_TAB_DOCS = Object.freeze([
   '/configuration/users-devices',
   '/configuration/#pack-explorer',
   '/configuration/#storage-advanced',
+  '/configuration/weather-sources',
 ]);

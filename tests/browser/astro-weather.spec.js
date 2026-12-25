@@ -1,0 +1,190 @@
+/**
+ * Catalogue layers: a sphere layer that names a weather layer (`layer: clouds`) gets its
+ * pictures from the weather layer service. It picks a frame from the layer's frame list for
+ * the scene date, asks the service for that frame's exact time, crossfades when a new frame
+ * arrives, asks for a time the cache lacks and shows LOADING until it comes, hides itself
+ * where the source has nothing, and shows a source tag with its provider's credit.
+ *
+ * The harness runs with ?weather=1: a sample service with pictures drawn in the page stands
+ * in for the integration (tests/helpers/sample-weather.js). Nothing contacts a provider.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, expectNoErrors } from './support.js';
+
+const scene = (page) => page.evaluate(() => {
+    const s = /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug?.();
+    return s ? { ready: s.ready, frames: s.frames, builds: s.builds, objectBuilds: s.objectBuilds } : null;
+});
+const layers = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get('earth')?.layers?.debug() ?? null);
+const tags = (page) => page.evaluate(() => [.../** @type {any} */ (document.querySelector('#mount > *')).renderRoot.querySelectorAll('.astro-tags span')].map((el) => el.textContent.trim()));
+const calls = (page) => page.evaluate(() => /** @type {any} */ (window).__weather.calls.map((c) => ({ ...c })));
+const frames = (page, layer) => page.evaluate((l) => /** @type {any} */ (window).__weather.frames(l).frames.map((f) => f.time), layer);
+const write = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('weather_test', v), values);
+const setClock = (page, offsetHours) => page.evaluate((h) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.setClock({ date: Date.now() + h * 3600e3 }), offsetHours);
+
+async function ready(page, params = {}) {
+    await mountCase(page, 'astro-weather', { width: '800', weather: '1', ...params });
+    await expect.poll(async () => { const s = await scene(page); return !!s?.ready && s.frames > 0; }, { timeout: 20_000 }).toBe(true);
+    await expect.poll(async () => (await layers(page))?.layers.clouds.state, { timeout: 15_000 }).toBe('ok');
+    await expect.poll(async () => (await layers(page))?.layers.rain.state, { timeout: 15_000 }).toBe('ok');
+}
+
+test('a catalogue layer shows the frame its list has for the scene date, asked for by its exact time', async ({ page }) => {
+    await ready(page);
+    const d = await layers(page);
+    const clouds = await frames(page, 'clouds');
+    const rain = await frames(page, 'rain');
+    // the id defaults to the layer as written; the catalogue gives the opacity when the config has none
+    expect(d.layers.clouds).toMatchObject({ layer: 'clouds', state: 'ok', shown: clouds.at(-1), next: null });
+    expect(d.layers.clouds.weight).toBeCloseTo(0.6, 6);
+    expect(d.layers.rain).toMatchObject({ layer: 'rain', state: 'ok', shown: rain.at(-1) });
+    expect(d.layers.rain.weight).toBeCloseTo(0.8, 6);
+    expect(d.slots.map((s) => s.layer)).toEqual(['clouds', 'rain']);
+    // one request each, for the frame's own time: the card never guesses a time
+    expect((await calls(page)).map((c) => [c.layer, c.time])).toEqual(expect.arrayContaining([['clouds', clouds.at(-1)], ['precipitation', rain.at(-1)]]));
+    expect(await calls(page)).toHaveLength(2);
+    // a hidden layer is not in use: nothing watches it, nothing is loaded for it
+    expect(await page.evaluate(() => /** @type {any} */ (window).__weather.watched())).toEqual(['clouds', 'precipitation']);
+    expect(d.layers.air).toMatchObject({ weight: 0, loaded: 0 });
+    // an unchanged choice loads nothing more
+    await page.waitForTimeout(900);
+    expect(await calls(page)).toHaveLength(2);
+    await expectNoErrors(page);
+});
+
+test('a new frame crossfades in: two slots while it fades, then one, and nothing rebuilds', async ({ page }) => {
+    await ready(page);
+    const before = await scene(page);
+    const first = (await layers(page)).layers.clouds.shown;
+    const next = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    await page.evaluate((t) => /** @type {any} */ (window).__weather.addFrame('clouds', t), next);
+    // mid fade the layer holds the frame it leaves and the one it reaches
+    await expect.poll(async () => (await layers(page)).layers.clouds.next, { timeout: 5000 }).toBe(next);
+    expect((await layers(page)).slots.filter((s) => s.layer === 'clouds')).toHaveLength(2);
+    await expect.poll(async () => { const l = (await layers(page)).layers.clouds; return [l.shown, l.next]; }, { timeout: 5000 }).toEqual([next, null]);
+    const d = await layers(page);
+    expect(d.slots.filter((s) => s.layer === 'clouds')).toHaveLength(1);
+    // the frame it left is kept as the one spare
+    expect(d.layers.clouds.spare).toEqual([first]);
+    const after = await scene(page);
+    expect([after.builds, after.objectBuilds]).toEqual([before.builds, before.objectBuilds]);
+    await expectNoErrors(page);
+});
+
+test('a time the cache lacks: LOADING until the frame arrives; outside what the source offers: NO DATA and hidden', async ({ page }) => {
+    await ready(page, { fetchDelay: '700' });
+    await write(page, { 'air.on': true });
+    await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
+    const now = (await layers(page)).layers.air.shown;
+    expect(await tags(page)).toContainEqual(expect.stringMatching(/^SAMPLE FORECAST MODEL · AIR TEMPERATURE · \d+ [A-Z]{3} \d\d:\d\d · RUN \d+ [A-Z]{3} \d\dZ$/));
+
+    // five hours ahead: inside the forecast, not cached. The last frame stays up, dimmed, and the tag says LOADING
+    await setClock(page, 5);
+    await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('loading');
+    const loading = await layers(page);
+    expect(loading.layers.air.shown).toBe(now);
+    expect(loading.slots.find((s) => s.layer === 'air').weight).toBeCloseTo(0.35, 6);
+    expect((await tags(page)).some((t) => /AIR TEMPERATURE .* · LOADING$/.test(t))).toBe(true);
+    // the frame arrives (the service fetched it): the layer moves to it
+    await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
+    const ahead = (await layers(page)).layers.air.shown;
+    expect(Date.parse(ahead) - Date.parse(now)).toBe(5 * 3600e3);
+    expect((await layers(page)).slots.find((s) => s.layer === 'air').weight).toBeCloseTo(0.7, 6);
+
+    // stepping back does not reload: the frame it left was kept
+    const asked = (await calls(page)).length;
+    await setClock(page, 0);
+    await expect.poll(async () => (await layers(page)).layers.air.shown, { timeout: 5000 }).toBe(now);
+    expect((await calls(page)).length).toBe(asked);
+
+    // a year ahead: no frame, and the source offers none. The layer hides and says so
+    await setClock(page, 24 * 365);
+    await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('nodata');
+    expect((await layers(page)).slots.some((s) => s.layer === 'air')).toBe(false);
+    expect((await tags(page)).some((t) => /AIR TEMPERATURE · NO DATA$/.test(t))).toBe(true);
+    // `time: latest` does not follow the clock
+    expect((await layers(page)).layers.rain.state).toBe('ok');
+    await expectNoErrors(page);
+});
+
+test('source tags: the credit line, the name and the data time of each visible layer, and the credits panel', async ({ page }) => {
+    await ready(page);
+    await expect.poll(async () => (await tags(page)).length, { timeout: 5000 }).toBe(2);
+    const lines = await tags(page);
+    // a newest-only source gives no time of its own: the fetch time, marked RECEIVED
+    expect(lines[0]).toMatch(/^SAMPLE SATELLITE · CLOUDS · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
+    expect(lines[1]).toMatch(/^SAMPLE SATELLITE · PRECIPITATION RATE · \d+ [A-Z]{3} \d\d:\d\d$/);
+
+    // a layer nobody enabled says so, and asks for nothing
+    await write(page, { 'sea.on': true });
+    await expect.poll(async () => tags(page), { timeout: 5000 }).toContainEqual('SAMPLE SATELLITE · SEA TEMPERATURE · NOT ENABLED');
+    expect((await calls(page)).some((c) => c.layer === 'sea_temperature')).toBe(false);
+    // enabled on the Weather sources page: it loads without a reload
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setEnabled('sea_temperature', true));
+    await expect.poll(async () => (await layers(page)).layers.sea.state, { timeout: 10_000 }).toBe('ok');
+    await write(page, { 'sea.on': false });
+    await expect.poll(async () => (await tags(page)).length, { timeout: 5000 }).toBe(2);
+
+    // a tap opens the credits on the card: full credit and the provider's page, no navigation
+    const root = page.locator('#mount > *');
+    await root.locator('button.astro-tags').click();
+    const panel = root.locator('.astro-credits');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.source')).toHaveCount(1);
+    await expect(panel.locator('.source .name')).toHaveText('Sample satellite: Clouds, Precipitation rate');
+    await expect(panel.locator('.source')).toContainText('standing in for a satellite source');
+    await expect(panel.locator('a')).toHaveText(['https://lcards.unimatrix01.ca']);
+    await panel.locator('button').click();
+    await expect(panel).toHaveCount(0);
+
+    // max: the last line counts the rest; false hides them; credits: false makes them plain text
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure({ ...c, source_tags: { max: 1, position: 'top-right', credits: false } }), config);
+    await expect.poll(async () => tags(page), { timeout: 10_000 }).toEqual(['+ 2 MORE']);
+    await expect(root.locator('div.astro-tags[data-pos="top-right"]')).toHaveCount(1);
+    await expect(root.locator('button.astro-tags')).toHaveCount(0);
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure({ ...c, source_tags: false }), config);
+    await expect(root.locator('.astro-tags')).toHaveCount(0);
+    await expectNoErrors(page);
+});
+
+test('without the integration a catalogue layer shows nothing and says NO SERVICE', async ({ page }) => {
+    await mountCase(page, 'astro-weather', { width: '800', weather: '1' });
+    await page.evaluate(() => { /** @type {any} */ (window).__weather.available = false; });
+    await page.evaluate(() => /** @type {any} */ (window).__reconfigure({ .../** @type {any} */ (window).__card.config, id: 'astro_weather_2' }));
+    await expect.poll(async () => tags(page), { timeout: 15_000 }).toEqual(['CLOUDS · NO SERVICE', 'RAIN · NO SERVICE']);
+    const d = await layers(page);
+    expect(d.slots).toEqual([]);
+    await expectNoErrors(page);
+});
+
+test('a frame decoded from an authenticated reply is the right way up', { tag: '@webkit' }, async ({ page }) => {
+    await mountCase(page, 'astro-weather', { width: '800', weather: '1' });
+    // north red, south blue, opaque
+    await page.evaluate(() => { /** @type {any} */ (window).__weather.paint = (layer) => (layer === 'clouds' ? { north: [255, 0, 0, 255], south: [0, 0, 255, 255] } : [0, 0, 0, 0]); });
+    await page.evaluate(() => /** @type {any} */ (window).__reconfigure({
+        .../** @type {any} */ (window).__card.config, id: 'astro_weather_up',
+        objects: [{ type: 'sphere', id: 'earth', radius: 20, line_width: 0, image: 'builtin:earth_blue_marble', layers: [{ layer: 'clouds', opacity: 1, crossfade: 0 }] }],
+    }));
+    await expect.poll(async () => (await layers(page))?.layers.clouds.state, { timeout: 20_000 }).toBe('ok');
+    await page.waitForTimeout(400);
+    const box = await page.locator('#mount > *').boundingBox();
+    const png = (await page.screenshot()).toString('base64');
+    const [north, south] = await page.evaluate(async ({ png, box }) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+        g.drawImage(img, 0, 0);
+        const scale = img.width / window.innerWidth;
+        const at = (dy) => [...g.getImageData(Math.round((box.x + box.width / 2) * scale), Math.round((box.y + box.height / 2 + dy) * scale), 1, 1).data];
+        return [at(-50), at(50)];
+    }, { png, box });
+    expect(north[0]).toBeGreaterThan(200);
+    expect(north[2]).toBeLessThan(60);
+    expect(south[2]).toBeGreaterThan(200);
+    expect(south[0]).toBeLessThan(60);
+    await expectNoErrors(page);
+});

@@ -12,7 +12,8 @@
  *
  * @module core/astrometrics/layers/layer-list
  */
-import { LAYER_BLENDS, layerIds } from '../names.js';
+import { LAYER_BLENDS, layerIds, catalogueLayerId } from '../names.js';
+import { layerTime } from './frames.js';
 
 /** Layer slots of one material (with the base map: nine of the sixteen texture units WebGL 2 promises) */
 export const SLOTS = 8;
@@ -31,10 +32,12 @@ export const BUDGET_BYTES = 256 * 1024 * 1024;
 /**
  * @typedef {Object} LayerDef
  * @property {string} id
- * @property {string[]} frames - picture sources, one for a still layer
+ * @property {string[]} frames - picture sources, one for a still layer; none for a catalogue layer
+ * @property {string | null} layer - a catalogue layer id: its pictures come from the weather layer service
+ * @property {'clock' | 'latest' | number} time - a catalogue layer's frame: at the scene date, the newest, or a fixed time (ms)
  * @property {number} interval - ms on each picture of a loop
  * @property {number} crossfade - ms from one picture to the next (at most `interval` in a loop)
- * @property {number} opacity - 0..1 as configured
+ * @property {number | null} opacity - 0..1 as configured; null: a catalogue layer's own default
  * @property {boolean} visible - as configured
  * @property {number} blend - index in LAYER_BLENDS
  */
@@ -57,18 +60,22 @@ export function normalizeLayers(list) {
   list.forEach((l, i) => {
     if (!l || typeof l !== 'object') return;
     const frames = (Array.isArray(l.frames) ? l.frames : [l.src]).filter((s) => typeof s === 'string' && s !== '');
+    // (a picture of the user's own wins over a catalogue layer named beside it)
+    const layer = frames.length ? null : catalogueLayerId(l.layer) || null;
     const id = /** @type {string} */ (ids[i]);
     // (of two with one id, the first: a live key names one layer)
-    if (!frames.length || seen.has(id)) return;
+    if ((!frames.length && !layer) || seen.has(id)) return;
     seen.add(id);
     const interval = Math.max(50, number(l.interval, DEFAULT_INTERVAL));
     const fade = Math.max(0, number(l.crossfade, DEFAULT_CROSSFADE));
     out.push({
       id,
       frames,
+      layer,
+      time: layerTime(l.time),
       interval,
       crossfade: frames.length > 1 ? Math.min(fade, interval) : fade,
-      opacity: Math.min(1, Math.max(0, number(l.opacity, 1))),
+      opacity: layer && typeof l.opacity !== 'number' ? null : Math.min(1, Math.max(0, number(l.opacity, 1))),
       // (a visible that follows something and has no value yet is hidden: a hidden layer loads nothing)
       visible: l.visible === undefined || l.visible === true,
       blend: Math.max(0, LAYER_BLENDS.indexOf(l.blend))

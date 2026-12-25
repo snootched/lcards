@@ -22,6 +22,8 @@ const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.ur
 const haLcars = JSON.parse(readFileSync(new URL('../data/ha-lcars/snapshot.json', import.meta.url), 'utf8'));
 // Every built-in font key and its licence record (shipped or bring your own).
 const fontRecord = JSON.parse(readFileSync(new URL('../../src/assets/fonts/fonts.json', import.meta.url), 'utf8')).fonts;
+// The weather layer catalogue the integration ships: the ids a sphere layer's `layer:` can name.
+const weatherCatalogue = JSON.parse(readFileSync(new URL('../../custom_components/lcards/weather_layers/catalogue.json', import.meta.url), 'utf8'));
 const fontPack = JSON.parse(readFileSync(new URL('../../src/core/packs/core_fonts.json', import.meta.url), 'utf8')).fonts;
 
 /** @returns {Promise<object>} registries, every list sorted */
@@ -103,6 +105,12 @@ export async function buildRegistries() {
     // The LCARdS palette the integration injects as `--lcards-<name>` on every page.
     lcards_palette_vars: sorted(Object.keys(GREEN_ALERT_PALETTE).map(k => `lcards-${k}`)),
     // lcards-astrometrics-card: object types, shapes, fill effects, markers, label styles, placement forms.
+    // Weather layers a sphere layer can show (`layer: clouds`), with the other words that mean one.
+    // An administrator can add layers of their own (ids starting user_), which no list here knows.
+    weather_layers: {
+      ids: sorted(Object.keys(weatherCatalogue.layers)),
+      aliases: Object.fromEntries(Object.entries(weatherCatalogue.layers).flatMap(([id, layer]) => (layer.aliases ?? []).map((alias) => [alias, id])).sort(([a], [b]) => a.localeCompare(b))),
+    },
     astrometrics: {
       object_types: [...astro.OBJECT_TYPES],
       grid_shapes: [...astro.GRID_SHAPES],

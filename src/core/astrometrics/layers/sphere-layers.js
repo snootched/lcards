@@ -9,6 +9,10 @@
  *   loaded (uploading a picture blocks the page, so not while it plays).
  * - A layer loads nothing until it is first shown and gives its pictures back
  *   after a minute hidden. Every picture counts against the page's budget.
+ * - A catalogue layer (`layer: clouds`) takes its pictures from the weather
+ *   layer service: it picks a frame from the layer's frame list for the scene
+ *   date (frames.js), loads it, and crossfades from the frame it showed. It
+ *   picks again when the date moves and when a new frame arrives.
  *
  * @module core/astrometrics/layers/sphere-layers
  */
@@ -16,7 +20,8 @@ import { Mesh, Texture, ImageLoader, NoColorSpace, LinearMipmapLinearFilter, Lin
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
-import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, RELEASE_AFTER } from './layer-list.js';
+import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
+import { pickFrame, isStale, tagLine, PICK_REST, SPARE_FRAMES } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -72,12 +77,29 @@ async function loadPicture(url, width) {
  * @property {(dt: number) => boolean} tick - true while a loop plays
  * @property {(key: string, value: number | null) => boolean} live - a layer's opacity or visible, by layer id
  * @property {() => void} dispose
+ * @property {() => (import('./frames.js').LayerTag & { line: string })[]} tags - a source tag for each visible catalogue layer, in list order, with its line of text
  * @property {() => any} debug
  */
 
 /**
+ * A catalogue layer's frames. `textures[0]` is the frame shown and `textures[1]` the one it fades to.
+ * @typedef {Object} FeedState
+ * @property {string | null} shown - the shown frame's key (its data time) @property {string | null} next
+ * @property {number} mix - how far the fade to `next` is, 0..1
+ * @property {Map<string, { texture: Texture, bytes: number }>} spare - frames kept beside the shown one
+ * @property {Map<string, { dataTime: string, basis: string, run: string | null }>} meta - by key
+ * @property {Map<string, string>} resolved - what the endpoint sent for a time asked: asked time -> frame key
+ * @property {string | null} loading - the key being loaded
+ * @property {string | null} lastPick @property {number} pickedAt
+ * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off'} state @property {boolean} stale
+ * @property {string | null} none - a time the endpoint had nothing for (until the frame list changes)
+ * @property {(() => void) | null} unwatch @property {any} timer @property {any} retry
+ */
+
+/**
  * @param {any} cfg - the sphere's config
- * @param {import('../objects/common.js').BuildContext & { fileUrl?: (src: string) => Promise<string>, uploadTexture?: (t: Texture) => void }} ctx
+ * @param {import('../objects/common.js').BuildContext & { fileUrl?: (src: string) => Promise<string>, uploadTexture?: (t: Texture) => void }} ctx -
+ *   `ctx.weather` is the weather layer service (catalogue layers), `ctx.layersChanged` tells the card its source tags changed
  * @param {{ geometry: import('three').BufferGeometry, base: { map: Texture | null, color: number[], opacity: number } | null }} o -
  *   base: what the body shows under the layers; null when something else paints the body (fill.effect) and the layers go over it
  * @returns {SphereLayers | null} null without a layer that has a picture
@@ -121,21 +143,199 @@ export function sphereLayers(cfg, ctx, o) {
    * @property {(Texture | null)[]} textures - by picture
    * @property {number} load - the load in flight (or done): a newer one, or a release, makes its pictures stale
    * @property {boolean} wanted @property {number} width @property {any} timer
+   * @property {FeedState | null} feed - a catalogue layer's frames
    */
   /** @type {LayerState[]} */
-  const layers = defs.map((def) => ({ def, opacity: null, visible: null, elapsed: 0, textures: def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined }));
+  const layers = defs.map((def) => ({
+    def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, unwatch: null, timer: undefined, retry: undefined } : null
+  }));
+  const weather = /** @type {any} */ (ctx).weather ?? null;
+  const tagsChanged = () => /** @type {any} */ (ctx).layersChanged?.();
   /** @type {import('./layer-list.js').SlotUse[]} */
   let slots = [];
 
   /** @param {LayerState} l */
-  const weight = (l) => (l.opacity ?? l.def.opacity) * (l.visible ?? (l.def.visible ? 1 : 0));
+  const weight = (l) => (l.opacity ?? l.def.opacity ?? (l.feed ? weather?.layer(l.def.layer)?.default_opacity : null) ?? 1) * (l.visible ?? (l.def.visible ? 1 : 0));
   /** @param {LayerState} l */
-  const loaded = (l) => l.textures.every(Boolean);
+  const loaded = (l) => (l.feed ? !!l.textures[0] : l.textures.every(Boolean));
+
+  // ── Catalogue layers ──────────────────────────────────────────────────────
+
+  /** @param {LayerState} l @param {FeedState['state']} state */
+  function setState(l, state) {
+    const f = /** @type {FeedState} */ (l.feed);
+    if (f.state === state) return;
+    f.state = state;
+    update();
+    ctx.requestFrame();
+    tagsChanged();
+  }
+
+  /** Free a frame's texture @param {{ texture: Texture }} held */
+  function drop(held) {
+    layerBudget.remove(held.texture);
+    held.texture.dispose();
+  }
+
+  /** The shown frame steps aside for another: kept as a spare (stepping back does not reload), the oldest spares let go @param {LayerState} l */
+  function stash(l) {
+    const f = /** @type {FeedState} */ (l.feed);
+    const texture = l.textures[0];
+    if (!texture || !f.shown) return;
+    const key = f.shown;
+    f.spare.delete(key);
+    f.spare.set(key, { texture, bytes: 0 });
+    layerBudget.use(texture, false);
+    while (f.spare.size > SPARE_FRAMES) {
+      const [oldest, held] = /** @type {[string, { texture: Texture, bytes: number }]} */ (f.spare.entries().next().value);
+      f.spare.delete(oldest);
+      drop(held);
+    }
+  }
+
+  /** Start the fade to a frame that is on the GPU @param {LayerState} l @param {string} key @param {Texture} texture */
+  function fadeTo(l, key, texture) {
+    const f = /** @type {FeedState} */ (l.feed);
+    layerBudget.use(texture, true);
+    if (!l.textures[0] || !(l.def.crossfade > 0)) {
+      stash(l);
+      l.textures[0] = texture;
+      f.shown = key;
+    } else {
+      // (a fade under way lands at once: the frame it reached becomes the one this fade leaves)
+      if (l.textures[1] && f.next) { stash(l); l.textures[0] = l.textures[1]; f.shown = f.next; }
+      l.textures[1] = texture;
+      f.next = key;
+      f.mix = 0;
+    }
+    f.state = 'ok';
+    update();
+    ctx.requestFrame();
+    tagsChanged();
+  }
+
+  /** Load a frame and fade to it @param {LayerState} l @param {string} ask - a time, or `latest` */
+  function loadFrame(l, ask) {
+    const f = /** @type {FeedState} */ (l.feed);
+    const gen = l.load;
+    f.loading = ask;
+    const stale = () => disposed || gen !== l.load || f.loading !== ask;
+    weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, l.width <= SMALL_WIDTH ? SMALL_WIDTH : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
+      if (stale()) return;
+      if (result.status !== 'ok' || !result.blob) {
+        f.loading = null;
+        clearTimeout(f.retry);
+        if (result.status === 'none') { f.none = ask; setState(l, 'nodata'); return; }
+        if (result.status === 'disabled') { setState(l, 'off'); return; }
+        // being fetched (or the request failed): the last frame stays up, and it is asked for again
+        setState(l, 'loading');
+        f.retry = setTimeout(() => step(l, true), (result.status === 'fetching' ? result.retryAfter ?? 10 : 30) * 1000);
+        return;
+      }
+      const key = result.dataTime ?? ask;
+      f.resolved.set(ask, key);
+      f.meta.set(key, { dataTime: key, basis: result.basis ?? 'observed', run: result.run ?? null });
+      if (key === f.shown || key === f.next) { f.loading = null; setState(l, 'ok'); tagsChanged(); return; }
+      const url = URL.createObjectURL(result.blob);
+      try {
+        const { texture, bytes } = await loadPicture(url, l.width);
+        if (stale()) { texture.dispose(); return; }
+        f.loading = null;
+        ctx.uploadTexture?.(texture);
+        layerBudget.add(texture, bytes, () => {
+          // the budget took a spare back
+          texture.dispose();
+          for (const [k, held] of f.spare) if (held.texture === texture) f.spare.delete(k);
+          // (or, while the layer is hidden, the frame it showed)
+          if (l.textures[0] === texture) { l.textures[0] = l.textures[1]; f.shown = f.next; l.textures[1] = null; f.next = null; f.mix = 0; }
+          else if (l.textures[1] === texture) { l.textures[1] = null; f.next = null; f.mix = 0; }
+        }, true);
+        fadeTo(l, key, texture);
+      } catch (error) {
+        if (!stale()) { f.loading = null; lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${key} did not decode`, /** @type {any} */ (error)?.message ?? error); }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+  }
+
+  /**
+   * Pick the layer's frame for the scene date and move to it. A new choice rests PICK_REST
+   * before it is loaded, so a timeline drag loads only where it stops.
+   * @param {LayerState} l @param {boolean} [now] - the choice has rested (a retry, a new frame list)
+   */
+  function step(l, now = false) {
+    const f = l.feed;
+    if (disposed || !f || !l.wanted) return;
+    if (!weather?.available) { setState(l, 'noservice'); return; }
+    const info = weather.layer(l.def.layer);
+    if (!info) { setState(l, weather.catalogueNow ? 'nodata' : 'loading'); return; }
+    if (!info.enabled || !info.available) { setState(l, 'off'); return; }
+    const want = l.def.time === 'clock' ? (ctx.date?.() ?? Date.now()) : l.def.time;
+    const pick = pickFrame(weather.frames(l.def.layer), info.time, want);
+    const target = pick.key ?? pick.ask;
+    const at = performance.now();
+    if (target !== f.lastPick) { f.lastPick = target; f.pickedAt = at; if (!now) return; }
+    else if (!now && at - f.pickedAt < PICK_REST) return;
+    if (pick.state === 'nodata' || target === null || target === f.none) {
+      if (pick.state !== 'loading') setState(l, 'nodata');
+      return;
+    }
+    const key = f.resolved.get(target) ?? target;
+    if (key === (f.next ?? f.shown)) {
+      if (f.state !== 'ok') setState(l, 'ok');
+      // (a frame that has grown stale says so on its tag)
+      const stale = isStale(info.time, key, typeof want === 'number' ? want : Date.now());
+      if (stale !== f.stale) { f.stale = stale; tagsChanged(); }
+      return;
+    }
+    if (f.loading === target) return;
+    if (key === f.shown && f.next) {
+      // back to the frame the fade was leaving: the fade turns round where it is
+      const leaving = l.textures[0];
+      l.textures[0] = l.textures[1]; l.textures[1] = leaving;
+      f.shown = f.next; f.next = key; f.mix = 1 - f.mix;
+      update();
+      ctx.requestFrame();
+      tagsChanged();
+      return;
+    }
+    const spare = f.spare.get(key);
+    if (spare) { f.spare.delete(key); fadeTo(l, key, spare.texture); return; }
+    if (pick.state === 'loading' && f.state !== 'loading') setState(l, 'loading');
+    loadFrame(l, target);
+  }
+
+  /** @param {LayerState} l */
+  function watch(l) {
+    const f = /** @type {FeedState} */ (l.feed);
+    if (f.unwatch || !weather) { step(l, true); return; }
+    f.unwatch = weather.watch(l.def.layer, () => { f.none = null; f.resolved.clear(); step(l, true); update(); });
+    f.timer = setInterval(() => step(l), PICK_REST);
+    step(l, true);
+  }
+
+  /** @param {LayerState} l */
+  function unwatch(l) {
+    const f = /** @type {FeedState} */ (l.feed);
+    f.unwatch?.();
+    f.unwatch = null;
+    clearInterval(f.timer);
+    clearTimeout(f.retry);
+    f.timer = f.retry = undefined;
+    for (const held of f.spare.values()) drop(held);
+    f.spare.clear();
+    f.resolved.clear();
+    f.shown = f.next = f.loading = f.lastPick = f.none = null;
+    f.mix = 0;
+  }
 
   /** @param {LayerState} l */
   function release(l) {
     l.load++;
     l.wanted = false;
+    if (l.feed) unwatch(l);
     l.textures.forEach((t, i) => {
       if (!t) return;
       layerBudget.remove(t);
@@ -152,6 +352,12 @@ export function sphereLayers(cfg, ctx, o) {
     if (l.wanted) return;
     l.wanted = true;
     const gen = ++l.load;
+    if (l.feed) {
+      // the frame shown and the one it fades to, at a width the budget has room for
+      l.width = loadWidth(2, layerBudget.inUse);
+      watch(l);
+      return;
+    }
     // a loop that would not fit beside what is in use loads smaller
     l.width = loadWidth(l.def.frames.length, layerBudget.inUse);
     l.def.frames.forEach((src, i) => {
@@ -177,7 +383,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @param {LayerState} l */
   function idle(l) {
     for (const t of l.textures) if (t) layerBudget.use(t, false);
-    if (l.timer !== undefined || !l.textures.some(Boolean)) return;
+    if (l.timer !== undefined || !(l.textures.some(Boolean) || l.feed?.unwatch)) return;
     l.timer = setTimeout(() => { l.timer = undefined; if (!(weight(l) > 0)) release(l); }, RELEASE_AFTER);
   }
 
@@ -188,6 +394,12 @@ export function sphereLayers(cfg, ctx, o) {
       const w = Math.min(1, Math.max(0, weight(l)));
       if (w > 0) want(l); else idle(l);
       // a loop plays once every picture is in; until then its first picture stands
+      if (l.feed) {
+        // no data for the scene date hides the layer; while its frame is fetched the last one stays up, dimmed
+        const shown = l.feed.state === 'ok' ? w : l.feed.state === 'loading' ? w * 0.5 : 0;
+        const fading = !!l.textures[1];
+        return { weight: l.textures[0] ? shown : 0, blend: l.def.blend, from: 0, to: fading ? 1 : 0, mix: fading ? l.feed.mix : 0 };
+      }
       const at = loaded(l) ? loopAt(l.def.frames.length, l.def.interval, l.def.crossfade, l.elapsed) : { from: 0, to: 0, mix: 0 };
       return { weight: l.textures[at.from] && l.textures[at.to] ? w : 0, blend: l.def.blend, ...at };
     });
@@ -209,6 +421,19 @@ export function sphereLayers(cfg, ctx, o) {
     tick(dt) {
       let playing = false;
       for (const l of layers) {
+        const f = l.feed;
+        if (f) {
+          // the fade from the frame shown to the one that arrived
+          if (!l.textures[1]) continue;
+          f.mix = Math.min(1, f.mix + dt / Math.max(1, l.def.crossfade));
+          if (f.mix >= 1) {
+            stash(l);
+            l.textures[0] = l.textures[1]; f.shown = f.next;
+            l.textures[1] = null; f.next = null; f.mix = 0;
+          }
+          playing = true;
+          continue;
+        }
         if (l.def.frames.length < 2 || !(weight(l) > 0) || !loaded(l)) continue;
         l.elapsed += dt;
         playing = true;
@@ -221,10 +446,34 @@ export function sphereLayers(cfg, ctx, o) {
       const l = at ? layers.find((x) => x.def.id === at.layer) : undefined;
       if (!at || !l) return false;
       const v = typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : null;
+      const before = weight(l) > 0;
       if (at.key === 'opacity') l.opacity = v; else l.visible = v;
       update();
       ctx.requestFrame();
+      if (l.feed && before !== weight(l) > 0) tagsChanged();
       return true;
+    },
+    tags() {
+      /** @type {(import('./frames.js').LayerTag & { line: string })[]} */
+      const out = [];
+      for (const l of layers) {
+        const f = l.feed;
+        if (!f || !(weight(l) > 0)) continue;
+        const info = weather?.layer(l.def.layer) ?? null;
+        const key = f.next ?? f.shown;
+        const meta = key && (f.state === 'ok' || f.state === 'loading') ? f.meta.get(key) : undefined;
+        const want = l.def.time === 'clock' ? (ctx.date?.() ?? Date.now()) : l.def.time === 'latest' ? Date.now() : l.def.time;
+        const stale = f.state === 'ok' && !!meta && isStale(info?.time, meta.dataTime, want);
+        /** @type {import('./frames.js').LayerTag} */
+        const tag = {
+          id: l.def.id, layer: info?.id ?? /** @type {string} */ (l.def.layer), name: info?.name ?? /** @type {string} */ (l.def.layer),
+          credit: info?.credit?.credit_short ?? '', state: f.state,
+          dataTime: meta?.dataTime ?? null, basis: meta?.basis ?? null, run: meta?.run ?? null,
+          stale, source: info?.credit ?? null
+        };
+        out.push({ ...tag, line: tagLine(tag) });
+      }
+      return out;
     },
     dispose() {
       disposed = true;
@@ -237,6 +486,7 @@ export function sphereLayers(cfg, ctx, o) {
         slots: slots.map((s) => ({ layer: /** @type {any} */ (layers[s.layer]).def.id, frame: s.frame, weight: s.weight, blend: s.blend })),
         weights: mats.flatMap((mat) => [.../** @type {any} */ (mat.uniforms).uWeights.value]),
         layers: Object.fromEntries(layers.map((l) => [l.def.id, {
+          ...(l.feed ? { layer: l.def.layer, state: l.feed.state, shown: l.feed.shown, next: l.feed.next, mix: l.feed.mix, spare: [...l.feed.spare.keys()] } : {}),
           weight: weight(l), loaded: l.textures.filter(Boolean).length, of: l.def.frames.length, width: l.width,
           playing: l.def.frames.length > 1 && weight(l) > 0 && loaded(l), elapsed: l.elapsed, releasing: l.timer !== undefined
         }])),

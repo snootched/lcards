@@ -1,0 +1,41 @@
+# Catalogue layers (astro-weather.spec.js): weather layers from the catalogue on a sphere.
+# The harness runs with ?weather=1, so their pictures come from the sample weather service
+# (tests/helpers/sample-weather.js), never from the integration or a provider.
+# clouds is always on; rain (an alias of precipitation) shows the newest frame; air follows the
+# scene clock and a console key; sea is a layer nobody enabled.
+type: custom:lcards-astrometrics-card
+id: astro_weather
+console: weather_test
+height: 400
+clock:
+  date: now
+  rate: live
+camera:
+  view: near
+  views:
+    near: { target: [0, 0, 0], yaw: 0, tilt: 0, distance: 90 }
+objects:
+  - type: sphere
+    id: earth
+    radius: 20
+    line_width: 0
+    image: builtin:earth_blue_marble
+    layers:
+      - layer: clouds
+        crossfade: 400
+      - layer: rain
+        time: latest
+        opacity: 0.8
+      - id: air
+        layer: air-temperature
+        crossfade: 0
+        visible:
+          when:
+            key: air.on
+            state: true
+      - id: sea
+        layer: sea_temperature
+        visible:
+          when:
+            key: sea.on
+            state: true

@@ -27,6 +27,7 @@ import '../editor/components/pack-explorer/lcards-pack-explorer-tab.js';
 import '../editor/components/shared/lcards-form-section.js';
 import './components/lcards-sound-config-tab.js';
 import './components/lcards-fonts-tab.js';
+import './components/lcards-weather-sources-tab.js';
 import './components/lcards-storage-explorer-tab.js';
 import './components/lcards-about-tab.js';
 import './components/lcards-users-devices-tab.js';
@@ -45,7 +46,7 @@ const CATEGORY_ICONS = {
 
 export class LCARdSConfigPanel extends LitElement {
   /** Tab names for links (?tab=theme); the value is the tab index. */
-  static TAB_NAMES = { welcome: 0, helpers: 1, theme: 2, connectivity: 3, sounds: 4, fonts: 5, users: 6, packs: 7, storage: 8 };
+  static TAB_NAMES = { welcome: 0, helpers: 1, theme: 2, connectivity: 3, sounds: 4, fonts: 5, users: 6, packs: 7, storage: 8, weather: 9 };
 
   static properties = {
     hass: { type: Object },
@@ -660,6 +661,10 @@ export class LCARdSConfigPanel extends LitElement {
             <ha-icon icon="mdi:format-font"></ha-icon>
             Fonts
           </ha-tab-group-tab>
+          <ha-tab-group-tab value="9" ?active=${this._selectedTab === 9}>
+            <ha-icon icon="mdi:weather-partly-cloudy"></ha-icon>
+            Weather sources
+          </ha-tab-group-tab>
           <ha-tab-group-tab value="6" ?active=${this._selectedTab === 6}>
             <ha-icon icon="mdi:account-multiple-outline"></ha-icon>
             Users & Devices
@@ -724,6 +729,8 @@ export class LCARdSConfigPanel extends LitElement {
         return this._renderPackExplorerTab();
       case 8:
         return this._isAdmin() ? this._renderStorageTab() : html``;
+      case 9:
+        return html`<lcards-weather-sources-tab .hass=${this.hass}></lcards-weather-sources-tab>`;
       default:
         return html`<div>Unknown tab</div>`;
     }

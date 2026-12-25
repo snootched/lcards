@@ -19,7 +19,7 @@ test('the layer list: ids, a still picture or a loop, defaults and limits', () =
         null,
     ]);
     assert.deepEqual(layers.map((l) => l.id), ['sst', 'layer#2', 'radar']);
-    assert.deepEqual(layers[0], { id: 'sst', frames: ['/local/sst.png'], interval: 400, crossfade: 800, opacity: 0.6, visible: true, blend: 0 });
+    assert.deepEqual(layers[0], { id: 'sst', frames: ['/local/sst.png'], layer: null, time: 'clock', interval: 400, crossfade: 800, opacity: 0.6, visible: true, blend: 0 });
     assert.equal(layers[1].blend, 2);
     assert.equal(layers[1].visible, false);
     // a loop's fade is never longer than its step
