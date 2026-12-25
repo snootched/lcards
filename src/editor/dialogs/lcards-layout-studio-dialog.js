@@ -9,6 +9,15 @@
  * (tracks / areas / surfaces). Each card gets a tab with an inline
  * `hui-card-element-editor` + placement controls.
  *
+ * The Starters tab (layout-studio/starters-tab.js) is a gallery of layout starters:
+ * frames and whole consoles. One can be tried first: the preview shows it
+ * (`_trying`) and the other tabs wait until Keep or Discard. A console starter's
+ * declaration is sent to the integration when the Studio is saved.
+ *
+ * `target` says what is edited: a layout card (the default) or a layout view (the
+ * view's edit bar opens the Studio on its own config; the preview is still a
+ * layout card, which draws the same grid).
+ *
  * Owns one preview + one overlay for its lifetime (destroyed on close), so the
  * duplicate-overlay / alignment issues of in-dialog editing don't arise. Mutates a
  * working copy and emits `config-changed`; the card's GUI editor relays it to HA.
@@ -40,6 +49,10 @@ import '../../views/lcards-grid-edit-overlay.js';
 import { layoutCardSchema } from '../../cards/schemas/layout-card-schema.js';
 import { whenHolds } from '../utils/applies-when.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
+import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
+import { starterGalleryStyles } from './starter-gallery-styles.js';
+import { renderStartersTab, buildStarter } from './layout-studio/starters-tab.js';
+import { LAYOUT_STARTERS } from '../../core/layout-starters/index.js';
 
 const ALIGN_V_OPTIONS = [
     { value: 'stretch', label: 'Stretch (default)' },
@@ -91,8 +104,14 @@ export class LCARdSLayoutStudioDialog extends LitElement {
     static get properties() {
         return {
             hass:           { attribute: false },
+            target:         { attribute: false }, // 'card' | 'view'
             _workingConfig: { state: true },
-            _activeTab:     { state: true },   // 'layout' | 'card-<index>' | 'yaml'
+            _activeTab:     { state: true },   // 'starters' | 'layout' | 'card-<index>' | 'yaml'
+            _openStarter:   { state: true },
+            _starterAnswers: { state: true },
+            _starterMessage: { state: true },
+            _trying:        { state: true },
+            _catalogue:     { state: true },
         };
     }
 
@@ -100,6 +119,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._handled       = false;  // reset so the new session can save/cancel once
         this._initialConfig = JSON.parse(JSON.stringify(value ?? {}));
         this._workingConfig = JSON.parse(JSON.stringify(value ?? {}));
+        // a layout with no cards yet starts from the starters
+        this._activeTab = (this._workingConfig.cards ?? []).length ? 'layout' : 'starters';
     }
     get config() { return this._workingConfig; }
 
@@ -110,14 +131,39 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._workingConfig = {};
         this._handled       = false;  // true after the first save or cancel; prevents ha-dialog's
                                       // async 'closed' event from re-dispatching config-changed
-        this._activeTab = 'layout'; // 'layout' | 'card-<index>' | 'yaml'
+        this._activeTab = 'layout'; // 'starters' | 'layout' | 'card-<index>' | 'yaml'
+        /** @type {'card' | 'view'} what is edited */
+        this.target = 'card';
+        /** @type {string | null} the open starter in the Starters tab */
+        this._openStarter = null;
+        /** @type {Record<string, Record<string, any>>} what was answered for each starter */
+        this._starterAnswers = {};
+        /** @type {{ starter: string, type: 'error' | 'success', text: string } | null} */
+        this._starterMessage = null;
+        /** @type {{ id: string, config: Record<string, any> } | null} the starter in the preview, not yet kept */
+        this._trying = null;
+        /** @type {any} the weather catalogue, null until read (or without the integration) */
+        this._catalogue = null;
+        /** @type {Map<string, any>} declarations of the consoles the starters built, sent on Save */
+        this._declarations = new Map();
+        /** @type {any} */
+        this._tryTimer = undefined;
         this._previewEl = null;
         this._overlayEl = null;
         this._pickerDialog = null;
     }
 
+    connectedCallback() {
+        super.connectedCallback();
+        // the weather layers an administrator enabled: what a console starter's layer question offers
+        Promise.resolve(window.lcards?.core?.weatherLayerService?.catalogue?.(true)).then((catalogue) => {
+            if (catalogue?.layers) this._catalogue = catalogue;
+        }, () => { /* no integration: the starter takes the ids as written */ });
+    }
+
     disconnectedCallback() {
         super.disconnectedCallback();
+        clearTimeout(this._tryTimer);
         this._dockWidthUnsub?.();
         this._dockWidthUnsub = this._dockWidthCanvas = null;
         this._realGridObserver?.disconnect();
@@ -138,6 +184,97 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             return;
         }
         this._syncCanvas();
+    }
+
+    /**
+     * The config the preview and the overlay show: the working copy, or the starter being
+     * tried. A view's height is the window's; in the preview it fills the canvas.
+     */
+    get _shown() {
+        const config = this._trying?.config ?? this.config ?? {};
+        return this.target === 'view' ? { ...config, layout: { ...(config.layout ?? {}), height: '100%' } } : config;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Starters
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Show a starter in the preview without changing the working copy.
+     * @param {any} starter
+     */
+    _tryStarter(starter) {
+        try {
+            this._trying = { id: starter.id, config: buildStarter(this, starter).config };
+            this._starterMessage = null;
+        } catch (error) {
+            this._trying = null;
+            this._starterMessage = { starter: starter.id, type: 'error', text: String(/** @type {any} */ (error)?.message ?? error) };
+        }
+    }
+
+    /** Drop the starter being tried: the preview shows the working copy again */
+    _discardTry() {
+        clearTimeout(this._tryTimer);
+        this._trying = null;
+    }
+
+    /** Commit the starter being tried */
+    _keepTry() {
+        const starter = /** @type {any} */ (this._trying && { id: this._trying.id });
+        clearTimeout(this._tryTimer);
+        if (starter) this._useStarter(starter, { asked: true });
+    }
+
+    /**
+     * Put a starter into the working copy in place of its grid and cards; asks first when
+     * there are cards to lose (a starter kept from the preview was seen already).
+     * @param {{ id: string }} ref
+     * @param {{ asked?: boolean }} [opts]
+     */
+    async _useStarter(ref, { asked = false } = {}) {
+        const starter = /** @type {any} */ (LAYOUT_STARTERS.find((s) => s.id === ref.id));
+        if (!starter) return;
+        if (!asked && (this.config?.cards ?? []).length) {
+            const ok = await showConfirmDialog({
+                title: 'Replace this layout?',
+                message: `The starter replaces the grid and the cards of this ${this.target === 'view' ? 'view' : 'card'} with its own. Cancel in the Studio brings them back.`,
+                confirmText: 'Replace',
+                startEl: this
+            });
+            if (!ok) return;
+        }
+        let out;
+        try {
+            out = buildStarter(this, starter);
+        } catch (error) {
+            this._starterMessage = { starter: starter.id, type: 'error', text: String(/** @type {any} */ (error)?.message ?? error) };
+            return;
+        }
+        if (out.built.declaration && out.built.console) this._declarations.set(out.built.console, out.built.declaration);
+        this._trying = null;
+        this._starterMessage = { starter: starter.id, type: 'success', text: `${starter.title} is in the layout. Its cards have their own tabs now; nothing is saved until you save.` };
+        lcardsLog.debug('[LayoutStudio] Used layout starter', starter.id);
+        this._commit(out.config);
+    }
+
+    /**
+     * A console's scope and defaults live with the integration: declare the consoles the
+     * starters built that are still in the layout. Without the integration (or for someone
+     * who is not an administrator) a console works from the defaults in its bindings.
+     */
+    async _declareConsoles() {
+        if (!this._declarations.size || !this.hass?.user?.is_admin) return;
+        if (!window.lcards?.core?.integrationService?.capabilities?.has?.('console_state')) return;
+        const text = JSON.stringify(this._workingConfig ?? {});
+        for (const [id, declaration] of this._declarations) {
+            if (!text.includes(`"console":${JSON.stringify(id)}`)) continue;
+            try {
+                await this.hass.connection.sendMessagePromise({ type: 'lcards/console/declare', console: id, scope: declaration.scope, keys: declaration.keys });
+            } catch (error) {
+                lcardsLog.warn('[LayoutStudio] could not declare the console; it will be kept per device, with the defaults in its cards', error);
+            }
+        }
     }
 
     _cardIndexFromTab() {
@@ -167,7 +304,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         }
         this._previewEl.editing = true;
         this._previewEl.hass = this.hass;
-        this._previewEl.setConfig?.(JSON.parse(JSON.stringify(this.config ?? {})));
+        this._previewEl.setConfig?.(JSON.parse(JSON.stringify(this._shown)));
 
         // Observe the real grid so the overlay's ghost can mirror content-sized
         // tracks (auto / min-content) — otherwise the empty ghost diverges from the
@@ -204,16 +341,19 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             requestAnimationFrame(() => this._overlayEl?.refresh?.());
             setTimeout(() => this._overlayEl?.refresh?.(), 250);
         }
-        const { columns, rows, areas, gap } = parseLayoutConfig(this.config?.layout);
+        const shown = this._shown;
+        const { columns, rows, areas, gap } = parseLayoutConfig(shown.layout);
         const o = this._overlayEl;
         o.hass        = this.hass;
         o.columns     = columns;
         o.rows        = rows;
         o.areas       = areas;
         o.gap         = gap;
-        o.cardConfigs = this.config?.cards ?? [];
+        o.cardConfigs = shown.cards ?? [];
         o.getCardElements = () => /** @type {any} */ (this._previewEl)?._cardElements ?? [];
-        o.layout      = this.config?.layout ?? {};
+        o.layout      = shown.layout ?? {};
+        // a starter being tried is looked at, not edited: the grid tools wait for Keep or Discard
+        o.style.display = this._trying ? 'none' : '';
     }
 
     /** Feed the overlay the real grid's resolved px track sizes so its ghost grid
@@ -227,15 +367,16 @@ export class LCARdSLayoutStudioDialog extends LitElement {
 
     /** Push a live preview of the working config without re-rendering the studio. */
     _refreshPreview() {
-        this._previewEl?.setConfig?.(JSON.parse(JSON.stringify(this.config ?? {})));
+        const shown = this._shown;
+        this._previewEl?.setConfig?.(JSON.parse(JSON.stringify(shown)));
         if (this._overlayEl) {
-            const { columns, rows, areas, gap } = parseLayoutConfig(this.config?.layout);
+            const { columns, rows, areas, gap } = parseLayoutConfig(shown.layout);
             this._overlayEl.columns = columns;
             this._overlayEl.rows = rows;
             this._overlayEl.areas = areas;
             this._overlayEl.gap = gap;
-            this._overlayEl.cardConfigs = this.config?.cards ?? [];
-            this._overlayEl.layout = this.config?.layout ?? {};
+            this._overlayEl.cardConfigs = shown.cards ?? [];
+            this._overlayEl.layout = shown.layout ?? {};
         }
     }
 
@@ -336,24 +477,29 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                         <!-- Left: config tabs -->
                         <div class="config-panel">
                             <ha-tab-group @wa-tab-show=${this._handleTabChange}>
-                                <ha-tab-group-tab value="layout" ?active=${this._activeTab === 'layout'}>
+                                <ha-tab-group-tab value="starters" ?active=${this._activeTab === 'starters'}>
+                                    <ha-icon icon="mdi:rocket-launch-outline"></ha-icon>
+                                    Starters
+                                </ha-tab-group-tab>
+                                <ha-tab-group-tab value="layout" ?active=${this._activeTab === 'layout'} ?disabled=${!!this._trying}>
                                     <ha-icon icon="mdi:grid"></ha-icon>
                                     Layout
                                 </ha-tab-group-tab>
                                 ${cards.map((c, i) => html`
-                                    <ha-tab-group-tab value="card-${i}" ?active=${this._activeTab === `card-${i}`}>
+                                    <ha-tab-group-tab value="card-${i}" ?active=${this._activeTab === `card-${i}`} ?disabled=${!!this._trying}>
                                         <ha-icon icon="mdi:card-outline"></ha-icon>
                                         ${i + 1}: ${(c.type ?? 'card').replace('custom:', '')}
                                     </ha-tab-group-tab>
                                 `)}
-                                <ha-tab-group-tab value="yaml" ?active=${this._activeTab === 'yaml'}>
+                                <ha-tab-group-tab value="yaml" ?active=${this._activeTab === 'yaml'} ?disabled=${!!this._trying}>
                                     <ha-icon icon="mdi:code-braces"></ha-icon>
                                     YAML
                                 </ha-tab-group-tab>
                             </ha-tab-group>
 
                             <div class="tab-content">
-                                ${this._activeTab === 'layout' ? this._renderLayoutTab()
+                                ${this._activeTab === 'starters' ? renderStartersTab(this)
+                                : this._activeTab === 'layout' ? this._renderLayoutTab()
                                 : this._activeTab === 'yaml'   ? this._renderYamlTab()
                                 : this._renderCardTab(activeIdx)}
                             </div>
@@ -374,7 +520,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                     <ha-button slot="secondaryAction" appearance="plain" @click=${this._handleCancel}>
                         Cancel
                     </ha-button>
-                    <ha-button slot="primaryAction" variant="brand" @click=${this._handleSave}>
+                    <ha-button slot="primaryAction" variant="brand" ?disabled=${!!this._trying} @click=${this._handleSave}>
                         <ha-icon icon="mdi:check" slot="start"></ha-icon>
                         Save
                     </ha-button>
@@ -721,8 +867,9 @@ export class LCARdSLayoutStudioDialog extends LitElement {
     }
 
     _handleSave() {
-        if (this._handled) return;
+        if (this._handled || this._trying) return;
         this._handled = true;
+        this._declareConsoles();
         this.dispatchEvent(new CustomEvent('config-changed', {
             detail: { config: this._workingConfig }, bubbles: true, composed: true,
         }));
@@ -764,6 +911,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             studioDialogStyles,
             entranceSettingsStyles,
             messageStyles,
+            starterGalleryStyles,
             css`
                 :host { display: block; }
 
@@ -804,6 +952,11 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 @media (max-width: ${DOCK_SHEET_BREAKPOINT}px) {
                     .canvas.dock-open { padding-right: 0; }
                 }
+
+                .tab-header { display: flex; margin-bottom: var(--ha-space-2); }
+                .starter-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-3); }
+                .starter-link { margin-bottom: var(--ha-space-3); }
+                .starter-detail lcards-message { display: block; margin-bottom: var(--ha-space-3); }
 
                 .layout-tab { display: flex; flex-direction: column; gap: 12px; }
                 .yaml-tab { display: flex; flex-direction: column; height: 100%; }

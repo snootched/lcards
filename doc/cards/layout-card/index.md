@@ -140,15 +140,16 @@ On a [Layout View](../layout-view/) the same grid is edited right on the dashboa
 
 ## Starters
 
-**A starter builds a whole console into a layout card from a few answers: a grid, the cards in it, and the wiring between them.** Open the layout card's editor and choose **Start from a starter**.
+**A starter builds a grid and its cards from a few answers: an empty LCARS frame, or a whole console with the wiring between its cards.** Open the Layout Studio and choose the **Starters** tab; a card with no cards yet opens there.
 
-- The result is ordinary cards. They are yours to edit afterwards in the Layout Studio, and nothing refers back to the starter.
-- A starter replaces the card's grid and its cards, and asks first when the card already has cards. Nothing is saved until you save the card.
-- A console starter also sets up its console with the integration: where control values are kept (per device, per user or shared) and each control's starting value. That needs an administrator; for anyone else the console still works, kept per device.
+- Each starter has a picture, a few settings, and the YAML it builds. **Try in the preview** shows it without changing anything; **Keep** or **Use this starter** puts it into the layout.
+- The result is ordinary cards. They are yours to edit afterwards in the Studio's other tabs, and nothing refers back to the starter.
+- A starter replaces the card's grid and its cards, and asks first when the card already has cards. Nothing is saved until you save the Studio and the card.
+- A console starter also sets up its console with the integration when you save: where control values are kept (per device, per user or shared) and each control's starting value. That needs an administrator; for anyone else the console still works, kept per device.
 
 | Starter | Builds |
 |---|---|
-| Weather console | A globe with real day and night and the [weather layers](../astrometrics/layers#weather-layers) you name, a button and an opacity slider for each layer, readouts from a weather entity, and a [timeline](../../core/console-state#a-slider-on-a-key) with NOW and PLAY. Tablet, desktop or phone arrangement. Enable the layers in [Weather Sources](../../configuration/weather-sources) first |
+| Weather console | A globe with real day and night and the [weather layers](../astrometrics/layers#weather-layers) you tick (the enabled ones are offered), a button and an opacity slider for each layer, readouts from a weather entity, and a [timeline](../../core/console-state#a-slider-on-a-key) with NOW and PLAY. Tablet, desktop or phone arrangement. Enable the layers in [Weather Sources](../../configuration/weather-sources) first |
 
 ## Coming from custom:layout-card
 

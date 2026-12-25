@@ -34,6 +34,7 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 import { editorStyles } from '../base/editor-styles.js';
 import { messageStyles } from '../base/surface-styles.js';
 import { studioDialogStyles } from './studio-dialog-styles.js';
+import { starterGalleryStyles } from './starter-gallery-styles.js';
 import { astrometricsSchema, objectSchema } from '../../cards/schemas/astrometrics-schema.js';
 import { TYPE_GUIDE } from '../../core/astrometrics/names.js';
 import { objectBranch, objectSummary, freshId, newObject, viewScale, reshape, OBJECT_GROUPS, groupOf, keysBound } from './astro-studio/schema-fields.js';
@@ -758,6 +759,7 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
       editorStyles,
       studioDialogStyles,
       messageStyles,
+      starterGalleryStyles,
       css`
         :host { display: block; }
         /* The MSD studio's split: a third for the forms, two thirds for the scene.
@@ -795,7 +797,6 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
         .start-view { margin-top: var(--ha-space-3); }
         .start-view .field-label { display: block; font-weight: var(--ha-font-weight-medium); }
         .views-section > .hint { margin-bottom: var(--ha-space-2); }
-        .starter-group { margin-bottom: var(--ha-space-3); }
         .starter-tile.clash .starter-picture { opacity: 0.4; }
         .starter-note { display: flex; align-items: flex-start; gap: var(--ha-space-1); margin-top: var(--ha-space-1); padding: 0 var(--ha-space-2);
           font-size: var(--ha-font-size-m, 14px); font-weight: var(--ha-font-weight-medium); color: var(--primary-text-color); }
@@ -809,29 +810,9 @@ export class LCARdSAstrometricsStudioDialog extends LitElement {
         .scale-bar { display: flex; align-items: center; gap: var(--ha-space-2); margin-top: var(--ha-space-2);
           color: var(--lcards-moonlight); font-size: var(--ha-font-size-s, 12px); pointer-events: none; }
         .scale-line { height: 6px; box-sizing: border-box; border: var(--ha-border-width-md) solid currentColor; border-top: none; }
-        .starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--ha-space-3); }
-        .starter-tile { display: flex; flex-direction: column; gap: var(--ha-space-1); padding: 0 0 var(--ha-space-2); text-align: start; cursor: pointer;
-          font: inherit; color: inherit; background: none; overflow: hidden;
-          border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-lg); }
-        .starter-tile:hover, .starter-tile:focus-visible { border-color: var(--primary-color); outline: none; }
-        .starter-tile .starter-title, .starter-tile .starter-summary { padding: 0 var(--ha-space-2); }
-        .starter-title { font-weight: var(--ha-font-weight-medium); }
-        .starter-summary { font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); }
-        .starter-picture { position: relative; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; background: black; }
-        .starter-picture ha-icon { --mdc-icon-size: 32px; color: var(--secondary-text-color); }
-        .starter-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .starter-detail > .starter-picture { border-radius: var(--ha-border-radius-lg); overflow: hidden; margin-bottom: var(--ha-space-3); }
-        .starter-detail-title { display: flex; align-items: center; gap: var(--ha-space-2); margin: 0 0 var(--ha-space-2); }
-        .starter-description { margin: 0 0 var(--ha-space-2); }
-        .starter-adds { margin: 0 0 var(--ha-space-3); }
         .starter-units { display: flex; align-items: center; gap: var(--ha-space-1); margin: 0 0 var(--ha-space-2); }
         .starter-units ha-icon { --mdc-icon-size: 18px; flex-shrink: 0; }
         .starter-fit { margin: 0 0 var(--ha-space-2); }
-        .starter-detail lcards-form-section { margin-bottom: var(--ha-space-3); }
-        .starter-yaml { max-height: 320px; overflow: auto; margin: 0; padding: var(--ha-space-2) var(--ha-space-3);
-          font-family: var(--ha-font-family-code, monospace); font-size: var(--ha-font-size-s, 12px); white-space: pre;
-          border-radius: var(--ha-border-radius-md); background-color: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); }
-        .starter-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ha-space-2); }
         .toolbar-status { display: inline-block; color: white; font-size: var(--ha-font-size-m, 14px); padding: var(--ha-space-1) var(--ha-space-3);
           border-radius: var(--ha-border-radius-pill); background: rgba(0, 0, 0, 0.6); max-width: 48ch; }
       `

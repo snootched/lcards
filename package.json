@@ -30,6 +30,7 @@
     "generate:llm-schema": "node scripts/generate-llm-schema.js",
     "validate:config": "node --no-maglev scripts/lcards-validate.mjs",
     "astro:pictures": "node scripts/astro-pictures.mjs",
+    "layout:pictures": "node scripts/layout-pictures.mjs",
     "picker:pictures": "node scripts/picker-pictures.mjs",
     "connectivity:pictures": "node scripts/connectivity-pictures.mjs",
     "chart:pictures": "node scripts/chart-type-pictures.mjs",

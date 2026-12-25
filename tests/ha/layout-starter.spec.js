@@ -1,9 +1,10 @@
 /**
  * Layout starters in Home Assistant's real card dialog on the dev instance, with a real
- * mouse and keyboard: the layout card editor's "Start from a starter" opens the starter
- * dialog, its questions are answered, and Create hands Home Assistant a whole weather
- * console. Every check reads what the dialog would save. The console is declared with the
- * integration (its scope and every key's default). Needs `npm run build`.
+ * mouse and keyboard: the layout card editor opens the Layout Studio, a blank card lands on
+ * its Starters tab, the gallery shows each starter with its picture, a starter's questions
+ * are answered, it is tried in the preview and kept, and Save hands Home Assistant a whole
+ * weather console. Every check reads what the dialog would save. The console is declared
+ * with the integration when the Studio is saved, not before. Needs `npm run build`.
  *
  * Uses the console lcards_test_starter, removed afterwards.
  */
@@ -14,6 +15,7 @@ import { startDialog, openDialog, closeDialog, held, typeInto, clickOn, choose }
 const TOKEN = readToken();
 const DEVICE = '1c4d5e57-0000-4000-8000-0000000c57a7';
 const CONSOLE = 'lcards_test_starter';
+const STUDIO = 'lcards-layout-studio-dialog';
 
 test.skip(!TOKEN, 'HA_TOKEN (or .ha-token) not set: skipping real-HA tests');
 test.setTimeout(180_000);
@@ -43,22 +45,44 @@ test.afterAll(async () => {
     }
 });
 
-test('a starter builds a whole weather console into the card Home Assistant would save, and declares its console', async () => {
-    await openDialog(page, { type: 'custom:lcards-layout-card', layout: { 'grid-template-columns': '1fr', 'grid-template-rows': '1fr' }, cards: [], view_layout: { 'grid-area': 'main' } }, 'lcards-layout-card-editor');
-    await clickOn(page, 'ha-button[data-action="starters"]');
-    const dialog = page.locator('lcards-layout-starter-dialog');
-    // (the dialog's own box is in the top layer: its first question is what shows)
-    await expect(dialog.locator('ha-selector[data-param="console_id"]')).toBeVisible();
-    // the questions, answered with the keyboard and the mouse
-    await typeInto(page, 'lcards-layout-starter-dialog ha-selector[data-param="console_id"]', CONSOLE);
-    await choose(page, 'lcards-layout-starter-dialog ha-selector[data-param="scope"]', 'Shared: every display shows the same');
-    await typeInto(page, 'lcards-layout-starter-dialog ha-selector[data-param="longitude"]', '-79.4');
-    await typeInto(page, 'lcards-layout-starter-dialog ha-selector[data-param="layers"]', 'clouds, rain, air-temperature');
-    await typeInto(page, 'lcards-layout-starter-dialog ha-selector[data-param="weather"]', '');
-    await choose(page, 'lcards-layout-starter-dialog ha-selector[data-param="arrangement"]', 'Phone: one column');
-    await clickOn(page, 'lcards-layout-starter-dialog ha-button[slot="primaryAction"]');
-    await expect(dialog).toHaveCount(0);
+const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 
+test('a blank card opens the Studio on Starters; a console is answered, tried, kept and saved, and its console declared on Save', async () => {
+    const blank = { type: 'custom:lcards-layout-card', layout: { 'grid-template-columns': '1fr', 'grid-template-rows': '1fr' }, cards: [], view_layout: { 'grid-area': 'main' } };
+    await openDialog(page, blank, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    // the gallery: a group for consoles, the weather console's tile with its picture
+    const tile = studio.locator('lcards-form-section[data-group="console"] button[data-starter="weather_console"]');
+    await expect(tile).toBeVisible();
+    await expect.poll(() => tile.locator('img').evaluate((/** @type {HTMLImageElement} */ img) => img.naturalWidth)).toBeGreaterThan(0);
+    await tile.click();
+    await expect(studio.locator('[data-starter-detail="weather_console"] ha-selector[data-param="console_id"]')).toBeVisible();
+
+    // the questions, answered with the keyboard and the mouse; the layer question offers the enabled layers
+    const enabled = Object.entries((await admin.call({ type: 'lcards/weather/catalogue' })).layers).filter(([, l]) => l.enabled).map(([id]) => id);
+    await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
+    await choose(page, `${STUDIO} ha-selector[data-param="scope"]`, 'Shared: every display shows the same');
+    await typeInto(page, `${STUDIO} ha-selector[data-param="longitude"]`, '-79.4');
+    await choose(page, `${STUDIO} ha-selector[data-param="arrangement"]`, 'Phone: one column');
+
+    // Try: the preview shows the console, nothing is committed, and the other tabs and Save wait
+    await clickOn(page, `${STUDIO} ha-button[data-action="try"]`);
+    await expect(studio.locator('#canvas lcards-layout-card lcards-astrometrics-card')).toHaveCount(1);
+    await expect(studio.locator('ha-button[slot="primaryAction"]')).toHaveAttribute('disabled', '');
+    expect((await held(page)).held).toEqual(blank);
+    // an answer typed while trying reaches the preview
+    await typeInto(page, `${STUDIO} ha-selector[data-param="latitude"]`, '40');
+    await page.waitForTimeout(900);
+    await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    // kept in the Studio only: Home Assistant still holds the blank card, and nothing is declared
+    expect((await held(page)).held).toEqual(blank);
+    // (an undeclared console is per device, so asking for it without a device is refused)
+    await expect(admin.call({ type: 'lcards/console/get', console: CONSOLE })).rejects.toThrow(/per device/);
+
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
     // what Home Assistant holds for the card: the console, in the phone grid, with this card's own place kept
     await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(5);
     const { held: card, editor } = await held(page);
@@ -66,42 +90,44 @@ test('a starter builds a whole weather console into the card Home Assistant woul
     expect(card.type).toBe('custom:lcards-layout-card');
     expect(card.view_layout).toEqual({ 'grid-area': 'main' });
     expect(card.layout['grid-template-areas']).toContain('"globe"');
-    const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
     const cards = flat(card.cards);
     for (const c of cards) expect(String(c.id).startsWith(`${CONSOLE}_`)).toBe(true);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     expect(globe.console).toBe(CONSOLE);
     expect(globe.camera.views.orbit.yaw).toBe(-79.4);
-    // the layers as typed: the alias and the hyphen form are the catalogue's ids
-    expect(globe.objects[0].layers.map((l) => l.layer)).toEqual(['air_temperature', 'precipitation', 'clouds']);
+    expect(globe.camera.views.orbit.tilt).toBe(40);
+    expect([...globe.objects[0].layers.map((l) => l.layer)].sort()).toEqual([...enabled].sort());
     expect(cards.some((c) => c.preset === 'timeline' && c.control.key === 'time.offset_h')).toBe(true);
 
     // the console is declared with the integration: shared, every key with its default, the time offset unsaved
+    await expect.poll(() => admin.call({ type: 'lcards/console/get', console: CONSOLE }).then((r) => r.scope, () => null), { timeout: 10_000 }).toBe('shared');
     const declared = await admin.call({ type: 'lcards/console/get', console: CONSOLE });
-    expect(declared.scope).toBe('shared');
-    expect(declared.declaration.keys['layer.clouds.on']).toMatchObject({ type: 'boolean', default: true });
-    expect(declared.declaration.keys['layer.precipitation.on']).toMatchObject({ type: 'boolean', default: false });
     expect(declared.declaration.keys['time.offset_h']).toMatchObject({ type: 'number', default: 0, saved: false });
     expect(declared.declaration.keys.field).toBeTruthy();
     expect(errors).toEqual([]);
 });
 
-test('a card that already has cards asks before a starter replaces them; Cancel keeps it as it was', async () => {
+test('a card that has cards opens on Layout; Use asks before replacing, and Cancel in the Studio keeps the card as it was', async () => {
     const before = { type: 'custom:lcards-layout-card', layout: { 'grid-template-columns': '1fr' }, cards: [{ type: 'custom:lcards-button', preset: 'lozenge' }] };
     await openDialog(page, before, 'lcards-layout-card-editor');
-    await clickOn(page, 'ha-button[data-action="starters"]');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    await expect(studio.locator('ha-tab-group-tab[value="layout"]')).toHaveAttribute('active', '');
+    await clickOn(page, `${STUDIO} ha-tab-group-tab[value="starters"]`);
+    await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await expect(page.locator('text="Replace this layout?" >> visible=true')).toBeVisible();
-    const confirm = page.locator('ha-dialog:has-text("A starter replaces this card")');
+    const confirm = page.locator('ha-dialog:has-text("The starter replaces the grid")');
     await confirm.locator('ha-button:has-text("Cancel")').click();
     await page.waitForTimeout(600);
-    await expect(page.locator('lcards-layout-starter-dialog')).toHaveCount(0);
-    expect((await held(page)).held).toEqual(before);
-    // Replace opens the starter; Cancel there changes nothing either
-    await clickOn(page, 'ha-button[data-action="starters"]');
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(1);
+    // Replace puts the console into the Studio; Cancel there still changes nothing
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await confirm.locator('ha-button:has-text("Replace")').click();
-    await expect(page.locator('lcards-layout-starter-dialog ha-selector[data-param="console_id"]')).toBeVisible();
-    await clickOn(page, 'lcards-layout-starter-dialog ha-button[appearance="plain"]:has-text("Cancel")');
-    await expect(page.locator('lcards-layout-starter-dialog')).toHaveCount(0);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await page.waitForTimeout(600);
     expect((await held(page)).held).toEqual(before);
     expect(errors).toEqual([]);
 });

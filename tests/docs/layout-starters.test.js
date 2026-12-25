@@ -5,11 +5,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schemas.js';
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
-import { LAYOUT_STARTERS, layoutStarterById, layoutStarterParams } from '../../src/core/layout-starters/index.js';
+import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
 import { consoleLayers, consoleDeclaration } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
@@ -26,12 +26,47 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
     assert.ok(LAYOUT_STARTERS.length >= 1);
     for (const s of LAYOUT_STARTERS) {
         assert.match(s.id, /^[a-z0-9_]+$/);
-        assert.equal(s.kind, 'console');
+        assert.ok(LAYOUT_STARTER_KINDS.some((k) => k.kind === s.kind), `${s.id}: a kind the gallery has a group for`);
+        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'layers'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
     }
     assert.equal(layoutStarterById('nope'), null);
+});
+
+test('every starter has its picture (npm run layout:pictures), and no picture is left over', () => {
+    const dir = new URL('../../src/assets/images/layout-studio/', import.meta.url);
+    const wanted = LAYOUT_STARTERS.map((s) => `starter-${s.id}.webp`);
+    assert.deepEqual(wanted.filter((f) => !existsSync(new URL(f, dir))), [], 'run npm run layout:pictures for these');
+    assert.deepEqual(readdirSync(dir).filter((f) => !wanted.includes(f)), []);
+});
+
+test('answers: a param default, then what the installation says, then what was typed', () => {
+    const hass = { config: { longitude: -79.38 }, states: { 'sun.sun': {}, 'weather.home': {} } };
+    const enabled = { layers: { clouds: { enabled: true }, precipitation: { enabled: false } } };
+    assert.equal(layoutStarterParams(starter).longitude, 0);
+    const found = layoutStarterParams(starter, {}, { hass, catalogue: enabled });
+    assert.equal(found.longitude, -79.4);
+    assert.equal(found.weather, 'weather.home');
+    assert.deepEqual(found.layers, ['clouds'], 'only the enabled layers');
+    const typed = layoutStarterParams(starter, { longitude: 10, weather: '' }, { hass, catalogue: enabled });
+    assert.equal(typed.longitude, 10);
+    assert.equal(typed.weather, '', 'an emptied field is an answer');
+});
+
+test('applying: the starter replaces the grid and the cards; what the card or view holds besides stays', () => {
+    const built = build();
+    const card = applyLayoutStarter({ type: 'custom:lcards-layout-card', view_layout: { 'grid-area': 'main' }, layout: { 'grid-gap': '1px' }, cards: [{ type: 'markdown' }] }, built, 'card');
+    assert.deepEqual(card.view_layout, { 'grid-area': 'main' });
+    assert.equal(card.id, built.card.id);
+    assert.deepEqual(card.layout, built.card.layout);
+    assert.deepEqual(card.cards, built.card.cards);
+    const view = applyLayoutStarter({ type: 'custom:lcards-layout-view', title: 'Mine', path: 'mine', theme: 'LCARS Zeldaar', cards: [] }, built, 'view');
+    assert.deepEqual([view.type, view.title, view.path, view.theme], ['custom:lcards-layout-view', 'Mine', 'mine', 'LCARS Zeldaar']);
+    assert.equal(view.id, undefined);
+    assert.deepEqual(view.layout, built.view.layout, 'the view takes the view\'s height');
+    assert.deepEqual(applyLayoutStarter({ id: 'kept' }, built, 'card').id, 'kept');
 });
 
 test('layers: kind, name, opacity and reach from the catalogue; aliases and hyphens resolve; unknown ids are left out', () => {

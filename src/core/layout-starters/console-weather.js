@@ -113,11 +113,26 @@ export default {
     { key: 'scope', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device: each display has its own' }, { value: 'user', label: 'Per user: they follow you' }, { value: 'shared', label: 'Shared: every display shows the same' }] },
     { key: 'longitude', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
-    { key: 'home', label: 'Home entity', type: 'text', default: 'zone.home', helper: 'An entity with a latitude and longitude: a reticle stands there. Leave empty for none' },
-    { key: 'weather', label: 'Weather entity', type: 'text', default: '', helper: 'A weather entity for the local readouts (weather.home). Leave empty for none' },
-    { key: 'layers', label: 'Weather layers', type: 'text', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'Catalogue layer ids, separated by commas. Only layers that are enabled show a picture' },
+    { key: 'home', label: 'Home entity', type: 'entity', default: 'zone.home', helper: 'An entity with a latitude and longitude: a reticle stands there. Leave empty for none' },
+    { key: 'weather', label: 'Weather entity', type: 'entity', domain: 'weather', default: '', helper: 'A weather entity for the local readouts. Leave empty for none' },
+    { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
     { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'tablet', options: [{ value: 'tablet', label: 'Tablet: controls left, readouts right' }, { value: 'desktop', label: 'Desktop: wider side columns' }, { value: 'phone', label: 'Phone: one column' }] }
   ],
+  /**
+   * Answers the installation gives: the home's longitude, the first weather entity, the enabled layers.
+   * @param {{ hass?: any, catalogue?: any }} context
+   * @returns {Record<string, any>}
+   */
+  defaults({ hass, catalogue } = {}) {
+    /** @type {Record<string, any>} */
+    const out = {};
+    const lon = Number(hass?.config?.longitude);
+    if (Number.isFinite(lon) && lon !== 0) out.longitude = Math.round(lon * 10) / 10;
+    const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
+    if (weather) out.weather = weather;
+    if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
+    return out;
+  },
   /**
    * @param {Record<string, any>} params
    * @param {{ catalogue?: any }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach
@@ -215,14 +230,15 @@ export default {
       type: 'custom:lcards-button', id: `${id}_${name}`, entity: weather, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left' }, value: { content: template, show: true, position: 'bottom-right' } }
     });
+    // (an attribute in a template comes formatted, with its unit)
     const local = {
       type: 'custom:lcards-layout-card', id: `${id}_local`, ...place('local'),
       layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': weather ? 'repeat(4, 56px) minmax(0, 1fr)' : 'minmax(0, 1fr)' },
       cards: weather ? [
-        reading('temperature', 'TEMPERATURE', '{entity.attributes.temperature} {entity.attributes.temperature_unit}'),
-        reading('humidity', 'HUMIDITY', '{entity.attributes.humidity} %'),
-        reading('pressure', 'PRESSURE', '{entity.attributes.pressure} {entity.attributes.pressure_unit}'),
-        reading('wind', 'WIND', '{entity.attributes.wind_speed} {entity.attributes.wind_speed_unit}')
+        reading('temperature', 'TEMPERATURE', '{entity.attributes.temperature}'),
+        reading('humidity', 'HUMIDITY', '{entity.attributes.humidity}'),
+        reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
+        reading('wind', 'WIND', '{entity.attributes.wind_speed}')
       ] : []
     };
     const time = {

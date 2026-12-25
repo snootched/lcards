@@ -1,17 +1,26 @@
 /**
- * @fileoverview Layout starters: whole consoles the layout view and the layout
- * card editor copy into a dashboard. A starter asks a few questions once and
- * emits a layout of ordinary cards that the user owns from then on; nothing
- * refers back to the starter.
+ * @fileoverview Layout starters: whole layouts the Layout Studio (on a layout
+ * card or a layout view) copies into a dashboard. A starter asks a few
+ * questions once and emits a layout of ordinary cards that the user owns from
+ * then on; nothing refers back to the starter.
  *
- * A starter is `{ id, kind: 'console', title, summary, description, icon, params, build(params, context) }`.
- * `build` returns `{ view, card, console?, declaration? }`: a complete
- * `custom:lcards-layout-view` entry, the same composition as one
- * `custom:lcards-layout-card`, and for a console its id and the declaration
- * to send with `lcards/console/declare` (scope, and every key with its type
- * and default).
+ * Two kinds. A `view` starter is a frame: a grid with its bars and elbows
+ * placed and its content areas named and empty. A `console` starter is a
+ * whole working screen: the cards, and the console keys they meet on.
  *
- * Lazy: imported by the editors only.
+ * A starter is `{ id, kind, title, summary, description, icon, params, defaults?, build(params, context) }`.
+ * - `params`: the questions, each `{ key, label, type, default, helper?, options?, domain? }`.
+ *   `type` is `text`, `number`, `entity` (with `domain`) or `layers` (weather
+ *   catalogue layer ids: a list, or a comma list as text); `options` makes a dropdown.
+ * - `defaults({ hass, catalogue })`: answers read from the installation (the
+ *   home's longitude, the enabled layers), over each param's `default`.
+ * - `build` returns `{ view, card, console?, declaration? }`: a complete
+ *   `custom:lcards-layout-view` entry, the same composition as one
+ *   `custom:lcards-layout-card`, and for a console its id and the declaration
+ *   to send with `lcards/console/declare` (scope, and every key with its type
+ *   and default).
+ *
+ * Lazy: imported by the Layout Studio only.
  *
  * @module core/layout-starters
  */
@@ -22,13 +31,37 @@ export const LAYOUT_STARTERS = [weatherConsole];
 /** @param {string} id */
 export const layoutStarterById = (id) => LAYOUT_STARTERS.find((s) => s.id === id) ?? null;
 
+/** The gallery's groups, in order */
+export const LAYOUT_STARTER_KINDS = /** @type {const} */ ([
+  { kind: 'view', header: 'Frames', icon: 'mdi:view-dashboard-outline', hint: 'An empty LCARS frame: bars and elbows placed, content areas named and ready for your cards.' },
+  { kind: 'console', header: 'Consoles', icon: 'mdi:monitor-dashboard', hint: 'A whole working screen: its cards, and the wiring between them.' }
+]);
+
 /**
- * A starter's parameters with the defaults filled in.
- * @param {{ params: { key: string, default: any }[] }} starter
+ * A starter's parameters with the defaults filled in: each param's own, then
+ * what the installation says (`context`), then what was typed.
+ * @param {{ params: { key: string, default: any }[], defaults?: (context: any) => Record<string, any> }} starter
  * @param {Record<string, any>} [typed]
+ * @param {{ hass?: any, catalogue?: any }} [context]
  * @returns {Record<string, any>}
  */
-export function layoutStarterParams(starter, typed = {}) {
+export function layoutStarterParams(starter, typed = {}, context) {
+  const found = context && starter.defaults ? starter.defaults(context) : {};
   // (an emptied text field is an answer: no home entity, no layers)
-  return Object.fromEntries(starter.params.map((p) => [p.key, typed[p.key] !== undefined ? typed[p.key] : p.default]));
+  return Object.fromEntries(starter.params.map((p) => [p.key, typed[p.key] !== undefined ? typed[p.key] : found[p.key] !== undefined ? found[p.key] : p.default]));
+}
+
+/**
+ * A starter's result as the config of what is being edited: the starter's grid
+ * and cards in place of the current ones; everything else the card or view
+ * holds (its place in a view, its title and path, its theme) stays.
+ * @param {Record<string, any>} current - the layout card or layout view config
+ * @param {{ view: Record<string, any>, card: Record<string, any> }} built
+ * @param {'card' | 'view'} target
+ * @returns {Record<string, any>}
+ */
+export function applyLayoutStarter(current, built, target) {
+  const from = target === 'view' ? built.view : built.card;
+  const { layout: _layout, cards: _cards, ...own } = current ?? {};
+  return { ...(target === 'card' && from.id && !own.id ? { id: from.id } : {}), ...own, type: own.type ?? from.type, layout: from.layout, cards: from.cards };
 }

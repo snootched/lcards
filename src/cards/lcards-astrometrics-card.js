@@ -347,7 +347,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     border: none;
                     border-radius: var(--ha-border-radius-pill, 9999px);
                     background: var(--lcars-ui-tertiary, var(--lcards-gray-medium-light));
-                    color: var(--primary-background-color);
+                    color: var(--primary-background-color, black);
                     cursor: pointer;
                     opacity: 0.85;
                 }
@@ -533,7 +533,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     padding: var(--ha-space-1, 4px) var(--ha-space-1, 4px) var(--ha-space-1, 4px) var(--ha-space-4, 16px);
                     border-radius: var(--ha-border-radius-pill, 9999px);
                     background: var(--lcars-orange, var(--lcards-orange-medium));
-                    color: var(--primary-background-color);
+                    color: var(--primary-background-color, black);
                     font-family: var(--lcars-font, 'Antonio'), sans-serif;
                     font-size: 16px;
                     letter-spacing: 1px;
@@ -544,7 +544,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     border: none;
                     border-radius: var(--ha-border-radius-pill, 9999px);
                     padding: var(--ha-space-1, 4px) var(--ha-space-3, 12px);
-                    background: var(--primary-background-color);
+                    background: var(--primary-background-color, black);
                     color: var(--lcars-orange, var(--lcards-orange-medium));
                     font: inherit;
                     cursor: pointer;
@@ -588,7 +588,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     letter-spacing: 0.5px;
                     line-height: 1.2;
                     color: var(--lcards-moonlight);
-                    text-shadow: 0 0 3px var(--primary-background-color), 0 0 3px var(--primary-background-color);
+                    text-shadow: 0 0 3px var(--primary-background-color, black), 0 0 3px var(--primary-background-color, black);
                     pointer-events: none;
                 }
                 button.astro-tags { pointer-events: auto; cursor: pointer; }
@@ -614,7 +614,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     font-size: var(--ha-font-size-s);
                     letter-spacing: 0.5px;
                     color: var(--lcards-moonlight);
-                    text-shadow: 0 0 3px var(--primary-background-color), 0 0 3px var(--primary-background-color);
+                    text-shadow: 0 0 3px var(--primary-background-color, black), 0 0 3px var(--primary-background-color, black);
                     pointer-events: none;
                 }
                 .astro-legend img { max-width: 100%; max-height: 120px; object-fit: contain; object-position: left; border-radius: var(--ha-border-radius-sm); }
@@ -639,7 +639,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     padding: var(--ha-space-4);
                     border: var(--ha-border-width-sm) solid var(--lcars-orange, var(--lcards-orange-medium));
                     border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
-                    background: color-mix(in srgb, var(--primary-background-color) 92%, transparent);
+                    background: var(--primary-background-color, black);
                     font-family: var(--lcars-font, 'Antonio'), 'Antonio', sans-serif;
                     font-size: var(--ha-font-size-s);
                     color: var(--lcards-moonlight);
@@ -655,7 +655,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     border: none;
                     border-radius: var(--ha-border-radius-pill);
                     background: var(--lcars-orange, var(--lcards-orange-medium));
-                    color: var(--primary-background-color);
+                    color: var(--primary-background-color, black);
                     font: inherit;
                     cursor: pointer;
                 }
