@@ -74,6 +74,12 @@ sections:
       - type: custom:lcards-button
         console: demo
         preset: lozenge
+        text: { name: { content: "LEVEL {console:level} · CLOUDS {console:layer.clouds.on}", show: true } }
+        tap_action: { action: none }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: demo
+        preset: lozenge
         show_icon: true
         icon: mdi:cloud
         text: { name: { content: "ICON", show: true } }

@@ -113,6 +113,7 @@ releases:
           - "BORDER grows its border with LEVEL, and the blue shell round the globe fades in and out with it, easing as it does for an entity."
           - "RETURNS IN 5 S: drag it and leave it. Five seconds later it goes back to 0 by itself (control.reset_after); ICON turns its icon with it."
           - "ICON WHILE CLOUDS shows its icon only while CLOUDS is on (show_icon with when on a key)."
+          - "LEVEL ... CLOUDS ... reads both keys in its text with the console token (console:level in braces): a key that has no value yet shows nothing."
           - "The values are kept per device: open the view in a second browser and it has its own. Reload: the level is where you left it."
           - "In the editor: open any card here. A setting's link button now offers Console key beside Entity; the Actions tab has a Console key choice with the set-state fields; Console is under Card Identification; the slider's key, default and return timer are on Slider Track; the Astrometrics Studio's link panel takes a key too."
         session: "Weather console phase 1"

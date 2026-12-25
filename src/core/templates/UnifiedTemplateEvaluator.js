@@ -184,7 +184,7 @@ export class UnifiedTemplateEvaluator {
    * @returns {boolean}
    */
   _isLegacyDataSourceRef(token) {
-    if (!this.dataSourceManager || !token || token.startsWith('theme:')) return false;
+    if (!this.dataSourceManager || !token || token.startsWith('theme:') || token.startsWith('console:')) return false;
     const root = token.split(/[.:]/)[0].trim();
     const context = this.lcardsCardEvaluator.getContext() || {};
     if (!root || root in context) return false;

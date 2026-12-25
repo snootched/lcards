@@ -61,6 +61,7 @@ Each write carries this page's `origin` (a random id made at start) and a `seq` 
 | The astrometrics card | A binding reads one id, the entity or `console!<console>!<key>` (`follow-walk.js` `followSource()`), so its refresh path is the entities' own |
 | The `set-state` action | `LCARdSActionHandler`, with the value worked out in `core/bindings/console-action.js` |
 | The slider | `control.key`: reads, writes while dragged, and `control.reset_after` |
+| A card's text | `{console:key}` tokens: `core/templates/console-tokens.js`, resolved in `LCARdSCardTemplateEvaluator._resolveToken()` from the config's `console`; `LCARdSCard._updateTrackedEntities()` collects the keys the config's strings read and `_followConsoleTokens()` subscribes, a change scheduling a template pass |
 | A card's entity | `entity_key` (button, elbow, slider, select menu, keypad: `static ENTITY_KEY`). `LCARdSCard.setConfig()` keeps the config as written and works from a copy whose `entity` is the id the key holds (`core/bindings/entity-key.js`); `_followEntityKey()` subscribes while the card is connected, and a key that names another id calls `setConfig()` again with the written config, so everything that reads `config.entity` follows by the path a config change takes. The first render waits for the console's saved values (`_holdFirstRender()`). An MSD forwards every `hass` to an embedded card that has the key (`MsdControlsRenderer`) |
 
 ---

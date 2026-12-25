@@ -20,6 +20,7 @@ The docs site has no Home Assistant behind it, so the consoles here live in the 
 |--------------|----------------|
 | [Writing a Key](#writing-a-key) | The `set-state` action: set, toggle or step |
 | [Following a Key](#following-a-key) | `key` in `map_range` and `when` |
+| [A Key in Text](#a-key-in-text) | The `{console:key}` token |
 | [A Slider on a Key](#a-slider-on-a-key) | `control.key`, with a default and a return timer |
 | [An Entity From a Key](#an-entity-from-a-key) | `entity_key`: a card shows the entity a key names |
 | [From an Automation](#from-an-automation) | The `lcards.set_console_state` action |
@@ -137,6 +138,40 @@ tap_action:
 | `when.console` | string | the card's `console` | The console the key belongs to |
 | `when.default` | boolean | off for a key; the setting's own default for an entity | On or off while nothing can be compared |
 | [The other keys](follow-an-entity#numbers-and-colours) | | | `input`, `output`, `clamp`, `smooth`, `default`, a value per state, and the comparisons of `when` |
+
+## A Key in Text
+
+**`{console:key}` in a text shows the value of a key of the card's console, and the text changes when the key does.** Use it for a title that names what is selected, or a readout of a value that a slider on the console sets.
+
+- It is a [token](templates/#token-templates), so it works wherever tokens do: the text of a button, elbow, slider, select menu and data grid.
+- A number or a text shows as it is. On and off show as `on` and `off`. A key with no value shows nothing.
+- The key is read from the card's `console`, so the card needs one.
+
+```yaml live
+# Tap to step the level. The label reads the same key.
+type: custom:lcards-button
+console: demo_text
+preset: lozenge
+text:
+  name:
+    content: LEVEL {console:level}
+    show: true
+tap_action:
+  action: set-state
+  key: level
+  step: 10
+  min: 0
+  max: 100
+  default: 0
+hold_action:
+  action: set-state
+  key: level
+  value: null
+```
+
+| Token | Shows |
+|-------|-------|
+| `{console:key}` | The value of `key` in the card's `console`; empty while the key has no value |
 
 ## A Slider on a Key
 

@@ -2,6 +2,7 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 import { TemplateEvaluator } from './TemplateEvaluator.js';
 import { TemplateDetector } from './TemplateDetector.js';
 import { TemplateParser } from './TemplateParser.js';
+import { consoleTokenText } from './console-tokens.js';
 import { HATemplateEvaluator } from './HATemplateEvaluator.js';
 import {
     haFormatState,
@@ -298,6 +299,14 @@ export class LCARdSCardTemplateEvaluator extends TemplateEvaluator {
       let node = this.context.theme;
       for (const part of path.split('.')) node = node?.[part];
       return node ?? '';
+    }
+
+    // {console:key}: a key of the card's console (the card base follows the keys its
+    // text reads and runs a template pass when one changes)
+    if (token.startsWith('console:')) {
+      const consoleId = this.context.config?.console;
+      if (typeof consoleId !== 'string' || !consoleId) return '';
+      return consoleTokenText(window.lcards?.core?.consoleStateService?.get?.(consoleId, token.slice('console:'.length).trim()));
     }
 
     const parsed = TemplateParser.parseToken(token);

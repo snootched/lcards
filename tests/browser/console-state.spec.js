@@ -75,3 +75,54 @@ test('set-state: a step stays inside its range, a value is set as it is, and the
     expect(await key(page, 'field')).toBeUndefined();
     await expectNoErrors(page);
 });
+
+// {console:key}: a text reads a key of the card's console (core/templates/console-tokens.js)
+test('a text shows a console key with {console:key} and follows it', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    const texts = () => page.evaluate(async () => {
+        const c = /** @type {any} */ (window).__card;
+        await c.updateComplete;
+        return [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('|');
+    });
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', preset: 'lozenge', console: 'bridge', entity: 'light.demo',
+        text: { name: { content: 'AT {console:place.name} [{console:lit}] {entity.state}', show: true } },
+    });
+    await page.evaluate(() => window.__setState('light.demo', 'on'));
+    // no value yet: nothing where the keys are
+    await expect.poll(texts).toBe('AT [] ON');
+    await write(page, { 'place.name': 'Cottage', lit: true });
+    await expect.poll(texts).toBe('AT COTTAGE [ON] ON');
+    await write(page, { 'place.name': 'Home', lit: false });
+    await expect.poll(texts).toBe('AT HOME [OFF] ON');
+    // another console's key of the same name is not this card's
+    await write(page, { 'place.name': 'Engine room' }, 'engineering');
+    await page.waitForTimeout(150);
+    expect(await texts()).toBe('AT HOME [OFF] ON');
+    // off the page a change is not followed; back on it, the text is current
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__parent = w.__card.parentNode;
+        w.__card.remove();
+        w.lcards.core.consoleStateService.set('bridge', { 'place.name': 'Lake' });
+        w.__parent.appendChild(w.__card);
+    });
+    await expect.poll(texts).toBe('AT LAKE [OFF] ON');
+    await write(page, { 'place.name': null });
+    await expect.poll(texts).toBe('AT [OFF] ON');
+    await expectNoErrors(page);
+});
+
+test('a text with a console token on a card with no console stays empty there, without an error', async ({ page }) => {
+    await mountCase(page, 'button-lozenge');
+    await page.evaluate((c) => window.__reconfigure(c), {
+        type: 'custom:lcards-button', preset: 'lozenge', text: { name: { content: 'AT {console:place.name}!', show: true } },
+    });
+    await write(page, { 'place.name': 'Cottage' });
+    await expect.poll(() => page.evaluate(async () => {
+        const c = /** @type {any} */ (window).__card;
+        await c.updateComplete;
+        return [...c.shadowRoot.querySelectorAll('text')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('|');
+    })).toBe('AT !');
+    await expectNoErrors(page);
+});

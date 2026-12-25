@@ -104,6 +104,7 @@ Available in `{...}` token templates:
 | `{variables.X}` | `config.variables.X` |
 | `{theme:colors.ui.primary}` | Theme token at path `colors.ui.primary` |
 | `{hass.user.name}` | Current HA user name |
+| `{console:place.name}` | The key `place.name` of the card's `console` (ConsoleStateService; on and off read `on` / `off`, no value is empty). The card base follows the keys its text reads (`_followConsoleTokens()`) and a change runs a template pass. Token only: not in `[[[ ]]]` or Jinja2 |
 
 `{states.domain.object_id...}` requires `hass` on the evaluator (it reads `hass.states`, a flat dict keyed by the full `"domain.object_id"` string, so the entity ID is reconstructed from the two segments right after `states` (`_resolveToken()` special-cases this, since a plain per-segment dot-walk can't otherwise resolve a key that itself contains a `.`).
 

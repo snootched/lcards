@@ -741,6 +741,10 @@ test('console keys: a card with console checks clean; a key, a set-state or a sl
         assert.deepEqual(of(followed), ['entity_key'], type);
         assert.deepEqual(check({ ...followed, console: 'weather' }).filter(i => i.severity === 'error'), [], type);
     }
+    // a {console:key} token in a text
+    const worded = { type: 'custom:lcards-button', preset: 'lozenge', text: { name: { content: 'AT {console:place.name}', show: true } } };
+    assert.deepEqual(of(worded), ['text.name.content']);
+    assert.deepEqual(check({ ...worded, console: 'weather' }), []);
     // ...and a card without one does not know the key
     assert.ok(check({ type: 'custom:lcards-chart', console: 'weather', entity_key: 'place.weather', sources: [{ entity: 'sensor.a' }] }).some(i => i.path === 'entity_key'));
     assert.ok(check({ type: 'custom:lcards-button', console: 'weather', entity_key: 'Place Weather' }).some(i => i.severity === 'error' && i.path === 'entity_key'));

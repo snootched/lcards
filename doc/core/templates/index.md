@@ -60,6 +60,7 @@ grid_options:
 | `{variables.NAME}` | One of the card's [`variables`](../../cards/common#variables) |
 | `{hass.user.name}` | The name of the Home Assistant user looking at the dashboard |
 | `{theme:token.path}` | A theme token's value: see [Themes](../themes/) |
+| `{console:key}` | A key of the card's console: see [Console State](../console-state#a-key-in-text) |
 
 ## JavaScript Templates
 

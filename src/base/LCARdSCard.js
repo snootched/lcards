@@ -45,6 +45,7 @@ import { resolveColor } from '../core/themes/resolve-color.js';
 import { isSyntheticHass } from '../utils/synthetic-hass.js';
 import { attachGestures } from './gestures.js';
 import { entityKeyOf, entityFromKey, withEntity } from '../core/bindings/entity-key.js';
+import { consoleTokenKeys } from '../core/templates/console-tokens.js';
 import { collectDynamicValues, dynamicValues, patchOf, glide, blendColours, dynamicEntities, dynamicKeys } from '../core/bindings/dynamic-values.js';
 import { ACTIVE_STATES } from '../utils/entity-states.js';
 import { isFollowedNumber, isFollowedBoolean } from '../cards/schemas/dynamic-values-schema.js';
@@ -303,6 +304,10 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._entityKeyWait = null;
         /** @type {(() => void) | null} */
         this._entityKeyRelease = null;
+        /** @type {string[] | null} the console keys the config's text reads ({console:key}) */
+        this._consoleTokenKeys = null;
+        /** @type {(() => void) | null} */
+        this._consoleTokenOff = null;
         this._singletons = null;
         this._initialized = false;
 
@@ -1098,6 +1103,11 @@ export class LCARdSCard extends LCARdSNativeCard {
         // ...and the key the entity comes from may have changed meanwhile
         this._followEntityKey();
         this._entityKeyChanged();
+        // ...and so may the keys its text reads ({console:key})
+        if (this._consoleTokenKeys) {
+            this._followConsoleTokens();
+            if (this._initialized) this._scheduleTemplateUpdate();
+        }
 
         // Re-populate the per-card light-colour CSS variable when the card reconnects
         // (e.g. after HA enters/exits edit mode). _onHassChanged is NOT re-fired on
@@ -2039,6 +2049,21 @@ export class LCARdSCard extends LCARdSNativeCard {
     _unfollowConsoleKeys() {
         this._consoleUnsubscribes?.forEach((off) => off());
         this._consoleUnsubscribes = null;
+    }
+
+    /**
+     * Follow the console keys the config's text reads (`{console:key}` tokens):
+     * a change runs a template pass. Called when the tracked entities are worked
+     * out (each merged config) and on connect.
+     * @protected
+     */
+    _followConsoleTokens() {
+        this._consoleTokenOff?.();
+        this._consoleTokenOff = null;
+        const service = window.lcards?.core?.consoleStateService;
+        const consoleId = this.config?.console;
+        if (!this._consoleTokenKeys || !service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
+        this._consoleTokenOff = service.subscribe(consoleId, this._consoleTokenKeys, () => this._scheduleTemplateUpdate());
     }
 
     /**
@@ -3124,11 +3149,16 @@ export class LCARdSCard extends LCARdSNativeCard {
         // or any other field — without requiring explicit user configuration.
         // JS templates ([[[...]]]) are intentionally excluded: static analysis is
         // unreliable for dynamic entity keys; use `triggers_update` instead.
+        /** @type {Set<string>} the console keys the config's text reads ({console:key}) */
+        const tokenKeys = new Set();
         this._extractAllConfigStrings(this.config).forEach(str => {
             TemplateParser.extractJinja2Entities(str).forEach(entityId => {
                 trackedEntities.add(entityId);
             });
+            consoleTokenKeys(str).forEach((key) => tokenKeys.add(key));
         });
+        this._consoleTokenKeys = tokenKeys.size ? [...tokenKeys] : null;
+        this._followConsoleTokens();
 
         // Scan for map_range descriptors ({ map_range: { entity, ... } }) anywhere
         // in the config — most commonly an animation's duration/delay/params
@@ -4618,6 +4648,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         super._onDisconnected();
         this._unfollowConsoleKeys();
         this._unfollowEntityKey();
+        this._consoleTokenOff?.();
+        this._consoleTokenOff = null;
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
         // a glide cut short carries on from where it is when the card is back

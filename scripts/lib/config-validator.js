@@ -29,6 +29,7 @@ import { migrateChartConfig } from '../../src/charts/chart-config-migration.js';
 import { CHART_TYPE_VARIANTS } from '../../src/charts/chart-types.js';
 import { normalizeChartSources, longHistoryHint } from '../../src/charts/chart-sources.js';
 import { plainJinjaStateHint, TOKEN_TEXT_CARDS } from '../../src/core/templates/plain-jinja-state.js';
+import { consoleTokenKeys } from '../../src/core/templates/console-tokens.js';
 import { migrateDataGridConfig } from '../../src/data-grid/data-grid-config-migration.js';
 import { classifyThemePath } from './theme-token-rules.js';
 import { parseAreasString } from '../../src/views/layout-grid-utils.js';
@@ -623,7 +624,7 @@ export function legacyActionIssues(node) {
 
 /**
  * Console keys that belong to no console: a `key` in `map_range` or `when`, a `set-state`
- * action, a slider's `control.key`, or a card's `entity_key`, on a card that names no `console` and where the
+ * action, a slider's `control.key`, a card's `entity_key`, or a `{console:key}` token in a text, on a card that names no `console` and where the
  * value names none either. Such a setting follows nothing and such an action does nothing.
  * @param {any} node - one card's config
  * @returns {Array<{ path: string, message: string }>}
@@ -634,6 +635,7 @@ export function consoleKeyIssues(node) {
   const names = (/** @type {any} */ v) => typeof v?.console === 'string' && v.console !== '';
   const hasKey = (/** @type {any} */ v) => v && typeof v === 'object' && !Array.isArray(v) && typeof v.key === 'string' && v.key !== '';
   walk(node, '', (value, path) => {
+    for (const key of consoleTokenKeys(value)) out.push({ path, message: `{console:${key}} reads a console key, but the card names no console: add console: <name> to the card (the text stays empty without it)` });
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     for (const form of ['map_range', 'when']) {
       if (hasKey(value[form]) && !names(value[form])) out.push({ path: `${path}.${form}.key`, message: `this follows the console key "${value[form].key}", but the card names no console: add console: <name> to the card (or console inside ${form})` });
