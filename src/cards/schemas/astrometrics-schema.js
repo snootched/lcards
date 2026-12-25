@@ -1843,6 +1843,25 @@ export const astrometricsSchema = {
                 }
             ]
         },
+        legend: {
+            description: 'The field legend: the colour scale and unit of the visible weather layer that covers the planet (a field such as air temperature), over the scene. On by default. false hides it; an object places it.',
+            'x-ui-hints': { group: 'appearance' },
+            anyOf: [
+                { type: 'boolean' },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        position: {
+                            type: 'string',
+                            enum: ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'],
+                            default: 'bottom-right',
+                            description: 'Where the legend sits on the card.'
+                        }
+                    }
+                }
+            ]
+        },
         sounds: soundsSchema,
         state_classification: stateClassificationSchema,
         triggers_update: triggersUpdateSchema,

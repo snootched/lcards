@@ -93,7 +93,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             const id = resolve(written);
             if (!id || !service.available) return null;
             const l = LAYERS[id];
-            return { id, name: l.name, kind: l.kind, enabled: l.enabled !== false, available: true, source: l.source, credit: SOURCES[l.source], time: l.time, refresh: l.refresh, size, default_opacity: l.default_opacity, legend: undefined, unit: l.unit };
+            return { id, name: l.name, kind: l.kind, enabled: l.enabled !== false, available: true, source: l.source, credit: SOURCES[l.source], time: l.time, refresh: l.refresh, size, default_opacity: l.default_opacity, legend: l.kind === 'field' && l.unit ? { image: 'sample' } : undefined, unit: l.unit };
         },
         frames(written) {
             const id = resolve(written);
@@ -107,6 +107,21 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             return () => { watchers.get(id)?.delete(callback); if (!watchers.get(id)?.size) watchers.delete(id); };
         },
         listen: () => () => {},
+        /** A drawn colour bar for a field layer that has a unit, as an object URL */
+        async loadLegend(written) {
+            const id = resolve(written);
+            const l = id ? LAYERS[id] : null;
+            if (!l || l.kind !== 'field' || !l.unit || l.enabled === false) return null;
+            const canvas = document.createElement('canvas');
+            canvas.width = 240; canvas.height = 28;
+            const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+            const grad = g.createLinearGradient(0, 0, 240, 0);
+            grad.addColorStop(0, 'rgb(60, 90, 255)');
+            grad.addColorStop(1, `rgb(${l.colour[0]}, ${l.colour[1]}, ${l.colour[2]})`);
+            g.fillStyle = grad;
+            g.fillRect(0, 0, 240, 28);
+            return new Promise((done) => canvas.toBlob((blob) => done(blob ? URL.createObjectURL(blob) : null), 'image/png'));
+        },
         /** The layers a display is showing now */
         watched: () => [...watchers.keys()].sort(),
         /** A new frame arrived (as a `weather_frame` event would say) */

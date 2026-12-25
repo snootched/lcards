@@ -170,7 +170,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 
 - An id is lowercase words joined by underscores: `sea_temperature`. The hyphen form is read as the same id.
 - An id says what the layer shows, never where it comes from: `clouds`, not the name of a satellite operator. A regional variant adds the region: `radar_north_america`.
-- `frames`, `latest` and `catalogue` are route words and cannot be layer ids.
+- `frames`, `latest`, `catalogue` and `legend` are route words and cannot be layer ids.
 - The prefix `user_` is kept for user layers.
 
 ### User Layers
@@ -201,6 +201,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | `GET /api/lcards/weather/catalogue` | The catalogue, with `enabled` and `available` added to each layer |
 | `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty" }] }`. `offered` is what the source has; `frames` is what the cache holds |
 | `GET /api/lcards/weather/{layer}/latest` | The newest cached frame |
+| `GET /api/lcards/weather/{layer}/legend` | A field layer's legend picture (`legend.image`), fetched from the source once and kept for 30 days. 404 for a layer without one |
 | `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
 
 - **Query.** `size` returns the frame scaled to that width: 256, 512, 1024 or the native width.

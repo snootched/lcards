@@ -17,6 +17,7 @@ description: Pictures wrapped round a sphere over its map on the astrometrics ca
 | [layers](#layers) | A picture over the map, its opacity and how it blends |
 | [Weather Layers](#weather-layers) | `layer`: clouds, rain, radar and forecasts from the LCARdS catalogue, kept up to date |
 | [Source Tags](#source-tags) | The credit line each weather layer shows, and the credits panel |
+| [Field Legend](#field-legend) | The colour scale and unit of a layer that covers the planet |
 | [Showing and Hiding](#showing-and-hiding) | `opacity` and `visible` that follow an entity or a console key, and rules |
 | [A Loop of Pictures](#a-loop-of-pictures) | `frames`: several pictures played in turn |
 
@@ -194,6 +195,45 @@ objects:
 | `source_tags.position` | string | `bottom-left` | `top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right` |
 | `source_tags.max` | number | `4` | How many lines show, `1` to `12` |
 | `source_tags.credits` | boolean | `true` | A tap opens the credits panel. `false`: plain text |
+
+## Field Legend
+
+**A weather layer that covers the planet with colour (a field, such as air temperature) shows its legend over the scene: its name, its unit and its provider's colour scale.** Without it the colours would mean nothing.
+
+- It shows while the field layer is visible and goes when the layer is hidden. With several fields visible it is the topmost one's.
+- The colour scale is the provider's own picture, fetched once by the integration with the layer. A field without one shows its name and unit only.
+- Overlays (clouds, rain, radar) have no legend.
+
+```yaml live
+# The temperature field's legend, moved to the top right.
+type: custom:lcards-astrometrics-card
+height: 320
+clock:
+  date: now
+  rate: live
+legend:
+  position: top-right
+camera:
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: -100
+      tilt: 30
+      distance: 60
+objects:
+  - type: sphere
+    id: earth
+    radius: 14
+    line_width: 0
+    image: builtin:earth_blue_marble
+    layers:
+      - layer: air_temperature
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `legend` | boolean / object | `true` | `false` hides the legend; an object places it |
+| `legend.position` | string | `bottom-right` | `top-left`, `top-center`, `top-right`, `center-left`, `center`, `center-right`, `bottom-left`, `bottom-center`, `bottom-right` |
 
 ## Showing and Hiding
 

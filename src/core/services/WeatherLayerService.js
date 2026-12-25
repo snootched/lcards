@@ -78,6 +78,8 @@ export class WeatherLayerService extends BaseService {
         this._unsubscribe = null;
         this._subscribed = '';
         this._syncQueued = false;
+        /** @type {Map<string, Promise<string | null>>} legend pictures as object URLs, by catalogue id */
+        this._legends = new Map();
         /** @type {Record<string, string> | null} */
         this._aliases = null;
     }
@@ -273,6 +275,28 @@ export class WeatherLayerService extends BaseService {
             if ([...this._watchers.keys()].some((key) => this.resolve(key) === payload.layer)) this._loadFrames(payload.layer);
             else for (const callback of [...this._listeners]) callback();
         }
+    }
+
+    /**
+     * A field layer's legend picture as an object URL (kept for the life of the page), or
+     * null: no legend, not enabled, or no integration. The integration fetches the picture
+     * from the provider once and serves it from its cache.
+     * @param {any} written - a layer id
+     * @returns {Promise<string | null>}
+     */
+    loadLegend(written) {
+        const id = this.resolve(written);
+        const hass = this._getHass();
+        if (!id || !this._catalogue?.layers?.[id]?.legend?.image || !hass?.fetchWithAuth || !this.available) return Promise.resolve(null);
+        let load = this._legends.get(id);
+        if (!load) {
+            load = hass.fetchWithAuth(`${BASE}/${encodeURIComponent(id)}/legend`).then(async (/** @type {any} */ reply) => {
+                if (reply.status !== 200) { this._legends.delete(id); return null; }
+                return URL.createObjectURL(await reply.blob());
+            }, () => { this._legends.delete(id); return null; });
+            this._legends.set(id, /** @type {Promise<string | null>} */ (load));
+        }
+        return /** @type {Promise<string | null>} */ (load);
     }
 
     /**

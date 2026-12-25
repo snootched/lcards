@@ -92,6 +92,10 @@ class Source:
             return web.Response(status=304, headers=headers)
         return web.Response(body=png((255, 255, 255, 120 + self.cloud_version)), content_type="image/png", headers=headers)
 
+    async def legend(self, request):
+        self.requests.append(("legend", dict(request.query), dict(request.headers)))
+        return web.Response(body=png((10, 200, 10, 255), (120, 20)), content_type="image/png")
+
     def count(self, kind, **match):
         n = 0
         for k, query, _ in self.requests:
@@ -118,7 +122,7 @@ def dev_catalogue(base):
                            "fetch": {**wms, "version": "1.3.0", "params": {"LAYERS": "radar", "TIME": "{time}"}},
                            "time": {"mode": "dated", "basis": "observed", "step": "PT6M", "discover": "capabilities", "lag": "PT6M", "past": "PT1H", "max_gap": "PT12M"},
                            "refresh": 60, "history": "PT1H", "size": [64, 32], "coverage": [-170, 17, -50, 67]},
-            "test_air": {"name": "Test air", "kind": "field", "source": "test_source",
+            "test_air": {"name": "Test air", "kind": "field", "unit": "°C", "legend": {"image": f"{base}/legend.png"}, "source": "test_source",
                          "fetch": {**wms, "version": "1.3.0", "params": {"LAYERS": "air", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}"}},
                          "time": {"mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P2D", "max_gap": "PT3H"},
                          "refresh": 60, "history": "P1D", "size": [64, 32], "coverage": "global"},
@@ -150,6 +154,7 @@ async def main():
     app = web.Application()
     app.router.add_get("/wms", source.wms)
     app.router.add_get("/clouds.png", source.clouds)
+    app.router.add_get("/legend.png", source.legend)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -265,6 +270,12 @@ async def main():
         check("a future frame is fetched when a display asks for it", ask[0] == "fetching" and got[0] == "frame" and got[1]["time"] == ahead)
         beyond = await manager.async_frame("test_air", hour + 20 * 86400)
         check("a time past the end of the forecast is not offered", beyond[0] == "none")
+        # A field's legend picture: fetched from the source once, then served from the cache.
+        legend = await manager.async_legend("test_air")
+        again = await manager.async_legend("test_air")
+        check("a field layer's legend is fetched once and kept", legend is not None and legend[1] == "png" and again == legend and source.count("legend") == 1, str(source.count("legend")))
+        check("a layer without a legend has none", await manager.async_legend("test_rain") is None)
+
         # A newer run is published: the server now refuses the oldest run, and the current frame is replaced.
         old_run = source.newest_run
         source.newest_run = old_run + 43200

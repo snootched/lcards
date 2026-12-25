@@ -8,6 +8,7 @@ integration is not set up.
 ``GET /api/lcards/weather/catalogue``         the catalogue with enabled and available
 ``GET /api/lcards/weather/{layer}/frames``    what the source offers and what the cache holds
 ``GET /api/lcards/weather/{layer}/latest``    the newest cached frame
+``GET /api/lcards/weather/{layer}/legend``    a field layer's legend picture
 ``GET /api/lcards/weather/{layer}/{time}``    the frame at a time, or the nearest earlier one within max_gap
 
 A wrong frame is never served silently: the headers name the frame's own time,
@@ -119,6 +120,30 @@ class WeatherLatestView(HomeAssistantView):
         return await _serve(self.hass, request, layer, None)
 
 
+class WeatherLegendView(HomeAssistantView):
+    """A field layer's legend picture, fetched once from its source and served from the cache."""
+
+    url = f"{BASE}/{{layer}}/legend"
+    name = "api:lcards:weather:legend"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, layer: str) -> web.Response:
+        manager = manager_of(self.hass)
+        if manager is None:
+            return _unavailable()
+        lid = manager.layer_id(layer)
+        if lid is None:
+            return _message("Unknown layer.", HTTPStatus.NOT_FOUND)
+        legend = await manager.async_legend(lid)
+        if legend is None:
+            return _message("The layer has no legend picture, or is not enabled.", HTTPStatus.NOT_FOUND)
+        data, ext = legend
+        return web.Response(body=data, content_type=policy.CONTENT_TYPES[ext], headers={"Cache-Control": "private, max-age=86400"})
+
+
 class WeatherFrameView(HomeAssistantView):
     url = f"{BASE}/{{layer}}/{{time}}"
     name = "api:lcards:weather:frame"
@@ -139,4 +164,5 @@ def async_register_weather_views(hass: HomeAssistant) -> None:
     hass.http.register_view(WeatherCatalogueView(hass))
     hass.http.register_view(WeatherFramesView(hass))
     hass.http.register_view(WeatherLatestView(hass))
+    hass.http.register_view(WeatherLegendView(hass))
     hass.http.register_view(WeatherFrameView(hass))

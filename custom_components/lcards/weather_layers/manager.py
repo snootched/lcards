@@ -409,6 +409,28 @@ class WeatherManager:
             return ("none", None)
         return ("frame", frame, data, feed["source"])
 
+    async def async_legend(self, layer: str) -> tuple[bytes, str] | None:
+        """A field layer's legend picture as (bytes, ext): fetched once from its source and kept, or None."""
+        entry = self.catalogue["layers"].get(layer)
+        request = policy.legend_request(entry or {}, DOMAIN_VERSION)
+        if request is None or not self._usable(layer):
+            return None
+        now = time.time()
+        held = await self.hass.async_add_executor_job(cache.read_legend, self.root, layer)
+        if held is not None and now - held[2] < policy.LEGEND_MAX_AGE:
+            return held[0], held[1]
+        if self._spend(request["url"], now):
+            try:
+                status, headers, body = await async_get(async_get_clientsession(self.hass), request, 2_000_000)
+                kind, ext = policy.classify_reply(status, headers.get("content-type"), body[:600])
+                if kind == "frame" and (await self.hass.async_add_executor_job(cache.inspect, body))[0]:
+                    await self.hass.async_add_executor_job(cache.write_legend, self.root, layer, ext, body)
+                    return body, ext
+            except FetchError:
+                pass
+        # (an older copy is better than none)
+        return (held[0], held[1]) if held is not None else None
+
     def _ask(self, layer: str, feed: dict, target) -> bool:
         """Start an on-demand fetch, at most a few per layer per cycle. False when over that limit."""
         key = (layer, target)

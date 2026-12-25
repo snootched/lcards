@@ -20,7 +20,9 @@ from calendar import timegm
 from time import gmtime, strftime
 
 CONTRACT = 1
-ROUTE_WORDS = ("frames", "latest", "catalogue")
+ROUTE_WORDS = ("frames", "latest", "catalogue", "legend")
+# A legend picture is asked for again this long after it was fetched
+LEGEND_MAX_AGE = 30 * 86400.0
 SIZES = (256, 512, 1024)
 FETCH_TYPES = ("image", "wms")  # "xyz" arrives with user layers
 DEFAULT_CACHE_MB = 100
@@ -650,6 +652,15 @@ def capabilities_request(feed: dict, version: str, auth=None, key=None) -> dict 
         return None
     params = {"service": "WMS", "version": fetch["version"], "request": "GetCapabilities", "layer": layers}
     return _with_key({"url": fetch["url"], "params": params, "headers": _headers(version)}, auth, key)
+
+
+def legend_request(layer: dict, version: str) -> dict | None:
+    """The request for a layer's legend picture (``legend.image``), or None when it has none."""
+    legend = layer.get("legend")
+    url = legend.get("image") if isinstance(legend, dict) else None
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+        return None
+    return {"url": url, "params": {}, "headers": _headers(version)}
 
 
 def sidecar_request(feed: dict, version: str) -> dict | None:

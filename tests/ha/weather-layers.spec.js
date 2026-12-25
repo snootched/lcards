@@ -146,6 +146,14 @@ test('a forecast: the run is named, a future frame is fetched when asked for, an
     for (const r of maps) expect(r.query.dim_reference_time).toBe(run);
     expect(provider.count('wms', { request: 'GetCapabilities', layer: 'air' })).toBeGreaterThan(0);
 
+    // the field's legend picture: fetched from the provider once, then served from the cache
+    const legend = await get('test_air/legend');
+    expect(legend.status).toBe(200);
+    expect(legend.headers.get('content-type')).toBe('image/png');
+    expect((await get('test_air/legend')).status).toBe(200);
+    expect(provider.count('legend')).toBe(1);
+    expect((await get('test_rain/legend')).status).toBe(404);
+
     // twelve hours ahead: offered, not cached
     const ahead = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 12 * 3600e3).toISOString().replace('.000Z', 'Z');
     const offered = (await admin.call({ type: 'lcards/weather/frames', layer: 'test_air' })).offered;

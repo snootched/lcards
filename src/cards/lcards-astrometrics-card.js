@@ -170,7 +170,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             _modelScale: { type: String, state: true },
             _hasRealModels: { type: Boolean, state: true },
             _layerTags: { type: Array, state: true },
-            _creditsOpen: { type: Boolean, state: true }
+            _creditsOpen: { type: Boolean, state: true },
+            _legend: { type: Object, state: true }
         };
     }
 
@@ -601,6 +602,29 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 .astro-tags[data-pos='center'] { translate: -50% -50%; }
                 .astro-tags span[data-state='loading'], .astro-tags span[data-state='nodata'], .astro-tags span[data-state='noservice'], .astro-tags span[data-state='off'] { opacity: 0.7; }
                 .astro-tags span[data-stale] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                /* The field legend: the active field layer's colour scale and unit */
+                .astro-legend {
+                    position: absolute;
+                    display: flex;
+                    flex-direction: column;
+                    gap: var(--ha-space-1);
+                    max-width: 45%;
+                    margin: var(--ha-space-2);
+                    font-family: var(--lcars-font, 'Antonio'), sans-serif;
+                    font-size: var(--ha-font-size-xs);
+                    letter-spacing: 0.5px;
+                    color: var(--lcards-moonlight);
+                    text-shadow: 0 0 3px var(--primary-background-color), 0 0 3px var(--primary-background-color);
+                    pointer-events: none;
+                }
+                .astro-legend img { max-width: 100%; max-height: 120px; object-fit: contain; object-position: left; border-radius: var(--ha-border-radius-sm); }
+                .astro-legend[data-pos^='top'] { top: 0; }
+                .astro-legend[data-pos^='bottom'] { bottom: 0; }
+                .astro-legend[data-pos^='center'] { top: 50%; translate: 0 -50%; }
+                .astro-legend[data-pos$='left'] { left: 0; }
+                .astro-legend[data-pos$='right'] { right: 0; align-items: flex-end; }
+                .astro-legend[data-pos$='center'] { left: 50%; translate: -50% 0; align-items: center; }
+                .astro-legend[data-pos='center'] { translate: -50% -50%; }
                 .astro-credits {
                     position: absolute;
                     inset: var(--ha-space-3);
@@ -646,7 +670,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         /** @type {(import('../core/astrometrics/layers/frames.js').LayerTag & { line: string })[]} */
         this._layerTags = [];
         this._creditsOpen = false;
+        this._legend = null;
         this._tagsQueued = false;
+        /** @type {{ layer: string, name: string, unit: string, url: string | null } | null} the field layer whose legend shows */
+        this._legend = null;
         /** @type {BackgroundAnimationRenderer | null} */
         this._backgroundRenderer = null;
         /** @type {string | null} why the scene cannot draw (a FAILURES key) */
@@ -1812,7 +1839,44 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             if (JSON.stringify(tags.map((t) => [t.line, t.state, t.stale])) === JSON.stringify((this._layerTags ?? []).map((t) => [t.line, t.state, t.stale]))) return;
             this._layerTags = tags;
             if (!tags.length) this._creditsOpen = false;
+            this._refreshLegend(tags);
         });
+    }
+
+    /**
+     * The legend: the colour scale and unit of the topmost visible field layer that has one
+     * (fields cover the planet, so a console shows one at a time). Its picture comes from the
+     * integration, which fetched it from the layer's provider once.
+     * @private
+     * @param {any[]} tags
+     */
+    _refreshLegend(tags) {
+        const field = [...tags].reverse().find((t) => t.kind === 'field' && t.state !== 'off' && t.state !== 'noservice' && (t.legend || t.unit));
+        if (!field) { this._legend = null; return; }
+        if (this._legend?.layer === field.layer) return;
+        const legend = { layer: field.layer, name: field.name, unit: field.unit ?? '', url: /** @type {string | null} */ (null) };
+        this._legend = legend;
+        if (!field.legend) return;
+        Promise.resolve(window.lcards?.core?.weatherLayerService?.loadLegend?.(field.layer)).then((url) => {
+            // (still that layer's legend)
+            if (url && this._legend === legend) this._legend = { ...legend, url };
+        });
+    }
+
+    /**
+     * The field legend over the scene (`legend: false` hides it; an object places it).
+     * @private
+     */
+    _renderLegend() {
+        const legend = this._legend;
+        const raw = this.config?.legend;
+        if (!legend || raw === false) return '';
+        const position = raw && typeof raw === 'object' && typeof raw.position === 'string' ? raw.position : 'bottom-right';
+        return html`
+            <div class="astro-legend" data-pos=${position} data-layer=${legend.layer}>
+                <span>${`${legend.name}${legend.unit ? ` · ${legend.unit}` : ''}`.toUpperCase()}</span>
+                ${legend.url ? html`<img src=${legend.url} alt=${`Colour scale of ${legend.name}`}>` : ''}
+            </div>`;
     }
 
     /**
@@ -1870,6 +1934,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                         <button type="button" @click=${() => this._endPick(null)}>CANCEL</button>
                     </div>` : ''}
                 ${failure ? '' : this._renderSourceTags()}
+                ${failure ? '' : this._renderLegend()}
                 ${failure ? html`
                     <div class="astro-failure" role="status">
                         <div class="title">3D VIEW UNAVAILABLE</div>

@@ -140,6 +140,9 @@ export function tagRun(iso) {
  * @property {string | null} dataTime @property {string | null} basis @property {string | null} run
  * @property {boolean} stale
  * @property {any} source - the source's catalogue entry (the credits panel)
+ * @property {string} [kind] - `field` or `overlay`
+ * @property {string} [unit] - a field's unit
+ * @property {boolean} [legend] - the layer has a legend picture
  */
 
 /**

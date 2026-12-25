@@ -82,6 +82,12 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     // (the card reads the tags a moment after the layer's state changes)
     await expect.poll(() => tags(page), { timeout: 5000 }).toContainEqual(expect.stringMatching(/^SAMPLE FORECAST MODEL · AIR TEMPERATURE · \d+ [A-Z]{3} \d\d:\d\d · RUN \d+ [A-Z]{3} \d\dZ$/));
 
+    // a field has a legend: its name, unit and colour scale show over the scene while it is visible
+    const legend = page.locator('#mount > *').locator('.astro-legend');
+    await expect(legend).toHaveAttribute('data-layer', 'air_temperature');
+    await expect(legend.locator('span')).toHaveText('AIR TEMPERATURE · °C');
+    await expect(legend.locator('img')).toHaveCount(1);
+
     // five hours ahead: inside the forecast, not cached. The last frame stays up, dimmed, and the tag says LOADING
     await setClock(page, 5);
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('loading');
@@ -106,6 +112,9 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('nodata');
     expect((await layers(page)).slots.some((s) => s.layer === 'air')).toBe(false);
     await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE · NO DATA$/.test(t)), { timeout: 5000 }).toBe(true);
+    // (a field with no data still names itself; an overlay never has a legend)
+    await write(page, { 'air.on': false });
+    await expect(legend).toHaveCount(0);
     // `time: latest` does not follow the clock
     expect((await layers(page)).layers.rain.state).toBe('ok');
     await expectNoErrors(page);

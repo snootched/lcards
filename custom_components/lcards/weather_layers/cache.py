@@ -163,6 +163,32 @@ def clear(folder: str) -> None:
         pass
 
 
+def legend_path(root: str, layer: str, ext: str) -> str | None:
+    """Where a layer's legend picture is kept (beside its sources' folders), or None for a bad name."""
+    if not _SAFE.match(layer or "") or ext not in policy.CONTENT_TYPES:
+        return None
+    return os.path.join(root, layer, f"legend.{ext}")
+
+
+def read_legend(root: str, layer: str) -> tuple[bytes, str, float] | None:
+    """A cached legend as (bytes, ext, modified time), or None."""
+    for ext in policy.CONTENT_TYPES:
+        path = legend_path(root, layer, ext)
+        if path and os.path.exists(path):
+            try:
+                with open(path, "rb") as fh:
+                    return fh.read(), ext, os.path.getmtime(path)
+            except OSError:
+                return None
+    return None
+
+
+def write_legend(root: str, layer: str, ext: str, data: bytes) -> None:
+    path = legend_path(root, layer, ext)
+    if path:
+        _write_atomic(path, data)
+
+
 def read_all(root: str) -> dict:
     """Every index under the root, as ``{(layer, source): index}``."""
     out: dict = {}

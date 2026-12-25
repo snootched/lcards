@@ -492,7 +492,8 @@ export function sphereLayers(cfg, ctx, o) {
           id: l.def.id, layer: info?.id ?? /** @type {string} */ (l.def.layer), name: info?.name ?? /** @type {string} */ (l.def.layer),
           credit: info?.credit?.credit_short ?? '', state: f.state,
           dataTime: meta?.dataTime ?? null, basis: meta?.basis ?? null, run: meta?.run ?? null,
-          stale, source: info?.credit ?? null
+          stale, source: info?.credit ?? null,
+          kind: info?.kind, unit: info?.unit, legend: !!info?.legend?.image
         };
         out.push({ ...tag, line: tagLine(tag) });
       }

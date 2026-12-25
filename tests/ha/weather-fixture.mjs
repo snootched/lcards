@@ -54,7 +54,7 @@ export function devCatalogue(base = `http://${FIXTURE_HOST}:${FIXTURE_PORT}`) {
                 coverage: [-170, 17, -50, 67],
             },
             test_air: {
-                name: 'Test air temperature', kind: 'field', unit: '°C', default_opacity: 0.7, source: 'test_source',
+                name: 'Test air temperature', kind: 'field', unit: '°C', legend: { image: `${base}/legend.png` }, default_opacity: 0.7, source: 'test_source',
                 fetch: { ...wms, version: '1.3.0', params: { LAYERS: 'air', TIME: '{time}', DIM_REFERENCE_TIME: '{run}' } },
                 time: { mode: 'forecast', basis: 'valid', step: 'PT1H', run_step: 'PT12H', discover: 'capabilities', future: 'P2D', max_gap: 'PT3H' }, history: 'P1D', ...common,
             },
@@ -130,6 +130,10 @@ export async function startWeatherFixture({ port = FIXTURE_PORT, now = () => Dat
             if (state.fail) return send(500, 'text/plain', 'down');
             if (req.headers['if-none-match'] === etag) return send(304, 'image/png', '', { ETag: etag });
             return send(200, 'image/png', png(blobs(state.cloudVersion, [255, 255, 255])), { ETag: etag, 'Cache-Control': 'max-age=0' });
+        }
+        if (url.pathname === '/legend.png') {
+            state.requests.push({ kind: 'legend', query, headers: req.headers });
+            return send(200, 'image/png', png((x, y, u) => [Math.round(255 * u), 80, Math.round(255 * (1 - u)), 255], [240, 24]));
         }
         if (url.pathname === '/wms') {
             state.requests.push({ kind: 'wms', query, headers: req.headers });

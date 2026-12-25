@@ -20,7 +20,7 @@ const validate = new Ajv({ allErrors: true, strictTypes: false }).compile(schema
 const errors = (doc) => (validate(doc) ? [] : validate.errors.map((e) => `${e.instancePath} ${e.message}`));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-const ROUTE_WORDS = ['frames', 'latest', 'catalogue'];
+const ROUTE_WORDS = ['frames', 'latest', 'catalogue', 'legend'];
 const TOKENS = ['time', 'date', 'run', 'host', 'path', 'z', 'x', 'y'];
 /** A layer's feeds: its `sources` list, or the layer itself when it has one source. */
 const feeds = (layer) => layer.sources ?? [layer];
