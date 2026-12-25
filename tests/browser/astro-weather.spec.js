@@ -231,6 +231,42 @@ test('clock.offset with smooth: the date glides to the new offset at an even pac
     await expectNoErrors(page);
 });
 
+test('a played timeline: the next frame is ready before the date reaches it, and the layer never goes to LOADING', async ({ page }) => {
+    await ready(page);
+    const clock = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.clock());
+    const config = await page.evaluate(() => JSON.parse(JSON.stringify(/** @type {any} */ (window).__card.config)));
+    // three hours back, then forward to now over six seconds: the forecast has a frame for each hour
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), { ...config, id: 'astro_weather_play', clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: -3, smooth: 6000 } } } });
+    await write(page, { 'air.on': true, 'time.offset_h': -3 });
+    await expect.poll(async () => (await clock())?.offset, { timeout: 15_000 }).toBe(-3);
+    await expect.poll(async () => (await layers(page))?.layers?.air?.state, { timeout: 15_000 }).toBe('ok');
+    await page.waitForTimeout(6500);
+    const first = (await layers(page)).layers.air.shown;
+    const before = await scene(page);
+    await write(page, { 'time.offset_h': 0 });
+    const seen = { states: new Set(), ahead: 0, shown: new Set() };
+    const t0 = Date.now();
+    while (Date.now() - t0 < 7500) {
+        const air = (await layers(page)).layers.air;
+        seen.states.add(air.state);
+        seen.shown.add(air.next ?? air.shown);
+        // a spare later than the frame on show: made ready ahead
+        if (air.spare.some((key) => Date.parse(key) > Date.parse(air.next ?? air.shown))) seen.ahead++;
+        await page.waitForTimeout(120);
+    }
+    expect([...seen.states]).toEqual(['ok']);
+    expect(seen.ahead).toBeGreaterThan(0);
+    // every hour on the way was shown, and it ends on the newest
+    expect(seen.shown.size).toBeGreaterThanOrEqual(4);
+    const last = (await layers(page)).layers.air.shown;
+    expect(Date.parse(last) - Date.parse(first)).toBe(3 * 3600e3);
+    // frames passed stay as spares while the date moved: stepping back needs no load
+    expect((await layers(page)).layers.air.spare.length).toBeGreaterThanOrEqual(1);
+    const after = await scene(page);
+    expect([after.builds, after.objectBuilds]).toEqual([before.builds, before.objectBuilds]);
+    await expectNoErrors(page);
+});
+
 test('clock.offset follows a key: a timeline moves the scene and its weather layers, and NOW belongs to the key', async ({ page }) => {
     await ready(page);
     const clock = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.clock());

@@ -83,6 +83,7 @@ objects:
 - Every weather layer is off until an administrator enables it on the Weather sources page of LCARdS Config. A layer that is not enabled shows nothing and says so on its tag.
 - A layer shows the picture for the [scene clock](./scale#the-scene-clock)'s date, so it follows the time slider: the past as far back as pictures were kept, and a forecast ahead. A new picture fades in when it arrives.
 - A picture that is not on the server yet (a forecast a few days ahead) is fetched when a display asks for it. Until it arrives the last picture stays up, dimmed, and the tag reads LOADING.
+- While a timeline is played, each layer gets its next picture ready before the date reaches it, so pictures follow one another without a pause, and the last few stay ready for stepping back. The first pass through a forecast still waits on the server for pictures it has never fetched.
 - Where a layer has nothing for the scene date, it hides and its tag reads NO DATA.
 
 The pictures in the examples on this page are drawn by this site as stand-ins: the docs have no Home Assistant to ask.

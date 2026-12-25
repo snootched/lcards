@@ -18,6 +18,12 @@ export const PICK_REST = 250;
 export const REASK_AFTER = 15000;
 /** Frames a layer keeps as textures beside the one it shows */
 export const SPARE_FRAMES = 1;
+/** A scene date that moves faster than this is being played or dragged: date ms per wall ms (a minute a second) */
+export const MOVING_RATE = 60;
+/** While the date moves, the frame it reaches within this long is made ready ahead, wall ms */
+export const LOOK_AHEAD = 2500;
+/** Frames a layer keeps as textures beside the one it shows while the date moves (the page's budget takes them back first) */
+export const PLAY_SPARES = 4;
 
 /**
  * Seconds in an ISO 8601 duration (weeks, days, hours, minutes, seconds), or null.
@@ -98,6 +104,33 @@ export function pickFrame(list, time, want, now = Date.now()) {
     return { state: 'loading', key: null, ask: isoTime(step > 0 ? Math.max(from, Math.floor(want / step) * step) : want) };
   }
   return { state: 'nodata', key: null, ask: null };
+}
+
+/**
+ * Where a moving date next changes the layer's frame: the time to pick for, so the frame can be
+ * made ready before the date gets there. Forwards that is the next cached frame, or the end of
+ * the shown frame's `max_gap` (where the next one is asked for); backwards, just before the
+ * shown frame. null when the date does not get there within LOOK_AHEAD, or no frame is shown.
+ * @param {{ frames?: any[] } | null} list @param {any} time - the feed's `time`
+ * @param {number} want - the scene date, ms @param {number} rate - date ms per wall ms
+ * @returns {number | null}
+ */
+export function aheadWant(list, time, want, rate) {
+  if (!list || !(Math.abs(rate) > MOVING_RATE) || time?.mode === 'latest') return null;
+  const at = (list.frames ?? []).filter((f) => f && !f.empty && typeof f.time === 'string').map((f) => Date.parse(f.time)).filter(Number.isFinite).sort((a, b) => a - b);
+  let best = null;
+  let after = null;
+  for (const t of at) { if (t <= want) best = t; else { after = t; break; } }
+  const gap = (isoDuration(time?.max_gap) ?? isoDuration(time?.step) ?? 0) * 1000;
+  let next;
+  if (rate > 0) {
+    // (before any cached frame, or past the shown one's reach: the pick for now is already asking)
+    if (best === null || (gap && want - best > gap)) return null;
+    const end = gap ? best + gap + 1 : null;
+    next = after !== null && (end === null || after <= end) ? after : end;
+  } else next = best === null ? null : best - 1;
+  if (next === null) return null;
+  return Math.abs(next - want) <= Math.abs(rate) * LOOK_AHEAD ? next : null;
 }
 
 /**

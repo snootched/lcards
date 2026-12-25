@@ -21,7 +21,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
 import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
-import { pickFrame, isStale, tagLine, PICK_REST, SPARE_FRAMES, REASK_AFTER } from './frames.js';
+import { pickFrame, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -97,6 +97,8 @@ async function loadPicture(url, width) {
  * @property {string | null} none - a time the endpoint had nothing for (until the frame list changes)
  * @property {(() => void) | null} unwatch @property {any} timer @property {any} retry
  * @property {string | null} asked - the time the integration was last asked to fetch @property {number} askedAt
+ * @property {number} rate - how fast the scene date moves, date ms per wall ms (0 for a jump) @property {number} rawRate - the last sample @property {number | null} wantWas @property {number} wantAt
+ * @property {string | null} readying - the frame being made ready ahead of a moving date @property {string | null} askedAhead @property {number} askedAheadAt
  */
 
 /**
@@ -164,7 +166,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @type {LayerState[]} */
   const layers = defs.map((def) => ({
     def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
-    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
   const tagsChanged = () => /** @type {any} */ (ctx).layersChanged?.();
@@ -203,7 +205,12 @@ export function sphereLayers(cfg, ctx, o) {
     f.spare.delete(key);
     f.spare.set(key, { texture, bytes: 0 });
     layerBudget.use(texture, false);
-    while (f.spare.size > SPARE_FRAMES) {
+    trimSpares(f);
+  }
+
+  /** Let the oldest spares go: one is kept, a few while the date moves (a played timeline steps back and forth without loading) @param {FeedState} f */
+  function trimSpares(f) {
+    while (f.spare.size > (Math.abs(f.rate) > MOVING_RATE ? PLAY_SPARES : SPARE_FRAMES)) {
       const [oldest, held] = /** @type {[string, { texture: Texture, bytes: number }]} */ (f.spare.entries().next().value);
       f.spare.delete(oldest);
       drop(held);
@@ -229,6 +236,65 @@ export function sphereLayers(cfg, ctx, o) {
     update();
     ctx.requestFrame();
     tagsChanged();
+  }
+
+  /** The budget took a frame back: a spare, or while the layer is hidden the frame it showed @param {LayerState} l @param {Texture} texture */
+  function taken(l, texture) {
+    const f = /** @type {FeedState} */ (l.feed);
+    texture.dispose();
+    for (const [k, held] of f.spare) if (held.texture === texture) f.spare.delete(k);
+    if (l.textures[0] === texture) { l.textures[0] = l.textures[1]; f.shown = f.next; l.textures[1] = null; f.next = null; f.mix = 0; }
+    else if (l.textures[1] === texture) { l.textures[1] = null; f.next = null; f.mix = 0; }
+  }
+
+  /**
+   * The date is moving (a timeline played or dragged): make the frame it reaches next ready as a
+   * spare, so the layer fades to it without a load; a frame the cache lacks is asked for now.
+   * @param {LayerState} l @param {any} info @param {number} want @param {number} at
+   */
+  function lookAhead(l, info, want, at) {
+    const f = /** @type {FeedState} */ (l.feed);
+    const list = weather.frames(l.def.layer);
+    const ahead = aheadWant(list, info.time, want, f.rate);
+    if (ahead === null) return;
+    const pick = pickFrame(list, info.time, ahead);
+    const target = pick.key ?? pick.ask;
+    if (!target || target === 'latest' || target === f.none) return;
+    const key = f.resolved.get(target) ?? target;
+    if (key === f.shown || key === f.next || f.spare.has(key) || f.loading === target || f.readying === target) return;
+    if (pick.state === 'loading') {
+      if (f.askedAhead === target && at - f.askedAheadAt < REASK_AFTER) return;
+      f.askedAhead = target;
+      f.askedAheadAt = at;
+      weather.requestFrame(l.def.layer, target).then((/** @type {string} */ state) => { if (state === 'none' && !disposed) f.none = target; });
+      return;
+    }
+    if (pick.state !== 'ok') return;
+    const gen = l.load;
+    f.readying = target;
+    const stale = () => disposed || gen !== l.load || f.readying !== target;
+    weather.loadFrame(l.def.layer, target, l.width <= SMALL_WIDTH ? SMALL_WIDTH : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
+      if (stale()) return;
+      if (result.status !== 'ok' || !result.blob) { f.readying = null; return; }
+      const got = result.dataTime ?? target;
+      f.resolved.set(target, got);
+      f.meta.set(got, { dataTime: got, basis: result.basis ?? 'observed', run: result.run ?? null });
+      if (got === f.shown || got === f.next || f.spare.has(got)) { f.readying = null; return; }
+      const url = URL.createObjectURL(result.blob);
+      try {
+        const { texture, bytes } = await loadPicture(url, l.width);
+        if (stale()) { texture.dispose(); return; }
+        f.readying = null;
+        ctx.uploadTexture?.(texture);
+        layerBudget.add(texture, bytes, () => taken(l, texture), false);
+        f.spare.set(got, { texture, bytes: 0 });
+        trimSpares(f);
+      } catch (error) {
+        if (!stale()) { f.readying = null; lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${target} did not decode`, /** @type {any} */ (error)?.message ?? error); }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }, () => { if (!stale()) f.readying = null; });
   }
 
   /** Load a frame and fade to it @param {LayerState} l @param {string} ask - a time, or `latest` */
@@ -259,14 +325,7 @@ export function sphereLayers(cfg, ctx, o) {
         if (stale()) { texture.dispose(); return; }
         f.loading = null;
         ctx.uploadTexture?.(texture);
-        layerBudget.add(texture, bytes, () => {
-          // the budget took a spare back
-          texture.dispose();
-          for (const [k, held] of f.spare) if (held.texture === texture) f.spare.delete(k);
-          // (or, while the layer is hidden, the frame it showed)
-          if (l.textures[0] === texture) { l.textures[0] = l.textures[1]; f.shown = f.next; l.textures[1] = null; f.next = null; f.mix = 0; }
-          else if (l.textures[1] === texture) { l.textures[1] = null; f.next = null; f.mix = 0; }
-        }, true);
+        layerBudget.add(texture, bytes, () => taken(l, texture), true);
         fadeTo(l, key, texture);
       } catch (error) {
         if (!stale()) { f.loading = null; lcardsLog.warn(`[Astrometrics] layer '${l.def.id}': frame ${key} did not decode`, /** @type {any} */ (error)?.message ?? error); }
@@ -292,8 +351,21 @@ export function sphereLayers(cfg, ctx, o) {
     const pick = pickFrame(weather.frames(l.def.layer), info.time, want);
     const target = pick.key ?? pick.ask;
     const at = performance.now();
-    if (target !== f.lastPick) { f.lastPick = target; f.pickedAt = at; if (!now) return; }
-    else if (!now && at - f.pickedAt < PICK_REST) return;
+    // how fast the date moves (sampled over a tenth of a second or more), and the frame it reaches next
+    if (typeof want === 'number') {
+      if (f.wantWas === null) { f.wantWas = want; f.wantAt = at; }
+      else if (at - f.wantAt >= 100) {
+        // (two samples the same way: one alone is a jump of the date, not motion)
+        const raw = (want - f.wantWas) / (at - f.wantAt);
+        f.rate = Math.abs(f.rawRate) > MOVING_RATE && Math.sign(raw) === Math.sign(f.rawRate) ? raw : 0;
+        f.rawRate = raw; f.wantWas = want; f.wantAt = at;
+      }
+      if (Math.abs(f.rate) > MOVING_RATE) lookAhead(l, info, want, at);
+    }
+    // (a frame that is ready as a spare costs nothing to show: no rest for it)
+    const ready = !!target && f.spare.has(f.resolved.get(target) ?? target);
+    if (target !== f.lastPick) { f.lastPick = target; f.pickedAt = at; if (!now && !ready) return; }
+    else if (!now && !ready && at - f.pickedAt < PICK_REST) return;
     if (pick.state === 'nodata' || target === null || target === f.none) {
       if (pick.state !== 'loading') setState(l, 'nodata');
       return;
@@ -357,7 +429,8 @@ export function sphereLayers(cfg, ctx, o) {
     for (const held of f.spare.values()) drop(held);
     f.spare.clear();
     f.resolved.clear();
-    f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = null;
+    f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = f.readying = f.askedAhead = f.wantWas = null;
+    f.rate = f.rawRate = 0;
     f.mix = 0;
   }
 

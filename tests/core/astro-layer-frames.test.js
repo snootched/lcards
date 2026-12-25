@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickFrame, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime } from '../../src/core/astrometrics/layers/frames.js';
+import { pickFrame, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
 import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
 import { WeatherLayerService, cleanLayerId } from '../../src/core/services/WeatherLayerService.js';
@@ -245,4 +245,30 @@ test('the service: without the weather_layers capability nothing is asked for', 
     assert.equal(await service.catalogue(), null);
     assert.deepEqual(await service.loadFrame('clouds', null), { status: 'error' });
     assert.deepEqual([sent.length, subs.length, fetched.length], [0, 0, 0]);
+});
+
+test('aheadWant: where a moving date next changes the frame, so it can be made ready first', () => {
+  const H = 3600e3;
+  const T = Date.UTC(2026, 11, 25, 0);
+  const iso = (/** @type {number} */ ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+  const time = { mode: 'forecast', step: 'PT1H', max_gap: 'PT3H' };
+  const list = { frames: [{ time: iso(T) }, { time: iso(T + 3 * H) }, { time: iso(T + 12 * H) }] };
+  const play = 4 * H / 1000; // an hour of timeline every 250 ms
+  // still, or live: nothing to make ready
+  assert.equal(aheadWant(list, time, T + H, 1), null);
+  assert.equal(aheadWant(list, time, T + H, MOVING_RATE), null);
+  // forwards: the next cached frame, once the date gets there within the look-ahead
+  assert.equal(play * LOOK_AHEAD, 10 * H);
+  assert.equal(aheadWant(list, time, T + H, play), T + 3 * H);
+  assert.equal(aheadWant(list, time, T + H, H / 1000 / 10), null, 'too slow to get there in time');
+  // no cached frame inside the shown one's reach: where its reach ends, the next is asked for
+  assert.equal(aheadWant(list, time, T + 4 * H, play), T + 6 * H + 1);
+  // past its reach the pick for now is already asking
+  assert.equal(aheadWant(list, time, T + 8 * H, play), null);
+  // backwards: just before the shown frame
+  assert.equal(aheadWant(list, time, T + 4 * H, -play), T + 3 * H - 1);
+  assert.equal(aheadWant(list, time, T - H, -play), null, 'before every frame');
+  // a newest-only source has one picture; no list yet
+  assert.equal(aheadWant(list, { mode: 'latest' }, T + H, play), null);
+  assert.equal(aheadWant(null, time, T + H, play), null);
 });
