@@ -306,7 +306,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     /** @param {boolean} admin */
     _renderCache(admin) {
         const used = this._status?.bytes ?? 0;
-        const cap = this._status?.cache_max_mb ?? 100;
+        const cap = this._status?.cache_max_mb ?? 500;
         return html`
             <lcards-form-section header="Cache" icon="mdi:database-outline"
                 description="Weather pictures are kept in the Home Assistant cache folder, which backups leave out. When the cache is full the oldest pictures go first."

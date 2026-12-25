@@ -25,7 +25,7 @@ ROUTE_WORDS = ("frames", "latest", "catalogue", "legend")
 LEGEND_MAX_AGE = 30 * 86400.0
 SIZES = (256, 512, 1024)
 FETCH_TYPES = ("image", "wms")  # "xyz" arrives with user layers
-DEFAULT_CACHE_MB = 100
+DEFAULT_CACHE_MB = 500
 MIN_CACHE_MB = 10
 MAX_CACHE_MB = 10000
 

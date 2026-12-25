@@ -54,7 +54,7 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 
 ## Cache
 
-**The pictures are kept in the Home Assistant cache folder, up to a size you set.** The default is 100 MB.
+**The pictures are kept in the Home Assistant cache folder, up to a size you set.** The default is 500 MB: a forecast layer that is played through its ten days keeps a picture of about 2 MB for each step.
 
 - When the cache is full, the oldest pictures go first, across all layers. The newest picture of a layer in use always stays.
 - The cache folder is left out of Home Assistant backups and survives LCARdS updates. Anything in it is fetched again when it is missing.

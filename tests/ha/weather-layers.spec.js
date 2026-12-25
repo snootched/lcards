@@ -37,7 +37,7 @@ async function hold(layers) {
     held.push(await admin.subscribe({ type: 'lcards/weather/subscribe', layers }, () => {}));
 }
 async function reset() {
-    await settings({ layers: Object.fromEntries(LAYERS.map((l) => [l, { enabled: false, history: null, source: null }])), keys: { test_source: null }, cache_max_mb: 100 });
+    await settings({ layers: Object.fromEntries(LAYERS.map((l) => [l, { enabled: false, history: null, source: null }])), keys: { test_source: null }, cache_max_mb: 500 });
     for (const layer of LAYERS) await admin.call({ type: 'lcards/weather/clear', layer });
 }
 
@@ -208,7 +208,7 @@ test('administrators only change settings; a key never comes back, to anyone', a
         await release();
     });
     expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_rain.enabled).toBe(true);
-    await settings({ keys: { test_source: null }, cache_max_mb: 100 });
+    await settings({ keys: { test_source: null }, cache_max_mb: 500 });
 });
 
 test('the actions: weather_refresh fetches now, weather_clear_cache empties a layer; switching a layer off deletes its frames', async () => {

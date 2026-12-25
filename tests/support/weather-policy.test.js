@@ -114,7 +114,7 @@ out = {"empty": policy.read_settings(None, cat), "steps": steps, "settings": s, 
             { other: 1 },
         ],
     });
-    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 100 });
+    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 500 });
     assert.deepEqual(out.steps.slice(0, 3), [null, null, null]);
     for (const error of out.steps.slice(3)) assert.equal(typeof error, 'string');
     assert.deepEqual(out.settings.layers, { precipitation: { enabled: true, history: 'P2D' }, clouds: { enabled: false, source: 'cloudy_marble' } });
