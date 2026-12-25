@@ -149,6 +149,8 @@ On a [Layout View](../layout-view/) the same grid is edited right on the dashboa
 
 | Starter | Builds |
 |---|---|
+| Classic: bracket, sweep console, data screen, list, wings | An empty frame of a classic LCARS screen from the [Dashboard Gallery](../../getting-started/dashboard-gallery): its sweeps, bars and sidebar blocks, a heading you type, and named empty areas (such as `display`, `readings`, `controls`) for your cards |
+| Picard: display over controls, display with side columns, operations, portrait panel, split screen | The same for the Picard-era screens: thin sweeps, block columns and pill columns around empty areas |
 | Weather console | A globe with real day and night and the [weather layers](../astrometrics/layers#weather-layers) you tick (the enabled ones are offered), a button and an opacity slider for each layer, readouts from a weather entity, and a [timeline](../../core/console-state#a-slider-on-a-key) with NOW and PLAY. Tablet, desktop or phone arrangement. Enable the layers in [Weather Sources](../../configuration/weather-sources) first |
 
 ## Coming from custom:layout-card

@@ -25,8 +25,9 @@
  * @module core/layout-starters
  */
 import weatherConsole from './console-weather.js';
+import { FRAME_STARTERS } from './frames.js';
 
-export const LAYOUT_STARTERS = [weatherConsole];
+export const LAYOUT_STARTERS = [...FRAME_STARTERS, weatherConsole];
 
 /** @param {string} id */
 export const layoutStarterById = (id) => LAYOUT_STARTERS.find((s) => s.id === id) ?? null;

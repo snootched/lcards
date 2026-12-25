@@ -135,6 +135,27 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     expect(errors).toEqual([]);
 });
 
+test('a frame: the gallery shows ten with pictures; one goes into a card with its heading and its empty, named areas', async () => {
+    await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    const tiles = studio.locator('lcards-form-section[data-group="view"] button.starter-tile');
+    await expect(tiles).toHaveCount(10);
+    await expect.poll(() => tiles.locator('img').evaluateAll((imgs) => imgs.filter((/** @type {any} */ i) => i.naturalWidth > 0).length), { timeout: 15_000 }).toBe(10);
+    await clickOn(page, `${STUDIO} button[data-starter="frame_classic_bracket"]`);
+    await typeInto(page, `${STUDIO} ha-selector[data-param="heading"]`, 'Deck four');
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBeGreaterThan(3);
+    const { held: card } = await held(page);
+    for (const area of ['display', 'readings', 'gauges', 'controls']) expect(card.layout['grid-template-areas']).toContain(area);
+    const text = JSON.stringify(card.cards);
+    expect(text).toContain('"DECK FOUR"');
+    expect(text).not.toContain('"entity"');
+    expect(errors).toEqual([]);
+});
+
 test('a blank layout view offers Start from a starter in its edit bar; the Studio saves the console into the view', async () => {
     await closeDialog(page).catch(() => {});
     await page.goto('/lcards-test/starter?edit=1');

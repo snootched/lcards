@@ -5,6 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schemas.js';
 import { buildRegistries } from '../../scripts/lib/registries.js';
@@ -33,6 +34,30 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
         assert.equal(typeof s.build, 'function');
     }
     assert.equal(layoutStarterById('nope'), null);
+});
+
+test('frames: every content area is in the grid, every frame is clean in the config checker and has no entity', () => {
+    const frames = LAYOUT_STARTERS.filter((s) => s.kind === 'view');
+    assert.ok(frames.length >= 10);
+    for (const s of frames) {
+        const { view, card } = /** @type {any} */ (s).build({}, {});
+        for (const area of /** @type {any} */ (s).areas) assert.match(view.layout['grid-template-areas'], new RegExp(`\\b${area}\\b`), `${s.id}: area ${area}`);
+        assert.deepEqual(issues(view), [], `${s.id} view`);
+        assert.deepEqual(issues(card), [], `${s.id} card`);
+        assert.ok(!/"entity":|_action"/.test(JSON.stringify(view.cards)), `${s.id}: no entity or action left`);
+        assert.deepEqual(view.cards, card.cards);
+        // the heading is a question: what is typed replaces the gallery's title, in capitals
+        const heading = /** @type {any} */ (s).params.find((p) => p.key === 'heading');
+        assert.ok(heading?.default, `${s.id}: a heading`);
+        assert.ok(JSON.stringify(view.cards).includes(JSON.stringify(heading.default)));
+        const mine = JSON.stringify(/** @type {any} */ (s).build({ heading: 'Deck four' }).view.cards);
+        assert.ok(mine.includes('"DECK FOUR"') && !mine.includes(JSON.stringify(heading.default)), `${s.id}: heading replaced`);
+        assert.notEqual(view.layout.height, card.layout.height);
+    }
+});
+
+test('frames-data.js is what scripts/make-layout-frames.mjs generates from the gallery today', () => {
+    execFileSync(process.execPath, ['scripts/make-layout-frames.mjs', '--check'], { cwd: new URL('../..', import.meta.url), stdio: 'pipe' });
 });
 
 test('every starter has its picture (npm run layout:pictures), and no picture is left over', () => {
