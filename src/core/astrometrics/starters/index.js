@@ -26,6 +26,7 @@ import borgEncounter from './scene-borg-encounter.js';
 import trueScaleSolarSystem from './scene-true-scale-solar-system.js';
 import trueScaleDive from './scene-true-scale-dive.js';
 import earthOrbit from './scene-earth-orbit.js';
+import liveEarth from './scene-live-earth.js';
 import radarScope from './scene-radar-scope.js';
 import starTrekGalaxy from './scene-star-trek-galaxy.js';
 import stMinorPowers from './part-st-minor-powers.js';
@@ -71,6 +72,7 @@ import crystallineEntity from './part-crystalline-entity.js';
  * @typedef {Object} StarterPicture
  * @property {Record<string, any>} [camera] - camera keys (target, yaw, tilt, distance)
  * @property {Record<string, any>} [backdrop]
+ * @property {Record<string, any>} [clock] - the scene clock for the picture (a scene that shows the real date)
  */
 
 /**
@@ -100,7 +102,7 @@ import crystallineEntity from './part-crystalline-entity.js';
  */
 
 /** @type {Starter[]} */
-export const STARTERS = [galaxy, sectorMap, skyDome, solarSystem, federationMap, starbaseApproach, deepSpaceNine, bajoranWormhole, utopiaPlanitia, borgEncounter, trueScaleSolarSystem, trueScaleDive, earthOrbit, radarScope, starTrekGalaxy, planet, asteroidBelt, asteroid, comet, nebulaField, badlands, badlandsVoyager, nexus, crystallineEntity, wormhole, sectorVolumes, starbase, stMinorPowers, stDeltaPowers, stTranswarp];
+export const STARTERS = [galaxy, sectorMap, skyDome, solarSystem, federationMap, starbaseApproach, deepSpaceNine, bajoranWormhole, utopiaPlanitia, borgEncounter, trueScaleSolarSystem, trueScaleDive, earthOrbit, liveEarth, radarScope, starTrekGalaxy, planet, asteroidBelt, asteroid, comet, nebulaField, badlands, badlandsVoyager, nexus, crystallineEntity, wormhole, sectorVolumes, starbase, stMinorPowers, stDeltaPowers, stTranswarp];
 
 /** Keys whose string values (or list entries) name a point, object or view */
 const REF_KEYS = new Set(['id', 'at', 'object', 'target', 'from', 'to', 'points', 'view', 'light', 'face', 'point']);

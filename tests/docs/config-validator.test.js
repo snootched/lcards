@@ -776,3 +776,28 @@ test('astrometrics: day and night shading needs a body, and night needs the shad
     assert.ok(messages(check(astro({ body: 'earth', lighting: 'sun', night: { image: 'builtin:earth_nite_lights' } }))).some((m) => m.includes('unknown built-in image')));
     assert.ok(messages(check(astro({ lighting: 'moon' }))).some((m) => m.startsWith('error objects[0].lighting')));
 });
+
+test('the Live Earth starter: a lit globe held still, its layers and satellites as asked, clean in the checker', async () => {
+    const { default: liveEarth } = await import('../../src/core/astrometrics/starters/scene-live-earth.js');
+    const card = (params) => {
+        const f = liveEarth.build({ ...Object.fromEntries(liveEarth.params.map((p) => [p.key, p.default])), ...params });
+        return { type: 'custom:lcards-astrometrics-card', clock: f.clock, camera: { ...f.camera, views: f.views }, backdrop: f.backdrop, points: f.points, objects: f.objects };
+    };
+    const plain = card({});
+    assert.deepEqual(messages(check(plain)), []);
+    const earth = plain.objects[0];
+    assert.deepEqual([earth.body, earth.turn, earth.lighting, earth.night.image], ['earth', false, 'sun', 'builtin:earth_night_lights']);
+    // clouds darken with the planet; the home reticle follows zone.home
+    assert.deepEqual(earth.layers, [{ layer: 'clouds', blend: 'screen', lit: true }]);
+    assert.deepEqual(plain.points.map((p) => [p.id, p.entity]), [['home', 'zone.home']]);
+    // the view faces the longitude and looks down from the latitude given
+    const toronto = card({ longitude: -79.4, latitude: 43.7, layers: 'Air-Temperature, rain,clouds , clouds', home: '', satellites: 'yes' });
+    assert.deepEqual(messages(check(toronto)), []);
+    assert.deepEqual([toronto.camera.views.earth.yaw, toronto.camera.views.earth.tilt], [-79.4, 43.7]);
+    assert.deepEqual(toronto.objects[0].layers, [{ layer: 'air_temperature' }, { layer: 'rain' }, { layer: 'clouds', blend: 'screen', lit: true }]);
+    assert.deepEqual(toronto.points.map((p) => p.id), ['iss', 'tiangong', 'hubble']);
+    // no layers at all: still the lit Earth
+    const bare = card({ layers: '' });
+    assert.equal(bare.objects[0].layers, undefined);
+    assert.deepEqual(messages(check(bare)), []);
+});

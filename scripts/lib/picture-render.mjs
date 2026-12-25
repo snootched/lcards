@@ -68,6 +68,8 @@ export function pictureConfig(starter) {
     } else if (pic.camera) {
         config.camera = { ...(config.camera ?? {}), view: 'picture', views: { ...(config.camera?.views ?? {}), picture: pic.camera } };
     }
+    // a picture of a scene that follows the real date is taken at a date of its own, so a re-run gives the same picture
+    if (pic.clock) config.clock = pic.clock;
     // no on-card buttons in a picture
     config.camera = { ...(config.camera ?? {}), buttons: false };
     return config;

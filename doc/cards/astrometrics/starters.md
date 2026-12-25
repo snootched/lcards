@@ -2157,6 +2157,51 @@ backdrop: { stars: { count: 1500 } }
 clock: { date: now, rate: live }
 ```
 
+### Live Earth: weather, day and night
+
+The Earth as it is right now: the line between day and night where it really is, city lights on the dark side, an atmosphere, and live weather layers from the LCARdS catalogue (clouds by default). The globe holds still over your part of the world, so the day sweeps across it. Enable the layers in LCARdS Config > Weather sources first: a layer that is not enabled says so on its tag, and the lit Earth still draws.
+
+| Setting | Default | Notes |
+|---|---|---|
+| Longitude to face | `0` | The longitude in the middle of the view, degrees east (west is negative): your home's, or anywhere |
+| Latitude to look from | `25` | How far north of the equator the view looks down from, degrees (south is negative) |
+| Home entity | `zone.home` | An entity with a latitude and longitude: a reticle stands there. Leave empty for none |
+| Weather layers | `clouds` | Catalogue layer ids, separated by commas, the lowest first: clouds, precipitation, radar_north_america, air_temperature. Leave empty for none |
+| Satellites | `no` | `no`: None; `yes`: The ISS, Tiangong and Hubble where they are now |
+
+```yaml live collapsed
+type: custom:lcards-astrometrics-card
+height: 400
+points:
+  - id: home
+    entity: zone.home
+    latlon: { entity: zone.home }
+    object: earth
+    alt: 0.3
+    marker: reticle
+    label: HOME
+    overlap: true
+objects:
+  - type: sphere
+    id: earth
+    radius: 20
+    line_width: 0
+    body: earth
+    turn: false
+    image: builtin:earth_blue_marble
+    lighting: sun
+    night: { image: builtin:earth_night_lights }
+    atmosphere: { color: var(--lcars-blue) }
+    layers: [{ layer: clouds, blend: screen, lit: true }]
+camera:
+  view: earth
+  views:
+    earth: { target: [0, 0, 0], yaw: 0, tilt: 25, distance: 62 }
+    close: { target: [0, 0, 0], yaw: 0, tilt: 25, distance: 38 }
+backdrop: { stars: { count: 1200 } }
+clock: { date: now, rate: live }
+```
+
 ### Radar scope
 
 A round sensor scope: range rings with their distances, cross hairs, a sweep turning round with a fading afterglow, and contacts placed by distance and bearing. Give a contact polar: { entity } to place it from an entity's distance and bearing attributes, and tilt the camera to see the scope in perspective.

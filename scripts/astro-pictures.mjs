@@ -85,8 +85,10 @@ async function main() {
     console.log(theme ? `theme: ${theme.name}` : 'theme: none (the harness default)');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const pic of pictures()) {
-      const config = pic.config();
-      const query = new URLSearchParams({ case: 'astro-galaxy', width: String(WIDTH), height: String(HEIGHT), now: String(NOW), seed: '7', freeze: '1' });
+      // (a picture carries no source tags: its weather layers are the harness's sample pictures, not a provider's)
+      const config = { ...pic.config(), source_tags: false };
+      // weather: 1: catalogue layers (the Live Earth starter's clouds) come from the sample service, never a provider
+      const query = new URLSearchParams({ case: 'astro-galaxy', width: String(WIDTH), height: String(HEIGHT), now: String(NOW), seed: '7', freeze: '1', weather: '1' });
       await page.goto(`${base}/harness.html?${query}`);
       await page.waitForFunction(() => window.__ready !== false, null, { timeout: 20_000 });
       // a picture of motion (a trail) runs for a few seconds; the rest are still

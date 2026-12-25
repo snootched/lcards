@@ -122,6 +122,7 @@ releases:
         description:
           - "First enable the layers in LCARdS Config > Weather sources (all are off on a new installation). A layer that is not enabled says NOT ENABLED on its tag."
           - "CLOUDS, RAIN, RADAR and TEMPERATURE each toggle a key of the console weather_demo; the layer fades in or out. A layer loads nothing until it is first shown."
+          - "The globe has the planet look (phase 4): real day and night held still over North America, city lights, an atmosphere; the clouds darken with it."
           - "Bottom left: the source tags, with each provider's credit line, the layer's name and the time of its data. A tap opens the full credits on the card."
           - "The time slider moves the scene clock and the layers follow: back as far as pictures were kept, and ahead into the temperature forecast (LOADING while the server fetches a frame it does not have yet)."
         session: "Weather console phase 3"
