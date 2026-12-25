@@ -278,6 +278,30 @@ export class WeatherLayerService extends BaseService {
     }
 
     /**
+     * Ask the integration for a frame the cache lacks, without loading it. The fetch runs on the
+     * server; the stored frame is announced (`weather_frame`), the layer's frame list is read
+     * again and its watchers hear. (An HTTP request for the frame would answer 503 until then,
+     * and every one of those is an error in the browser's console.)
+     * @param {any} written - a layer id
+     * @param {string | null} time - ISO 8601, UTC; null: the newest
+     * @returns {Promise<'cached' | 'fetching' | 'none' | 'disabled' | 'error'>}
+     */
+    async requestFrame(written, time) {
+        const id = this.resolve(written) ?? cleanLayerId(written);
+        const connection = this._getHass()?.connection;
+        if (!connection || !this.available) return 'error';
+        try {
+            const result = await connection.sendMessagePromise({ type: 'lcards/weather/request', layer: id, ...(time ? { time } : {}) });
+            // (a frame the list does not have yet: read the list again)
+            if (result?.state === 'cached' && !this._frames.get(id)?.frames?.some((/** @type {any} */ f) => f.time === result.time)) this._loadFrames(id);
+            return ['cached', 'fetching', 'none', 'disabled'].includes(result?.state) ? result.state : 'error';
+        } catch (error) {
+            lcardsLog.debug(`[WeatherLayerService] request ${id} ${time ?? 'latest'} failed`, /** @type {any} */ (error)?.message ?? error);
+            return 'error';
+        }
+    }
+
+    /**
      * A field layer's legend picture as an object URL (kept for the life of the page), or
      * null: no legend, not enabled, or no integration. The integration fetches the picture
      * from the provider once and serves it from its cache.

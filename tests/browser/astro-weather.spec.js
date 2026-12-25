@@ -95,6 +95,11 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     expect(loading.layers.air.shown).toBe(now);
     expect(loading.slots.find((s) => s.layer === 'air').weight).toBeCloseTo(0.35, 6);
     await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE .* · LOADING$/.test(t)), { timeout: 5000 }).toBe(true);
+    // it was asked for without loading it: no request for a frame that is not there yet (in a browser
+    // each of those is a failed request in the console)
+    const requests = await page.evaluate(() => /** @type {any} */ (window).__weather.requests.map((r) => ({ ...r })));
+    expect(requests.at(-1).layer).toBe('air_temperature');
+    expect((await calls(page)).every((c) => c.layer !== 'air_temperature' || c.time === now)).toBe(true);
     // the frame arrives (the service fetched it): the layer moves to it
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 10_000 }).toBe('ok');
     const ahead = (await layers(page)).layers.air.shown;

@@ -21,7 +21,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
 import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
-import { pickFrame, isStale, tagLine, PICK_REST, SPARE_FRAMES } from './frames.js';
+import { pickFrame, isStale, tagLine, PICK_REST, SPARE_FRAMES, REASK_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -96,6 +96,7 @@ async function loadPicture(url, width) {
  * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off'} state @property {boolean} stale
  * @property {string | null} none - a time the endpoint had nothing for (until the frame list changes)
  * @property {(() => void) | null} unwatch @property {any} timer @property {any} retry
+ * @property {string | null} asked - the time the integration was last asked to fetch @property {number} askedAt
  */
 
 /**
@@ -163,7 +164,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @type {LayerState[]} */
   const layers = defs.map((def) => ({
     def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
-    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, unwatch: null, timer: undefined, retry: undefined } : null
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
   const tagsChanged = () => /** @type {any} */ (ctx).layersChanged?.();
@@ -318,7 +319,21 @@ export function sphereLayers(cfg, ctx, o) {
     }
     const spare = f.spare.get(key);
     if (spare) { f.spare.delete(key); fadeTo(l, key, spare.texture); return; }
-    if (pick.state === 'loading' && f.state !== 'loading') setState(l, 'loading');
+    if (pick.state === 'loading') {
+      // The cache lacks it and the source offers it: the integration is asked to fetch it, and the
+      // layer waits for the frame to appear in its list (an HTTP request for it would only fail until then).
+      if (f.state !== 'loading') setState(l, 'loading');
+      if (f.asked === target && at - f.askedAt < REASK_AFTER) return;
+      f.asked = target;
+      f.askedAt = at;
+      const gen = l.load;
+      weather.requestFrame(l.def.layer, target === 'latest' ? null : target).then((/** @type {string} */ state) => {
+        if (disposed || gen !== l.load || f.asked !== target) return;
+        if (state === 'none') { f.none = target; setState(l, 'nodata'); }
+        else if (state === 'disabled') setState(l, 'off');
+      });
+      return;
+    }
     loadFrame(l, target);
   }
 
@@ -342,7 +357,7 @@ export function sphereLayers(cfg, ctx, o) {
     for (const held of f.spare.values()) drop(held);
     f.spare.clear();
     f.resolved.clear();
-    f.shown = f.next = f.loading = f.lastPick = f.none = null;
+    f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = null;
     f.mix = 0;
   }
 

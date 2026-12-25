@@ -383,6 +383,26 @@ out = sorted([[k, (data["now"] - t) / 3600] for k, t, r in drops])
     assert.deepEqual(pinned.map((d) => (now - d[1]) / 3600), [1], 'the newest frame of a layer in use stays, even over the cap');
 });
 
+test('eviction: a forecast\'s frames ahead of now are kept, and over the cap the frames furthest from now go first', { skip }, () => {
+    const now = T('2026-12-25T02:30:00Z');
+    const at = (iso, bytes = 1_800_000) => ({ time: T(iso), run: T('2026-12-24T12:00:00Z'), bytes });
+    // hourly frames kept three-hourly once past: a display played the timeline ahead
+    const air = { key: 'air', in_use: true, history: 3 * 86400, keep: 10800, step: 3600, frames: [
+        at('2026-12-24T19:00:00Z'), at('2026-12-24T21:00:00Z'), at('2026-12-25T01:00:00Z'), at('2026-12-25T02:00:00Z'),
+        at('2026-12-25T03:00:00Z'), at('2026-12-25T04:00:00Z'), at('2026-12-25T05:00:00Z'), at('2026-12-26T11:00:00Z'), at('2026-12-28T00:00:00Z'),
+    ] };
+    const hours = (drops) => drops.map(([, t]) => new Date(t * 1000).toISOString().slice(5, 13)).sort();
+    const roomy = py('out = policy.evict(data["feeds"], data["cap"], data["now"])', { now, cap: 500_000_000, feeds: [air] });
+    // only the frame off the three hour spacing and more than three hours in the past goes (19:00); 21:00 is on it,
+    // 01:00 and 02:00 are recent, and nothing ahead of now is thinned
+    assert.deepEqual(hours(roomy), ['12-24T19']);
+    // over the cap (room for four frames): the furthest from now go, ahead and behind alike; the frame for now stays
+    const tight = py('out = policy.evict(data["feeds"], data["cap"], data["now"])', { now, cap: 4 * 1_800_000, feeds: [air] });
+    assert.deepEqual(hours(tight), ['12-24T19', '12-24T21', '12-25T01', '12-25T05', '12-26T11']);
+    // (the newest of a feed in use is never dropped, so 28 December stays although it is the furthest)
+    assert.ok(!hours(tight).includes('12-25T02'), 'the frame a display shows now');
+});
+
 test('the frame the endpoint serves: that time, or the nearest earlier one within max_gap', { skip }, () => {
     const noon = T('2026-12-24T12:00:00Z');
     const frames = [0, 1800, 3600].map((s) => ({ time: noon + s, empty: false })).concat([{ time: noon + 5400, empty: true }]);

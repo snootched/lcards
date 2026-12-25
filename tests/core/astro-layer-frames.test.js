@@ -220,6 +220,23 @@ test('the service: a frame is what the endpoint said, never a guess', async () =
     assert.deepEqual(await service.loadFrame('rain', null), { status: 'error' });
 });
 
+test('the service: a frame the cache lacks is asked for over the websocket, not by loading it', async () => {
+    const { service, sent, fetched } = scripted();
+    await service.catalogue();
+    const reply = { state: 'fetching' };
+    const connection = /** @type {any} */ (service)._getHass().connection;
+    const send = connection.sendMessagePromise;
+    connection.sendMessagePromise = async (/** @type {any} */ msg) => (msg.type === 'lcards/weather/request' ? (sent.push(msg), { ...reply }) : send(msg));
+    assert.equal(await service.requestFrame('rain', '2026-12-26T00:00:00Z'), 'fetching');
+    assert.deepEqual(sent.at(-1), { type: 'lcards/weather/request', layer: 'precipitation', time: '2026-12-26T00:00:00Z' });
+    reply.state = 'none';
+    assert.equal(await service.requestFrame('rain', null), 'none');
+    assert.deepEqual(sent.at(-1), { type: 'lcards/weather/request', layer: 'precipitation' });
+    reply.state = 'odd';
+    assert.equal(await service.requestFrame('rain', null), 'error');
+    assert.equal(fetched.length, 0, 'no HTTP request, so nothing for the browser to log');
+});
+
 test('the service: without the weather_layers capability nothing is asked for', async () => {
     const { service, sent, subs, fetched } = scripted({ capabilities: ['console_state'] });
     assert.equal(service.available, false);

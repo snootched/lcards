@@ -270,6 +270,20 @@ async def main():
         check("a future frame is fetched when a display asks for it", ask[0] == "fetching" and got[0] == "frame" and got[1]["time"] == ahead)
         beyond = await manager.async_frame("test_air", hour + 20 * 86400)
         check("a time past the end of the forecast is not offered", beyond[0] == "none")
+        # A timeline played ahead: a run of future frames, asked for without loading them. Every one
+        # arrives, none is thrown away again, and the frame for now is still there afterwards.
+        asked = [hour + h * 3600 for h in range(4, 24, 4)]
+        near = await manager.async_request("test_air", hour + 2 * 3600)
+        check("a time within max_gap of a cached frame needs no fetch", near == {"state": "cached", "time": policy.iso(hour)}, str(near))
+        states = [(await manager.async_request("test_air", t))["state"] for t in asked]
+        check("frames ahead are fetched when asked for, however many", all(s == "fetching" for s in states), str(states))
+        await settle(manager, 20.0)
+        have = {f["time"] for f in manager.frames("test_air")["frames"]}
+        check("every frame asked for arrives and stays", all(policy.iso(t) in have for t in asked) and policy.iso(hour) in have and policy.iso(ahead) in have, f"{len(have)} frames")
+        check("a frame that is there is reported as cached", (await manager.async_request("test_air", asked[3] + 600)) == {"state": "cached", "time": policy.iso(asked[3])})
+        check("a time the source does not offer is none", (await manager.async_request("test_air", hour + 20 * 86400))["state"] == "none")
+        check("a layer that is off is disabled", (await manager.async_request("clouds", None))["state"] == "disabled")
+
         # A field's legend picture: fetched from the source once, then served from the cache.
         legend = await manager.async_legend("test_air")
         again = await manager.async_legend("test_air")

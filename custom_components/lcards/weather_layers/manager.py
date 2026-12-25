@@ -98,7 +98,7 @@ class WeatherManager:
         return self.indexes.setdefault((layer, feed["source"]), cache.empty_index())
 
     def _st(self, layer: str) -> dict:
-        return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "demand": [0.0, 0]})
+        return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}})
 
     def _keys(self) -> list:
         return list(self.settings["keys"].values())
@@ -392,8 +392,8 @@ class WeatherManager:
                 return ("fetching", RETRY_AFTER)
             target = policy.snap(feed, caps, when, now)
             if target is not None and not any(f["time"] == target for f in frames):
-                if self._ask(layer, feed, target):
-                    return ("fetching", RETRY_AFTER)
+                # (the source offers it: 503 whether the fetch started now or must wait its turn, never 404)
+                return ("fetching", RETRY_AFTER if self._ask(layer, feed, target) else RETRY_AFTER * 3)
         if frame is None and not frames and not self._st(layer)["failures"]:
             # Nothing fetched yet for a layer that has just come into use.
             self._tick()
@@ -432,21 +432,49 @@ class WeatherManager:
         return (held[0], held[1]) if held is not None else None
 
     def _ask(self, layer: str, feed: dict, target) -> bool:
-        """Start an on-demand fetch, at most a few per layer per cycle. False when over that limit."""
+        """Start an on-demand fetch. False when too many of the layer's are waiting already (it is asked for again)."""
         key = (layer, target)
         if key in self._pending:
             return True
-        now = time.time()
-        demand = self._st(layer)["demand"]
-        if now - demand[0] > feed["refresh"]:
-            demand[0], demand[1] = now, 0
-        if demand[1] >= policy.ON_DEMAND_PER_CYCLE:
+        if sum(1 for held_layer, _ in self._pending if held_layer == layer) >= policy.ON_DEMAND_PENDING:
             return False
-        demand[1] += 1
         task = self._spawn(self._on_demand(layer, feed, target))
         self._pending[key] = task
         task.add_done_callback(lambda _t: self._pending.pop(key, None))
         return True
+
+    async def async_request(self, layer: str, when: float | None) -> dict:
+        """Ask for a frame without loading it: what a display does for a time the cache lacks.
+
+        ``{"state": "cached", "time"}`` (a frame at or before the time, within max_gap),
+        ``{"state": "fetching"}`` (the source offers it: a fetch is under way, and
+        ``weather_frame`` announces it), ``{"state": "none"}`` or ``{"state": "disabled"}``.
+        """
+        feed = self.feed(layer)
+        if feed is None or not self._usable(layer):
+            return {"state": "disabled"}
+        now = time.time()
+        if not self._in_use(layer, feed, now):
+            self._st(layer)["next"] = min(self._st(layer)["next"], now)
+        self._mark_used(layer, feed, now)
+        frames = self._index(layer, feed)["frames"]
+        frame = policy.choose_frame(frames, when, policy.max_gap_of(feed))
+        if frame is not None:
+            return {"state": "cached", "time": policy.iso(frame["time"])}
+        if not frames and not self._st(layer)["failures"]:
+            self._tick()
+        if when is None or feed["time"]["mode"] == "latest":
+            return {"state": "fetching" if not self._st(layer)["failures"] else "none"}
+        held = self._caps.get((layer, feed["source"]))
+        caps = held["data"] if held else None
+        if caps is None and feed["time"].get("discover") == "capabilities":
+            self._ask(layer, feed, None)
+            return {"state": "fetching"}
+        target = policy.snap(feed, caps, when, now)
+        if target is None:
+            return {"state": "none"}
+        self._ask(layer, feed, target)
+        return {"state": "fetching"}
 
     async def _on_demand(self, layer: str, feed: dict, target) -> None:
         state = self._st(layer)

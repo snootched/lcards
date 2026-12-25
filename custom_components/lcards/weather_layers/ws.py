@@ -60,6 +60,26 @@ async def ws_weather_frames(hass: HomeAssistant, connection, msg: dict) -> None:
     connection.send_result(msg["id"], frames)
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/request", vol.Required("layer"): _LAYER, vol.Optional("time"): vol.Any(None, vol.All(str, vol.Length(max=40)))})
+@websocket_api.async_response
+async def ws_weather_request(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/request: ask for a frame the cache may lack, without loading it; a stored frame is announced."""
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    lid = manager.layer_id(msg["layer"])
+    if lid is None:
+        connection.send_error(msg["id"], _NOT_FOUND, "Unknown layer")
+        return
+    when = None
+    if msg.get("time") is not None:
+        when = policy.parse_time(msg["time"])
+        if when is None:
+            connection.send_error(msg["id"], _INVALID, "time must be ISO 8601 in UTC")
+            return
+    connection.send_result(msg["id"], await manager.async_request(lid, when))
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/status"})
 @websocket_api.async_response
 async def ws_weather_status(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -140,6 +160,6 @@ async def ws_weather_refresh(hass: HomeAssistant, connection, msg: dict) -> None
 
 
 COMMANDS = (
-    ws_weather_catalogue, ws_weather_frames, ws_weather_status, ws_weather_subscribe,
+    ws_weather_catalogue, ws_weather_frames, ws_weather_request, ws_weather_status, ws_weather_subscribe,
     ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh,
 )

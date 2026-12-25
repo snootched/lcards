@@ -217,6 +217,7 @@ The same data is available over the WebSocket connection:
 | --- | --- | --- |
 | `lcards/weather/catalogue` | Any signed-in user | The catalogue with `enabled` and `available` |
 | `lcards/weather/frames` | Any signed-in user | The frame list of one layer |
+| `lcards/weather/request` | any signed-in user | Asks for the frame at `time` (left out: the newest) without loading it: `{ state: cached, time }`, `{ state: fetching }` (the source offers it; `weather_frame` announces it), `{ state: none }` or `{ state: disabled }`. What a display uses for a time the cache lacks, in place of polling the frame's address |
 | `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included |
 | `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
 

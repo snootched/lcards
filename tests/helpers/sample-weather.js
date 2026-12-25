@@ -138,6 +138,28 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             LAYERS[id].enabled = enabled;
             tell(id);
         },
+        /** Every frame asked for without loading it: `{ layer, time }` */
+        requests: /** @type {{ layer: string, time: string | null }[]} */ ([]),
+        async requestFrame(written, time) {
+            const id = resolve(written);
+            service.requests.push({ layer: id ?? String(written), time });
+            if (!service.available || !id) return 'error';
+            const layer = LAYERS[id];
+            if (layer.enabled === false) return 'disabled';
+            const want = time ? Date.parse(time) : null;
+            if (want === null) return frames[id].length ? 'cached' : 'fetching';
+            const from = Date.parse(offered[id].from ?? '');
+            const to = Date.parse(offered[id].to ?? '');
+            if (!(want >= from && want <= to)) return 'none';
+            const step = duration(layer.time.step) ?? HOUR;
+            const at = iso(floor(want, step));
+            if (frames[id].some((f) => f.time === at)) return 'cached';
+            if (!pending.has(`${id}|${at}`)) {
+                pending.add(`${id}|${at}`);
+                setTimeout(() => { pending.delete(`${id}|${at}`); service.addFrame(id, at); }, service.fetchDelay);
+            }
+            return 'fetching';
+        },
         async loadFrame(written, time, width) {
             const id = resolve(written);
             service.calls.push({ layer: id ?? String(written), time, width });

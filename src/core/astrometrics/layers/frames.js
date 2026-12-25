@@ -14,6 +14,8 @@
 
 /** How long a new choice of frame must rest before it is loaded (a timeline drag loads only where it stops), ms */
 export const PICK_REST = 250;
+/** A frame the integration was asked to fetch is asked for again after this long without arriving, ms */
+export const REASK_AFTER = 15000;
 /** Frames a layer keeps as textures beside the one it shows */
 export const SPARE_FRAMES = 1;
 

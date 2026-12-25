@@ -39,7 +39,9 @@ USE_WINDOW = 86400.0
 BUDGET_PER_MINUTE = 30
 BUDGET_PER_DAY = 2000
 MAX_CONCURRENT = 2
-ON_DEMAND_PER_CYCLE = 4
+# On-demand fetches of one layer that may wait at once (a playing timeline asks for a run of
+# frames; the host's request budget paces them, and what does not fit is asked for again)
+ON_DEMAND_PENDING = 24
 RETRY_FIRST = 60.0
 RETRY_MAX = 3600.0
 MAX_BYTES = 20 * 1024 * 1024
@@ -780,9 +782,12 @@ def evict(feeds: list, cap_bytes: int, now: float) -> list:
 
     ``feeds`` is a list of ``{"key", "in_use", "history", "keep", "step",
     "frames"}``. First the frames older than a feed's history, and those off
-    its kept spacing once they are no longer recent; then, while the total is
-    over the cap, the oldest frame across all feeds. The newest frame of a feed
-    in use is never dropped, even over the cap.
+    its kept spacing once they are more than one kept step in the past (a
+    forecast's frames ahead of now are never thinned: a display asked for
+    them); then, while the total is over the cap, the frame furthest from now
+    across all feeds, which for the past is the oldest. The newest frame of a
+    feed in use is never dropped, even over the cap, and neither is the frame
+    for now.
     """
     drop: list = []
     left: list = []
@@ -796,18 +801,24 @@ def evict(feeds: list, cap_bytes: int, now: float) -> list:
             if f is newest:
                 left.append((feed, f, True))
                 continue
-            too_old = f["time"] < min(now, newest["time"]) - history
-            # Off the kept spacing, and more than one kept step behind the newest.
-            thinned = keep > step and f["time"] % keep != 0 and f["time"] < newest["time"] - keep
+            recent = min(now, newest["time"])
+            too_old = f["time"] < recent - history
+            # Off the kept spacing, and more than one kept step in the past.
+            thinned = keep > step and f["time"] % keep != 0 and f["time"] < recent - keep
             if too_old or thinned:
                 drop.append((feed["key"], f["time"], f.get("run")))
             else:
                 left.append((feed, f, False))
     total = sum(f.get("bytes", 0) for _, f, _ in left)
-    for feed, f, newest in sorted(left, key=lambda item: item[1]["time"]):
+    # the frame a display shows now: the newest at or before now, per feed
+    current = {}
+    for feed, f, _ in left:
+        if f["time"] <= now and f["time"] >= current.get(feed["key"], float("-inf")):
+            current[feed["key"]] = f["time"]
+    for feed, f, newest in sorted(left, key=lambda item: -abs(item[1]["time"] - now)):
         if total <= cap_bytes:
             break
-        if newest and feed.get("in_use"):
+        if feed.get("in_use") and (newest or current.get(feed["key"]) == f["time"]):
             continue
         drop.append((feed["key"], f["time"], f.get("run")))
         total -= f.get("bytes", 0)

@@ -161,6 +161,16 @@ test('a forecast: the run is named, a future frame is fetched when asked for, an
     expect((await get(`test_air/${ahead}`)).status).toBe(503);
     await expect.poll(async () => (await get(`test_air/${ahead}`)).status, { timeout: 30_000 }).toBe(200);
     expect((await get(`test_air/${ahead}`)).headers.get('x-lcards-data-time')).toBe(ahead);
+    // a display asks for a frame without loading it (no failed request in its console), and hears when it is stored
+    const later = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 20 * 3600e3).toISOString().replace('.000Z', 'Z');
+    expect(await admin.call({ type: 'lcards/weather/request', layer: 'test_air', time: later })).toEqual({ state: 'fetching' });
+    await expect.poll(() => events.some((e) => e.layer === 'test_air' && e.time === later), { timeout: 30_000 }).toBe(true);
+    expect(await admin.call({ type: 'lcards/weather/request', layer: 'test_air', time: later })).toEqual({ state: 'cached', time: later });
+    // every frame fetched ahead is still there: none was thrown away when the next one arrived
+    const kept = (await admin.call({ type: 'lcards/weather/frames', layer: 'test_air' })).frames.map((f) => f.time);
+    expect(kept).toEqual(expect.arrayContaining([ahead, later]));
+    expect((await admin.call({ type: 'lcards/weather/request', layer: 'test_air', time: new Date(Date.now() + 30 * 86400e3).toISOString().replace(/\.\d+Z$/, 'Z') })).state).toBe('none');
+
     // a month ahead is past the end of the forecast: nothing, with the nearest there is
     const far = new Date(Date.now() + 30 * 86400e3).toISOString().replace(/\.\d+Z$/, 'Z');
     const none = await get(`test_air/${far}`);
