@@ -11,7 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
-import { consoleLayers, consoleDeclaration } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
@@ -28,7 +28,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
     for (const s of LAYOUT_STARTERS) {
         assert.match(s.id, /^[a-z0-9_]+$/);
         assert.ok(LAYOUT_STARTER_KINDS.some((k) => k.kind === s.kind), `${s.id}: a kind the gallery has a group for`);
-        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'layers'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
+        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'layers', 'places'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
@@ -68,16 +68,16 @@ test('every starter has its picture (npm run layout:pictures), and no picture is
 });
 
 test('answers: a param default, then what the installation says, then what was typed', () => {
-    const hass = { config: { longitude: -79.38 }, states: { 'sun.sun': {}, 'weather.home': {} } };
+    const hass = { config: { longitude: -79.38 }, states: { 'sun.sun': {}, 'weather.home': {}, 'zone.home': { attributes: { friendly_name: 'Our House' } } } };
     const enabled = { layers: { clouds: { enabled: true }, precipitation: { enabled: false } } };
     assert.equal(layoutStarterParams(starter).longitude, 0);
     const found = layoutStarterParams(starter, {}, { hass, catalogue: enabled });
     assert.equal(found.longitude, -79.4);
-    assert.equal(found.weather, 'weather.home');
+    assert.deepEqual(found.places, [{ entity: 'zone.home', name: 'Our House', weather: 'weather.home' }], 'home with the first weather entity');
     assert.deepEqual(found.layers, ['clouds'], 'only the enabled layers');
-    const typed = layoutStarterParams(starter, { longitude: 10, weather: '' }, { hass, catalogue: enabled });
+    const typed = layoutStarterParams(starter, { longitude: 10, places: [] }, { hass, catalogue: enabled });
     assert.equal(typed.longitude, 10);
-    assert.equal(typed.weather, '', 'an emptied field is an answer');
+    assert.deepEqual(typed.places, [], 'an emptied list is an answer');
 });
 
 test('applying: the starter replaces the grid and the cards; what the card or view holds besides stays', () => {
@@ -119,9 +119,77 @@ test('the declaration: every key with its type and default; clouds on, the time 
     assert.equal(consoleDeclaration([], 'everyone').scope, 'device', 'an unknown scope is device');
 });
 
+/** Three places: an entity with weather, typed coordinates with weather, an entity without */
+const PLACES = [
+    { entity: 'zone.home', name: 'Home', weather: 'weather.home' },
+    { latitude: 45.3, longitude: -79.9, name: 'The Cottage', weather: 'weather.cottage' },
+    { entity: 'person.jay', name: '', weather: '' },
+];
+
+test('places: an entity or typed coordinates, a name, a weather entity; ids from the names, unique', () => {
+    assert.deepEqual(consolePlaces(PLACES), [
+        { id: 'home', name: 'Home', entity: 'zone.home', latitude: null, longitude: null, weather: 'weather.home' },
+        { id: 'the_cottage', name: 'The Cottage', entity: '', latitude: 45.3, longitude: -79.9, weather: 'weather.cottage' },
+        { id: 'jay', name: 'jay', entity: 'person.jay', latitude: null, longitude: null, weather: '' },
+    ]);
+    // the same list as JSON text (the skill's starter tool)
+    assert.deepEqual(consolePlaces(JSON.stringify(PLACES)), consolePlaces(PLACES));
+    // rows with nowhere to stand are left out; a weather entity must be one; names repeat safely
+    assert.deepEqual(consolePlaces([{ name: 'Nowhere' }, { latitude: 95, longitude: 0 }, { latitude: '', longitude: '' }, null, 'x']), []);
+    assert.deepEqual(consolePlaces([{ entity: 'zone.a', name: 'Lake', weather: 'sensor.temp' }, { latitude: 1, longitude: 2, name: 'Lake' }, { latitude: 0, longitude: 0 }]).map((p) => [p.id, p.weather, p.name]),
+        [['lake', '', 'Lake'], ['lake_2', '', 'Lake'], ['place_3', '', 'Place 3']]);
+    assert.deepEqual(consolePlaces('not json'), []);
+    assert.deepEqual(consolePlaces(undefined), []);
+});
+
+test('a reticle for each place: a tap selects it in one write, and the panel follows the key', () => {
+    const out = build({ console_id: 'wx', places: PLACES });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.deepEqual(globe.points.map((p) => [p.id, p.label, p.marker]), [['wx_place_home', 'HOME', 'reticle'], ['wx_place_the_cottage', 'THE COTTAGE', 'reticle'], ['wx_place_jay', 'JAY', 'reticle']]);
+    // an entity's reticle follows the entity; typed coordinates stand still
+    assert.deepEqual([globe.points[0].latlon, globe.points[0].entity], [{ entity: 'zone.home' }, 'zone.home']);
+    assert.deepEqual([globe.points[1].latlon, globe.points[1].entity], [[45.3, -79.9], undefined]);
+    assert.deepEqual(globe.points.map((p) => p.tap_action), [
+        { action: 'set-state', values: { place: 'home', 'place.weather': 'weather.home', 'place.name': 'HOME' } },
+        { action: 'set-state', values: { place: 'the_cottage', 'place.weather': 'weather.cottage', 'place.name': 'THE COTTAGE' } },
+        // no weather entity: a word that is not an entity id (null would return the key to the first place's)
+        { action: 'set-state', values: { place: 'jay', 'place.weather': NO_WEATHER, 'place.name': 'JAY' } },
+    ]);
+    // the selected one stands out (the declaration selects the first on a fresh display)
+    assert.deepEqual(globe.points.map((p) => p.opacity), [
+        { map_range: { key: 'place', home: 1, default: 0.45 } },
+        { map_range: { key: 'place', the_cottage: 1, default: 0.45 } },
+        { map_range: { key: 'place', jay: 1, default: 0.45 } },
+    ]);
+    assert.deepEqual([out.declaration.keys.place, out.declaration.keys['place.weather'], out.declaration.keys['place.name']],
+        [{ type: 'string', default: 'home' }, { type: 'string', default: 'weather.home' }, { type: 'string', default: 'HOME' }]);
+    // the panel: four readouts on the key, none with an entity of its own; the title reads the name
+    const readouts = cards.filter((c) => c.entity_key);
+    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', undefined, 'wx']));
+    assert.equal(cards.find((c) => c.id === 'wx_place').text.value.content, '{console:place.name}');
+    const status = cards.find((c) => c.id === 'wx_place_status');
+    assert.deepEqual(status.text.none.show, { when: { key: 'place.weather', state: NO_WEATHER, default: false } });
+    assert.deepEqual(status.text.now.show, { when: { key: 'time.offset_h', not_state: 0, default: false } });
+    assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('one place: a reticle with nothing to choose; no place has weather: no readouts', () => {
+    const one = build({ places: [{ entity: 'zone.home', name: 'Home', weather: 'weather.home' }] });
+    const point = flat(one.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points[0];
+    assert.equal(point.tap_action, undefined);
+    assert.equal(point.opacity, undefined);
+    assert.equal(flat(one.view.cards).filter((c) => c.entity_key).length, 4);
+    const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
+    assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key), []);
+    assert.equal(dry.declaration.keys['place.weather'].default, NO_WEATHER);
+    assert.equal(flat(dry.view.cards).find((c) => /_place_status$/.test(c.id)).text.none.show.when.default, true);
+    assert.deepEqual(issues({ views: [dry.view] }), []);
+});
+
 for (const arrangement of ['tablet', 'desktop', 'phone']) {
     test(`${arrangement}: the view and the card are clean in the config checker`, () => {
-        const out = build({ arrangement, weather: 'weather.home', longitude: -79.4, latitude: 43.7 });
+        const out = build({ arrangement, places: PLACES, longitude: -79.4, latitude: 43.7 });
         assert.deepEqual(issues({ views: [out.view] }), []);
         assert.deepEqual(issues(out.card), []);
         assert.equal(out.view.type, 'custom:lcards-layout-view');
@@ -132,7 +200,7 @@ for (const arrangement of ['tablet', 'desktop', 'phone']) {
 }
 
 test('controls and the globe meet on the same keys, with the declared defaults in every binding', () => {
-    const out = build({ console_id: 'wx', weather: 'weather.home', longitude: -79.4, latitude: 43.7 });
+    const out = build({ console_id: 'wx', places: PLACES, longitude: -79.4, latitude: 43.7 });
     assert.equal(out.console, 'wx');
     const cards = flat(out.view.cards);
     // every id is prefixed with the console id, so two consoles can share a dashboard
@@ -152,7 +220,7 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(earth.layers.map((l) => l.id), ['air_temperature', 'precipitation', 'radar_north_america', 'clouds']);
     const written = new Set();
     for (const c of cards) {
-        if (c.tap_action?.action === 'set-state') written.add(c.tap_action.key);
+        if (c.tap_action?.action === 'set-state' && c.tap_action.key) written.add(c.tap_action.key);
         if (c.control?.key) written.add(c.control.key);
     }
     for (const l of earth.layers) {
@@ -176,9 +244,10 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(timeline.control, { key: 'time.offset_h', min: -72, max: 240, step: 1, default: 0, detent: 0, reset_after: 300 });
     const play = cards.find((c) => c.tap_action?.play === 'toggle');
     assert.deepEqual([play.tap_action.min, play.tap_action.max], [-72, 240]);
-    // local readouts follow the weather entity; with none the column is empty and the console still builds
-    assert.equal(cards.filter((c) => c.entity === 'weather.home').length, 4);
-    const bare = build({ weather: '', home: '', layers: '' });
+    // with no place the local column is empty and the console still builds
+    const bare = build({ places: [], layers: '' });
+    assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points, undefined);
+    assert.deepEqual(flat(bare.view.cards).filter((c) => c.entity_key), []);
     assert.deepEqual(issues({ views: [bare.view] }), []);
     assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects[0].layers.length, 0);
 });

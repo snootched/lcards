@@ -180,6 +180,12 @@ export class LCARdSActionPicker extends LitElement {
 
     _renderConsole() {
         const action = this._action;
+        // several keys in one press (`values`): shown, and edited in YAML
+        if (action.values && typeof action.values === 'object') {
+            const keys = Object.keys(action.values);
+            return html`<lcards-message data-action-key="values-note" type="info"
+                .message=${`This action sets ${keys.length === 1 ? 'one key' : `${keys.length} keys`} at once (${keys.join(', ')}). Edit them in the YAML tab.`}></lcards-message>`;
+        }
         const way = wayOf(action);
         const select = (/** @type {string} */ key, /** @type {any} */ sel, /** @type {any} */ value, /** @type {string} */ label, /** @type {string} */ helper, /** @type {(v: any) => void} */ change) => html`
             <ha-selector data-action-key=${key} .hass=${this.hass} .selector=${sel} .value=${value} .label=${label} .helper=${helper} .required=${key === 'way'}

@@ -493,6 +493,13 @@ export const actionSchema = {
             type: ['number', 'string', 'boolean', 'null'],
             description: 'set-state only: the value to set. null removes the key, which returns it to its default. Give one of value, toggle, step or play.'
         },
+        values: {
+            type: 'object',
+            minProperties: 1,
+            description: 'set-state only: several keys set in one press, in place of key and value: each key of the console with the value to set. null removes a key.',
+            additionalProperties: { type: ['number', 'string', 'boolean', 'null'], description: 'The value to set for this key: a number, a text, true or false, or null to remove the key.' },
+            examples: [{ place: 'cottage', 'place.name': 'COTTAGE' }]
+        },
         toggle: {
             type: 'boolean',
             description: 'set-state only: true switches an on/off key to the other value.'

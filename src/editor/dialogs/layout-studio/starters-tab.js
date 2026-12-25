@@ -16,6 +16,7 @@ import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterParams, applyLayout
 import { bundleUrl } from '../../../utils/bundle-url.js';
 import { configToYaml } from '../../utils/yaml-utils.js';
 import { renderInfoGuide } from '../../components/shared/info-guide.js';
+import { renderPills } from '../../components/shared/follow-entity-field.js';
 import '../../components/shared/lcards-form-section.js';
 import '../../components/shared/lcards-message.js';
 
@@ -96,6 +97,7 @@ export function renderStartersTab(studio) {
  * @param {Record<string, any>} values - the answers shown (defaults filled in)
  */
 function renderField(studio, starter, p, values) {
+    if (p.type === 'places') return renderPlaces(studio, starter, p, values);
     const enabled = enabledLayers(studio._catalogue);
     let value = values[p.key];
     /** @type {Record<string, any>} */
@@ -113,6 +115,62 @@ function renderField(studio, starter, p, values) {
             data-param=${p.key}
             @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); setAnswer(studio, starter, p.key, e.detail.value ?? ''); }}>
         </ha-selector>`;
+}
+
+/**
+ * A list of places: each a row with where it is (an entity that has a latitude and
+ * longitude, or typed coordinates), its name and, when it has one, its weather entity.
+ * @param {any} studio
+ * @param {any} starter
+ * @param {any} p - the param
+ * @param {Record<string, any>} values
+ */
+function renderPlaces(studio, starter, p, values) {
+    /** @type {any[]} */
+    const rows = Array.isArray(values[p.key]) ? values[p.key] : [];
+    const write = (/** @type {any[]} */ next) => setAnswer(studio, starter, p.key, next);
+    const put = (/** @type {number} */ i, /** @type {Record<string, any>} */ change) => write(rows.map((row, n) => (n === i ? { ...row, ...change } : row)));
+    const typed = (/** @type {any} */ row) => !row.entity && (row.latitude !== undefined || row.longitude !== undefined);
+    const field = (/** @type {number} */ i, /** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {any} */ value, /** @type {string} */ helper = '') => html`
+        <ha-selector .hass=${studio.hass} .label=${label} .helper=${helper} .value=${value} .selector=${selector} .required=${false}
+            data-place-field=${`${i}.${key}`}
+            @value-changed=${(/** @type {CustomEvent} */ e) => { e.stopPropagation(); put(i, { [key]: e.detail.value ?? '' }); }}>
+        </ha-selector>`;
+    return html`
+        <div class="starter-places" data-param=${p.key}>
+            <p class="hint">${p.helper ?? ''}</p>
+            ${rows.map((row, i) => html`
+                <lcards-form-section nested outlined expanded icon="mdi:map-marker-outline" data-place=${i}
+                    header=${row.name || (row.entity ? row.entity : `Place ${i + 1}`)}>
+                    <div class="starter-fields">
+                        ${renderPills(`place-${i}`, 'data-place-where', typed(row) ? 'coordinates' : 'entity', [
+                            ['entity', 'An entity', 'A zone, a person or a tracker: the reticle follows it'],
+                            ['coordinates', 'Coordinates', 'A latitude and a longitude you type'],
+                        ], (/** @type {string} */ to) => {
+                            if (to === 'coordinates') put(i, { entity: '', latitude: row.latitude ?? (Number(studio.hass?.config?.latitude) || 0), longitude: row.longitude ?? (Number(studio.hass?.config?.longitude) || 0) });
+                            else write(rows.map((r, n) => { if (n !== i) return r; const { latitude: _a, longitude: _o, ...rest } = r; return { ...rest, entity: r.entity ?? '' }; }));
+                        })}
+                        ${typed(row) ? html`
+                            ${field(i, 'latitude', 'Latitude', { number: { mode: 'box', step: 'any', min: -90, max: 90 } }, row.latitude, 'Degrees north (south is negative)')}
+                            ${field(i, 'longitude', 'Longitude', { number: { mode: 'box', step: 'any', min: -180, max: 180 } }, row.longitude, 'Degrees east (west is negative)')}`
+                        : field(i, 'entity', 'Entity', { entity: {} }, row.entity ?? '', 'An entity with a latitude and longitude')}
+                        ${field(i, 'name', 'Name', { text: {} }, row.name ?? '', 'Shown at the reticle and as the panel\'s title')}
+                        ${field(i, 'weather', 'Weather entity', { entity: { domain: 'weather' } }, row.weather ?? '', 'This place\'s weather, for the readouts. Leave empty for none')}
+                        <div class="starter-actions">
+                            <ha-button appearance="plain" variant="danger" size="s" data-action="remove-place" @click=${() => write(rows.filter((_, n) => n !== i))}>
+                                <ha-icon icon="mdi:map-marker-remove-outline" slot="start"></ha-icon>
+                                Remove place
+                            </ha-button>
+                        </div>
+                    </div>
+                </lcards-form-section>`)}
+            <div class="starter-actions">
+                <ha-button appearance="outlined" size="s" data-action="add-place" @click=${() => write([...rows, { entity: '', name: '', weather: '' }])}>
+                    <ha-icon icon="mdi:map-marker-plus-outline" slot="start"></ha-icon>
+                    Add place
+                </ha-button>
+            </div>
+        </div>`;
 }
 
 /**

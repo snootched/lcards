@@ -135,6 +135,45 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     expect(errors).toEqual([]);
 });
 
+test('places: rows with an entity or typed coordinates; each gets a reticle whose tap selects it', async () => {
+    await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
+    await clickOn(page, 'ha-button[data-action="studio"]');
+    const studio = page.locator(STUDIO);
+    await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    // the installation's answer: home, as one place
+    await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(1);
+    await expect(studio.locator('[data-place="0"] ha-button[data-value="entity"]')).toBeVisible();
+    // a second place at typed coordinates
+    await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
+    await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(2);
+    await clickOn(page, `${STUDIO} [data-place="1"] ha-button[data-value="coordinates"]`);
+    await typeInto(page, `${STUDIO} ha-selector[data-place-field="1.latitude"]`, 45.3);
+    await typeInto(page, `${STUDIO} ha-selector[data-place-field="1.longitude"]`, -79.9);
+    await typeInto(page, `${STUDIO} ha-selector[data-place-field="1.name"]`, 'Cottage');
+    // a third, added and removed again
+    await clickOn(page, `${STUDIO} ha-button[data-action="add-place"]`);
+    await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(3);
+    await clickOn(page, `${STUDIO} [data-place="2"] ha-button[data-action="remove-place"]`);
+    await expect(studio.locator('[data-param="places"] [data-place]')).toHaveCount(2);
+
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(5);
+    const { held: card } = await held(page);
+    const cards = flat(card.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    expect(globe.points.map((p) => p.marker)).toEqual(['reticle', 'reticle']);
+    expect(globe.points[0].latlon).toEqual({ entity: 'zone.home' });
+    expect(globe.points[1].latlon).toEqual([45.3, -79.9]);
+    expect(globe.points[1].label).toBe('COTTAGE');
+    expect(globe.points[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE' } });
+    expect(globe.points[0].tap_action.values.place).toBeTruthy();
+    // the panel's title reads the selected place's name
+    expect(JSON.stringify(cards)).toContain('{console:place.name}');
+    expect(errors).toEqual([]);
+});
+
 test('a frame: the gallery shows ten with pictures; one goes into a card with its heading and its empty, named areas', async () => {
     await openDialog(page, { type: 'custom:lcards-layout-card', layout: {}, cards: [] }, 'lcards-layout-card-editor');
     await clickOn(page, 'ha-button[data-action="studio"]');

@@ -5,6 +5,7 @@
  *   { action: set-state, key: field, value: sea_temperature }          set
  *   { action: set-state, key: layer.clouds.on, toggle: true }          toggle a boolean
  *   { action: set-state, key: time.offset_h, step: 3, min: -72, max: 168 }   step a number inside a range
+ *   { action: set-state, values: { place: cottage, place.name: COTTAGE } }   set several keys at once
  *
  * A toggle or a step on a key with no value starts from the console's declared
  * default (which the caller hands over as the current value), else from the
@@ -20,6 +21,11 @@
  * @returns {boolean}
  */
 export function isConsoleAction(action) {
+    // several keys at once: `values` on its own, with no key and no other way
+    if (action && action.values !== undefined) {
+        return !!consoleActionValues(action) && action.key === undefined && action.value === undefined
+            && action.toggle === undefined && action.step === undefined && action.play === undefined;
+    }
     if (!action || typeof action.key !== 'string' || action.key === '') return false;
     // play steps the key on a timer: `step` is then how far each step goes, not a way of its own
     if (isPlayAction(action)) return action.value === undefined && action.toggle !== true && (action.step === undefined || Number.isFinite(Number(action.step)));
@@ -83,6 +89,26 @@ export function consoleActionValue(action, current) {
     }
     const v = action.value;
     return v === null || ['number', 'string', 'boolean'].includes(typeof v) ? { value: v } : null;
+}
+
+/** A console key as the service takes one */
+const KEY = /^[a-z0-9_.-]{1,64}$/;
+
+/**
+ * The keys an action with `values` sets: every key valid and every value a number,
+ * a text, on or off, or null (which removes the key). null when it is not such an action.
+ * @param {Record<string, any> | null | undefined} action
+ * @returns {Record<string, number | string | boolean | null> | null}
+ */
+export function consoleActionValues(action) {
+    const values = action?.values;
+    if (!values || typeof values !== 'object' || Array.isArray(values)) return null;
+    const entries = Object.entries(values);
+    if (!entries.length) return null;
+    for (const [key, v] of entries) {
+        if (!KEY.test(key) || !(v === null || ['number', 'string', 'boolean'].includes(typeof v))) return null;
+    }
+    return { ...values };
 }
 
 /**

@@ -18,7 +18,7 @@ import { lcardsLog, lcardsGetGlobalLogLevel } from '../utils/lcards-logging.js';
 import { TriggerManager } from '../core/animation/TriggerManager.js';
 import { showConfirmDialog } from '../utils/lcards-confirm-dialog.js';
 import { attachGestures, gestureTiming } from './gestures.js';
-import { isConsoleAction, isPlayAction, playOptions, consoleActionValue, consoleOfAction } from '../core/bindings/console-action.js';
+import { isConsoleAction, isPlayAction, playOptions, consoleActionValue, consoleActionValues, consoleOfAction } from '../core/bindings/console-action.js';
 
 /**
  * States a toggle turns on from (Home Assistant's STATES_OFF, src/common/const.ts
@@ -741,6 +741,14 @@ export class LCARdSActionHandler {
                 // play: the service steps the key on a timer (a timeline's PLAY button)
                 if (consoles && consoleId && isPlayAction(actionConfig) && isConsoleAction(actionConfig)) {
                     consoles.play(consoleId, actionConfig.key, playOptions(actionConfig), actionConfig.play);
+                    break;
+                }
+                // values: several keys in one write (a place's id, name and weather entity)
+                if (actionConfig.values !== undefined) {
+                    const values = consoles && consoleId && isConsoleAction(actionConfig) ? consoleActionValues(actionConfig) : null;
+                    if (!values || !consoles.set(consoleId, values)) {
+                        lcardsLog.warn('[LCARdSActionHandler] set-state did nothing: values needs a console (on the card or the action) and a map of keys to a number, a text, true, false or null, with no key beside it', { console: consoleId });
+                    }
                     break;
                 }
                 const next = consoles && consoleId ? consoleActionValue(actionConfig, consoles.get(consoleId, actionConfig.key)) : null;

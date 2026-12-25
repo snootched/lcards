@@ -6,7 +6,9 @@
  * the globe meet through a console (`console: <id>`): a field button writes
  * the key `field`, an overlay button toggles `layer.<id>.on`, a slider writes
  * `layer.<id>.opacity`, the timeline writes `time.offset_h`, and the globe's
- * layers and clock follow those keys. The same defaults go into the console's
+ * layers and clock follow those keys. Each place has a reticle on the globe:
+ * a tap on one writes `place`, `place.weather` and `place.name`, and the local
+ * panel's cards take their entity from `place.weather` (`entity_key`). The same defaults go into the console's
  * declaration and into every binding, so the console also works on a page
  * with no integration.
  *
@@ -67,14 +69,65 @@ export function consoleLayers(ids, catalogue) {
 }
 
 /**
+ * What `place.weather` holds for a place with no weather entity. Not an entity id, so the
+ * panel's cards have no entity; and not "no value", which would return the key to its
+ * declared default (the first place's weather).
+ */
+export const NO_WEATHER = 'none';
+
+/** An entity id @param {any} v @returns {string} */
+const entityId = (v) => (typeof v === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(v.trim()) ? v.trim() : '');
+
+/**
+ * The places a console is built for: each an entity with a latitude and longitude
+ * or typed coordinates, with a name and, when it has one, a weather entity. A row
+ * with neither an entity nor coordinates is left out. Ids come from the names and
+ * are unique.
+ * @param {any} list - a list of `{ entity?, latitude?, longitude?, name?, weather? }`, or the same as JSON text
+ * @returns {{ id: string, name: string, entity: string, latitude: number | null, longitude: number | null, weather: string }[]}
+ */
+export function consolePlaces(list) {
+  let rows = list;
+  if (typeof rows === 'string') {
+    try { rows = JSON.parse(rows); } catch { rows = []; }
+  }
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  const used = new Set();
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const entity = entityId(row.entity);
+    const num = (/** @type {any} */ v) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : null);
+    const lat = num(row.latitude), lon = num(row.longitude);
+    const typed = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+    if (!entity && !typed) continue;
+    const given = typeof row.name === 'string' ? row.name.trim() : '';
+    const name = (given || (entity ? entity.split('.')[1].replace(/_/g, ' ') : `Place ${out.length + 1}`)).slice(0, 40);
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || `place_${out.length + 1}`;
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
+    used.add(id);
+    // an entity places the reticle (it follows the entity); typed coordinates only without one
+    out.push({ id, name, entity, latitude: entity ? null : lat, longitude: entity ? null : lon, weather: entityId(row.weather).startsWith('weather.') ? entityId(row.weather) : '' });
+  }
+  return out;
+}
+
+/**
  * The console's declaration: every key with its type, default and whether it is saved.
  * @param {ReturnType<typeof consoleLayers>} layers
  * @param {string} scope - device, user or shared
+ * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
-export function consoleDeclaration(layers, scope) {
+export function consoleDeclaration(layers, scope, places = []) {
   /** @type {Record<string, { type: string, default: any, saved?: boolean }>} */
   const keys = { field: { type: 'string', default: null } };
+  if (places.length) {
+    keys.place = { type: 'string', default: places[0].id };
+    keys['place.weather'] = { type: 'string', default: places[0].weather || NO_WEATHER };
+    keys['place.name'] = { type: 'string', default: places[0].name.toUpperCase() };
+  }
   for (const l of layers) {
     if (l.kind === 'overlay') keys[`layer.${l.id}.on`] = { type: 'boolean', default: l.id === 'clouds' };
     keys[`layer.${l.id}.opacity`] = { type: 'number', default: l.opacity };
@@ -108,20 +161,19 @@ export default {
   kind: 'console',
   title: 'Weather console',
   summary: 'A globe with live weather layers, layer controls, local readouts and a timeline',
-  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose, a button and an opacity slider for each layer, readouts from a weather entity, and a timeline that moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
+  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose, a button and an opacity slider for each layer, a reticle for each of your places with readouts for the one you tap, and a timeline that moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
   icon: 'mdi:weather-partly-cloudy',
   params: [
     { key: 'console_id', label: 'Console id', type: 'text', default: 'weather', helper: 'The name the controls and the globe share. Lowercase letters, digits, - and _' },
     { key: 'scope', label: 'Where control values are kept', type: 'text', default: 'device', options: [{ value: 'device', label: 'Per device: each display has its own' }, { value: 'user', label: 'Per user: they follow you' }, { value: 'shared', label: 'Shared: every display shows the same' }] },
     { key: 'longitude', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
-    { key: 'home', label: 'Home entity', type: 'entity', default: 'zone.home', helper: 'An entity with a latitude and longitude: a reticle stands there. Leave empty for none' },
-    { key: 'weather', label: 'Weather entity', type: 'entity', domain: 'weather', default: '', helper: 'A weather entity for the local readouts. Leave empty for none' },
+    { key: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts on the right show that place\'s weather. The first place is the one selected to begin with' },
     { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
     { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'tablet', options: [{ value: 'tablet', label: 'Tablet: controls left, readouts right' }, { value: 'desktop', label: 'Desktop: wider side columns' }, { value: 'phone', label: 'Phone: one column' }] }
   ],
   /**
-   * Answers the installation gives: the home's longitude, the first weather entity, the enabled layers.
+   * Answers the installation gives: the home's longitude, home with the first weather entity as the one place, the enabled layers.
    * @param {{ hass?: any, catalogue?: any }} context
    * @returns {Record<string, any>}
    */
@@ -131,24 +183,25 @@ export default {
     const lon = Number(hass?.config?.longitude);
     if (Number.isFinite(lon) && lon !== 0) out.longitude = Math.round(lon * 10) / 10;
     const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
-    if (weather) out.weather = weather;
+    const home = hass?.states?.['zone.home'];
+    if (home || weather) out.places = [{ entity: home ? 'zone.home' : '', ...(home ? {} : { latitude: Number(hass?.config?.latitude) || 0, longitude: Number(hass?.config?.longitude) || 0 }), name: home?.attributes?.friendly_name || 'Home', weather: weather ?? '' }];
     if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
     return out;
   },
   /**
    * @param {Record<string, any>} params
    * @param {{ catalogue?: any }} [context] - the weather catalogue, for each layer's kind, name, opacity and reach
-   * @returns {{ view: Record<string, any>, card: Record<string, any>, console: string, declaration: ReturnType<typeof consoleDeclaration>, layers: ReturnType<typeof consoleLayers> }}
+   * @returns {{ view: Record<string, any>, card: Record<string, any>, console: string, declaration: ReturnType<typeof consoleDeclaration>, layers: ReturnType<typeof consoleLayers>, places: ReturnType<typeof consolePlaces> }}
    */
   build(params, context = {}) {
     const id = /^[a-z0-9_-]{1,32}$/.test(String(params.console_id ?? '')) ? String(params.console_id) : 'weather';
     const layers = consoleLayers(params.layers, context.catalogue ?? null);
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'));
+    const places = consolePlaces(params.places);
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places);
     const arrangement = /** @type {keyof typeof GRIDS} */ (Object.prototype.hasOwnProperty.call(GRIDS, params.arrangement) ? params.arrangement : 'tablet');
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
-    const home = typeof params.home === 'string' ? params.home.trim() : '';
-    const weather = typeof params.weather === 'string' ? params.weather.trim() : '';
+    const first = places[0] ?? null;
     // the timeline reaches as far as any chosen layer does, in whole days, at least a day back
     const back = Math.max(24, Math.ceil(Math.max(0, ...layers.map((l) => l.back)) / 24) * 24);
     const ahead = Math.max(0, Math.ceil(Math.min(240, Math.max(0, ...layers.map((l) => l.ahead))) / 24) * 24);
@@ -202,7 +255,20 @@ export default {
         }
       },
       backdrop: { stars: { count: 1000 } },
-      ...(home ? { points: [{ id: `${id}_home`, entity: home, latlon: { entity: home }, object: `${id}_earth`, alt: 0.3, marker: 'reticle', label: 'HOME', overlap: true }] } : {}),
+      // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
+      // write), and the selected one stands out
+      ...(places.length ? {
+        points: places.map((p) => ({
+          id: `${id}_place_${p.id}`,
+          ...(p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] }),
+          object: `${id}_earth`, alt: 0.3, marker: 'reticle', label: p.name.toUpperCase(), overlap: true,
+          ...(places.length > 1 ? {
+            // (default is also what a place gets while another one is selected)
+            opacity: { map_range: { key: 'place', [p.id]: 1, default: 0.45 } },
+            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase() } }
+          } : {})
+        }))
+      } : {}),
       objects: [{
         type: 'sphere', id: `${id}_earth`, radius: R, line_width: 0,
         // the real Earth's Sun on a globe that holds still over home
@@ -229,20 +295,41 @@ export default {
       type: 'custom:lcards-button', id: `${id}_title`, preset: 'bar-label-left', ...place('header'),
       text: { label: { content: 'WEATHER', show: true } }
     };
+    // The local panel shows the selected place: its cards take their entity from the key the
+    // reticles write (entity_key) and have none of their own, so a place without a weather
+    // entity leaves the readouts empty. The first place is the key's declared default.
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
-      type: 'custom:lcards-button', id: `${id}_${name}`, entity: weather, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, entity_key: 'place.weather', preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left' }, value: { content: template, show: true, position: 'bottom-right' } }
     });
+    const anyWeather = places.some((p) => p.weather);
+    // the panel's two lines: whose weather this is, and what it is not (no entity, or not the
+    // timeline's time: a weather entity's state is now)
+    const title = {
+      type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0,
+      text: { label: { content: 'LOCAL', show: true, position: 'top-left' }, value: { content: `{console:place.name}`, show: true, position: 'bottom-right' } }
+    };
+    const status = {
+      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, preset: 'text-only', min_height: 0,
+      text: {
+        none: { content: 'NO WEATHER FOR THIS PLACE', position: 'center', show: { when: { key: 'place.weather', state: NO_WEATHER, default: !first?.weather } } },
+        now: { content: 'CONDITIONS NOW · NO FORECAST', position: 'center', show: { when: { key: 'time.offset_h', not_state: 0, default: false } } }
+      }
+    };
     // (an attribute in a template comes formatted, with its unit)
     const local = {
       type: 'custom:lcards-layout-card', id: `${id}_local`, ...place('local'),
-      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': weather ? 'repeat(4, 56px) minmax(0, 1fr)' : 'minmax(0, 1fr)' },
-      cards: weather ? [
-        reading('temperature', 'TEMPERATURE', '{entity.attributes.temperature}'),
-        reading('humidity', 'HUMIDITY', '{entity.attributes.humidity}'),
-        reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
-        reading('wind', 'WIND', '{entity.attributes.wind_speed}')
-      ] : []
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': !places.length ? 'minmax(0, 1fr)' : anyWeather ? '56px 28px repeat(4, 56px) minmax(0, 1fr)' : '56px 28px minmax(0, 1fr)' },
+      cards: !places.length ? [] : [
+        title,
+        status,
+        ...(anyWeather ? [
+          reading('temperature', 'TEMPERATURE', '{entity.attributes.temperature}'),
+          reading('humidity', 'HUMIDITY', '{entity.attributes.humidity}'),
+          reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
+          reading('wind', 'WIND', '{entity.attributes.wind_speed}')
+        ] : [])
+      ]
     };
     const time = {
       type: 'custom:lcards-layout-card', id: `${id}_time`, ...place('time'),
@@ -264,6 +351,7 @@ export default {
       console: id,
       declaration,
       layers,
+      places,
       view: { type: 'custom:lcards-layout-view', title: 'Weather', path: id, layout: { height: 'calc(100dvh - var(--header-height, 56px))', ...layout }, cards },
       card: { type: 'custom:lcards-layout-card', id: `${id}_console`, layout: { height: '720px', ...layout }, cards }
     };

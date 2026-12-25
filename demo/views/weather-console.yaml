@@ -233,6 +233,67 @@ cards:
     backdrop:
       stars:
         count: 1000
+    points:
+      - id: weather_console_place_toronto
+        latlon:
+          - 43.7
+          - -79.4
+        object: weather_console_earth
+        alt: 0.3
+        marker: reticle
+        label: TORONTO
+        overlap: true
+        opacity:
+          map_range:
+            key: place
+            toronto: 1
+            default: 0.45
+        tap_action:
+          action: set-state
+          values:
+            place: toronto
+            place.weather: none
+            place.name: TORONTO
+      - id: weather_console_place_vancouver
+        latlon:
+          - 49.3
+          - -123.1
+        object: weather_console_earth
+        alt: 0.3
+        marker: reticle
+        label: VANCOUVER
+        overlap: true
+        opacity:
+          map_range:
+            key: place
+            vancouver: 1
+            default: 0.45
+        tap_action:
+          action: set-state
+          values:
+            place: vancouver
+            place.weather: none
+            place.name: VANCOUVER
+      - id: weather_console_place_halifax
+        latlon:
+          - 44.6
+          - -63.6
+        object: weather_console_earth
+        alt: 0.3
+        marker: reticle
+        label: HALIFAX
+        overlap: true
+        opacity:
+          map_range:
+            key: place
+            halifax: 1
+            default: 0.45
+        tap_action:
+          action: set-state
+          values:
+            place: halifax
+            place.weather: none
+            place.name: HALIFAX
     objects:
       - type: sphere
         id: weather_console_earth
@@ -299,8 +360,44 @@ cards:
     layout:
       grid-gap: 6px
       grid-template-columns: minmax(0, 1fr)
-      grid-template-rows: minmax(0, 1fr)
-    cards: []
+      grid-template-rows: 56px 28px minmax(0, 1fr)
+    cards:
+      - type: custom:lcards-button
+        id: weather_console_place
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          label:
+            content: LOCAL
+            show: true
+            position: top-left
+          value:
+            content: '{console:place.name}'
+            show: true
+            position: bottom-right
+      - type: custom:lcards-button
+        id: weather_console_place_status
+        console: weather_console
+        preset: text-only
+        min_height: 0
+        text:
+          none:
+            content: NO WEATHER FOR THIS PLACE
+            position: center
+            show:
+              when:
+                key: place.weather
+                state: none
+                default: true
+          now:
+            content: CONDITIONS NOW · NO FORECAST
+            position: center
+            show:
+              when:
+                key: time.offset_h
+                not_state: 0
+                default: false
   - type: custom:lcards-layout-card
     id: weather_console_time
     view_layout:

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isConsoleAction, consoleActionValue, consoleOfAction } from '../../src/core/bindings/console-action.js';
+import { isConsoleAction, consoleActionValue, consoleOfAction, consoleActionValues } from '../../src/core/bindings/console-action.js';
 import { consoleEntity, followsKey, resolveFollow, followStates } from '../../src/core/bindings/follow-value.js';
 import { resolveWhen, dynamicValues, dynamicKeys, dynamicEntities, collectDynamicValues } from '../../src/core/bindings/dynamic-values.js';
 
@@ -185,4 +185,21 @@ test('set-state with play: its own way, with step as how far each step goes', as
     assert.deepEqual(playStep(-70, back), { value: -72, done: true });
     // no range: it plays on
     assert.deepEqual(playStep(1e6, playOptions({ key: 'k', play: true })), { value: 1000001, done: false });
+});
+
+test('values: several keys in one press, on its own', () => {
+    const action = { action: 'set-state', values: { place: 'cottage', 'place.weather': 'weather.cottage', 'place.name': 'COTTAGE', level: 3, on: true, gone: null } };
+    assert.equal(isConsoleAction(action), true);
+    assert.deepEqual(consoleActionValues(action), action.values);
+    // not beside a key or another way
+    for (const extra of [{ key: 'place' }, { value: 1 }, { toggle: true }, { step: 1 }, { play: true }]) {
+        assert.equal(isConsoleAction({ ...action, ...extra }), false, JSON.stringify(extra));
+    }
+    // an empty map, a list, a bad key or a value that is not a number, text, on/off or null
+    for (const values of [{}, [], 'place', { 'Bad Key': 1 }, { place: { id: 1 } }, { place: [1] }]) {
+        assert.equal(isConsoleAction({ action: 'set-state', values }), false, JSON.stringify(values));
+        assert.equal(consoleActionValues({ values }), null);
+    }
+    // an action without values is not one
+    assert.equal(consoleActionValues({ action: 'set-state', key: 'a', value: 1 }), null);
 });

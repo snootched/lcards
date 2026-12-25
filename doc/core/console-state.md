@@ -33,6 +33,7 @@ The docs site has no Home Assistant behind it, so the consoles here live in the 
 - Give exactly one of `value`, `toggle` and `step`.
 - A toggle or a step on a key that has no value yet starts from the action's `default`.
 - `value: null` removes the key, which returns every card that follows it to its own default.
+- `values` sets several keys in one press, in place of `key` and `value`: a map of keys to what each is set to.
 - The action writes to the card's `console`. Add `console` to the action to write to another one.
 - In the card editor, an action has the choice **Console key** beside Home Assistant's own actions: type the key and choose what a press does.
 
@@ -71,8 +72,9 @@ hold_action:
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `action` | string | required | `set-state` |
-| `key` | string | required | The key to write: lowercase letters, digits, `.`, `-` and `_`, at most 64 |
+| `key` | string | required unless `values` is given | The key to write: lowercase letters, digits, `.`, `-` and `_`, at most 64 |
 | `value` | number / boolean / string / null | - | Sets the key to this. `null` removes it |
+| `values` | map | - | Several keys set at once, in place of `key` and `value`: `values: { place: cottage, place.name: COTTAGE }`. `null` removes a key |
 | `toggle` | boolean | - | `true` switches an on/off key to the other value |
 | `step` | number | - | Adds this to a number key; a negative number steps down |
 | `min` | number | - | With `step` or `play`: the lowest value the key may reach |
