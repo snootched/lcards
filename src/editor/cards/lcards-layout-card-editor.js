@@ -16,6 +16,9 @@ import { parseLayoutConfig, getAreaNames } from '../../views/layout-grid-utils.j
 
 // Side-effect import: registers <lcards-layout-studio-dialog>.
 import '../dialogs/lcards-layout-studio-dialog.js';
+// ... and <lcards-layout-starter-dialog>.
+import '../dialogs/lcards-layout-starter-dialog.js';
+import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { docsUrl, DOCS } from '../../utils/docs-url.js';
 
@@ -65,6 +68,10 @@ export class LCARdSLayoutCardEditor extends LCARdSBaseEditor {
                         Docs
                         <ha-icon icon="mdi:open-in-new" slot="end"></ha-icon>
                     </ha-button>
+                    <ha-button appearance="plain" data-action="starters" @click=${this._openStarters}>
+                        <ha-icon icon="mdi:creation-outline" slot="start"></ha-icon>
+                        Start from a starter
+                    </ha-button>
                     <ha-button @click=${this._openStudio}>
                         <ha-icon icon="mdi:view-grid-plus" slot="start"></ha-icon>
                         Open Layout Studio
@@ -72,6 +79,35 @@ export class LCARdSLayoutCardEditor extends LCARdSBaseEditor {
                 </div>
             </div>
         `;
+    }
+
+    /**
+     * Layout starters: a whole console (a globe, its controls, a timeline) as one layout of
+     * ordinary cards. The result replaces this card's layout and cards; the cards are the
+     * user's to edit afterwards in the Layout Studio.
+     */
+    async _openStarters() {
+        if ((this.config?.cards ?? []).length) {
+            const ok = await showConfirmDialog({
+                title: 'Replace this layout?',
+                message: 'A starter replaces this card\'s grid and its cards with its own. Nothing is saved until you save the card.',
+                confirmText: 'Replace',
+                startEl: this
+            });
+            if (!ok) return;
+        }
+        const dialog = /** @type {any} */ (document.createElement('lcards-layout-starter-dialog'));
+        dialog.hass = this.hass;
+        dialog.addEventListener('starter-applied', (/** @type {CustomEvent} */ e) => {
+            const card = e.detail?.card;
+            if (!card) return;
+            // (this card's own keys that are not the layout stay: its place in a view)
+            const keep = Object.fromEntries(Object.entries(this.config ?? {}).filter(([k]) => ['view_layout', 'grid_options', 'visibility'].includes(k)));
+            this._replaceConfig({ ...card, ...keep });
+            lcardsLog.debug('[LayoutCardEditor] Applied layout starter', e.detail.starter);
+        });
+        onDialogClosed(dialog, () => dialog.remove());
+        mountDialogNearHomeAssistant(dialog, this);
     }
 
     _openStudio() {

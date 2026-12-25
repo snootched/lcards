@@ -49,11 +49,12 @@ export const closeDialog = (page) => page.evaluate(async () => {
 /**
  * Open the dialog on a card config; resolves with the editor's tab labels.
  * @param {import('@playwright/test').Page} page @param {Record<string, any>} config
+ * @param {string | null} [editorTag] - the editor's element name, when it is not the usual one
  * @returns {Promise<string[]>}
  */
-export async function openDialog(page, config) {
+export async function openDialog(page, config, editorTag = null) {
     await closeDialog(page);
-    return page.evaluate(async (config) => {
+    return page.evaluate(async ({ config, editorTag }) => {
         const w = /** @type {any} */ (window);
         const ha = document.querySelector('home-assistant');
         const root = w.__deepIn(ha.shadowRoot, 'hui-root')[0];
@@ -61,7 +62,8 @@ export async function openDialog(page, config) {
             dialogTag: 'hui-dialog-edit-card', dialogImport: () => Promise.resolve(),
             dialogParams: { lovelaceConfig: root.lovelace.config, saveCardConfig: () => {}, cardConfig: config },
         } }));
-        const tag = `${config.type.replace('custom:', '').replace(/-card$/, '')}-editor`;
+        // (most editors are named after the card without its -card ending; the layout card's keeps it)
+        const tag = editorTag ?? `${config.type.replace('custom:', '').replace(/-card$/, '')}-editor`;
         for (let i = 0; i < 80 && !w.__deep(tag)[0]; i++) await w.__sleep(100);
         const editor = w.__deep(tag)[0];
         if (!editor) throw new Error('the dialog did not show the card editor');
@@ -69,7 +71,7 @@ export async function openDialog(page, config) {
         await editor.updateComplete;
         await w.__sleep(900);
         return w.__deep('ha-tab-group-tab').map((x) => x.textContent.trim());
-    }, config);
+    }, { config, editorTag });
 }
 
 /** Switch the editor to a tab by label and open its sections. @param {import('@playwright/test').Page} page @param {string} label */

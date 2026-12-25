@@ -66,6 +66,7 @@ declare global {
         'lcards-keypad-editor': import('../editor/cards/lcards-keypad-editor.js').LCARdSKeypadEditor;
         'lcards-layout-card': import('../cards/lcards-layout-card.js').LCARdSLayoutCard;
         'lcards-layout-card-editor': import('../editor/cards/lcards-layout-card-editor.js').LCARdSLayoutCardEditor;
+        'lcards-layout-starter-dialog': import('../editor/dialogs/lcards-layout-starter-dialog.js').LCARdSLayoutStarterDialog;
         'lcards-layout-studio-dialog': import('../editor/dialogs/lcards-layout-studio-dialog.js').LCARdSLayoutStudioDialog;
         'lcards-layout-view': import('../views/index.js').LCARdSLayoutView;
         'lcards-message': import('../editor/components/shared/lcards-message.js').LCARdSMessage;
