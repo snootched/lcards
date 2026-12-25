@@ -74,7 +74,8 @@ export function isTargetSource(item) {
 function isCanonicalItem(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   if ('key' in item || 'id' in item || 'yaxis' in item) return false;
-  if (typeof item.entity === 'string') return cleanAttribute(item.attribute) === item.attribute;
+  // an entity, or a console key that holds one (entity_key, with or without an entity of its own)
+  if (typeof item.entity === 'string' || (typeof item.entity_key === 'string' && item.entity_key)) return cleanAttribute(item.attribute) === item.attribute;
   // a Home Assistant target: one series per entity (resolved by the card)
   if (isTargetSource(item)) return cleanAttribute(item.attribute) === item.attribute;
   if (typeof item.datasource === 'string') {

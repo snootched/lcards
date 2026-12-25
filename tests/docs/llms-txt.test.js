@@ -79,7 +79,9 @@ test('URLs carry the channel base; llms-full has the user docs only, cleaned', (
     // took it to 1847 KB; the button's warp core and the Segments and Groups page added more)
     // 1900 KB until 2026-12-22 (the keypad card's page, with the follow-an-entity pages before it, took it to 1915 KB)
     // 1950 KB until 2026-12-24 (the Console State page and the console actions took it over)
-    assert.ok(Buffer.byteLength(full) < 2000 * 1024, 'llms-full.txt stays loadable');
+    // 2000 KB until 2026-12-25 (the weather console's local panel: An Entity From a Key, A Key in Text
+    // and the Weather Forecasts page took it to about 2000 KB)
+    assert.ok(Buffer.byteLength(full) < 2050 * 1024, 'llms-full.txt stays loadable');
     assert.ok(!full.includes('BRIDGE OPERATIONS'), 'gallery dashboards are pointed to, not inlined');
     assert.ok(full.includes('references/gallery/bridge.yaml'), 'the gallery page points to the skill copies');
 });

@@ -11,7 +11,7 @@
 import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { COLOR_VALUE_PATTERN } from '../../core/themes/color-syntax.js';
-import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, stateIconSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, entityKeySchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties, letterSpacingSchema } from './common-schemas.js';
+import { dataSourcesSchema, actionSchema, animationSchema, filterSchema, stateColorSchema, stateIconSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, entityKeySchema, forecastSchema, cardIdSchema, tagsSchema, backgroundAnimationSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties, letterSpacingSchema } from './common-schemas.js';
 
 /**
  * Get complete button card schema
@@ -108,6 +108,7 @@ export function getButtonSchema(options = {}) {
 
             entity: entitySchema,
             entity_key: entityKeySchema,
+            forecast: forecastSchema,
 
             id: cardIdSchema,
 

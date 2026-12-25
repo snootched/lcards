@@ -140,6 +140,7 @@ tap_action:
 | `elbow.frame` | object | - | Sides and corners of `type: frame`: see [Frames](./frame) |
 | `entity` | string | - | The entity whose state picks the [fill colour](./appearance#colours) and the actions act on |
 | `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
+| `forecast` | object | - | On a weather entity: show the forecast for a time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
 | `text` | object | - | Text on the bars or in the open area: see [Text labels](./appearance#text-labels) |
 | `tap_action` | object | `none` | What a tap does; `hold_action` and `double_tap_action` too. See [Actions](/core/actions) |
 | `interactive` | boolean | `true` with an action or a switchable entity, else `false` | `false` turns off the hover and pressed colours; actions still run. See [interactive](/core/actions#interactive) |

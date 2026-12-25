@@ -13,6 +13,7 @@
  */
 import { createFakeHass, makeStates, compressState } from './fake-hass.js';
 import { ALERT_SERVICES } from './demo-states.js';
+import { sampleForecast } from './sample-forecast.js';
 
 /** 'mdi:lightbulb-outline' -> 'mdiLightbulbOutline' (the @mdi/js export name) */
 export const mdiExportName = (icon) => /^mdi:/.test(String(icon ?? ''))
@@ -315,6 +316,12 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                 const result = render(msg);
                 lastTemplateResult.set(msg, result);
                 push({ result, listeners: { all: false, entities: [], domains: [], time: false } });
+                return;
+            }
+            // a weather entity's forecast (ForecastService): made up from the entity's temperature
+            if (msg.type === 'weather/subscribe_forecast') {
+                const entity = current.states[msg.entity_id];
+                push({ type: msg.forecast_type, forecast: entity ? sampleForecast(entity, msg.forecast_type) : null });
                 return;
             }
             if (msg.type === 'history/stream') {

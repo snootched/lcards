@@ -118,6 +118,7 @@ drag_badge:
 |-----|------|---------|-------------|
 | `entity` | string | - | The entity to show and control. Its domain sets what the slider controls and its range: see [Control and Motion](./control#automatic-domain-behaviour) |
 | `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
+| `forecast` | object | - | On a weather entity: show the forecast for a time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
 | `preset` | string | pills or gauge, by domain | The look: see [Presets](#presets) |
 | `control` | object | by domain | The range, the step, read-only, inverted: see [Control options](./control#control-options) |
 | `text` | object | from the preset | Text on the card: the name, the value, your own labels. See [Text labels](./styles#text-labels) |

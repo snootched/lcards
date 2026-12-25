@@ -122,6 +122,35 @@ style:
 | `statistics.type` | string | `mean` | `mean`, `min`, `max`, `sum`, `state` or `change` |
 | `statistics.period` | string | `hour` | `5minute`, `hour`, `day`, `week` or `month` |
 
+## A weather forecast
+
+**A source with `forecast` plots a weather entity's forecast in place of its history: one value for each forecast entry, ahead of now.** It is the forecast Home Assistant's own weather dialog shows.
+
+- `attribute` names the reading to plot, `temperature` by default. Others depend on the integration: `humidity`, `wind_speed`, `precipitation`, `templow` on a daily forecast.
+- Give the chart a window that runs ahead: `graph_span: 48h` with `span: { start: hour }` starts at the hour that is running.
+- `type: hourly` reaches about two days with most integrations, `daily` about a week. The entity has to offer the kind you ask for.
+- With `entity_key` in place of (or beside) `entity`, the source plots the entity whose id a [console key](../../core/console-state#an-entity-from-a-key) holds, and loads again when the key names another one. The card needs `console`.
+
+The example needs a weather entity, which this site does not have, so it is YAML only.
+
+```yaml
+type: custom:lcards-chart
+graph_span: 48h
+span:
+  start: hour
+sources:
+  - entity: weather.home
+    forecast:
+      type: hourly
+    attribute: temperature
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `forecast.type` | string | `hourly` | `hourly`, `twice_daily` or `daily` |
+| `attribute` | string | `temperature` | The reading of each forecast entry to plot |
+| `entity_key` | string | - | A key of the card's console that holds the entity id to plot. Without a value the source plots `entity`, or nothing when it has none |
+
 ## Data sources
 
 **`datasource` plots an LCARdS data source: a live buffer in your browser that can smooth, convert or otherwise process an entity's values.** Use it to plot a processed value, or to share one value between several cards.

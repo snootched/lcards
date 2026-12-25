@@ -88,7 +88,8 @@ export function carryToEnd(points, end) {
 export function windowPoints(series, raw, span, now = Date.now()) {
   const inWindow = raw.filter(p => p.t <= span.end);
   if (series.group_by?.duration && !series.keepState) return groupBy(inWindow, series.group_by, span, now);
-  if (series.kind === 'statistics') return inWindow.filter(p => p.t >= span.start);
+  // per-period values (statistics) and a forecast's entries: nothing is carried
+  if (series.kind === 'statistics' || series.kind === 'forecast') return inWindow.filter(p => p.t >= span.start);
   return carryToEnd(trimToWindow(inWindow, span.start), Math.min(now, span.end));
 }
 
@@ -97,13 +98,15 @@ export class ChartSeriesFetcher {
    * @param {Object} options
    * @param {() => any} options.getHass - Current hass object
    * @param {() => any} [options.getDataSourceManager]
+   * @param {() => any} [options.getForecastService] - default: the core's
    * @param {(index: number, points: Array<{t: number, v: any}>) => void} options.onUpdate
    * @param {string} [options.logId] - Card id for logs
    * @param {number} [options.throttleMs=1000]
    */
-  constructor({ getHass, getDataSourceManager, onUpdate, logId = 'chart', throttleMs = 1000 }) {
+  constructor({ getHass, getDataSourceManager, getForecastService, onUpdate, logId = 'chart', throttleMs = 1000 }) {
     this._getHass = getHass;
     this._getDataSourceManager = getDataSourceManager ?? (() => null);
+    this._getForecastService = getForecastService ?? (() => /** @type {any} */ (globalThis).window?.lcards?.core?.forecastService ?? null);
     this._onUpdate = onUpdate;
     this._logId = logId;
     this._throttleMs = throttleMs;
@@ -204,6 +207,8 @@ export class ChartSeriesFetcher {
         state.stop = this._startDataSource(state, index);
       } else if (series.kind === 'statistics') {
         state.stop = this._startStatistics(state, index);
+      } else if (series.kind === 'forecast') {
+        state.stop = this._startForecast(state, index);
       } else {
         state.stop = this._startHistory(state, index);
       }
@@ -335,6 +340,44 @@ export class ChartSeriesFetcher {
       stopped = true;
       clearInterval(timer);
     };
+  }
+
+  /**
+   * A weather entity's forecast (ForecastService: one subscription per entity and
+   * kind, shared): a point per entry, at the entry's time, of the field in `attribute`.
+   */
+  _startForecast(state, index) {
+    const { series } = state;
+    const service = this._getForecastService();
+    if (!service || !series.entity) return null;
+    const read = () => {
+      const list = service.get(series.entity, series.forecast.type) ?? [];
+      state.raw = list
+        .map((/** @type {any} */ entry) => ({ t: Date.parse(entry?.datetime), v: toNumericValue(entry?.[series.attribute]) }))
+        .filter((/** @type {any} */ p) => Number.isFinite(p.t) && p.v !== null)
+        .sort((/** @type {any} */ a, /** @type {any} */ b) => a.t - b.t);
+      this._markDirty(index);
+    };
+    const off = service.subscribe(series.entity, series.forecast.type, read);
+    // a forecast another card already holds is there at once
+    if (service.isLoaded(series.entity, series.forecast.type)) read();
+    return off;
+  }
+
+  /**
+   * Put another series in a slot (a source whose entity comes from a console key
+   * names another entity): its own subscription stops and the new one starts; the
+   * other series keep theirs.
+   * @param {number} index
+   * @param {Object} series
+   */
+  replaceSeries(index, series) {
+    const state = this._states[index];
+    if (!this._running || !state) return;
+    try { state.stop?.(); } catch (error) { lcardsLog.warn(`[ChartSeriesFetcher] ${this._logId}: error stopping series`, error); }
+    this._states[index] = { series, raw: [], stop: null };
+    this._startSeries(this._states[index], index);
+    this._markDirty(index);
   }
 
   /** A named LCARdS DataSource (main buffer or a processor buffer). */

@@ -379,6 +379,13 @@ cards:
       - type: custom:lcards-button
         id: weather_console_place_status
         console: weather_console
+        entity_key: place.weather
+        forecast:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+              smooth: 0
         preset: text-only
         min_height: 0
         text:
@@ -390,14 +397,12 @@ cards:
                 key: place.weather
                 state: none
                 default: true
-          now:
-            content: CONDITIONS NOW · NO FORECAST
+          forecast:
+            content: >-
+              [[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR
+              THIS TIME'; ]]]
             position: center
-            show:
-              when:
-                key: time.offset_h
-                not_state: 0
-                default: false
+            show: true
   - type: custom:lcards-layout-card
     id: weather_console_time
     view_layout:

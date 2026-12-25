@@ -42,7 +42,7 @@ import { IntegrationService } from './services/IntegrationService.js';
 import { DeviceIdentityManager } from './services/DeviceIdentityManager.js';
 import { ScopedSettingsService } from './services/ScopedSettingsService.js';
 import { ConsoleStateService } from './services/ConsoleStateService.js';
-import { ForecastService } from './services/ForecastService.js';
+import { ForecastLoader } from './services/ForecastLoader.js';
 import { WeatherLayerService } from './services/WeatherLayerService.js';
 import { ScreenEffectManager } from './screen-effects/ScreenEffectManager.js';
 import { BorgAssimilationManager } from './borg/BorgAssimilationManager.js';
@@ -334,9 +334,9 @@ class LCARdSCore {
             this.consoleStateService = new ConsoleStateService();
             lcardsLog.debug('[LCARdSCore] ✅ ConsoleStateService created');
 
-            // Create ForecastService: no deps (Home Assistant's connection, looked up when used).
-            this.forecastService = new ForecastService();
-            lcardsLog.debug('[LCARdSCore] ✅ ForecastService created');
+            // The forecast service: a stand-in that loads the real one (a chunk of its own) on first use.
+            this.forecastService = new ForecastLoader();
+            lcardsLog.debug('[LCARdSCore] ✅ ForecastLoader created');
 
             // Create WeatherLayerService: depends on integration (looked up when used).
             this.weatherLayerService = new WeatherLayerService();

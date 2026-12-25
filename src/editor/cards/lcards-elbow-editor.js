@@ -543,6 +543,7 @@ export class LCARdSElbowEditor extends LCARdSBaseEditor {
                                     else   this._removeConfigPath('entity');
                                 })}
                                 ${this._renderEntityKeyField()}
+                ${this._renderForecastFields()}
                             `
                         },
                         {

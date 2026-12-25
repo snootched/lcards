@@ -17,7 +17,7 @@
  */
 import { BaseService } from '../BaseService.js';
 import { lcardsLog } from '../../utils/lcards-logging.js';
-import { FORECAST_TYPES, isForecastType, forecastTypes, forecastAt } from './forecast-entries.js';
+import { FORECAST_TYPES, isForecastType, forecastTypes, forecastAt, forecastState } from './forecast-entries.js';
 
 /** How long a forecast nobody subscribes to is kept open, ms */
 export const RELEASE_DELAY = 10_000;
@@ -81,10 +81,11 @@ export class ForecastService extends BaseService {
      * @param {string} entityId
      * @param {() => void} callback
      * @param {string} [type] - one kind, or auto for all the entity has
+     * @param {any} [entity] - the entity's state object (default: from hass)
      * @returns {() => void} unsubscribe
      */
-    follow(entityId, callback, type = 'auto') {
-        const kinds = type === 'auto' ? forecastTypes(this._hass?.states?.[entityId]) : isForecastType(type) ? [type] : [];
+    follow(entityId, callback, type = 'auto', entity = undefined) {
+        const kinds = type === 'auto' ? forecastTypes(entity ?? this._hass?.states?.[entityId]) : isForecastType(type) ? [type] : [];
         const offs = kinds.map((kind) => this.subscribe(entityId, kind, callback));
         return () => offs.forEach((off) => off());
     }
@@ -123,6 +124,19 @@ export class ForecastService extends BaseService {
         const lists = {};
         for (const kind of Object.keys(FORECAST_TYPES)) lists[kind] = this.get(entityId, kind);
         return forecastAt(lists, time, type, now);
+    }
+
+    /**
+     * A weather entity as its forecast has it at a time (forecastState()). The same
+     * state object while the entity and the entry are the same.
+     * @param {any} entity - the entity's state object now
+     * @param {number} time - ms
+     * @param {string} [type]
+     * @returns {{ entry: any, state: any }}
+     */
+    stateAt(entity, time, type = 'auto') {
+        const entry = this.at(entity?.entity_id, time, type)?.entry ?? null;
+        return { entry, state: forecastState(entity, entry) };
     }
 
     /** @param {ForecastRecord} rec @private */

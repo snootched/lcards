@@ -111,7 +111,10 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 550,000 until 2026-12-22: the keypad card took it to 552.0 KB br.
     // 560,000 until 2026-12-24: console state (ConsoleStateService, console keys in followed
     // values, the set-state action and their schema keys) took it to 560.3 KB br.
-    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(570_000);
+    // 570,000 until 2026-12-25: the weather console's local panel (entity_key, the console token,
+    // set-state values, the card's forecast key and the chart's forecast source with their schema
+    // keys) took it to 570.1 KB br; the forecast service itself is a lazy chunk (ForecastLoader).
+    expect(size(`chunks/${main}.br`)).toBeLessThanOrEqual(580_000);
 });
 
 test('size budget: three.js and the anime.js three adapter stay out of the main chunk', () => {

@@ -45,7 +45,7 @@ import { resolveAssetFileUrl } from '../utils/asset-file-url.js';
 import { ChartHost } from '../charts/echarts/chart-host.js';
 import { prefersReducedMotion } from '../utils/reduced-motion.js';
 import { ChartSeriesFetcher } from '../charts/chart-series-fetcher.js';
-import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem } from '../charts/chart-sources.js';
+import { normalizeChartSources, normalizeStateBands, arrayChartProblem, chartVariantProblem, unrecordedAttributeProblem, resolveSourceKeys, sourceEntityKeys } from '../charts/chart-sources.js';
 import { isTargetSource, migrateChartStyle } from '../charts/chart-config-migration.js';
 import { resolveTarget, orderTargetIds, filterTargetIds } from '../utils/ha-targets.js';
 import { renderPickerPicture, fitPickerHost } from '../utils/picker-picture.js';
@@ -381,7 +381,8 @@ export class LCARdSChart extends LCARdSCard {
     // config) both waited below and each made one, the first never stopped,
     // so every series was subscribed twice and every update drawn twice.
     const run = (this._loadRun = (this._loadRun ?? 0) + 1);
-    this._series = normalizeChartSources(this.config, (item) => this._targetEntities(item));
+    this._series = this._normalizedSeries();
+    this._followSourceKeys();
     this._targetKey = this._chartTargetKey();
     this._bands = normalizeStateBands(this.config);
     for (const item of [...this._series, ...this._bands]) {
@@ -423,8 +424,55 @@ export class LCARdSChart extends LCARdSCard {
     this.requestUpdate();
   }
 
+  /**
+   * The series of the config as it is now: a source's `entity_key` read from the
+   * card's console first.
+   * @returns {any[]}
+   * @private
+   */
+  _normalizedSeries() {
+    const consoleId = this.config?.console;
+    const service = window.lcards?.core?.consoleStateService;
+    const config = resolveSourceKeys(this.config, (key) => (typeof consoleId === 'string' && consoleId ? service?.get?.(consoleId, key) : undefined));
+    return normalizeChartSources(config, (item) => this._targetEntities(item));
+  }
+
+  /**
+   * Follow the console keys the sources take their entity from. When one names
+   * another entity, that series loads again in its slot and the others keep theirs;
+   * a change in how many series there are builds the chart again.
+   * @private
+   */
+  _followSourceKeys() {
+    this._sourceKeysOff?.();
+    this._sourceKeysOff = null;
+    const keys = sourceEntityKeys(this.config);
+    const consoleId = this.config?.console;
+    const service = window.lcards?.core?.consoleStateService;
+    if (!keys.length || !service || !this.isConnected || typeof consoleId !== 'string' || !consoleId) return;
+    this._sourceKeysOff = service.subscribe(consoleId, keys, () => {
+      const next = this._normalizedSeries();
+      const same = (/** @type {any} */ a, /** @type {any} */ b) => a?.entity === b?.entity && a?.datasource === b?.datasource;
+      if (next.length === this._series.length && next.every((s, i) => same(s, this._series[i]))) return;
+      if (!this._fetcher || next.length !== this._series.length) {
+        this._destroyChart();
+        this.requestUpdate();
+        this._startLoading();
+        return;
+      }
+      next.forEach((series, i) => {
+        if (same(series, this._series[i])) return;
+        this._series[i] = series;
+        this._seriesPoints[i] = [];
+        this._fetcher?.replaceSeries(i, series);
+      });
+    });
+  }
+
   /** @private */
   _stopLoading() {
+    this._sourceKeysOff?.();
+    this._sourceKeysOff = null;
     this._fetcher?.stop();
     this._fetcher = null;
     clearTimeout(this._firstDataTimer);

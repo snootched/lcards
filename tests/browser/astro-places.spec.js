@@ -39,8 +39,8 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await page.goto('/harness.html?width=1100');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 20_000 });
     await page.evaluate(() => {
-        window.__setState('weather.home', { state: 'sunny', attributes: { friendly_name: 'Home', temperature: 21 } });
-        window.__setState('weather.coast', { state: 'rainy', attributes: { friendly_name: 'Coast', temperature: 29 } });
+        window.__setState('weather.home', { state: 'sunny', attributes: { friendly_name: 'Home', temperature: 21, supported_features: 3 } });
+        window.__setState('weather.coast', { state: 'rainy', attributes: { friendly_name: 'Coast', temperature: 29, supported_features: 3 } });
     });
     // as the Studio does on Keep: the console's declaration gives each key its default
     await page.evaluate((card) => window.__mountExtra(card), built.card);
@@ -49,14 +49,14 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     // nothing chosen yet and nothing declared in the harness: the panel waits for a tap
     await page.mouse.click((await point(page, 'wx_place_home')).x, (await point(page, 'wx_place_home')).y);
     await expect.poll(() => keys(page)).toEqual(['home', 'weather.home', 'HOME']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(4).fill('weather.home'));
+    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill('weather.home'));
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('wx_place=LOCAL|HOME');
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('21');
 
     const coast = await point(page, 'wx_place_coast');
     await page.mouse.click(coast.x, coast.y);
     await expect.poll(() => keys(page)).toEqual(['coast', 'weather.coast', 'COAST']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(4).fill('weather.coast'));
+    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill('weather.coast'));
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('wx_place=LOCAL|COAST');
     await expect.poll(async () => (await panel(page)).join(' / ')).toContain('29');
     // the selected reticle stands out: the others are dimmed
@@ -68,15 +68,43 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     const camp = await point(page, 'wx_place_camp');
     await page.mouse.click(camp.x, camp.y);
     await expect.poll(() => keys(page)).toEqual(['camp', 'none', 'CAMP']);
-    await expect.poll(() => readoutEntities(page)).toEqual(Array(4).fill(null));
+    await expect.poll(() => readoutEntities(page)).toEqual(Array(5).fill(null));
     await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=NO WEATHER FOR THIS PLACE');
     expect((await panel(page)).join(' / ')).not.toContain('29');
 
-    // away from now on the timeline: the readouts are labelled as now
+    // away from now on the timeline the readouts show the forecast for that hour (the harness's
+    // sample forecast adds one degree an hour to the entity's 29), and the status line says so
     await page.mouse.click(coast.x, coast.y);
-    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 12 }));
-    await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=CONDITIONS NOW · NO FORECAST');
+    const status = async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='));
+    const temperature = async () => (await panel(page)).find((t) => t.startsWith('wx_temperature='));
+    await expect.poll(temperature).toContain('29');
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 5 }));
+    await expect.poll(status).toBe('wx_place_status=FORECAST');
+    await expect.poll(temperature).toContain('34');
+    expect(await readoutEntities(page)).toEqual(Array(5).fill('weather.coast'));
+    // past the hourly forecast's reach: the day's entry (the sample's daily temperatures start at 129)
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 72 }));
+    await expect.poll(temperature).toMatch(/13[0-3]/);
+    expect(await status()).toBe('wx_place_status=FORECAST');
+    // the past, and further than any forecast reaches: none, and no reading is shown
+    for (const offset of [-6, 400]) {
+        await page.evaluate((o) => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': o }), offset);
+        await expect.poll(status).toBe('wx_place_status=NO FORECAST FOR THIS TIME');
+        await expect.poll(temperature).toBe('wx_temperature=TEMPERATURE');
+    }
+    // back at now: the weather as it is, and nothing in the status line
     await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wx', { 'time.offset_h': 0 }));
-    await expect.poll(async () => (await panel(page)).find((t) => t.startsWith('wx_place_status='))).toBe('wx_place_status=');
+    await expect.poll(status).toBe('wx_place_status=');
+    await expect.poll(temperature).toContain('29');
+
+    // the forecast chart plots the selected place, and follows the selection in its slot
+    const chart = () => deep(page, 'lcards-chart', (c) => ({ entity: c._series?.[0]?.entity ?? null, kind: c._series?.[0]?.kind ?? null, points: c._seriesPoints?.[0]?.length ?? 0, first: c._seriesPoints?.[0]?.[0]?.v ?? null })).then((all) => all[0]);
+    await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ entity: 'weather.coast', kind: 'forecast', first: 29 });
+    expect((await chart()).points).toBeGreaterThan(40);
+    await page.mouse.click((await point(page, 'wx_place_home')).x, (await point(page, 'wx_place_home')).y);
+    await expect.poll(chart, { timeout: 15_000 }).toMatchObject({ entity: 'weather.home', first: 21 });
+    // a place with no weather entity: no series
+    await page.mouse.click(camp.x, camp.y);
+    await expect.poll(async () => (await chart())?.entity ?? null).toBe(null);
     await expectNoErrors(page);
 });

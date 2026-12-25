@@ -360,7 +360,8 @@ export class LCARdSButton extends LCARdSCard {
 
         // Process templates when entity state changes
         if (this.config.entity && this._entity) {
-            const oldState = oldHass?.states[this.config.entity]?.state;
+            // (a card that shows a forecast compares with what it showed, not with Home Assistant's state)
+            const oldState = this._entityWas(oldHass)?.state;
             const newState = this._entity.state;
 
             if (oldState !== newState) {
@@ -395,7 +396,7 @@ export class LCARdSButton extends LCARdSCard {
                         }
                     });
                 }
-            } else if (this._styleFollowsAttributes() && oldHass?.states?.[this.config.entity] !== this._entity) {
+            } else if (this._styleFollowsAttributes() && this._entityWas(oldHass) !== this._entity) {
                 // Same state, new attributes (a light's colour, brightness or effect):
                 // colours keyed by state_attribute or ranges_attribute follow them. Light
                 // buttons used to get this from _onLightColorChanged() re-resolving on

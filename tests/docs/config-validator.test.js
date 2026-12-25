@@ -716,6 +716,25 @@ test('a Jinja2 or token template on a number setting warns (only a JavaScript te
     assert.equal(check({ ...base, style: { border: { width: '[[[ return 4 ]]]' } }, icon_style: { rotation: '[[[ return 4 ]]]' } }).filter(i => i.severity === 'error').length, 0);
 });
 
+test('forecast: clean on a weather entity and with an entity from a key; a warning on another entity; a chart source takes forecast and entity_key', () => {
+    const of = (config) => check(config).filter(i => i.code === 'forecast-entity').map(i => i.path);
+    const card = { type: 'custom:lcards-button', preset: 'lozenge', forecast: { offset: 24, type: 'auto' } };
+    assert.deepEqual(check({ ...card, entity: 'weather.home' }), []);
+    assert.deepEqual(of({ ...card, entity: 'sensor.temperature' }), ['forecast']);
+    assert.deepEqual(of({ ...card, console: 'weather', entity: 'sensor.temperature', entity_key: 'place.weather' }), []);
+    assert.deepEqual(of(card), []);
+    // the offset follows a console key, as any number setting does
+    assert.deepEqual(check({ type: 'custom:lcards-slider', console: 'weather', entity: 'weather.home', forecast: { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } } }), []);
+    assert.ok(check({ ...card, entity: 'weather.home', forecast: { offset: 1, type: 'weekly' } }).some(i => i.severity === 'error'));
+    // a chart source: a forecast, and an entity from a key (with or without one of its own)
+    const chart = { type: 'custom:lcards-chart', console: 'weather', graph_span: '48h', span: { start: 'hour' } };
+    assert.deepEqual(check({ ...chart, sources: [{ entity: 'weather.home', forecast: { type: 'hourly' }, attribute: 'temperature' }] }), []);
+    assert.deepEqual(check({ ...chart, sources: [{ entity_key: 'place.weather', forecast: { type: 'daily' }, attribute: 'templow', name: 'Low' }] }), []);
+    assert.deepEqual(check({ ...chart, sources: [{ entity: 'weather.home', entity_key: 'place.weather', forecast: {} }] }), []);
+    const { console: _c, ...bare } = chart;
+    assert.deepEqual(check({ ...bare, sources: [{ entity_key: 'place.weather', forecast: {} }] }).filter(i => i.code === 'console-key').map(i => i.path), ['sources[0].entity_key']);
+});
+
 test('console keys: a card with console checks clean; a key, a set-state or a slider key with no console to belong to warns', () => {
     const keyed = {
         type: 'custom:lcards-button', preset: 'lozenge',

@@ -166,11 +166,18 @@ test('a reticle for each place: a tap selects it in one write, and the panel fol
         [{ type: 'string', default: 'home' }, { type: 'string', default: 'weather.home' }, { type: 'string', default: 'HOME' }]);
     // the panel: four readouts on the key, none with an entity of its own; the title reads the name
     const readouts = cards.filter((c) => c.entity_key);
-    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', undefined, 'wx']));
+    assert.deepEqual(readouts.filter((c) => c.preset === 'text-only' && c.id !== 'wx_place_status').map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', undefined, 'wx']));
+    // away from now they read the forecast for the timeline's hour (whole hours, no glide)
+    for (const c of readouts) assert.deepEqual(c.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
+    // the forecast chart follows the selected place too
+    const chart = cards.find((c) => c.type === 'custom:lcards-chart');
+    assert.deepEqual(chart.sources, [{ entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Temperature' }]);
+    assert.deepEqual([chart.console, chart.graph_span, chart.span], ['wx', '48h', { start: 'hour' }]);
     assert.equal(cards.find((c) => c.id === 'wx_place').text.value.content, '{console:place.name}');
     const status = cards.find((c) => c.id === 'wx_place_status');
     assert.deepEqual(status.text.none.show, { when: { key: 'place.weather', state: NO_WEATHER, default: false } });
-    assert.deepEqual(status.text.now.show, { when: { key: 'time.offset_h', not_state: 0, default: false } });
+    assert.match(status.text.forecast.content, /NO FORECAST FOR THIS TIME/);
+    assert.deepEqual([status.entity_key, !!status.forecast], ['place.weather', true]);
     assert.deepEqual(issues({ views: [out.view] }), []);
 });
 
@@ -179,9 +186,10 @@ test('one place: a reticle with nothing to choose; no place has weather: no read
     const point = flat(one.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').points[0];
     assert.equal(point.tap_action, undefined);
     assert.equal(point.opacity, undefined);
-    assert.equal(flat(one.view.cards).filter((c) => c.entity_key).length, 4);
+    assert.equal(flat(one.view.cards).filter((c) => c.entity_key && c.preset === 'text-only' && !/_status$/.test(c.id)).length, 4);
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
-    assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key), []);
+    assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key).map((c) => c.id), ['weather_place_status']);
+    assert.equal(flat(dry.view.cards).some((c) => c.type === 'custom:lcards-chart'), false);
     assert.equal(dry.declaration.keys['place.weather'].default, NO_WEATHER);
     assert.equal(flat(dry.view.cards).find((c) => /_place_status$/.test(c.id)).text.none.show.when.default, true);
     assert.deepEqual(issues({ views: [dry.view] }), []);

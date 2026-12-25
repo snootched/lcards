@@ -172,6 +172,7 @@ hold_action:
 | `type` | string | required | `custom:lcards-button` |
 | `entity` | string | - | The entity the button shows and acts on |
 | `entity_key` | string | - | A console key that holds the entity id to use in place of `entity`: see [An Entity From a Key](../../core/console-state#an-entity-from-a-key) |
+| `forecast` | object | - | On a weather entity: show the forecast for a time in place of the weather now (`offset` in hours, `type`): see [Weather Forecasts](../../core/weather-forecasts#a-card-at-a-time) |
 | `preset` | string | - | The shape: see [Presets](#presets). With `component`, the component's preset |
 | `component` | string | - | `dpad`, `dpad_voyager`, `alert`, `brackets` or `warp_core`: see [Components](./components) |
 | `svg` | object | - | Your own SVG: see [Custom SVG](./custom-svg) |

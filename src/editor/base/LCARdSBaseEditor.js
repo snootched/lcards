@@ -1342,6 +1342,21 @@ export class LCARdSBaseEditor extends LitElement {
     }
 
     /**
+     * The card's `forecast` fields: shown while the card's entity is a weather entity
+     * (or comes from a console key, which may name one), or the card has the key.
+     * @returns {import('lit').TemplateResult | string}
+     * @protected
+     */
+    _renderForecastFields() {
+        const weather = typeof this.config?.entity === 'string' && this.config.entity.startsWith('weather.');
+        if (!weather && !this.config?.entity_key && !this.config?.forecast) return '';
+        return html`
+            ${FormField.renderField(this, 'forecast.offset')}
+            ${FormField.renderField(this, 'forecast.type')}
+        `;
+    }
+
+    /**
      * Clean config when switching modes (preset, component, svg)
      * Creates a new config with only the common properties and mode-specific properties
      *

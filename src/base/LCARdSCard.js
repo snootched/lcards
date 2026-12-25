@@ -304,6 +304,14 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._entityKeyWait = null;
         /** @type {(() => void) | null} */
         this._entityKeyRelease = null;
+        /** @type {any} what _entity was before the last change (a card that shows a forecast) */
+        this._entityPrev = null;
+        /** @type {{ real: any, entry: any, state: any } | null} the forecast state shown, kept while nothing changed */
+        this._forecastShown = null;
+        /** @type {number | undefined} */
+        this._forecastOffsetShown = undefined;
+        /** @type {(() => void) | null} */
+        this._forecastOff = null;
         /** @type {string[] | null} the console keys the config's text reads ({console:key}) */
         this._consoleTokenKeys = null;
         /** @type {(() => void) | null} */
@@ -911,7 +919,7 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Store entity reference if present (a config without an entity lets go of
         // the last one: an entity taken out, or a key that names none)
-        this._entity = (config.entity && this.hass?.states?.[config.entity]) || null;
+        this._entity = this._entityStateNow();
 
         // Load rules from config into RulesEngine if singletons are ready. Every
         // config change sets this card's rules again: changed rules are replaced and
@@ -976,7 +984,9 @@ export class LCARdSCard extends LCARdSNativeCard {
 
         // Update entity reference
         if (this.config.entity) {
-            this._entity = newHass.states[this.config.entity];
+            this._entityPrev = this._entity;
+            this._entity = this._entityStateNow(newHass);
+            if (this.config.forecast && !this._forecastOff) this._followForecast();
 
             // Export light color CSS variable if this is a light entity
             this._updateLightColorVariable();
@@ -1108,6 +1118,7 @@ export class LCARdSCard extends LCARdSNativeCard {
             this._followConsoleTokens();
             if (this._initialized) this._scheduleTemplateUpdate();
         }
+        this._followForecast();
 
         // Re-populate the per-card light-colour CSS variable when the card reconnects
         // (e.g. after HA enters/exits edit mode). _onHassChanged is NOT re-fired on
@@ -2052,6 +2063,84 @@ export class LCARdSCard extends LCARdSNativeCard {
     }
 
     /**
+     * Hours from now a card on a weather entity shows the forecast for (`forecast.offset`,
+     * a number by the time it is read: a console key reaches it as a followed value).
+     * @returns {number} 0 for now (the entity as it is), or with no `forecast`
+     * @private
+     */
+    _forecastOffset() {
+        const offset = Number(this.config?.forecast?.offset);
+        return this.config?.forecast && Number.isFinite(offset) ? offset : 0;
+    }
+
+    /**
+     * The card's entity state: the entity as Home Assistant has it, or, on a card with
+     * `forecast` and an offset that is not 0, as the forecast has it for that hour
+     * (forecastState(): the entry's condition and readings; unavailable when the
+     * forecast does not reach that time). The same object while nothing changed.
+     * @param {any} [hass]
+     * @returns {any | null}
+     * @protected
+     */
+    _entityStateNow(hass = this.hass) {
+        const id = this.config?.entity;
+        const real = (id && hass?.states?.[id]) || null;
+        const offset = this._forecastOffset();
+        if (!real || !offset || !String(id).startsWith('weather.')) return real;
+        const found = window.lcards?.core?.forecastService?.stateAt(real, Date.now() + offset * 3_600_000, this.config.forecast.type ?? 'auto');
+        if (!found) return real;
+        // (the same object while the entity and the entry are the same: nothing changed)
+        let shown = this._forecastShown;
+        if (!shown || shown.real !== real || shown.entry !== found.entry) shown = this._forecastShown = { real, entry: found.entry, state: found.state };
+        return shown.state;
+    }
+
+    /**
+     * What `_entity` was before the hass update being handled: for a card that shows a
+     * forecast, the state it showed (not Home Assistant's), so a subclass compares like
+     * with like in `_handleHassUpdate`.
+     * @param {any} oldHass
+     * @returns {any}
+     * @protected
+     */
+    _entityWas(oldHass) {
+        return this.config?.forecast ? this._entityPrev : oldHass?.states?.[this.config?.entity];
+    }
+
+    /**
+     * Follow the forecasts of the card's weather entity (`forecast`), while connected.
+     * Called when the tracked entities are worked out, on connect, and from the first hass.
+     * @protected
+     */
+    _followForecast() {
+        this._forecastOff?.();
+        this._forecastOff = null;
+        const id = this.config?.entity;
+        const service = window.lcards?.core?.forecastService;
+        const entity = id ? this.hass?.states?.[id] : null;
+        if (!this.config?.forecast || !service || !entity || !this.isConnected || !String(id).startsWith('weather.')) return;
+        this._forecastOff = service.follow(id, () => this.requestUpdate(), this.config.forecast.type ?? 'auto', entity);
+    }
+
+    /**
+     * Before an update of a card with `forecast`: when the hour its offset names has
+     * another entry (the offset moved, a forecast arrived, the hour passed), the card's
+     * entity is that entry, and the card reacts as it does to a state change.
+     * @private
+     */
+    _syncForecastEntity() {
+        const next = this._entityStateNow();
+        const offset = this._forecastOffset();
+        if (next === this._entity && offset === this._forecastOffsetShown) return;
+        this._forecastOffsetShown = offset;
+        if (next === this._entity) { if (this._initialized) this._scheduleTemplateUpdate(); return; }
+        this._entityPrev = this._entity;
+        this._entity = next;
+        if (typeof this._handleHassUpdate === 'function' && this.hass) this._handleHassUpdate(this.hass, this.hass);
+        if (this._initialized) this._scheduleTemplateUpdate();
+    }
+
+    /**
      * Follow the console keys the config's text reads (`{console:key}` tokens):
      * a change runs a template pass. Called when the tracked entities are worked
      * out (each merged config) and on connect.
@@ -2982,6 +3071,8 @@ export class LCARdSCard extends LCARdSNativeCard {
      * @override
      */
     scheduleUpdate() {
+        // a card that shows a forecast: the entity for the hour its offset names now
+        if (this.config?.forecast) this._syncForecastEntity();
         // The first render after the placeholder: wait for what is on its way, so
         // the card is drawn once and not once per arrival (_holdFirstRender()).
         if (this.hasUpdated && !this._firstRenderHeld && this._rendersWaitForConfig()) {
@@ -3159,6 +3250,7 @@ export class LCARdSCard extends LCARdSNativeCard {
         });
         this._consoleTokenKeys = tokenKeys.size ? [...tokenKeys] : null;
         this._followConsoleTokens();
+        this._followForecast();
 
         // Scan for map_range descriptors ({ map_range: { entity, ... } }) anywhere
         // in the config — most commonly an animation's duration/delay/params
@@ -4650,6 +4742,8 @@ export class LCARdSCard extends LCARdSNativeCard {
         this._unfollowEntityKey();
         this._consoleTokenOff?.();
         this._consoleTokenOff = null;
+        this._forecastOff?.();
+        this._forecastOff = null;
         CONNECTED_CARDS.delete(this);
         if (this._dynamicTimer) { clearTimeout(this._dynamicTimer); this._dynamicTimer = null; }
         // a glide cut short carries on from where it is when the card is back

@@ -51,6 +51,37 @@ export const ARRAY_CHART_TYPES = new Set(['rangeArea', 'rangeBar', 'boxPlot', 'c
  */
 
 /**
+ * A chart's sources with each `entity_key` source's entity resolved: the entity id
+ * the console key holds, else the source's own `entity`. A key that holds something
+ * that is not an entity id (a place with no weather entity) leaves the source with
+ * no entity, so it gives no series.
+ * @param {any} config - the card config
+ * @param {(key: string) => unknown} read - a key's value in the card's console
+ * @returns {any} the config, or a copy with the sources resolved
+ */
+export function resolveSourceKeys(config, read) {
+  const sources = Array.isArray(config?.sources) ? config.sources : [];
+  if (!sources.some((s) => s && typeof s === 'object' && typeof s.entity_key === 'string' && s.entity_key)) return config;
+  return {
+    ...config,
+    sources: sources.map((s) => {
+      if (!s || typeof s !== 'object' || typeof s.entity_key !== 'string' || !s.entity_key) return s;
+      const { entity_key: _key, entity: own, ...rest } = s;
+      const value = read(s.entity_key);
+      if (typeof value === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(value)) return { ...rest, entity: value };
+      // a value that is not an entity id: no entity; no value at all: the source's own
+      return value === undefined || value === null || value === '' ? { ...rest, ...(own ? { entity: own } : {}) } : rest;
+    })
+  };
+}
+
+/** The console keys a chart's sources take their entity from @param {any} config @returns {string[]} */
+export function sourceEntityKeys(config) {
+  const sources = Array.isArray(config?.sources) ? config.sources : [];
+  return [...new Set(sources.map((s) => s?.entity_key).filter((k) => typeof k === 'string' && k))];
+}
+
+/**
  * @param {Object} config - Chart card config (legacy or canonical)
  * @param {(item: any) => string[]} [expand] - A target source's entity ids, in order (the
  *   card resolves them against hass). A target source gives one series per entity, with
@@ -76,6 +107,11 @@ export function normalizeChartSources(config, expand = undefined) {
     .map(item => {
       if (item.datasource) {
         return { ...item, kind: 'datasource' };
+      }
+      // a weather entity's forecast (ForecastService): one value per entry, ahead of now
+      if (item.forecast) {
+        const type = ['hourly', 'twice_daily', 'daily'].includes(item.forecast?.type) ? item.forecast.type : 'hourly';
+        return { ...item, kind: 'forecast', forecast: { type }, attribute: item.attribute ?? 'temperature' };
       }
       if (item.statistics) {
         return {

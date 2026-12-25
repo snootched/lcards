@@ -747,7 +747,7 @@ export class LCARdSActionHandler {
                 if (actionConfig.values !== undefined) {
                     const values = consoles && consoleId && isConsoleAction(actionConfig) ? consoleActionValues(actionConfig) : null;
                     if (!values || !consoles.set(consoleId, values)) {
-                        lcardsLog.warn('[LCARdSActionHandler] set-state did nothing: values needs a console (on the card or the action) and a map of keys to a number, a text, true, false or null, with no key beside it', { console: consoleId });
+                        lcardsLog.warn('[LCARdSActionHandler] set-state did nothing: values needs a console and a map of keys to values, with no key beside it', { console: consoleId });
                     }
                     break;
                 }

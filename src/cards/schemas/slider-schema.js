@@ -12,7 +12,7 @@ import { withDynamicValues } from './dynamic-values-schema.js';
 import { scoped } from './scoped.js';
 import { PICARD_OPTIONS, DEMO_OPTIONS } from '../../core/packs/components/sliders/component-options.js';
 import { NAMED_EASE_OPTIONS } from './schema-options.js';
-import { dataSourcesSchema, simpleColorSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, entityKeySchema, cardIdSchema, tagsSchema, actionSchema, animationSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
+import { dataSourcesSchema, simpleColorSchema, stateColorSchema, paddingSchema, getTextSchema, gridOptionsSchema, entitySchema, entityKeySchema, forecastSchema, cardIdSchema, tagsSchema, actionSchema, animationSchema, backgroundAnimationSchema, soundsSchema, cardHeightSchema, cardWidthSchema, cardMinHeightSchema, cardMinWidthSchema, cardMaxHeightSchema, cardMaxWidthSchema, cardOverflowSchema, cardOverflowXSchema, cardOverflowYSchema, cardZIndexSchema, triggersUpdateSchema, stateClassificationSchema, cardLevelProperties } from './common-schemas.js';
 
 // value_tween.ease options: every anime.js named easing (NAMED_EASE_OPTIONS) plus
 // 'spring', the one parametrized option, which the card special-cases via
@@ -110,6 +110,7 @@ export function getSliderSchema(options = {}) {
 
             entity: entitySchema,
             entity_key: entityKeySchema,
+            forecast: forecastSchema,
 
             ranges_attribute: scoped({ key: 'entity', set: true }, {
                 type: 'string',

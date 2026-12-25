@@ -238,14 +238,17 @@ test('button: a followed font size is the size drawn, and no snapshot the card k
 // does one state's colour inside a state map
 for (const [name, background] of /** @type {const} */ ([
     ['the whole colour', BIND(['#000000', '#ffffff'])],
-    // (a button without an entity counts as active)
+    // (the card's entity is on, so its state is active)
     ['one state of a state map', { active: BIND(['#000000', '#ffffff']), default: '#ff0000' }],
 ])) {
     test(`button: a background colour follows the entity (${name})`, async ({ page }) => {
         await mountCase(page, 'button-lozenge');
         await setLevel(page, '50');
+        // (with an entity: this test used to pass without one only because the card kept the
+        // fixture's entity after a config that had none, fixed 2026-12-25)
+        await page.evaluate(() => window.__setState('light.demo', 'on'));
         await page.evaluate((c) => window.__reconfigure(c), {
-            type: 'custom:lcards-button', preset: 'lozenge',
+            type: 'custom:lcards-button', preset: 'lozenge', entity: 'light.demo',
             text: { name: { content: 'TINT', show: true } },
             style: { card: { color: { background } } },
         });

@@ -298,23 +298,34 @@ export default {
     // The local panel shows the selected place: its cards take their entity from the key the
     // reticles write (entity_key) and have none of their own, so a place without a weather
     // entity leaves the readouts empty. The first place is the key's declared default.
+    // Away from now on the timeline the cards read the forecast for that hour as their entity
+    // (`forecast.offset` follows the timeline's key, in whole hours: no glide), so the same
+    // templates show it; with no forecast for that time the entity reads as unavailable.
+    const forecast = { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } };
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
-      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, entity_key: 'place.weather', preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left' }, value: { content: template, show: true, position: 'bottom-right' } }
     });
     const anyWeather = places.some((p) => p.weather);
-    // the panel's two lines: whose weather this is, and what it is not (no entity, or not the
-    // timeline's time: a weather entity's state is now)
+    // the panel's two lines: whose weather this is, and what the readouts are (a forecast, or
+    // nothing: no weather entity, or no forecast for the timeline's time)
     const title = {
       type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0,
       text: { label: { content: 'LOCAL', show: true, position: 'top-left' }, value: { content: `{console:place.name}`, show: true, position: 'bottom-right' } }
     };
     const status = {
-      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: {
         none: { content: 'NO WEATHER FOR THIS PLACE', position: 'center', show: { when: { key: 'place.weather', state: NO_WEATHER, default: !first?.weather } } },
-        now: { content: 'CONDITIONS NOW · NO FORECAST', position: 'center', show: { when: { key: 'time.offset_h', not_state: 0, default: false } } }
+        // (the card's entity is the forecast while the timeline is away from now)
+        forecast: { content: "[[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center', show: true }
       }
+    };
+    // the selected place's hourly temperature for the next two days
+    const chart = {
+      type: 'custom:lcards-chart', id: `${id}_forecast`, console: id, height: '100%',
+      chart_type: 'line', graph_span: '48h', span: { start: 'hour' },
+      sources: [{ entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Temperature' }]
     };
     // (an attribute in a template comes formatted, with its unit)
     const local = {
@@ -327,7 +338,8 @@ export default {
           reading('temperature', 'TEMPERATURE', '{entity.attributes.temperature}'),
           reading('humidity', 'HUMIDITY', '{entity.attributes.humidity}'),
           reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
-          reading('wind', 'WIND', '{entity.attributes.wind_speed}')
+          reading('wind', 'WIND', '{entity.attributes.wind_speed}'),
+          chart
         ] : [])
       ]
     };

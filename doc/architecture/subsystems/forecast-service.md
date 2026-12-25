@@ -1,7 +1,7 @@
 # Forecast Service
 
 > **Subsystem**: `window.lcards.core.forecastService`
-> **Class**: `ForecastService` (`src/core/services/ForecastService.js`, extends `BaseService`)
+> **Class**: `ForecastLoader` (`src/core/services/ForecastLoader.js`) in the main chunk, which loads `ForecastService` (`src/core/services/ForecastService.js`, a chunk of its own) on first use
 > **Uses**: Home Assistant's `weather/subscribe_forecast` WebSocket subscription
 
 ---
@@ -23,7 +23,9 @@ The entity's `supported_features` attribute says which kinds it has: 1 is daily,
 | `get(entityId, type)` | The latest list, or `null` |
 | `at(entityId, time, type = 'auto')` | `{ entry, type }` for the entry that covers a time in ms, or `null`. `auto` takes the finest kind that reaches that time |
 | `isLoaded(entityId, type = 'auto')` | True once every kind asked for has answered, with a forecast or with none |
+| `stateAt(entity, time, type = 'auto')` | `{ entry, state }`: the entity as its forecast has it at a time (`forecastState()`); `unavailable` when nothing reaches that time |
 
+- **Loaded on first use.** The core holds `ForecastLoader`: until something subscribes, the service's code is not loaded. Reads then answer "nothing yet" (`get()` null, `isLoaded()` false, `stateAt()` unavailable) and a subscription made meanwhile starts when the chunk arrives.
 - A subscription closes `RELEASE_DELAY` (10 s) after its last subscriber leaves, so a card that reconnects or takes its config again finds the list still there.
 - A kind the entity refuses counts as answered with no forecast.
 - Home Assistant sends the subscription again after a reconnect.
@@ -48,4 +50,16 @@ A forecast entry's fields are named as the entity's attributes are (`temperature
 
 | Test | Covers |
 |---|---|
+| `tests/core/forecast-loader.test.js` | The stand-in: nothing loaded until asked, a subscription made before the service is there, one left meanwhile |
+| `tests/charts/chart-forecast.test.js` | The chart's forecast source, a source's entity from a console key, the fetcher's slot replace |
+| `tests/browser/forecast.spec.js`, `tests/ha/forecast.spec.js` | A card's `forecast` key: the hour's forecast as the entity, the offset from a console key, the editor fields and Home Assistant's real forecast |
 | `tests/core/forecast.test.js` | The kinds an entity offers, which entry covers a time, `auto`, the entity as it will be, the shared subscription, a refused kind, the release delay |
+
+---
+
+## Who Reads It
+
+| Reader | How |
+|---|---|
+| A card with `forecast` (button, elbow, slider) | `LCARdSCard._entityStateNow()`: with an offset that is not 0, `_entity` is `stateAt()` for that hour, the same object while nothing changed. `_followForecast()` subscribes; `_syncForecastEntity()` runs before each update and, when the entry changed, has the card react as to a state change (`_handleHassUpdate`, a template pass). `_entityWas()` gives a subclass what the card showed before |
+| A chart source with `forecast` | `ChartSeriesFetcher._startForecast()`: a point per entry |

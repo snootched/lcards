@@ -172,3 +172,16 @@ test('the subscription closes a little after the last subscriber leaves, and not
         mock.timers.reset();
     }
 });
+
+test('stateAt: the entity as the forecast has it at a time, from the lists held', async () => {
+    const { service, feeds, settle } = make();
+    service.follow('weather.home', () => {});
+    await settle();
+    feeds.get('weather.home|hourly')({ forecast: hourly.map((e, i) => ({ ...e, datetime: new Date(Math.floor(Date.now() / H) * H + i * H).toISOString() })) });
+    const now = { entity_id: 'weather.home', state: 'sunny', attributes: { temperature: 5, temperature_unit: '°C' } };
+    const then = service.stateAt(now, Date.now() + 3 * H);
+    assert.equal(then.state.attributes.temperature, 3);
+    assert.equal(then.entry.temperature, 3);
+    const none = service.stateAt(now, Date.now() + 500 * H);
+    assert.deepEqual([none.entry, none.state.state], [null, 'unavailable']);
+});

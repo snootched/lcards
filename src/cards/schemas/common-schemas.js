@@ -496,8 +496,8 @@ export const actionSchema = {
         values: {
             type: 'object',
             minProperties: 1,
-            description: 'set-state only: several keys set in one press, in place of key and value: each key of the console with the value to set. null removes a key.',
-            additionalProperties: { type: ['number', 'string', 'boolean', 'null'], description: 'The value to set for this key: a number, a text, true or false, or null to remove the key.' },
+            description: 'set-state only: several keys set in one press, in place of key and value. null removes a key.',
+            additionalProperties: { type: ['number', 'string', 'boolean', 'null'], description: 'The value to set for this key.' },
             examples: [{ place: 'cottage', 'place.name': 'COTTAGE' }]
         },
         toggle: {
@@ -1000,13 +1000,51 @@ export const paddingSchema = {
 export const entityKeySchema = {
     type: 'string',
     pattern: '^[a-z0-9_.-]{1,64}$',
-    description: 'A console key that holds the entity id this card shows and controls (the card needs console). While the key has no value, or a value that is not an entity id, the card uses entity. A set-state action on another card writes the key.',
+    description: 'A console key that holds the entity id this card shows and controls (the card needs console). Without a value that is an entity id, the card uses entity.',
     examples: ['place.weather', 'room.light'],
     'x-ui-hints': {
         label: 'Entity from a console key',
-        helper: 'A key of the card\'s console that holds an entity id, like place.weather. The card then follows that entity, and uses Entity above while the key is empty.',
+        helper: 'A key of the card\'s console that holds an entity id, like place.weather. Entity above is used while it is empty.',
         selector: { text: {} }
     }
+};
+
+/**
+ * `forecast`: a card on a weather entity shows the forecast for a time in place of
+ * the weather now (button, elbow, slider). LCARdSCard._entityStateNow(), ForecastService.
+ */
+export const forecastSchema = {
+    type: 'object',
+    description: 'On a weather entity: show the forecast for a time in place of the weather now. While offset is not 0 the card reads that hour\'s forecast as its entity (the condition as the state, the readings as the attributes). Actions still use the entity.',
+    properties: {
+        offset: {
+            type: 'number',
+            default: 0,
+            description: 'Hours from now to show the forecast for; 0 shows the weather now. With no forecast for that time the entity reads as unavailable. Can follow a console key.',
+            'x-ui-hints': {
+                label: 'Forecast: hours from now',
+                helper: '0 shows the weather now. Link it to a console key to follow a timeline.',
+                selector: { number: { mode: 'box', step: 1 } }
+            }
+        },
+        type: {
+            type: 'string',
+            enum: ['auto', 'hourly', 'twice_daily', 'daily'],
+            default: 'auto',
+            description: 'Which forecast: auto (hourly where it reaches, then the day\'s), hourly, twice_daily or daily.',
+            'x-ui-hints': {
+                label: 'Forecast kind',
+                helper: 'Auto: hourly where it reaches, then daily.',
+                selector: { select: { mode: 'dropdown', options: [
+                    { value: 'auto', label: 'Auto: hourly, then daily' },
+                    { value: 'hourly', label: 'Hourly' },
+                    { value: 'twice_daily', label: 'Twice daily' },
+                    { value: 'daily', label: 'Daily' }
+                ] } }
+            }
+        }
+    },
+    additionalProperties: false
 };
 
 /**

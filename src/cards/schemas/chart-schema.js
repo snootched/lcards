@@ -235,6 +235,32 @@ export function getChartSchema(options = {}) {
         ]
     };
 
+    // A weather entity's forecast, and an entity that comes from a console key. A source
+    // with the key and no entity of its own is a branch of its own (the same properties).
+    {
+        const entityBranch = /** @type {Record<string, any>} */ (seriesSchema.anyOf[0]);
+        entityBranch.properties.forecast = {
+            type: 'object',
+            description: 'Plot a weather entity\'s forecast in place of its history: one value per forecast entry, ahead of now. attribute names the reading (default temperature). Give the chart a window that runs ahead, such as graph_span: 48h with span: { start: hour }.',
+            properties: {
+                type: {
+                    type: 'string',
+                    enum: ['hourly', 'twice_daily', 'daily'],
+                    default: 'hourly',
+                    description: 'Which forecast: hourly (about two days with most integrations), twice_daily or daily (about a week). The entity must offer it.'
+                }
+            },
+            additionalProperties: false
+        };
+        entityBranch.properties.entity_key = {
+            type: 'string',
+            pattern: '^[a-z0-9_.-]{1,64}$',
+            description: 'A key of the card\'s console that holds the entity id to plot (the card needs console). While the key has no value the source plots entity, or nothing when it has none. A value that is not an entity id plots nothing.',
+            examples: ['place.weather']
+        };
+        /** @type {any[]} */ (seriesSchema.anyOf).splice(1, 0, { ...entityBranch, title: 'Entity from a console key', required: ['entity_key'] });
+    }
+
     // A source that picks its entities in Home Assistant (a label, area, device, floor):
     // one series per entity, each named by it and coloured from the palette, so no name or color
     {
