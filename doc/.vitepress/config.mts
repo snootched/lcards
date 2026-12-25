@@ -274,6 +274,7 @@ const devSidebar = [
         { text: 'Rules Engine',         link: '/architecture/subsystems/rules-engine' },
         { text: 'Scoped Settings',      link: '/architecture/subsystems/scoped-settings' },
         { text: 'Console State',        link: '/architecture/subsystems/console-state' },
+        { text: 'Forecast Service',     link: '/architecture/subsystems/forecast-service' },
         { text: 'Weather Layers',       link: '/architecture/subsystems/weather-layer-service' },
         { text: 'Screen Effect System', link: '/architecture/subsystems/screen-effects' },
         { text: 'Sound System',         link: '/architecture/subsystems/sound-system' },

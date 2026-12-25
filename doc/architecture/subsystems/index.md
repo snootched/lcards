@@ -29,6 +29,7 @@ To inspect any of them from the browser console, use `window.lcards.debug.single
 | [Rules Engine](#rules-engine) | `rulesManager` | `RulesEngine` (`core/rules/RulesEngine.js`) | Condition evaluation, style patches on overlays |
 | [Scoped Settings](#scoped-settings) | `scopedSettingsService` | `ScopedSettingsService` (`core/services/ScopedSettingsService.js`) | Device, user, global settings waterfall |
 | [Console State](#console-state) | `consoleStateService` | `ConsoleStateService` (`core/services/ConsoleStateService.js`) | Console values: controls write them, displays follow them |
+| [Forecast Service](./forecast-service.md) | `forecastService` | `ForecastService` (`core/services/ForecastService.js`) | Weather forecasts: one subscription per entity and kind, shared |
 | [Weather Layers](#weather-layers) | `weatherLayerService` | `WeatherLayerService` (`core/services/WeatherLayerService.js`) | The integration's weather layer catalogue, frame lists and frames |
 | [Screen Effect System](#screen-effect-system) | `screenEffectManager` | `ScreenEffectManager` (`core/screen-effects/ScreenEffectManager.js`) | Full-screen composited effect layers |
 | [Sound System](#sound-system) | `soundManager` | `SoundManager` (`core/sound/SoundManager.js`) | Event-driven audio with scheme mapping |
