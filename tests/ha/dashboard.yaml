@@ -977,3 +977,9 @@ views:
               - id: air
                 layer: test-air
                 time: latest
+  # A layout view with no cards yet: the Layout Studio's starters go into it (layout-starter.spec.js)
+  - title: Starter
+    path: starter
+    theme: LCARS Zeldaar
+    type: custom:lcards-layout-view
+    cards: []

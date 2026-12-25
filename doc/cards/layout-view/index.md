@@ -104,6 +104,15 @@ views:
 - **Layered, not listed:** cards in the same area are drawn on top of each other, which suits a frame elbow behind another card. To lay cards out one after another in an area, put a `vertical-stack` or `horizontal-stack` card there, or a nested [Layout Card](/cards/layout-card/).
 :::
 
+### Starters and the Layout Studio
+
+**The toolbar's Studio button opens the whole view in the Layout Studio, where a starter builds a grid and its cards from a few answers.** On a view with no cards yet the button reads **Start from a starter** and the Studio opens on its Starters tab.
+
+- A starter is an empty LCARS frame or a whole console, such as the weather console. Each has a picture, a few settings and the YAML it builds; **Try in the preview** shows it without changing anything.
+- A starter replaces the view's grid and its cards and asks first when the view already has cards. The view's title, path, theme and other settings stay.
+- The result is ordinary cards, yours to edit afterwards on the dashboard or in the Studio. **Save** in the Studio writes the view; **Cancel** changes nothing.
+- The Studio is the same one the [Layout Card](/cards/layout-card/#starters) uses; that page lists the starters.
+
 ## Layout properties
 
 **`layout` holds the grid itself, in CSS Grid's own property names: the column and row tracks, the named areas and the gap between cells.** Set only what you need; a view with no `layout` is 3 by 3.

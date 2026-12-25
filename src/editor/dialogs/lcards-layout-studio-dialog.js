@@ -46,7 +46,7 @@ import '../components/yaml/lcards-studio-yaml-tab.js';
 // view's edit mode: import it here, or the studio's preview stays empty unless
 // a layout view was edited earlier on the page.
 import '../../views/lcards-grid-edit-overlay.js';
-import { layoutCardSchema } from '../../cards/schemas/layout-card-schema.js';
+import { layoutCardSchema, layoutViewSchema } from '../../cards/schemas/layout-card-schema.js';
 import { whenHolds } from '../utils/applies-when.js';
 import { mountDialogNearHomeAssistant, onDialogClosed } from '../../utils/lcards-shared-helpers.js';
 import { showConfirmDialog } from '../../utils/lcards-confirm-dialog.js';
@@ -718,8 +718,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
                 <lcards-studio-yaml-tab
                     .hass=${this.hass}
                     .config=${this.config ?? {}}
-                    .schema=${layoutCardSchema}
-                    cardType="layout-card"
+                    .schema=${this.target === 'view' ? layoutViewSchema : layoutCardSchema}
+                    cardType=${this.target === 'view' ? 'layout-view' : 'layout-card'}
                     @yaml-config-changed=${(e) => this._commit(e.detail.config)}>
                 </lcards-studio-yaml-tab>
             </div>
@@ -871,7 +871,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._handled = true;
         this._declareConsoles();
         this.dispatchEvent(new CustomEvent('config-changed', {
-            detail: { config: this._workingConfig }, bubbles: true, composed: true,
+            detail: { config: this._workingConfig, saved: true }, bubbles: true, composed: true,
         }));
         this._handleClose();
     }

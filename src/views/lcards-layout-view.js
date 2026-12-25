@@ -49,6 +49,7 @@ import { LitElement, html, css, nothing, render as renderTemplate } from 'lit';
 import { lcardsLog } from '../utils/lcards-logging.js';
 import { loadChunk } from '../utils/update-notice.js';
 import { showConfirmDeleteDialog } from './layout-edit-dialogs.js';
+import { mountDialogNearHomeAssistant, onDialogClosed } from '../utils/lcards-shared-helpers.js';
 import {
     parseLayoutConfig,
     serializeLayoutConfig,
@@ -79,6 +80,7 @@ import {
     EDIT_DOCK_WIDTH,
     DOCK_SHEET_BREAKPOINT,
     renderModeToggle,
+    renderStudioButton,
     renderBarHint,
     renderPanelHeader,
     renderDockResizeHandle,
@@ -150,6 +152,7 @@ export class LCARdSLayoutView extends LitElement {
         this._pendingAddArea  = null; // area name waiting for HA's card picker to save
         this._pendingEditCard = null; // { index, viewLayout } — preserves view_layout through card edit
         /** @type {any} */ this._editOverlayEl = null; // imperatively-created grid edit overlay element
+        /** @type {any} */ this._studioEl = null;      // the Layout Studio, while it is open on this view
 
         /** @type {Record<string, number>} area name → card index whose controls are in front (card mode) */
         this._stackFocus = {};
@@ -227,6 +230,7 @@ export class LCARdSLayoutView extends LitElement {
         // hui-view already sets hass on every card element before the view itself.
         this._hass = hass;
         if (this._editOverlayEl) this._editOverlayEl.hass = hass;
+        if (this._studioEl) this._studioEl.hass = hass;
         if (this._editMode) this._subscribeSaveEvents();
         // No row recompute here: visibility-driven rows follow hui-card's own
         // `card-visibility-changed` event (see connectedCallback), so entity
@@ -394,6 +398,8 @@ export class LCARdSLayoutView extends LitElement {
             el.addEventListener('area-renamed',           (e) => this._onAreaRenamed(e));
             el.addEventListener('play-entrance',          () => { this._entrance.arm({ force: true }); this._runEntrance(); });
             el.addEventListener('switch-to-cards-mode',   () => { this._editSubMode = 'cards'; });
+            el.addEventListener('open-studio',            () => this._openStudio());
+            el.showStudio = true;
             el.addEventListener('dock-changed',           (e) => { this._overlayDockOpen = !!(/** @type {CustomEvent} */ (e)).detail?.open; });
             this.renderRoot.appendChild(el);
             this._editOverlayEl = el;
@@ -706,6 +712,7 @@ export class LCARdSLayoutView extends LitElement {
             ${this._editMode && this._editSubMode === 'cards' ? html`
                 <div class="edit-bar" role="toolbar" aria-label="Card editor">
                     ${renderModeToggle('cards', () => { this._placementEditCard = null; this._editSubMode = 'grid'; })}
+                    ${renderStudioButton(!(this._config?.cards?.length), () => this._openStudio())}
                     ${renderBarHint('Click a card to edit it · ⋮ for placement and delete · empty areas show "Add card"')}
                 </div>
             ` : nothing}
@@ -1371,6 +1378,40 @@ export class LCARdSLayoutView extends LitElement {
         // The lovelace setter above detects the newly added card and injects
         // view_layout['grid-area'] = areaName, then saves again.
         this._addCardToArea(ev.detail.areaName);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Layout Studio
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Open the whole view in the Layout Studio (a lazy editor chunk): its Starters
+     * tab, the grid and every card. Save writes the view once; Cancel changes nothing.
+     */
+    async _openStudio() {
+        if (this._studioEl) return;
+        try {
+            await loadChunk(() => import('../editor/dialogs/lcards-layout-studio-dialog.js'));
+        } catch (error) {
+            lcardsLog.error('[LCARdSLayoutView] Failed to load the Layout Studio:', error);
+            return;
+        }
+        const dialog = /** @type {any} */ (document.createElement('lcards-layout-studio-dialog'));
+        dialog.target = 'view';
+        dialog.hass = this.hass;
+        dialog.config = this._lovelace?.config?.views?.[this._viewIndex] ?? this._config ?? {};
+        dialog.addEventListener('config-changed', (/** @type {CustomEvent} */ e) => {
+            e.stopPropagation();
+            if (!e.detail?.saved || !e.detail.config) return;
+            this._config = e.detail.config;
+            this._saveViewConfig(e.detail.config);
+        });
+        onDialogClosed(dialog, () => {
+            dialog.remove();
+            if (this._studioEl === dialog) this._studioEl = null;
+        });
+        this._studioEl = dialog;
+        mountDialogNearHomeAssistant(dialog, this);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

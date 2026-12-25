@@ -4,7 +4,8 @@
  * its Starters tab, the gallery shows each starter with its picture, a starter's questions
  * are answered, it is tried in the preview and kept, and Save hands Home Assistant a whole
  * weather console. Every check reads what the dialog would save. The console is declared
- * with the integration when the Studio is saved, not before. Needs `npm run build`.
+ * with the integration when the Studio is saved, not before. The same Studio opens on a
+ * layout view from its edit bar, and Save writes the view. Needs `npm run build`.
  *
  * Uses the console lcards_test_starter, removed afterwards.
  */
@@ -41,6 +42,8 @@ test.afterAll(async () => {
     if (page) await closeDialog(page).catch(() => {});
     if (admin) {
         await admin.call({ type: 'lcards/console/declare', console: CONSOLE, scope: null }).catch(() => {});
+        // (the view test saved a console into the test dashboard)
+        await ensureDashboard(admin).catch(() => {});
         admin.close();
     }
 });
@@ -129,5 +132,41 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     await expect(studio).toHaveCount(0);
     await page.waitForTimeout(600);
     expect((await held(page)).held).toEqual(before);
+    expect(errors).toEqual([]);
+});
+
+test('a blank layout view offers Start from a starter in its edit bar; the Studio saves the console into the view', async () => {
+    await closeDialog(page).catch(() => {});
+    await page.goto('/lcards-test/starter?edit=1');
+    const button = page.locator('lcards-layout-view ha-button[data-action="studio"] >> visible=true').first();
+    await expect(button).toBeVisible({ timeout: 40_000 });
+    await expect(button).toContainText('Start from a starter');
+    await button.click();
+    const studio = page.locator(STUDIO);
+    await expect(studio.locator('ha-tab-group-tab[value="starters"]')).toHaveAttribute('active', '');
+    await clickOn(page, `${STUDIO} button[data-starter="weather_console"]`);
+    await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
+    // a blank view has nothing to lose: Use does not ask
+    await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    // the preview fills the canvas, whatever height the view has on a dashboard
+    const box = await studio.locator('#canvas').boundingBox();
+    const grid = await studio.locator('#canvas > lcards-layout-card').boundingBox();
+    expect(Math.abs(grid.height - box.height)).toBeLessThan(6);
+    await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
+    await expect(studio).toHaveCount(0);
+
+    // the dashboard as Home Assistant stored it: the view's own keys kept, the starter's view grid and cards in it
+    const view = async () => (await admin.call({ type: 'lovelace/config', url_path: 'lcards-test' })).views.find((v) => v.path === 'starter');
+    await expect.poll(async () => (await view()).cards?.length, { timeout: 15_000 }).toBe(5);
+    const saved = await view();
+    expect([saved.type, saved.title, saved.theme]).toEqual(['custom:lcards-layout-view', 'Starter', 'LCARS Zeldaar']);
+    expect(saved.layout.height).toContain('100dvh');
+    expect(saved.layout['grid-template-areas']).toContain('layers globe local');
+    expect(saved.id).toBeUndefined();
+    expect(flat(saved.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').console).toBe(CONSOLE);
+    // and the view draws it: the button is the plain Studio one now
+    await expect(page.locator('lcards-layout-view lcards-astrometrics-card')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.locator('lcards-layout-view ha-button[data-action="studio"] >> visible=true').first()).toContainText('Studio');
     expect(errors).toEqual([]);
 });

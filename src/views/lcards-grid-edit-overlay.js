@@ -44,6 +44,7 @@ import {
     editPanelStyles,
     editDockStyles,
     renderModeToggle,
+    renderStudioButton,
     renderBarHint,
     renderPanelHeader,
     renderDockResizeHandle,
@@ -172,6 +173,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         layout:      { attribute: false }, // full layout object for settings panel
         hideCardMode: { attribute: false }, // hide the "Edit Cards" toolbar toggle (card editor uses a list instead)
         hideSettings: { attribute: false }, // hide the toolbar "grid settings" button (studio uses its Layout tab)
+        showStudio:   { attribute: false }, // the Layout Studio button (a layout view's strip): fires open-studio
 
         _selectedArea:   { state: true },
         _highlightedArea: { state: true }, // area pointed at from a list (the entrance's Area order) | null
@@ -207,6 +209,7 @@ export class LCARdSGridEditOverlay extends LitElement {
         this.measureOffset  = undefined;
         this.hideCardMode   = false;
         this.hideSettings   = false;
+        this.showStudio     = false;
 
         this._selectedArea = null;
         this._renaming     = null;
@@ -920,6 +923,7 @@ export class LCARdSGridEditOverlay extends LitElement {
                         @click=${() => this._openDock(this._showSettings ? null : { settings: true })}
                     ></ha-icon-button>
                 `}
+                ${this.showStudio ? renderStudioButton(!(this.cardConfigs ?? []).length, () => this.dispatchEvent(new CustomEvent('open-studio', { bubbles: false }))) : nothing}
                 ${renderBarHint(hint)}
             </div>
         `;
