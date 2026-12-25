@@ -156,6 +156,18 @@ const LAYERS_RECORDER = `(() => {
     return 'ok';
 })()`;
 /**
+ * Weather layers (weather console phase 3): the demo view astro-weather, whose four layers come
+ * from the integration's catalogue. The layers must be enabled first (LCARdS Config > Weather
+ * sources): the scenario reports each layer's state and measures whatever shows.
+ */
+const WEATHER_PATH = '/lcards-demo-2/astro-weather';
+const WEATHER_KEYS = ['clouds.on', 'rain.on', 'radar.on', 'air.on'];
+/** The layers recorder, on the weather view's console; `info()` adds each layer's state and the source tags. */
+const WEATHER_RECORDER = LAYERS_RECORDER
+    .replace("consoleStateService.set('layers', values)", "consoleStateService.set('weather_demo', values)")
+    .replace('loop: l.layers.loop,', "states: Object.fromEntries(Object.entries(l.layers).map(([id, x]) => [id, x.state + (x.shown ? '' : ' (no frame)')])), tags: (card()._layerTags || []).map((t) => t.line),");
+
+/**
  * Home (reports/perf-animejs5, phase 8): the gallery's Bridge dashboard (about 100
  * buttons, a chart, a data grid, elbows, a select menu and sliders), opened from the
  * lab view, then a scripted minute of household activity: a reading changes every 2 s,
@@ -314,6 +326,63 @@ export const SCENARIOS = [
         },
         async cleanup(ctx) {
             await ctx.host.eval(`window.__lcLayers && window.__lcLayers.set(${JSON.stringify({ 'field.on': null, 'clouds.on': null, 'loop.on': null })})`).catch(() => {});
+            await ctx.navigate(ctx.LAB_PATH).catch(() => {});
+        },
+    },
+    {
+        id: 'weather', title: 'weather layers: four catalogue layers on the globe, whole and close, toggled', hosts: ALL, optIn: true, kinds: ['page'],
+        async run(ctx) {
+            const alert = await requireGreenAlert(ctx);
+            await ctx.navigate(WEATHER_PATH);
+            await ctx.sleep(8000);
+            await ctx.host.eval(WEATHER_RECORDER);
+            for (let i = 0; i < 40 && parseEval(await ctx.host.eval('window.__lcLayers.ready()')) !== true; i++) await ctx.sleep(500);
+            const call = (js) => ctx.host.eval(`window.__lcLayers.${js}`);
+            const info = async () => { await call('poll()'); await ctx.sleep(300); return parseEval(await call('info()')); };
+            const measure = async (name) => { await call(`measure(${JSON.stringify(name)}, 10000)`); await ctx.sleep(11000); };
+            const all = (on) => Object.fromEntries(WEATHER_KEYS.map((k) => [k, on]));
+            await call(`set(${JSON.stringify(all(false))})`);
+            await ctx.sleep(2000);
+            ctx.mark('baseline');
+            const before = await info();
+            await measure('whole, no layers');
+            ctx.mark('act');
+            await call(`set(${JSON.stringify(all(true))})`);
+            // each layer loads its frame through the integration (a first fetch can take a while)
+            let loaded = await info();
+            for (let i = 0; i < 90 && Object.values(loaded.states).some((st) => st === 'loading' || st.endsWith('(no frame)') && st.startsWith('ok')); i++) { await ctx.sleep(1000); loaded = await info(); }
+            await measure('whole, four layers');
+            await call('view("close")');
+            await ctx.sleep(1500);
+            await measure('close, four layers');
+            await call('measure("close, toggling", 10000)');
+            for (let i = 0; i < 4; i++) { await call(`set(${JSON.stringify(all(i % 2 === 1))})`); await ctx.sleep(2400); }
+            await ctx.sleep(1500);
+            await call(`set(${JSON.stringify(all(false))})`);
+            await ctx.sleep(2000);
+            await measure('close, no layers');
+            await call('view("home")');
+            ctx.mark('wake');
+            const after = await info();
+            const results = parseEval(await ctx.host.eval('JSON.stringify(window.__lcLayers.results)'));
+            const version = parseEval(await ctx.host.eval('window.lcards && window.lcards.version'));
+            const summary = {
+                host: ctx.host.name, lcards: version, alert, viewport: await viewportOf(ctx), results,
+                // each layer's state (a layer that is not enabled measures nothing) and what the tags said
+                states: loaded.states, tags: loaded.tags,
+                programs: { before: before.programs, loaded: loaded.programs, after: after.programs },
+                rebuilt: after.builds - before.builds + (after.objectBuilds - before.objectBuilds),
+                textureMB: { loaded: +(loaded.bytes / 1048576).toFixed(1), inUse: +(loaded.inUse / 1048576).toFixed(1), limit: +(loaded.limit / 1048576).toFixed(0) },
+            };
+            ctx.log('  weather', JSON.stringify(summary));
+            const dir = resolve(ROOT_DIR, 'tmp/tablet-lab');
+            mkdirSync(dir, { recursive: true });
+            appendFileSync(resolve(dir, 'weather.jsonl'), JSON.stringify({ date: new Date().toISOString(), tag: ctx.opt('tag'), ...summary }) + '\n');
+            await ctx.sleep(2000);
+            ctx.mark('end');
+        },
+        async cleanup(ctx) {
+            await ctx.host.eval(`window.__lcLayers && window.__lcLayers.set(${JSON.stringify(Object.fromEntries(WEATHER_KEYS.map((k) => [k, null])))})`).catch(() => {});
             await ctx.navigate(ctx.LAB_PATH).catch(() => {});
         },
     },

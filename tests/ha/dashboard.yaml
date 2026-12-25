@@ -951,3 +951,29 @@ views:
               action: toggle
               entity: input_boolean.lcards_test_lights
           - role: clear
+
+  # Weather layers (tests/ha/weather-layers.spec.js): two test layers of the development catalogue
+  # (tests/ha/weather-fixture.mjs), fetched by the integration from the spec's fixture provider
+  - title: Weather
+    path: weather
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: lcards_test_weather
+        height: 400
+        clock: { date: now, rate: live }
+        camera:
+          view: near
+          views:
+            near: { target: [0, 0, 0], yaw: 0, tilt: 0, distance: 90 }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 20
+            line_width: 0
+            image: builtin:earth_blue_marble
+            layers:
+              - layer: test_clouds
+                crossfade: 0
+              - id: air
+                layer: test-air
+                time: latest

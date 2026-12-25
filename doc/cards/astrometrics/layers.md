@@ -120,6 +120,11 @@ objects:
 | `precipitation` (also `rain`) | Rain and snowfall rate | The globe | Half-hourly, some hours behind |
 | `radar_north_america` | Rain radar | Canada and the United States | Every 6 minutes, the last 3 hours |
 | `air_temperature` | Air temperature at 2 m, a forecast | The globe | Hourly, now to 10 days ahead |
+| `pressure` | Sea level pressure, a forecast | The globe | Hourly, now to 10 days ahead |
+| `wind` | Wind at 10 m as arrows, a forecast | The globe | Hourly, now to 10 days ahead |
+| `air_quality` (also `pollution`) | Fine particles in the air, a forecast | North America | Hourly, now to 3 days ahead |
+| `sea_temperature` | Sea surface temperature | The oceans | Daily, a day or two behind |
+| `true_colour` (also `true_color`) | The Earth as a satellite saw it | The globe, in strips | Daily, a day or two behind |
 
 ::: details More about weather layers
 - **Names:** an id may be written with hyphens (`radar-north-america`), and a layer may have other names (`rain`). They all mean the same layer.

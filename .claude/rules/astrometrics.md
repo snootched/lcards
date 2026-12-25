@@ -32,6 +32,7 @@ The full design (module map, lifecycle, frame loop, builder contract, live keys,
 
 - Every config name lives in `src/core/astrometrics/names.js`: `OBJECT_TYPES`, `TYPE_GUIDE`, `UNITS`, `PLACEMENT_FORMS`, `SATELLITE_NAMES`, `SATELLITE_GROUPS`. Add new enums there, not in the schema or runtime.
 - Keys a type changes in place without a rebuild go in `LIVE_TYPE_KEYS` (joined paths such as `radius.0`); generic live keys are `LIVE_OBJECT_KEYS` in `bindings.js`.
+- A catalogue layer (`layer: clouds`) gets its pictures from `ctx.weather` (the weather layer service; tests and the docs pin `tests/helpers/sample-weather.js` over it). Frame choice and tag text are pure (`layers/frames.js`); the card only draws `scene.layerTags()`. Nothing in `src/` contacts a weather provider, and no test or docs page may: the integration fetches (`.claude/rules/integration.md`).
 - A sphere layer's live keys are named by layer id (`layers.<id>.opacity`, the binding's `liveKey`), not by list position; a rule targets a layer as `<object id>.<layer id>`.
 - Whole-number keys that can follow entities go in `WHOLE_NUMBER_KEYS`, so a binding is rounded and an entity moving within one step does not rebuild.
 - Objects without an `id` are named `type#n` by `objectIds()`; find and patch them with `objectById()` / `withObjectPatches()`. The Studio's `scopedObjectIds()` (`astro-studio/systems.js`) must agree.

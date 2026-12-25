@@ -31,6 +31,11 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Precipitation rate | `precipitation` | NASA GIBS | The globe | Half-hourly, some hours behind |
 | Radar, North America | `radar_north_america` | Environment and Climate Change Canada | Canada and the United States | Every 6 minutes, the last 3 hours |
 | Air temperature | `air_temperature` | Environment and Climate Change Canada | The globe | A forecast: hourly, now to 10 days ahead |
+| Sea level pressure | `pressure` | Environment and Climate Change Canada | The globe | A forecast: hourly, now to 10 days ahead |
+| Wind | `wind` | Environment and Climate Change Canada | The globe | A forecast: hourly, now to 10 days ahead |
+| Air quality, fine particles | `air_quality` | Environment and Climate Change Canada | North America | A forecast: hourly, now to 3 days ahead |
+| Sea surface temperature | `sea_temperature` | NASA GIBS | The oceans | Daily, a day or two behind |
+| True colour | `true_colour` | NASA GIBS | The globe, in strips | Daily, a day or two behind |
 
 ::: details More about layers
 - **Switching a layer off** deletes its pictures at once.

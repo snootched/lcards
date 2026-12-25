@@ -112,7 +112,7 @@ A layer with one source carries the feed fields directly. A layer with several c
 | `refresh` | seconds, 60 or more | How often the integration checks for a new frame |
 | `history` | duration | How far back fetched frames are kept by default. `history_step` may name a coarser spacing to keep |
 | `size` | `[width, height]` | Pixels of the cached picture, 2 to 1 |
-| `coverage` | `global` or `[west, south, east, north]` | Where the layer has data. A layer with a box is fetched for that box and placed on a transparent global picture |
+| `coverage` | `global` or `[west, south, east, north]` | Where the layer has data. The cached picture always covers the globe: a layer with a box is transparent outside it |
 
 Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 
@@ -219,7 +219,7 @@ The same data is available over the WebSocket connection:
 | `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included |
 | `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
 
-When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling.
+When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling. A layer whose cache was cleared fires it with `time: null`. When an administrator changes the weather settings (a layer enabled, another source chosen) it fires `action: weather_settings`, and consumers read the catalogue again.
 
 ---
 
@@ -302,6 +302,7 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 | `· LOADING` | Until a frame arrives |
 | `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
 | `· NO SERVICE` | The integration lacks `weather_layers` |
+| `· NOT ENABLED` | The layer is not enabled on the Weather sources page, or its source needs a key |
 
 The providers and their credit lines are also listed on the [About page](../credits#data-feeds).
 

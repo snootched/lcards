@@ -31,9 +31,9 @@ test('the shipped catalogue passes its schema', () => {
     assert.equal(catalogue.contract, 1);
 });
 
-test('the four proving layers are present, each of a different time shape', () => {
+test('the Version 1 layers are present, the four proving ones each of a different time shape', () => {
     const L = catalogue.layers;
-    assert.deepEqual(Object.keys(L).sort(), ['air_temperature', 'clouds', 'precipitation', 'radar_north_america']);
+    assert.deepEqual(Object.keys(L).sort(), ['air_quality', 'air_temperature', 'clouds', 'precipitation', 'pressure', 'radar_north_america', 'sea_temperature', 'true_colour', 'wind']);
     assert.equal(feeds(L.clouds)[0].time.mode, 'latest');
     assert.equal(L.precipitation.time.mode, 'dated');
     assert.equal(L.radar_north_america.time.mode, 'dated');
