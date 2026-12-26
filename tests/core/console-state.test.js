@@ -303,3 +303,45 @@ test('play: the playing flag is never saved', async () => {
         mock.timers.reset();
     }
 });
+
+test('a local write stays on the page: never sent, never replaced from elsewhere', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        const { service, feeds, settle, sets } = make();
+        /** @type {string[][]} */
+        const heard = [];
+        service.subscribe('weather', null, (keys) => heard.push(keys));
+        await settle();
+        const feed = /** @type {(m: any) => void} */ (feeds.get('weather'));
+        feed({ type: 'snapshot', scope: 'shared', declaration: null, values: { field: 'clouds' } });
+        heard.length = 0;
+        const long = 'Snow squalls are expected. '.repeat(60);
+        // (a write of the same key that was still waiting to be saved is taken back)
+        service.set('weather', { 'alert.id': 'old' });
+        service.set('weather', { 'alert.id': 'tor.SSV', 'alert.text': long }, { local: true });
+        service.set('weather', { field: 'wind' });
+        assert.equal(service.get('weather', 'alert.text'), long);
+        assert.deepEqual(heard.at(-2), ['alert.id', 'alert.text']);
+        mock.timers.tick(SAVE_DELAY * 2);
+        await settle();
+        assert.deepEqual(sets().map((m) => m.values), [{ field: 'wind' }], 'the rest of the console is saved as ever');
+
+        // another display's tap (an older page, an automation) and a reconnect leave it alone
+        feed({ type: 'change', values: { 'alert.id': 'other', field: 'rain' }, origin: 'p-other', seq: 1 });
+        assert.equal(service.get('weather', 'alert.id'), 'tor.SSV');
+        assert.equal(service.get('weather', 'field'), 'rain');
+        feed({ type: 'snapshot', scope: 'shared', declaration: null, values: { 'alert.id': 'saved long ago' } });
+        assert.equal(service.get('weather', 'alert.id'), 'tor.SSV');
+
+        // a key once local stays local for any writer (a close button clears it), and stays cleared
+        service.set('weather', { 'alert.id': null, 'alert.text': null });
+        assert.equal(service.get('weather', 'alert.id'), undefined);
+        mock.timers.tick(SAVE_DELAY * 2);
+        await settle();
+        assert.equal(sets().length, 1);
+        feed({ type: 'snapshot', scope: 'shared', declaration: null, values: { 'alert.id': 'saved long ago' } });
+        assert.equal(service.get('weather', 'alert.id'), undefined);
+    } finally {
+        mock.timers.reset();
+    }
+});

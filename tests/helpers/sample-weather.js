@@ -38,6 +38,34 @@ const LAYERS = {
 /**
  * @param {{ now?: () => number, fetchDelay?: number, size?: number[] }} [opts] - `fetchDelay`: ms before a frame asked for on demand arrives
  */
+/** An alert's words at the length real ones have: a warning runs to about 1,300 characters, a French one to 1,600 */
+export const SQUALL_TEXT = `Snow squalls are expected. Visibility may be suddenly reduced to near zero.
+
+What: snow squalls with total snowfall amounts of 20 to 40 cm. Peak snowfall rates of 3 to 6 cm per hour. Near zero visibility at times in heavy snow and local blowing snow.
+
+When: beginning this evening and continuing through tomorrow afternoon.
+
+Where: the highest amounts are expected inland from the lake, along a narrow band whose position will shift with the wind.
+
+Additional information: snow squalls form when cold air crosses the open water of a lake. They are often only a few kilometres wide, so conditions can change from clear sky to heavy snow within minutes along the same road. Snowfall amounts will vary a great deal over short distances.
+
+Roads and walkways will likely be difficult to navigate due to accumulating snow. Consider delaying non-essential travel. If you must travel, tell someone your route and when you expect to arrive, keep an emergency kit in the vehicle, and turn on your lights. If visibility is reduced while driving, slow down, watch for tail lights ahead and be prepared to stop.
+
+This is a made-up alert for a sample feed. Its length and its paragraphs are those of a real one, so that a display built on it has room for the real thing. Continue to monitor alerts and forecasts issued by your official weather service.`;
+export const SPECIAL_TEXT_FR = `Un changement de temps important est prévu. La visibilité sera soudainement réduite par endroits.
+
+Quoi : une transition rapide de la pluie à la neige, suivie d'une baisse marquée de la température. Des accumulations de neige de 5 à 10 cm sont possibles, et des rafales atteignant 80 km/h pourraient causer de la poudrerie dans les secteurs exposés.
+
+Quand : à partir de ce soir et jusqu'à demain en fin de journée.
+
+Où : la vallée du fleuve, les Laurentides et les secteurs en altitude, où les quantités les plus importantes sont attendues.
+
+Renseignements supplémentaires : le passage de la pluie à la neige se fera en moins d'une heure. L'eau présente sur les routes, les trottoirs et les stationnements gèlera rapidement et rendra les surfaces très glissantes. Les quantités varieront beaucoup sur de courtes distances selon l'altitude et la trajectoire exacte de la dépression, qui demeure incertaine au moment d'écrire ces lignes.
+
+Les déplacements pourraient être difficiles. Envisagez de reporter les déplacements non essentiels jusqu'à ce que les conditions s'améliorent. Si vous devez prendre la route, prévoyez plus de temps qu'à l'habitude, gardez une bonne distance avec le véhicule qui vous précède et ayez une trousse d'urgence à bord. Des pannes de courant locales sont possibles; assurez-vous que vos appareils sont chargés.
+
+Ceci est un avis inventé pour une source d'exemple. Sa longueur et ses paragraphes sont ceux d'un avis réel, afin qu'un affichage conçu à partir de cet exemple ait la place nécessaire. Continuez de surveiller les alertes et les prévisions émises par votre service météorologique officiel, et suivez les consignes des autorités locales.`;
+
 /**
  * Made-up alert areas in the shape the integration serves (areas.py `public`): a warning
  * over southern Ontario, a watch over Lake Michigan's west shore, an orange warning north
@@ -49,9 +77,9 @@ export function sampleAreas(now = Date.now()) {
     const box = (w, s, e, n) => [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]];
     return [
         { id: 'ont.WDW', kind: 'warning', severity: 2, title: 'wind warning', short: 'Wind', area: 'Northern Lake Superior', text: 'Strong winds that may cause damage are expected.', from, until, shape: box(-90, 48, -85, 50) },
-        { id: 'tor.SSV', kind: 'warning', severity: 1, title: 'snow squall warning', short: 'Snow squall', area: 'Southern Ontario', text: 'Snow squalls are expected. Visibility may be suddenly reduced.', from, until, shape: box(-82, 42.5, -78, 45) },
+        { id: 'tor.SSV', kind: 'warning', severity: 1, title: 'snow squall warning', short: 'Snow squall', area: 'Southern Ontario', text: SQUALL_TEXT, from, until, shape: box(-82, 42.5, -78, 45) },
         { id: 'wis.BZW', kind: 'watch', severity: 1, title: 'blizzard watch', short: 'Blizzard', area: 'West shore of Lake Michigan', text: 'Blizzard conditions are possible.', from, until, shape: box(-90, 42, -87.5, 45) },
-        { id: 'que.SPS', kind: 'statement', severity: 0, title: 'special weather statement', short: 'Special weather', area: 'Southern Quebec', text: 'A change in the weather is on the way.', from, until, shape: box(-77, 45, -70, 48) },
+        { id: 'que.SPS', kind: 'statement', severity: 0, title: 'special weather statement', short: 'Special weather', area: 'Southern Quebec', text: SPECIAL_TEXT_FR, from, until, shape: box(-77, 45, -70, 48) },
     ];
 }
 

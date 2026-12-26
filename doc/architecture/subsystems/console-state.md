@@ -50,6 +50,7 @@ Each write carries this page's `origin` (a random id made at start) and a `seq` 
 - A change for a key this page has written and not yet saved is ignored: the page's own value is newer and on its way. This is what keeps a slider from jumping back to an older value during a drag. (`seq` numbers are per page, so they cannot order writes from two pages; the pending write is the test.)
 - A key declared `saved: false` is never sent. It is shared between the cards of one page and starts from its default on a reload.
 - A new snapshot keeps this page's unsaved writes and its unsaved keys.
+- **A local key** (`set(console, values, { local: true })`: the details of a tapped alert area) belongs to the page. It is never put in `pending`, no change or snapshot from elsewhere touches it, and any later write to it, from any control, stays on the page too.
 
 ---
 

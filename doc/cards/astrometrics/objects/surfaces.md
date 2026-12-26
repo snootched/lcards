@@ -1167,7 +1167,7 @@ objects:
 - **For display only.** An alert is shown as received and can be late or missing. Follow your official weather service.
 - **Outlines are thinned** on the server so a tablet draws them easily: a point is left out when it moves the line by less than about 500 m.
 - **Language:** a feed with more than one language follows Home Assistant's, or the choice made for the feed on the Weather sources page.
-- **The keys a tap writes**, with `select_key: alert`: `alert.title`, `alert.area`, `alert.kind`, `alert.severity` (0 to 3), `alert.text`, `alert.until` (in words, such as "Sun 02:00"), `alert.until_time` (the same as a date and time) and `alert.id`. A text field shows one with `{console:alert.title}`. A tap on no area clears them. Where areas overlap, the most severe is taken first and the next on a second tap.
+- **The keys a tap writes**, with `select_key: alert`: `alert.title`, `alert.area`, `alert.kind`, `alert.severity` (0 to 3), `alert.text`, `alert.until` (in words, such as "Sun 02:00"), `alert.until_time` (the same as a date and time) and `alert.id`. A text field shows one with `{console:alert.title}`. A tap on no area clears them. They belong to the display that was tapped: other displays on the same console keep their own, and a reload clears them. Where areas overlap, the most severe is taken first and the next on a second tap.
 - **A feed without alerts** works too: any GeoJSON polygons are drawn in `color`.
 - `at`, `rotation`, `spin` and `face` do not apply: the areas lie on their object and turn with it.
 :::

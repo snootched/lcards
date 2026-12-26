@@ -12,6 +12,8 @@
  * - `set()` updates memory and tells subscribers at once, then saves after
  *   SAVE_DELAY of quiet, so a slider drag is live without a write per step.
  * - A key declared `saved: false` is never sent.
+ * - A local write (`{ local: true }`, a tapped alert area) belongs to this page: it is
+ *   never sent, nothing from elsewhere replaces it, and its text may be of any length.
  * - A change from elsewhere (another tab, another device, an automation) updates
  *   memory. A change carrying this page's own origin is ignored, and so is one
  *   for a key this page has written and not yet saved: a drag never jumps back.
@@ -43,6 +45,7 @@ export const isConsoleKey = (key) => typeof key === 'string' && KEY.test(key);
  * @property {Record<string, any>} pending - written here, not yet saved
  * @property {any} timer
  * @property {Set<{ keys: Set<string> | null, callback: (changed: string[]) => void }>} listeners
+ * @property {Set<string>} local - keys this page keeps to itself (once local, a key stays so for the life of the page)
  * @property {boolean} opened - a subscription was asked for
  * @property {boolean} loaded - its first message arrived (or there is no integration)
  * @property {(() => void) | null} unsubscribe
@@ -86,7 +89,7 @@ export class ConsoleStateService extends BaseService {
     _record(console) {
         let rec = this._consoles.get(console);
         if (!rec) {
-            rec = { keys: {}, scope: 'device', declared: false, values: new Map(), pending: {}, timer: null, listeners: new Set(), opened: false, loaded: false, unsubscribe: null };
+            rec = { keys: {}, scope: 'device', declared: false, values: new Map(), pending: {}, local: new Set(), timer: null, listeners: new Set(), opened: false, loaded: false, unsubscribe: null };
             this._consoles.set(console, rec);
         }
         return rec;
@@ -129,9 +132,11 @@ export class ConsoleStateService extends BaseService {
      * A null (or undefined) value removes the key, which returns it to its default.
      * @param {string} console
      * @param {Record<string, number | string | boolean | null | undefined>} values
+     * @param {{ local?: boolean }} [options] - local: the keys belong to this page. They are never sent
+     *   to the integration, and later writes to them (from any control) stay here too
      * @returns {boolean} false when the console id or a key is not valid (nothing is written)
      */
-    set(console, values) {
+    set(console, values, options = {}) {
         if (!isConsoleId(console) || !values || typeof values !== 'object') return false;
         const entries = Object.entries(values);
         if (!entries.length || !entries.every(([k]) => isConsoleKey(k))) return false;
@@ -145,8 +150,9 @@ export class ConsoleStateService extends BaseService {
             const before = this.get(console, key);
             if (value === null) rec.values.delete(key);
             else rec.values.set(key, value);
+            if (options.local) { rec.local.add(key); delete rec.pending[key]; }
             // (a key's `.playing` flag is this page's own: never saved)
-            if (rec.keys[key]?.saved !== false && !(this._playing && key.endsWith('.playing'))) rec.pending[key] = value;
+            if (rec.keys[key]?.saved !== false && !rec.local.has(key) && !(this._playing && key.endsWith('.playing'))) rec.pending[key] = value;
             if (this.get(console, key) !== before) changed.push(key);
         }
         if (changed.length) this._notify(rec, changed);
@@ -300,6 +306,10 @@ export class ConsoleStateService extends BaseService {
                 if (key in rec.pending || rec.keys[key]?.saved === false) next.set(key, value);
             }
             for (const [key, value] of Object.entries(rec.pending)) if (value === null) next.delete(key);
+            for (const key of rec.local) {
+                if (rec.values.has(key)) next.set(key, rec.values.get(key));
+                else next.delete(key);
+            }
             rec.values = next;
             const after = this._all(rec);
             const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => before[k] !== after[k]);
@@ -311,7 +321,7 @@ export class ConsoleStateService extends BaseService {
         const changed = [];
         for (const [key, value] of Object.entries(message.values ?? {})) {
             // this page's own unsaved write wins: it is newer and is on its way
-            if (key in rec.pending) continue;
+            if (key in rec.pending || rec.local.has(key)) continue;
             const before = this.get(console, key);
             if (value === null) rec.values.delete(key);
             else rec.values.set(key, value);
@@ -375,6 +385,6 @@ export class ConsoleStateService extends BaseService {
     snapshot(console) {
         const rec = this._consoles.get(console);
         if (!rec) return null;
-        return { scope: rec.scope, declared: rec.declared, loaded: rec.loaded, keys: rec.keys, values: this._all(rec), pending: { ...rec.pending }, listeners: rec.listeners.size };
+        return { scope: rec.scope, declared: rec.declared, loaded: rec.loaded, keys: rec.keys, values: this._all(rec), pending: { ...rec.pending }, local: [...rec.local], listeners: rec.listeners.size };
     }
 }

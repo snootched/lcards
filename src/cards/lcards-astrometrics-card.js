@@ -1726,6 +1726,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * An areas object was tapped (`select_key`): the area under the tap goes to the console as
      * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words) and
      * `.until_time` (ISO 8601), so any card can show it; a tap on none clears them.
+     * The values stay on this page: another display on the console keeps its own selection,
+     * and an alert's text is longer than a saved value may be.
      * @param {{ object: string, config: any, area: any | null }} tap
      */
     _onAreaTap(tap) {
@@ -1746,7 +1748,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             [`${key}.text`]: a?.text || null,
             [`${key}.until`]: until && !Number.isNaN(until.getTime()) ? until.toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null,
             [`${key}.until_time`]: a?.until ?? null,
-        });
+        }, { local: true });
     }
 
     /**

@@ -262,6 +262,7 @@ When a new frame is stored the integration fires `lcards_event` with `action: we
 - Declaring needs an administrator.
 - A key with no stored value takes its declared `default`, for every reader and every writer.
 - `"saved": false` keeps a key in memory only: the cards on a page share it and a reload starts from the default.
+- Some keys are the page's own whatever the declaration says: the details of a tapped area (`select_key`) and a key's `.playing` flag. They are never sent to the integration, so the 256 characters of a saved value do not limit them.
 - A console nobody declared is device scope, with every key saved and no defaults of its own.
 - Shared scope exists only for a console an administrator declared `shared`. Any signed-in user may then write its values.
 - At most 16 declared consoles, and 16 undeclared consoles per device or user record.

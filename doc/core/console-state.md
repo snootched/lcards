@@ -11,6 +11,7 @@ description: A console is a named set of values that controls write and cards fo
 - A key holds a number, on or off, or a short text. Keys are named by you, with dots by convention: `layer.clouds.on`, `time.offset`.
 - Values are kept per device unless an administrator says otherwise, so the tablet in the hall and the one in the kitchen each keep their own view.
 - The LCARdS integration saves the values, so a reload brings them back. Without the integration a console still works until the page is reloaded.
+- The details of a [tapped alert area](../cards/astrometrics/objects/surfaces#areas) are an exception: they stay on the display that was tapped, and are not saved.
 
 ::: tip The examples on this page
 The docs site has no Home Assistant behind it, so the consoles here live in the page: tap and drag freely, and a reload starts them over.

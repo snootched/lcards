@@ -68,7 +68,12 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     expect(await value('alert.area')).toBe('Southern Ontario');
     expect(await value('alert.kind')).toBe('warning');
     expect(await value('alert.severity')).toBe(1);
-    expect(await value('alert.text')).toMatch(/^Snow squalls are expected/);
+    // the whole text, at the length real ones have (a console saves at most 256 characters)
+    expect(await value('alert.text')).toMatch(/^Snow squalls are expected[^]{1200,}official weather service\.$/);
+    // a tapped area belongs to this display: nothing of it waits to be saved, and it stays after the save would have run
+    const held = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'));
+    expect((await held()).pending).toEqual({});
+    expect((await held()).local).toEqual(expect.arrayContaining(['alert.id', 'alert.title', 'alert.text', 'alert.until_time']));
     expect(await value('alert.until')).toBeTruthy();
     expect(await value('alert.until_time')).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
