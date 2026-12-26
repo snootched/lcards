@@ -32,6 +32,7 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
+import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
 import { emptyAreaDraft, areaDraftProblems, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
@@ -48,8 +49,6 @@ function durationText(iso) {
     return parts.join(' ') || '-';
 }
 
-/** @param {number} bytes */
-const sizeText = (bytes) => (bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : bytes > 0 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : '0 KB');
 
 /** A time as the page shows it: today's as a clock time, older with its date @param {string | null | undefined} iso */
 function whenText(iso) {
@@ -75,7 +74,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _trial: { type: Object, state: true },
             _areaFeeds: { type: Object, state: true },
             _areaDraft: { type: Object, state: true },
-            _areaTried: { type: Boolean, state: true }
+            _areaTried: { type: Boolean, state: true },
+            _stats: { type: Object, state: true }
         };
     }
 
@@ -105,6 +105,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         /** An area feed of the user's own being added, null when its form is closed @type {any} */
         this._areaDraft = null;
         this._areaTried = false;
+        /** What was fetched and what the cache holds, per feed (lcards/weather/stats; administrators) @type {any} */
+        this._stats = null;
         /** @type {(() => void) | null} */
         this._stop = null;
         this._reading = false;
@@ -153,6 +155,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._settings = settings;
             // (an integration from before area feeds has no such command: the section then stays away)
             this._areaFeeds = await this._send({ type: 'lcards/weather/areas' }).then((/** @type {any} */ r) => r?.feeds ?? {}, () => ({}));
+            // (an integration from before the counters has no such command: the Use section then stays away)
+            this._stats = this._admin ? await this._send({ type: 'lcards/weather/stats' }).catch(() => null) : null;
             this._loaded = true;
         } catch (error) {
             lcardsLog.warn('[WeatherSourcesTab] could not read the weather layers', error);
@@ -284,6 +288,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ${this._renderSources(admin)}
                 ${this._renderAreaFeeds(admin)}
                 ${this._renderUserLayers(layers, admin)}
+                ${this._renderUse(admin)}
                 ${this._renderCache(admin)}
                 ${this._renderCredits(layers)}
             </div></div>
@@ -519,6 +524,96 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; this._trial = null; }}>Cancel</ha-button>
                 </div>
                 ${this._renderTrial()}
+            </lcards-form-section>
+        `;
+    }
+
+    /** Clear the pictures of one source of a layer. @param {string} layer @param {string} source */
+    async _clearFeed(layer, source) {
+        this._busy = `clear:${layer}|${source}`;
+        this._error = '';
+        try {
+            await this._send({ type: 'lcards/weather/clear', layer, source });
+        } catch (error) {
+            this._error = `That did not work: ${/** @type {any} */ (error)?.message ?? error}`;
+        }
+        this._busy = '';
+        await this._read();
+    }
+
+    /** Delete a cache folder that belongs to no feed any more. @param {{ layer: string, source: string, bytes: number }} folder */
+    async _deleteLeftOver(folder) {
+        const ok = await showConfirmDeleteDialog({
+            title: `Delete ${folder.layer}?`,
+            message: `This folder of the weather cache (${sizeText(folder.bytes)}) belongs to no layer any more. Deleting it frees the space; nothing shows it.`,
+            confirmText: 'Delete'
+        });
+        if (!ok) return;
+        this._busy = `left:${folder.layer}|${folder.source}`;
+        this._error = '';
+        try {
+            await this._send({ type: 'lcards/weather/cache/delete_left_over', layer: folder.layer, source: folder.source });
+        } catch (error) {
+            this._error = `That did not work: ${/** @type {any} */ (error)?.message ?? error}`;
+        }
+        this._busy = '';
+        await this._read();
+    }
+
+    /**
+     * Use: what each feed holds in the cache and needs when full, what it asked of its provider in
+     * the last 24 hours, each provider against the limit, and the limits themselves. Administrators.
+     * @param {boolean} admin
+     */
+    _renderUse(admin) {
+        const stats = this._stats;
+        if (!admin || !stats) return nothing;
+        const rows = useRows(stats, this._catalogue, this._areaFeeds);
+        const hosts = hostRows(stats);
+        const left = /** @type {any[]} */ (stats.left_over ?? []);
+        return html`
+            <lcards-form-section header="Use" icon="mdi:chart-box-outline" data-section="use"
+                description="What each layer and feed holds in the cache, what it needs when its history is full, and what it asked of its provider in the last 24 hours. Counted on your Home Assistant server and kept for 30 days."
+                ?expanded=${false} ?outlined=${true}>
+                ${rows.length ? nothing : html`<div class="hint">Nothing has been fetched yet. The numbers fill in as displays show their layers.</div>`}
+                <div class="layers">
+                    ${rows.map((row) => html`
+                        <div class="layer" data-use=${row.key}>
+                            <span class="name">${row.name}</span>
+                            <div class="facts">${[row.held, row.needs, row.inUse ? '' : 'not the source in use'].filter(Boolean).join(' · ')}</div>
+                            <div class="facts" data-use-day>${row.day}</div>
+                            ${row.area || !row.frames ? nothing : html`
+                                <div class="controls"><div class="actions">
+                                    <ha-button appearance="plain" data-action="clear-feed" ?loading=${this._busy === `clear:${row.key}`} @click=${() => this._clearFeed(row.layer, row.source)}>Clear</ha-button>
+                                </div></div>`}
+                        </div>`)}
+                </div>
+                ${hosts.length ? html`
+                    <lcards-form-section header="Providers" icon="mdi:server-network" nested ?outlined=${true} ?expanded=${true}
+                        description="Requests to each provider's server, all layers and feeds together.">
+                        ${hosts.map((h) => html`
+                            <div class="source" data-use-host=${h.host}>
+                                <span class="name">${h.host}</span>
+                                <span>${h.text}</span>
+                                ${h.near ? html`<lcards-message type="warning" message="Close to the limit: pictures wait until earlier requests are a day old. Alert checks still go."></lcards-message>` : nothing}
+                            </div>`)}
+                    </lcards-form-section>` : nothing}
+                <lcards-form-section header="Limits" icon="mdi:speedometer" nested ?outlined=${true} ?expanded=${false} data-section="limits"
+                    description="The limits LCARdS holds itself to, so that no installation is a burden on a provider. They are fixed.">
+                    ${limitLines(stats.limits).map((line) => html`<div class="facts">${line}</div>`)}
+                </lcards-form-section>
+                ${left.length ? html`
+                    <lcards-form-section header="Left over" icon="mdi:folder-alert-outline" nested ?outlined=${true} ?expanded=${true} data-section="left-over"
+                        description="Folders in the weather cache that belong to no layer any more.">
+                        ${left.map((folder) => html`
+                            <div class="layer" data-left-over=${`${folder.layer}|${folder.source}`}>
+                                <span class="name">${folder.layer}</span>
+                                <div class="facts"><code>${folder.source}</code> · ${folder.files} ${folder.files === 1 ? 'file' : 'files'}, ${sizeText(folder.bytes)}</div>
+                                <div class="controls"><div class="actions">
+                                    <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `left:${folder.layer}|${folder.source}`} @click=${() => this._deleteLeftOver(folder)}>Delete</ha-button>
+                                </div></div>
+                            </div>`)}
+                    </lcards-form-section>` : nothing}
             </lcards-form-section>
         `;
     }
