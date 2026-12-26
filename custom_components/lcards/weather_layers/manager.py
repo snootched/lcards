@@ -41,6 +41,12 @@ RETRY_AFTER = 10
 TRIAL = "user__trial"
 # The counters are written this often, and when Home Assistant stops (seconds)
 STATS_WRITE_EVERY = 600.0
+# A page that watches the counters hears of a change this long after the first one (seconds: a
+# frame of 64 tiles is one message, not 64), and once a minute anyway (the last 24 hours move on)
+STATS_PUSH_AFTER = 2.0
+STATS_PUSH_EVERY = 60.0
+# Left-over folders are looked for again this often while a page watches (seconds)
+LEFT_OVER_EVERY = 60.0
 # The fetch a request belongs to, for the counters: {"key", "requests", "stored"}. Each task has its
 # own (a check, an on-demand fetch, a legend), and the tiles of one frame share their frame's.
 _COUNTING: contextvars.ContextVar = contextvars.ContextVar("lcards_weather_counting", default=None)
@@ -129,6 +135,10 @@ class WeatherManager:
         self._unsub = None
         self.stats = stats.empty()     # what was fetched, by feed and by host (stats.py)
         self._stats_written = time.time()
+        self._stats_watchers: set = set()   # pages that watch the counters (the Weather sources page's Use section)
+        self._stats_timer = None            # the push that is due
+        self._stats_pushed = 0.0
+        self._left_over: tuple = (0.0, [])  # (when looked for, the folders)
 
     @property
     def settings(self) -> dict:
@@ -169,6 +179,10 @@ class WeatherManager:
         if self._unsub:
             self._unsub()
             self._unsub = None
+        if self._stats_timer is not None:
+            self._stats_timer.cancel()
+            self._stats_timer = None
+        self._stats_watchers.clear()
         await self.hass.async_add_executor_job(cache.write_stats, self.root, self._stats_text())
         for task in list(self._tasks):
             task.cancel()
@@ -352,6 +366,7 @@ class WeatherManager:
         now = time.time()
         if outcome not in (None, "wait"):
             stats.add_feed(self.stats, mark["key"], now, failed=1)
+        self._stats_changed()
         if outcome is None:
             state.update(failures=0, error=None, next=policy.next_check(now, self._area_refresh(fid, feed), random.random()))
             self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
@@ -374,6 +389,8 @@ class WeatherManager:
         if now - self._stats_written > STATS_WRITE_EVERY:
             self._stats_written = now
             self.hass.async_add_executor_job(cache.write_stats, self.root, self._stats_text())
+        if self._stats_watchers and now - self._stats_pushed > STATS_PUSH_EVERY:
+            self._stats_changed()
         # (alerts first: two requests run at a time, and a picture can take a while)
         for fid, feed in self.feeds.items():
             state = self._ast(fid)
@@ -416,6 +433,7 @@ class WeatherManager:
             stats.add_feed(self.stats, mark["key"], now, unchanged=1)   # asked, and nothing new came of it
         elif outcome not in (None, "wait"):
             stats.add_feed(self.stats, mark["key"], now, failed=1)
+        self._stats_changed()
         if outcome is None:
             was_failing = state["failures"] > 0
             state.update(failures=0, error=None, error_at=None, failing_since=None, next=policy.next_check(now, feed["refresh"], random.random()))
@@ -514,7 +532,46 @@ class WeatherManager:
             reply = await async_get_guarded(self._guarded, request, bool(self.settings["allow_local_sources"]), limit, secret)
         if mark:
             stats.add_feed(self.stats, mark["key"], time.time(), bytes=len(reply[2]))
+        self._stats_changed()
         return reply
+
+    # ── The counters, live ───────────────────────────────────────────────────
+
+    @callback
+    def _stats_changed(self) -> None:
+        """Something that the Use section shows changed: its watchers hear of it shortly, once."""
+        if not self._stats_watchers or self._stats_timer is not None:
+            return
+        self._stats_timer = self.hass.loop.call_later(STATS_PUSH_AFTER, lambda: self._spawn(self._push_stats()))
+
+    async def _push_stats(self) -> None:
+        self._stats_timer = None
+        if not self._stats_watchers:
+            return
+        self._stats_pushed = time.time()
+        payload = await self.async_stats()
+        for send in list(self._stats_watchers):
+            try:
+                send(payload)
+            except Exception:  # noqa: BLE001 - one page's trouble is not another's
+                self._stats_watchers.discard(send)
+
+    @callback
+    def watch_stats(self, send):
+        """Send the counters to ``send`` now and whenever they change; returns the stop."""
+        self._stats_watchers.add(send)
+        self._spawn(self._first_stats(send))
+
+        @callback
+        def _stop() -> None:
+            self._stats_watchers.discard(send)
+
+        return _stop
+
+    async def _first_stats(self, send) -> None:
+        payload = await self.async_stats()
+        if send in self._stats_watchers:
+            send(payload)
 
     def _count(self, key: str) -> dict:
         """Requests sent from here on, in this task, belong to this feed (stats.feed_key)."""
@@ -767,6 +824,7 @@ class WeatherManager:
         if mark:
             mark["stored"] += 1
         stats.add_feed(self.stats, stats.feed_key(layer, feed["source"]), time.time(), stored=1)
+        self._stats_changed()
         self._st(layer)["last_fetch"] = frame["fetched"]
         await self._evict()
         self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": layer, "time": policy.iso(frame["time"]), "run": policy.iso(frame.get("run"))})
@@ -1070,7 +1128,9 @@ class WeatherManager:
                 # (what it needs when full: its pictures' own average size, once it has some)
                 "needs_frames": needed, "needs_bytes": int(needed * sum(sizes) / len(sizes)) if sizes else None,
             })
-        left = await self.hass.async_add_executor_job(cache.left_over, self.root, self._known_feeds())
+        if now - self._left_over[0] > LEFT_OVER_EVERY or not self._stats_watchers:
+            self._left_over = (now, await self.hass.async_add_executor_job(cache.left_over, self.root, self._known_feeds()))
+        left = self._left_over[1]
         return {
             "contract": policy.CONTRACT, "now": policy.iso(now), "limits": policy.limits(self.settings),
             **stats.public(stats.roll(self.stats, now), now), "cache": held, "left_over": left,
@@ -1083,6 +1143,8 @@ class WeatherManager:
         gone = await self.hass.async_add_executor_job(cache.remove_folder, self.root, layer, source)
         if gone:
             self.indexes.pop((layer, source), None)
+            self._left_over = (0.0, [])
+            self._stats_changed()
         return gone
 
     async def async_clear(self, layer: str | None = None, source: str | None = None) -> None:
@@ -1097,6 +1159,7 @@ class WeatherManager:
                 await self.hass.async_add_executor_job(cache.clear, folder)
             self.indexes[(lid, held_source)] = cache.empty_index()
             self._caps.pop((lid, held_source), None)
+            self._stats_changed()
             self.hass.bus.async_fire(EVENT, {"action": "weather_frame", "layer": lid, "time": None, "run": None})
 
     @callback

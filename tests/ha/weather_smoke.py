@@ -244,8 +244,9 @@ async def main():
         await async_setup_weather_layers(hass)
         manager = manager_of(hass)
         check("the manager starts", manager is not None)
-        await asyncio.sleep(0)
-        check("open pages are told it started, once it answers", [e for e in events if e.get("action") == "weather_started"] == [{"action": "weather_started"}])
+        # (the event is delivered on a later turn of the loop: one turn was not always enough)
+        await asyncio.sleep(0.05)
+        check("open pages are told it started, once it answers", [e for e in events if e.get("action") == "weather_started"] == [{"action": "weather_started"}], str(events[:5]))
         check("the development catalogue is added to the shipped one", {"clouds", "test_clouds", "test_air"} <= set(manager.catalogue["layers"]))
         check("the cache is under .cache/lcards/weather", manager.root == os.path.join(config, ".cache", "lcards", "weather"), manager.root)
         check("everything starts off", not any(s["enabled"] for s in manager.status()["layers"].values()))
@@ -776,6 +777,25 @@ async def main():
         check("a folder left behind is listed with its size", {"layer": "user_long_gone", "source": "user_long_gone", "files": 1, "bytes": 1234} in seen["left_over"] and not any(f["layer"] == "test_clouds" for f in seen["left_over"]), json.dumps(seen["left_over"]))
         check("a feed's own folder is not deleted that way", await manager.async_delete_left_over("test_clouds", "test_source") is False and os.path.isdir(cache.feed_dir(manager.root, "test_clouds", "test_source")))
         check("a left-over folder is", await manager.async_delete_left_over("user_long_gone", "user_long_gone") is True and not os.path.exists(stray) and not (await manager.async_stats())["left_over"])
+        # a page that watches the counters hears of a change without asking, once for a burst of requests
+        pushed = []
+        stop_watch = manager.watch_stats(pushed.append)
+        await asyncio.sleep(0.2)
+        check("a watcher gets the counters at once", len(pushed) == 1 and pushed[0]["limits"]["requests_per_day"] == policy.BUDGET_PER_DAY, str(len(pushed)))
+        was = pushed[0]["hosts"][host]["last_day"][0]
+        manager._budget.clear()  # noqa: SLF001
+        await manager.async_set({"layers": {"test_rain": {"enabled": True}}})
+        hold_rain = manager.hold(["test_rain"])
+        await cycle(manager, "test_rain")
+        await cycle(manager, "test_rain")
+        await asyncio.sleep(manager_module.STATS_PUSH_AFTER + 0.6)
+        check("and hears of new requests shortly after, in one message", len(pushed) == 2 and pushed[1]["hosts"][host]["last_day"][0] >= was + 2, f"{len(pushed)} {pushed[-1]['hosts'][host]['last_day'][0]} {was}")
+        stop_watch()
+        await cycle(manager, "test_rain")
+        await asyncio.sleep(manager_module.STATS_PUSH_AFTER + 0.4)
+        check("a watcher that stopped hears no more", len(pushed) == 2)
+        hold_rain()
+
         # one source of a layer is cleared alone
         await manager.async_set({"layers": {"test_clouds": {"enabled": True}}})
         hold_clouds = manager.hold(["test_clouds"])

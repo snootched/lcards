@@ -2,7 +2,7 @@
 
 Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe``, ``areas`` (the
 contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
-``refresh``, ``user_layer/test``, ``stats``, ``cache/delete_left_over``. A provider key never leaves the server: ``settings/get`` reports
+``refresh``, ``user_layer/test``, ``stats``, ``stats/subscribe``, ``cache/delete_left_over``. A provider key never leaves the server: ``settings/get`` reports
 only that one is stored. Nor does the address of a layer or feed of the user's own reach anyone
 but an administrator: the catalogue leaves it out, and an error that could name its host is
 replaced for everyone else (``tests/support/weather-policy.test.js``, ``tests/ha/weather_smoke.py``).
@@ -159,6 +159,18 @@ async def ws_weather_stats(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_result(msg["id"], await manager.async_stats())
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/stats/subscribe"})
+@websocket_api.async_response
+async def ws_weather_stats_subscribe(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/stats/subscribe (administrator): the answer of ``stats`` now, and again shortly after
+    anything in it changes (and once a minute while it does not), for as long as the subscription is open."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is None:
+        return
+    connection.subscriptions[msg["id"]] = manager.watch_stats(lambda payload: connection.send_message(websocket_api.event_message(msg["id"], payload)))
+    connection.send_result(msg["id"])
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/cache/delete_left_over", vol.Required("layer"): _LAYER, vol.Required("source"): _LAYER})
 @websocket_api.async_response
 async def ws_weather_delete_left_over(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -211,5 +223,5 @@ async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict)
 COMMANDS = (
     ws_weather_catalogue, ws_weather_frames, ws_weather_request, ws_weather_status, ws_weather_subscribe,
     ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh, ws_weather_user_layer_test, ws_weather_areas,
-    ws_weather_stats, ws_weather_delete_left_over,
+    ws_weather_stats, ws_weather_stats_subscribe, ws_weather_delete_left_over,
 )
