@@ -14,7 +14,7 @@
  */
 import { test, expect } from '@playwright/test';
 import zlib from 'node:zlib';
-import { HAClient, HA_URL, readToken } from './ha-client.mjs';
+import { HAClient, HA_URL, readToken, withNonAdminUser } from './ha-client.mjs';
 import { startWeatherFixture, FIXTURE_HOST, FIXTURE_PORT } from './weather-fixture.mjs';
 
 const TOKEN = readToken();
@@ -373,4 +373,35 @@ test('no address of a user layer reaches a browser but the administrator\'s sett
     expect(kept.layers.user_test_page_layer).toEqual({ enabled: true });
     expect(kept.keys.user_test_page_layer).toEqual({ has_key: true });
     await settings({ user_layers: { user_test_page_layer: null, user_test_tiles: null } });
+});
+
+test('a signed-in user who is no administrator reads no address of a user layer by any command, nor why it failed', async () => {
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    // one layer that works and one whose source is not there, both held in use so the second fails
+    await settings({ user_layers: { user_test_tiles: tiles(), user_test_box: tiles({ name: 'Test broken', fetch: { type: 'xyz', url: `${BASE}/nothing-here/{z}/{x}/{y}.png`, projection: 'web_mercator', zoom: 1 } }) } });
+    await hold(['user_test_tiles', 'user_test_box']);
+    await admin.callService('lcards', 'weather_refresh', { layer: 'user_test_box' });
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/status' })).layers.user_test_box?.error, { timeout: 30_000 }).toBeTruthy();
+    const told = (await admin.call({ type: 'lcards/weather/status' })).layers.user_test_box.error;
+    await withNonAdminUser(admin, async (user) => {
+        const seen = [];
+        for (const type of ['catalogue', 'status', 'areas']) seen.push(await user.call({ type: `lcards/weather/${type}` }));
+        for (const layer of ['user_test_tiles', 'user_test_box']) seen.push(await user.call({ type: 'lcards/weather/frames', layer }));
+        seen.push(await user.call({ type: 'lcards/weather/request', layer: 'user_test_tiles' }));
+        const text = JSON.stringify(seen);
+        expect(text).toContain('user_test_tiles');
+        for (const secret of ['/tiles/', 'nothing-here']) expect(text, `no ${secret}`).not.toContain(secret);
+        // (the layers' own entries name no host at all; the suite's built-in test source has the fixture's as its credit link)
+        const own = JSON.stringify(['user_test_tiles', 'user_test_box'].flatMap((id) => [seen[0].layers[id], seen[0].sources[id], seen[1].layers[id]]));
+        for (const secret of [FIXTURE_HOST, String(FIXTURE_PORT)]) expect(own, `no ${secret}`).not.toContain(secret);
+        expect(seen[1].layers.user_test_box.error).toBe('the last fetch failed');
+        expect(seen[0].layers.user_test_tiles.sources[0].fetch).toBeUndefined();
+        // what holds the addresses is refused
+        await expect(user.call({ type: 'lcards/weather/settings/get' })).rejects.toThrow(/unauthorized/);
+        await expect(user.call({ type: 'lcards/weather/user_layer/test', layer: 'user_x', entry: {} })).rejects.toThrow(/unauthorized/);
+    });
+    // (the administrator still reads the real reason)
+    expect(told).not.toBe('the last fetch failed');
+    await settings({ user_layers: { user_test_tiles: null, user_test_box: null } });
 });
