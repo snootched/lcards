@@ -1,0 +1,121 @@
+/**
+ * @fileoverview The one place that knows Home Assistant's map tiles integration
+ * (`map_tiles`): whether it is there, its access token, and where its tiles are.
+ * LCARdS contacts no map server: Home Assistant fetches the tiles (OpenStreetMap's
+ * Shortbread vector tiles and raster tiles) and serves them from its own cache.
+ *
+ * - The token comes over the WebSocket (`map_tiles/access_token`). Home Assistant
+ *   changes it every 30 minutes and keeps two valid, so one is asked for again after
+ *   TOKEN_REFRESH_MS, and at once after a tile is refused.
+ * - A tile is asked for with the token in a header, so the browser's cache keeps it
+ *   across a token change. An address with the token in it (`url()`) is for code that
+ *   cannot send a header (MapLibre's style, an image).
+ *
+ * The interface is not documented for custom cards; it is the one Home Assistant's
+ * own map and other cards use. Everything here fails soft: with no integration,
+ * `available()` is false and nothing is asked for.
+ *
+ * @module core/astrometrics/map/map-tiles
+ */
+import { lcardsLog } from '../../../utils/lcards-logging.js';
+
+export const MAP_TILES_PATH = '/api/map_tiles';
+const TOKEN_HEADER = 'X-Map-Tiles-Token';
+/** Ask for the token again after this long, ms */
+export const TOKEN_REFRESH_MS = 20 * 60 * 1000;
+/** What the map's source tag says, as OpenStreetMap asks */
+export const MAP_CREDIT = '© OpenStreetMap contributors';
+
+/**
+ * @param {{ hass: () => any, fetch?: typeof fetch, now?: () => number }} deps - `hass`: the current
+ *   Home Assistant object; `fetch` and `now` for tests
+ */
+export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.fetch(...args), now = () => Date.now() }) {
+    /** @type {string | null} */
+    let token = null;
+    let tokenAt = 0;
+    /** @type {Promise<string | null> | null} */
+    let asking = null;
+
+    /** Whether this Home Assistant has the map tiles integration @returns {boolean} */
+    const available = () => {
+        const components = hass()?.config?.components;
+        return Array.isArray(components) && components.includes('map_tiles');
+    };
+
+    /**
+     * The access token, asked for once at a time and kept until it is due again.
+     * @param {boolean} [fresh] - ask again whatever is held (a tile was refused)
+     * @returns {Promise<string | null>} null when there is no integration or it did not answer
+     */
+    const accessToken = (fresh = false) => {
+        if (!available()) return Promise.resolve(null);
+        if (!fresh && token && now() - tokenAt < TOKEN_REFRESH_MS) return Promise.resolve(token);
+        asking ??= Promise.resolve(hass()?.connection?.sendMessagePromise?.({ type: 'map_tiles/access_token' }))
+            .then((reply) => {
+                token = typeof reply?.token === 'string' && reply.token ? reply.token : null;
+                tokenAt = now();
+                return token;
+            })
+            .catch((/** @type {any} */ err) => {
+                lcardsLog.warn(`[MapTiles] no access token: ${err?.message ?? err}`);
+                return null;
+            })
+            .finally(() => { asking = null; });
+        return asking;
+    };
+
+    /** An address on this Home Assistant @param {string} path @returns {string} */
+    const absolute = (path) => {
+        const base = hass()?.hassUrl?.(path);
+        return typeof base === 'string' && base ? base : path;
+    };
+
+    /**
+     * Fetch one map asset with the token in a header. A refusal (the token lapsed while
+     * the page sat open) is tried once more with a new token.
+     * @param {string} path - below /api/map_tiles
+     * @returns {Promise<Response | null>} null when there is no integration, no token, or the asset was refused
+     */
+    const request = async (path) => {
+        for (const fresh of [false, true]) {
+            const held = await accessToken(fresh);
+            if (!held) return null;
+            const reply = await fetchFn(absolute(`${MAP_TILES_PATH}${path}`), { headers: { [TOKEN_HEADER]: held } });
+            if (reply.ok) return reply;
+            if (reply.status !== 401 && reply.status !== 403) {
+                lcardsLog.debug(`[MapTiles] ${path}: ${reply.status}`);
+                return null;
+            }
+        }
+        return null;
+    };
+
+    return {
+        available,
+        accessToken,
+        /**
+         * One vector tile (Mapbox Vector Tile bytes, Shortbread layers), or null.
+         * @param {{ z: number, x: number, y: number }} tile
+         * @returns {Promise<ArrayBuffer | null>}
+         */
+        vectorTile: async ({ z, x, y }) => {
+            try {
+                const reply = await request(`/vector/${z}/${x}/${y}.mvt`);
+                return reply ? await reply.arrayBuffer() : null;
+            } catch (err) {
+                lcardsLog.debug(`[MapTiles] vector tile ${z}/${x}/${y} failed`, err);
+                return null;
+            }
+        },
+        /**
+         * An address with the token in it, for code that cannot send a header.
+         * @param {string} path - below /api/map_tiles, such as /tilejson.json
+         * @returns {Promise<string | null>}
+         */
+        url: async (path) => {
+            const held = await accessToken();
+            return held ? `${absolute(`${MAP_TILES_PATH}${path}`)}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(held)}` : null;
+        }
+    };
+}
