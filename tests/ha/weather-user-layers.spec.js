@@ -220,6 +220,8 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
             clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
         }));
     }, { token: TOKEN, hassUrl: HA_URL });
+    // an earlier test may leave them allowed: the page starts from off, with the section closed
+    await settings({ allow_user_layers: false });
     await page.goto('/lcards-config?tab=weather');
     const tab = page.locator('lcards-weather-sources-tab');
     const section = tab.locator('lcards-form-section[header="Your own layers"]');
