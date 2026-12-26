@@ -907,6 +907,18 @@ out = {
     assert.deepEqual(out.redact, ['GET https://a.example.org/x?appid=*** failed', 'bad https://a.example.org/x?k=*** and ***', 'nothing here'], 'a key is taken out of a text as written and as an address carries it');
 });
 
+test('tiles: a picture with tiles that failed is not a picture; tiles that are simply not there are', { skip }, () => {
+    const out = call([
+        ['tiles_problem', 16, 16, []], ['tiles_problem', 16, 12, []], ['tiles_problem', 16, 0, []],
+        ['tiles_problem', 16, 15, ['status 500']], ['tiles_problem', 16, 10, ['the source did not answer in 30 seconds', 'status 502']], ['tiles_problem', 16, 0, ['status 500']],
+    ]);
+    assert.deepEqual(out.slice(0, 2), [null, null], 'every tile there, or some missing as a tile with nothing in it is (204, 404): a good picture');
+    assert.equal(out[2], 'the source has no tiles for that time');
+    assert.equal(out[3], '1 of 16 tiles failed: status 500', 'one real error and the picture is not stored: it is fetched again');
+    assert.equal(out[4], '2 of 16 tiles failed: the source did not answer in 30 seconds');
+    assert.equal(out[5], '1 of 16 tiles failed: status 500');
+});
+
 test('user layers: the hourly budget to one host counts frames and requests', { skip }, () => {
     const out = py(`
 frames, requests = [], []

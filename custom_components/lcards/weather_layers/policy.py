@@ -1413,6 +1413,21 @@ def tile_plan(feed: dict) -> dict | None:
     return found
 
 
+def tiles_problem(asked: int, got: int, errors: list) -> str | None:
+    """Why the tiles fetched for one frame do not make a picture, or None.
+
+    A tile that is not there (204, 404) is no error: over open sea a source
+    often has none, and that part of the picture is clear. A tile that failed
+    for real (a status of the 500s, a timeout, something that is no picture)
+    would leave a hole that looks the same, in a picture stored as good and
+    not fetched again: so one such failure fails the frame, and it is tried
+    again with the usual waits.
+    """
+    if errors:
+        return f"{len(errors)} of {asked} tiles failed: {errors[0]}"
+    return None if got else "the source has no tiles for that time"
+
+
 def picture_plan(feed: dict) -> dict:
     """What one Web Mercator picture (an ``image`` or ``wms`` source) covers, and for a WMS the size to ask for."""
     west, south, east, north = _mercator_box(feed)

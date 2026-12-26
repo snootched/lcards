@@ -565,8 +565,9 @@ class WeatherManager:
 
         for start in range(0, len(requests), 4):
             await asyncio.gather(*(one(request) for request in requests[start:start + 4]))
-        if not tiles:
-            return errors[0] if errors else "the source has no tiles for that time"
+        problem = policy.tiles_problem(len(requests), len(tiles), errors)
+        if problem:
+            return problem
         box = policy.extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]
         made, _placed = await self.hass.async_add_executor_job(reproject.tiles_to_frame, tiles, plan, box, feed["size"])
         return made if made is not None else "the tiles do not decode as pictures"

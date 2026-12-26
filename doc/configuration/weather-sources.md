@@ -142,6 +142,7 @@ objects:
 - **In place of a built-in layer:** with "Use it for" set to a built-in layer, dashboards that show that layer show your source without a change. The layer's own Source picker still offers the built-in source, and removing your layer brings it back.
 - **A region is sharper:** a layer that covers a box is kept as a picture of that box alone, so it has far more detail on a regional map than a picture of the whole globe.
 - **Map tiles** are fetched at the deepest zoom that needs at most 64 tiles for the area, then joined into one picture. LCARdS turns Web Mercator into the latitude and longitude picture a globe needs; beyond 85 degrees north and south, where Web Mercator ends, the layer is clear.
+- **A tile that fails:** where the source has no tile (an empty stretch of sea) the picture is clear there. When a tile fails for another reason (the server is down, it does not answer) no picture is kept from that try: the layer shows its last good one, says what failed, and tries again.
 - **Pictures** must be PNG, JPEG or WebP, at most 20 MB.
 - **A test counts:** Test goes through the same checks and the same hourly limits as the layer itself, and a tile source asks for all its tiles. Changing the form clears the last answer.
 - **Keys:** a key is never part of the address. It is stored on the server, sent only to that source and never shown again. An address with a parameter that names a key (`key`, `apikey`, `appid`, `token` and the like) is refused: switch on **The source needs a key** and enter it there.

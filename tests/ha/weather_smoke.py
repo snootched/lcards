@@ -56,6 +56,8 @@ class Source:
         self.radar_times = []
         self.empty_times = set()
         self.fail = False
+        self.fail_tile = None   # (z, x, y): that tile answers 500, a real error
+        self.no_tile = None     # (z, x, y): that tile is not there (404), as a tile with nothing in it
 
     def caps(self, layer):
         if layer == "radar":
@@ -101,8 +103,10 @@ class Source:
         """Map tiles: the north half of the world red, the south blue."""
         z, x, y = (int(request.match_info[k]) for k in ("z", "x", "y"))
         self.requests.append(("tile", {"z": str(z), "x": str(x), "y": str(y), **request.query}, dict(request.headers)))
-        if self.fail:
+        if self.fail or self.fail_tile == (z, x, y):
             return web.Response(status=500, text="down")
+        if self.no_tile == (z, x, y):
+            return web.Response(status=404, text="no tile")
         north = (y + 0.5) / 2 ** z < 0.5
         return web.Response(body=png((255, 0, 0, 255) if north else (0, 0, 255, 255), (256, 256)), content_type="image/png")
 
@@ -474,6 +478,21 @@ async def main():
         check("tiles are asked for as LCARdS", all(ua.startswith("LCARdS/") for ua in tile_ua))
         host = policy.host_of(base)
         check("the user layers' own budget counts the frame and its tiles", len(manager._user_budget[host]["frames"]) == 1 and len(manager._user_budget[host]["requests"]) == 4)  # noqa: SLF001
+
+        # A tile that fails (a real error) leaves no picture with a hole in it; a tile that is not there does.
+        stored = manager.frames("user_tiles")["frames"]
+        source.fail_tile = (1, 1, 0)
+        manager._index("user_tiles", manager.feed("user_tiles"))["expires"] = None  # noqa: SLF001
+        await go("user_tiles")
+        status = manager.status()["layers"]["user_tiles"]
+        check("a picture one of whose tiles failed is not stored, and the layer says why", manager.frames("user_tiles")["frames"] == stored and "1 of 4 tiles failed" in str(status["error"]), str(status["error"]))
+        check("and is asked for again soon, not at its next refresh", 0 < manager._st("user_tiles")["next"] - time.time() <= policy.RETRY_FIRST + 1)  # noqa: SLF001
+        source.fail_tile, source.no_tile = None, (1, 1, 0)
+        await go("user_tiles")
+        got = await manager.async_frame("user_tiles", None)
+        status = manager.status()["layers"]["user_tiles"]
+        check("the next try stores it; a tile that is simply not there is left clear", status["error"] is None and got[0] == "frame" and pixels(got[2]).getpixel((40, 14))[3] == 0 and pixels(got[2]).getpixel((20, 14)) == (255, 0, 0, 255), f"{status['error']} {got[0]}")
+        source.no_tile = None
 
         # A layer of a box: the frame says what it covers.
         box = [-10.0, 30.0, 10.0, 60.0]
