@@ -163,19 +163,22 @@ Because the server fetches these addresses on a schedule, it holds them to a few
 
 ## Use
 
-**The Use section shows what each layer and feed holds, what it needs, and what it asked of its provider.** It is for administrators, and it is where to look when the cache fills up or a provider is asked more than you expect.
+**The Use section charts what was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps.** It is for administrators, and it is where to look when the cache fills up or a provider is asked more than you expect. The numbers are live: they change on the page as your server fetches, with no reload.
 
-- **A line per layer and feed:** the pictures it holds now and their size, about how much it holds once its history is full, and the last 24 hours: requests, megabytes received, new pictures, answers with nothing new, and failed fetches.
-- **Clear** on a line deletes the pictures of that source alone.
-- **Providers** counts the requests to each provider's server, all layers and feeds together, against the limit of 2,000 in 24 hours. Close to the limit, pictures wait; alert checks still go.
-- **Limits** lists the limits LCARdS holds itself to. They are fixed.
+- **48 hours or 30 days** at the top sets the time the charts cover: by the hour, or by the day.
+- **Requests to providers:** the requests to one provider's server, all layers and feeds together. Over 48 hours a line shows the requests of the 24 hours up to each hour, which is what the limit is measured on, with the limit of 2,000 as a dashed line; the bars are each hour on its own. Alert checks have their own line and their own limit of 600. Over 30 days each day's bar stands against the day's limit.
+- **By layer:** what each layer and feed was sent, stacked: megabytes, requests, new pictures or failed fetches.
+- **Cache by layer:** what each layer holds now and about what it holds once its history is full. All layers together stand against the cache's size, drawn as a dashed line.
+- **Layers and feeds** has the same in numbers for the last 24 hours, and a **Clear** that deletes the pictures of that source alone.
+- **Limits** lists the limits LCARdS holds itself to: the dashed lines in the charts. They are fixed.
 - **Left over** appears when the cache has a folder that belongs to no layer any more, with its size and a Delete.
 
 ::: details More about the numbers
 - They are counted on your Home Assistant server and kept for 30 days: by the hour for two days, then as a total a day. They are kept beside the cache, so they are not in backups.
 - A restart does not reset the day's requests: the limit holds across it.
 - A map tile is one request, so a picture of tiles counts as many requests as it has tiles.
-- "About ... when full" is the average size of the pictures a source has now, times the pictures its history (and a forecast's time ahead) keeps. A layer with no pictures yet shows only the count.
+- "When full" is the average size of the pictures a source has now, times the pictures its history (and a forecast's time ahead) keeps. A layer with no pictures yet has no size to go by. A forecast only fetches the time ahead that a display asks for, so it reaches "when full" when a timeline is played through.
+- Close to a provider's limit, pictures wait until earlier requests are a day old; alert checks still go.
 - Testing a layer of your own counts for its provider, not for a layer.
 :::
 

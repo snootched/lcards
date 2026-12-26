@@ -33,6 +33,10 @@ import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
 import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
+import { requestChart, downloadChart, cacheChart, METRICS, SPANS } from './weather-use-charts.js';
+import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
+import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
+import './lcards-weather-use-chart.js';
 import { emptyAreaDraft, areaDraftProblems, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
@@ -40,6 +44,8 @@ const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 
 /** How often an area feed is checked, seconds (areas.py REFRESH_CHOICES) */
 const AREA_REFRESH_CHOICES = [5, 10, 15, 30].map((m) => ({ value: String(m * 60), label: `Every ${m} minutes` }));
 const MB = 1024 * 1024;
+/** The charts' series colours, from the theme's palette */
+const USE_COLOR_VARS = ['--lcars-orange', '--lcars-blue', '--lcars-yellow', '--lcars-violet', '--lcars-green', '--lcars-red', '--lcars-lilac', '--lcars-african-violet'];
 
 /** `PT3H` as words @param {string | undefined} iso @returns {string} */
 function durationText(iso) {
@@ -75,7 +81,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _areaFeeds: { type: Object, state: true },
             _areaDraft: { type: Object, state: true },
             _areaTried: { type: Boolean, state: true },
-            _stats: { type: Object, state: true }
+            _stats: { type: Object, state: true },
+            _useSpan: { type: String, state: true },
+            _useMetric: { type: String, state: true },
+            _useHost: { type: String, state: true }
         };
     }
 
@@ -107,11 +116,31 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._areaTried = false;
         /** What was fetched and what the cache holds, per feed (lcards/weather/stats; administrators) @type {any} */
         this._stats = null;
+        /** The Use section's choices: the span of its charts, what the by-layer chart counts, the provider shown */
+        /** @type {'hours' | 'days'} */
+        this._useSpan = 'hours';
+        /** @type {'bytes' | 'requests' | 'stored' | 'failed'} */
+        this._useMetric = 'bytes';
+        this._useHost = '';
+        /** @type {(() => void) | null} the open subscription to the counters */
+        this._statsStop = null;
+        this._statsAsking = false;
+        /** @type {any[]} */
+        this._again3 = [];
+        /** @type {any} the connection whose reconnects are watched */
+        this._watched = null;
         /** @type {(() => void) | null} */
         this._stop = null;
         this._reading = false;
         this._again = false;
     }
+
+    /** The connection came back: everything is read again, a few times (the integration loads after the socket) */
+    _onReconnect = () => {
+        this._statsStop = null;
+        for (const timer of this._again3.splice(0)) clearTimeout(timer);
+        for (const wait of [2000, 10000, 30000]) this._again3.push(setTimeout(() => { if (this.isConnected && !this._statsStop) this._read(); }, wait));
+    };
 
     get _admin() { return this.hass?.user?.is_admin === true; }
     get _service() { return window.lcards?.core?.weatherLayerService ?? null; }
@@ -126,6 +155,43 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         super.disconnectedCallback();
         this._stop?.();
         this._stop = null;
+        this._unwatchStats();
+        this._watched?.removeEventListener?.('ready', this._onReconnect);
+        this._watched = null;
+        for (const timer of this._again3.splice(0)) clearTimeout(timer);
+    }
+
+    /**
+     * The counters, live: one subscription while the page is open (administrators). The integration
+     * sends them at once and again shortly after anything changes, so nothing here asks twice.
+     */
+    _watchStats() {
+        const connection = this.hass?.connection;
+        if (!this._admin || this._statsStop || this._statsAsking || !connection?.subscribeMessage) return;
+        // (Home Assistant is back after a restart: the subscription went with the old socket, and the
+        // integration may answer a little later than the socket does)
+        if (this._watched !== connection) {
+            this._watched?.removeEventListener?.('ready', this._onReconnect);
+            this._watched = connection;
+            connection.addEventListener?.('ready', this._onReconnect);
+        }
+        this._statsAsking = true;
+        connection.subscribeMessage((/** @type {any} */ payload) => { this._stats = payload; }, { type: 'lcards/weather/stats/subscribe' }, { resubscribe: false })
+            .then((/** @type {() => void} */ stop) => {
+                this._statsAsking = false;
+                if (!this.isConnected) { Promise.resolve(stop()).catch(() => {}); return; }
+                this._statsStop = stop;
+            }, () => {
+                this._statsAsking = false;
+                // (an integration from before the live counters: one read, or none at all, and the section stays away)
+                this._send({ type: 'lcards/weather/stats' }).then((/** @type {any} */ s) => { this._stats = s; }, () => { this._stats = null; });
+            });
+    }
+
+    _unwatchStats() {
+        const stop = this._statsStop;
+        this._statsStop = null;
+        if (stop) Promise.resolve().then(stop).catch(() => {});
     }
 
     /** @param {import('lit').PropertyValues} changed */
@@ -155,8 +221,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._settings = settings;
             // (an integration from before area feeds has no such command: the section then stays away)
             this._areaFeeds = await this._send({ type: 'lcards/weather/areas' }).then((/** @type {any} */ r) => r?.feeds ?? {}, () => ({}));
-            // (an integration from before the counters has no such command: the Use section then stays away)
-            this._stats = this._admin ? await this._send({ type: 'lcards/weather/stats' }).catch(() => null) : null;
+            this._watchStats();
             this._loaded = true;
         } catch (error) {
             lcardsLog.warn('[WeatherSourcesTab] could not read the weather layers', error);
@@ -560,9 +625,28 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         await this._read();
     }
 
+    /** The page's colours as a chart takes them (concrete: a canvas cannot read a CSS variable) */
+    _chartTheme() {
+        const style = getComputedStyle(this);
+        const read = (/** @type {string} */ name, /** @type {string} */ fallback) => style.getPropertyValue(name).trim() || fallback;
+        return {
+            colors: USE_COLOR_VARS.map((name, i) => read(name, PREVIEW_COLORS[i])),
+            textColor: read('--primary-text-color', PREVIEW_COLORS[1]),
+            gridColor: read('--divider-color', PREVIEW_COLORS[5]),
+            limitColor: read('--error-color', PREVIEW_COLORS[5]),
+            mutedColor: read('--secondary-text-color', PREVIEW_COLORS[1]),
+            mode: /** @type {'light' | 'dark'} */ (this.hass?.themes?.darkMode === false ? 'light' : 'dark'),
+            timeZone: this.hass?.config?.time_zone || undefined,
+            // (the page's own font: a canvas has to be told)
+            fontFamily: style.fontFamily || undefined
+        };
+    }
+
     /**
-     * Use: what each feed holds in the cache and needs when full, what it asked of its provider in
-     * the last 24 hours, each provider against the limit, and the limits themselves. Administrators.
+     * Use: charts of what was asked of each provider (with the limits as lines), what each layer was
+     * sent and what the cache holds against its size; then a line per layer and feed with Clear, the
+     * limits in words, and cache folders that belong to no layer. Live: the integration sends the
+     * numbers again whenever they change. Administrators.
      * @param {boolean} admin
      */
     _renderUse(admin) {
@@ -571,47 +655,78 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const rows = useRows(stats, this._catalogue, this._areaFeeds);
         const hosts = hostRows(stats);
         const left = /** @type {any[]} */ (stats.left_over ?? []);
+        const theme = this._chartTheme();
+        const span = this._useSpan, metric = this._useMetric;
+        const host = hosts.some((h) => h.host === this._useHost) ? this._useHost : hosts[0]?.host ?? Object.keys(stats.hosts ?? {})[0] ?? '';
+        const names = { catalogue: this._catalogue, areaFeeds: this._areaFeeds };
+        const requests = host ? requestChart(stats, host, span, theme) : null;
+        const downloads = downloadChart(stats, metric, span, names, theme);
+        const held = cacheChart(stats, names, theme);
+        const hostNow = hosts.find((h) => h.host === host);
         return html`
             <lcards-form-section header="Use" icon="mdi:chart-box-outline" data-section="use"
-                description="What each layer and feed holds in the cache, what it needs when its history is full, and what it asked of its provider in the last 24 hours. Counted on your Home Assistant server and kept for 30 days."
+                description="What was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps. Counted on your Home Assistant server, kept for 30 days and shown live."
                 ?expanded=${false} ?outlined=${true}>
-                ${rows.length ? nothing : html`<div class="hint">Nothing has been fetched yet. The numbers fill in as displays show their layers.</div>`}
-                <div class="layers">
-                    ${rows.map((row) => html`
-                        <div class="layer" data-use=${row.key}>
-                            <span class="name">${row.name}</span>
-                            <div class="facts">${[row.held, row.needs, row.inUse ? '' : 'not the source in use'].filter(Boolean).join(' · ')}</div>
-                            <div class="facts" data-use-day>${row.day}</div>
-                            ${row.area || !row.frames ? nothing : html`
-                                <div class="controls"><div class="actions">
-                                    <ha-button appearance="plain" data-action="clear-feed" ?loading=${this._busy === `clear:${row.key}`} @click=${() => this._clearFeed(row.layer, row.source)}>Clear</ha-button>
-                                </div></div>`}
-                        </div>`)}
+                <div class="use-bar">
+                    ${renderFilterChips({ options: SPANS.map(([value, label]) => ({ value, label })), selected: span, onSelect: (v) => { this._useSpan = /** @type {any} */ (v); }, className: 'use-span' })}
+                    <span class="hint" data-use-now>Live · ${whenText(stats.now)}</span>
                 </div>
-                ${hosts.length ? html`
-                    <lcards-form-section header="Providers" icon="mdi:server-network" nested ?outlined=${true} ?expanded=${true}
-                        description="Requests to each provider's server, all layers and feeds together.">
-                        ${hosts.map((h) => html`
-                            <div class="source" data-use-host=${h.host}>
-                                <span class="name">${h.host}</span>
-                                <span>${h.text}</span>
-                                ${h.near ? html`<lcards-message type="warning" message="Close to the limit: pictures wait until earlier requests are a day old. Alert checks still go."></lcards-message>` : nothing}
+
+                <lcards-form-section header="Requests to providers" icon="mdi:server-network" nested ?outlined=${true} ?expanded=${true} data-section="use-requests"
+                    description=${span === 'hours' ? 'Lines: the requests of the 24 hours up to each hour, which is what the limit is measured on. Bars: each hour on its own.' : 'Requests on each day, against the limit for a day.'}>
+                    ${hosts.length > 1 ? renderFilterChips({ options: hosts.map((h) => ({ value: h.host, label: h.host })), selected: host, onSelect: (v) => { this._useHost = v; }, className: 'use-hosts' }) : nothing}
+                    ${requests ? html`<lcards-weather-use-chart data-chart="requests" .hass=${this.hass} .option=${requests} .fontFamily=${theme.fontFamily} .height=${280}></lcards-weather-use-chart>`
+                        : html`<div class="hint">No provider has been asked anything in this time.</div>`}
+                    ${hostNow ? html`
+                        <div class="facts" data-use-host=${hostNow.host}><code>${hostNow.host}</code> · ${hostNow.text}</div>
+                        ${hostNow.near ? html`<lcards-message type="warning" message="Close to the limit: pictures wait until earlier requests are a day old. Alert checks still go."></lcards-message>` : nothing}` : nothing}
+                </lcards-form-section>
+
+                <lcards-form-section header="By layer" icon="mdi:layers-triple-outline" nested ?outlined=${true} ?expanded=${true} data-section="use-layers"
+                    description="What each layer and feed was sent, stacked.">
+                    ${renderFilterChips({ options: METRICS.map(([value, label]) => ({ value, label })), selected: metric, onSelect: (v) => { this._useMetric = /** @type {any} */ (v); }, className: 'use-metric' })}
+                    ${downloads ? html`<lcards-weather-use-chart data-chart="layers" .hass=${this.hass} .option=${downloads} .fontFamily=${theme.fontFamily} .height=${280}></lcards-weather-use-chart>`
+                        : html`<div class="hint">Nothing of this kind in this time.</div>`}
+                </lcards-form-section>
+
+                <lcards-form-section header="Cache by layer" icon="mdi:database-outline" nested ?outlined=${true} ?expanded=${true} data-section="use-cache"
+                    description="What each layer holds now and about what it holds once its history is full. All layers together stand against the cache's size.">
+                    ${held ? html`<lcards-weather-use-chart data-chart="cache" .hass=${this.hass} .option=${held} .fontFamily=${theme.fontFamily} .height=${70 + held._rows * 34}></lcards-weather-use-chart>`
+                        : html`<div class="hint">The cache is empty.</div>`}
+                </lcards-form-section>
+
+                <lcards-form-section header="Layers and feeds" icon="mdi:format-list-bulleted" nested ?outlined=${true} ?expanded=${false} data-section="use-list"
+                    description="The same in numbers, for the last 24 hours. Clear deletes the pictures of that source alone.">
+                    ${rows.length ? nothing : html`<div class="hint">Nothing has been fetched yet. The numbers fill in as displays show their layers.</div>`}
+                    <div class="layers">
+                        ${rows.map((row) => html`
+                            <div class="layer" data-use=${row.key}>
+                                <span class="name">${row.name}</span>
+                                <div class="facts">${[row.held, row.needs, row.inUse ? '' : 'not the source in use'].filter(Boolean).join(' · ')}</div>
+                                <div class="facts" data-use-day>${row.day}</div>
+                                ${row.area || !row.frames ? nothing : html`
+                                    <div class="controls"><div class="actions">
+                                        <ha-button appearance="plain" data-action="clear-feed" ?loading=${this._busy === `clear:${row.key}`} @click=${() => this._clearFeed(row.layer, row.source)}>Clear</ha-button>
+                                    </div></div>`}
                             </div>`)}
-                    </lcards-form-section>` : nothing}
+                    </div>
+                </lcards-form-section>
+
                 <lcards-form-section header="Limits" icon="mdi:speedometer" nested ?outlined=${true} ?expanded=${false} data-section="limits"
-                    description="The limits LCARdS holds itself to, so that no installation is a burden on a provider. They are fixed.">
+                    description="The limits LCARdS holds itself to, so that no installation is a burden on a provider. They are fixed, and are the lines in the charts.">
                     ${limitLines(stats.limits).map((line) => html`<div class="facts">${line}</div>`)}
                 </lcards-form-section>
+
                 ${left.length ? html`
                     <lcards-form-section header="Left over" icon="mdi:folder-alert-outline" nested ?outlined=${true} ?expanded=${true} data-section="left-over"
                         description="Folders in the weather cache that belong to no layer any more.">
                         ${left.map((folder) => html`
-                            <div class="layer" data-left-over=${`${folder.layer}|${folder.source}`}>
-                                <span class="name">${folder.layer}</span>
-                                <div class="facts"><code>${folder.source}</code> · ${folder.files} ${folder.files === 1 ? 'file' : 'files'}, ${sizeText(folder.bytes)}</div>
-                                <div class="controls"><div class="actions">
-                                    <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `left:${folder.layer}|${folder.source}`} @click=${() => this._deleteLeftOver(folder)}>Delete</ha-button>
-                                </div></div>
+                            <div class="left-row" data-left-over=${`${folder.layer}|${folder.source}`}>
+                                <div>
+                                    <span class="name">${folder.layer}</span>
+                                    <div class="facts"><code>${folder.source}</code> · ${folder.files} ${folder.files === 1 ? 'file' : 'files'}, ${sizeText(folder.bytes)}</div>
+                                </div>
+                                <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `left:${folder.layer}|${folder.source}`} @click=${() => this._deleteLeftOver(folder)}>Delete</ha-button>
                             </div>`)}
                     </lcards-form-section>` : nothing}
             </lcards-form-section>
@@ -781,6 +896,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .controls ha-selector { flex: 1 1 220px; max-width: 320px; }
         .actions { display: flex; gap: var(--ha-space-2); margin-inline-start: auto; }
         .actions.start { margin-inline-start: 0; }
+        .use-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ha-space-2); margin-bottom: var(--ha-space-2); }
+        .use-hosts, .use-metric { margin-bottom: var(--ha-space-2); }
+        .left-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ha-space-3); padding-block: var(--ha-space-1); }
+        lcards-weather-use-chart { margin-block: var(--ha-space-2); }
         .user-form ha-selector { display: block; max-width: 560px; }
         .area-body { display: contents; }
         .layer[data-area-feed] ha-selector { display: block; max-width: 320px; margin-top: var(--ha-space-2); }

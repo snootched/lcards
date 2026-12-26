@@ -14,6 +14,20 @@ export const sizeText = (bytes) => (bytes >= MB ? `${(bytes / MB).toFixed(1)} MB
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
+ * A feed's name from its counter's key: the layer's (with its source where the layer has several, or is
+ * no longer in the catalogue), or the area feed's.
+ * @param {string} key - `layer|source`, or `areas|feed` @param {any} [catalogue] @param {Record<string, any>} [areaFeeds]
+ * @returns {string}
+ */
+export function feedName(key, catalogue, areaFeeds = {}) {
+    const [layer, source] = key.split('|');
+    if (layer === 'areas') return areaFeeds?.[source]?.name ?? source;
+    const entry = catalogue?.layers?.[layer];
+    const several = (entry?.sources ?? []).length > 1;
+    return `${entry?.name ?? layer}${several || !entry ? ` (${catalogue?.sources?.[source]?.name ?? source})` : ''}`;
+}
+
+/**
  * @typedef {Object} UseRow
  * @property {string} key - the counter's key (`layer|source`, or `areas|feed`)
  * @property {string} layer @property {string} source @property {boolean} area
@@ -35,7 +49,6 @@ export function useRows(stats, catalogue, areaFeeds = {}) {
     const fields = stats.feed_fields ?? ['requests', 'bytes', 'stored', 'unchanged', 'failed'];
     const at = (/** @type {string} */ name) => fields.indexOf(name);
     const layers = catalogue?.layers ?? {};
-    const sourceName = (/** @type {string} */ id) => catalogue?.sources?.[id]?.name ?? id;
     /** @param {number[] | undefined} day */
     const dayText = (day) => {
         if (!day || !day[at('requests')]) return 'nothing asked for in the last 24 hours';
@@ -59,10 +72,9 @@ export function useRows(stats, catalogue, areaFeeds = {}) {
         const c = held.get(key);
         const day = stats.feeds?.[key]?.last_day;
         if (!c?.frames && !day?.[at('requests')]) continue;
-        const several = (layers[layer]?.sources ?? []).length > 1;
         rows.push({
             key, layer, source, area: false, inUse: c ? !!c.in_use : layers[layer]?.source === source,
-            name: `${layers[layer]?.name ?? layer}${several || !layers[layer] ? ` (${sourceName(source)})` : ''}`,
+            name: feedName(key, catalogue),
             held: `${count(c?.frames ?? 0, 'picture')}, ${sizeText(c?.bytes ?? 0)} now`,
             needs: c?.needs_bytes ? `about ${sizeText(c.needs_bytes)} when full (${count(c.needs_frames, 'picture')})` : c?.needs_frames ? `${count(c.needs_frames, 'picture')} when full` : '',
             day: dayText(day), frames: c?.frames ?? 0, failed: day?.[at('failed')] ?? 0
@@ -72,7 +84,7 @@ export function useRows(stats, catalogue, areaFeeds = {}) {
         const feed = key.slice('areas|'.length);
         const day = stats.feeds[key].last_day;
         if (!day?.[at('requests')]) continue;
-        rows.push({ key, layer: '', source: feed, area: true, inUse: true, name: areaFeeds[feed]?.name ?? feed, held: '', needs: '', day: dayText(day), frames: 0, failed: day[at('failed')] ?? 0 });
+        rows.push({ key, layer: '', source: feed, area: true, inUse: true, name: feedName(key, catalogue, areaFeeds), held: '', needs: '', day: dayText(day), frames: 0, failed: day[at('failed')] ?? 0 });
     }
     return rows;
 }

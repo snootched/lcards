@@ -312,3 +312,72 @@ test('Use: what a feed asked for and holds is counted, with the limits; administ
     });
     await expect(admin.call({ type: 'lcards/weather/cache/delete_left_over', layer: 'test_clouds', source: 'test_source' })).rejects.toThrow(/Not a left-over folder/);
 });
+
+test('the Use section: charts with the limits as lines, drawn from the counters and kept up to date without a reload', async ({ page }) => {
+    test.setTimeout(150_000);
+    const probe = await admin.call({ type: 'lcards/weather/stats' }).catch((e) => e);
+    test.skip(probe?.code === 'unknown_command', 'this Home Assistant runs the integration from before the counters: restart it');
+    const live = await admin.subscribe({ type: 'lcards/weather/stats/subscribe' }, () => {}).then((stop) => { held.push(stop); return true; }, () => false);
+    await settings({ layers: { test_clouds: { enabled: true }, test_rain: { enabled: true } } });
+    await hold(['test_clouds', 'test_rain']);
+    await admin.callService('lcards', 'weather_refresh', { layer: 'test_clouds' });
+    await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    /** @type {string[]} */
+    const errors = [];
+    page.on('pageerror', (e) => { if (/lcards/i.test(`${e.message}\n${e.stack}`)) errors.push(e.message); });
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await page.setViewportSize({ width: 1300, height: 1400 });
+    await page.goto(`${HA_URL}/lcards-config?tab=weather`);
+    const use = page.locator('lcards-weather-sources-tab lcards-form-section[data-section="use"]');
+    await expect(use).toBeVisible({ timeout: 40_000 });
+    // closed, the section has loaded no chart; a click on its header opens it
+    await use.getByText('Use', { exact: true }).first().click();
+    const drawn = (name) => use.locator(`lcards-weather-use-chart[data-chart="${name}"]`).evaluate((el) => {
+        const o = /** @type {any} */ (el).drawn;
+        return o ? { series: o.series.map((s) => ({ name: s.name, type: s.type, last: s.data.at(-1), mark: s.markLine?.data?.[0] ?? null, label: s.markLine?.label?.formatter ?? null })), slots: (o.xAxis?.data ?? o.yAxis?.data ?? []).length } : null;
+    });
+    await expect.poll(() => drawn('requests'), { timeout: 40_000 }).not.toBeNull();
+    // requests to the suite's own provider: the last 24 hours as a line against the limit, on one scale with the bars
+    await use.locator('.use-hosts ha-button', { hasText: String(FIXTURE_PORT) }).click().catch(() => {});
+    await expect.poll(async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours')?.last ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    const requests = await drawn('requests');
+    expect(requests.slots).toBe(48);
+    expect(requests.series.find((s) => s.name === 'Last 24 hours')).toMatchObject({ type: 'line', mark: { yAxis: 2000 }, label: 'Limit: 2,000 in 24 hours' });
+    expect(requests.series.find((s) => s.name === 'Alert checks, last 24 hours').mark).toEqual({ yAxis: 600 });
+    // by layer, and the cache against its size
+    expect((await drawn('layers')).series.some((s) => s.name === 'Test clouds')).toBe(true);
+    const cache = await drawn('cache');
+    expect(cache.series.map((s) => s.name)).toEqual(['Now', 'When full']);
+    expect(cache.series[1].label).toMatch(/^Cache size: [\d,]+ MB$/);
+    await page.screenshot({ path: 'test-results/weather-use.png', fullPage: true });
+    // 30 days: a day's bar against the day's limit
+    await use.locator('.use-span ha-button', { hasText: '30 days' }).click();
+    await expect.poll(async () => (await drawn('requests')).slots, { timeout: 10_000 }).toBe(30);
+    expect((await drawn('requests')).series[0].label).toBe('Limit: 2,000 a day');
+    await use.locator('.use-span ha-button', { hasText: '48 hours' }).click();
+    await expect.poll(async () => (await drawn('requests')).slots, { timeout: 10_000 }).toBe(48);
+    // the limits in words, and a line per layer with Clear
+    await use.locator('lcards-form-section[data-section="limits"]').getByText('Limits', { exact: true }).first().click();
+    await expect(use.locator('lcards-form-section[data-section="limits"]')).toContainText('at most 2,000 requests in 24 hours');
+    await use.locator('lcards-form-section[data-section="use-list"]').getByText('Layers and feeds', { exact: true }).first().click();
+    const row = use.locator('[data-use="test_clouds|test_source"]');
+    await expect(row.locator('.facts').first()).toContainText(/\d+ pictures?, .* now/);
+    await expect(row.locator('[data-use-day]')).toContainText(/last 24 hours: [\d,]+ requests?, /);
+
+    // Live: another request is counted on the page with no reload and nothing pressed
+    test.skip(!live, 'this Home Assistant runs the integration from before the live counters: restart it');
+    const total = async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours').last;
+    const before = await total();
+    await admin.callService('lcards', 'weather_refresh', { layer: 'test_rain' });
+    await expect.poll(total, { timeout: 20_000 }).toBeGreaterThan(before);
+    // Clear on a layer's line empties that source alone, and its line follows by itself
+    await row.locator('ha-button[data-action="clear-feed"]').click();
+    await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 15_000 }).toBe(0);
+    await expect(row.locator('.facts').first()).toContainText('0 pictures', { timeout: 15_000 });
+    expect(errors).toEqual([]);
+});
