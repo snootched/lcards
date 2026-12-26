@@ -487,8 +487,14 @@ async def main():
         status = manager.status()["layers"]["user_tiles"]
         check("a picture one of whose tiles failed is not stored, and the layer says why", manager.frames("user_tiles")["frames"] == stored and "1 of 4 tiles failed" in str(status["error"]), str(status["error"]))
         check("and is asked for again soon, not at its next refresh", 0 < manager._st("user_tiles")["next"] - time.time() <= policy.RETRY_FIRST + 1)  # noqa: SLF001
+        # a card is told that the layer fails (not why): its frame list says so, and pages hear of it once
+        told = [e for e in events if e.get("action") == "weather_status" and e.get("layer") == "user_tiles"]
+        check("pages are told when a layer starts to fail, and its frame list says it fails", manager.frames("user_tiles").get("failing") is True and len(told) == 1 and "error" not in manager.frames("user_tiles"), json.dumps(told))
+        await go("user_tiles")
+        check("the same failure again is not news", len([e for e in events if e.get("action") == "weather_status" and e.get("layer") == "user_tiles"]) == 1)
         source.fail_tile, source.no_tile = None, (1, 1, 0)
         await go("user_tiles")
+        check("and when it works again", "failing" not in manager.frames("user_tiles") and len([e for e in events if e.get("action") == "weather_status" and e.get("layer") == "user_tiles"]) == 2)
         got = await manager.async_frame("user_tiles", None)
         status = manager.status()["layers"]["user_tiles"]
         check("the next try stores it; a tile that is simply not there is left clear", status["error"] is None and got[0] == "frame" and pixels(got[2]).getpixel((40, 14))[3] == 0 and pixels(got[2]).getpixel((20, 14)) == (255, 0, 0, 255), f"{status['error']} {got[0]}")

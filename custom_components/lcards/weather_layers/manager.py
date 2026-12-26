@@ -384,13 +384,20 @@ class WeatherManager:
             self._busy.discard(layer)
         now = time.time()
         if outcome is None:
+            was_failing = state["failures"] > 0
             state.update(failures=0, error=None, error_at=None, failing_since=None, next=policy.next_check(now, feed["refresh"], random.random()))
+            if was_failing:
+                # (it works again: a card takes UPDATE FAILED off the layer's tag)
+                self.hass.bus.async_fire(EVENT, {"action": "weather_status", "layer": layer})
         elif outcome == "wait":  # over the request budget: the next cycle
             state["next"] = policy.next_check(now, feed["refresh"], random.random())
         else:
             state["failures"] += 1
             if state["failures"] == 1:  # one warning per streak, not per attempt
                 _LOGGER.warning("LCARdS: weather layer %s could not be fetched: %s", layer, outcome)
+                # Open pages read the layer's frame list again: it says the layer fails (never why:
+                # the reason is in the status, and a user layer's only for an administrator)
+                self.hass.bus.async_fire(EVENT, {"action": "weather_status", "layer": layer})
             state.update(error=outcome, error_at=now, next=now + policy.retry_delay(state["failures"]))
             if state["failing_since"] is None:
                 state["failing_since"] = now
@@ -736,11 +743,15 @@ class WeatherManager:
             return None
         held = self._caps.get((layer, feed["source"]))
         index = self._index(layer, feed)
-        return {
+        out = {
             "contract": policy.CONTRACT, "layer": layer, "source": feed["source"],
             "offered": policy.offered(feed, held["data"] if held else None, time.time()),
             "frames": [policy.public_frame(f) for f in index["frames"]],
         }
+        if self._st(layer)["failures"] > 0:
+            # the last scheduled fetch failed: a card says UPDATE FAILED over the last picture it has
+            out["failing"] = True
+        return out
 
     async def async_frame(self, layer: str, when: float | None, width=None) -> tuple:
         """What the endpoint answers for a time (None: the newest).

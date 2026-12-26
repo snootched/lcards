@@ -199,6 +199,14 @@ test('source tags: the credit line, the name and the data time of each visible l
     expect(lines[0]).toMatch(/^SAMPLE SATELLITE · CLOUDS · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
     expect(lines[1]).toMatch(/^SAMPLE SATELLITE · PRECIPITATION RATE · \d+ [A-Z]{3} \d\d:\d\d$/);
 
+    // a layer whose last fetch failed says so and keeps its last picture's time; when it works again the words go
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', true));
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/^SAMPLE SATELLITE · CLOUDS · RECEIVED \d+ [A-Z]{3} \d\d:\d\d · UPDATE FAILED$/);
+    expect((await tags(page))[1]).toMatch(/^SAMPLE SATELLITE · PRECIPITATION RATE · \d+ [A-Z]{3} \d\d:\d\d$/);
+    expect((await layers(page)).layers.clouds.state).toBe('ok');
+    await page.evaluate(() => /** @type {any} */ (window).__weather.setLayerFailing('clouds', false));
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/^SAMPLE SATELLITE · CLOUDS · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/);
+
     // a layer nobody enabled says so, and asks for nothing
     await write(page, { 'sea.on': true });
     await expect.poll(async () => tags(page), { timeout: 5000 }).toContainEqual('SAMPLE SATELLITE · SEA TEMPERATURE · NOT ENABLED');

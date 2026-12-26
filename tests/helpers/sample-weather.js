@@ -115,6 +115,8 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
     }
     /** @type {Map<string, Set<() => void>>} */
     const watchers = new Map();
+    /** Layers whose last fetch failed (setLayerFailing) */
+    const failing = new Set();
     const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
     const resolve = (written) => {
         const id = clean(written);
@@ -150,7 +152,13 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
         },
         frames(written) {
             const id = resolve(written);
-            return id ? { contract: 1, layer: id, source: LAYERS[id].source, offered: offered[id], frames: frames[id].map((f) => ({ ...f, fetched: f.time, bytes: 1000, empty: false })) } : null;
+            return id ? { contract: 1, layer: id, source: LAYERS[id].source, offered: offered[id], ...(failing.has(id) ? { failing: true } : {}), frames: frames[id].map((f) => ({ ...f, fetched: f.time, bytes: 1000, empty: false })) } : null;
+        },
+        /** A layer's last fetch failed (true), or went well again: its frame list says so, and its watchers hear */
+        setLayerFailing(written, on) {
+            const id = resolve(written) ?? clean(written);
+            if (on) failing.add(id); else failing.delete(id);
+            for (const callback of [...(watchers.get(id) ?? [])]) callback();
         },
         watch(written, callback) {
             const id = resolve(written) ?? clean(written);

@@ -205,7 +205,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | Route | Returns |
 | --- | --- |
 | `GET /api/lcards/weather/catalogue` | The catalogue, with `enabled` and `available` added to each layer |
-| `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty", "extent" }] }`. `extent` is listed only for a picture of a box. `offered` is what the source has; `frames` is what the cache holds |
+| `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty", "extent" }] }`. `extent` is listed only for a picture of a box. `offered` is what the source has; `frames` is what the cache holds. `"failing": true` is added while the last scheduled fetch of the layer failed (never the reason: that is in the status) |
 | `GET /api/lcards/weather/{layer}/latest` | The newest cached frame |
 | `GET /api/lcards/weather/{layer}/legend` | A field layer's legend picture (`legend.image`), fetched from the source once and kept for 30 days. 404 for a layer without one |
 | `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
@@ -227,7 +227,7 @@ The same data is available over the WebSocket connection:
 | `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included. The error of a user layer can name its host, so anyone but an administrator reads `the last fetch failed` in its place; the same holds for an area feed of the user's own |
 | `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
 
-When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling. A layer whose cache was cleared fires it with `time: null`. When an administrator changes the weather settings (a layer enabled, another source chosen) it fires `action: weather_settings`, and consumers read the catalogue again.
+When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling. When a layer's fetch starts to fail, and when it works again, it fires `action: weather_status` with `layer` (once each, not per attempt), and consumers read the layer's frame list again. A layer whose cache was cleared fires it with `time: null`. When an administrator changes the weather settings (a layer enabled, another source chosen) it fires `action: weather_settings`, and consumers read the catalogue again.
 
 ---
 
@@ -310,7 +310,7 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 | `· STALE` | The frame is older than twice the layer's `step` plus its delay |
 | `· LOADING` | Until a frame arrives |
 | `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
-| `· UPDATE FAILED` | An area feed whose last fetch failed: what is drawn is from the time in the tag |
+| `· UPDATE FAILED` | A layer or an area feed whose last fetch failed: what is drawn is from the time in the tag. A layer's frame list carries `"failing": true` while that is so |
 | `· NO SERVICE` | The integration lacks `weather_layers` |
 | `· NOT ENABLED` | The layer is not enabled on the Weather sources page, or its source needs a key |
 

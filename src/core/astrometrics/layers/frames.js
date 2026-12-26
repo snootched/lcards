@@ -194,7 +194,7 @@ export function tagRun(iso) {
  * @property {string} id - the layer's id on its sphere
  * @property {string} layer - the catalogue id
  * @property {string} name @property {string} credit - the source's short credit line
- * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off' | 'failing'} state - failing: an area feed whose last fetch failed
+ * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off' | 'failing'} state - failing: a layer or an area feed whose last fetch failed (what it shows is the last it received)
  * @property {string | null} dataTime @property {string | null} basis @property {string | null} run
  * @property {boolean} stale
  * @property {any} source - the source's catalogue entry (the credits panel)

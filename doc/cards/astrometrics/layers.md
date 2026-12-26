@@ -164,7 +164,7 @@ objects:
 
 - A tap on the tags opens a panel on the card with each provider's full credit, its page and its licence. Nothing opens outside the dashboard unless you tap a link in the panel.
 - The time is in your own time zone. RECEIVED before it means the provider gives no time for its picture, so it is the time your server fetched it. A forecast adds its model run.
-- The end of a line tells you when something is off: STALE (the data is older than it should be), LOADING, NO DATA, NOT ENABLED or NO SERVICE.
+- The end of a line tells you when something is off: STALE (the data is older than it should be), UPDATE FAILED (your server could not fetch the layer the last time it tried: the picture is the last good one, from the time in the line), LOADING, NO DATA, NOT ENABLED or NO SERVICE. An administrator reads why a fetch failed on the Weather sources page.
 - An [area feed](./objects/surfaces#areas) has a line too, above the layers. It ends in UPDATE FAILED when your server could not fetch the feed: the areas you see are from the time in the line.
 
 ```yaml live

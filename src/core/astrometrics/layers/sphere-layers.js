@@ -95,6 +95,7 @@ async function loadPicture(url, width) {
  * @property {string | null} loading - the key being loaded
  * @property {string | null} lastPick @property {number} pickedAt
  * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off'} state @property {boolean} stale
+ * @property {boolean} [failing] - the integration's last fetch of the layer failed (its frame list says so)
  * @property {string | null} none - a time the endpoint had nothing for (until the frame list changes)
  * @property {(() => void) | null} unwatch @property {any} timer @property {any} retry
  * @property {string | null} asked - the time the integration was last asked to fetch @property {number} askedAt
@@ -478,7 +479,12 @@ export function sphereLayers(cfg, ctx, o) {
   function watch(l) {
     const f = /** @type {FeedState} */ (l.feed);
     if (f.unwatch || !weather) { step(l, true); return; }
-    f.unwatch = weather.watch(l.def.layer, () => { f.none = null; f.resolved.clear(); step(l, true); update(); });
+    f.unwatch = weather.watch(l.def.layer, () => {
+      f.none = null; f.resolved.clear(); step(l, true); update();
+      // (the list says whether the layer's fetch fails: its tag follows)
+      const failing = weather.frames(l.def.layer)?.failing === true;
+      if (failing !== f.failing) { f.failing = failing; tagsChanged(); }
+    });
     f.timer = setInterval(() => step(l), PICK_REST);
     step(l, true);
   }
@@ -643,10 +649,12 @@ export function sphereLayers(cfg, ctx, o) {
         const meta = key && (f.state === 'ok' || f.state === 'loading') ? f.meta.get(key) : undefined;
         const want = l.def.time === 'clock' ? (ctx.date?.() ?? Date.now()) : l.def.time === 'latest' ? Date.now() : l.def.time;
         const stale = f.state === 'ok' && !!meta && isStale(info?.time, meta.dataTime, want);
+        // the integration's last fetch of the layer failed: the picture on show is the last good one
+        const failing = f.state === 'ok' && weather?.frames(l.def.layer)?.failing === true;
         /** @type {import('./frames.js').LayerTag} */
         const tag = {
           id: l.def.id, layer: info?.id ?? /** @type {string} */ (l.def.layer), name: info?.name ?? /** @type {string} */ (l.def.layer),
-          credit: info?.credit?.credit_short ?? '', state: f.state,
+          credit: info?.credit?.credit_short ?? '', state: failing ? 'failing' : f.state,
           dataTime: meta?.dataTime ?? null, basis: meta?.basis ?? null, run: meta?.run ?? null,
           stale, source: info?.credit ?? null,
           kind: info?.kind, unit: info?.unit, legend: !!info?.legend?.image

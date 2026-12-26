@@ -430,7 +430,8 @@ export class WeatherLayerService extends BaseService {
         }
         if (payload?.action === 'weather_started') this.restarted();
         else if (payload?.action === 'weather_settings') this._reload();
-        else if (payload?.action === 'weather_frame' && typeof payload.layer === 'string') {
+        // (`weather_status`: a layer's fetch started to fail, or works again; its frame list says which)
+        else if ((payload?.action === 'weather_frame' || payload?.action === 'weather_status') && typeof payload.layer === 'string') {
             if ([...this._watchers.keys()].some((key) => this.resolve(key) === payload.layer)) this._loadFrames(payload.layer);
             else for (const callback of [...this._listeners]) callback();
         }
