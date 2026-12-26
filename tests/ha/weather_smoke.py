@@ -602,6 +602,19 @@ async def main():
         good = manager.area_answer("test_alerts", "en")
         check("the same areas received again: pages are told and the time moves", told() == 3 and manager._ast("test_alerts")["fetched"] > before and "error" not in good[1], str(told()))  # noqa: SLF001
         check("the answer has what a source tag needs: the name, the credit without the key's place, the refresh", good[1]["name"] == "Test alerts" and good[1]["credit"].get("credit_short") and "auth" not in good[1]["credit"] and good[1]["refresh"] == 300, json.dumps(good[1]["credit"]))
+        # how often it is checked is a setting: a shorter one brings the next check forward
+        state = manager._ast("test_alerts")  # noqa: SLF001
+        error = await manager.async_set({"areas": {"test_alerts": {"refresh": 1800}}})
+        state["next"] = 0.0
+        await look()
+        wait = state["next"] - time.time()
+        shown = manager.area_answer("test_alerts", "en")[1]["refresh"]
+        check("a feed set to 30 minutes is checked 30 minutes later, and pages are told so", error is None and 1700 < wait <= 1980 and shown == 1800 and manager.area_list()["test_alerts"]["refresh"] == 1800, f"{error} {wait:.0f} {shown}")
+        await manager.async_set({"areas": {"test_alerts": {"refresh": 300}}})
+        wait = state["next"] - time.time()
+        check("set back to 5 minutes, the next check is at most 5 minutes away", 0 < wait <= 300, f"{wait:.0f}")
+        error = await manager.async_set({"areas": {"test_alerts": {"refresh": 60}}})
+        check("another length is refused", isinstance(error, str) and "refresh" in error, str(error))
         # the host's requests for the day are spent: alerts still go, pictures wait
         spent = [time.time() - 100.0] * policy.BUDGET_PER_DAY
         host = policy.host_of(base)

@@ -48,7 +48,7 @@ test('an area feed of your own: what the form asks for', () => {
     assert.match(areaDraftProblems(good, { taken: ['user_my_alerts'] }).name, /Another feed/);
     assert.match(areaDraftProblems({ ...good, url: 'http://192.168.1.5/a.json' }).url, /https/);
     assert.deepEqual(areaDraftProblems({ ...good, url: 'http://192.168.1.5/a.json' }, { allowLocal: true }), {});
-    assert.match(areaDraftProblems({ ...good, refresh: 2 }).refresh, /every 5 minutes/);
+    assert.equal('refresh' in emptyAreaDraft(), false, 'how often it is checked is a setting of the feed, not of the form');
 });
 
 test('the dates one drawing is good for: from the last start or end to the next, of the areas that could show', () => {

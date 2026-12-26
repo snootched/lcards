@@ -74,6 +74,7 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 - **Weather alerts, Canada** (`alerts_canada`) is built in: the warnings, watches, advisories and statements of Environment and Climate Change Canada, with their outlines.
 - A feed is off until you switch it on. Under an enabled feed the row says how many areas it holds and when it was last fetched.
 - **Language:** a feed in more than one language follows Home Assistant's language. The Language choice sets it for everyone: Auto, English or French.
+- **Check for changes:** how often an enabled feed is checked while a display shows it: every 5, 10, 15 or 30 minutes, 10 unless an administrator chooses another. A new alert can appear on a display that much later than its source publishes it.
 - **A feed of your own:** with **Allow your own layers** on, **Add a feed of your own** takes the address of a GeoJSON feature collection with polygons, and the credit its source asks for. It gets an id that starts with `user_`.
 
 ```yaml
@@ -92,9 +93,9 @@ objects:
 ::: details More about area feeds
 - **For display only.** Alerts are shown as received, unchanged, and can be late or missing. Follow your official weather service.
 - **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
-- **What is fetched:** the whole feed in one request, every 5 minutes while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
+- **What is fetched:** the whole feed in one request, as often as **Check for changes** says and only while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
 - **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
-- The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB, checked no more often than every 5 minutes.
+- The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB.
 - The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
 :::
 

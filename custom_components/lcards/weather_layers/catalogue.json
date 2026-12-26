@@ -490,7 +490,7 @@
       "params": { "f": "json", "limit": "1000" },
       "reader": "eccc_alerts",
       "languages": ["en", "fr"],
-      "refresh": 300,
+      "refresh": 600,
       "coverage": [-145.27, 37.3, -48.11, 87.61]
     }
   }

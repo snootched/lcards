@@ -251,6 +251,9 @@ class WeatherManager:
     def area_enabled(self, fid: str) -> bool:
         return bool(((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("enabled"))
 
+    def _area_refresh(self, fid: str, feed: dict) -> int:
+        return areas.refresh_of(fid, feed, self.settings["areas"])
+
     def area_list(self) -> dict:
         return areas.public_feeds(self.feeds, self.settings["areas"], self.catalogue["sources"], self._area_state)
 
@@ -274,7 +277,7 @@ class WeatherManager:
         payload["contract"] = policy.CONTRACT
         # (what the card's source tag needs: who made it, and how old is too old)
         source = self.catalogue["sources"].get(feed["source"]) or {}
-        payload.update(name=feed["name"], refresh=feed["refresh"], credit={k: v for k, v in source.items() if k != "auth"})
+        payload.update(name=feed["name"], refresh=self._area_refresh(fid, feed), credit={k: v for k, v in source.items() if k != "auth"})
         if state["error"]:
             payload["error"] = state["error"]
         return "ok", payload, areas.etag(payload)
@@ -315,10 +318,10 @@ class WeatherManager:
             self._area_busy.discard(fid)
         now = time.time()
         if outcome is None:
-            state.update(failures=0, error=None, next=policy.next_check(now, feed["refresh"], random.random()))
+            state.update(failures=0, error=None, next=policy.next_check(now, self._area_refresh(fid, feed), random.random()))
             self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
         elif outcome == "wait":
-            state["next"] = policy.next_check(now, feed["refresh"], random.random())
+            state["next"] = policy.next_check(now, self._area_refresh(fid, feed), random.random())
         else:
             state["failures"] += 1
             if state["failures"] == 1:
@@ -880,7 +883,7 @@ class WeatherManager:
         """Merge settings; a layer switched off loses its frames, and the schedule looks again."""
         before = {lid: e.get("enabled") for lid, e in self.settings["layers"].items()}
         local = self.settings["allow_local_sources"]
-        areas_on = {fid for fid in self.feeds if self.area_enabled(fid)}
+        areas_on = {fid: self._area_refresh(fid, feed) for fid, feed in self.feeds.items() if self.area_enabled(fid)}
         had = {key: json.dumps((self.settings["user"]["layers"].get(key[1]) or {}).get("fetch"), sort_keys=True) for key in self.indexes if key[1].startswith(policy.USER_PREFIX)}
         error = await self.store.async_merge(changes)
         if error:
@@ -907,9 +910,15 @@ class WeatherManager:
             if fid not in self.feeds or not self.area_enabled(fid):
                 self._area_state.pop(fid, None)
                 await self.hass.async_add_executor_job(_write_areas, self.root, fid, None)
-        for fid in self.feeds:
-            if self.area_enabled(fid) and fid not in areas_on:
-                self._ast(fid)["next"] = min(self._ast(fid)["next"], time.time())
+        # One checked more often from now on does not wait out its old, longer time first.
+        for fid, feed in self.feeds.items():
+            if not self.area_enabled(fid):
+                continue
+            state, refresh = self._ast(fid), self._area_refresh(fid, feed)
+            if fid not in areas_on:
+                state["next"] = min(state["next"], time.time())
+            elif refresh < areas_on[fid]:
+                state["next"] = min(state["next"], time.time() + refresh)
         await self._evict()
         # Open pages read the catalogue again: what is enabled, and from which source, may have changed.
         self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})

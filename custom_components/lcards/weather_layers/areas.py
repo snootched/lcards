@@ -25,7 +25,9 @@ USER_PREFIX = "user_"
 READERS = ("eccc_alerts", "geojson")
 KINDS = ("warning", "watch", "advisory", "statement")
 LANGUAGES = ("auto", "en", "fr")
-MIN_REFRESH = 300
+# How often a feed is checked, seconds: the choices an administrator has, and what holds until one is made
+REFRESH_CHOICES = (300, 600, 900, 1800)
+DEFAULT_REFRESH = 600
 MAX_BYTES = 2_000_000
 MAX_AREAS = 500
 MAX_POINTS = 30_000
@@ -134,10 +136,7 @@ def read_user_feed(fid, entry, url_problem, allow_local: bool = False) -> tuple[
     why = url_problem(entry.get("url"), allow_local)
     if why:
         return None, f"url: {why}"
-    refresh = entry.get("refresh", 600)
-    if not isinstance(refresh, int) or isinstance(refresh, bool) or refresh < MIN_REFRESH:
-        return None, f"refresh: at least {MIN_REFRESH} seconds"
-    feed = {"name": name.strip(), "source": fid, "url": entry["url"], "reader": "geojson", "refresh": refresh, "user": True}
+    feed = {"name": name.strip(), "source": fid, "url": entry["url"], "reader": "geojson", "refresh": DEFAULT_REFRESH, "user": True}
     source = {"name": name.strip(), "url": link, "credit": credit.strip(), "credit_short": credit.strip()[:120], "requires_key": False, "user": True}
     return (feed, source), None
 
@@ -373,6 +372,16 @@ def empty_settings() -> dict:
     return {"feeds": {}, "user": {"feeds": {}, "sources": {}}}
 
 
+def _is_choice(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value in REFRESH_CHOICES
+
+
+def refresh_of(fid: str, feed: dict, settings: dict) -> int:
+    """Seconds between checks of a feed: the administrator's choice, else the feed's own."""
+    chosen = ((settings.get("feeds") or {}).get(fid) or {}).get("refresh")
+    return chosen if _is_choice(chosen) else feed["refresh"]
+
+
 def effective(base: dict, settings: dict, allowed: bool) -> dict:
     """The feeds in use: the built-in ones, and the user's own while user layers are allowed."""
     out = dict(base)
@@ -401,6 +410,8 @@ def read_settings(raw, base: dict, url_problem, allowed: bool, allow_local: bool
             kept = {"enabled": entry.get("enabled") is True}
             if entry.get("language") in LANGUAGES:
                 kept["language"] = entry["language"]
+            if _is_choice(entry.get("refresh")):
+                kept["refresh"] = entry["refresh"]
             out["feeds"][fid] = kept
     return out
 
@@ -408,8 +419,9 @@ def read_settings(raw, base: dict, url_problem, allowed: bool, allow_local: bool
 def merge_settings(settings: dict, changes, base: dict, url_problem, allowed: bool, allow_local: bool) -> tuple[dict | None, str | None]:
     """Area settings with ``changes`` merged in, or an error naming the field.
 
-    ``changes`` may hold ``areas``: ``{id: {"enabled": bool, "language": auto|en|fr}}`` and
-    ``user_areas``: ``{id: {"name", "url", "credit", "credit_url", "refresh"?, "confirm_rights": true}}``
+    ``changes`` may hold ``areas``: ``{id: {"enabled": bool, "language": auto|en|fr,
+    "refresh": one of REFRESH_CHOICES}}`` and
+    ``user_areas``: ``{id: {"name", "url", "credit", "credit_url", "confirm_rights": true}}``
     to add or change a feed of the user's own (a new one is enabled), or null to remove it.
     """
     out = {
@@ -455,6 +467,8 @@ def merge_settings(settings: dict, changes, base: dict, url_problem, allowed: bo
                     kept["enabled"] = value
                 elif key == "language" and value in LANGUAGES:
                     kept["language"] = value
+                elif key == "refresh" and _is_choice(value):
+                    kept["refresh"] = value
                 else:
                     return None, f"areas.{fid}.{key}: not a setting, or not a value it takes"
     # a feed that no longer passes (local sources switched off) says so, and stops the change
@@ -476,7 +490,7 @@ def public_feeds(feeds: dict, settings: dict, sources: dict, state: dict) -> dic
         out[fid] = {
             "name": feed["name"], "source": feed["source"], "credit": sources.get(feed["source"]),
             "enabled": bool(entry.get("enabled")), "language": entry.get("language", "auto"), "languages": feed.get("languages") or [],
-            "refresh": feed["refresh"], "coverage": feed.get("coverage"), "user": bool(feed.get("user")),
+            "refresh": refresh_of(fid, feed, settings), "coverage": feed.get("coverage"), "user": bool(feed.get("user")),
             "count": len(st.get("areas") or []), "fetched": _iso(st.get("fetched")), "error": st.get("error"),
         }
     return out

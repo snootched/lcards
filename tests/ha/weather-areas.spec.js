@@ -133,6 +133,15 @@ test('the Weather sources page: the Area feeds section lists the feeds, and a fe
     await expect.poll(async () => (await feeds()).user_test_page_feed?.name, { timeout: 10_000 }).toBe('Test page feed');
     await expect(form).toBeHidden();
     await expect(section.locator('[data-area-feed="user_test_page_feed"] .name')).toHaveText('Test page feed');
+    // how often it is checked: 10 minutes until chosen here
+    expect((await feeds()).user_test_page_feed.refresh).toBe(600);
+    const often = section.locator('ha-selector[data-area-refresh="user_test_page_feed"]');
+    await expect(often).toContainText('Every 10 minutes');
+    await expect(often).toContainText('A new alert can appear on a display up to about 10 minutes after the source publishes it.');
+    await often.locator('ha-picker-field').click();
+    await often.locator('ha-dropdown-item').filter({ hasText: 'Every 30 minutes' }).first().click();
+    await expect.poll(async () => (await feeds()).user_test_page_feed.refresh, { timeout: 10_000 }).toBe(1800);
+    await expect(often).toContainText('up to about 30 minutes after');
     await page.screenshot({ path: 'test-results/weather-area-feeds.png', fullPage: true });
     await settings({ user_areas: { user_test_page_feed: null } });
 });

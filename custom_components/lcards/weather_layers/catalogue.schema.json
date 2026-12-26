@@ -45,7 +45,7 @@
           "params": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Query parameters sent with the request." },
           "reader": { "enum": ["eccc_alerts", "geojson"], "description": "How its features are read into the common shape: a provider's own fields, or the usual GeoJSON alert fields." },
           "languages": { "type": "array", "items": { "enum": ["en", "fr"] }, "description": "The languages its texts come in." },
-          "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks while a display shows it." },
+          "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks while a display shows it, until an administrator chooses 5, 10, 15 or 30 minutes." },
           "coverage": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "The box it covers: [west, south, east, north]." }
         }
       }

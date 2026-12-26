@@ -36,6 +36,8 @@ import { emptyAreaDraft, areaDraftProblems, emptyDraft, exampleDraft, draftFromL
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
+/** How often an area feed is checked, seconds (areas.py REFRESH_CHOICES) */
+const AREA_REFRESH_CHOICES = [5, 10, 15, 30].map((m) => ({ value: String(m * 60), label: `Every ${m} minutes` }));
 const MB = 1024 * 1024;
 
 /** `PT3H` as words @param {string | undefined} iso @returns {string} */
@@ -531,7 +533,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._areaTried = true;
         if (Object.keys(areaDraftProblems(d, { taken: Object.keys(this._areaFeeds), allowLocal: !!this._settings?.allow_local_sources })).length) return;
         const id = userLayerId(d.name);
-        const entry = { name: d.name.trim(), url: d.url.trim(), credit: d.credit.trim(), credit_url: d.creditUrl.trim(), refresh: Math.round(Math.max(MIN_REFRESH_MINUTES, d.refresh) * 60), confirm_rights: d.rights };
+        const entry = { name: d.name.trim(), url: d.url.trim(), credit: d.credit.trim(), credit_url: d.creditUrl.trim(), confirm_rights: d.rights };
         if (await this._set({ user_areas: { [id]: entry } }, 'area:save')) { this._areaDraft = null; this._areaTried = false; }
     }
 
@@ -565,7 +567,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                             <div class="area-body">
                                 <div class="facts"><code>${id}</code> · ${[
                                     feed.credit?.name ?? feed.source,
-                                    `every ${Math.round(feed.refresh / 60)} minutes`,
+                                    `checked every ${Math.round(feed.refresh / 60)} minutes`,
                                     ...(feed.enabled ? [`${feed.count} ${feed.count === 1 ? 'area' : 'areas'}`, `last fetched ${whenText(feed.fetched)}`] : []),
                                 ].join(' · ')}</div>
                                 ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
@@ -575,6 +577,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                         .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
                                     </ha-selector>` : nothing}
+                                ${admin && feed.enabled ? html`
+                                    <ha-selector .hass=${this.hass} .label=${'Check for changes'} .value=${String(feed.refresh)} data-area-refresh=${id}
+                                        .helper=${`A new alert can appear on a display up to about ${Math.round(feed.refresh / 60)} minutes after the source publishes it. The feed is checked only while a display shows it.`}
+                                        .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES } }}
+                                        @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (v && v !== feed.refresh) this._set({ areas: { [id]: { refresh: v } } }); }}>
+                                    </ha-selector>` : nothing}
                                 ${admin && feed.user ? html`<div class="actions start"><ha-button appearance="plain" variant="danger" @click=${() => this._set({ user_areas: { [id]: null } }, `area:remove:${id}`)}>Remove</ha-button></div>` : nothing}
                             </div>
                         </div>`)}
@@ -583,7 +591,6 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <lcards-form-section header="New area feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
                         ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
                         ${field('url', 'Address', { text: {} }, 'The address of a GeoJSON feature collection with polygons, such as https://alerts.example.org/active.geojson. Never put a key in the address.')}
-                        ${field('refresh', 'Check for changes every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } }, `At least ${MIN_REFRESH_MINUTES} minutes. A feed is only checked while a display shows it.`)}
                         ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show.')}
                         ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
                         ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms.')}

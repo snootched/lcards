@@ -43,7 +43,7 @@ test('the catalogue has the Canadian alerts feed, and a bad feed is left out', {
     assert.deepEqual(Object.keys(out[0]), ['alerts_canada']);
     assert.equal(out[0].alerts_canada.source, 'eccc');
     assert.equal(out[0].alerts_canada.reader, 'eccc_alerts');
-    assert.ok(out[0].alerts_canada.refresh >= 300);
+    assert.equal(out[0].alerts_canada.refresh, 600, 'every 10 minutes until an administrator chooses');
     assert.deepEqual(out[1], []);
     assert.deepEqual(out[2], ['alerts_canada']);
     assert.equal(out[3], 3);
@@ -154,7 +154,6 @@ merge({"allow_user_layers": True})
 merge({"user_areas": {"user_mine": {**data["own"], "confirm_rights": False}}})
 merge({"user_areas": {"mine": data["own"]}})
 merge({"user_areas": {"user_mine": {**data["own"], "url": "http://192.168.1.5/alerts.json"}}})
-merge({"user_areas": {"user_mine": {**data["own"], "refresh": 60}}})
 merge({"user_areas": {"user_mine": data["own"]}})
 with_own = policy.effective_catalogue(cat, s)
 again = policy.read_settings(json.loads(json.dumps(s)), cat)
@@ -171,8 +170,7 @@ out = [steps, sorted(with_own["areas"]), with_own["sources"]["user_mine"], with_
     assert.match(steps[5], /confirm_rights/);
     assert.match(steps[6], /must start with user_/);
     assert.match(steps[7], /user_areas\.user_mine: url/);
-    assert.match(steps[8], /refresh: at least 300/);
-    assert.equal(steps[9], null);
+    assert.equal(steps[8], null);
     assert.deepEqual(withOwn, ['alerts_canada', 'user_mine']);
     assert.deepEqual(source, { name: 'My alerts', url: 'https://example.org/terms', credit: 'Alerts: Example', credit_short: 'Alerts: Example', requires_key: false, user: true });
     assert.deepEqual(feed, { name: 'My alerts', source: 'user_mine', url: own.url, reader: 'geojson', refresh: 600, user: true });
@@ -183,4 +181,34 @@ out = [steps, sorted(with_own["areas"]), with_own["sources"]["user_mine"], with_
     assert.deepEqual(without, ['alerts_canada']);
     assert.deepEqual(last, { feeds: { alerts_canada: { enabled: true, language: 'fr' } }, user: { feeds: {}, sources: {} } });
     assert.deepEqual(masked, last);
+});
+
+test('how often a feed is checked: 5, 10, 15 or 30 minutes per feed, 10 until chosen', { skip }, () => {
+    const own = { name: 'My alerts', url: 'https://alerts.example.org/active.geojson', credit: 'Alerts: Example', credit_url: 'https://example.org/terms', confirm_rights: true };
+    const out = py(`cat, _ = policy.read_catalogue(data["doc"])
+s, error = policy.merge_settings(policy.empty_settings(), {"allow_user_layers": True, "user_areas": {"user_mine": data["own"]}}, cat)
+cat_all = policy.effective_catalogue(cat, s)
+def listed(settings):
+    return {k: v["refresh"] for k, v in areas.public_feeds(cat_all["areas"], settings["areas"], cat_all["sources"], {}).items()}
+at_first = listed(s)
+taken, refused = [], []
+for value in (300, 600, 900, 1800):
+    merged, error = policy.merge_settings(s, {"areas": {"alerts_canada": {"refresh": value}, "user_mine": {"refresh": 1800}}}, cat)
+    taken.append([error, listed(merged)["alerts_canada"], listed(policy.read_settings(json.loads(json.dumps(merged)), cat))])
+for value in (60, 301, 3600, 300.0, "300", True, None):
+    merged, error = policy.merge_settings(s, {"areas": {"alerts_canada": {"refresh": value}}}, cat)
+    refused.append([merged, error])
+odd = json.loads(json.dumps(s))
+odd["areas"]["feeds"]["alerts_canada"] = {"enabled": True, "refresh": 5}
+out = [at_first, taken, refused, policy.read_settings(odd, cat)["areas"]["feeds"]["alerts_canada"]]`, { doc: catalogueDoc, own });
+    const [atFirst, taken, refused, odd] = out;
+    assert.deepEqual(atFirst, { alerts_canada: 600, user_mine: 600 });
+    assert.deepEqual(taken.map(([error, now]) => [error, now]), [[null, 300], [null, 600], [null, 900], [null, 1800]]);
+    // the stored record reads back the same, and a feed of your own has the same choice
+    assert.deepEqual(taken.map(([, , again]) => again), [300, 600, 900, 1800].map((r) => ({ alerts_canada: r, user_mine: 1800 })));
+    for (const [merged, error] of refused) {
+        assert.equal(merged, null);
+        assert.match(error, /areas\.alerts_canada\.refresh/);
+    }
+    assert.deepEqual(odd, { enabled: true }, 'an odd stored value is dropped');
 });

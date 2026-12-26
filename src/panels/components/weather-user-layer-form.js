@@ -177,13 +177,13 @@ export function layerFromDraft(d) {
 
 /**
  * @typedef {Object} AreaFeedDraft - an area feed of the user's own (outlines on a map): a GeoJSON address
- * @property {string} name @property {string} url @property {number} refresh - minutes
+ * @property {string} name @property {string} url
  * @property {string} credit @property {string} creditUrl @property {boolean} rights
  */
 
 /** @returns {AreaFeedDraft} */
 export function emptyAreaDraft() {
-    return { name: '', url: '', refresh: 10, credit: '', creditUrl: '', rights: false };
+    return { name: '', url: '', credit: '', creditUrl: '', rights: false };
 }
 
 /**
@@ -201,7 +201,6 @@ export function areaDraftProblems(d, { taken = [], allowLocal = false } = {}) {
     const url = d.url.trim();
     if (!url) out.url = 'Enter the address.';
     else if (!(allowLocal ? /^https?:\/\//i : /^https:\/\//i).test(url)) out.url = 'The address must start with https://';
-    if (!(d.refresh >= MIN_REFRESH_MINUTES)) out.refresh = `Check no more often than every ${MIN_REFRESH_MINUTES} minutes.`;
     if (!d.credit.trim()) out.credit = 'The credit text is required.';
     if (!/^https:\/\/\S+$/i.test(d.creditUrl.trim())) out.creditUrl = 'Link the source or its terms (an https:// address).';
     if (!d.rights) out.rights = 'Confirm that you may use this source.';

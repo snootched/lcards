@@ -327,7 +327,7 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 | `url`, `params` | address, object of strings | The GeoJSON feature collection and its query parameters |
 | `reader` | `eccc_alerts` or `geojson` | How features are read: a provider's own fields, or the usual GeoJSON alert fields |
 | `languages` | list of `en`, `fr`; optional | The languages its texts come in |
-| `refresh` | whole number | Seconds between checks while a display shows it |
+| `refresh` | whole number | Seconds between checks while a display shows it, until an administrator chooses 300, 600, 900 or 1800 for the feed |
 | `coverage` | `[west, south, east, north]`, optional | The box it covers |
 
 `GET /api/lcards/weather/areas/{feed}?lang=en` (signed in) answers:
@@ -335,7 +335,7 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 | Field | Type | Meaning |
 |---|---|---|
 | `feed`, `language`, `fetched`, `dropped` | id, `en` or `fr`, ISO 8601 or null, whole number | The feed, the language of the texts, when it was fetched, how many areas were left out for the limits |
-| `name`, `refresh`, `credit` | string, whole number, object | The feed's name, the seconds between checks, and its source's catalogue entry: what a source tag needs |
+| `name`, `refresh`, `credit` | string, whole number, object | The feed's name, the seconds between checks (the administrator's choice when there is one), and its source's catalogue entry: what a source tag needs |
 | `error` | string, optional | Why the last fetch failed. The areas are then the ones from before it |
 | `texts` | list of strings | Each text once; an area's `text` is its place in this list |
 | `areas[].id`, `severity`, `shape` | string, 0 to 3, polygons | Always there. `shape` is a list of polygons, each a list of rings (the first the outline), each ring `[lon, lat]` pairs |
