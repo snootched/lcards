@@ -308,6 +308,8 @@ export class IntegrationService extends BaseService {
             this._startEventListener();
             // the weather layers this page holds were held in the Home Assistant that has gone
             window.lcards?.core?.weatherLayerService?.restarted?.();
+            // consoles subscribe again, now that the integration answers (the library's own one try comes too early)
+            window.lcards?.core?.consoleStateService?.restarted?.();
             // fonts may have changed while the connection was down (a restart, another tab)
             this._syncFonts(true);
         } catch (err) {

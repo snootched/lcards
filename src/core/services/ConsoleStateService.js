@@ -19,6 +19,12 @@
  *   for a key this page has written and not yet saved: a drag never jumps back.
  * - Without the integration's `console_state` capability the service works in
  *   memory only, for the life of the page.
+ * - After a Home Assistant restart the service subscribes again itself (`restarted()`,
+ *   called by IntegrationService once the integration answers): the websocket library
+ *   would try once, at a moment the integration is often not loaded yet, and drop the
+ *   subscription when that try is refused (#426).
+ * - A save that fails is sent again (RETRY_DELAYS), and a page that goes away saves what
+ *   it had waiting (`flush()`).
  *
  * @module core/services/ConsoleStateService
  */
@@ -28,6 +34,10 @@ import { playStep } from '../bindings/console-action.js';
 
 /** Quiet time before a write is saved, ms */
 export const SAVE_DELAY = 500;
+/** Waits before a failed save, or a failed subscription after a restart, is tried again, ms */
+export const RETRY_DELAYS = [1000, 2000, 5000, 10000, 30000];
+/** Refusals that another try would not change */
+const FINAL_CODES = new Set(['invalid_format', 'unauthorized', 'not_allowed', 'invalid', 'too_many']);
 const CONSOLE_ID = /^[a-z0-9_-]{1,32}$/;
 const KEY = /^[a-z0-9_.-]{1,64}$/;
 
@@ -49,6 +59,9 @@ export const isConsoleKey = (key) => typeof key === 'string' && KEY.test(key);
  * @property {boolean} opened - a subscription was asked for
  * @property {boolean} loaded - its first message arrived (or there is no integration)
  * @property {(() => void) | null} unsubscribe
+ * @property {number} run - counts its subscriptions: an answer to an older one is ignored
+ * @property {number} tries - failed saves in a row
+ * @property {any} again - the timer of a subscription that is tried again
  */
 
 export class ConsoleStateService extends BaseService {
@@ -71,6 +84,10 @@ export class ConsoleStateService extends BaseService {
         this._players = new Map();
         /** this service's own writes while it plays a key (any other write to that key stops it) */
         this._playing = false;
+        // a page that goes away (closed, or a tablet's screen switched off) saves what it had waiting
+        const page = /** @type {any} */ (globalThis.window);
+        page?.addEventListener?.('pagehide', () => this.flush());
+        page?.document?.addEventListener?.('visibilitychange', () => { if (page.document.visibilityState === 'hidden') this.flush(); });
     }
 
     /** @param {any} hass @override */
@@ -89,7 +106,7 @@ export class ConsoleStateService extends BaseService {
     _record(console) {
         let rec = this._consoles.get(console);
         if (!rec) {
-            rec = { keys: {}, scope: 'device', declared: false, values: new Map(), pending: {}, local: new Set(), timer: null, listeners: new Set(), opened: false, loaded: false, unsubscribe: null };
+            rec = { keys: {}, scope: 'device', declared: false, values: new Map(), pending: {}, local: new Set(), timer: null, listeners: new Set(), opened: false, loaded: false, unsubscribe: null, run: 0, tries: 0, again: null };
             this._consoles.set(console, rec);
         }
         return rec;
@@ -266,15 +283,70 @@ export class ConsoleStateService extends BaseService {
                 this._loaded(rec);
                 return undefined;
             }
-            // Home Assistant sends the subscription again after a reconnect, and the
-            // integration answers each with a fresh snapshot
-            return connection.subscribeMessage(
-                (/** @type {any} */ message) => this._onMessage(console, message),
-                { type: 'lcards/console/subscribe', console, device_id: this._deviceId() },
-            ).then((/** @type {() => void} */ unsubscribe) => { rec.unsubscribe = unsubscribe; });
+            return this._subscribe(console);
         }).catch((/** @type {any} */ err) => {
             lcardsLog.warn(`[ConsoleStateService] console "${console}" stays in memory only: ${err?.message ?? err}`);
             this._loaded(rec);
+        });
+    }
+
+    /**
+     * Subscribe to a console. The service subscribes again itself after a reconnect
+     * (`restarted()`), so the library is told not to: its one try comes before the
+     * integration has loaded, and a refused try is not repeated.
+     * @param {string} console
+     * @returns {Promise<void>} rejects when the integration refuses
+     * @private
+     */
+    _subscribe(console) {
+        const rec = this._record(console);
+        const run = ++rec.run;
+        return this._connection().subscribeMessage(
+            (/** @type {any} */ message) => { if (rec.run === run) this._onMessage(console, message); },
+            { type: 'lcards/console/subscribe', console, device_id: this._deviceId() },
+            { resubscribe: false },
+        ).then((/** @type {() => void} */ unsubscribe) => {
+            // (a newer subscription took its place while this one was being answered)
+            if (rec.run !== run) { Promise.resolve(unsubscribe()).catch(() => {}); return; }
+            rec.unsubscribe = unsubscribe;
+        });
+    }
+
+    /**
+     * Home Assistant is back after a reconnect and the integration answers (IntegrationService
+     * says so): every open console subscribes again, which brings a fresh snapshot, and writes
+     * that could not be saved meanwhile are sent.
+     */
+    restarted() {
+        const integration = this._integration();
+        if (!integration?.available || !integration.capabilities?.has?.('console_state') || !this._connection()?.subscribeMessage) return;
+        for (const [console, rec] of this._consoles) {
+            if (!rec.opened) continue;
+            clearTimeout(rec.again);
+            rec.again = null;
+            this._resubscribe(console, 0);
+            if (Object.keys(rec.pending).length && !rec.timer) { rec.tries = 0; rec.timer = setTimeout(() => this._save(console), SAVE_DELAY); }
+        }
+    }
+
+    /**
+     * @param {string} console
+     * @param {number} attempt
+     * @private
+     */
+    _resubscribe(console, attempt) {
+        const rec = this._record(console);
+        // (the old subscription went with the old socket: letting go of it sends nothing)
+        const old = rec.unsubscribe;
+        rec.unsubscribe = null;
+        if (old) Promise.resolve().then(old).catch(() => {});
+        this._subscribe(console).catch((/** @type {any} */ err) => {
+            const delay = RETRY_DELAYS[attempt];
+            if (delay === undefined) {
+                lcardsLog.warn(`[ConsoleStateService] console "${console}" could not subscribe again: ${err?.message ?? err?.code ?? err}`);
+                return;
+            }
+            rec.again = setTimeout(() => { rec.again = null; this._resubscribe(console, attempt + 1); }, delay);
         });
     }
 
@@ -365,9 +437,20 @@ export class ConsoleStateService extends BaseService {
             await connection.sendMessagePromise({
                 type: 'lcards/console/set', console, device_id: this._deviceId(), values, origin: this.origin, seq: ++this._seq,
             });
+            rec.tries = 0;
         } catch (/** @type {any} */ err) {
-            // the page keeps its value; the next snapshot or change puts it right
-            lcardsLog.warn(`[ConsoleStateService] could not save console "${console}": ${err?.message ?? err?.code ?? err}`);
+            const delay = FINAL_CODES.has(err?.code) ? undefined : RETRY_DELAYS[rec.tries];
+            if (delay === undefined) {
+                // the page keeps its value; the next snapshot or change puts it right
+                // (after a restart, `restarted()` sends what is still waiting)
+                lcardsLog.warn(`[ConsoleStateService] could not save console "${console}": ${err?.message ?? err?.code ?? err}`);
+                if (!FINAL_CODES.has(err?.code)) for (const [key, value] of Object.entries(values)) if (!(key in rec.pending)) rec.pending[key] = value;
+                return;
+            }
+            // sent again later; a key written since then keeps its newer value
+            rec.tries++;
+            for (const [key, value] of Object.entries(values)) if (!(key in rec.pending)) rec.pending[key] = value;
+            if (!rec.timer) rec.timer = setTimeout(() => this._save(console), delay);
         }
     }
 
