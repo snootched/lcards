@@ -21,7 +21,9 @@ lcards/console/subscribe  →  snapshot (declaration, scope, values), then each 
 ```
 
 - A card never names a scope. `console: weather` names the console; the scope (device, user, shared) and the defaults come from the console's declaration, which arrives with the first message of the subscription. A console nobody declared is kept per device.
-- One subscription per console, opened on first use. Home Assistant sends it again after a reconnect and the integration answers with a fresh snapshot.
+- One subscription per console, opened on first use, with `resubscribe: false`. After a reconnect the service subscribes again itself: `IntegrationService` calls `restarted()` once `lcards/info` answers, and a refused try is repeated on `RETRY_DELAYS`. (The websocket library's own resubscribe is one try, sent the moment the socket is back, which after a Home Assistant restart is before the integration has registered its commands; a refused try drops the subscription for good, #426.) The integration answers with a fresh snapshot. An answer to an older subscription is ignored (`rec.run`).
+- A save that fails is sent again on `RETRY_DELAYS` (not a refusal another try would not change, such as a value of the wrong type); a key written since keeps its newer value. What still waits after the last try is sent by `restarted()`.
+- `pagehide`, and a page that becomes hidden, call `flush()`: a write made just before leaving is not lost with its timer.
 - `get()` is synchronous: the value this page holds, else the declared default, else `undefined`.
 
 ---
@@ -73,6 +75,7 @@ Each write carries this page's `origin` (a random id made at start) and a `seq` 
 |---|---|
 | `tests/core/entity-key.test.js`, `tests/browser/entity-key.spec.js` | `entity_key`: resolving, following, falling back, reconnect, the nodes kept across a change |
 | `tests/core/console-state.test.js` | The service on a scripted connection: snapshot, save after quiet, unsaved keys, echoes and pending writes, no capability |
+| `tests/core/console-reconnect.test.js` | On the real websocket library with a scripted socket: a Home Assistant restart whose integration loads late, one subscription after a reconnect, a failed save sent again, a save on page exit |
 | `tests/core/console-action.test.js` | `set-state`, keys in followed values, the astrometrics bindings |
 | `tests/support/console-rules.test.js` | The integration's rules (`console_rules.py`), run in python3 |
 | `tests/browser/console-state.spec.js`, `slider-console.spec.js`, `astro-console.spec.js` | Cards in a browser with the console in memory |

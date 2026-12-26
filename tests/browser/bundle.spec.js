@@ -90,7 +90,9 @@ test('size budget: tiny loader, main chunk under its ceiling', () => {
     // 2,450,000 until 2026-12-22: the keypad card (keys, entry, submit; on the select menu) took it to 2.462 MB.
     // 2,500,000 until 2026-12-24: console state (the service, console keys in followed values on
     // every card and the astrometrics card, set-state, the slider's key target) took it to 2.5016 MB.
-    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_550_000);
+    // 2,550,000 until 2026-12-26: the console after a restart (ConsoleStateService subscribes again itself, sends
+    // a failed save again and saves on page exit) and a live setting let go on a config change took it to 2.5516 MB.
+    expect(size(`chunks/${main}`)).toBeLessThanOrEqual(2_600_000);
     // 460,000 until 2026-10-23: the main chunk had crept to ~460 KB br; C2's
     // background tier (scene effect classes, two presets, schemas) took it over.
     // 480,000 until 2026-10-30: R4a/R4b's card side (the date slider, set-clock, settings that
