@@ -468,6 +468,8 @@ export function createAstroScene(host, config, options = {}) {
     objectPoints: (objectId, defs) => setObjectPoints(objectId, defs),
     // a map centred on a point (`latlon: { point }` or `{ point_key }`), and the zone rings of the points on it
     latlonOf: (spec) => latlonOf(spec),
+    // how much an object shows now (its `opacity`, live or as written): a street map starts only once it does
+    objectAlpha: (objectId) => liveAlpha.get(objectId) ?? Math.min(1, Math.max(0, num(world?.objects.get(objectId)?.config?.opacity, 1))),
     zoneRings: (objectId) => zoneRings(objectId),
     // (a context that is gone uploads nothing: the scene is rebuilt when it returns)
     uploadTexture: (t) => { try { renderer?.initTexture(t); } catch { /* at its first draw */ } },

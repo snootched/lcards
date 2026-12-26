@@ -133,6 +133,14 @@
       "load": "lazy",
       "packages": ["@mapbox/vector-tile", "pbf"],
       "family": ["@mapbox/point-geometry"]
+    },
+    {
+      "id": "maplibre-gl",
+      "name": "MapLibre GL JS",
+      "url": "https://maplibre.org/maplibre-gl-js/docs/",
+      "purpose": "Draws the street map (a map object with render: streets) in the astrometrics card",
+      "load": "lazy",
+      "packages": ["maplibre-gl"]
     }
   ],
   "docs": [

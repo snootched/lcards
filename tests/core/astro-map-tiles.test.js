@@ -122,3 +122,11 @@ test('a refused tile is tried once more with a new token; another failure gives 
 test('the credit is OpenStreetMap\'s', () => {
     assert.equal(MAP_CREDIT, '© OpenStreetMap contributors');
 });
+
+test('the tile address for a map library keeps its {z}, {x} and {y}, on this Home Assistant', () => {
+    // Home Assistant's hassUrl() encodes a path's braces; a map library needs them as written
+    const encoding = { config: { components: ['map_tiles'] }, hassUrl: (path) => new URL(path, 'http://ha.local:8123').href };
+    assert.equal(createMapTiles({ hass: () => encoding }).tilesTemplate(), 'http://ha.local:8123/api/map_tiles/vector/{z}/{x}/{y}.mvt');
+    // with no hassUrl (a test page) the path stands as it is
+    assert.equal(createMapTiles({ hass: () => ({ config: { components: ['map_tiles'] } }) }).tilesTemplate(), '/api/map_tiles/vector/{z}/{x}/{y}.mvt');
+});

@@ -100,8 +100,9 @@ sections:
             borders: { color: var(--lcars-orange) }
             states: false
         grid_options: { columns: full, rows: 12 }
-  # Levels (weather console, phase 6 step 4): ORBIT and REGION write the console key
-  # view.level, the camera's view follows it, and the globe and the map trade places.
+  # Levels (weather console, phase 6 steps 4 and 6): ORBIT, REGION and LOCAL write the
+  # console key view.level, the camera's view follows it, and the globe, the regional map
+  # and the street map trade places.
   # HOME and LONDON write place.point: the map centres on that point. Home is the
   # zone.home entity and shows the zone's radius as a ring. Tap a place first: with no
   # console declared here, no place is selected to begin with.
@@ -125,6 +126,13 @@ sections:
       - type: custom:lcards-button
         console: maplevels
         preset: lozenge
+        text: { name: { content: "LOCAL", show: true } }
+        style: { card: { color: { background: { map_range: { key: view.level, "2": var(--lcars-orange), default: var(--lcars-gray) } } } } }
+        tap_action: { action: set-state, key: view.level, value: 2 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: maplevels
+        preset: lozenge
         text: { name: { content: "HOME", show: true } }
         style: { card: { color: { background: { map_range: { key: place.point, home: var(--lcars-blue), default: var(--lcars-gray) } } } } }
         tap_action: { action: set-state, key: place.point, value: home }
@@ -143,10 +151,11 @@ sections:
           drag: pan
           view:
             key: view.level
-            views: [orbit, region]
+            views: [orbit, region, local]
           views:
             orbit: { target: [0, 0, 0], yaw: 0, tilt: 25, distance: 70 }
             region: { target: [0, 0, 0], yaw: 0, tilt: 65, distance: 75 }
+            local: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: 60 }
         points:
           # the places on the globe
           - id: home_globe
@@ -170,18 +179,27 @@ sections:
             entity: zone.home
             latlon: { entity: zone.home }
             object: region
-            zone_radius: true
             marker: reticle
             label: HOME
             overlap: true
-            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+            opacity: { map_range: { key: view.level, input: [1, 2], output: [1, 0], zero: 0, default: 0 } }
           - id: london
             latlon: [51.5, -0.12]
             object: region
             marker: reticle
             label: LONDON
             overlap: true
-            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+            opacity: { map_range: { key: view.level, input: [1, 2], output: [1, 0], zero: 0, default: 0 } }
+          # and on the street map, where a zone's radius is large enough to see
+          - id: home_street
+            entity: zone.home
+            latlon: { entity: zone.home }
+            object: streets
+            zone_radius: true
+            marker: reticle
+            label: HOME
+            overlap: true
+            opacity: { map_range: { key: view.level, input: [1, 2], output: [0, 1], default: 0 } }
         objects:
           - type: sphere
             id: earth
@@ -196,7 +214,17 @@ sections:
             size: 60
             endless: true
             detail: medium
-            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+            opacity: { map_range: { key: view.level, input: [1, 2], output: [1, 0], zero: 0, default: 0 } }
+          # LOCAL: a street map of a few kilometres round the same place. It starts the
+          # first time it shows (a few seconds), not before.
+          - type: map
+            id: streets
+            render: streets
+            latlon: { point_key: place.point }
+            span: 6
+            size: 60
+            endless: true
+            opacity: { map_range: { key: view.level, input: [1, 2], output: [0, 1], default: 0 } }
         grid_options: { columns: full, rows: 12 }
   # Pictures over the map (phase 6 step 5): a sphere's layers on a map. First a known
   # picture of the Earth, to check it sits on the map's own coastlines; then the weather

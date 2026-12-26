@@ -13,7 +13,8 @@
  *   node scripts/copy-assets.js
  */
 
-import { cpSync, existsSync, mkdirSync, rmSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'fs';
+import { gzipSync, brotliCompressSync } from 'zlib';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -44,6 +45,23 @@ for (const dir of ASSET_DIRS) {
     cpSync(src, dest, { recursive: true });
 
     console.log(`  ✅ src/assets/${dir}/ → custom_components/lcards/${dir}/`);
+}
+
+// MapLibre's worker (the street map, `render: streets` on a map object): a file of its own
+// beside the chunks, started by address (src/core/astrometrics/map/street/street-map.js).
+// Named .js so every server sends it as JavaScript, which a module worker needs.
+{
+    const worker = resolve(root, 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs');
+    const dest = resolve(DEST, 'chunks/maplibre-gl-worker.js');
+    if (existsSync(worker)) {
+        mkdirSync(dirname(dest), { recursive: true });
+        // (without the last line, which points at a source map that is not copied)
+        writeFileSync(dest, readFileSync(worker, 'utf8').replace(/\n\/\/# sourceMappingURL=.*\s*$/, '\n'));
+        for (const [ext, pack] of /** @type {const} */ ([['.br', brotliCompressSync], ['.gz', gzipSync]])) writeFileSync(dest + ext, pack(readFileSync(dest)));
+        console.log('  ✅ maplibre-gl worker → custom_components/lcards/chunks/maplibre-gl-worker.js');
+    } else {
+        console.warn('  ⚠️  maplibre-gl is not installed: the street map will not start');
+    }
 }
 
 console.log('\n🚀 Assets copied.\n');

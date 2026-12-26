@@ -979,6 +979,7 @@ objects:
 - `latlon` is the map's centre and `span` how much ground its width covers, in kilometres. `size` is how big it lies on the scene plane.
 - The centre can be a point in place of numbers: `latlon: { point: home }` centres the map on that point's own `latlon`, and `latlon: { point_key: place.point }` on the point a [console](../../../core/console-state) key names, so a button that writes the key moves the map to another place.
 - Zooming the camera in brings finer map tiles, so the coast gains detail as you close in, and the names are chosen again for what is in view.
+- `render: streets` turns it into a street map for a town or a neighbourhood: every road, buildings and street names, in the same colours and in the card's own font. Give it a `span` of a few kilometres.
 - `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it. Without it the map ends at its `size`.
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
@@ -1020,6 +1021,9 @@ objects:
 - **Zooming:** a finer set of tiles is shown once all of it has arrived, so the map never has a gap while it loads. The tiles go down to street level, but a regional map is for regions: `detail.roads` decides which roads show.
 - **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map that limit is lifted; set `camera.limits.target` to bring one back. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
 - **Water:** `water: { fill: false }` draws outlines only.
+- **A street map:** `render: streets` is drawn by MapLibre, the map library Home Assistant's own map uses, from the same tiles. It starts the first time the map shows (not while its `opacity` is 0), which takes a few seconds; until then the map says LOADING STREET MAP. `detail` does not apply to it: it shows what a street map shows at each zoom. The parts and their colours do apply (`roads: false`, `borders: { color: ... }`).
+- **One street map on a page:** it needs graphics memory of its own, so only one is drawn at a time. A second card that asks for one says so and waits.
+- **Three levels:** a globe, a regional map and a street map can share one place and one console key. See the demo board's Regional map view for the whole config.
 - **How sharp a weather picture is:** every layer picture covers the whole Earth, about 20 km to a pixel at the equator. On a globe that is plenty; on a map of a few hundred kilometres a radar picture shows as blocks. The map places it correctly, it cannot add detail the picture does not have.
 - **A map that crosses 180 degrees east** shows its pictures on one side of the line only.
 - **A globe and a map that trade places:** give both an `opacity` that follows one console key (`map_range` with `key`, the globe from 1 to 0 and the map from 0 to 1) and let `camera.view` follow the same key (`view: { key: view.level, views: [orbit, region] }`). A map with `visible: false` loads no tiles; one that is only transparent loads them, so it is ready when it fades in.
@@ -1034,6 +1038,7 @@ objects:
 | `latlon.console` | string | the card's `console` | The console the key belongs to |
 | `span` | number | `1000` | How much ground the map's width covers, km |
 | `size` | number / `[w, d]` | `60` | Width and depth on the scene plane, scene units |
+| `render` | string | `lines` | `lines`: LCARdS draws the region as lines. `streets`: a full street map |
 | `endless` | boolean | `false` | No edge: the map is drawn wherever the camera looks |
 | `layers` | list | - | Pictures over the map, as on a sphere: see [Layers](../layers) for the keys |
 | `detail` | string / object | `medium` | `low`, `medium`, `high`, or `{ level, water, thin, roads, names }` |

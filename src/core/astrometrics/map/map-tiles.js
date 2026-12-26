@@ -20,7 +20,7 @@
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 export const MAP_TILES_PATH = '/api/map_tiles';
-const TOKEN_HEADER = 'X-Map-Tiles-Token';
+export const TOKEN_HEADER = 'X-Map-Tiles-Token';
 /** Ask for the token again after this long, ms */
 export const TOKEN_REFRESH_MS = 20 * 60 * 1000;
 /** What the map's source tag says, as OpenStreetMap asks */
@@ -108,6 +108,9 @@ export function createMapTiles({ hass, fetch: fetchFn = (...args) => globalThis.
                 return null;
             }
         },
+        /** The vector tiles' address on this Home Assistant, with {z}, {x} and {y} for a map library to fill in @returns {string} */
+        // (Home Assistant's address helper encodes the braces: they are put back)
+        tilesTemplate: () => absolute(`${MAP_TILES_PATH}/vector/{z}/{x}/{y}.mvt`).replace(/%7B/gi, '{').replace(/%7D/gi, '}'),
         /**
          * An address with the token in it, for code that cannot send a header.
          * @param {string} path - below /api/map_tiles, such as /tilejson.json

@@ -1285,6 +1285,7 @@ const mapObject = {
         },
         span: { type: 'number', exclusiveMinimum: 0, default: 1000, description: 'How much ground the map\'s width covers, km: the map\'s scale. Zooming the camera in brings finer map tiles. Default 1000.' },
         size: settingOrPair('Width and depth [w, d] of the map on the scene plane, scene units (one number for a square). Default 60.'),
+        render: { type: 'string', enum: ['lines', 'streets'], default: 'lines', enumDescriptions: { lines: 'LCARdS draws coasts, borders, rivers, main roads and names as lines: for a region', streets: 'A street map: every road, buildings and street names, for a town or a neighbourhood' }, description: 'How the map is drawn. lines (default): LCARdS draws it as lines, with detail deciding how much. streets: a full street map drawn by MapLibre in the same colours and the card\'s font, for a span of a few kilometres; it starts the first time the map shows, takes a few seconds, and one street map is drawn at a time on a page. detail does not apply to it.' },
         endless: { type: 'boolean', default: false, description: 'The map has no edge: it is drawn wherever the camera looks, so a drag can move across it. Default false: the map ends at its size.' },
         detail: {
             description: 'How much of what the map tiles hold is drawn: low, medium (default) or high, or { level, water, thin, roads, names } to set single choices over a level.',

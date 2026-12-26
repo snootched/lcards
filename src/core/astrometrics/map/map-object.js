@@ -21,10 +21,11 @@
  *
  * @module core/astrometrics/map/map-object
  */
-import { BufferGeometry, Color, Matrix4, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Color, Matrix4, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
 import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
+import { TOKEN_HEADER, MAP_TILES_PATH } from './map-tiles.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
 import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
@@ -34,6 +35,8 @@ const MAX_TILES = 64;
 /** Tiles a map draws at once, and fetches at once */
 const MAX_SHOWN = 25;
 const MAX_LOADING = 6;
+/** The street map's canvas, CSS pixels (street/street-map.js STREET_PIXELS) */
+const STREET_CANVAS = 1024;
 /** Points round a zone ring */
 const RING_STEPS = 72;
 /** @type {Map<string, any>} */
@@ -261,6 +264,10 @@ export function buildMap(cfg, ctx) {
 
     /** The place names in view, as points of this object: the card's label layer draws and spaces them */
     const namePoints = () => {
+        if (streets) {
+            const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD', failed: 'NO STREET MAP', lost: 'NO STREET MAP' }[streetWas];
+            return word ? [{ id: `${String(cfg.id ?? 'map')}.state`, object: cfg.id, xyz: [0, 0, 0], label: word, style: 'minor', color: COLORS.names, marker: 'none', priority: 90, tap_action: { action: 'none' } }] : [];
+        }
         if (parts.names.show === false || !detail.names) return [];
         const id = String(cfg.id ?? 'map');
         const places = [];
@@ -348,7 +355,127 @@ export function buildMap(cfg, ctx) {
     };
 
     // Before the first render: the whole plane, at the zoom its span asks for
-    if (known) show(tilesForRect(frame, plane, zoomForView(frame, width), { limit: MAX_SHOWN }), zoomForView(frame, width));
+    const streets = cfg.render === 'streets';
+    if (known && !streets) show(tilesForRect(frame, plane, zoomForView(frame, width), { limit: MAX_SHOWN }), zoomForView(frame, width));
+
+    // ── `render: streets`: MapLibre draws the map on a canvas of its own, shown here as a picture ──
+    // (the street chunk, with MapLibre in it, is fetched the first time the map shows)
+    /** @type {any} */ let streetChunk = null;
+    /** @type {any} */ let street = null;
+    let streetAsked = false, streetBusy = false, streetWas = '';
+    /** @type {string | null} */ let tokenNow = null;
+    /** @type {{ x0: number, z0: number, side: number } | null} the square of the plane the canvas shows once it has drawn */
+    let square = null;
+    /** @type {{ lon: number, lat: number, zoom: number } | null} */ let streetWant = null;
+    /** @type {CanvasTexture | null} */ let streetTexture = null;
+    const streetGeometry = new BufferGeometry();
+    streetGeometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(12), 3));
+    streetGeometry.setAttribute('uv', new Float32BufferAttribute(new Float32Array(8), 2));
+    streetGeometry.setIndex([0, 2, 1, 1, 2, 3]);
+    const streetMaterial = new MeshBasicMaterial({ transparent: true, opacity, depthWrite: false, toneMapped: false, side: DoubleSide });
+    const streetMesh = new Mesh(streetGeometry, streetMaterial);
+    streetMesh.visible = false;
+    streetMesh.frustumCulled = false;
+    streetMesh.renderOrder = 1;
+    if (streets) node.add(streetMesh);
+
+    /** A scene colour as CSS @param {number[]} c */
+    const css = (c) => `rgba(${Math.round(c[0] * 255)}, ${Math.round(c[1] * 255)}, ${Math.round(c[2] * 255)}, ${c[3] ?? 1})`;
+    /** The style as the theme and the config have it now, with what it was made from */
+    const streetStyleNow = () => {
+        const of = (/** @type {keyof typeof COLORS} */ part, /** @type {any} */ value) => css(ctx.color(value, COLORS[part]));
+        const colors = {
+            ground: '#000000',
+            water: parts.water.fill === false ? '#000000' : of('fill', parts.water.fill),
+            shore: of('water', parts.water.color ?? cfg.color), rivers: of('rivers', parts.rivers.color ?? cfg.color),
+            borders: of('borders', parts.borders.color), states: of('states', parts.states.color),
+            roads: of('roads', parts.roads.color), names: of('names', parts.names.color)
+        };
+        const show = { water: parts.water.show !== false, rivers: parts.rivers.show !== false, borders: parts.borders.show !== false, states: parts.states.show !== false, roads: parts.roads.show !== false, names: parts.names.show !== false };
+        // the card's own font: the theme's, as the labels have it
+        // (the theme's font, its fallback, then the one LCARdS ships: the first the page has is used)
+        const root = globalThis.getComputedStyle?.(globalThis.document?.documentElement);
+        const named = (/** @type {string} */ name) => root?.getPropertyValue(name)?.split(',')[0].trim().replace(/^['"]|['"]$/g, '') ?? '';
+        const font = [...new Set([named('--lcars-font'), named('--lcars-fallback-font'), 'Antonio'].filter(Boolean))];
+        const tiles = adapter?.tilesTemplate?.() ?? '';
+        return { key: JSON.stringify([colors, show, font, tiles]), font, style: () => streetChunk.streetStyle({ tiles, colors, font, show }) };
+    };
+
+    /** The canvas has a new picture: show it where it belongs */
+    const streetDrawn = () => {
+        if (gone || !street || !streetTexture || !square) return;
+        // the part of the canvas's square that is on the map
+        const x0 = Math.max(square.x0, -clipW), x1 = Math.min(square.x0 + square.side, clipW);
+        const z0 = Math.max(square.z0, -clipD), z1 = Math.min(square.z0 + square.side, clipD);
+        const u = (/** @type {number} */ x) => (x - /** @type {any} */ (square).x0) / /** @type {any} */ (square).side;
+        const v = (/** @type {number} */ zz) => 1 - (zz - /** @type {any} */ (square).z0) / /** @type {any} */ (square).side;
+        const position = streetGeometry.attributes.position, uv = streetGeometry.attributes.uv;
+        [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, zz], i) => { position.setXYZ(i, x, 0, zz); uv.setXY(i, u(x), v(zz)); });
+        position.needsUpdate = uv.needsUpdate = true;
+        streetTexture.needsUpdate = true;
+        streetMesh.visible = x1 > x0 && z1 > z0 && !street.lost();
+        const state = street.lost() ? 'lost' : 'ready';
+        if (state !== streetWas) { streetWas = state; namesDue = true; }
+        ctx.requestFrame();
+    };
+
+    /** Start the street map, or take it back: the chunk, the font, a token, then MapLibre */
+    const startStreet = async () => {
+        if (streetAsked) return;
+        streetAsked = true;
+        streetWas = 'loading';
+        namesDue = true;
+        try {
+            if (!adapter?.available?.()) throw new Error('Home Assistant\'s map tiles integration is not there');
+            streetChunk ??= await import('./street/index.js');
+            tokenNow = await adapter.accessToken();
+            if (!tokenNow) throw new Error('no map tiles token');
+            const now = streetStyleNow();
+            // the names are drawn with a font of the page: it has to be loaded before the first letter is
+            await Promise.all(now.font.map((family) => globalThis.document?.fonts?.load?.(`16px "${family}"`).catch(() => {})));
+            if (gone || !streetWant) { streetAsked = false; return; }
+            street = streetChunk.acquireStreetMap(out, {
+                style: now.style(), styleKey: now.key, view: streetWant, onRender: streetDrawn,
+                request: (/** @type {string} */ url) => (tokenNow && url.includes(`${MAP_TILES_PATH}/`) ? { url, headers: { [TOKEN_HEADER]: tokenNow } } : { url })
+            });
+            if (!street) {
+                // another map on the page has the one street map: this one waits for it
+                if (!streetBusy) lcardsLog.warn('[Astrometrics] map: another card is showing the street map; one is drawn at a time');
+                streetBusy = true; streetAsked = false; streetWas = 'busy'; namesDue = true;
+                return;
+            }
+            streetBusy = false;
+            streetTexture = new CanvasTexture(street.canvas);
+            streetTexture.colorSpace = SRGBColorSpace;
+            streetTexture.generateMipmaps = false;
+            streetMaterial.map = streetTexture;
+            streetMaterial.needsUpdate = true;
+        } catch (/** @type {any} */ err) {
+            lcardsLog.warn(`[Astrometrics] map: the street map did not start: ${err?.message ?? err}`);
+            streetWas = 'failed'; namesDue = true;
+            ctx.requestFrame();
+        }
+    };
+
+    let styleChecked = 0;
+    /** Point the street map at a rectangle of the plane @param {import('./map-geometry.js').PlaneRect} rect */
+    const streetShow = (rect) => {
+        const side = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0);
+        const mx = (rect.x0 + rect.x1) / 2, mz = (rect.z0 + rect.z1) / 2;
+        square = { x0: mx - side / 2, z0: mz - side / 2, side };
+        // (the same arithmetic the chunk has: needed before it is loaded)
+        const cy = Math.min(1, Math.max(0, frame.cy + mz / frame.k));
+        streetWant = {
+            lon: (frame.cx + mx / frame.k) * 360 - 180,
+            lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI,
+            zoom: Math.log2(STREET_CANVAS / (512 * Math.max(side / frame.k, 1e-12)))
+        };
+        if (!street) { startStreet(); return; }
+        street.show(streetWant);
+        // the token is renewed before it lapses (the adapter keeps it; this only reads it)
+        adapter?.accessToken?.().then((/** @type {string | null} */ t) => { if (t) tokenNow = t; });
+    };
+
 
     // What the camera sees of the plane, before each render
     const toLocal = new Matrix4(), near = new Vector3(), far = new Vector3();
@@ -395,6 +522,12 @@ export function buildMap(cfg, ctx) {
     out.lod = ({ camera }) => {
         if (gone || !known || hidden()) return;
         drawRings();
+        if (streets) {
+            // a street map that does not show yet (a level not reached) starts nothing
+            if (!street && !((ctx.objectAlpha?.(String(cfg.id ?? '')) ?? 1) > 0)) return;
+            // an alert mode or a theme: the same map in the new colours (looked at about once a second)
+            if (street && streetChunk && ++styleChecked % 60 === 0) { const now = streetStyleNow(); street.setStyle(now.style(), now.key); }
+        }
         camera.updateMatrixWorld();
         node.updateWorldMatrix(true, false);
         toLocal.copy(node.matrixWorld).invert();
@@ -413,7 +546,8 @@ export function buildMap(cfg, ctx) {
                     const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
                     nameRect = rect;
                     if (layered && !edge) coverPictures(rect);
-                    show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
+                    if (streets) streetShow(rect);
+                    else show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
                 }
             }
         }
@@ -432,9 +566,9 @@ export function buildMap(cfg, ctx) {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { rings: rings.children.length, known: !!known, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
-    out.dispose = () => { gone = true; layered?.dispose(); pictures.dispose(); };
+    out.dispose = () => { gone = true; layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
     return out;
 }
 

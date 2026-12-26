@@ -1,0 +1,27 @@
+# A street map (astro-map-streets.spec.js): MapLibre draws the harness's made-up map tiles
+# on a canvas of its own, shown on the map's plane
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  controls: false
+  view: over
+  views:
+    over:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 95
+points:
+  - id: centre
+    latlon: [43.65, -79.38]
+    object: town
+    marker: reticle
+    label: CENTRE
+    overlap: true
+objects:
+  - type: map
+    id: town
+    render: streets
+    latlon: [43.65, -79.38]
+    span: 40
+    size: 60

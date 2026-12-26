@@ -1,0 +1,73 @@
+/**
+ * `render: streets` on a map object (src/core/astrometrics/map/street/): MapLibre draws
+ * the map on a canvas of its own and the scene shows it on the map's plane. The harness
+ * answers the tile requests with a made-up tile (tests/helpers/sample-map-tile.js); no
+ * map server, font server or sprite is asked for anything.
+ */
+import { test, expect } from '@playwright/test';
+import { mountCase, expectNoErrors } from './support.js';
+
+const info = (page, id = 'town') => page.evaluate((id) => /** @type {any} */ (document.querySelector('#mount > *'))?._scene?.debug?.().objectInfo?.(id) ?? null, id);
+const reconfigure = (page, change) => page.evaluate((change) => {
+    const w = /** @type {any} */ (window);
+    const config = JSON.parse(JSON.stringify(w.__card._rawConfig));
+    Object.assign(config.objects[0], change);
+    w.__reconfigure(config);
+}, change);
+
+test('a street map starts, draws its picture on the plane, and asks only Home Assistant', async ({ page }) => {
+    const asked = [];
+    page.on('request', (r) => asked.push(r.url()));
+    await mountCase(page, 'astro-map-streets');
+    await expect.poll(async () => (await info(page))?.street?.state, { timeout: 60_000 }).toBe('ready');
+    await expect.poll(async () => (await info(page)).street.shown, { timeout: 30_000 }).toBe(true);
+    const map = await info(page);
+    // the canvas shows the plane: 40 km to 60 units, at the map's own centre
+    expect(map.street.want.lon).toBeCloseTo(-79.38, 3);
+    expect(map.street.want.lat).toBeCloseTo(43.65, 3);
+    expect(map.street.want.zoom).toBeGreaterThan(10);
+    expect(map.street.want.zoom).toBeLessThan(14);
+    // its tiles came from this page's own address, with the token; nothing else was fetched for it
+    const tiles = asked.filter((u) => u.includes('/api/map_tiles/'));
+    expect(tiles.length).toBeGreaterThan(0);
+    const origin = new URL(page.url()).origin;
+    expect(asked.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
+    expect(asked.some((u) => u.endsWith('chunks/maplibre-gl-worker.js'))).toBe(true);
+    // the picture has something on it: the made-up country's roads and water over the black ground
+    const lit = () => page.evaluate(() => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        let mesh = null;
+        card._scene.debug().world.objects.get('town').node.traverse((n) => { if (n.isMesh && n.material?.map?.isCanvasTexture) mesh = n; });
+        const source = mesh.material.map.image;
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const g = c.getContext('2d'); g.drawImage(source, 0, 0, 128, 128);
+        const d = g.getImageData(0, 0, 128, 128).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++;
+        return n;
+    });
+    await expect.poll(lit, { timeout: 30_000 }).toBeGreaterThan(40);
+    // a point by latitude and longitude stands on a street map too
+    const centre = await page.evaluate(() => { const p = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world.places.get('centre'); return p ? Math.hypot(p.x, p.z) : null; });
+    expect(centre).toBeLessThan(0.01);
+    await page.screenshot({ path: 'test-results/astro-map-streets.png' });
+    await expectNoErrors(page);
+});
+
+test('a street map that does not show starts nothing; zooming in moves the same map', async ({ page }) => {
+    const asked = [];
+    page.on('request', (r) => asked.push(r.url()));
+    await mountCase(page, 'astro-map-streets');
+    await reconfigure(page, { opacity: 0 });
+    await page.waitForTimeout(1500);
+    const before = asked.length;
+    await page.waitForTimeout(1500);
+    // (the first mount started one; hidden, the rebuilt map starts no other and asks for nothing more)
+    expect((await info(page)).street.shown).toBe(false);
+    expect(asked.slice(before).filter((u) => u.includes('/api/map_tiles/'))).toEqual([]);
+    await reconfigure(page, { opacity: 1 });
+    await expect.poll(async () => (await info(page)).street.shown, { timeout: 60_000 }).toBe(true);
+    const far = (await info(page)).street.want.zoom;
+    await page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.flyTo({ target: [0, 0, 0], yaw: 0, tilt: 90, distance: 95 / 4 }, { duration: 0 }));
+    await expect.poll(async () => (await info(page)).street.want.zoom, { timeout: 15_000 }).toBeGreaterThan(far + 1.5);
+    await expectNoErrors(page);
+});
