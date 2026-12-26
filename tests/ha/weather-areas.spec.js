@@ -114,7 +114,8 @@ test('the Weather sources page: the Area feeds section lists the feeds, and a fe
     await page.goto('/lcards-config?tab=weather');
     const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Area feeds"]');
     await expect(section).toBeVisible({ timeout: 30_000 });
-    if (!(await section.locator('[data-area-feed="alerts_canada"]').isVisible())) await section.locator('.header, [role="button"]').first().click();
+    // (closed while no feed is on: opened here, since opening it is not what is under test)
+    await section.evaluate((el) => { /** @type {any} */ (el).expanded = true; });
     await expect(section.locator('[data-area-feed="alerts_canada"] .name')).toHaveText('Weather alerts, Canada');
     await section.locator('ha-button[data-action="add-area-feed"]').click();
     const form = section.locator('lcards-form-section.area-form');
