@@ -75,6 +75,30 @@ test('reset_after returns the key to its default once the slider has been left a
     await expectNoErrors(page);
 });
 
+test('reset_after still returns the key when its slider has left the page (another view was opened)', async ({ page }) => {
+    const card = await mountCase(page, 'slider-console', { width: '400', height: '80' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-slider', console: 'bridge', preset: 'pills-basic',
+        control: { key: 'time.offset', min: -20, max: 20, step: 1, default: 0, reset_after: 2 },
+    }));
+    await overlay(card).focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => key(page)).toBe(-2);
+    // the view is left while the timeline is in the past: the slider is gone, the key must not stay there
+    await page.evaluate(() => { const el = document.querySelector('#mount > *'); /** @type {any} */ (window).__gone = el; el?.remove(); });
+    await page.waitForTimeout(500);
+    expect(await key(page)).toBe(-2);
+    await expect.poll(() => key(page), { timeout: 5000 }).toBe(0);
+    // back on the view and moved again: its own timer takes over, one return, not two
+    await page.evaluate(() => document.querySelector('#mount')?.append(/** @type {any} */ (window).__gone));
+    await overlay(card).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => key(page)).toBe(1);
+    await expect.poll(() => key(page), { timeout: 5000 }).toBe(0);
+    await expectNoErrors(page);
+});
+
 test('a key and an entity together, or a key with no console, is a config error', async ({ page }) => {
     await mountCase(page, 'slider-console', { width: '400', height: '80' });
     const thrown = (config) => page.evaluate((c) => {

@@ -114,6 +114,8 @@ import {
 /** Animation triggers the border action handlers fire; every other trigger runs on the card scope. */
 // The triggers the border's gesture handling fires (TriggerManager's list)
 const INTERACTIVE_TRIGGERS = POINTER_TRIGGERS;
+/** @type {Map<string, any>} returns of a key (control.reset_after) whose slider left the page before they were due, by console and key */
+const LEFT_RESETS = new Map();
 
 
 /**
@@ -382,6 +384,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._keyUnsubscribe = null;
         /** @type {any} the timer of control.reset_after */
         this._keyResetTimer = null;
+        /** when that timer is due, ms */
+        this._keyResetAt = 0;
         this._displayMarkerValues = [];
         // The glide under way (the follower below while it moves), else null
         /** @type {any} */
@@ -1162,6 +1166,10 @@ export class LCARdSSlider extends LCARdSButton {
         const seconds = Number(this.config?.control?.reset_after);
         const home = Number(this.config?.control?.default);
         if (!(seconds > 0) || !Number.isFinite(home)) return;
+        // (a return left behind by a slider that went away is this one's now)
+        const held = this._keyTarget();
+        if (held) { const id = `${held.console}\u0000${held.key}`; clearTimeout(LEFT_RESETS.get(id)); LEFT_RESETS.delete(id); }
+        this._keyResetAt = Date.now() + seconds * 1000;
         this._keyResetTimer = setTimeout(() => {
             this._keyResetTimer = null;
             const target = this._keyTarget();
@@ -6177,6 +6185,18 @@ export class LCARdSSlider extends LCARdSButton {
         this._animationContainer = null;
         this._keyUnsubscribe?.();
         this._keyUnsubscribe = null;
+        // A return that was due (control.reset_after) still happens when the slider leaves the page:
+        // a timeline left in the past must not stay there because another view was opened
+        const left = this._keyResetTimer ? this._keyTarget() : null;
+        const home = Number(this.config?.control?.default);
+        if (left && Number.isFinite(home)) {
+            const id = `${left.console}\u0000${left.key}`;
+            clearTimeout(LEFT_RESETS.get(id));
+            LEFT_RESETS.set(id, setTimeout(() => {
+                LEFT_RESETS.delete(id);
+                window.lcards?.core?.consoleStateService?.set(left.console, { [left.key]: home });
+            }, Math.max(0, (this._keyResetAt ?? 0) - Date.now())));
+        }
         clearTimeout(this._keyResetTimer);
         this._keyResetTimer = null;
 
