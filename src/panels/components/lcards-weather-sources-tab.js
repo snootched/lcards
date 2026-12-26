@@ -225,11 +225,21 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     /** @param {string} id @param {string} name */
     async _removeUserLayer(id, name) {
         const ok = await showConfirmDeleteDialog({
-            title: `Remove ${name}?`,
-            message: 'The layer, its key and its cached pictures are removed. A dashboard that shows it shows nothing there until the layer is added again.',
-            confirmText: 'Remove'
+            title: `Delete ${name}?`,
+            message: 'The layer, its key and its cached pictures are deleted. A dashboard that shows it shows nothing there until the layer is added again.',
+            confirmText: 'Delete'
         });
         if (ok) this._set({ user_layers: { [id]: null } }, `user:remove:${id}`);
+    }
+
+    /** @param {string} id @param {string} name */
+    async _removeAreaFeed(id, name) {
+        const ok = await showConfirmDeleteDialog({
+            title: `Delete ${name}?`,
+            message: 'The feed and the areas it last received are deleted. A dashboard that draws it draws nothing there until the feed is added again.',
+            confirmText: 'Delete'
+        });
+        if (ok) this._set({ user_areas: { [id]: null } }, `area:remove:${id}`);
     }
 
     /** @param {string} type @param {string | null} layer */
@@ -373,7 +383,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <div class="key-row">
                     <span>A key is stored. It is never shown again.</span>
                     <ha-button appearance="plain" @click=${() => { this._keyDraft = { ...this._keyDraft, [id]: '' }; }}>Replace</ha-button>
-                    <ha-button appearance="plain" variant="danger" @click=${() => this._set({ keys: { [id]: null } })}>Remove</ha-button>
+                    <ha-button appearance="plain" variant="danger" @click=${() => this._set({ keys: { [id]: null } })}>Delete</ha-button>
                 </div>`;
         }
         const save = () => { const key = (this._keyDraft[id] ?? '').trim(); if (!key) return; const next = { ...this._keyDraft }; delete next[id]; this._keyDraft = next; this._set({ keys: { [id]: key } }); };
@@ -422,7 +432,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                     <div class="actions">
                                         ${paused[id] ? html`<ha-button appearance="plain" variant="brand" @click=${() => this._set({ resume: [id] }, `user:resume:${id}`)}>Resume</ha-button>` : nothing}
                                         <ha-button appearance="plain" @click=${() => { this._tried = false; this._trial = null; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
-                                        <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Remove</ha-button>
+                                        <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Delete</ha-button>
                                     </div>
                                 </div>
                             </div>`)}
@@ -576,7 +586,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                 <div class="facts"><code>${id}</code> · ${[
                                     feed.credit?.name ?? feed.source,
                                     `checked every ${Math.round(feed.refresh / 60)} minutes`,
-                                    ...(feed.enabled ? [`${feed.count} ${feed.count === 1 ? 'area' : 'areas'}`, `last fetched ${whenText(feed.fetched)}`] : []),
+                                    ...(feed.enabled ? [`${feed.count} ${feed.count === 1 ? 'area' : 'areas'}${feed.dropped ? ` (${feed.dropped} more left out)` : ''}`, `last fetched ${whenText(feed.fetched)}`] : []),
                                 ].join(' · ')}</div>
                                 ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
                                 ${admin && feed.enabled && (feed.languages ?? []).length > 1 ? html`
@@ -591,7 +601,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                         .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (v && v !== feed.refresh) this._set({ areas: { [id]: { refresh: v } } }); }}>
                                     </ha-selector>` : nothing}
-                                ${admin && feed.user ? html`<div class="actions start"><ha-button appearance="plain" variant="danger" @click=${() => this._set({ user_areas: { [id]: null } }, `area:remove:${id}`)}>Remove</ha-button></div>` : nothing}
+                                ${admin && feed.user ? html`<div class="actions start"><ha-button appearance="plain" variant="danger" ?loading=${this._busy === `area:remove:${id}`} data-action="delete-area-feed" @click=${() => this._removeAreaFeed(id, feed.name)}>Delete</ha-button></div>` : nothing}
                             </div>
                         </div>`)}
                 </div>

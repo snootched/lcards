@@ -94,6 +94,7 @@ objects:
 - **For display only.** Alerts are shown as received, unchanged, and can be late or missing. Follow your official weather service.
 - **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
 - **What is fetched:** the whole feed in one request, as often as **Check for changes** says and only while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
+- **Left out:** the page says when a feed has more areas than are shown ("12 more left out"): the least severe go first when there are more than 500, and so do areas the source has but did not send. An alert text longer than 4,000 characters is cut and ends in "[...]".
 - **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
 - The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB. A feed of your own cannot use a key, and an address that names one is refused. Its address is for administrators only.
 - The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
@@ -149,7 +150,7 @@ objects:
 - **Testing a layer that has a key:** a key typed in the form is the one sent. With the field empty the stored key is sent, and only while the address still points at the host the key was stored for; after changing the host, type the key again.
 - **Allow your own layers, off and on:** switching it off stops every layer and feed of your own from being fetched or offered. Their settings, switches and keys are kept, and switching it on again brings them back as they were.
 - **A layer that keeps failing** is tried again with longer waits, up to an hour. After a day of failures it is paused and says so; press **Resume** once the source works again.
-- **Removing a layer** deletes its key and its pictures.
+- **Delete** on a layer deletes it with its key and its pictures, after asking. **Delete** on a feed of your own deletes it and the areas it last received.
 :::
 
 ::: details What LCARdS will not fetch

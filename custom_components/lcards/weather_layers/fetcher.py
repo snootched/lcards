@@ -34,7 +34,8 @@ async def _read(reply, limit: int) -> bytes:
     async for chunk in reply.content.iter_chunked(256 * 1024):
         body.extend(chunk)
         if len(body) > limit:
-            raise FetchError(f"the reply is larger than {max(1, limit // (1024 * 1024))} MB")
+            # (rounded, not cut: a limit of 2,000,000 bytes is 2 MB, not 1)
+            raise FetchError(f"the reply is larger than {max(1, round(limit / (1024 * 1024)))} MB")
     return bytes(body)
 
 

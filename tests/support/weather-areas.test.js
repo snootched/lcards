@@ -115,6 +115,37 @@ test('the limits: the least severe are left out, and an answer that is too large
     assert.match(out[2][2], /feature collection/);
 });
 
+test('a text longer than the limit says it was cut; a source that has more areas than it sent counts them as left out', { skip }, () => {
+    const long = 'Heavy snow. '.repeat(400).trim();                    // 4,799 characters
+    const [areas] = digest([canada('LONG', { alert_text_en: long, alert_text_fr: 'Court.' }), canada('SHORT', { feature_id: 's', alert_text_en: 'x'.repeat(4000) })]);
+    const cut = areas.find((a) => a.id.includes('LONG')).text, whole = areas.find((a) => a.id.includes('SHORT')).text;
+    assert.equal(cut.en.length, 4000);
+    assert.ok(cut.en.endsWith(' [...]') && long.startsWith(cut.en.slice(0, -6)), 'cut at the limit, and marked');
+    assert.equal(cut.fr, 'Court.');
+    assert.equal(whole.en, 'x'.repeat(4000), 'a text of exactly the limit is whole and has no mark');
+    // the Canadian feed is asked with limit=1000: when it says it has more, that is said, not hidden
+    const out = py('out = [areas.digest(json.dumps({**data["doc"], "numberMatched": n}).encode(), "eccc_alerts", data["now"])[1] for n in (None, 2, 1300, True)]', { doc: { type: 'FeatureCollection', features: [canada('A'), canada('B', { feature_id: 'b' })] }, now: NOW });
+    assert.deepEqual(out, [0, 0, 1298, 0]);
+    // the size message says the limit it means
+    const sizes = py(`import asyncio
+class Reply:
+    class content:
+        @staticmethod
+        async def iter_chunked(n):
+            yield b"x" * 3_000_000
+try:
+    from weather_layers import fetcher
+    def said(limit):
+        try:
+            asyncio.run(fetcher._read(Reply, limit))
+        except fetcher.FetchError as err:
+            return str(err)
+    out = [said(2_000_000), said(2 * 1024 * 1024), said(1_000_000)]
+except ImportError:
+    out = None`);
+    if (sizes) assert.deepEqual(sizes, ['the reply is larger than 2 MB', 'the reply is larger than 2 MB', 'the reply is larger than 1 MB']);
+});
+
 test('what a page gets: one language, a text once, times as text, and a tag that follows the content', { skip }, () => {
     const out = py(`read, dropped, _ = areas.digest(json.dumps(data["doc"]).encode(), "eccc_alerts", data["now"])
 en = areas.public("alerts_canada", read, "en", data["now"], dropped)

@@ -35,6 +35,8 @@ MAX_USER_FEEDS = 8
 # A point is dropped when leaving it out moves the line by less than this, degrees (about 500 m)
 TOLERANCE = 0.005
 MAX_TEXT = 4000
+# What ends a text that was longer than MAX_TEXT
+CUT_MARK = " [...]"
 ROUTE_WORDS = ("frames", "latest", "catalogue", "legend", "areas")
 _ID = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 _SEVERITY_WORDS = {
@@ -155,7 +157,10 @@ def _text(value, limit: int = MAX_TEXT):
     if value is None:
         return None
     text = str(value).strip()
-    return text[:limit] if text else None
+    if len(text) > limit:
+        # (a text that is cut says so: the words of an alert are never passed on as if they were whole)
+        return text[:limit - len(CUT_MARK)].rstrip() + CUT_MARK
+    return text or None
 
 
 def _pair(props: dict, stem: str, limit: int = MAX_TEXT):
@@ -322,7 +327,10 @@ def digest(body: bytes, reader: str, now: float) -> tuple[list | None, int, str 
             continue
         kept.append(area)
         points += count
-    return kept, len(out) - len(kept), None
+    # (a source that says it has more than it sent, as one asked with a limit does: those count as left out)
+    matched = doc.get("numberMatched")
+    unsent = matched - len(features) if isinstance(matched, int) and not isinstance(matched, bool) and matched > len(features) else 0
+    return kept, len(out) - len(kept) + unsent, None
 
 
 def language(setting, asked, offered=("en", "fr")) -> str:
@@ -492,6 +500,6 @@ def public_feeds(feeds: dict, settings: dict, sources: dict, state: dict) -> dic
             "name": feed["name"], "source": feed["source"], "credit": sources.get(feed["source"]),
             "enabled": bool(entry.get("enabled")), "language": entry.get("language", "auto"), "languages": feed.get("languages") or [],
             "refresh": refresh_of(fid, feed, settings), "coverage": feed.get("coverage"), "user": bool(feed.get("user")),
-            "count": len(st.get("areas") or []), "fetched": _iso(st.get("fetched")), "error": st.get("error"),
+            "count": len(st.get("areas") or []), "dropped": int(st.get("dropped") or 0), "fetched": _iso(st.get("fetched")), "error": st.get("error"),
         }
     return out
