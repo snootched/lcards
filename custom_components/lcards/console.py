@@ -21,6 +21,7 @@ console write never touches a device record.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -54,14 +55,29 @@ class ConsoleManager:
         self.hass = hass
         self._file: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.store: dict = rules.empty_store()
+        self._load: asyncio.Task | None = None
         # subscription id -> (console, device_id, user_id, send)
         self._subs: dict[int, tuple[str, Any, str, Any]] = {}
         self._next = 0
         # id(connection) -> recent write times; a connection object takes no weak reference
         self._rates: dict[int, list] = {}
 
-    async def async_load(self) -> None:
-        self.store = rules.read_store(await self._file.async_load())
+    async def async_loaded(self) -> None:
+        """Return once the store has been read, whoever asked for it first.
+
+        One read serves every caller, in a task of its own: a caller that goes away (its
+        connection closed) does not stop it for the others.
+        """
+        if self._load is None:
+            self._load = self.hass.async_create_task(self._async_load(), "lcards console store")
+        if not self._load.done():
+            await asyncio.shield(self._load)
+
+    async def _async_load(self) -> None:
+        try:
+            self.store = rules.read_store(await self._file.async_load())
+        except Exception as err:  # noqa: BLE001 - a broken file must not take the commands down
+            _LOGGER.warning("LCARdS: could not read the console store (%s); starting empty", err)
 
     def save(self) -> None:
         self._file.async_delay_save(lambda: self.store, SAVE_DELAY)
@@ -132,15 +148,12 @@ class ConsoleManager:
 
 
 async def async_manager(hass: HomeAssistant) -> ConsoleManager:
-    """The one manager, loaded on first use."""
+    """The one manager, with its store read (on first use)."""
     manager = hass.data.get(_DATA)
     if manager is None:
         manager = ConsoleManager(hass)
         hass.data[_DATA] = manager
-        try:
-            await manager.async_load()
-        except Exception as err:  # noqa: BLE001 - a broken file must not take the commands down
-            _LOGGER.warning("LCARdS: could not read the console store (%s); starting empty", err)
+    await manager.async_loaded()
     return manager
 
 
