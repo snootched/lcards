@@ -1147,8 +1147,14 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const runtime = this._runtime;
         if (!runtime) return;
         const flat = this._flatConfig();
+        const before = this._settings ?? [];
         this._settings = runtime.collectBindings(flat);
         const keys = new Set(this._settings.map((b) => runtime.bindingKey(b)));
+        // A live setting the new config no longer has lets go: the scene keeps live values across a
+        // rebuild, so a layer whose `visible.when` was removed would stay as its key last had it
+        const gone = before.filter((b) => b.live && b.scope !== 'card' && !keys.has(runtime.bindingKey(b)))
+            .filter((b) => !(b.liveKey && this._layerRuleValues.has(`${b.id}\u0000${b.liveKey}`)));
+        if (gone.length) this._scene?.setLive(gone.map((b) => ({ id: b.id, key: b.liveKey ?? b.path.join('.'), value: null })));
         for (const k of [...this._settingValues.keys()]) if (!keys.has(k)) this._settingValues.delete(k);
         // a live key built for the most it can reach changes in place and never rebuilds its object: build it
         // once for that most (the scene's first build has no settings yet; an edited output changes it)

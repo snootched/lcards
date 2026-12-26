@@ -165,3 +165,24 @@ test('after a lost WebGL context the layers load their pictures again', async ({
     expect((await layers(page)).bytes).toBe(before);
     await expectNoErrors(page);
 });
+
+test('a layer that no longer follows anything shows again: the value its old binding gave does not stick', async ({ page }) => {
+    await ready(page);
+    const config = (visible, opacity) => ({
+        type: 'custom:lcards-astrometrics-card', id: 'astro_layers', height: 400, console: 'layers_test',
+        camera: { view: 'near', views: { near: { target: [0, 0, 0], yaw: 0, tilt: 20, distance: 90 } } },
+        objects: [{ type: 'sphere', id: 'earth', radius: 20, line_width: 0, image: 'builtin:earth_blue_marble', layers: [{ id: 'veil', src: 'builtin:venus_magellan', ...opacity, ...visible }] }],
+    });
+    const weight = async () => (await layers(page))?.weights?.[0];
+    // hidden by a key, and dimmed by another
+    await write(page, { 'veil.on': false, 'veil.dim': 0.25 });
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), config({ visible: { when: { key: 'veil.on', state: true, default: true } } }, { opacity: { map_range: { key: 'veil.dim', input: [0, 1], output: [0, 1], default: 1 } } }));
+    await expect.poll(async () => (await layers(page))?.layers?.veil !== undefined && await weight(), { timeout: 20_000 }).toBe(0);
+    // the same layer, by the same id, with no `visible` at all: it shows, at the opacity its key gives
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), config({}, { opacity: { map_range: { key: 'veil.dim', input: [0, 1], output: [0, 1], default: 1 } } }));
+    await expect.poll(weight, { timeout: 20_000 }).toBeCloseTo(0.25, 3);
+    // and with a plain opacity, that one
+    await page.evaluate((c) => /** @type {any} */ (window).__reconfigure(c), config({}, { opacity: 0.6 }));
+    await expect.poll(weight, { timeout: 20_000 }).toBeCloseTo(0.6, 3);
+    await expectNoErrors(page);
+});
