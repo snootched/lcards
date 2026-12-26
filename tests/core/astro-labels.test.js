@@ -210,6 +210,15 @@ test('a label cut off by the card edge mirrors to stay on the card', () => {
   assert.ok(labelBox(near, 1)[2] <= 800);
 });
 
+test('group: labels that say the same stand for each other where they touch; one that says something else always shows', () => {
+  const near = (id, group, x) => Object.assign(item(id, [x, 0, 0], { group }), { w: 40, h: 20, fields: [{ name: 'label', position: 'center' }] });
+  const a = near('a', 'SNOW SQUALL WATCH', 0), b = near('b', 'SNOW SQUALL WATCH', 0.01), c = near('c', 'WIND WARNING', 0.02), far = near('far', 'SNOW SQUALL WATCH', 20);
+  layoutLabels([a, b, c, far], camera(), 800, 600);
+  assert.equal([a, b].filter((it) => it.visible).length, 1, 'one name for the two');
+  assert.equal(c.visible, true, 'another alert is not hidden by it');
+  assert.equal(far.visible, true, 'the same alert further off has its own name');
+});
+
 test('overlap: a label with nowhere to go is shown anyway instead of hidden', () => {
   const at = (id, extra) => Object.assign(item(id, [0, 0, 0], extra), { w: 40, h: 20, fields: [{ name: 'label', position: 'center' }] });
   const a = at('a', { priority: 50 });

@@ -77,10 +77,10 @@ export function sampleAreas(now = Date.now()) {
     const from = new Date(now - HOUR * 1000).toISOString().replace(/\.\d+Z$/, 'Z'), until = new Date(now + 6 * HOUR * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
     const box = (w, s, e, n) => [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]];
     return [
-        { id: 'ont.WDW', kind: 'warning', severity: 2, title: 'wind warning', short: 'Wind', area: 'Northern Lake Superior', text: 'Strong winds that may cause damage are expected.', from, until, shape: box(-90, 48, -85, 50) },
-        { id: 'tor.SSV', kind: 'warning', severity: 1, title: 'snow squall warning', short: 'Snow squall', area: 'Southern Ontario', text: SQUALL_TEXT, from, until, shape: box(-82, 42.5, -78, 45) },
-        { id: 'wis.BZW', kind: 'watch', severity: 1, title: 'blizzard watch', short: 'Blizzard', area: 'West shore of Lake Michigan', text: 'Blizzard conditions are possible.', from, until, shape: box(-90, 42, -87.5, 45) },
-        { id: 'que.SPS', kind: 'statement', severity: 0, title: 'special weather statement', short: 'Special weather', area: 'Southern Quebec', text: SPECIAL_TEXT_FR, from, until, shape: box(-77, 45, -70, 48) },
+        { id: 'ont.WDW', kind: 'warning', severity: 2, title: 'wind warning', short: 'wind warning', area: 'Northern Lake Superior', text: 'Strong winds that may cause damage are expected.', from, until, shape: box(-90, 48, -85, 50) },
+        { id: 'tor.SSV', kind: 'warning', severity: 1, title: 'snow squall warning', short: 'snow squall warning', area: 'Southern Ontario', text: SQUALL_TEXT, from, until, shape: box(-82, 42.5, -78, 45) },
+        { id: 'wis.BZW', kind: 'watch', severity: 1, title: 'blizzard watch', short: 'blizzard watch', area: 'West shore of Lake Michigan', text: 'Blizzard conditions are possible.', from, until, shape: box(-90, 42, -87.5, 45) },
+        { id: 'que.SPS', kind: 'statement', severity: 0, title: 'special weather statement', short: 'special weather statement', area: 'Southern Quebec', text: SPECIAL_TEXT_FR, from, until, shape: box(-77, 45, -70, 48) },
     ];
 }
 

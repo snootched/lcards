@@ -220,7 +220,8 @@ def _eccc(feature: dict, shape: list) -> dict | None:
     return {
         "id": f"{props.get('feature_id') or feature.get('id') or ''}.{props.get('alert_code') or ''}".strip("."),
         "kind": kind, "severity": _severity(props.get("risk_colour_en")),
-        "title": _pair(props, "alert_name", 200), "short": _pair(props, "alert_short_name", 80),
+        # (the provider's own short name is "Snow squall" for a watch and a warning alike: the name on a map says which)
+        "title": _pair(props, "alert_name", 200), "short": _pair(props, "alert_name", 80) or _pair(props, "alert_short_name", 80),
         "text": _pair(props, "alert_text"), "area": _pair(props, "feature_name", 200),
         "from": _time(props.get("validity_datetime")) or _time(props.get("publication_datetime")), "until": until, "shape": shape,
     }

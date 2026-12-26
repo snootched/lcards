@@ -339,7 +339,7 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 | `error` | string, optional | Why the last fetch failed. The areas are then the ones from before it |
 | `texts` | list of strings | Each text once; an area's `text` is its place in this list |
 | `areas[].id`, `severity`, `shape` | string, 0 to 3, polygons | Always there. `shape` is a list of polygons, each a list of rings (the first the outline), each ring `[lon, lat]` pairs |
-| `areas[].kind`, `title`, `short`, `area`, `text`, `from`, `until` | optional | `kind`: `warning`, `watch`, `advisory` or `statement`; times are ISO 8601 |
+| `areas[].kind`, `title`, `short`, `area`, `text`, `from`, `until` | optional | `kind`: `warning`, `watch`, `advisory` or `statement`; `short` is the name for a map and says which kind it is ("snow squall watch"); times are ISO 8601 |
 
 The answer carries an `ETag`; a request with `If-None-Match` gets 304 when nothing changed. `X-LCARdS-Fetched` carries the fetch time on both, so a page knows that an unchanged feed was received again. A feed that is off answers 404 with `X-LCARdS-Reason: disabled`, one the integration does not have with `unknown`. `lcards/weather/areas` lists the feeds, `lcards/weather/subscribe` holds a feed in use by its id, and `lcards_event {action: weather_areas, feed}` says it was fetched, or that a fetch failed. `lcards_event {action: weather_started}` says the integration started again: subscriptions made before it hold nothing any more.
 

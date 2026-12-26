@@ -1779,8 +1779,8 @@ const areasObject = {
         select_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['alert'], description: 'Makes areas tappable: a tap selects the area under it (it brightens, the others dim) and writes its details to console keys under this name, so other cards can show them: <key>.title, <key>.area, <key>.kind, <key>.severity, <key>.text, <key>.until (in words), <key>.until_time and <key>.id. A tap on no area clears them. Where areas overlap the most severe is taken first, the next on a second tap.' },
         console: scoped({ key: 'select_key', set: true }, { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With select_key: the console the keys belong to. Default: the card\'s own console.' }),
         fill: { type: 'number', minimum: 0, maximum: 1, default: 0.15, description: 'How strong the inside of an area is on a map, 0 to 1; 0 draws outlines only. Default 0.15. A sphere draws outlines only.' },
-        label: { type: 'boolean', default: false, description: 'true names the most severe areas with their short name (Wind, Blizzard). How many: labels.' },
-        labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 30, default: 8, description: 'With label: how many areas get a name, the most severe first. Default 8.' }),
+        label: { type: 'boolean', default: false, description: 'true names each area (WIND WARNING, SNOW SQUALL WATCH). Close areas under the same alert share one name; zoom in for one each. A different alert always has its own. To name fewer: labels.' },
+        labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 200, default: 200, description: 'With label: how many areas get a name, the most severe first. Default 200, which is every area on most days.' }),
         style: scoped({ key: 'label', equals: true }, styleNameSchema('With label: the label style (a built-in or one of yours in labels.styles). Default tiny.'))
     }
 };

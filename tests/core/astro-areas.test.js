@@ -82,3 +82,25 @@ test('a feed for its source tag: failing at once, out of date after two and a ha
     assert.equal(feedState({ status: 'unknown' }, true, NOW).state, 'nodata');
     assert.equal(feedState(good, false, NOW).state, 'noservice');
 });
+
+test('names: every drawn area has one by default, whatever its name is; `labels` keeps the most severe', async () => {
+    const { buildAreas } = await import('../../src/core/astrometrics/overlays/areas.js');
+    const { Group } = await import('three');
+    const areas = Array.from({ length: 61 }, (_, i) => ({ id: `a${i}`, kind: 'advisory', severity: i === 60 ? 2 : 1, short: 'blowing snow advisory', shape: [[box(-80 + i / 10, 45, -79.9 + i / 10, 46)]] }));
+    /** the points an areas object asks for @param {Record<string, any>} cfg */
+    const named = (cfg) => {
+        /** @type {any[]} */ let defs = [];
+        const host = { id: 'region', node: new Group(), shapeOnPlane: () => ({ lines: [], fill: [] }) };
+        const ctx = /** @type {any} */ ({ color: () => [1, 1, 1, 1], objects: () => new Map([['region', host]]), weather: { available: true, areas: () => ({ status: 'ok', areas }), watchAreas: () => () => {} }, requestFrame() {}, layersChanged() {}, date: () => NOW, objectPoints: (/** @type {string} */ _id, /** @type {any[]} */ d) => { defs = d; } });
+        const o = buildAreas({ type: 'areas', id: 'alerts', object: 'region', feed: 'alerts', label: true, ...cfg }, ctx);
+        /** @type {any} */ (o).lod();
+        return defs;
+    };
+    const all = named({});
+    assert.equal(all.length, 61);
+    assert.ok(all.every((d) => d.label === 'BLOWING SNOW ADVISORY'), 'a long name is not cut');
+    assert.equal(new Set(all.filter((d) => d.id !== 'alerts.a60').map((d) => d.group)).size, 1, 'the same alert is one group: where names touch, one stands for them');
+    assert.notEqual(all.find((d) => d.id === 'alerts.a60')?.group, all.find((d) => d.id === 'alerts.a1')?.group, 'another severity is another group');
+    assert.deepEqual(named({ labels: 1 }).map((d) => d.id), ['alerts.a60'], 'the most severe');
+    assert.equal(named({ label: false }).length, 0);
+});

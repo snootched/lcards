@@ -20,6 +20,8 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
 const DEFAULT_COLORS = ['theme:colors.ui.secondary', 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-red, var(--lcards-orange-dark))'];
+/** The most areas that get a name (a label each) */
+const MAX_NAMES = 200;
 /** How far an outline stands off a sphere, in radii */
 const LIFT = 0.006;
 /** A sphere's outline is cut into pieces no longer than this, degrees, so it follows the surface */
@@ -117,7 +119,7 @@ export function buildAreas(cfg, ctx) {
   const kinds = Array.isArray(cfg.kinds) && cfg.kinds.length ? cfg.kinds.map(String) : ['warning', 'watch', 'advisory'];
   const minSeverity = Math.max(0, Math.min(3, Math.round(num(cfg.min_severity, 0))));
   const fillAlpha = Math.max(0, Math.min(1, num(cfg.fill, 0.15)));
-  const labels = cfg.label === true ? Math.max(0, Math.min(30, Math.round(num(cfg.labels, 8)))) : 0;
+  const labels = cfg.label === true ? Math.max(0, Math.min(MAX_NAMES, Math.round(num(cfg.labels, MAX_NAMES)))) : 0;
   const opacity = num(cfg.opacity, 1);
 
   // one colour per severity: `color` for an area without one, `colors` for the three steps
@@ -202,13 +204,15 @@ export function buildAreas(cfg, ctx) {
       fills[s].geometry.setAttribute('position', new Float32BufferAttribute(fillPos[s], 3));
     }
     if (labels) {
-      // the most severe first; an area's short name at the middle of its box
+      // the most severe first; an area's short name at the middle of its box.
+      // Neighbours under the same alert share one name where theirs would touch; a different alert always shows
       const defs = [...shown].reverse().slice(0, labels).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
         id: `${id}.${String(area.id).replace(/[^A-Za-z0-9_.-]+/g, '_')}`, object: cfg.object, latlon: at, label: String(area.short ?? area.title ?? '').toUpperCase(),
         style: cfg.style ?? 'tiny', marker: 'none', priority: 20 + (area.severity ?? 0) * 5, tap_action: { action: 'none' },
+        group: `${id}|${area.severity ?? 0}|${area.short ?? area.title ?? ''}`,
         color: written[Math.max(0, Math.min(3, area.severity ?? 0))] ?? DEFAULT_COLORS[Math.max(0, Math.min(3, area.severity ?? 0))]
       }));
-      const key = defs.map((d) => `${d.id}@${(d.latlon ?? []).join(',')}`).join('|');
+      const key = defs.map((d) => `${d.id}@${(d.latlon ?? []).join(',')}=${d.label}:${d.color}`).join('|');
       if (key !== named) { named = key; ctx.objectPoints?.(id, defs); }
     }
   };

@@ -64,6 +64,7 @@ export const LABEL_STYLES = /** @type {Record<'title' | 'major' | 'minor' | 'tin
  * @property {boolean} empty - no marker and no text to show
  * @property {boolean} anchor - laid out even when empty (a card is pinned to the point); an empty anchor takes no room from other labels
  * @property {boolean} overlap - never hidden by a collision (shown where it is when no side is free)
+ * @property {string} group - labels of one group say the same: where they touch one stands for them, and a label of another group never hides one (empty for none)
  * @property {number} flip - placement this frame: 0 as configured, 1 mirrored left-right, 2 up-down, 3 both (to dodge another label)
  * @property {Vector3 | null} world - position this frame
  * @property {number} alphaScale - 0 to 1 (a sky point below the horizon dims, a rule's opacity)
@@ -117,6 +118,7 @@ export function labelItem(o) {
     empty: false,
     anchor: false,
     overlap: false,
+    group: '',
     flip: 0,
     world: null,
     alphaScale: 1,
@@ -324,6 +326,8 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
   live.sort((a, b) => Number(b.selected) - Number(a.selected) || b.priority - a.priority || a.depth - b.depth);
   /** @type {number[][]} */
   const placed = [];
+  /** The boxes placed, by group @type {Map<string, number[][]>} */
+  const groups = new Map();
   let culled = 0;
   for (const it of live) {
     // As configured when it fits (a mirrored label goes back only with room to
@@ -348,11 +352,17 @@ export function layoutLabels(items, camera, width, height, occluders = [], dt = 
       if (pick) break;
     }
     // overlap: shown anyway, where it was (or as configured)
-    if (!pick && it.overlap) pick = [canFlip(it, it.flip) || it.flip === 0 ? it.flip : 0, labelBox(it, it.flip)];
+    if (!pick && (it.overlap || it.group)) {
+      const b = labelBox(it, it.flip);
+      // (one of a group gives way only to a label that says the same)
+      const alike = !it.overlap && (groups.get(it.group) ?? []).some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
+      if (!alike) pick = [canFlip(it, it.flip) || it.flip === 0 ? it.flip : 0, b];
+    }
     const box = pick ? pick[1] : null;
     if (pick) it.flip = pick[0];
     if (!box) { culled++; it.reason = 'culled'; continue; }
     placed.push(box);
+    if (it.group) { const like = groups.get(it.group); if (like) like.push(box); else groups.set(it.group, [box]); }
     it.visible = true;
     it.reason = 'ok';
   }

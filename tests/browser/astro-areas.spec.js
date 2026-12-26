@@ -23,7 +23,7 @@ test('a feed\'s areas are outlines on a globe and outlines with insides on a map
     expect(map.lines[3]).toBe(0);
     expect(map.triangles[1]).toBeGreaterThan(1);
     expect(map.triangles[2]).toBeGreaterThan(0);
-    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['BLIZZARD', 'SNOW SQUALL', 'WIND']);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toEqual(['BLIZZARD WATCH', 'SNOW SQUALL WARNING', 'WIND WARNING']);
     // the globe was asked for all four kinds; it draws outlines, no insides
     const globe = await info(page, 'globe_alerts');
     expect(globe.shown).toEqual(['que.SPS', 'tor.SSV', 'wis.BZW', 'ont.WDW']);
@@ -60,7 +60,7 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     await expect.poll(() => labels(page), { timeout: 10_000 }).toHaveLength(3);
     const value = (key) => page.evaluate((k) => /** @type {any} */ (window).lcards.core.consoleStateService.get('areas_test', k), key);
     // a real click on the middle of the snow squall area (its name stands there)
-    const name = page.locator('#mount > *').getByText('SNOW SQUALL', { exact: true });
+    const name = page.locator('#mount > *').getByText('SNOW SQUALL WARNING', { exact: true });
     const box = await name.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
@@ -78,7 +78,7 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     expect(await value('alert.until_time')).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
     // another area, then a tap on open map: nothing is selected and the keys are cleared
-    const other = await page.locator('#mount > *').getByText('BLIZZARD', { exact: true }).boundingBox();
+    const other = await page.locator('#mount > *').getByText('BLIZZARD WATCH', { exact: true }).boundingBox();
     await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('wis.BZW');
     const canvas = await page.locator('#mount > *').boundingBox();
@@ -105,13 +105,13 @@ test('two areas objects on one select_key: a tap is one write, and an object tha
     }, [map, globe]);
     const writes = () => page.evaluate(() => /** @type {any} */ (window).__writes);
     const tapSquall = async () => {
-        const box = await page.locator('#mount > *').getByText('SNOW SQUALL', { exact: true }).boundingBox();
+        const box = await page.locator('#mount > *').getByText('SNOW SQUALL WARNING', { exact: true }).boundingBox();
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     };
     await mount({}, {});
     await expect.poll(async () => (await info(page, 'globe_alerts'))?.shown?.length, { timeout: 15_000 }).toBe(4);
     await expect.poll(() => labels(page), { timeout: 10_000 }).toHaveLength(3);
-    const at = await page.locator('#mount > *').getByText('SNOW SQUALL', { exact: true }).boundingBox();
+    const at = await page.locator('#mount > *').getByText('SNOW SQUALL WARNING', { exact: true }).boundingBox();
     await tapSquall();
     await expect.poll(writes, { timeout: 5000 }).toEqual(['tor.SSV']);
     // the same alert is marked wherever it is drawn

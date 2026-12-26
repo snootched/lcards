@@ -127,6 +127,9 @@ out = [en, fr, areas.etag(en), areas.etag(fr), areas.etag(later),
     assert.deepEqual(en.texts, ['Strong winds.']);
     assert.deepEqual(en.areas.map((a) => a.text), [0, 0]);
     assert.equal(en.areas[0].title, 'wind warning');
+    // the short name says what it is: a watch is not a warning (the provider's own short name is "Wind")
+    assert.equal(en.areas[0].short, 'wind warning');
+    assert.equal(fr.areas[0].short, 'avertissement de vent');
     assert.equal(en.areas[0].until, '2026-12-27T02:00:00Z');
     assert.equal(fr.areas[0].title, 'avertissement de vent');
     assert.deepEqual(fr.texts, ['Vents forts.']);

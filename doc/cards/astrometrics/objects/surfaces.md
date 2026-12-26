@@ -1187,7 +1187,7 @@ objects:
 | `fill` | number | `0.15` | How strong the inside is on a map, `0` to `1`; `0` for outlines only |
 | `select_key` | string | - | Makes areas tappable: the tapped area's details are written to console keys under this name |
 | `console` | string | the card's `console` | With `select_key`: the console the keys belong to |
-| `label` | boolean | `false` | `true` names the most severe areas with their short name |
-| `labels` | number | `8` | With `label`: how many areas get a name (`0` to `30`) |
+| `label` | boolean | `false` | `true` names each area, such as WIND WARNING or SNOW SQUALL WATCH. Close areas under the same alert share one name, and get one each as you zoom in; a different alert always has its own |
+| `labels` | number | `200` | With `label`: how many areas get a name, the most severe first (`0` to `200`) |
 | `style` | string | `tiny` | With `label`: the label style |
 | `opacity` | number | `1` | Opacity of the whole object, `0` to `1` |
