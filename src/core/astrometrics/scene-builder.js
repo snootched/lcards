@@ -42,6 +42,7 @@ import { buildCrystalline } from './objects/crystalline.js';
 import { buildComet } from './objects/comet.js';
 import { buildGalaxy } from './objects/galaxy.js';
 import { buildLightning } from './objects/lightning.js';
+import { buildGeoLocations } from './objects/geo-locations.js';
 import { applyRotation, disposeNode, num } from './objects/common.js';
 import { colorBase } from './recolor.js';
 import { localBounds } from './distance-fade.js';
@@ -107,7 +108,7 @@ export function disposeBuilt(b) {
 /** Builders of the objects points can stand on; line objects read points, so they come second */
 /** Object types that count toward the scene's bounds besides FIRST's */
 const BOUNDS_TOO = new Set(['nebula', 'model', 'cube', 'ring', 'path', 'map']);
-const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image: buildImage, glow: buildGlow, belt: buildBelt, asteroid: buildAsteroid, comet: buildComet, galaxy: buildGalaxy, lightning: buildLightning, crystalline: buildCrystalline };
+const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image: buildImage, glow: buildGlow, belt: buildBelt, asteroid: buildAsteroid, comet: buildComet, galaxy: buildGalaxy, lightning: buildLightning, crystalline: buildCrystalline, geo_locations: buildGeoLocations };
 
 /**
  * @typedef {Object} AstroScene

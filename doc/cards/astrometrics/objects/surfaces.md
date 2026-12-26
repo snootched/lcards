@@ -1,5 +1,5 @@
 ---
-description: "Astrometrics card surfaces: grids (plane, disc, dome, sphere, cylinder, wells and wormholes, deformed grids, sector maps), planets with built-in maps, territory volumes, rings and pictures (image)."
+description: "Astrometrics card surfaces: grids (plane, disc, dome, sphere, cylinder, wells and wormholes, deformed grids, sector maps), planets with built-in maps, territory volumes, rings, pictures (image), maps and live events from Home Assistant (geo_locations)."
 ---
 
 # Grids, Spheres and Volumes
@@ -1057,3 +1057,73 @@ objects:
 | `names` | boolean / object | `true` | Place names: `false` or `{ style, color }` |
 | `opacity` | number | `1` | Opacity of the whole map, `0` to `1` |
 
+
+## geo_locations
+
+**`type: geo_locations` draws a dot for every geo_location entity of a source, on a sphere or a map: lightning strikes, earthquakes and other events your Home Assistant integrations report.**
+
+- **Nothing to set up per event:** the dots come and go with the entities. An integration such as Blitzortung makes an entity for each strike and removes it later; the dot follows.
+- **Which entities:** `source` is the `source` attribute of the entities, the same name Home Assistant's map card takes in `geo_location_sources` (`blitzortung`, `usgs_earthquakes_feed`, `gdacs` ...). Without it every geo_location entity is drawn.
+- **New and old:** a dot that arrives flashes. With `max_age` a dot fades as it ages and goes at that age, counted from the time the event happened.
+- **Names for the newest:** `label: true` gives the newest few a label with the entity's name (an earthquake's magnitude and place). A tap on a label opens the entity.
+- **On a map** a dot outside the map's edge is not drawn. On a sphere with `body: earth` the dots sit over the real places.
+
+```yaml live
+type: custom:lcards-astrometrics-card
+height: 380
+camera:
+  buttons: true
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: -92
+      tilt: 38
+      distance: 62
+objects:
+  - type: sphere
+    id: earth
+    radius: 30
+    image: builtin:earth_blue_marble
+  # lightning: many small dots that fade over half an hour
+  - type: geo_locations
+    id: strikes
+    object: earth
+    source: sample_lightning
+    color: var(--lcars-yellow)
+    size: 5
+    max_age: 30
+  # earthquakes: larger dots, the newest three named
+  - type: geo_locations
+    id: quakes
+    object: earth
+    source: sample_earthquakes
+    color: var(--lcars-orange)
+    size: 9
+    label: true
+    labels: 3
+```
+
+::: details More about geo_locations
+- **The sources on this page are samples.** With your own Home Assistant, use the source name of your integration. To find it, open one of its entities in Developer tools and read its `source` attribute.
+- **LCARdS contacts no provider.** It draws the entities your integrations hold, so what you see is what they report, as often as they report it.
+- **The time of an event** is the entity's `publication_date` or `time` attribute when it has one, else the moment the entity last changed.
+- **Many events:** the dots are drawn as one set, so several hundred strikes cost little. `max` keeps the newest ones (1,000 at most). Labels are ordinary labels, so keep `labels` small.
+- **One place of its own** (a marker shape, a card, actions) is a [point](../points) with `latlon`, not this object.
+- `at`, `rotation`, `spin` and `face` do not apply: the dots stand on their object and turn with it.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `object` | string | required | The sphere or map the dots stand on (an object id) |
+| `source` | string / list | every source | The `source` attribute of the geo_location entities to draw: one name or a list |
+| `max` | number | `200` | The most dots drawn: the newest ones (`1` to `1000`) |
+| `max_age` | number | - | Minutes a dot is drawn for. It fades as it ages. Left out or `0`: it stays until its entity is removed |
+| `size` | number | `6` | Diameter of a dot, px |
+| `color` | colour | the theme's orange | The dots' colour, and their labels' |
+| `blend` | string | `normal` | `add`: light adds up where dots overlap |
+| `flash` | boolean | `true` | A dot that arrives flashes. Off under reduced motion |
+| `alt` | number | `0` | Height above the surface, scene units |
+| `label` | boolean | `false` | `true` labels the newest ones with their entity's name |
+| `labels` | number | `12` | With `label`: how many of the newest get a label (`0` to `50`) |
+| `style` | string | `tiny` | With `label`: the label style |
+| `opacity` | number | `1` | Opacity of the dots, `0` to `1` |

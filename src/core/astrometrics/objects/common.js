@@ -50,6 +50,7 @@ export const DEFAULT_COLORS = {
  * @property {(src: string) => Promise<string>} [fileUrl] - where a picture is (builtin:, media-source://, a path)
  * @property {(texture: import('three').Texture) => void} [uploadTexture] - put a texture on the GPU now, not at its first draw
  * @property {any} [weather] - the weather layer service (catalogue layers on a sphere), or null
+ * @property {import('../geo-feed.js').GeoFeed | null} [geo] - Home Assistant's geo_location entities (a `geo_locations` object); tests and the docs give their own
  * @property {any} [maps] - the map chunk, when the config has a map object (`usesMap`)
  * @property {any} [mapTiles] - Home Assistant's map tiles (map/map-tiles.js), made with the map chunk
  * @property {(spec: any) => (number[] | null)} [latlonOf] - a map's centre from its `latlon`: [lat, lon] as written, or the place of the point it names; null while not known

@@ -172,6 +172,8 @@ export function fieldKind(s, key) {
     if (alts.length === 2) {
       // one colour or a list of them (a nebula's or a fill's colours)
       if (alts.some(isColor) && alts.some(isColorArray)) return 'colorList';
+      // one word or a list of words (geo_locations: its source): a list of words, written as a list
+      if (alts.some((b) => hasType(b, 'string') && !b.enum && !Array.isArray(b.type)) && alts.some((b) => hasType(b, 'array') && hasType(b.items, 'string') && !isColorArray(b))) return 'strings';
       // one number, or a pair / triple of numbers ([w, d], [a, b], [w, h, d])
       if (alts.some(isNumberSchema) && alts.some(isTuple)) return 'numberOrTuple';
       // true, or an object to choose (stars, buttons, pulse)
@@ -557,7 +559,7 @@ const SIZES = {
 };
 
 /** Types placed by their ends or a point, not by `at` */
-const UNPLACED = new Set(['path', 'beam', 'trail', 'satellites']);
+const UNPLACED = new Set(['path', 'beam', 'trail', 'satellites', 'geo_locations']);
 
 /**
  * How much larger than the builders' defaults a new object should be to fill
@@ -614,6 +616,9 @@ export function newObject(type, objectIds, pointIds, place = {}) {
       break;
     // a galaxy at the scale of a scene built to fit (the schema default is 50,000 ly)
     case 'galaxy': obj.radius = round(100 * k); break;
+    case 'geo_locations':
+      obj.object = place.sphere ?? 'earth';
+      break;
     case 'satellites':
       obj.object = place.sphere ?? 'earth';
       obj.group = 'gps';

@@ -12,6 +12,7 @@
  *   env.setState('light.demo', 'off');          // HA-style update: new snapshot + state_changed
  */
 import { createFakeHass, makeStates, compressState } from './fake-hass.js';
+import { sampleGeoStates, isGeoTemplate, geoRows } from './sample-geo.js';
 import { ALERT_SERVICES } from './demo-states.js';
 import { sampleForecast } from './sample-forecast.js';
 
@@ -272,6 +273,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
         'sun.sun': { state: 'above_horizon', attributes: { friendly_name: 'Sun', elevation: 30 } },
         // every Home Assistant has it (utils/hass-states.js reads it to know the states are in)
         'zone.home': { state: '0', attributes: { friendly_name: 'Home', latitude: 52.37, longitude: 4.89, radius: 100 } },
+        // a storm's lightning strikes and a few earthquakes (an astrometrics geo_locations object)
+        ...sampleGeoStates(now),
         ...extraStates,
     });
 
@@ -314,7 +317,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
             }
         },
         onSubscribe: (msg, push) => {
-            if (msg.type === 'render_template' && renderTemplate) {
+            if (msg.type === 'render_template' && (renderTemplate || isGeoTemplate(msg))) {
                 const result = render(msg);
                 lastTemplateResult.set(msg, result);
                 push({ result, listeners: { all: false, entities: [], domains: [], time: false } });
@@ -341,6 +344,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
     const lastTemplateResult = new WeakMap();
     /** @param {any} msg */
     function render(msg) {
+        // the astrometrics card's list of geo_location entities: answered from the states, with or without Jinja2
+        if (isGeoTemplate(msg)) return geoRows(current.states, msg.variables ?? {});
         try {
             return String(renderTemplate?.(msg.template, msg.variables ?? {}, current.states) ?? '');
         } catch (error) {
@@ -387,7 +392,7 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                 if (sub.active && m?.type === 'subscribe_events' && (!m.event_type || m.event_type === 'state_changed')) {
                     sub.cb({ event_type: 'state_changed', data: { entity_id: entityId, old_state: oldState, new_state: newState }, time_fired: new Date().toISOString() });
                 }
-                if (sub.active && m?.type === 'render_template' && renderTemplate && lastTemplateResult.has(m)) {
+                if (sub.active && m?.type === 'render_template' && (renderTemplate || isGeoTemplate(m)) && lastTemplateResult.has(m)) {
                     const result = render(m);
                     if (result !== lastTemplateResult.get(m)) {
                         lastTemplateResult.set(m, result);

@@ -611,3 +611,23 @@ export async function ensureTestPower(client) {
         await client.call({ type: 'config/entity_registry/update', entity_id: entityId, area_id: sensor.area ? areaIds[/** @type {'bridge'|'cargo'} */ (sensor.area)] : null });
     }
 }
+
+
+/**
+ * Write the demo's geo_location entities into Home Assistant's state machine (an
+ * astrometrics geo_locations object draws them): a storm's lightning strikes (source
+ * `lcards_demo_lightning`) and a few earthquakes (`lcards_demo_earthquakes`), from
+ * tests/helpers/sample-geo.js. State-only entities: no integration is behind them, and a
+ * Home Assistant restart drops them (run `npm run demo:push` again).
+ * @param {HAClient} client
+ * @returns {Promise<number>} how many were written
+ */
+export async function ensureDemoGeo(client) {
+    const { sampleGeoStates } = await import('../helpers/sample-geo.js');
+    const states = Object.entries(sampleGeoStates(Date.now()));
+    for (const [id, s] of states) {
+        const a = /** @type {any} */ (s).attributes;
+        await client.setState(id.replace('geo_location.sample_', 'geo_location.lcards_demo_'), /** @type {any} */ (s).state, { ...a, source: a.source.replace('sample_', 'lcards_demo_') });
+    }
+    return states.length;
+}

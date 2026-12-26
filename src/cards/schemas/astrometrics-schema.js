@@ -1714,7 +1714,39 @@ const satellitesObject = {
     }
 };
 
-const OBJECT_SCHEMAS = { map: mapObject, lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject };
+const geoLocationsObject = {
+    type: 'object',
+    title: 'geo_locations',
+    required: ['type', 'object'],
+    allOf: [objectCommonSchema],
+    description: 'Events from Home Assistant on a globe or a map: a dot for every geo_location entity of a source, such as lightning strikes (Blitzortung) or earthquakes (USGS, GDACS). The dots come and go with the entities, with nothing set up per entity; LCARdS contacts no provider, it draws what your integrations hold. A new one flashes; with max_age a dot fades as it ages. For one place with a marker, a card or actions of its own, use a point with latlon. at, rotation, spin and face do not apply.',
+    properties: {
+        // they stand on their object: the object keys that place or turn it do not apply
+        at: scoped({ key: 'type', not_in: ['geo_locations'] }, objectCommon.at),
+        rotation: scoped({ key: 'type', not_in: ['geo_locations'] }, objectCommon.rotation),
+        spin: scoped({ key: 'type', not_in: ['geo_locations'] }, objectCommon.spin),
+        face: scoped({ key: 'type', not_in: ['geo_locations'] }, objectCommon.face),
+        type: { type: 'string', const: 'geo_locations', description: 'geo_locations: a dot for every geo_location entity of a source.' },
+        object: { type: 'string', description: 'The sphere or map the dots stand on (an object id). On a sphere they turn with it (body: earth puts them over the real places); on a map, one off its edge is not drawn.' },
+        source: {
+            anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, minItems: 1 }],
+            examples: ['blitzortung', 'usgs_earthquakes_feed', 'gdacs'],
+            description: 'Which entities: the source attribute of the geo_location entities to draw (blitzortung, usgs_earthquakes_feed, gdacs, ...), one name or a list. As geo_location_sources on Home Assistant\'s map card. Left out: every geo_location entity.'
+        },
+        max: { type: 'integer', minimum: 1, maximum: 1000, default: 200, description: 'The most dots drawn: the newest ones. Default 200.' },
+        max_age: { type: 'number', minimum: 0, description: 'Minutes a dot is drawn for, counted from the time its entity gives (when the strike or quake happened). It fades as it ages and goes at this age. Left out or 0: every dot stays, as bright as new, until its integration removes the entity.' },
+        size: { type: 'number', minimum: 1, maximum: 64, default: 6, description: 'Diameter of a dot, px. Default 6.' },
+        color: color('The dots\' colour, and their labels\'. Default the theme\'s orange.'),
+        blend: blendAdd,
+        flash: { type: 'boolean', default: true, description: 'A dot that arrives flashes: larger and brighter for a moment. false: it simply appears. Off under reduced motion.' },
+        alt: { type: 'number', default: 0, description: 'Height above the surface, scene units. Default: just clear of it.' },
+        label: { type: 'boolean', default: false, description: 'true labels the newest ones with their entity\'s name (an earthquake\'s magnitude and place); a tap opens the entity. How many: labels.' },
+        labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 50, default: 12, description: 'With label: how many of the newest get a label. Default 12.' }),
+        style: scoped({ key: 'label', equals: true }, styleNameSchema('With label: the label style (a built-in or one of yours in labels.styles). Default tiny.'))
+    }
+};
+
+const OBJECT_SCHEMAS = { map: mapObject, lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject, geo_locations: geoLocationsObject };
 
 /** Object types a system can hold: every type but another system (one level) */
 const DRAWN_TYPES = OBJECT_TYPES.filter((t) => t !== 'system');

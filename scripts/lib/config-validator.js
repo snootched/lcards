@@ -911,6 +911,11 @@ export function astrometricsIssues(node) {
         else if (!isGlobe(host)) warn(`${at}.object`, `satellites go round a sphere; "${o.object}" is a ${host.type}${host.shape ? ` (${host.shape})` : ''}`);
       }
     }
+    if (o.type === 'geo_locations' && isLiteral(o.object)) {
+      const host = objectIds.get(o.object);
+      if (!host) err(`${at}.object`, `no object "${o.object}"${suggest(o.object, [...objectIds.keys()])}`);
+      else if (!isGlobe(host) && host.type !== 'map') warn(`${at}.object`, `geo_locations stand on a sphere or a map; "${o.object}" is a ${host.type}${host.shape ? ` (${host.shape})` : ''}`);
+    }
     if (o.type === 'system') {
       if (system !== undefined) err(at, `a system cannot hold another system (one level: "${system.id ?? 'system'}" holds "${o.id ?? 'system'}")`);
       else if (o.scale === undefined && typeof o.units === 'string' && UNIT_NAMES.includes(o.units) && node.units === undefined) {

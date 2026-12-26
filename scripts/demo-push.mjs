@@ -12,7 +12,8 @@
  *   1. Check every view file and each assembled board (headers, index) with the
  *      config checker (scripts/lib/config-validator.js); errors stop the push
  *      unless --force, warnings are printed.
- *   2. Make sure the lcards_test_* helpers exist (tests/ha/ha-client.mjs), create
+ *   2. Make sure the lcards_test_* helpers exist (tests/ha/ha-client.mjs), write the
+ *      demo's geo_location entities (the view astro-geo; a restart drops them), create
  *      the boards if missing (in the sidebar) and save them.
  *
  * --board=<name> push one board (default: both).
@@ -30,7 +31,7 @@
 import { mkdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { relative } from 'node:path';
-import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
+import { HAClient, HA_URL, readToken, ensureHelpers, ensureTestPower, ensureDemoGeo, TEST_HELPERS, GALLERY_HELPERS } from '../tests/ha/ha-client.mjs';
 import { loadDemo, loadPackage, viewTexts, buildDashboard, BOARDS, MAX_BOARD_BYTES } from './lib/demo-dashboard.js';
 import { validateTexts } from './lcards-validate.mjs';
 import { launchChromium, newHAContext, openDashboardView, collectLcardsErrors } from './lib/ha-browser.mjs';
@@ -78,6 +79,8 @@ const client = await HAClient.connect(token);
 await ensureHelpers(client, { ...TEST_HELPERS, ...GALLERY_HELPERS });
 // power meters in the test rooms (the sankey and target filter views)
 await ensureTestPower(client);
+// the geo_location entities of the view astro-geo (state-only: a Home Assistant restart drops them)
+await ensureDemoGeo(client);
 // the scripts and automations the views use (demo/package.yaml), created or replaced
 const extras = loadPackage();
 for (const [id, cfg] of Object.entries(extras.script)) await client.saveConfig('script', id, cfg);

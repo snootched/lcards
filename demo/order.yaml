@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -97,6 +97,15 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: astro-geo
+        summary: "Events from Home Assistant on a globe and a map: a dot for every geo_location entity of a source"
+        description:
+          - "Left: a globe with a storm's lightning strikes (yellow) and a few earthquakes (orange, the newest three named). Right: the same strikes on a regional map."
+          - "The entities are made by npm run demo:push and have no integration behind them. A Home Assistant restart drops them: push again."
+          - "To see one arrive: in Developer tools, States, set a new entity such as geo_location.lcards_demo_new with the attributes latitude: 40, longitude: -90, source: lcards_demo_lightning. Its dot flashes on both cards within a second or two."
+          - "With a real integration (Blitzortung, USGS earthquakes, GDACS), source is that integration's own source name."
+        session: "Weather console phase 7"
+        public: false
       - file: astro-map
         summary: "The regional map: a flat map drawn in theme colours from Home Assistant's own map tiles, at three detail levels"
         description:

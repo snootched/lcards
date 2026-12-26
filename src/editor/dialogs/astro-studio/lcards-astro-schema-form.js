@@ -403,7 +403,7 @@ export class LCARdSAstroSchemaForm extends LitElement {
           ${helper ? html`<div class="hint full">${helper}</div>` : nothing}`;
       }
       case 'strings':
-        return this._selector(key, { text: {} }, Array.isArray(value) ? value.join(', ') : '', label, `${helper} Separate with commas.`, cls,
+        return this._selector(key, { text: {} }, Array.isArray(value) ? value.join(', ') : typeof value === 'string' ? value : '', label, `${helper} Separate with commas.`, cls,
           (v) => String(v ?? '').split(',').map((t) => t.trim()).filter(Boolean));
       case 'numbers':
         return this._selector(key, { text: {} }, Array.isArray(value) ? value.join(', ') : '', label, `${helper} Numbers separated by commas.`, cls, parseNumbers);

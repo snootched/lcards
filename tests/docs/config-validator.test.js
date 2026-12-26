@@ -393,6 +393,25 @@ test('astrometrics satellites: names, a sphere to go round, orbits of satellite 
     assert.ok(out.includes('error objects[4]: satellites draws a group or a list: give it group: or satellites:'), out.join('\n'));
 });
 
+test('astrometrics geo_locations: on a sphere or a map that exists, with the keys it takes', () => {
+    const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
+    const earth = { type: 'sphere', id: 'earth', radius: 30 };
+    const map = { type: 'map', id: 'region', latlon: [40, -90] };
+    assert.deepEqual(messages(check(astro({ objects: [earth, map,
+        { type: 'geo_locations', object: 'earth', source: 'blitzortung', max: 300, max_age: 30, size: 5, color: 'var(--lcars-yellow)', flash: false, blend: 'add' },
+        { type: 'geo_locations', object: 'region', source: ['usgs_earthquakes_feed', 'gdacs'], label: true, labels: 5, style: 'tiny' },
+        { type: 'geo_locations', object: 'earth' }] }))), []);
+    const out = messages(check(astro({ objects: [earth, { type: 'grid' },
+        { type: 'geo_locations', object: 'erth' },
+        { type: 'geo_locations', object: 'grid#1' },
+        { type: 'geo_locations', object: 'earth', max: 5000 },
+        { type: 'geo_locations', source: 'blitzortung' }] })));
+    assert.ok(out.some((m) => m.startsWith('error objects[2].object: no object "erth"') && m.includes('did you mean "earth"')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('warning objects[3].object: geo_locations stand on a sphere or a map; "grid#1" is a grid')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('error objects[4].max')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('error objects[5]') && m.includes('object')), out.join('\n'));
+});
+
 test('astrometrics nebula: shapes and dust only with render: volume (NB1)', () => {
     const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
     const neb = { type: 'nebula', shape: 'shell', stretch: 0.5, dust: { count: 2 }, core: { color: 'var(--lcars-ice)' }, clouds: [{ xyz: [0, 0, 0], size: [40, 10, 20], rotation: [0, 30, 0] }, { radius: 5, dust: true }] };

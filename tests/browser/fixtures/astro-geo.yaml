@@ -1,0 +1,48 @@
+# geo_locations (astro-geo.spec.js): a dot for every geo_location entity of a source, on a
+# globe and on a map. The harness has a storm's lightning strikes over the middle of North
+# America and a few earthquakes (tests/helpers/sample-geo.js); the spec adds and removes more.
+type: custom:lcards-astrometrics-card
+height: 460
+camera:
+  controls: false
+  view: both
+  views:
+    both:
+      target: [22, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 150
+objects:
+  - type: sphere
+    id: earth
+    radius: 26
+    rotation: [0, 92, 0]
+    image: builtin:earth_blue_marble
+  - type: geo_locations
+    id: strikes
+    object: earth
+    source: sample_lightning
+    color: var(--lcars-yellow)
+    size: 6
+    max_age: 30
+  - type: geo_locations
+    id: quakes
+    object: earth
+    source: sample_earthquakes
+    color: var(--lcars-orange)
+    size: 10
+    label: true
+    labels: 3
+  - type: map
+    id: region
+    at: [58, 0, 0]
+    latlon: [38, -92]
+    span: 3000
+    size: 60
+    names: false
+  - type: geo_locations
+    id: map_strikes
+    object: region
+    source: sample_lightning
+    color: var(--lcars-yellow)
+    size: 6

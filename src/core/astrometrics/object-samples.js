@@ -69,6 +69,15 @@ export const TYPE_SAMPLES = {
     ],
     camera: { target: [0, 0, 0], yaw: 30, tilt: 30, distance: 150 }
   },
+  // (the dots are Home Assistant's geo_location entities: the pictures and tests have a storm's worth of samples)
+  geo_locations: {
+    objects: [
+      { type: 'sphere', id: 'earth', radius: 30, image: 'builtin:earth_blue_marble' },
+      { type: 'geo_locations', id: 'strikes', object: 'earth', source: 'sample_lightning', color: 'var(--lcars-yellow)', size: 5 },
+      { type: 'geo_locations', id: 'quakes', object: 'earth', source: 'sample_earthquakes', color: 'var(--lcars-orange)', size: 9, label: true, labels: 3 }
+    ],
+    camera: { target: [0, 0, 0], yaw: -92, tilt: 38, distance: 62 }
+  },
   system: {
     objects: [
       { type: 'grid', id: 'map', shape: 'disc', radius: 55, pattern: 'polar', line_spacing: 10, opacity: 0.4 },

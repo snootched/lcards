@@ -13,7 +13,7 @@
  * they build second. `system` draws nothing itself: it holds points and
  * objects in units of their own (a star system in km inside a galaxy in ly).
  */
-export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'map', 'system']);
+export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'geo_locations', 'map', 'system']);
 
 /**
  * Which type for what: the objects docs page's table (doc/cards/astrometrics/objects.md,
@@ -42,6 +42,7 @@ export const TYPE_GUIDE = [
   { type: 'crystalline', use: 'The Crystalline Entity (a glowing crystal spine and branches round a starburst core)', icon: 'mdi:snowflake' },
   { type: 'lightning', use: 'Lightning: bolts that flash and go, or held flickering columns (lights the gas of a volume nebula it strikes in)', icon: 'mdi:lightning-bolt' },
   { type: 'satellites', use: 'Real Earth satellites round an Earth sphere: GPS, Galileo, the geostationary weather satellites, the space stations (a dot each, orbits too)', icon: 'mdi:satellite-variant' },
+  { type: 'geo_locations', use: 'Lightning strikes, earthquakes and other events from Home Assistant (a dot for every geo_location entity of a source, on a globe or a map)', icon: 'mdi:map-marker-multiple' },
   { type: 'system', use: 'A star system at true scale inside a larger scene (its own points and objects, in units of its own)', icon: 'mdi:white-balance-sunny' }
 ];
 

@@ -47,6 +47,7 @@ import { easeStep } from './bindings.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
+import { createGeoFeed } from './geo-feed.js';
 import { usesEffects, usesModels, usesLayers, usesMap, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
 import { parseLook, lookTargets, stepLook, lookAlpha, partWeights, switchesParts, PART_KINDS } from './looks.js';
 
@@ -137,6 +138,7 @@ const KEY_COMMANDS = {
  * @property {(clock: AstroClockState) => void} [onClock] - the scene date moved or its rate changed (every frame while it runs): the time slider's readout
  * @property {any} [weather] - the weather layer service, for spheres that show catalogue layers
  * @property {(key: string, console?: string) => any} [consoleValue] - a console key's value now (the card's console when none is named): a map whose centre follows a point named by a key
+ * @property {import('./geo-feed.js').GeoFeed} [geo] - the geo_location entities for a geo_locations object (default: Home Assistant's, by a template subscription)
  * @property {any} [mapTiles] - Home Assistant's map tiles for a map object (tests and the docs give their own; default: made with the map chunk)
  * @property {() => void} [onLayers] - a catalogue layer's source tag changed: read `layerTags()` again
  * @property {(card: Record<string, any>) => HTMLElement | null} [mountCard] - build the element for a point's Lovelace card (`card.card`); without it points show no cards
@@ -461,6 +463,8 @@ export function createAstroScene(host, config, options = {}) {
     fileUrl: (src) => fileUrl(src, 'image'),
     // catalogue layers on a sphere: the weather layer service, and a word to the card when their source tags change
     weather: options.weather ?? null,
+    // a geo_locations object: the entities of its sources, from Home Assistant (tests and the docs give a list of their own)
+    geo: options.geo ?? createGeoFeed(() => hass),
     layersChanged: () => options.onLayers?.(),
     // a map object: Home Assistant's map tiles (made with the map chunk), and its place names,
     // which arrive after the build
@@ -2485,6 +2489,7 @@ export function createAstroScene(host, config, options = {}) {
     },
     setHass(next) {
       hass = next;
+      ctx.geo?.connect?.();
       cards.setHass(next);
       if (refreshSky()) requestFrame();
     },
@@ -2751,8 +2756,8 @@ export function createAstroScene(host, config, options = {}) {
         config: cfg,
         rig,
         labelItems: labels.items,
-        // what an object says about itself (a map: its tiles, pieces and names)
-        objectInfo: (/** @type {string} */ id) => /** @type {any} */ (world?.objects.get(id))?.mapInfo?.() ?? null,
+        // what an object says about itself (a map: its tiles, pieces and names; geo_locations: how many it lists and draws)
+        objectInfo: (/** @type {string} */ id) => /** @type {any} */ (world?.objects.get(id))?.mapInfo?.() ?? /** @type {any} */ (world?.objects.get(id))?.geoInfo?.() ?? null,
         labelLayer: labels,
         cardLayer: cards,
         depth,

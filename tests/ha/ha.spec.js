@@ -305,6 +305,43 @@ test('a tile card on an astrometrics point opens with point-card, toggles its en
     expect(errors).toEqual([]);
 });
 
+test('geo_locations: the geo_location entities of a source are dots, and the set follows Home Assistant', async ({ page }) => {
+    const id = (/** @type {number} */ n) => `geo_location.lcards_test_strike_${n}`;
+    const drop = (/** @type {number} */ n) => fetch(`${HA_URL}/api/states/${id(n)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${TOKEN}` } });
+    const strike = (/** @type {number} */ n, /** @type {any} */ more = {}) => client.setState(id(n), '120', { latitude: 35 + n, longitude: -95 + n, source: 'lcards_test', friendly_name: `Test | strike ${n}`, ...more });
+    for (let n = 1; n <= 8; n++) await drop(n);
+    try {
+        await strike(1);
+        await strike(2);
+        // one of another source, and one without a place: neither is theirs
+        await strike(7, { source: 'lcards_other' });
+        await client.setState(id(8), 'unknown', { source: 'lcards_test', friendly_name: 'No place' });
+        const errors = await openDashboard(page, 'astro-geo');
+        const info = () => page.evaluate(() => window.lcards.cards.astrometrics.get('lcards_test_astro_geo')?._scene?.debug().objectInfo('strikes') ?? null);
+        await expect.poll(async () => (await info())?.listed, { timeout: 30_000 }).toBe(2);
+        await expect.poll(info, { timeout: 10_000 }).toMatchObject({ shown: 2, on: 'earth', labels: 2 });
+        // the page enumerated no states for it: the list is one template subscription, answered by Home Assistant
+        const labels = () => page.evaluate(() => (window.lcards.cards.astrometrics.get('lcards_test_astro_geo')._scene.debug().labelItems ?? []).filter((l) => l.id.startsWith('strikes.')).map((l) => l.fields?.[0]?.text).sort());
+        expect(await labels()).toEqual(['TEST / STRIKE 1', 'TEST / STRIKE 2']);
+        // a strike arrives while the page is open, then more than the object draws
+        await strike(3);
+        await expect.poll(async () => (await info()).listed, { timeout: 15_000 }).toBe(3);
+        expect((await info()).flashing).toBe(true);
+        for (let n = 4; n <= 6; n++) await strike(n);
+        // max: 5: the newest five, and the newest two are named
+        await expect.poll(async () => (await info()).listed, { timeout: 15_000 }).toBe(5);
+        await expect.poll(labels, { timeout: 10_000 }).toEqual(['TEST / STRIKE 5', 'TEST / STRIKE 6']);
+        await page.screenshot({ path: 'test-results/astro-geo-ha.png' });
+        // its integration takes an entity away: its dot goes
+        await drop(6);
+        await drop(5);
+        await expect.poll(labels, { timeout: 15_000 }).toEqual(['TEST / STRIKE 3', 'TEST / STRIKE 4']);
+        expect(errors).toEqual([]);
+    } finally {
+        for (let n = 1; n <= 8; n++) await drop(n);
+    }
+});
+
 test('lcards.borg_assimilate / borg_deassimilate pass sound, cube and palette hue to the page', async ({ page }) => {
     const errors = await openDashboard(page, 'cards');
     // Record the calls instead of running the sequence
