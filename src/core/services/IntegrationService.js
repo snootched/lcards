@@ -306,6 +306,8 @@ export class IntegrationService extends BaseService {
             if (!this.available) throw new Error('integration reports unavailable');
             lcardsLog.info(`[IntegrationService] Backend ${wasAvailable ? 'reachable again' : 'available'} after reconnect v${this.version}`);
             this._startEventListener();
+            // the weather layers this page holds were held in the Home Assistant that has gone
+            window.lcards?.core?.weatherLayerService?.restarted?.();
             // fonts may have changed while the connection was down (a restart, another tab)
             this._syncFonts(true);
         } catch (err) {
@@ -587,7 +589,8 @@ export class IntegrationService extends BaseService {
             case 'weather_frame':
             case 'weather_areas':
             case 'weather_settings':
-                // a weather layer has a new frame, or its settings changed (WeatherLayerService)
+            case 'weather_started':
+                // a weather layer has a new frame, its settings changed, or the integration was reloaded (WeatherLayerService)
                 window.lcards?.core?.weatherLayerService?.handleEvent(payload);
                 break;
 

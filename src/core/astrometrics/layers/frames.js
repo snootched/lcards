@@ -194,7 +194,7 @@ export function tagRun(iso) {
  * @property {string} id - the layer's id on its sphere
  * @property {string} layer - the catalogue id
  * @property {string} name @property {string} credit - the source's short credit line
- * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off'} state
+ * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off' | 'failing'} state - failing: an area feed whose last fetch failed
  * @property {string | null} dataTime @property {string | null} basis @property {string | null} run
  * @property {boolean} stale
  * @property {any} source - the source's catalogue entry (the credits panel)
@@ -219,6 +219,7 @@ export function tagLine(tag, utc = false) {
   else if (tag.state === 'off') parts.push('NOT ENABLED');
   else if (tag.state === 'nodata') parts.push('NO DATA');
   else if (tag.state === 'loading') parts.push('LOADING');
+  else if (tag.state === 'failing') parts.push('UPDATE FAILED');
   else if (tag.stale) parts.push('STALE');
   return parts.join(' · ').toUpperCase();
 }

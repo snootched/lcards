@@ -178,10 +178,13 @@ class WeatherAreasView(HomeAssistantView):
             return _unavailable()
         state, payload, tag = manager.area_answer(feed, request.query.get("lang"))
         if state == "unknown":
-            return _message("Unknown area feed.", HTTPStatus.NOT_FOUND)
+            return _message("Unknown area feed.", HTTPStatus.NOT_FOUND, {"X-LCARdS-Reason": "unknown"})
         if state == "disabled":
             return _message("This area feed is switched off.", HTTPStatus.NOT_FOUND, {"X-LCARdS-Reason": "disabled"})
         headers = {"ETag": tag, "Cache-Control": "private, no-cache"}
+        if payload["fetched"]:
+            # (the tag leaves the fetch time out, so an unchanged set answers 304: the time travels here)
+            headers["X-LCARdS-Fetched"] = payload["fetched"]
         if request.headers.get("If-None-Match") == tag:
             return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
         return web.json_response(payload, headers=headers)

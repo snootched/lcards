@@ -132,3 +132,60 @@ test('two areas objects on one select_key: a tap is one write, and an object tha
     expect(await writes()).toEqual([]);
     await expectNoErrors(page);
 });
+
+const frames = (page) => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().frames);
+const tags = (page) => page.evaluate(() => [...(/** @type {any} */ (document.querySelector('#mount > *'))).renderRoot.querySelectorAll('.astro-tags span')].map((el) => el.textContent.trim()));
+const BOX = [[[[-84, 44], [-83, 44], [-83, 45], [-84, 45], [-84, 44]]]];
+
+test('a still scene: an alert starts and ends on time, and nothing is drawn in between', async ({ page }) => {
+    await mountCase(page, 'astro-areas', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    await page.evaluate((shape) => {
+        const t = (s) => new Date(Date.now() + s * 1000).toISOString();
+        /** @type {any} */ (window).__weather.setAreas('alerts_canada', [{ id: 'soon', kind: 'warning', severity: 1, from: t(5), until: t(9), shape }]);
+    }, BOX);
+    const start = Date.now();
+    await expect.poll(async () => (await info(page, 'alerts')).shown, { timeout: 3000 }).toEqual([]);
+    // (the names of the three fade out first)
+    await page.waitForTimeout(1500);
+    const still = await frames(page);
+    await page.waitForTimeout(1500);
+    expect(await frames(page)).toBe(still);
+    await expect.poll(async () => (await info(page, 'alerts')).shown, { timeout: 6000 }).toEqual(['soon']);
+    expect(Date.now() - start).toBeGreaterThan(4500);
+    await expect.poll(async () => (await info(page, 'alerts')).shown, { timeout: 8000 }).toEqual([]);
+    expect(Date.now() - start).toBeLessThan(12_000);
+    // with nothing left to come it draws no more
+    await page.waitForTimeout(1000);
+    const after = await frames(page);
+    await page.waitForTimeout(1500);
+    expect(await frames(page)).toBe(after);
+    await expectNoErrors(page);
+});
+
+test('the feed has a source tag: who, when it was received, and that it fails or is out of date', async ({ page }) => {
+    await mountCase(page, 'astro-areas', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    // two objects draw the feed: one tag
+    await expect.poll(() => tags(page), { timeout: 5000 }).toEqual([expect.stringMatching(/^SAMPLE ALERTS · WEATHER ALERTS, CANADA · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/)]);
+    const feed = (state) => page.evaluate((s) => /** @type {any} */ (window).__weather.setAreaFeed('alerts_canada', s), state);
+    // the last areas stay up, and the tag says they are no longer updated
+    await feed({ error: 'status 500' });
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · RECEIVED .* · UPDATE FAILED$/);
+    expect((await info(page, 'alerts')).shown).toHaveLength(3);
+    await feed(null);
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · RECEIVED [^·]*$/);
+    // it goes out of date by itself, on a scene that stands still (two and a half checks of 10 minutes)
+    const received = await page.evaluate(() => new Date(Date.now() - 1500e3 + 2500).toISOString());
+    await feed({ fetched: received });
+    await expect.poll(async () => (await tags(page))[0], { timeout: 1500 }).toMatch(/ · RECEIVED [^·]*$/);
+    await expect.poll(async () => (await tags(page))[0], { timeout: 6000 }).toMatch(/ · STALE$/);
+    await feed({ status: 'disabled' });
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · NOT ENABLED$/);
+    await feed(null);
+    // the credits panel names the source
+    const root = page.locator('#mount > *');
+    await root.locator('button.astro-tags').click();
+    await expect(root.locator('.astro-credits')).toContainText('Made-up alerts, standing in for a weather service.');
+    await expectNoErrors(page);
+});

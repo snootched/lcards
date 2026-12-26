@@ -23,8 +23,8 @@ weather_frame event (a new frame was stored)  →  the frame list is read again 
 
 - The service never chooses a frame. Which frame a layer shows is decided where it is drawn (`src/core/astrometrics/layers/frames.js`, `pickFrame()`), from the frame list the service holds.
 - `layer()` and `frames()` are synchronous, from memory. `watch()` loads them and calls back when either changes.
-- One subscription names every watched layer. When that set changes, the new subscription is opened before the old one closes, so a layer in both never falls out of use. Home Assistant's connection sends it again by itself after a reconnect.
-- Events arrive through `IntegrationService` (`weather_frame`, `weather_settings` on the `lcards_event` channel), which calls `handleEvent()`.
+- One subscription names every watched layer. When that set changes, the new subscription is opened before the old one closes, so a layer in both never falls out of use. Home Assistant's connection sends it again by itself after a reconnect, but not when the integration was not ready yet, or was reloaded under an open page. So `restarted()` opens it again and reads the catalogue, the frame lists and the areas afresh; `IntegrationService` calls it once the backend answers after a reconnect, and the `weather_started` event does the same.
+- Events arrive through `IntegrationService` (`weather_frame`, `weather_areas`, `weather_settings`, `weather_started` on the `lcards_event` channel), which calls `handleEvent()`.
 
 ---
 
@@ -40,7 +40,9 @@ weather_frame event (a new frame was stored)  →  the frame list is read again 
 | `frames(id)` | The layer's frame list as last read (`{ offered, frames }`), or null |
 | `watch(id, callback)` | Keeps the layer in use, loads its frame list, calls back on every change. Returns a function that stops it |
 | `listen(callback)` | Called on any change (the Weather sources tab). Returns a function that stops it |
-| `loadFrame(id, time, width?)` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source, extent }` (`extent`: the box the picture covers, null for the globe), `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest |
+| `watchAreas(feed, callback)`, `areas(feed)` | The same for an area feed: `{ status, areas, fetched, error, name, refresh, credit }`. When the integration cannot be reached the areas stay, with `status: 'error'` |
+| `restarted()` | The integration started again: hold and read everything the page shows again |
+| `loadFrame(id, time, width?, { fresh })` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source, extent }` (`extent`: the box the picture covers, null for the globe), `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest. `fresh` checks with the server past the browser's own copy (a newer model run at the same time) |
 | `handleEvent(payload)` | `weather_frame`: reads that layer's frame list again. `weather_settings`: reads the catalogue and every watched list again |
 
 A frame comes back as a `Blob`, not a URL: the caller turns it into an object URL, decodes it with the same loader a `src` picture uses (`createImageBitmap` flipped at decode, an image element where the engine cannot) and revokes the URL. That path is tested on Chromium and WebKit (`tests/browser/astro-weather.spec.js`, "the right way up").

@@ -17,6 +17,8 @@ import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 
 /** How long a new dot flashes, seconds */
 export const FLASH_SECONDS = 2.5;
+/** With `max_age` a still scene is drawn again this many times over a dot's life, so its fade shows */
+const FADE_STEPS = 20;
 /** How far a dot stands off a sphere, in radii (clear of its layers and atmosphere shell) */
 const LIFT = 0.012;
 const DEFAULT_COLOR = 'var(--lcars-orange, var(--lcards-orange-medium))';
@@ -104,6 +106,8 @@ export function buildGeoLocations(cfg, ctx) {
   /** @type {Map<string, number>} when each entity was first seen here: only one that arrives flashes */
   const seenAt = new Map();
   let first = true, due = true, shown = 0, named = '', flashUntil = 0, placedOn = /** @type {any} */ (null), placedKey = '';
+  /** When the oldest dot drawn is `max_age` old, seconds */
+  let expires = Infinity;
   const local = new Vector3(), inverse = new Matrix4();
 
   const host = () => ctx.objects?.().get(String(cfg.object ?? '')) ?? null;
@@ -114,6 +118,7 @@ export function buildGeoLocations(cfg, ctx) {
     const h = /** @type {any} */ (host());
     const now = Date.now() / 1000;
     const { drawn, named: toName } = chooseGeo(list, { max, maxAge, labels, now });
+    expires = maxAge > 0 && drawn.length ? drawn[drawn.length - 1].time + maxAge : Infinity;
     let n = 0;
     if (h) {
       const R = (h.radius ?? 0) * (1 + LIFT) + num(cfg.alt, 0);
@@ -175,13 +180,15 @@ export function buildGeoLocations(cfg, ctx) {
     // a map's own view (its centre, its zoom) decides where a place is on it
     const info = h?.mapInfo?.();
     const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
-    if (due || h !== placedOn || key !== placedKey) { placedKey = key; fill(); }
     const now = Date.now() / 1000;
+    if (due || h !== placedOn || key !== placedKey || now > expires) { placedKey = key; fill(); }
     material.uniforms.uNow.value = now - t0;
     material.uniforms.uSize.value = size * (dpr || 1);
     material.uniforms.uOpacity.value = material.opacity;
     if (now < flashUntil && material.uniforms.uFlash.value) ctx.requestFrame();
   };
+  /** What a scene that stands still is woken for: a dot that goes, and the fade of the others */
+  out.nextChange = () => (expires === Infinity ? null : { at: Math.min(expires * 1000 + 1, Date.now() + (maxAge / FADE_STEPS) * 1000) });
   /** @type {any} */ (out).geoInfo = () => ({ listed: list.length, shown, labels: named ? named.split('|').length : 0, on: placedOn?.id ?? null, flashing: Date.now() / 1000 < flashUntil });
   out.dispose = () => { stop?.(); geometry.dispose(); material.dispose(); };
   return out;

@@ -107,6 +107,9 @@ export const DEFAULT_COLORS = {
  * @property {(source: object, lights: { at: number[], radius: number, color: number[], level: number }[]) => void} [setLights] - a volume nebula: lights from one source (lightning), world
  * @property {(world: number[]) => boolean} [contains] - whether a world position is inside its region (a volume nebula)
  * @property {import('../layers/sphere-layers.js').SphereLayers} [layers] - a sphere's layer set (the layers chunk)
+ * @property {() => (import('../layers/frames.js').LayerTag & { line: string })[]} [sourceTags] - a source tag for each feed it draws (an `areas` object)
+ * @property {() => ({ at?: number, dates?: [number, number] } | null)} [nextChange] - what it changes by on its own in a scene that stands still:
+ *   at a time (wall ms), or when the scene date leaves a span. The scene is woken for one frame then, not kept drawing
  * @property {(key: string, value: number | null) => boolean} [live] - a setting that follows an entity, changed in place
  *   (names.js LIVE_TYPE_KEYS; a joined path such as radius.0): true when it took it; null puts the built value back
  * @property {[any, string, number[]][]} [colorInputs] - every colour the build asked for: [value, fallback, what it resolved to] (scene-builder.js; a theme change that leaves them all the same leaves the object alone)

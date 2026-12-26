@@ -56,3 +56,21 @@ test('the card reads no list of states for it: the set comes over one template s
     expect(subs).toHaveLength(2);
     expect(await page.evaluate(() => /** @type {any} */ (window).__statesEnumerations?.length ?? 0)).toBe(0);
 });
+
+test('a dot goes when it reaches max_age, and its fade is drawn in steps: the scene is woken, not kept running', async ({ page }) => {
+    await mountCase(page, 'astro-geo');
+    await expect.poll(async () => (await info(page, 'strikes'))?.shown, { timeout: 30_000 }).toBe(60);
+    const at = Date.now();
+    // (the strikes are drawn for 30 minutes: this one has six seconds left)
+    await page.evaluate((s) => /** @type {any} */ (window).__setState('geo_location.sample_last_1', s), strike(1, { publication_date: new Date(at - 30 * 60000 + 6000).toISOString() }));
+    await expect.poll(async () => (await info(page, 'strikes')).shown, { timeout: 4000 }).toBe(61);
+    // its flash ends (2.5 s), then the scene stands still
+    await page.waitForTimeout(3000);
+    const count = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().frames);
+    const still = await count();
+    await page.waitForTimeout(1000);
+    expect(await count()).toBe(still);
+    await expect.poll(async () => (await info(page, 'strikes')).shown, { timeout: 8000 }).toBe(60);
+    expect(Date.now() - at).toBeGreaterThan(5500);
+    await expectNoErrors(page);
+});

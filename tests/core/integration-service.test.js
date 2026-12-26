@@ -257,3 +257,24 @@ test('fonts: with the fonts capability the record is read after the probe; fonts
         globalThis.window.lcards = prevLcards;
     }
 });
+
+test('weather: the service is told when Home Assistant is back, and when the integration was reloaded', async () => {
+    const heard = [];
+    window.lcards = { core: { weatherLayerService: { restarted: () => heard.push('reconnect'), handleEvent: (p) => heard.push(p.action) } } };
+    try {
+        const conn = fakeConnection([INFO]);
+        const svc = new IntegrationService();
+        svc.updateHass({ connection: conn });
+        await svc.onReady();
+        await flush();
+        assert.deepEqual(heard, [], 'a first start is no restart');
+        conn.fire('disconnected');
+        conn.fire('ready');
+        await flush();
+        assert.deepEqual(heard, ['reconnect']);
+        svc._handleLcardsEvent({ action: 'weather_started' });
+        assert.deepEqual(heard, ['reconnect', 'weather_started']);
+    } finally {
+        delete window.lcards;
+    }
+});

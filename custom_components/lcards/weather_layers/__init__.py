@@ -26,7 +26,7 @@ def async_register(hass) -> None:
 async def async_setup_weather_layers(hass) -> None:
     """Start the manager. From ``async_setup_entry``."""
     from . import catalogue  # noqa: PLC0415
-    from .manager import DATA, WeatherManager  # noqa: PLC0415
+    from .manager import DATA, EVENT, WeatherManager  # noqa: PLC0415
 
     if hass.data.get(DATA) is not None:
         return
@@ -34,6 +34,9 @@ async def async_setup_weather_layers(hass) -> None:
     manager = WeatherManager(hass, loaded, hass.config.cache_path("lcards", "weather"))
     await manager.async_start()
     hass.data[DATA] = manager
+    # A page that was open through a reload holds its layers in the manager that has gone:
+    # it is told to hold them again, and to read what this one has.
+    hass.bus.async_fire(EVENT, {"action": "weather_started"})
 
 
 async def async_unload_weather_layers(hass) -> None:

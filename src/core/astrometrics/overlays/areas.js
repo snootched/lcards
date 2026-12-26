@@ -14,6 +14,7 @@
 import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, Color, SRGBColorSpace, DoubleSide, Matrix4, Vector3 } from 'three';
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
+import { tagLine } from '../layers/frames.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
@@ -35,6 +36,47 @@ export function chooseAreas(areas, { kinds, minSeverity, at }) {
     const from = a.from ? Date.parse(a.from) : NaN, until = a.until ? Date.parse(a.until) : NaN;
     return !(at < from) && !(at >= until);
   }).sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The span of scene dates over which the same areas show: from the last start or end at or
+ * before `at` to the next one after it (ms; infinite where there is none). A scene that
+ * stands still is woken when its date leaves it.
+ * @param {any[]} areas @param {{ kinds: readonly string[], minSeverity: number, at: number }} o
+ * @returns {[number, number]}
+ */
+export function areaSpan(areas, { kinds, minSeverity, at }) {
+  let before = -Infinity, after = Infinity;
+  for (const a of areas) {
+    if ((a.kind && !kinds.includes(a.kind)) || (a.severity ?? 0) < minSeverity) continue;
+    for (const when of [a.from, a.until]) {
+      const t = when ? Date.parse(when) : NaN;
+      if (t <= at) before = Math.max(before, t);
+      else if (t > at) after = Math.min(after, t);
+    }
+  }
+  return [before, after];
+}
+
+/** A feed not received for this many of its checks is out of date */
+export const STALE_CHECKS = 2.5;
+
+/**
+ * The state of a feed for its source tag, and when (wall ms) that next changes by itself.
+ * A feed that fails says so even while its last areas are drawn: they may have been changed or lifted.
+ * @param {any} set - the feed as the weather layer service has it @param {boolean} service - whether there is one @param {number} now
+ * @returns {{ state: import('../layers/frames.js').LayerTag['state'], stale: boolean, until: number }}
+ */
+export function feedState(set, service, now) {
+  const tell = (/** @type {any} */ state, stale = false, until = Infinity) => ({ state, stale, until });
+  if (!service) return tell('noservice');
+  if (set.status === 'disabled') return tell('off');
+  if (set.status === 'unknown') return tell('nodata');
+  if (set.status === 'error' || set.error) return tell('failing');
+  const got = Date.parse(set.fetched ?? '');
+  if (set.status === 'loading' || !Number.isFinite(got)) return tell('loading');
+  const until = got + STALE_CHECKS * (Number(set.refresh) || 600) * 1000;
+  return now >= until ? tell('ok', true) : tell('ok', false, until);
 }
 
 /**
@@ -96,18 +138,26 @@ export function buildAreas(cfg, ctx) {
   let lastTap = '', tapTurn = 0;
   /** @type {any[]} */
   let shown = [];
-  let due = true, status = 'loading', placedOn = /** @type {any} */ (null), placedKey = '', minute = -1, named = '';
+  let due = true, status = 'loading', placedOn = /** @type {any} */ (null), placedKey = '', named = '', tagged = '';
+  /** The scene dates the areas drawn are good for @type {[number, number]} */
+  let span = [-Infinity, Infinity];
   const inverse = new Matrix4();
   const host = () => ctx.objects?.().get(String(cfg.object ?? '')) ?? null;
+
+  /** The feed as the service has it now @returns {any} */
+  const feedNow = () => ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
+  const service = () => !!ctx.weather && ctx.weather.available !== false;
 
   /** Draw the areas that show now on the host as it is now */
   const fill = () => {
     due = false;
     const h = /** @type {any} */ (host());
-    const set = ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
+    const set = feedNow();
     if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog.warn(`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
     status = set.status;
-    shown = h ? chooseAreas(set.areas ?? [], { kinds, minSeverity, at: ctx.date?.() ?? Date.now() }) : [];
+    const choice = { kinds, minSeverity, at: ctx.date?.() ?? Date.now() };
+    shown = h ? chooseAreas(set.areas ?? [], choice) : [];
+    span = areaSpan(set.areas ?? [], choice);
     placedOn = h;
     /** @type {number[][]} */ const linePos = [[], [], [], []];
     /** @type {number[][]} */ const fillPos = [[], [], [], []];
@@ -176,10 +226,26 @@ export function buildAreas(cfg, ctx) {
     }
     const info = h?.mapInfo?.();
     const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
-    // an area comes into force or ends as the scene clock moves: looked at once a minute of it
-    const now = Math.floor((ctx.date?.() ?? Date.now()) / 60000);
-    if (due || h !== placedOn || key !== placedKey || now !== minute) { placedKey = key; minute = now; fill(); }
+    // an area comes into force or ends as the scene clock moves
+    const date = ctx.date?.() ?? Date.now();
+    if (due || h !== placedOn || key !== placedKey || date < span[0] || date >= span[1]) { placedKey = key; fill(); }
+    // the feed was received again, went out of date, or fails: the card reads the source tags again
+    const set = feedNow(), at = feedState(set, service(), Date.now());
+    const now = `${at.state}|${at.stale}|${set.fetched}|${set.name}`;
+    if (now !== tagged) { tagged = now; ctx.layersChanged?.(); }
     // (the scene fades an object through its materials: the insides keep their share of it)
+  };
+  /** What a scene that stands still is woken for: the date leaving the span drawn, the feed going out of date */
+  out.nextChange = () => ({ dates: span, at: feedState(feedNow(), service(), Date.now()).until });
+  /** The feed's source tag: its credit, when it was received, and whether it still updates */
+  out.sourceTags = () => {
+    const set = feedNow(), at = feedState(set, service(), Date.now());
+    /** @type {import('../layers/frames.js').LayerTag} */
+    const tag = {
+      id, layer: feed, name: set.name ?? feed.replace(/_/g, ' '), credit: set.credit?.credit_short ?? '', state: at.state,
+      dataTime: set.fetched ?? null, basis: 'fetched', run: null, stale: at.stale, source: set.credit ?? null
+    };
+    return [{ ...tag, line: tagLine(tag) }];
   };
   /** @type {any} */ (out).areasInfo = () => ({ feed, status, selected, shown: shown.map((a) => a.id), on: placedOn?.id ?? null, lines: lines.map((l) => (l.geometry.getAttribute('position')?.count ?? 0) / 2), triangles: fills.map((f) => (f.geometry.getAttribute('position')?.count ?? 0) / 3), labels: named ? named.split('|').length : 0 });
   const near = new Vector3(), far = new Vector3(), toHost = new Matrix4();

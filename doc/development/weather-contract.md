@@ -308,6 +308,7 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 | `· STALE` | The frame is older than twice the layer's `step` plus its delay |
 | `· LOADING` | Until a frame arrives |
 | `· NO DATA` | The layer has no frame within `max_gap` of the scene time |
+| `· UPDATE FAILED` | An area feed whose last fetch failed: what is drawn is from the time in the tag |
 | `· NO SERVICE` | The integration lacks `weather_layers` |
 | `· NOT ENABLED` | The layer is not enabled on the Weather sources page, or its source needs a key |
 
@@ -334,8 +335,18 @@ Outlines on a map (weather alert areas and other shapes) are a second kind of en
 | Field | Type | Meaning |
 |---|---|---|
 | `feed`, `language`, `fetched`, `dropped` | id, `en` or `fr`, ISO 8601 or null, whole number | The feed, the language of the texts, when it was fetched, how many areas were left out for the limits |
+| `name`, `refresh`, `credit` | string, whole number, object | The feed's name, the seconds between checks, and its source's catalogue entry: what a source tag needs |
+| `error` | string, optional | Why the last fetch failed. The areas are then the ones from before it |
 | `texts` | list of strings | Each text once; an area's `text` is its place in this list |
 | `areas[].id`, `severity`, `shape` | string, 0 to 3, polygons | Always there. `shape` is a list of polygons, each a list of rings (the first the outline), each ring `[lon, lat]` pairs |
 | `areas[].kind`, `title`, `short`, `area`, `text`, `from`, `until` | optional | `kind`: `warning`, `watch`, `advisory` or `statement`; times are ISO 8601 |
 
-The answer carries an `ETag`; a request with `If-None-Match` gets 304 when nothing changed. A feed that is off answers 404 with `X-LCARdS-Reason: disabled`. `lcards/weather/areas` lists the feeds, `lcards/weather/subscribe` holds a feed in use by its id, and `lcards_event {action: weather_areas, feed}` says its areas changed.
+The answer carries an `ETag`; a request with `If-None-Match` gets 304 when nothing changed. `X-LCARdS-Fetched` carries the fetch time on both, so a page knows that an unchanged feed was received again. A feed that is off answers 404 with `X-LCARdS-Reason: disabled`, one the integration does not have with `unknown`. `lcards/weather/areas` lists the feeds, `lcards/weather/subscribe` holds a feed in use by its id, and `lcards_event {action: weather_areas, feed}` says it was fetched, or that a fetch failed. `lcards_event {action: weather_started}` says the integration started again: subscriptions made before it hold nothing any more.
+
+An area feed has a source tag like a layer's, with the time it was received:
+
+```
+ENVIRONMENT AND CLIMATE CHANGE CANADA · WEATHER ALERTS, CANADA · RECEIVED 26 DEC 12:10
+```
+
+It ends in `· UPDATE FAILED` when the last fetch failed (the areas shown are the ones from before) and in `· STALE` when the feed was last received more than two and a half checks ago.

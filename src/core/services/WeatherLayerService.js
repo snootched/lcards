@@ -69,7 +69,10 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @typedef {Object} WeatherAreas
  * @property {'loading' | 'ok' | 'disabled' | 'unknown' | 'error'} status
  * @property {WeatherArea[]} areas @property {string | null} tag
- * @property {string | null} [fetched] @property {string | null} [error] @property {string} [language]
+ * @property {string | null} [fetched] - when the integration last received the feed, ISO 8601
+ * @property {string | null} [error] - why its last fetch failed (the areas are then the ones before it)
+ * @property {string} [language] @property {string} [name] - the feed's name
+ * @property {number} [refresh] - seconds between checks @property {any} [credit] - its source's catalogue entry
  */
 
 /**
@@ -116,7 +119,9 @@ export class WeatherLayerService extends BaseService {
         this._listeners = new Set();
         /** @type {(() => void) | null} */
         this._unsubscribe = null;
+        /** @type {string | null} the layers the subscription names; null: open it again whatever it names */
         this._subscribed = '';
+        this._syncs = 0;
         this._syncQueued = false;
         /** @type {Map<string, Promise<string | null>>} legend pictures as object URLs, by catalogue id */
         this._legends = new Map();
@@ -288,19 +293,22 @@ export class WeatherLayerService extends BaseService {
         try {
             const language = encodeURIComponent(hass.locale?.language ?? hass.language ?? 'en');
             const reply = await hass.fetchWithAuth(`${BASE}/areas/${encodeURIComponent(feed)}?lang=${language}`, held?.tag ? { headers: { 'If-None-Match': held.tag } } : undefined);
-            if (reply.status === 304 && held) return;
-            if (reply.status === 404) next = { status: reply.headers.get('X-LCARdS-Reason') === 'disabled' ? 'disabled' : 'unknown', areas: [], tag: null };
-            else if (!reply.ok) next = { status: 'error', areas: held?.areas ?? [], tag: null };
+            const reason = reply.headers.get('X-LCARdS-Reason');
+            // (the same areas, received again: only the time moves)
+            if (reply.status === 304 && held) next = { ...held, fetched: reply.headers.get('X-LCARdS-Fetched') ?? held.fetched };
+            // (a 404 without a reason is Home Assistant still starting: the feed is not known to be gone)
+            else if (reply.status === 404 && reason) next = { status: reason === 'disabled' ? 'disabled' : 'unknown', areas: [], tag: null, name: held?.name };
+            else if (!reply.ok) next = { ...held, status: 'error', areas: held?.areas ?? [], tag: null };
             else {
                 const body = await reply.json();
                 const texts = Array.isArray(body.texts) ? body.texts : [];
                 // (a text is sent once: each area gets its own words back here)
                 const areas = (Array.isArray(body.areas) ? body.areas : []).map((/** @type {any} */ a) => ({ ...a, text: typeof a.text === 'number' ? texts[a.text] ?? '' : a.text ?? '' }));
-                next = { status: 'ok', areas, tag: reply.headers.get('ETag'), fetched: body.fetched ?? null, error: body.error ?? null, language: body.language };
+                next = { status: 'ok', areas, tag: reply.headers.get('ETag'), fetched: body.fetched ?? null, error: body.error ?? null, language: body.language, name: body.name, refresh: body.refresh, credit: body.credit ?? null };
             }
         } catch (error) {
             lcardsLog.debug(`[WeatherLayerService] no areas for ${feed}`, /** @type {any} */ (error)?.message ?? error);
-            next = { status: 'error', areas: held?.areas ?? [], tag: null };
+            next = { ...held, status: 'error', areas: held?.areas ?? [], tag: null };
         }
         if (!this._areaWatchers.has(feed)) return;
         this._areas.set(feed, next);
@@ -368,6 +376,7 @@ export class WeatherLayerService extends BaseService {
             const connection = this._getHass()?.connection;
             if (wanted === this._subscribed || !connection || !this.available) return;
             this._subscribed = wanted;
+            const turn = ++this._syncs;
             const previous = this._unsubscribe;
             this._unsubscribe = null;
             const open = layers.length
@@ -375,14 +384,39 @@ export class WeatherLayerService extends BaseService {
                 : Promise.resolve(null);
             open.then((/** @type {any} */ unsubscribe) => {
                 // the new one is open before the old one closes, so a layer in both never falls out of use
-                try { previous?.(); } catch { /* the connection has gone */ }
-                if (this._subscribed === wanted) this._unsubscribe = unsubscribe;
-                else { try { unsubscribe?.(); } catch { /* gone */ } }
+                this._close(previous);
+                if (this._syncs === turn) this._unsubscribe = unsubscribe;
+                else this._close(unsubscribe);
             }, (/** @type {any} */ error) => {
                 lcardsLog.warn('[WeatherLayerService] could not hold the layers in use', error?.message ?? error);
-                this._subscribed = '';
+                this._close(previous);
+                if (this._syncs === turn) this._subscribed = null;
             });
         });
+    }
+
+    /** End a subscription that may be gone already (its connection, or the integration, went) @private @param {any} unsubscribe */
+    _close(unsubscribe) {
+        try { Promise.resolve(unsubscribe?.()).catch(() => {}); } catch { /* gone */ }
+    }
+
+    /**
+     * The integration started again while this page was open (a reload of its entry, a Home
+     * Assistant restart): what the page holds in use is held in the one that has gone, so it is
+     * held again, and the catalogue, the frame lists and the areas are read again.
+     */
+    restarted() {
+        if (!this._watchers.size && !this._areaWatchers.size) { this._catalogueLoad = null; return; }
+        this._subscribed = null;
+        this._sync();
+        this._reload();
+    }
+
+    /** Read everything a card on the page shows again @private */
+    _reload() {
+        for (const feed of this._areaWatchers.keys()) this._loadAreas(feed);
+        this._catalogueLoad = null;
+        this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
     }
 
     /**
@@ -394,11 +428,9 @@ export class WeatherLayerService extends BaseService {
             this._loadAreas(payload.feed);
             return;
         }
-        if (payload?.action === 'weather_settings') {
-            for (const feed of this._areaWatchers.keys()) this._loadAreas(feed);
-            this._catalogueLoad = null;
-            this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
-        } else if (payload?.action === 'weather_frame' && typeof payload.layer === 'string') {
+        if (payload?.action === 'weather_started') this.restarted();
+        else if (payload?.action === 'weather_settings') this._reload();
+        else if (payload?.action === 'weather_frame' && typeof payload.layer === 'string') {
             if ([...this._watchers.keys()].some((key) => this.resolve(key) === payload.layer)) this._loadFrames(payload.layer);
             else for (const callback of [...this._listeners]) callback();
         }

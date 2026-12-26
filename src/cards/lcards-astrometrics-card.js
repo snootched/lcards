@@ -601,7 +601,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 .astro-tags[data-pos$='center'] { left: 50%; translate: -50% 0; text-align: center; }
                 .astro-tags[data-pos='center'] { translate: -50% -50%; }
                 .astro-tags span[data-state='loading'], .astro-tags span[data-state='nodata'], .astro-tags span[data-state='noservice'], .astro-tags span[data-state='off'] { opacity: 0.7; }
-                .astro-tags span[data-stale] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
+                .astro-tags span[data-stale], .astro-tags span[data-state='failing'] { color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 /* The field legend: the active field layer's colour scale and unit */
                 .astro-legend {
                     position: absolute;

@@ -59,6 +59,9 @@ const LABEL_KEYS = ['label', 'text', 'style', 'color', 'marker', 'priority', 'ov
 const SKY_INTERVAL_MS = 60_000;
 /** A slow scene clock (live, a minute a second) redraws this often, and a fast one under reduced motion */
 const CLOCK_INTERVAL_MS = 1000;
+/** The least and the most a still scene sleeps before it is woken for its next change (a timer holds at most 24 days) */
+const WAKE_LEAST = 250;
+const WAKE_MOST = 6 * 3600e3;
 /** Sky changes reach label templates (onSky) at most this often while the clock runs fast */
 const SKY_NOTIFY_MS = 250;
 /** A press this long is a hold (Home Assistant's hold time); a tap must be shorter */
@@ -324,6 +327,10 @@ export function createAstroScene(host, config, options = {}) {
    * @type {Map<string, { id: string, key: string, from: number, to: number, value: number, start: number, ms: number }>}
    */
   const live = new Map();
+  /** Something shows by the scene date without moving with it (alert areas): a glide of the date is drawn, a running clock is not */
+  let usesDates = false;
+  /** @type {any} the one timer a scene that stands still is woken by (wakeLater) */
+  let wakeTimer;
   /** @type {Map<string, number>} an object's opacity from an entity (the fader multiplies it in) */
   const liveAlpha = new Map();
   /** @type {[any, any] | null} a fly-to asked for before the world was ready (flyTo) */
@@ -1131,6 +1138,7 @@ export function createAstroScene(host, config, options = {}) {
       || (usesSky && !!cfg.clock)
       // a catalogue layer shows the frame for the scene date
       || catalogueLayers(cfg).length > 0;
+    usesDates = Array.isArray(cfg.objects) && cfg.objects.some((o) => o?.type === 'areas');
     applyClock();
     applyModelScale();
     if (usesSky) refreshSky();
@@ -1256,6 +1264,7 @@ export function createAstroScene(host, config, options = {}) {
       if ((sceneClock.running || gliding) && cfg.clock) refreshSky();
       if (sceneClock.running || gliding) options.onClock?.(clockState());
     }
+    else if (usesDates && sceneClock.gliding(performance.now())) moving = true;
     if (live.size && stepLive(performance.now())) moving = true;
     // colour changes crossfading in place (recolor.js); under reduced motion they land at once
     if (fades.active) {
@@ -1342,6 +1351,26 @@ export function createAstroScene(host, config, options = {}) {
     outlineEdit?.editor.update();
     frames++;
     if (moving || flying || fader.settling || labels.stats.fading > 0) requestFrame();
+    else wakeLater();
+  }
+
+  /**
+   * The scene stands still: wake it for one frame when an object next changes by itself (an
+   * alert starts or ends, a dot is too old, a feed is out of date), and not before.
+   */
+  function wakeLater() {
+    clearTimeout(wakeTimer);
+    const now = Date.now();
+    // date ms per wall ms; a clock that runs back leaves a span at its start
+    const rate = sceneClock.rate * 86400;
+    let wait = Infinity;
+    for (const b of world?.list ?? []) {
+      const next = b.nextChange?.();
+      if (!next || !shows(b)) continue;
+      if (next.at !== undefined) wait = Math.min(wait, next.at - now);
+      if (next.dates && rate) wait = Math.min(wait, (next.dates[rate > 0 ? 1 : 0] - dateNow) / rate);
+    }
+    if (wait < Infinity) wakeTimer = setTimeout(requestFrame, Math.min(WAKE_MOST, Math.max(WAKE_LEAST, wait)));
   }
 
   /**
@@ -1871,14 +1900,21 @@ export function createAstroScene(host, config, options = {}) {
    * @param {number} y
    * @param {boolean} [shift]
    */
+  /** Whether an object shows: not switched off, and not faded out by its opacity @param {import('./objects/common.js').BuiltObject} b */
+  const shows = (b) => world?.outer.get(b)?.visible !== false
+    && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
+
   /**
-   * The area under a tap, for every areas object that selects (`select_key`): it is marked and
-   * the card is told (it writes the area's details to the console), or told of none.
+   * The area under a tap, for the areas objects that select (`select_key`) and show. Objects that
+   * write the same key of the same console (the same feed on a globe and on a map) are one: the
+   * first with an area there decides, all of them mark it, and the card is told once (it writes
+   * the area's details to the console), or told once of none.
    * @param {number} x @param {number} y - CSS px in the scene
    * @returns {boolean} true when an area was under the tap
    */
   function tapArea(x, y) {
-    let found = false;
+    /** @type {Map<string, any[]>} */
+    const groups = new Map();
     for (const b of world?.list ?? []) {
       if (!(/** @type {any} */ (b).areaUnder) || typeof b.config?.select_key !== 'string') continue;
       const key = `${options.areaConsole?.(b.config) ?? b.config.console ?? ''}|${b.config.select_key}`;
@@ -1912,10 +1948,6 @@ export function createAstroScene(host, config, options = {}) {
       return;
     }
     const hit = pickAt(x, y, 'tap_action');
-  /** Whether an object shows: not switched off, and not faded out by its opacity @param {import('./objects/common.js').BuiltObject} b */
-  const shows = (b) => world?.outer.get(b)?.visible !== false
-    && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
-
     // An areas object with select_key: the area under the tap is selected (a label or marker on top of it wins)
     // (a label whose tap does nothing, such as an area's own name, does not stand in the way)
     if (!(hit?.kind === 'point' && hit.config?.tap_action?.action !== 'none') && tapArea(x, y)) return;
@@ -2239,7 +2271,7 @@ export function createAstroScene(host, config, options = {}) {
       const now = Math.min(1, Math.max(0, value));
       liveAlpha.set(id, now);
       // an object with layers came into view or left it: its source tags come and go with it
-      if (b.layers && (was > 0.02) !== (now > 0.02)) options.onLayers?.();
+      if ((b.layers || b.sourceTags) && (was > 0.02) !== (now > 0.02)) options.onLayers?.();
     }
     else if (key === 'spin') b.spin = value;
     else if (key === 'radius' || key === 'size') {
@@ -2737,10 +2769,12 @@ export function createAstroScene(host, config, options = {}) {
     patch,
     setZoneRadii,
     refreshCentres,
-    /** A source tag for every visible catalogue layer, in object and then list order */
+    /** A source tag for every feed and catalogue layer that shows: area feeds first (once each, and never the ones a short list leaves out), then layers in object and list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)
-      return (world?.list ?? []).filter(shows).flatMap((b) => b.layers?.tags() ?? []);
+      const seen = (world?.list ?? []).filter(shows);
+      const feeds = new Map(seen.flatMap((b) => b.sourceTags?.() ?? []).map((t) => [t.layer, t]));
+      return [...feeds.values(), ...seen.flatMap((b) => b.layers?.tags() ?? [])];
     },
     sky: () => sky,
     recolor() {
@@ -2752,6 +2786,7 @@ export function createAstroScene(host, config, options = {}) {
       if (raf) cancelAnimationFrame(raf);
       clearInterval(skyTimer);
       clearInterval(clockTimer);
+      clearTimeout(wakeTimer);
       clearTimeout(holdTimer);
       clearTimeout(pressTimer);
       wrap.removeEventListener('keydown', onKeyDown);

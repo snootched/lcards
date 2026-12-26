@@ -295,3 +295,80 @@ test('aheadWant: where a moving date next changes the frame, so it can be made r
   assert.equal(aheadWant(list, { mode: 'latest' }, T + H, play), null);
   assert.equal(aheadWant(null, time, T + H, play), null);
 });
+
+test('the service: an area feed received again unchanged moves its time; a failure keeps the areas and says so', async () => {
+    const { service, state } = scripted();
+    /** @type {any[]} */
+    const heard = [];
+    const reply = (status, headers = {}, body = null) => ({ status, ok: status === 200, headers: new Headers(headers), json: async () => body });
+    const body = { fetched: '2026-12-26T12:00:00Z', name: 'Weather alerts, Canada', refresh: 600, credit: { name: 'ECCC', credit_short: 'ECCC' }, texts: ['Take care.'], areas: [{ id: 'a', severity: 1, text: 0, shape: [] }] };
+    state.reply = reply(200, { ETag: '"1"' }, body);
+    const stop = service.watchAreas('alerts_canada', () => heard.push(service.areas('alerts_canada')));
+    await tick();
+    assert.deepEqual([heard.at(-1).fetched, heard.at(-1).name, heard.at(-1).refresh, heard.at(-1).credit.credit_short], ['2026-12-26T12:00:00Z', 'Weather alerts, Canada', 600, 'ECCC']);
+
+    state.reply = reply(304, { ETag: '"1"', 'X-LCARdS-Fetched': '2026-12-26T12:10:00Z' });
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    await tick();
+    assert.equal(heard.length, 2, 'the card hears of it');
+    assert.equal(heard[1].fetched, '2026-12-26T12:10:00Z');
+    assert.equal(heard[1].areas[0].text, 'Take care.');
+
+    // the integration is starting again (no such route yet, then no manager): the areas stay up
+    for (const status of [404, 503]) {
+        state.reply = reply(status);
+        service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+        await tick();
+        const now = service.areas('alerts_canada');
+        assert.deepEqual([now.status, now.areas.length, now.fetched, now.name], ['error', 1, '2026-12-26T12:10:00Z', 'Weather alerts, Canada'], String(status));
+    }
+    state.reply = reply(404, { 'X-LCARdS-Reason': 'disabled' });
+    service.handleEvent({ action: 'weather_areas', feed: 'alerts_canada' });
+    await tick();
+    assert.deepEqual([service.areas('alerts_canada').status, service.areas('alerts_canada').areas], ['disabled', []]);
+    stop();
+});
+
+test('the service: after the integration started again, what the page shows is held and read again', async () => {
+    const { service, subs, sent, fetched, state } = scripted();
+    state.reply = { status: 503, ok: false, headers: new Headers() };
+    service.watch('rain', () => {});
+    service.watchAreas('alerts_canada', () => {});
+    await tick();
+    const count = (type) => sent.filter((m) => m.type === type).length;
+    assert.equal(subs.length, 1);
+    const [catalogues, lists, areas] = [count('lcards/weather/catalogue'), count('lcards/weather/frames'), fetched.length];
+    // (told twice, as after a Home Assistant restart: by the reconnect and by the integration)
+    service.handleEvent({ action: 'weather_started' });
+    await tick();
+    service.restarted();
+    await tick();
+    assert.deepEqual(subs.map((s) => [s.layers, s.open]), [[['alerts_canada', 'rain'], false], [['alerts_canada', 'rain'], false], [['alerts_canada', 'rain'], true]], 'one hold is open, the newest');
+    assert.equal(count('lcards/weather/catalogue'), catalogues + 2);
+    assert.equal(count('lcards/weather/frames'), lists + 2);
+    assert.equal(fetched.length, areas + 2);
+    // two at once: still one open hold
+    service.restarted();
+    await Promise.resolve();
+    service.restarted();
+    await tick();
+    assert.equal(subs.filter((s) => s.open).length, 1);
+});
+
+test('the service: a hold the integration refuses is asked for again, and one that has gone does not throw', async () => {
+    const { service, subs } = scripted();
+    service.watch('rain', () => {});
+    await tick();
+    // the old hold died with the connection: ending it fails
+    const hass = service._getHass();
+    const open = hass.connection.subscribeMessage;
+    service._unsubscribe = async () => { throw new Error('not_found'); };
+    hass.connection.subscribeMessage = async () => { throw new Error('not_loaded'); };
+    service.restarted();
+    await tick();
+    hass.connection.subscribeMessage = open;
+    service.handleEvent({ action: 'weather_started' });
+    await tick();
+    assert.deepEqual(subs.at(-1), { layers: ['rain'], open: true });
+    assert.equal(subs.length, 2);
+});

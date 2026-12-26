@@ -23,6 +23,7 @@ const duration = (text) => {
 
 const SOURCES = {
     sample_satellite: { name: 'Sample satellite', url: 'https://lcards.unimatrix01.ca', credit: 'Sample pictures drawn in the browser, standing in for a satellite source.', credit_short: 'Sample satellite', requires_key: false },
+    sample_alerts: { name: 'Sample alerts', url: 'https://lcards.unimatrix01.ca', credit: 'Made-up alerts, standing in for a weather service.', credit_short: 'Sample alerts', requires_key: false },
     sample_model: { name: 'Sample forecast model', url: 'https://lcards.unimatrix01.ca', licence_url: 'https://lcards.unimatrix01.ca/credits', credit: 'Sample pictures drawn in the browser, standing in for a forecast model.', credit_short: 'Sample forecast model', requires_key: false },
 };
 
@@ -89,6 +90,9 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
     const areaSets = { alerts_canada: sampleAreas(t0) };
     /** @type {Map<string, Set<() => void>>} */
     const areaWatchers = new Map();
+    /** @type {Record<string, any>} how each area feed's last fetch went, over what a good one says */
+    const areaFeeds = {};
+    const tellAreas = (/** @type {string} */ feed) => { for (const callback of [...areaWatchers.get(feed) ?? []]) callback(); };
     /** @type {Record<string, { time: string, run: string | null, basis: string }[]>} */
     const frames = {};
     /** @type {Record<string, { from: string | null, to: string | null, step: string }>} */
@@ -164,11 +168,17 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             return () => { areaWatchers.get(feed)?.delete(callback); if (!areaWatchers.get(feed)?.size) areaWatchers.delete(feed); };
         },
         areas(feed) {
-            return areaSets[feed] ? { status: 'ok', areas: areaSets[feed], tag: null, fetched: iso(now()), error: null, language: 'en' } : { status: 'unknown', areas: [], tag: null };
+            if (!areaSets[feed]) return { status: 'unknown', areas: [], tag: null };
+            return { status: 'ok', areas: areaSets[feed], tag: null, fetched: iso(t0), error: null, language: 'en', name: 'Weather alerts, Canada', refresh: 600, credit: SOURCES.sample_alerts, ...areaFeeds[feed] };
         },
         setAreas(feed, list) {
             areaSets[feed] = list;
-            for (const callback of [...areaWatchers.get(feed) ?? []]) callback();
+            tellAreas(feed);
+        },
+        /** How a feed's last fetch went: `{ fetched, error, status }`; null: well */
+        setAreaFeed(feed, state) {
+            areaFeeds[feed] = state;
+            tellAreas(feed);
         },
         areasWatched: () => [...areaWatchers.keys()].sort(),
         /** A drawn colour bar for a field layer that has a unit, as an object URL */

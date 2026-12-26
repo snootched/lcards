@@ -231,6 +231,8 @@ async def main():
         await async_setup_weather_layers(hass)
         manager = manager_of(hass)
         check("the manager starts", manager is not None)
+        await asyncio.sleep(0)
+        check("open pages are told it started, once it answers", [e for e in events if e.get("action") == "weather_started"] == [{"action": "weather_started"}])
         check("the development catalogue is added to the shipped one", {"clouds", "test_clouds", "test_air"} <= set(manager.catalogue["layers"]))
         check("the cache is under .cache/lcards/weather", manager.root == os.path.join(config, ".cache", "lcards", "weather"), manager.root)
         check("everything starts off", not any(s["enabled"] for s in manager.status()["layers"].values()))
@@ -585,8 +587,21 @@ async def main():
         manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
         await look()
         failed = manager.area_answer("test_alerts", "en")[1]
+        def told():
+            return sum(1 for e in events if e == {"action": "weather_areas", "feed": "test_alerts"})
+        check("a page is told of a failure, and that is another answer", told() == 2 and manager.area_answer("test_alerts", "en")[2] != tag, str(told()))
+        manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
+        await look()
+        check("the same failure again is not news", told() == 2, str(told()))
         check("a failed fetch keeps the last areas and says why", len(failed["areas"]) == 2 and "500" in str(failed.get("error")) and manager.area_list()["test_alerts"]["error"], json.dumps(failed.get("error")))
         source.fail = False
+        before = manager._ast("test_alerts")["fetched"]  # noqa: SLF001
+        manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
+        await asyncio.sleep(0.01)
+        await look()
+        good = manager.area_answer("test_alerts", "en")
+        check("the same areas received again: pages are told and the time moves", told() == 3 and manager._ast("test_alerts")["fetched"] > before and "error" not in good[1], str(told()))  # noqa: SLF001
+        check("the answer has what a source tag needs: the name, the credit without the key's place, the refresh", good[1]["name"] == "Test alerts" and good[1]["credit"].get("credit_short") and "auth" not in good[1]["credit"] and good[1]["refresh"] == 300, json.dumps(good[1]["credit"]))
         # a feed of the user's own: plain GeoJSON, through the guarded session
         own_feed = {"name": "Own alerts", "url": f"{base}/alerts?plain=1", "credit": "Own credit", "credit_url": "https://example.org/terms", "confirm_rights": True}
         await manager.async_set({"allow_user_layers": False})

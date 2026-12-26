@@ -271,12 +271,19 @@ class WeatherManager:
         current = [a for a in state["areas"] if a.get("until") is None or a["until"] > now]
         payload = areas.public(fid, current, lang, state["fetched"], state["dropped"])
         payload["contract"] = policy.CONTRACT
+        # (what the card's source tag needs: who made it, and how old is too old)
+        source = self.catalogue["sources"].get(feed["source"]) or {}
+        payload.update(name=feed["name"], refresh=feed["refresh"], credit={k: v for k, v in source.items() if k != "auth"})
         if state["error"]:
             payload["error"] = state["error"]
         return "ok", payload, areas.etag(payload)
 
     async def _check_areas(self, fid: str, feed: dict) -> None:
-        """One scheduled fetch of an area feed: read, thinned, kept, and announced when the set changed."""
+        """One scheduled fetch of an area feed: read, thinned, kept, and announced.
+
+        Pages are told of every fetch, changed or not (each shows when the feed was last
+        received; an unchanged set is a 304 for them), and of a failure when it is a new one.
+        """
         state = self._ast(fid)
         now = time.time()
         outcome = None
@@ -294,11 +301,8 @@ class WeatherManager:
                     if problem:
                         outcome = problem
                     else:
-                        before = json.dumps(state["areas"], sort_keys=True)
                         state.update(areas=read, dropped=dropped, fetched=now)
                         await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "dropped": dropped})
-                        if json.dumps(read, sort_keys=True) != before:
-                            self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
         except FetchError as err:
             outcome = policy.redact(err, self._keys())
         except asyncio.CancelledError:
@@ -311,13 +315,17 @@ class WeatherManager:
         now = time.time()
         if outcome is None:
             state.update(failures=0, error=None, next=policy.next_check(now, feed["refresh"], random.random()))
+            self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
         elif outcome == "wait":
             state["next"] = policy.next_check(now, feed["refresh"], random.random())
         else:
             state["failures"] += 1
             if state["failures"] == 1:
                 _LOGGER.warning("LCARdS: weather areas %s could not be fetched: %s", fid, outcome)
+            new = state["error"] != outcome
             state.update(error=outcome, next=now + policy.retry_delay(state["failures"]))
+            if new:
+                self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
 
     # ── Schedule ─────────────────────────────────────────────────────────────
 

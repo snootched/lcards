@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseAreas, areaHolds, areaCentre } from '../../src/core/astrometrics/overlays/areas.js';
+import { chooseAreas, areaSpan, feedState, areaHolds, areaCentre } from '../../src/core/astrometrics/overlays/areas.js';
 import { emptyAreaDraft, areaDraftProblems } from '../../src/panels/components/weather-user-layer-form.js';
 
 const box = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -49,4 +49,36 @@ test('an area feed of your own: what the form asks for', () => {
     assert.match(areaDraftProblems({ ...good, url: 'http://192.168.1.5/a.json' }).url, /https/);
     assert.deepEqual(areaDraftProblems({ ...good, url: 'http://192.168.1.5/a.json' }, { allowLocal: true }), {});
     assert.match(areaDraftProblems({ ...good, refresh: 2 }).refresh, /every 5 minutes/);
+});
+
+test('the dates one drawing is good for: from the last start or end to the next, of the areas that could show', () => {
+    const t = (h) => new Date(NOW + h * 3600e3).toISOString();
+    const o = { kinds: ['warning'], minSeverity: 1, at: NOW };
+    const areas = [
+        { id: 'a', kind: 'warning', severity: 1, from: t(-3), until: t(5) },
+        { id: 'b', kind: 'warning', severity: 2, from: t(2), until: t(9) },
+        { id: 'not drawn', kind: 'statement', severity: 1, from: t(-1), until: t(1) },
+        { id: 'too mild', kind: 'warning', severity: 0, from: t(-1), until: t(1) },
+        { id: 'no times', kind: 'warning', severity: 1 },
+    ];
+    const hours = (/** @type {[number, number]} */ span) => span.map((x) => (x - NOW) / 3600e3);
+    assert.deepEqual(hours(areaSpan(areas, o)), [-3, 2]);
+    // at a start the area shows (chooseAreas), so the span has begun; the end is outside it
+    assert.deepEqual(hours(areaSpan(areas, { ...o, at: NOW + 2 * 3600e3 })), [2, 5]);
+    assert.deepEqual(hours(areaSpan(areas, { ...o, at: NOW + 20 * 3600e3 })), [9, Infinity]);
+    assert.deepEqual(areaSpan([], o), [-Infinity, Infinity]);
+});
+
+test('a feed for its source tag: failing at once, out of date after two and a half checks, and when that is', () => {
+    const at = (/** @type {number} */ s) => new Date(NOW - s * 1000).toISOString();
+    const good = { status: 'ok', fetched: at(60), error: null, refresh: 600 };
+    assert.deepEqual(feedState(good, true, NOW), { state: 'ok', stale: false, until: NOW - 60e3 + 1500e3 });
+    assert.deepEqual(feedState({ ...good, fetched: at(1500) }, true, NOW), { state: 'ok', stale: true, until: Infinity });
+    // its last areas are still drawn, and the tag says the feed no longer updates
+    assert.equal(feedState({ ...good, error: 'status 500' }, true, NOW).state, 'failing');
+    assert.equal(feedState({ ...good, status: 'error' }, true, NOW).state, 'failing');
+    assert.equal(feedState({ status: 'ok', fetched: null, error: null }, true, NOW).state, 'loading', 'switched on, not received yet');
+    assert.equal(feedState({ status: 'disabled' }, true, NOW).state, 'off');
+    assert.equal(feedState({ status: 'unknown' }, true, NOW).state, 'nodata');
+    assert.equal(feedState(good, false, NOW).state, 'noservice');
 });
