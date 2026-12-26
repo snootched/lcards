@@ -8,7 +8,7 @@
  *
  * @module core/astrometrics/map/map-geometry
  */
-import { lonLatToWorld, tileWidthKm } from './tile-math.js';
+import { lonLatToWorld, worldToLonLat, tileWidthKm } from './tile-math.js';
 import { MAP_EXTENT } from './map-features.js';
 
 /**
@@ -203,4 +203,30 @@ export function viewRect(hits, centre, width, reach = 1.5) {
 export function rectMeet(a, b) {
     const r = { x0: Math.max(a.x0, b.x0), z0: Math.max(a.z0, b.z0), x1: Math.min(a.x1, b.x1), z1: Math.min(a.z1, b.z1) };
     return r.x1 > r.x0 && r.z1 > r.z0 ? r : null;
+}
+
+/**
+ * A surface over a rectangle of the plane for pictures given in latitude and longitude
+ * (the weather layers a sphere takes): a strip of rows, each corner with the place of
+ * the picture it shows (u across from 180 west, v up from the south pole). Longitude
+ * runs evenly across a Mercator map, so two columns are enough; latitude does not, so
+ * the rows carry it, and between two rows the picture is off by far less than a pixel.
+ * @param {MapFrame} frame
+ * @param {PlaneRect} rect
+ * @param {number} [rows]
+ * @returns {{ positions: Float32Array, uvs: Float32Array, index: number[] }} positions x, y, z; two corners a row
+ */
+export function pictureSurface(frame, rect, rows = 48) {
+    const positions = new Float32Array((rows + 1) * 2 * 3), uvs = new Float32Array((rows + 1) * 2 * 2);
+    const index = [];
+    const u0 = frame.cx + rect.x0 / frame.k, u1 = frame.cx + rect.x1 / frame.k;
+    for (let r = 0; r <= rows; r++) {
+        const z = rect.z0 + ((rect.z1 - rect.z0) * r) / rows;
+        const lat = worldToLonLat(0, Math.min(1, Math.max(0, frame.cy + z / frame.k)))[1];
+        const v = (lat + 90) / 180;
+        positions.set([rect.x0, 0, z, rect.x1, 0, z], r * 6);
+        uvs.set([u0, v, u1, v], r * 4);
+        if (r < rows) { const a = r * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    return { positions, uvs, index };
 }

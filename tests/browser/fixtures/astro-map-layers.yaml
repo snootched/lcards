@@ -1,0 +1,33 @@
+# Pictures over a regional map (astro-map.spec.js): a sphere's layers on the map. A
+# built-in Earth map stands in for a weather picture; its opacity follows a console key.
+type: custom:lcards-astrometrics-card
+console: ml
+height: 420
+camera:
+  controls: false
+  view: over
+  views:
+    over:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 95
+objects:
+  - type: map
+    id: region
+    latlon: [20, 0]
+    span: 9000
+    size: 60
+    names: false
+    layers:
+      - id: picture
+        src: builtin:earth_blue_marble
+        opacity:
+          map_range:
+            key: picture.opacity
+            input: [0, 100]
+            output: [0, 1]
+            default: 0.8
+      - id: hidden
+        src: builtin:mars_viking
+        visible: false

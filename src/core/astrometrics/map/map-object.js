@@ -26,7 +26,7 @@ import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
-import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from './map-geometry.js';
+import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
 /** Decoded tiles, by name: the newest MAX_TILES are kept (a map of nine tiles and its neighbours) */
@@ -153,6 +153,32 @@ export function buildMap(cfg, ctx) {
     const ground = new Mesh(new PlaneGeometry(width, depth).rotateX(-Math.PI / 2), new MeshBasicMaterial({ visible: false }));
     node.add(ground);
     out.pickMeshes.push(ground);
+
+    // Pictures over the map (`layers`, as on a sphere: weather from the catalogue, or files):
+    // the sphere's own layer set, on a surface whose corners know their latitude and longitude
+    const pictures = new BufferGeometry();
+    const coverPictures = (/** @type {import('./map-geometry.js').PlaneRect} */ rect) => {
+        const surface = pictureSurface(frame, rect);
+        pictures.setAttribute('position', new Float32BufferAttribute(surface.positions, 3));
+        pictures.setAttribute('uv', new Float32BufferAttribute(surface.uvs, 2));
+        pictures.setAttribute('normal', new Float32BufferAttribute(new Float32Array(surface.positions.length).map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+        if (!pictures.index) pictures.setIndex(surface.index);
+    };
+    const layered = known && Array.isArray(cfg.layers) && cfg.layers.length && /** @type {any} */ (ctx).layers
+        ? /** @type {any} */ (ctx).layers.sphereLayers(cfg, ctx, { geometry: pictures, base: null, look: null }) : null;
+    if (layered) {
+        coverPictures({ x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD });
+        for (const mesh of layered.meshes) {
+            // over the water's fill, under the lines; the surface moves with the view, so it is never culled by where it was
+            mesh.renderOrder = 1.5;
+            mesh.frustumCulled = false;
+            mesh.material.depthTest = false;
+            node.add(mesh);
+        }
+        out.layers = layered;
+        out.live = (key, value) => layered.live(key, value ?? null);
+        out.tick = (dt) => layered.tick(dt);
+    }
 
     let gone = false;
     /**
@@ -386,6 +412,7 @@ export function buildMap(cfg, ctx) {
                     // on a plane, a camera far enough to see all of it draws what the span asks for, no less
                     const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
                     nameRect = rect;
+                    if (layered && !edge) coverPictures(rect);
                     show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
                 }
             }
@@ -407,7 +434,7 @@ export function buildMap(cfg, ctx) {
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
         return { rings: rings.children.length, known: !!known, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
-    out.dispose = () => { gone = true; };
+    out.dispose = () => { gone = true; layered?.dispose(); pictures.dispose(); };
     return out;
 }
 

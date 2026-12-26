@@ -984,6 +984,7 @@ objects:
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
 - Place names are the card's own labels, so they keep clear of each other like any others.
 - A point with `latlon` and the map as its `object` stands on that place, as it would on a globe. On a map with an edge, a point off the edge is hidden.
+- `layers` puts pictures over the map, with the same keys as a sphere's layers: weather from the catalogue (`layer: clouds`) or files of your own. They sit over the water and under the lines and names.
 - `zone_radius: true` on such a point draws its zone's radius as a ring on the ground, from the `radius` of the point's entity.
 - The tiles come through Home Assistant's Map tiles integration, which is part of a default installation. LCARdS contacts no map server. Without the integration the map stays empty.
 - The map data is OpenStreetMap's: credit it as "© OpenStreetMap contributors" where you show the map.
@@ -1019,6 +1020,8 @@ objects:
 - **Zooming:** a finer set of tiles is shown once all of it has arrived, so the map never has a gap while it loads. The tiles go down to street level, but a regional map is for regions: `detail.roads` decides which roads show.
 - **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map that limit is lifted; set `camera.limits.target` to bring one back. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
 - **Water:** `water: { fill: false }` draws outlines only.
+- **How sharp a weather picture is:** every layer picture covers the whole Earth, about 20 km to a pixel at the equator. On a globe that is plenty; on a map of a few hundred kilometres a radar picture shows as blocks. The map places it correctly, it cannot add detail the picture does not have.
+- **A map that crosses 180 degrees east** shows its pictures on one side of the line only.
 - **A globe and a map that trade places:** give both an `opacity` that follows one console key (`map_range` with `key`, the globe from 1 to 0 and the map from 0 to 1) and let `camera.view` follow the same key (`view: { key: view.level, views: [orbit, region] }`). A map with `visible: false` loads no tiles; one that is only transparent loads them, so it is ready when it fades in.
 - **Until the centre is known** (no point selected yet, or its entity has no coordinates) the map is empty and asks for no tiles.
 :::
@@ -1032,6 +1035,7 @@ objects:
 | `span` | number | `1000` | How much ground the map's width covers, km |
 | `size` | number / `[w, d]` | `60` | Width and depth on the scene plane, scene units |
 | `endless` | boolean | `false` | No edge: the map is drawn wherever the camera looks |
+| `layers` | list | - | Pictures over the map, as on a sphere: see [Layers](../layers) for the keys |
 | `detail` | string / object | `medium` | `low`, `medium`, `high`, or `{ level, water, thin, roads, names }` |
 | `detail.level` | string | `medium` | The level the other keys are set over |
 | `detail.water` | number | by level | The smallest sea or lake drawn, as a part of a tile's width |

@@ -198,3 +198,56 @@ sections:
             detail: medium
             opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
         grid_options: { columns: full, rows: 12 }
+  # Pictures over the map (phase 6 step 5): a sphere's layers on a map. First a known
+  # picture of the Earth, to check it sits on the map's own coastlines; then the weather
+  # catalogue's radar and clouds over eastern North America (enable them in LCARdS
+  # Config, Weather sources).
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          drag: pan
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 90, distance: 75 }
+        objects:
+          - type: map
+            id: region
+            latlon: [47, 8]
+            span: 4500
+            size: 60
+            endless: true
+            names: false
+            water: { fill: false }
+            layers:
+              - id: earth
+                src: builtin:earth_blue_marble
+                opacity: 0.7
+        grid_options: { columns: full, rows: 12 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          drag: pan
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 90, distance: 75 }
+        objects:
+          - type: map
+            id: region
+            latlon: [43.65, -79.38]
+            span: 3000
+            size: 60
+            endless: true
+            layers:
+              - id: radar
+                layer: radar_north_america
+              - id: clouds
+                layer: clouds
+                blend: screen
+                opacity: 0.6
+        grid_options: { columns: full, rows: 12 }

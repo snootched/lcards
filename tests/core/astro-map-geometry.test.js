@@ -127,3 +127,29 @@ test('the view on the plane: the box round the screen corners, held near its mid
     assert.deepEqual(rectMeet({ x0: 20, z0: -5, x1: 50, z1: 5 }, plane), { x0: 20, z0: -5, x1: 30, z1: 5 });
     assert.equal(rectMeet({ x0: 40, z0: -5, x1: 50, z1: 5 }, plane), null);
 });
+
+test('a picture surface: each corner knows the latitude and longitude it shows', async () => {
+    const { pictureSurface } = await import('../../src/core/astrometrics/map/map-geometry.js');
+    const { worldToLonLat } = await import('../../src/core/astrometrics/map/tile-math.js');
+    const frame = mapFrame({ lon: -79.38, lat: 43.65, spanKm: 1300, width: 60, depth: 60 });
+    const rows = 8;
+    const s = pictureSurface(frame, { x0: -30, z0: -30, x1: 30, z1: 30 }, rows);
+    assert.equal(s.positions.length, (rows + 1) * 2 * 3);
+    assert.equal(s.index.length, rows * 6);
+    for (let i = 0; i < (rows + 1) * 2; i++) {
+        const x = s.positions[i * 3], z = s.positions[i * 3 + 2];
+        const [lon, lat] = worldToLonLat(frame.cx + x / frame.k, frame.cy + z / frame.k);
+        near(s.uvs[i * 2], (lon + 180) / 360, 1e-6);
+        near(s.uvs[i * 2 + 1], (lat + 90) / 180, 1e-6);
+    }
+    // the middle row is the map's own latitude, and north (-z) is up the picture
+    near(s.uvs[(rows / 2) * 4 + 1], (43.65 + 90) / 180, 1e-6);
+    assert.ok(s.uvs[1] > s.uvs[rows * 4 + 1]);
+    // west to east runs up the picture's u, and a place lands where lonLatOnPlane puts it
+    assert.ok(s.uvs[0] < s.uvs[2]);
+    const [px] = lonLatOnPlane(frame, -75.7, 45.42);
+    near(frame.cx + px / frame.k, (-75.7 + 180) / 360, 1e-6);
+    // past the map's north edge the latitude stops at the Mercator limit, it does not run away
+    const top = pictureSurface(frame, { x0: -30, z0: -1e6, x1: 30, z1: 0 }, 2);
+    assert.ok(top.uvs[1] <= 1 && top.uvs[1] > 0.97);
+});

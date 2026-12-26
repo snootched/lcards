@@ -1304,6 +1304,7 @@ const mapObject = {
             ]
         },
         color: objectColor('Colour of the coastline, lake shores and rivers. Default the theme\'s primary colour.'),
+        layers: { ...sphereObject.properties.layers, description: 'Pictures over the map, blended in list order, the first at the bottom: weather from the catalogue (layer: clouds, a radar picture) or files of your own. The same keys as a sphere\'s layers: each picture covers the whole Earth in latitude and longitude, and the map shows the part of it that is over its ground. They are drawn over the water and under the lines and names.' },
         water: mapPart('Sea and lakes:', { fill: { description: 'The fill of sea and lakes: a colour, or false for outlines only. Default a dark shade of the theme\'s primary colour.', anyOf: [{ type: 'boolean' }, colorText] } }),
         rivers: mapPart('Rivers:'),
         borders: mapPart('Country borders:'),

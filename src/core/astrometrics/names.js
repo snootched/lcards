@@ -381,7 +381,7 @@ export function catalogueLayers(config) {
   const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
   const out = new Set();
   for (const o of objects) {
-    if (!o || o.type !== 'sphere' || !Array.isArray(o.layers)) continue;
+    if (!o || (o.type !== 'sphere' && o.type !== 'map') || !Array.isArray(o.layers)) continue;
     for (const l of o.layers) { const id = catalogueLayerId(l?.layer); if (id) out.add(id); }
   }
   return [...out];
@@ -418,12 +418,13 @@ export function usesPlanetLook(o) {
 }
 
 /**
- * Whether a config needs the layers chunk: a sphere with `layers`, or with the planet look.
+ * Whether a config needs the layers chunk: a sphere or a map with `layers`, or a sphere with the planet look.
  * @param {any} config
  */
 export function usesLayers(config) {
   const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
-  return objects.some((o) => o && o.type === 'sphere' && ((Array.isArray(o.layers) && o.layers.length > 0) || usesPlanetLook(o)));
+  return objects.some((o) => o && ((o.type === 'sphere' && ((Array.isArray(o.layers) && o.layers.length > 0) || usesPlanetLook(o)))
+    || (o.type === 'map' && Array.isArray(o.layers) && o.layers.length > 0)));
 }
 
 /**

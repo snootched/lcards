@@ -229,3 +229,46 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     await page.screenshot({ path: 'test-results/astro-map-levels.png' });
     await expectNoErrors(page);
 });
+
+test('pictures over the map: a layer is drawn on it, its opacity follows a key, a hidden one loads nothing', async ({ page }) => {
+    await mountCase(page, 'astro-map-layers');
+    const layers = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get('region')?.layers?.debug() ?? null);
+    await expect.poll(async () => (await layers())?.layers.picture.loaded, { timeout: 30_000 }).toBe(1);
+    await expect.poll(async () => Math.round((await layers()).layers.picture.weight * 100), { timeout: 10_000 }).toBe(80);
+    const first = await layers();
+    expect(first.layers.hidden.loaded).toBe(0);
+    expect(first.slots.map((s) => s.layer)).toEqual(['picture']);
+    // the surface carries each corner's place on the picture: Africa and Europe round [20, 0]
+    const surface = await scene(page, (card) => {
+        const map = card._scene.debug().world.objects.get('region');
+        let mesh = null;
+        map.node.traverse((n) => { if (n.isMesh && n.material?.uniforms?.uLayers) mesh = n; });
+        const uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position;
+        let u0 = 1, u1 = 0, v0 = 1, v1 = 0;
+        for (let i = 0; i < uv.count; i++) { u0 = Math.min(u0, uv.getX(i)); u1 = Math.max(u1, uv.getX(i)); v0 = Math.min(v0, uv.getY(i)); v1 = Math.max(v1, uv.getY(i)); }
+        return { u0, u1, v0, v1, n: pos.count };
+    });
+    expect((surface.u0 + surface.u1) / 2).toBeCloseTo(0.5, 2);
+    expect(surface.u1 - surface.u0).toBeGreaterThan(0.15);
+    expect(surface.v0).toBeLessThan(0.5);
+    expect(surface.v1).toBeGreaterThan(0.75);
+    // the picture shows: the canvas is brighter with it than without
+    const mean = () => page.evaluate(async () => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const canvas = card.shadowRoot.querySelector('canvas');
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, 64, 64);
+        const d = g.getImageData(0, 0, 64, 64).data; let s = 0;
+        for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+        return s / (d.length / 4);
+    });
+    await page.waitForTimeout(500);
+    const shown = await mean();
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('ml', { 'picture.opacity': 0 }));
+    await expect.poll(async () => (await layers()).layers.picture.weight, { timeout: 10_000 }).toBe(0);
+    await page.waitForTimeout(500);
+    expect(await mean()).toBeLessThan(shown * 0.7);
+    await page.screenshot({ path: 'test-results/astro-map-layers.png' });
+    await expectNoErrors(page);
+});
