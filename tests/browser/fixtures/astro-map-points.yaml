@@ -1,0 +1,47 @@
+# Points on a regional map by latitude and longitude, and a camera that follows a console
+# key (astro-map.spec.js): the harness's made-up map tiles
+type: custom:lcards-astrometrics-card
+console: mp
+height: 420
+camera:
+  controls: false
+  view:
+    key: view.level
+    views: [far, near]
+  views:
+    far:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 95
+    near:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 30
+points:
+  - id: centre
+    latlon: [43.65, -79.38]
+    object: region
+    marker: reticle
+    label: CENTRE
+    overlap: true
+  - id: ottawa
+    latlon: [45.42, -75.70]
+    object: region
+    marker: dot
+    label: OTTAWA
+    overlap: true
+  - id: far_away
+    latlon: [51.5, -0.12]
+    object: region
+    marker: dot
+    label: LONDON
+    overlap: true
+objects:
+  - type: map
+    id: region
+    latlon: [43.65, -79.38]
+    span: 1300
+    size: 60
+    names: false

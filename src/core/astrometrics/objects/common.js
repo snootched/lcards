@@ -83,6 +83,7 @@ export const DEFAULT_COLORS = {
  * @property {(ms: number) => void} [onDate] - follow the scene date (a body's turn, an orbit line): every frame, whatever time_scale is
  * @property {import('three').Object3D} [placeNode] - what points on it are local to, when not `node` (a model's file space)
  * @property {'sphere' | 'depth'} [occluder] - how it hides labels when `occludes`: a sphere of `radius` (default), or its depth (meshes)
+ * @property {(lat: number, lon: number, alt: number) => (import('three').Vector3 | null)} [latlonLocal] - a flat map: where a latitude and longitude is on it, local (a `latlon` point with this `object`); null off its edge
  * @property {boolean} [flat] - distance keys measure to its bounding box, not its sphere (a plane or disc grid)
  * @property {boolean} [moving] - moves on its own besides spin (animation): points on it change every frame
  * @property {(local: import('three').Vector3) => import('three').Vector3} [warp] - a deformed grid: moves an undeformed local position (in place) where the surface is now

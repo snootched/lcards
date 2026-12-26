@@ -135,3 +135,39 @@ test('a map with an edge stays on its plane; an endless one follows the camera',
     await page.screenshot({ path: 'test-results/astro-map-endless.png' });
     await expectNoErrors(page);
 });
+
+test('points stand on the map by latitude and longitude; one off its edge is not shown', async ({ page }) => {
+    await mountCase(page, 'astro-map-points');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const at = (id) => scene(page, new Function('card', `const p = card._scene.debug().world.places.get(${JSON.stringify(id)}); return p ? [p.x, p.y, p.z] : null;`));
+    await expect.poll(() => at('centre'), { timeout: 10_000 }).not.toBe(null);
+    const centre = await at('centre');
+    expect(Math.hypot(centre[0], centre[2])).toBeLessThan(0.01);
+    // Ottawa is east (+x) and north (-z) of Toronto: about 300 km east and 200 km north on a map 1300 km to 60 units
+    const ottawa = await at('ottawa');
+    expect(ottawa[0]).toBeGreaterThan(11);
+    expect(ottawa[0]).toBeLessThan(16);
+    expect(ottawa[2]).toBeLessThan(-9);
+    expect(ottawa[2]).toBeGreaterThan(-14);
+    // London is far off this map's edge
+    expect(await at('far_away')).toBe(null);
+    // on an endless map every place has a spot
+    await reconfigure(page, { endless: true });
+    await expect.poll(() => at('far_away'), { timeout: 15_000 }).not.toBe(null);
+    expect((await at('far_away'))[0]).toBeGreaterThan(200);
+    await expectNoErrors(page);
+});
+
+test('the camera follows a console key: a level picks the view', async ({ page }) => {
+    await mountCase(page, 'astro-map-points');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const distance = () => scene(page, (card) => Math.round(card._scene.debug().keys.distance));
+    expect(await distance()).toBe(95);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('mp', { 'view.level': 1 }));
+    await expect.poll(distance, { timeout: 15_000 }).toBe(30);
+    // closer in, the map brings finer tiles
+    await expect.poll(async () => (await info(page))?.level, { timeout: 30_000 }).toBeGreaterThan(6);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('mp', { 'view.level': 0 }));
+    await expect.poll(distance, { timeout: 15_000 }).toBe(95);
+    await expectNoErrors(page);
+});

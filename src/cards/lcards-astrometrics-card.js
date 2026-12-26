@@ -1146,7 +1146,9 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const k of [...this._settingMost.keys()]) if (!keys.has(k)) this._settingMost.delete(k);
         if (this._settingDirty.size && this._settingTimer === undefined) this._settingTimer = setTimeout(() => this._flushSettings(), 250);
         const view = flat?.camera?.view;
-        const tour = runtime.isTourView(view) ? view : null;
+        // (a tour on a console key reads it as its entity: a followSource() id, as the settings do)
+        const tourSource = runtime.isTourView(view) ? runtime.followSource(view, typeof this.config?.console === 'string' ? this.config.console : null) : null;
+        const tour = tourSource ? { ...view, entity: tourSource } : null;
         if (JSON.stringify(tour) !== JSON.stringify(this._tour)) this._tourAt = null;
         this._tour = tour;
         // a look that follows an entity (its state, or an attribute, names it)
@@ -1435,8 +1437,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         /** @type {Set<string>} */
         const consoleSources = new Set();
         for (const b of this._settings) b.entities.forEach((e) => (this._runtime?.consoleSource(e) ? consoleSources : tracked).add(e));
+        if (this._tour?.entity) (this._runtime?.consoleSource(this._tour.entity) ? consoleSources : tracked).add(this._tour.entity);
         this._consoleSources = [...consoleSources];
-        if (this._tour?.entity) tracked.add(this._tour.entity);
         if (this._lookEntity) tracked.add(this._lookEntity.entity);
         if (this._warpEntity) tracked.add(this._warpEntity.entity);
         if (this._flightWarpEntity) tracked.add(this._flightWarpEntity.entity);

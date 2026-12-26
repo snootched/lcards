@@ -982,6 +982,7 @@ objects:
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
 - Place names are the card's own labels, so they keep clear of each other like any others.
+- A point with `latlon` and the map as its `object` stands on that place, as it would on a globe. On a map with an edge, a point off the edge is hidden.
 - The tiles come through Home Assistant's Map tiles integration, which is part of a default installation. LCARdS contacts no map server. Without the integration the map stays empty.
 - The map data is OpenStreetMap's: credit it as "© OpenStreetMap contributors" where you show the map.
 

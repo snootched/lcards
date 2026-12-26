@@ -26,7 +26,7 @@ import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
-import { mapFrame, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from './map-geometry.js';
+import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
 /** Decoded tiles, by name: the newest MAX_TILES are kept (a map of nine tiles and its neighbours) */
@@ -354,6 +354,12 @@ export function buildMap(cfg, ctx) {
             }
         }
         if (namesDue) publishNames();
+    };
+
+    // a point given as latitude and longitude stands on the map (`latlon` with `object`); off a map's edge it is not shown
+    out.latlonLocal = (pLat, pLon, alt) => {
+        const [x, zz] = lonLatOnPlane(frame, pLon, pLat);
+        return Math.abs(x) <= clipW && Math.abs(zz) <= clipD ? new Vector3(x, alt, zz) : null;
     };
 
     /** What the map holds now (tests and the debug API) */

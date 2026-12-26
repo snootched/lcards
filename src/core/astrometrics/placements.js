@@ -153,6 +153,7 @@ export function parseCell(code) {
  * @property {(local: Vector3) => Vector3} [warp] - a deformed grid: moves a local position with the surface (in place)
  * @property {() => boolean} [ready] - false while it loads: points on it have no position yet
  * @property {(name: string) => (import('three').Object3D | null)} [partNode] - a named part (a model's glTF node)
+ * @property {(lat: number, lon: number, alt: number) => (Vector3 | null)} [latlonLocal] - a flat map: where a latitude and longitude is on it; null off its edge
  */
 
 /**
@@ -366,7 +367,14 @@ export class Placements {
       const [x, z] = bearingXZ(+d.polar[0] || 0, +d.polar[1] || 0);
       return world(new Vector3(x, Number(d.alt) || 0, z));
     }
-    if (Array.isArray(d.latlon)) return world(latlonToLocal(+d.latlon[0] || 0, +d.latlon[1] || 0, R));
+    if (Array.isArray(d.latlon)) {
+      // a flat map places a latitude and longitude itself (null: off its edge, so the point is not shown)
+      if (host?.latlonLocal) {
+        const on = host.latlonLocal(+d.latlon[0] || 0, +d.latlon[1] || 0, Number(d.alt) || 0);
+        return on ? world(on) : null;
+      }
+      return world(latlonToLocal(+d.latlon[0] || 0, +d.latlon[1] || 0, R));
+    }
     if (Array.isArray(d.altaz)) return world(altazToLocal(+d.altaz[0] || 0, +d.altaz[1] || 0, R));
     if (d.sky) {
       const body = this.sky()?.[d.sky];

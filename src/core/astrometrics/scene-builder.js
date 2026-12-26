@@ -138,7 +138,7 @@ const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image
 function hostOf(b) {
   // radius read live: a model at its real size knows it once the file is in
   // moving read live: a spin that follows an entity can start at 0 and turn later
-  return { node: b.placeNode ?? b.node, get radius() { return b.radius; }, cellPoint: b.cellPoint, get moving() { return b.spin !== 0 || b.moving === true; }, ready: b.isReady, partNode: b.partNode, warp: b.warp };
+  return { node: b.placeNode ?? b.node, get radius() { return b.radius; }, cellPoint: b.cellPoint, get moving() { return b.spin !== 0 || b.moving === true; }, ready: b.isReady, partNode: b.partNode, warp: b.warp, latlonLocal: b.latlonLocal };
 }
 
 /**

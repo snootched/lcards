@@ -393,6 +393,7 @@ objects:
 - A number is rounded and held to the list, so a value past the last stop stays on the last.
 - A stop can set the [scene clock](./scale#the-scene-clock) too: `view`, with `date` and `rate`.
 - Leave `views` out when the entity's state is the view's name.
+- A console key works in place of an entity: `view: { key: view.level, views: [...] }` flies when a button on the same console writes the key.
 
 ```yaml live controls
 type: custom:lcards-astrometrics-card
@@ -475,7 +476,9 @@ objects:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `camera.view.entity` | string | required | The entity whose value picks the view |
+| `camera.view.entity` | string | - | The entity whose value picks the view. One of `entity` and `key` is needed |
+| `camera.view.key` | string | - | A [console](../../core/console-state) key in place of an entity: a number picks the nth view, text names one |
+| `camera.view.console` | string | the card's `console` | The console the key belongs to |
 | `camera.view.attribute` | string | - | Read this attribute instead of the state |
 | `camera.view.views` | list | - | The stops in order: a view name, or `view` with `date` and `rate` |
 | `camera.view.views[].view` | string | required | The named view to fly to |

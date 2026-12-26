@@ -317,16 +317,18 @@ const cameraSchema = {
     description: 'The camera: the view shown first, named views to fly between, drag and zoom controls and their limits.',
     properties: {
         view: {
-            description: 'The named view shown first. Default: the first of views; with no views the camera frames the whole scene. Or a guided tour: { entity, views } flies to views[n] when the entity\'s value is n (from 0), or to the view its text state names.',
+            description: 'The named view shown first. Default: the first of views; with no views the camera frames the whole scene. Or a guided tour: { entity, views } (or { key, views } for a console key) flies to views[n] when the value is n (from 0), or to the view its text names.',
             anyOf: [
                 { type: 'string' },
                 {
                     type: 'object',
-                    required: ['entity'],
+                    anyOf: [{ required: ['entity'] }, { required: ['key'] }],
                     additionalProperties: false,
-                    description: 'A guided tour: the camera follows an entity (an input_number stage, an input_select of view names).',
+                    description: 'A guided tour: the camera follows an entity (an input_number stage, an input_select of view names) or a console key. One of entity and key is needed.',
                     properties: {
                         entity: { type: 'string', pattern: '^[a-z_]+\\.[a-z0-9_]+$', description: 'The entity whose value picks the view.' },
+                        key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'Follow a console key in place of an entity: a number picks the nth view, text names one.' },
+                        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With key: the console the key belongs to. Default: the card\'s own console.' },
                         attribute: { type: 'string', description: 'Read this attribute instead of the state.' },
                         views: {
                             type: 'array',
@@ -647,7 +649,7 @@ const pointSchema = {
         polar: bindable(2, 'Position on the scene plane as [distance, bearing]: distance in scene units, bearing in degrees, 0 north, clockwise seen from above; alt lifts it. With object: local to that object. Or { entity, attributes: [distance, bearing] }.', {
             attributes: attributeList(2, 'The attributes holding the distance and bearing. Default [distance, bearing].')
         }),
-        latlon: bindable(2, 'Latitude and longitude [lat, lon] in degrees on the sphere named in object. Longitude 0 faces the default camera, east to the right; the point turns with the sphere\'s spin. Or { entity } for a person, device tracker or zone (its latitude and longitude attributes).', {
+        latlon: bindable(2, 'Latitude and longitude [lat, lon] in degrees on the sphere or map named in object. On a sphere longitude 0 faces the default camera, east to the right, and the point turns with the sphere\'s spin; on a map the point stands on that place, and is hidden when it is off the map\'s edge. Or { entity } for a person, device tracker or zone (its latitude and longitude attributes).', {
             latitude: attributeName('The attribute holding the latitude. Default latitude.'),
             longitude: attributeName('The attribute holding the longitude. Default longitude.')
         }),
@@ -671,7 +673,7 @@ const pointSchema = {
         }),
         at: { type: 'string', description: 'Place it at another point (by id); add offset to move it from there.' },
         cell: { type: 'string', description: 'The centre of a sector map cell, such as AF3, on the grid named in object (a plane grid; its axis_labels say how cells are named).' },
-        object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon (a sphere), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
+        object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon (a sphere or a map), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
         part: { type: 'string', description: 'A named part (node) of the model in object: the point sits on it and follows it; xyz is an offset in the part\'s coordinates.' },
         alt: setting('Height above the surface of the object in object (latlon, altaz, sky), or above the plane (polar), scene units.', { default: 0 }),
         offset: tuple(3, 'Moves the point by [x, y, z] scene units from where its form puts it.'),

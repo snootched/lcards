@@ -342,10 +342,11 @@ export function dateValue(spec, raw) {
 
 
 /**
- * `camera.view` bound to an entity (a guided tour): `{ entity, attribute?, views? }`.
+ * `camera.view` bound to an entity or a console key (a guided tour):
+ * `{ entity | key, attribute?, views? }`.
  * @param {any} view
  */
-export const isTourView = (view) => isBinding(view) && typeof view.entity === 'string' && view.entity !== '';
+export const isTourView = (view) => isBinding(view) && ((typeof view.entity === 'string' && view.entity !== '') || (typeof view.key === 'string' && view.key !== ''));
 
 /**
  * Where a tour goes for an entity's value: a number picks `views[n]` (from
