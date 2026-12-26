@@ -110,6 +110,8 @@ export async function buildRegistries() {
     weather_layers: {
       ids: sorted(Object.keys(weatherCatalogue.layers)),
       aliases: Object.fromEntries(Object.entries(weatherCatalogue.layers).flatMap(([id, layer]) => (layer.aliases ?? []).map((alias) => [alias, id])).sort(([a], [b]) => a.localeCompare(b))),
+      // Area feeds an `areas` object can draw (`feed: alerts_canada`); a feed of the user's own starts user_
+      area_feeds: sorted(Object.keys(weatherCatalogue.areas ?? {})),
     },
     astrometrics: {
       object_types: [...astro.OBJECT_TYPES],

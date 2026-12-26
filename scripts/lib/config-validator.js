@@ -326,11 +326,13 @@ export function registryIssues(node, tag, reg) {
       if (o?.type === 'sphere' || o?.type === 'ring') check(`${at}.image`, builtinOnly(o.image), images, 'built-in image');
       if (o?.type === 'sphere') check(`${at}.night.image`, builtinOnly(o.night?.image), images, 'built-in image');
     });
-    // A sphere layer's `layer:` names a weather layer of the catalogue (the hyphen form and aliases mean the same)
+    // A layer's `layer:`, on a sphere or a map, names a weather layer of the catalogue (the hyphen form and aliases mean the same)
     if (reg.weather_layers?.ids) {
       const known = [...reg.weather_layers.ids, ...Object.keys(reg.weather_layers.aliases ?? {})];
       items.objects.forEach(({ o, at }) => {
-        if (o?.type !== 'sphere' || !Array.isArray(o.layers)) return;
+        // An areas object's `feed:` names an area feed of the catalogue (one an administrator added is known only to their Home Assistant)
+        if (o?.type === 'areas' && isLiteral(o.feed) && !o.feed.startsWith('user_')) check(`${at}.feed`, o.feed, reg.weather_layers.area_feeds ?? [], 'area feed');
+        if ((o?.type !== 'sphere' && o?.type !== 'map') || !Array.isArray(o.layers)) return;
         o.layers.forEach((l, i) => {
           if (!isLiteral(l?.layer)) return;
           const id = l.layer.trim().toLowerCase().replace(/-/g, '_');
@@ -659,6 +661,51 @@ export function consoleKeyIssues(node) {
     if (typeof source?.entity_key === 'string' && source.entity_key !== '') out.push({ path: `sources[${i}].entity_key`, message: `entity_key reads the console key "${source.entity_key}", but the card names no console: add console: <name> to the card` });
   });
   if (typeof node.entity_key === 'string' && node.entity_key !== '') out.push({ path: 'entity_key', message: `entity_key reads the console key "${node.entity_key}", but the card names no console: add console: <name> to the card (the card stays on its own entity without it)` });
+  return out;
+}
+
+/**
+ * A console key whose starting value is written differently in two places of one config (a
+ * card, a view, a whole dashboard). Compared: a slider's `control.default`, a `set-state`
+ * action's `default` and the `default` of a binding that passes the key's value straight on
+ * (a `map_range` with no `input`, `output` or state values: any other binding's default is a
+ * value of the setting, not of the key). While the key has no value each card starts from its
+ * own, so a slider can show one opacity and the layer beside it draw another. (A console an
+ * administrator declared gives its declared default to all of them; the checker cannot see
+ * declarations, which live in Home Assistant.)
+ * @param {Array<{ node: any, path: string }>} nodes - every LCARdS node of the config
+ * @returns {Array<{ path: string, message: string }>}
+ */
+export function consoleDefaultIssues(nodes) {
+  /** @type {Map<string, { path: string, value: any }[]>} */
+  const seen = new Map();
+  const plain = new Set(['key', 'console', 'default', 'smooth', 'clamp']);
+  const scalar = (/** @type {any} */ v) => typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && !isTemplateString(v));
+  for (const { node, path: at } of nodes) {
+    const own = typeof node?.console === 'string' ? node.console : '';
+    const put = (/** @type {any} */ holder, /** @type {string} */ path) => {
+      const name = typeof holder.console === 'string' && holder.console ? holder.console : own;
+      if (!name || typeof holder.key !== 'string' || !holder.key || !scalar(holder.default)) return;
+      const id = `${name}\u0000${holder.key}`;
+      seen.set(id, [...(seen.get(id) ?? []), { path: [at, path].filter(Boolean).join('.'), value: holder.default }]);
+    };
+    walk(node, '', (value, path) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+      const range = value.map_range;
+      if (range && typeof range === 'object' && !Array.isArray(range) && Object.keys(range).every((k) => plain.has(k))) put(range, `${path}.map_range.default`.replace(/^\./, ''));
+      if (value.action === 'set-state') put(value, `${path}.default`.replace(/^\./, ''));
+    });
+    if (node?.control && typeof node.control === 'object') put(node.control, 'control.default');
+  }
+  const out = [];
+  for (const [id, list] of seen) {
+    const [first, ...rest] = list;
+    const key = id.split('\u0000')[1];
+    for (const other of rest) {
+      if (other.value === first.value) continue;
+      out.push({ path: other.path, message: `the console key "${key}" starts at ${other.value} here and at ${first.value} in ${first.path}: while the key has no value the two disagree (a declared console gives every card its declared default)` });
+    }
+  }
   return out;
 }
 
@@ -1218,7 +1265,11 @@ export function createConfigValidator({ entries, registries = null }) {
     tags: [...compiled.keys()],
     /** Issues for every LCARdS node in a parsed config (a card, a view, a whole dashboard). */
     validateConfig(config) {
-      return collectLcardsNodes(config).flatMap(({ node, path, tag }) => validateNode(node, tag, path));
+      const nodes = collectLcardsNodes(config);
+      const issues = nodes.flatMap(({ node, path, tag }) => validateNode(node, tag, path));
+      // (across cards: a console is shared by the cards of a view)
+      for (const r of consoleDefaultIssues(nodes)) issues.push({ path: r.path, tag: '', severity: 'warning', code: 'console-default', message: r.message });
+      return issues;
     },
     validateNode,
   };

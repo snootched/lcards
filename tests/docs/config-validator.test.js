@@ -837,6 +837,42 @@ test('astrometrics: a sphere layer names a weather layer of the catalogue', () =
     assert.equal(out.filter((m) => m.startsWith('error')).length, 0, out.join('\n'));
 });
 
+test('astrometrics: a layer on a map is checked as one on a sphere is, and an areas object names a feed of the catalogue', () => {
+    assert.ok(registries.weather_layers.area_feeds.includes('alerts_canada'));
+    const out = messages(check({
+        type: 'custom:lcards-astrometrics-card',
+        objects: [
+            { type: 'map', id: 'region', latlon: [43.65, -79.38], span: 1300, size: 60, layers: [{ layer: 'radar_north_america' }, { layer: 'rain' }, { layer: 'raddar' }, { layer: 'user_mine' }] },
+            { type: 'areas', id: 'alerts', object: 'region', feed: 'alerts_canada' },
+            { type: 'areas', id: 'typo', object: 'region', feed: 'alerts_canda' },
+            { type: 'areas', id: 'own', object: 'region', feed: 'user_my_alerts' },
+        ],
+    }));
+    assert.deepEqual(out.filter((m) => m.includes('layer') || m.includes('feed')), [
+        'warning objects[0].layers[2].layer: unknown weather layer "raddar"',
+        'warning objects[2].feed: unknown area feed "alerts_canda" (did you mean "alerts_canada"?)',
+    ], out.join('\n'));
+    assert.equal(out.filter((m) => m.startsWith('error')).length, 0, out.join('\n'));
+});
+
+test('console keys: a key whose starting value is written differently in two places of one config warns', () => {
+    const slider = (over = {}) => ({ type: 'custom:lcards-slider', console: 'weather', preset: 'shaped-horizontal', control: { key: 'layer.clouds.opacity', min: 0, max: 1, step: 0.05, default: 0.5, ...over } });
+    const globe = (binding) => ({ type: 'custom:lcards-astrometrics-card', console: 'weather', objects: [{ type: 'sphere', id: 'earth', radius: 15, layers: [{ id: 'clouds', layer: 'clouds', opacity: binding }] }] });
+    const step = (over = {}) => ({ type: 'custom:lcards-button', console: 'weather', preset: 'lozenge', tap_action: { action: 'set-state', key: 'layer.clouds.opacity', step: 0.1, min: 0, max: 1, default: 0.5, ...over } });
+    const of = (cards) => check({ type: 'sections', cards }).filter((i) => i.code === 'console-default').map((i) => `${i.path}: ${i.message}`);
+    // the same everywhere: clean
+    assert.deepEqual(of([slider(), globe({ map_range: { key: 'layer.clouds.opacity', default: 0.5, smooth: 300 } }), step()]), []);
+    // the display starts at another value than its slider shows
+    assert.deepEqual(of([slider(), globe({ map_range: { key: 'layer.clouds.opacity', default: 0.8 } }), step({ default: 0.2 })]), [
+        'cards[1].objects[0].layers[0].opacity.map_range.default: the console key "layer.clouds.opacity" starts at 0.8 here and at 0.5 in cards[0].control.default: while the key has no value the two disagree (a declared console gives every card its declared default)',
+        'cards[2].tap_action.default: the console key "layer.clouds.opacity" starts at 0.2 here and at 0.5 in cards[0].control.default: while the key has no value the two disagree (a declared console gives every card its declared default)',
+    ]);
+    // a binding that turns the key's value into something else has a default of its own kind: not compared
+    assert.deepEqual(of([slider(), globe({ map_range: { key: 'layer.clouds.opacity', input: [0, 1], output: [0.2, 1], default: 0.9 } })]), []);
+    // another console's key of the same name is another key
+    assert.deepEqual(of([slider(), { ...slider({ default: 1 }), console: 'other' }]), []);
+});
+
 test('astrometrics: day and night shading needs a body, and night needs the shading', () => {
     const astro = (sphere) => ({ type: 'custom:lcards-astrometrics-card', objects: [{ type: 'sphere', id: 'earth', radius: 15, image: 'builtin:earth_blue_marble', ...sphere }] });
     assert.deepEqual(messages(check(astro({ body: 'earth', lighting: 'sun', atmosphere: true, night: { image: 'builtin:earth_night_lights', shade: 0.8, terminator: 8 }, layers: [{ src: '/local/clouds.png', lit: true }] }))), []);
