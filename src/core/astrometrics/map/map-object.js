@@ -21,7 +21,7 @@
  *
  * @module core/astrometrics/map/map-object
  */
-import { BufferGeometry, Color, Matrix4, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
+import { BufferGeometry, Color, Matrix4, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
 import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
@@ -34,6 +34,8 @@ const MAX_TILES = 64;
 /** Tiles a map draws at once, and fetches at once */
 const MAX_SHOWN = 25;
 const MAX_LOADING = 6;
+/** Points round a zone ring */
+const RING_STEPS = 72;
 /** @type {Map<string, any>} */
 const decoded = new Map();
 /** @type {Map<string, Promise<any>>} tiles being fetched */
@@ -112,7 +114,10 @@ export function buildMap(cfg, ctx) {
     node.name = `map:${cfg.id ?? ''}`;
     const [width, depth] = pair(cfg.size, [60, 60]);
     const out = built(cfg, node, { flat: true });
-    const centre = Array.isArray(cfg.latlon) ? cfg.latlon : [0, 0];
+    // the centre as written, or the place of the point it names; while that is not known the map draws nothing
+    const known = ctx.latlonOf ? ctx.latlonOf(cfg.latlon) : Array.isArray(cfg.latlon) ? cfg.latlon : null;
+    /** @type {any} */ (out).centreSeen = JSON.stringify(known);
+    const centre = known ?? [0, 0];
     const lat = Math.max(-85, Math.min(85, num(centre[0], 0))), lon = num(centre[1], 0);
     const spanKm = Math.max(1, num(cfg.span, 1000));
     const detail = mapDetail(cfg.detail);
@@ -317,7 +322,7 @@ export function buildMap(cfg, ctx) {
     };
 
     // Before the first render: the whole plane, at the zoom its span asks for
-    show(tilesForRect(frame, plane, zoomForView(frame, width), { limit: MAX_SHOWN }), zoomForView(frame, width));
+    if (known) show(tilesForRect(frame, plane, zoomForView(frame, width), { limit: MAX_SHOWN }), zoomForView(frame, width));
 
     // What the camera sees of the plane, before each render
     const toLocal = new Matrix4(), near = new Vector3(), far = new Vector3();
@@ -330,8 +335,40 @@ export function buildMap(cfg, ctx) {
     };
     /** @type {{ x: number, z: number, w: number } | null} the view the tiles were last chosen for */
     let seen = null;
+    // Zone rings: the radius of each zone point standing on the map, drawn on the ground
+    const ringColor = ctx.color(undefined, COLORS.names);
+    const ringMaterial = new LineBasicMaterial({ color: new Color().setRGB(ringColor[0], ringColor[1], ringColor[2], SRGBColorSpace), transparent: true, opacity: 0.8 * opacity, depthWrite: false });
+    const rings = new Group();
+    node.add(rings);
+    let ringsShown = '';
+    const unitsPerKm = width / spanKm;
+    const drawRings = () => {
+        const list = ctx.zoneRings?.(String(cfg.id ?? '')) ?? [];
+        const sig = JSON.stringify(list);
+        if (sig === ringsShown) return;
+        ringsShown = sig;
+        for (const child of [...rings.children]) { rings.remove(child); /** @type {any} */ (child).geometry?.dispose(); }
+        for (const ring of list) {
+            const [x, zz] = lonLatOnPlane(frame, ring.lon, ring.lat);
+            // (Mercator stretches the ground away from the map's own latitude; over a region the ring stays near enough round)
+            const r = (ring.metres / 1000) * unitsPerKm;
+            if (Math.abs(x) > clipW || Math.abs(zz) > clipD) continue;
+            const positions = new Float32Array(RING_STEPS * 3);
+            for (let i = 0; i < RING_STEPS; i++) { const a = (i / RING_STEPS) * Math.PI * 2; positions[i * 3] = x + Math.cos(a) * r; positions[i * 3 + 1] = 0.01; positions[i * 3 + 2] = zz + Math.sin(a) * r; }
+            const geometry = new BufferGeometry();
+            geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+            const loop = new LineLoop(geometry, ringMaterial);
+            loop.renderOrder = 3;
+            rings.add(loop);
+        }
+    };
+
+    /** Whether the map is switched off (`visible: false`, on it or on what holds it): it then loads nothing */
+    const hidden = () => { for (let n = /** @type {any} */ (node); n; n = n.parent) if (n.visible === false) return true; return false; };
+
     out.lod = ({ camera }) => {
-        if (gone) return;
+        if (gone || !known || hidden()) return;
+        drawRings();
         camera.updateMatrixWorld();
         node.updateWorldMatrix(true, false);
         toLocal.copy(node.matrixWorld).invert();
@@ -358,6 +395,7 @@ export function buildMap(cfg, ctx) {
 
     // a point given as latitude and longitude stands on the map (`latlon` with `object`); off a map's edge it is not shown
     out.latlonLocal = (pLat, pLon, alt) => {
+        if (!known) return null;
         const [x, zz] = lonLatOnPlane(frame, pLon, pLat);
         return Math.abs(x) <= clipW && Math.abs(zz) <= clipD ? new Vector3(x, alt, zz) : null;
     };
@@ -367,7 +405,7 @@ export function buildMap(cfg, ctx) {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { rings: rings.children.length, known: !!known, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
     out.dispose = () => { gone = true; };
     return out;

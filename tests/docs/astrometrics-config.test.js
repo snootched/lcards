@@ -264,3 +264,30 @@ test('E8 trail: point must name a point', () => {
     assert.equal(out.length, 1);
     assert.match(out[0], /objects\[0\]\.point: .*"shp".*did you mean "ship"/);
 });
+
+test('a map: points stand on it by latlon, its centre can be a point, zone_radius needs a map and an entity', () => {
+    const run = (config) => issues(config).sort();
+    const map = { type: 'map', id: 'region', latlon: [43.65, -79.38] };
+    // a latlon point on a map, a centre that follows a point or a console key, a zone ring: nothing to say
+    assert.deepEqual(run({
+        points: [
+            { id: 'home', entity: 'zone.home', latlon: { entity: 'zone.home' }, object: 'region', zone_radius: true },
+            { id: 'away', latlon: [51.5, -0.12], object: 'region' }
+        ],
+        objects: [{ ...map, latlon: { point: 'home' } }, { type: 'map', id: 'other', latlon: { point_key: 'place.point' } }]
+    }), []);
+    assert.deepEqual(run({
+        points: [
+            { id: 'flat', xyz: [0, 0, 0], zone_radius: true },
+            { id: 'bare', latlon: [1, 2], object: 'region', zone_radius: true },
+            { id: 'sat', satellite: 'iss', object: 'region' }
+        ],
+        objects: [map, { type: 'map', id: 'lost', latlon: { point: 'hom' } }, { type: 'map', id: 'wrong', latlon: { point: 'flat' } }]
+    }), [
+        'error reference objects[1].latlon.point: no point "hom"',
+        'error reference objects[2].latlon.point: point "flat" has no latlon: a map centres on a latitude and longitude',
+        'warning reference points[0].zone_radius: zone_radius draws on a map: give the point a map as its object',
+        "warning reference points[1].zone_radius: zone_radius reads the radius of the point's entity: give the point an entity (a zone)",
+        'warning reference points[2].object: satellite stands on a sphere; "region" is a map'
+    ]);
+});

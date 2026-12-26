@@ -52,6 +52,8 @@ export const DEFAULT_COLORS = {
  * @property {any} [weather] - the weather layer service (catalogue layers on a sphere), or null
  * @property {any} [maps] - the map chunk, when the config has a map object (`usesMap`)
  * @property {any} [mapTiles] - Home Assistant's map tiles (map/map-tiles.js), made with the map chunk
+ * @property {(spec: any) => (number[] | null)} [latlonOf] - a map's centre from its `latlon`: [lat, lon] as written, or the place of the point it names; null while not known
+ * @property {(objectId: string) => { id: string, lat: number, lon: number, metres: number }[]} [zoneRings] - the zone rings of the points on a map
  * @property {(objectId: string, defs: any[]) => void} [objectPoints] - points an object adds after the build (a map's place names): they replace the ones it added before
  * @property {() => void} [layersChanged] - a catalogue layer's source tag changed (the card draws the tags)
  * @property {(src: string) => (Promise<import('three/examples/jsm/loaders/GLTFLoader.js').GLTF> | null)} [loadModel] - a model file, parsed (once per src)

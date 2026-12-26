@@ -750,6 +750,13 @@ export function astrometricsIssues(node) {
     if (pointIds.has(id)) err(`${at}.id`, `two points with id "${id}"`);
     pointIds.add(id);
   });
+  // a map centred on a point: the point exists and has a latitude and longitude of its own
+  objects.forEach(({ o, at }) => {
+    if (o?.type !== 'map' || !o.latlon || Array.isArray(o.latlon) || typeof o.latlon !== 'object' || typeof o.latlon.point !== 'string') return;
+    const target = points.find(({ p }) => p && String(p.id) === o.latlon.point)?.p;
+    if (!target) err(`${at}.latlon.point`, `no point "${o.latlon.point}"${suggest(o.latlon.point, [...pointIds])}`);
+    else if (target.latlon === undefined) err(`${at}.latlon.point`, `point "${o.latlon.point}" has no latlon: a map centres on a latitude and longitude`);
+  });
   const generated = /^(.+)\.(ring|col|row)\.[\d.]+$/;
   // a satellites group's points: <group id>.<NORAD id>
   const groupPoint = /^(.+)\.(\d+)$/;
@@ -808,12 +815,17 @@ export function astrometricsIssues(node) {
         err(`${at}.${f}`, `${f} reads an entity: give it entity:, or the point an entity`);
       }
     }
+    if (p.zone_radius === true) {
+      if (objectIds.get(p.object)?.type !== 'map') warn(`${at}.zone_radius`, 'zone_radius draws on a map: give the point a map as its object');
+      else if (!p.entity && !p.latlon?.entity) warn(`${at}.zone_radius`, 'zone_radius reads the radius of the point\'s entity: give the point an entity (a zone)');
+    }
     if (typeof p.style === 'string' && !isStyle(p.style)) {
       warn(`${at}.style`, `no label style "${p.style}" (built-in: ${LABEL_STYLE_NAMES.join(', ')}; or declare it in labels.styles)${suggest(p.style, styleNames)}`);
     }
     if (p.object !== undefined && isLiteral(p.object)) {
       const host = objectIds.get(p.object);
       if (!host) err(`${at}.object`, `no object "${p.object}"${suggest(p.object, [...objectIds.keys()])}`);
+      else if (p.latlon !== undefined && host.type === 'map') { /* a map places latitude and longitude itself */ }
       else if ((p.latlon !== undefined || p.satellite !== undefined) && !isGlobe(host)) warn(`${at}.object`, `${p.satellite !== undefined ? 'satellite' : 'latlon'} stands on a sphere; "${p.object}" is a ${host.type}${host.shape ? ` (${host.shape})` : ''}`);
       else if ((p.altaz !== undefined || p.sky !== undefined) && !isDome(host)) warn(`${at}.object`, `${p.sky !== undefined ? 'sky' : 'altaz'} stands on a dome grid; "${p.object}" is a ${host.type}${host.shape ? ` (${host.shape})` : ''}`);
       else if (p.part !== undefined && host.type !== 'model') err(`${at}.part`, `part needs a model object; "${p.object}" is a ${host.type}`);

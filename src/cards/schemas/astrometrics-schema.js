@@ -675,6 +675,7 @@ const pointSchema = {
         cell: { type: 'string', description: 'The centre of a sector map cell, such as AF3, on the grid named in object (a plane grid; its axis_labels say how cells are named).' },
         object: { type: 'string', description: 'The object the point stands on (an object id). Needed by latlon (a sphere or a map), altaz and sky (a dome grid), cell (a plane grid) and part (a model); with xyz or polar the point moves and spins with the object (on a model: in the file\'s coordinates).' },
         part: { type: 'string', description: 'A named part (node) of the model in object: the point sits on it and follows it; xyz is an offset in the part\'s coordinates.' },
+        zone_radius: { type: 'boolean', default: false, description: 'On a map: draw the radius of the point\'s zone as a ring on the ground (the radius attribute of its entity, metres). Nothing is drawn for an entity without one.' },
         alt: setting('Height above the surface of the object in object (latlon, altaz, sky), or above the plane (polar), scene units.', { default: 0 }),
         offset: tuple(3, 'Moves the point by [x, y, z] scene units from where its form puts it.'),
         // label and marker
@@ -1265,7 +1266,23 @@ const mapObject = {
     description: 'A flat map of a region, drawn in theme colours from the map tiles Home Assistant serves (its Map tiles integration, OpenStreetMap data): sea and lakes, borders, rivers, roads and place names. Without that integration the map stays empty.',
     properties: {
         type: { type: 'string', const: 'map', description: 'map: a flat map of a region.' },
-        latlon: tuple(2, 'The map\'s centre: latitude and longitude [lat, lon] in degrees.'),
+        latlon: {
+            description: 'The map\'s centre: latitude and longitude [lat, lon] in degrees, or a point to centre on: { point } names one of the card\'s points, { point_key } a console key that holds a point\'s id (the selected place). The point needs a latlon of its own (typed, or from its entity). While the point is not known the map is empty.',
+            anyOf: [
+                tuple(2, 'Latitude and longitude [lat, lon] in degrees.'),
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
+                    description: 'Centre the map on a point.',
+                    properties: {
+                        point: { type: 'string', description: 'The id of the point to centre on.' },
+                        point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A console key whose value is the id of the point to centre on.' },
+                        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
+                    }
+                }
+            ]
+        },
         span: { type: 'number', exclusiveMinimum: 0, default: 1000, description: 'How much ground the map\'s width covers, km: the map\'s scale. Zooming the camera in brings finer map tiles. Default 1000.' },
         size: settingOrPair('Width and depth [w, d] of the map on the scene plane, scene units (one number for a square). Default 60.'),
         endless: { type: 'boolean', default: false, description: 'The map has no edge: it is drawn wherever the camera looks, so a drag can move across it. Default false: the map ends at its size.' },

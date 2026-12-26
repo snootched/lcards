@@ -725,6 +725,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         this._labelSeq = new Map();
         /** @type {{ id: string, point: any, entityId: string }[]} points placed from entities */
         this._bindings = [];
+        /** @type {{ id: string, entityId: string }[]} points that show their zone's radius (zone_radius) */
+        this._zonePoints = [];
+        /** @type {string[]} console keys that name the point a map is centred on, as followSource() ids */
+        this._centreSources = [];
         /** @type {Set<string>} points already warned about (binding without numbers) */
         this._bindingWarned = new Set();
         /** @type {{ points: Set<string>, objects: Set<string>, layers: Map<string, { object: string, layer: string }> }} ids registered as rule targets (a sphere's layer as `<object id>.<layer id>`) */
@@ -921,6 +925,10 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             onSky: () => { this._refreshLabels({ sky: true }); },
             onClock: (c) => this._onClock(c),
             weather: window.lcards?.core?.weatherLayerService ?? null,
+            consoleValue: (key, consoleId) => {
+                const id = consoleId ?? (typeof this.config?.console === 'string' ? this.config.console : null);
+                return id ? window.lcards?.core?.consoleStateService?.get(id, key) : undefined;
+            },
             onLayers: () => this._refreshLayerTags(),
             onModelScale: (mode, has) => {
                 this._modelScale = mode;
@@ -1113,6 +1121,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         for (const point of points) {
             const entityId = runtime.bindingEntity(point);
             if (entityId) this._bindings.push({ id: String(point.id), point, entityId });
+        }
+        this._zonePoints = [];
+        for (const point of points) {
+            const entityId = point?.zone_radius === true ? (runtime.bindingEntity(point) ?? (typeof point.entity === 'string' ? point.entity : null)) : null;
+            if (entityId) this._zonePoints.push({ id: String(point.id), entityId });
         }
         this._bindingWarned.clear();
         this._collectSettings();
@@ -1308,7 +1321,19 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      */
     _refreshBindings(changed) {
         const runtime = this._runtime;
-        if (!runtime || !this._scene || !this._bindings.length) return;
+        if (!runtime || !this._scene) return;
+        // a zone point's radius on the ground (zone_radius): the entity's radius attribute, metres
+        /** @type {Record<string, number | null>} */
+        const radii = {};
+        for (const z of this._zonePoints) {
+            if (changed && !changed.has(z.entityId)) continue;
+            const r = Number(this._entityState(z.entityId)?.attributes?.radius);
+            radii[z.id] = Number.isFinite(r) && r > 0 ? r : null;
+        }
+        if (Object.keys(radii).length) this._scene.setZoneRadii?.(radii);
+        // a map centred on the point a console key names
+        if (this._centreSources.length && (!changed || this._centreSources.some((id) => changed.has(id)))) this._scene.refreshCentres?.();
+        if (!this._bindings.length) return;
         /** @type {Record<string, Record<string, number[] | null>>} */
         const values = {};
         for (const b of this._bindings) {
@@ -1438,6 +1463,14 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const consoleSources = new Set();
         for (const b of this._settings) b.entities.forEach((e) => (this._runtime?.consoleSource(e) ? consoleSources : tracked).add(e));
         if (this._tour?.entity) (this._runtime?.consoleSource(this._tour.entity) ? consoleSources : tracked).add(this._tour.entity);
+        // a map whose centre follows the point a console key names
+        this._centreSources = [];
+        const cardConsole = typeof this.config?.console === 'string' ? this.config.console : null;
+        for (const o of this._flatConfig()?.objects ?? []) {
+            const source = o?.type === 'map' && typeof o.latlon?.point_key === 'string' ? this._runtime?.followSource({ key: o.latlon.point_key, console: o.latlon.console }, cardConsole) : null;
+            if (source) { consoleSources.add(source); this._centreSources.push(source); }
+        }
+        for (const z of this._zonePoints) tracked.add(z.entityId);
         this._consoleSources = [...consoleSources];
         if (this._lookEntity) tracked.add(this._lookEntity.entity);
         if (this._warpEntity) tracked.add(this._warpEntity.entity);

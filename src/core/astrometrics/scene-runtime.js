@@ -136,6 +136,7 @@ const KEY_COMMANDS = {
  *   action), or whether any model is at its real size did: the button's state, and whether it shows
  * @property {(clock: AstroClockState) => void} [onClock] - the scene date moved or its rate changed (every frame while it runs): the time slider's readout
  * @property {any} [weather] - the weather layer service, for spheres that show catalogue layers
+ * @property {(key: string, console?: string) => any} [consoleValue] - a console key's value now (the card's console when none is named): a map whose centre follows a point named by a key
  * @property {any} [mapTiles] - Home Assistant's map tiles for a map object (tests and the docs give their own; default: made with the map chunk)
  * @property {() => void} [onLayers] - a catalogue layer's source tag changed: read `layerTags()` again
  * @property {(card: Record<string, any>) => HTMLElement | null} [mountCard] - build the element for a point's Lovelace card (`card.card`); without it points show no cards
@@ -231,6 +232,8 @@ const KEY_COMMANDS = {
  *   'loading', 'ready' or 'failed' (the build in the scene now: after a src change, the file before until the rebuild)
  * @property {(values: Record<string, AstroLabelValues>) => void} setLabelValues - label text and colours by point id (no rebuild)
  * @property {(values: Record<string, Record<string, number[] | null>>) => void} updatePoints - positions from entities by point id (no rebuild)
+ * @property {(radii: Record<string, number | null>) => void} setZoneRadii - a zone point's radius on the ground, metres, by point id (`zone_radius`)
+ * @property {() => void} refreshCentres - a console key that names a map's centre point changed
  * @property {(patches: { points?: Record<string, any>, objects?: Record<string, any> }) => void} patch - rule effects on points and objects (no world rebuild)
  * @property {() => import('./sky.js').SkyState | null} sky - the sky now (null when nothing follows the sky)
  * @property {() => void} dispose
@@ -461,6 +464,9 @@ export function createAstroScene(host, config, options = {}) {
     // which arrive after the build
     mapTiles: options.mapTiles ?? null,
     objectPoints: (objectId, defs) => setObjectPoints(objectId, defs),
+    // a map centred on a point (`latlon: { point }` or `{ point_key }`), and the zone rings of the points on it
+    latlonOf: (spec) => latlonOf(spec),
+    zoneRings: (objectId) => zoneRings(objectId),
     // (a context that is gone uploads nothing: the scene is rebuilt when it returns)
     uploadTexture: (t) => { try { renderer?.initTexture(t); } catch { /* at its first draw */ } },
     loadModel: (src) => {
@@ -939,6 +945,76 @@ export function createAstroScene(host, config, options = {}) {
    */
   /** @type {Map<string, string[]>} the points an object added after the build (a map's place names), by object id */
   const objectPointIds = new Map();
+
+  /** A point's config as the scene has it now @param {string} id */
+  const pointConfig = (id) => world?.places.configs.get(id) ?? (Array.isArray(cfg.points) ? cfg.points.find((/** @type {any} */ p) => p && String(p.id) === id) : null) ?? null;
+
+  /** A point's latitude and longitude: typed, or its entity's (the card sends those) @param {string} id @returns {number[] | null} */
+  const pointLatLon = (id) => {
+    const def = pointConfig(id);
+    const at = Array.isArray(def?.latlon) ? def.latlon : boundValues.get(id)?.latlon;
+    return Array.isArray(at) && Number.isFinite(+at[0]) && Number.isFinite(+at[1]) ? [+at[0], +at[1]] : null;
+  };
+
+  /**
+   * A map's centre: [lat, lon] as written, or the place of a point (`{ point }`, or
+   * `{ point_key }` for a console key that holds the point's id). null: not known (yet).
+   * @param {any} spec
+   * @returns {number[] | null}
+   */
+  function latlonOf(spec) {
+    if (Array.isArray(spec)) return spec;
+    if (!spec || typeof spec !== 'object') return null;
+    const id = typeof spec.point === 'string' && spec.point ? spec.point
+      : typeof spec.point_key === 'string' && spec.point_key ? options.consoleValue?.(spec.point_key, typeof spec.console === 'string' ? spec.console : undefined) : null;
+    return typeof id === 'string' && id ? pointLatLon(id) : null;
+  }
+
+  /** @type {Map<string, number>} a zone point's radius on the ground, metres (the card reads the entity) */
+  const zoneRadii = new Map();
+
+  /**
+   * The zone rings on a map: every point standing on it with `zone_radius` whose place and
+   * radius are known.
+   * @param {string} objectId
+   * @returns {{ id: string, lat: number, lon: number, metres: number }[]}
+   */
+  function zoneRings(objectId) {
+    const out = [];
+    for (const [id, metres] of zoneRadii) {
+      const def = pointConfig(id);
+      if (!def || def.zone_radius !== true || String(def.object ?? '') !== objectId || def.visible === false) continue;
+      const at = pointLatLon(id);
+      if (at && metres > 0) out.push({ id, lat: at[0], lon: at[1], metres });
+    }
+    return out;
+  }
+
+  /** @param {Record<string, number | null>} radii - by point id; null: none */
+  function setZoneRadii(radii) {
+    for (const [id, m] of Object.entries(radii ?? {})) {
+      if (typeof m === 'number' && m > 0) zoneRadii.set(id, m); else zoneRadii.delete(id);
+    }
+    requestFrame();
+  }
+
+  /** A map whose centre follows a point: built again when that place changed (the selected place, a zone that moved) */
+  function refreshCentres() {
+    if (!world) return;
+    const w = world;
+    for (const b of [...w.list]) {
+      const seen = /** @type {any} */ (b).centreSeen;
+      if (seen === undefined || Array.isArray(b.config?.latlon)) continue;
+      if (JSON.stringify(latlonOf(b.config.latlon)) === seen) continue;
+      if (w.rebuildObject(b.id, b.config)) {
+        objectBuilds++;
+        const nb = w.objects.get(b.id);
+        if (nb) sizeObject(nb);
+        for (const e of live.values()) if (e.id === b.id) applyLive(e);
+      }
+    }
+    requestFrame();
+  }
 
   /**
    * Points an object adds after the world is built (a map's place names, once its
@@ -2129,6 +2205,7 @@ export function createAstroScene(host, config, options = {}) {
       }
       boundValues.set(id, keep);
     }
+    refreshCentres();
     requestFrame();
   }
 
@@ -2580,6 +2657,8 @@ export function createAstroScene(host, config, options = {}) {
     setLabelValues,
     updatePoints,
     patch,
+    setZoneRadii,
+    refreshCentres,
     /** A source tag for every visible catalogue layer, in object and then list order */
     layerTags() {
       return (world?.list ?? []).flatMap((b) => b.layers?.tags() ?? []);

@@ -129,6 +129,7 @@ objects:
 | `part` | string | - | On a named part of the [model](./objects/ships#model) in `object`; it follows the part |
 | `object` | string | - | The object the point stands on, by id |
 | `alt` | number | `0` | Height above the surface (`latlon`, `altaz`, `sky`) or the plane (`polar`), scene units |
+| `zone_radius` | boolean | `false` | On a [map](./objects/surfaces#map): draw the radius of the point's zone as a ring on the ground (the `radius` attribute of its entity, metres) |
 | `offset` | `[x, y, z]` | - | Moves the point by these scene units from where its form puts it |
 
 ## Labels

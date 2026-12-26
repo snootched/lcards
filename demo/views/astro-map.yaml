@@ -100,3 +100,101 @@ sections:
             borders: { color: var(--lcars-orange) }
             states: false
         grid_options: { columns: full, rows: 12 }
+  # Levels (weather console, phase 6 step 4): ORBIT and REGION write the console key
+  # view.level, the camera's view follows it, and the globe and the map trade places.
+  # HOME and LONDON write place.point: the map centres on that point. Home is the
+  # zone.home entity and shows the zone's radius as a ring. Tap a place first: with no
+  # console declared here, no place is selected to begin with.
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: maplevels
+        preset: lozenge
+        text: { name: { content: "ORBIT", show: true } }
+        style: { card: { color: { background: { map_range: { key: view.level, "0": var(--lcars-orange), default: var(--lcars-gray) } } } } }
+        tap_action: { action: set-state, key: view.level, value: 0 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: maplevels
+        preset: lozenge
+        text: { name: { content: "REGION", show: true } }
+        style: { card: { color: { background: { map_range: { key: view.level, "1": var(--lcars-orange), default: var(--lcars-gray) } } } } }
+        tap_action: { action: set-state, key: view.level, value: 1 }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: maplevels
+        preset: lozenge
+        text: { name: { content: "HOME", show: true } }
+        style: { card: { color: { background: { map_range: { key: place.point, home: var(--lcars-blue), default: var(--lcars-gray) } } } } }
+        tap_action: { action: set-state, key: place.point, value: home }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-button
+        console: maplevels
+        preset: lozenge
+        text: { name: { content: "LONDON", show: true } }
+        style: { card: { color: { background: { map_range: { key: place.point, london: var(--lcars-blue), default: var(--lcars-gray) } } } } }
+        tap_action: { action: set-state, key: place.point, value: london }
+        grid_options: { columns: 8, rows: 1 }
+      - type: custom:lcards-astrometrics-card
+        console: maplevels
+        height: 640
+        camera:
+          drag: pan
+          view:
+            key: view.level
+            views: [orbit, region]
+          views:
+            orbit: { target: [0, 0, 0], yaw: 0, tilt: 25, distance: 70 }
+            region: { target: [0, 0, 0], yaw: 0, tilt: 65, distance: 75 }
+        points:
+          # the places on the globe
+          - id: home_globe
+            latlon: { entity: zone.home }
+            object: earth
+            alt: 0.3
+            marker: reticle
+            label: HOME
+            overlap: true
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [1, 0], default: 1 } }
+          - id: london_globe
+            latlon: [51.5, -0.12]
+            object: earth
+            alt: 0.3
+            marker: reticle
+            label: LONDON
+            overlap: true
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [1, 0], default: 1 } }
+          # and on the map, with the zone's radius
+          - id: home
+            entity: zone.home
+            latlon: { entity: zone.home }
+            object: region
+            zone_radius: true
+            marker: reticle
+            label: HOME
+            overlap: true
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+          - id: london
+            latlon: [51.5, -0.12]
+            object: region
+            marker: reticle
+            label: LONDON
+            overlap: true
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 20
+            body: earth
+            turn: false
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [1, 0], default: 1 } }
+          - type: map
+            id: region
+            latlon: { point_key: place.point }
+            span: 600
+            size: 60
+            endless: true
+            detail: medium
+            opacity: { map_range: { key: view.level, input: [0, 1], output: [0, 1], default: 0 } }
+        grid_options: { columns: full, rows: 12 }

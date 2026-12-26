@@ -1,0 +1,60 @@
+# A globe and a regional map that trade places on a console key (view.level), the map
+# centred on the place a key names (place.point), and a zone's radius (astro-map.spec.js)
+type: custom:lcards-astrometrics-card
+console: lv
+height: 420
+camera:
+  controls: false
+  view:
+    key: view.level
+    views: [orbit, region]
+  views:
+    orbit:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 30
+      distance: 70
+    region:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 80
+points:
+  - id: home
+    entity: zone.test_home
+    latlon:
+      entity: zone.test_home
+    object: region
+    zone_radius: true
+    marker: reticle
+    label: HOME
+    overlap: true
+  - id: away
+    latlon: [51.5, -0.12]
+    object: region
+    marker: reticle
+    label: AWAY
+    overlap: true
+objects:
+  - type: sphere
+    id: earth
+    radius: 20
+    opacity:
+      map_range:
+        key: view.level
+        input: [0, 1]
+        output: [1, 0]
+        default: 1
+  - type: map
+    id: region
+    latlon:
+      point_key: place.point
+    span: 1300
+    size: 60
+    names: false
+    opacity:
+      map_range:
+        key: view.level
+        input: [0, 1]
+        output: [0, 1]
+        default: 0

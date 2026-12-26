@@ -171,3 +171,54 @@ test('the camera follows a console key: a level picks the view', async ({ page }
     await expect.poll(distance, { timeout: 15_000 }).toBe(95);
     await expectNoErrors(page);
 });
+
+test('levels: the globe and the map trade places, the map centres on the selected place, a zone shows its radius', async ({ page }) => {
+    await mountCase(page, 'astro-map-levels');
+    const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);
+    const alphas = () => scene(page, (card) => { const a = card._scene.debug().objectAlphas; const l = card._scene.debug().live; return { earth: l['earth.opacity']?.to, region: l['region.opacity']?.to, a }; });
+    await expect.poll(async () => (await info(page)) !== null, { timeout: 30_000 }).toBe(true);
+    // no place selected and no zone yet: the map does not know its centre, and asks for nothing
+    expect((await info(page)).known).toBe(false);
+    expect((await info(page)).tiles).toBe(0);
+    await page.evaluate(() => /** @type {any} */ (window).__setState('zone.test_home', { state: '0', attributes: { latitude: 43.65, longitude: -79.38, radius: 50000, friendly_name: 'Home' } }));
+    await set({ 'place.point': 'home', 'view.level': 0 });
+    await expect.poll(async () => (await info(page)).known, { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const home = await info(page);
+    expect(home.centre[0]).toBeCloseTo(43.65, 2);
+    expect(home.centre[1]).toBeCloseTo(-79.38, 2);
+    // the zone's ring: 50 km on a map of 1300 km to 60 units
+    await expect.poll(async () => (await info(page)).rings, { timeout: 10_000 }).toBe(1);
+    const ring = await scene(page, (card) => {
+        const map = card._scene.debug().world.objects.get('region');
+        let loop = null;
+        map.node.traverse((n) => { if (n.isLineLoop) loop = n; });
+        const p = loop.geometry.attributes.position;
+        return { x: p.getX(0), z: p.getZ(0), n: p.count };
+    });
+    expect(ring.x).toBeCloseTo((50 / 1300) * 60, 3);
+    expect(Math.abs(ring.z)).toBeLessThan(0.001);
+    // level 0: the globe shows, the map does not
+    expect((await alphas()).earth).toBe(1);
+    expect((await alphas()).region).toBe(0);
+    // level 1: they trade places, and the camera flies to the map's view
+    await set({ 'view.level': 1 });
+    await expect.poll(async () => (await alphas()).region, { timeout: 10_000 }).toBe(1);
+    expect((await alphas()).earth).toBe(0);
+    await expect.poll(() => scene(page, (card) => Math.round(card._scene.debug().keys.distance)), { timeout: 15_000 }).toBe(80);
+    // another place: the map is centred on it, and the first place is off this map's edge
+    await set({ 'place.point': 'away' });
+    await expect.poll(async () => (await info(page)).centre[0], { timeout: 15_000 }).toBeCloseTo(51.5, 2);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const at = (id) => scene(page, new Function('card', `const p = card._scene.debug().world.places.get(${JSON.stringify(id)}); return p ? [p.x, p.y, p.z] : null;`));
+    expect(Math.hypot(...(await at('away')))).toBeLessThan(0.01);
+    expect(await at('home')).toBe(null);
+    expect((await info(page)).rings).toBe(0);
+    // the zone moves: a map centred on it follows
+    await set({ 'place.point': 'home' });
+    await expect.poll(async () => (await info(page)).centre[0], { timeout: 15_000 }).toBeCloseTo(43.65, 2);
+    await page.evaluate(() => /** @type {any} */ (window).__setState('zone.test_home', { state: '0', attributes: { latitude: 45.42, longitude: -75.7, radius: 50000 } }));
+    await expect.poll(async () => (await info(page)).centre[0], { timeout: 15_000 }).toBeCloseTo(45.42, 2);
+    await page.screenshot({ path: 'test-results/astro-map-levels.png' });
+    await expectNoErrors(page);
+});
