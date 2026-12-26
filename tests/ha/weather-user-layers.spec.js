@@ -307,3 +307,69 @@ test('the form: an example to start from, and Test fetches one picture and store
     await form.locator('ha-button[data-action="test-layer"]').click();
     await expect(form.locator('lcards-message[data-trial="failed"]')).toBeVisible({ timeout: 30_000 });
 });
+
+test('no address of a user layer reaches a browser but the administrator\'s settings; a key typed in the form is tested, saved and never read back', async ({ page }) => {
+    const probe = await admin.call({ type: 'lcards/weather/user_layer/test', layer: 'user_x', entry: {}, key: 'x' }).catch((e) => e);
+    test.skip(probe?.code === 'invalid_format' || probe?.code === 'unknown_command', 'this Home Assistant runs the integration from before a test took a key: restart it');
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    await settings({ user_layers: { user_test_tiles: tiles() } });
+    // the catalogue is what every signed-in user reads, by command and by address
+    const everyone = JSON.stringify([await admin.call({ type: 'lcards/weather/catalogue' }), await (await get('catalogue')).json(), await admin.call({ type: 'lcards/weather/frames', layer: 'user_test_tiles' })]);
+    expect(everyone).toContain('user_test_tiles');
+    expect(everyone).not.toContain('/tiles/');
+    expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.user_test_tiles.sources[0].fetch).toBeUndefined();
+    expect((await admin.call({ type: 'lcards/weather/settings/get' })).user.layers.user_test_tiles.fetch.url).toBe(`${BASE}/tiles/{z}/{x}/{y}.png`);
+    // a key in the address is refused
+    expect(await refused({ user_layers: { user_test_box: tiles({ fetch: { type: 'xyz', url: `${BASE}/tiles/{z}/{x}/{y}.png?appid=SECRET`, projection: 'web_mercator', zoom: 1 } }) } })).toMatch(/fetch\.url: the address holds a key \("appid"\)/);
+
+    await page.goto('/lcards-config?tab=weather');
+    const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
+    const add = section.locator('ha-button[data-action="add-layer"]');
+    await expect(add).toBeVisible({ timeout: 30_000 });
+    await add.click();
+    const form = section.locator('lcards-form-section.user-form');
+    const type = async (field, text) => { const input = form.locator(`ha-selector[data-field="${field}"] input`).first(); await input.fill(''); await input.click(); await page.keyboard.type(text); };
+    await type('name', 'Test page layer');
+    await type('url', `${BASE}/tiles/{z}/{x}/{y}.png?appid=TYPEDINADDRESS`);
+    await type('credit', 'Tiles: Example');
+    await type('creditUrl', 'https://example.org/terms');
+    await form.locator('ha-selector[data-field="rights"] ha-switch').click();
+    await form.locator('ha-button[data-action="test-layer"]').click();
+    await expect(form.locator('lcards-message', { hasText: 'The address holds a key ("appid")' })).toBeVisible();
+    await type('url', `${BASE}/tiles/{z}/{x}/{y}.png`);
+    await form.locator('ha-selector[data-field="needsKey"] ha-switch').click();
+    await type('keyName', 'appid');
+    await type('key', 'PAGEKEY');
+    await page.screenshot({ path: 'test-results/weather-user-layer-key.png', fullPage: true });
+    const asked = provider.requests.length;
+    await form.locator('ha-button[data-action="test-layer"]').click();
+    await expect(form.locator('.trial[data-trial="ok"] img')).toBeVisible({ timeout: 30_000 });
+    const sent = provider.requests.slice(asked).filter((r) => r.kind === 'tile');
+    expect(sent.length).toBe(4);
+    expect(sent.every((r) => r.query.appid === 'PAGEKEY')).toBe(true);
+    // the test stored nothing: no layer, no key
+    let kept = await admin.call({ type: 'lcards/weather/settings/get' });
+    expect(kept.user.layers.user_test_page_layer).toBeUndefined();
+    expect(kept.keys.user_test_page_layer).toBeUndefined();
+    // adding the layer stores its key with it, and nothing a browser reads holds it
+    await form.locator('ha-button[data-action="save-layer"]').click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).keys.user_test_page_layer, { timeout: 10_000 }).toEqual({ has_key: true });
+    kept = await admin.call({ type: 'lcards/weather/settings/get' });
+    expect(kept.user.sources.user_test_page_layer.auth).toEqual({ in: 'query', name: 'appid' });
+    const all = JSON.stringify([kept, await admin.call({ type: 'lcards/weather/catalogue' }), await admin.call({ type: 'lcards/weather/status' })]);
+    expect(all).not.toContain('PAGEKEY');
+    // switching user layers off and on again keeps the layer's switch and its key
+    await settings({ allow_user_layers: false });
+    await settings({ allow_user_layers: true });
+    kept = await admin.call({ type: 'lcards/weather/settings/get' });
+    expect(kept.layers.user_test_page_layer).toEqual({ enabled: true });
+    expect(kept.keys.user_test_page_layer).toEqual({ has_key: true });
+    await settings({ user_layers: { user_test_page_layer: null, user_test_tiles: null } });
+});

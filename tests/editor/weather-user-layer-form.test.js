@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId } from '../../src/panels/components/weather-user-layer-form.js';
+import { emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, keyInAddress, emptyAreaDraft, areaDraftProblems } from '../../src/panels/components/weather-user-layer-form.js';
 
 const PKG = fileURLToPath(new URL('../../custom_components/lcards/', import.meta.url));
 const catalogue = JSON.parse(readFileSync(`${PKG}weather_layers/catalogue.json`, 'utf8'));
@@ -97,6 +97,28 @@ test('the integration accepts every entry the form builds', { skip }, () => {
     const r = spawnSync('python3', ['-c', script, PKG], { input: JSON.stringify({ doc: catalogue, entries }), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     for (const [name, error] of Object.entries(JSON.parse(r.stdout))) assert.equal(error, null, name);
+});
+
+test('a key in the address is refused in the form, by the same names as the integration; the key field is never part of the layer', { skip }, () => {
+    const urls = [
+        'https://t.example.org/{z}/{x}/{y}.png', 'https://t.example.org/{z}/{x}/{y}.png?style=dark&v=2', 'https://t.example.org/{z}/{x}/{y}.png?monkey=1&keyboard=2&tokens=3',
+        ...['key', 'KEY', 'appid', 'apikey', 'api_key', 'api-key', 'token', 'access_token', 'auth', 'secret', 'client_secret', 'password', 'sig', 'signature', 'subscription-key', 'x-api-key', 'license_key', 'api%5Fkey']
+            .map((n) => `https://t.example.org/{z}/{x}/{y}.png?a=1&${n}=abc`),
+    ];
+    const script = ['import json, sys', 'sys.dont_write_bytecode = True', 'sys.path.insert(0, sys.argv[1])', 'from weather_layers import policy',
+        'print(json.dumps([policy.key_problem(u) is not None for u in json.loads(sys.stdin.read())]))'].join('\n');
+    const r = spawnSync('python3', ['-c', script, PKG], { input: JSON.stringify(urls), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const server = JSON.parse(r.stdout);
+    assert.deepEqual(urls.map((u) => keyInAddress(u) !== null), server, 'the form and the integration agree on every address');
+    assert.deepEqual(server.slice(0, 3), [false, false, false]);
+    assert.ok(server.slice(3).every(Boolean));
+    assert.match(draftProblems(good({ url: urls[5] })).url, /holds a key \("appid"\).*The source needs a key/);
+    assert.match(areaDraftProblems({ ...emptyAreaDraft(), name: 'A', url: 'https://a.example.org/x.geojson?token=1', credit: 'c', creditUrl: 'https://example.org', rights: true }).url, /holds a key \("token"\)/);
+    // the key typed in the form goes beside the layer, never into it
+    const { entry } = layerFromDraft(good({ needsKey: true, keyName: 'appid', key: 'S3CRET' }));
+    assert.ok(!JSON.stringify(entry).includes('S3CRET'));
+    assert.equal(draftFromLayer('user_x', entry.layer, entry.source).key, '');
 });
 
 test('the example lacks only the confirmation', () => {

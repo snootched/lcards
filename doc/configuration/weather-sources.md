@@ -95,7 +95,7 @@ objects:
 - **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
 - **What is fetched:** the whole feed in one request, as often as **Check for changes** says and only while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
 - **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
-- The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB.
+- The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB. A feed of your own cannot use a key, and an address that names one is refused. Its address is for administrators only.
 - The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
 :::
 
@@ -107,6 +107,7 @@ objects:
 - **Add layer** opens a form: a name, the address, what the layer covers, how often it changes and the credit its source asks for.
 - **Fill in an example** puts a working source in the form (NASA's Earth at night, as map tiles), so you can see what each field takes.
 - **Test** fetches one picture from the source as the form has it and shows it under the buttons, with its size, how many requests it took and how long. Nothing is stored and no layer is added, so you can try an address before you keep it. A source that fails says why.
+- A layer's address is for administrators only. Other users of your Home Assistant see the layer's name, its credit and its pictures, never where they come from.
 - You are responsible for what you point LCARdS at. The form asks you to confirm that you may use the source; many sources allow personal use and ask for a credit.
 - A layer of your own gets an id that starts with `user_`, made from its name. Use that id wherever a layer is named: `layer: user_my_radar`.
 
@@ -135,7 +136,7 @@ objects:
 | Check for a new picture every | Minutes, at least 5. A layer is only checked while a display shows it |
 | Use it for | A layer of its own, or in place of a built-in layer's source |
 | Credit text, Credit link | The words the source asks you to show, and its page or terms. Both are required: the source tag on a card shows the text |
-| The source needs a key | Where the key is sent (a parameter or a header) and under which name. Enter the key itself under Sources after saving |
+| The source needs a key | Where the key is sent (a parameter or a header) and under which name, and the key itself. Test sends the key without storing it; adding the layer stores it |
 
 ::: details More about your own layers
 - **In place of a built-in layer:** with "Use it for" set to a built-in layer, dashboards that show that layer show your source without a change. The layer's own Source picker still offers the built-in source, and removing your layer brings it back.
@@ -143,7 +144,9 @@ objects:
 - **Map tiles** are fetched at the deepest zoom that needs at most 64 tiles for the area, then joined into one picture. LCARdS turns Web Mercator into the latitude and longitude picture a globe needs; beyond 85 degrees north and south, where Web Mercator ends, the layer is clear.
 - **Pictures** must be PNG, JPEG or WebP, at most 20 MB.
 - **A test counts:** Test goes through the same checks and the same hourly limits as the layer itself, and a tile source asks for all its tiles. Changing the form clears the last answer.
-- **Keys:** a key is never part of the address. It is stored on the server, sent only to that source and never shown again.
+- **Keys:** a key is never part of the address. It is stored on the server, sent only to that source and never shown again. An address with a parameter that names a key (`key`, `apikey`, `appid`, `token` and the like) is refused: switch on **The source needs a key** and enter it there.
+- **Testing a layer that has a key:** a key typed in the form is the one sent. With the field empty the stored key is sent, and only while the address still points at the host the key was stored for; after changing the host, type the key again.
+- **Allow your own layers, off and on:** switching it off stops every layer and feed of your own from being fetched or offered. Their settings, switches and keys are kept, and switching it on again brings them back as they were.
 - **A layer that keeps failing** is tried again with longer waits, up to an hour. After a day of failures it is paused and says so; press **Resume** once the source works again.
 - **Removing a layer** deletes its key and its pictures.
 :::
@@ -151,7 +154,7 @@ objects:
 ::: details What LCARdS will not fetch
 Because the server fetches these addresses on a schedule, it holds them to a few rules that a built-in layer does not need.
 
-- **Only https addresses on the internet.** An address on your own network, on the Home Assistant machine itself or without a host name is refused, also when a public address redirects to one.
+- **Only https addresses on the internet.** An address on your own network, on the Home Assistant machine itself or without a host name is refused, also when a public address redirects to one. A numeric address is written as four plain numbers; short or hexadecimal forms are refused.
 - **Allow local sources** lifts that rule, for a tile or map server you run yourself: plain http and addresses on your own network are then accepted. Leave it off otherwise. It cannot be switched off while a layer still needs it.
 - **Not too often:** a layer is checked at most every 5 minutes, and all your own layers together ask one host for at most 60 pictures and 1,000 requests an hour.
 :::

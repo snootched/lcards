@@ -194,7 +194,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const taken = Object.keys(this._settings?.user?.layers ?? {});
         if (Object.keys(draftProblems(this._draft, { taken, allowLocal: !!this._settings?.allow_local_sources })).length) return;
         const { id, entry } = layerFromDraft(this._draft);
-        if (await this._set({ user_layers: { [id]: entry } }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; }
+        // (a key typed in the form is saved with the layer, in the same change: it is never part of the layer)
+        const key = this._draft.needsKey ? this._draft.key.trim() : '';
+        if (await this._set({ user_layers: { [id]: entry }, ...(key ? { keys: { [id]: key } } : {}) }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; }
     }
 
     /** Test the layer as the form has it: the server fetches one picture and stores nothing. */
@@ -209,7 +211,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         /** @type {any} */
         let result;
         try {
-            result = await this._send({ type: 'lcards/weather/user_layer/test', layer: id, entry });
+            // (the key typed here goes with the test and is kept nowhere; without one the integration sends
+            // the stored key, and only to the address it was stored for)
+            const key = draft.needsKey ? draft.key.trim() : '';
+            result = await this._send({ type: 'lcards/weather/user_layer/test', layer: id, entry, ...(key ? { key } : {}) });
         } catch (error) {
             result = { ok: false, error: /** @type {any} */ (error)?.message ?? String(error) };
         }
@@ -490,10 +495,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ${field('replaces', 'Use it for', pick([['', '(A layer of its own)'], ...builtIn.map(([id, l]) => [id, `${l.name} (in place of its built-in source)`])]), 'A layer of its own appears in layer lists under its id. In place of a built-in layer, dashboards that show that layer show yours without a change.')}
                 ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show. The source tag on a card shows them.')}
                 ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
-                ${field('needsKey', 'The source needs a key', { boolean: {} }, 'Save the layer, then enter the key under Sources. It is sent only to this source.')}
+                ${field('needsKey', 'The source needs a key', { boolean: {} }, 'The key is kept apart from the address, sent only to this source and never shown again.')}
                 ${d.needsKey ? html`
                     ${field('keyIn', 'The key is sent', pick([['query', 'In the address, as a parameter'], ['header', 'As a request header']]))}
-                    ${field('keyName', d.keyIn === 'header' ? 'Header name' : 'Parameter name', { text: {} }, d.keyIn === 'header' ? 'Such as X-API-Key.' : 'Such as apikey or appid.')}` : nothing}
+                    ${field('keyName', d.keyIn === 'header' ? 'Header name' : 'Parameter name', { text: {} }, d.keyIn === 'header' ? 'Such as X-API-Key.' : 'Such as apikey or appid.')}
+                    ${field('key', 'Key', { text: { type: 'password', autocomplete: 'off' } }, d.id && this._settings?.keys?.[d.id]?.has_key
+                        ? 'A key is stored. Leave this empty to keep it: a test then sends the stored key, and only to the address it was stored for.'
+                        : 'Test sends it without storing it. It is stored when you add the layer.')}` : nothing}
                 ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}
                 <div class="actions start">
                     <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add layer'}</ha-button>

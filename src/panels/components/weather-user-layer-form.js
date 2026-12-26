@@ -54,6 +54,7 @@ export function userLayerId(name) {
  * @property {string} replaces - a built-in layer id, or empty for a layer of its own
  * @property {string} credit @property {string} creditUrl
  * @property {boolean} needsKey @property {'query' | 'header'} keyIn @property {string} keyName
+ * @property {string} key - a key typed in the form: sent with a test, saved with the layer, never part of the layer itself
  * @property {boolean} rights - the user confirmed they may use the source
  */
 
@@ -63,8 +64,27 @@ export function emptyDraft() {
         id: '', name: '', kind: 'overlay', type: 'xyz', url: '', version: '1.3.0', wmsLayers: '', projection: 'equirectangular',
         box: false, west: null, south: null, east: null, north: null,
         mode: 'latest', step: 'PT10M', history: 'PT3H', refresh: 10, replaces: '',
-        credit: '', creditUrl: '', needsKey: false, keyIn: 'query', keyName: '', rights: false
+        credit: '', creditUrl: '', needsKey: false, keyIn: 'query', keyName: '', key: '', rights: false
     };
+}
+
+// Parameter names that mean a key (policy.py `key_problem` is the rule; this is so the form can say it first)
+const KEY_NAMES = new Set(['key', 'apikey', 'appkey', 'appid', 'accesskey', 'licensekey', 'licencekey', 'subscriptionkey', 'xapikey', 'token', 'accesstoken', 'authtoken', 'apitoken', 'auth', 'authorization', 'secret', 'clientsecret', 'apisecret', 'password', 'passwd', 'pwd', 'sig', 'signature']);
+const KEY_WORDS = ['key', 'token', 'secret', 'password'];
+
+/**
+ * The parameter of an address that holds a key, if any: a key goes in the key field, never in the address.
+ * @param {string} url @returns {string | null} the parameter's name as written
+ */
+export function keyInAddress(url) {
+    const query = String(url ?? '').split('#')[0].split('?').slice(1).join('?');
+    for (const part of query.split('&')) {
+        let name = part.split('=')[0];
+        try { name = decodeURIComponent(name.replace(/\+/g, ' ')); } catch { /* as written */ }
+        const words = name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+        if (KEY_NAMES.has(words.join('')) || KEY_WORDS.includes(words[words.length - 1])) return name;
+    }
+    return null;
 }
 
 /**
@@ -127,6 +147,7 @@ export function draftProblems(d, { taken = [], allowLocal = false } = {}) {
     else if (d.type === 'xyz' && !['{z}', '{x}', '{y}'].every((t) => url.includes(t))) out.url = 'A tile address holds {z}, {x} and {y}.';
     else if (d.mode === 'dated' && d.type !== 'wms' && !/\{(time|date)\}/.test(url)) out.url = 'A dated source holds {time} or {date} in its address.';
     else if (d.mode === 'latest' && /\{(time|date)\}/.test(url)) out.url = 'This address holds a time: choose "A picture for each time".';
+    else if (keyInAddress(url)) out.url = `The address holds a key ("${keyInAddress(url)}"). Take it out, switch on "The source needs a key" and enter it there: a key in the address is not kept secret.`;
     if (d.type === 'wms' && !d.wmsLayers.trim()) out.wmsLayers = 'Enter the WMS layer name.';
     if (d.box) {
         const n = [d.west, d.south, d.east, d.north];
@@ -201,6 +222,7 @@ export function areaDraftProblems(d, { taken = [], allowLocal = false } = {}) {
     const url = d.url.trim();
     if (!url) out.url = 'Enter the address.';
     else if (!(allowLocal ? /^https?:\/\//i : /^https:\/\//i).test(url)) out.url = 'The address must start with https://';
+    else if (keyInAddress(url)) out.url = `The address holds a key ("${keyInAddress(url)}"). A feed of your own cannot use a key: an address is not kept secret.`;
     if (!d.credit.trim()) out.credit = 'The credit text is required.';
     if (!/^https:\/\/\S+$/i.test(d.creditUrl.trim())) out.creditUrl = 'Link the source or its terms (an https:// address).';
     if (!d.rights) out.rights = 'Confirm that you may use this source.';
