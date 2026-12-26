@@ -7,7 +7,7 @@ path: astro-map
 type: sections
 max_columns: 4
 sections:
-  # An endless map: drag to move across it, wheel or pinch to zoom. Finer tiles come in
+  # An endless map: drag to turn and tilt, two-finger swipe (or shift and drag, or the right button) to move across it, wheel or pinch to zoom. Finer tiles come in
   # as you close in, and the names are chosen for what is in view.
   - type: grid
     column_span: 4
@@ -16,7 +16,6 @@ sections:
         height: 640
         camera:
           view: over
-          drag: pan
           views:
             over: { target: [0, 0, 0], yaw: 0, tilt: 70, distance: 80 }
         objects:
@@ -148,7 +147,6 @@ sections:
         console: maplevels
         height: 640
         camera:
-          drag: pan
           view:
             key: view.level
             views: [orbit, region, local]
@@ -236,7 +234,6 @@ sections:
       - type: custom:lcards-astrometrics-card
         height: 640
         camera:
-          drag: pan
           view: over
           views:
             over: { target: [0, 0, 0], yaw: 0, tilt: 90, distance: 75 }
@@ -260,7 +257,6 @@ sections:
       - type: custom:lcards-astrometrics-card
         height: 640
         camera:
-          drag: pan
           view: over
           views:
             over: { target: [0, 0, 0], yaw: 0, tilt: 90, distance: 75 }
