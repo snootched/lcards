@@ -1,5 +1,5 @@
 ---
-description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, adding a layer of your own from map tiles or a WMS, how much history is kept, the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
+description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, area feeds such as weather alert areas, adding a layer of your own from map tiles or a WMS, how much history is kept, the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
 ---
 
 # Weather Sources
@@ -66,6 +66,36 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 - On a card, each visible layer shows its provider's short credit line as a [source tag](../cards/astrometrics/layers#source-tags). A tap on the tags opens the full text on the card.
 - If you hide the tags on a card, show the credits somewhere else on that dashboard.
 - A source that needs a key of your own has a key field here. The key is stored on the server and never shown again, to anyone.
+
+## Area Feeds
+
+**The Area feeds section switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
+
+- **Weather alerts, Canada** (`alerts_canada`) is built in: the warnings, watches, advisories and statements of Environment and Climate Change Canada, with their outlines.
+- A feed is off until you switch it on. Under an enabled feed the row says how many areas it holds and when it was last fetched.
+- **Language:** a feed in more than one language follows Home Assistant's language. The Language choice sets it for everyone: Auto, English or French.
+- **A feed of your own:** with **Allow your own layers** on, **Add a feed of your own** takes the address of a GeoJSON feature collection with polygons, and the credit its source asks for. It gets an id that starts with `user_`.
+
+```yaml
+# An astrometrics card that draws a feed on a map
+type: custom:lcards-astrometrics-card
+objects:
+  - type: map
+    id: region
+    latlon: [45, -84]
+    span: 1600
+  - type: areas
+    object: region
+    feed: alerts_canada
+```
+
+::: details More about area feeds
+- **For display only.** Alerts are shown as received, unchanged, and can be late or missing. Follow your official weather service.
+- **What is fetched:** the whole feed in one request, every 5 minutes while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
+- **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
+- The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB, checked no more often than every 5 minutes.
+- The keys of the `areas` object are on the [areas](../cards/astrometrics/objects/surfaces#areas) page.
+:::
 
 ## Your Own Layers
 

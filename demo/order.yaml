@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo, astro-areas]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -97,6 +97,15 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: astro-areas
+        summary: "Alert areas: the outlines of a weather alert feed on a map and a globe, coloured by severity; tap one to read it"
+        description:
+          - "Needs the feed switched on: LCARdS Config, Weather sources, Area feeds, Weather alerts, Canada. Until then the map is empty."
+          - "Top: a regional map with the warnings, watches and advisories in force, each outlined and lightly filled in the theme's yellow, orange or red. Tap an area: it brightens, the others dim, and the four readouts under the map take its title, area, end time and severity. Tap open map to clear them."
+          - "Bottom: the same feed on a globe with statements too (they cover large regions): outlines only."
+          - "For display only: alerts are shown as received and can be late. Follow your official weather service."
+        session: "Weather console: alert areas"
+        public: false
       - file: astro-geo
         summary: "Events from Home Assistant on a globe and a map: a dot for every geo_location entity of a source"
         description:

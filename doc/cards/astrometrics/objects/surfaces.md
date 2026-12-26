@@ -1137,6 +1137,7 @@ objects:
 - **Colours come from your theme**, by severity: yellow, orange and red for the three steps, and the theme's secondary colour for an area without one.
 - **What shows:** warnings, watches and advisories by default. `kinds` adds statements, which cover large regions; `min_severity` leaves out the lesser ones.
 - **On a timeline** an area shows while it is in force at the scene clock's time, so moving ahead shows which alerts still stand then.
+- **A tap shows what an alert says:** with `select_key`, a tap selects the area under it and writes its title, area, text and end time to [console keys](../../../core/console-state), so any card can show them.
 
 ```yaml live
 type: custom:lcards-astrometrics-card
@@ -1166,6 +1167,7 @@ objects:
 - **For display only.** An alert is shown as received and can be late or missing. Follow your official weather service.
 - **Outlines are thinned** on the server so a tablet draws them easily: a point is left out when it moves the line by less than about 500 m.
 - **Language:** a feed with more than one language follows Home Assistant's, or the choice made for the feed on the Weather sources page.
+- **The keys a tap writes**, with `select_key: alert`: `alert.title`, `alert.area`, `alert.kind`, `alert.severity` (0 to 3), `alert.text`, `alert.until` (in words, such as "Sun 02:00"), `alert.until_time` (the same as a date and time) and `alert.id`. A text field shows one with `{console:alert.title}`. A tap on no area clears them. Where areas overlap, the most severe is taken first and the next on a second tap.
 - **A feed without alerts** works too: any GeoJSON polygons are drawn in `color`.
 - `at`, `rotation`, `spin` and `face` do not apply: the areas lie on their object and turn with it.
 :::
@@ -1182,6 +1184,8 @@ objects:
 | `colors.severe` | colour | theme orange | Severity 2 |
 | `colors.extreme` | colour | theme red | Severity 3 |
 | `fill` | number | `0.15` | How strong the inside is on a map, `0` to `1`; `0` for outlines only |
+| `select_key` | string | - | Makes areas tappable: the tapped area's details are written to console keys under this name |
+| `console` | string | the card's `console` | With `select_key`: the console the keys belong to |
 | `label` | boolean | `false` | `true` names the most severe areas with their short name |
 | `labels` | number | `8` | With `label`: how many areas get a name (`0` to `30`) |
 | `style` | string | `tiny` | With `label`: the label style |

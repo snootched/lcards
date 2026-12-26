@@ -1,0 +1,90 @@
+# areas (alert areas): the outlines of an area feed on a regional map and on a globe,
+# coloured by severity, with a panel that shows the alert you tap. The feed is the weather
+# alerts of Environment and Climate Change Canada: switch it on under LCARdS Config >
+# Weather sources > Area feeds, or the map stays empty. For display only.
+title: Alert areas
+path: astro-areas
+type: sections
+max_columns: 4
+sections:
+  # A regional map of eastern Canada with the alerts in force. Tap an area: it brightens
+  # and the panel below takes its details. Drag to turn, wheel or pinch to zoom.
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        console: alerts_demo
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 70, distance: 80 }
+        objects:
+          - type: map
+            id: region
+            latlon: [47, -80]
+            span: 2600
+            size: 60
+          - type: areas
+            id: alerts
+            object: region
+            feed: alerts_canada
+            label: true
+            select_key: alert
+        grid_options: { columns: full, rows: 12 }
+  # The tapped alert, from the console keys the areas object writes.
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-button
+        console: alerts_demo
+        preset: text-only
+        min_height: 0
+        text:
+          label: { content: ALERT, show: true, position: top-left }
+          value: { content: '{console:alert.title}', show: true, position: bottom-left }
+        grid_options: { columns: 6, rows: 2 }
+      - type: custom:lcards-button
+        console: alerts_demo
+        preset: text-only
+        min_height: 0
+        text:
+          label: { content: AREA, show: true, position: top-left }
+          value: { content: '{console:alert.area}', show: true, position: bottom-left }
+        grid_options: { columns: 6, rows: 2 }
+      - type: custom:lcards-button
+        console: alerts_demo
+        preset: text-only
+        min_height: 0
+        text:
+          label: { content: UNTIL, show: true, position: top-left }
+          value: { content: '{console:alert.until}', show: true, position: bottom-left }
+        grid_options: { columns: 6, rows: 2 }
+      - type: custom:lcards-button
+        console: alerts_demo
+        preset: text-only
+        min_height: 0
+        text:
+          label: { content: SEVERITY 0 TO 3, show: true, position: top-left }
+          value: { content: '{console:alert.severity}', show: true, position: bottom-left }
+        grid_options: { columns: 6, rows: 2 }
+  # The same feed on a globe, statements included: outlines only.
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: -92, tilt: 50, distance: 70 }
+        objects:
+          - type: sphere
+            id: earth
+            radius: 30
+            image: builtin:earth_blue_marble
+          - type: areas
+            object: earth
+            feed: alerts_canada
+            kinds: [warning, watch, advisory, statement]
+        grid_options: { columns: full, rows: 12 }

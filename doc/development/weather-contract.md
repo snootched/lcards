@@ -313,3 +313,28 @@ CONTAINS MODIFIED EUMETSAT DATA · CLOUDS · RECEIVED 23 DEC 15:10
 The providers and their credit lines are also listed on the [About page](../credits#data-feeds).
 
 A tap on a tag opens a credits panel on the card listing, for every visible layer, the full `credit` text, the provider's page and its licence. The links are also shown as text to copy, so a kiosk is never taken off its dashboard by a tap.
+
+## Area Feeds
+
+Outlines on a map (weather alert areas and other shapes) are a second kind of entry, in the catalogue's `areas` section. The integration fetches a feed's GeoJSON, reads it into the shape below and serves it thinned.
+
+| Field of a feed | Type | Meaning |
+|---|---|---|
+| `name` | string | What the feed is called |
+| `source` | id | A key of `sources`: who is credited |
+| `url`, `params` | address, object of strings | The GeoJSON feature collection and its query parameters |
+| `reader` | `eccc_alerts` or `geojson` | How features are read: a provider's own fields, or the usual GeoJSON alert fields |
+| `languages` | list of `en`, `fr`; optional | The languages its texts come in |
+| `refresh` | whole number | Seconds between checks while a display shows it |
+| `coverage` | `[west, south, east, north]`, optional | The box it covers |
+
+`GET /api/lcards/weather/areas/{feed}?lang=en` (signed in) answers:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `feed`, `language`, `fetched`, `dropped` | id, `en` or `fr`, ISO 8601 or null, whole number | The feed, the language of the texts, when it was fetched, how many areas were left out for the limits |
+| `texts` | list of strings | Each text once; an area's `text` is its place in this list |
+| `areas[].id`, `severity`, `shape` | string, 0 to 3, polygons | Always there. `shape` is a list of polygons, each a list of rings (the first the outline), each ring `[lon, lat]` pairs |
+| `areas[].kind`, `title`, `short`, `area`, `text`, `from`, `until` | optional | `kind`: `warning`, `watch`, `advisory` or `statement`; times are ISO 8601 |
+
+The answer carries an `ETag`; a request with `If-None-Match` gets 304 when nothing changed. A feed that is off answers 404 with `X-LCARdS-Reason: disabled`. `lcards/weather/areas` lists the feeds, `lcards/weather/subscribe` holds a feed in use by its id, and `lcards_event {action: weather_areas, feed}` says its areas changed.

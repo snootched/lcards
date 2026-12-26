@@ -174,3 +174,36 @@ export function layerFromDraft(d) {
     if (d.needsKey) source.auth = { in: d.keyIn, name: d.keyName.trim() };
     return { id, entry: { layer, source, confirm_rights: d.rights } };
 }
+
+/**
+ * @typedef {Object} AreaFeedDraft - an area feed of the user's own (outlines on a map): a GeoJSON address
+ * @property {string} name @property {string} url @property {number} refresh - minutes
+ * @property {string} credit @property {string} creditUrl @property {boolean} rights
+ */
+
+/** @returns {AreaFeedDraft} */
+export function emptyAreaDraft() {
+    return { name: '', url: '', refresh: 10, credit: '', creditUrl: '', rights: false };
+}
+
+/**
+ * What an area feed draft still lacks, by field (the integration checks again: areas.py read_user_feed).
+ * @param {AreaFeedDraft} d @param {{ taken?: string[], allowLocal?: boolean }} [o]
+ * @returns {Record<string, string>}
+ */
+export function areaDraftProblems(d, { taken = [], allowLocal = false } = {}) {
+    /** @type {Record<string, string>} */
+    const out = {};
+    const id = userLayerId(d.name);
+    if (!d.name.trim()) out.name = 'Give the feed a name.';
+    else if (id === USER_PREFIX) out.name = 'The name needs a letter or a digit.';
+    else if (taken.includes(id)) out.name = 'Another feed has this name.';
+    const url = d.url.trim();
+    if (!url) out.url = 'Enter the address.';
+    else if (!(allowLocal ? /^https?:\/\//i : /^https:\/\//i).test(url)) out.url = 'The address must start with https://';
+    if (!(d.refresh >= MIN_REFRESH_MINUTES)) out.refresh = `Check no more often than every ${MIN_REFRESH_MINUTES} minutes.`;
+    if (!d.credit.trim()) out.credit = 'The credit text is required.';
+    if (!/^https:\/\/\S+$/i.test(d.creditUrl.trim())) out.creditUrl = 'Link the source or its terms (an https:// address).';
+    if (!d.rights) out.rights = 'Confirm that you may use this source.';
+    return out;
+}

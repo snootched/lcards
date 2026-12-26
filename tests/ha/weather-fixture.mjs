@@ -113,6 +113,8 @@ export async function startWeatherFixture({ port = FIXTURE_PORT, now = () => Dat
         requests: [], cloudVersion: 1, fail: false, port,
         /** A tile to answer 404 for, as [z, x, y] @type {number[] | null} */
         missingTile: null,
+        /** The features `/alerts.geojson` answers with, null: its own two @type {any[] | null} */
+        areas: null,
         /** Radar: the last hour, every six minutes, three minutes behind. */
         radarTimes() { const newest = Math.floor((now() - 180) / 360) * 360; return Array.from({ length: 11 }, (_, i) => newest - (10 - i) * 360); },
         /** The forecast's newest run: published about three hours after its time. */
@@ -170,6 +172,20 @@ export async function startWeatherFixture({ port = FIXTURE_PORT, now = () => Dat
             if (state.missingTile && state.missingTile.join() === [z, x, y].join()) return send(404, 'text/plain', 'no tile');
             const north = (y + 0.5) / 2 ** z < 0.5;
             return send(200, 'image/png', png(() => (north ? [255, 0, 0, 255] : [0, 0, 255, 255]), [256, 256]));
+        }
+        // An area feed of the user's own (weather-areas.spec.js): plain GeoJSON, two alerts round the
+        // Great Lakes and a feature with no shape; `state.areas` replaces the features.
+        if (url.pathname === '/alerts.geojson') {
+            state.requests.push({ kind: 'alerts', query, headers: req.headers });
+            if (state.fail) return send(500, 'text/plain', 'down');
+            const later = new Date(now() * 1000 + 6 * 3600 * 1000).toISOString();
+            const box = (w, s, e, n) => ({ type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
+            const features = state.areas ?? [
+                { type: 'Feature', id: 'squall', geometry: box(-82, 42.5, -78, 45), properties: { headline: 'Snow Squall Warning for Southern Ontario', event: 'Snow squall', severity: 'Severe', description: 'Snow squalls are expected.', areaDesc: 'Southern Ontario', expires: later } },
+                { type: 'Feature', id: 'wind', geometry: box(-90, 42, -87.5, 45), properties: { headline: 'Wind Advisory for the west shore', event: 'Wind', severity: 'Moderate', description: 'Strong winds.', areaDesc: 'West shore of Lake Michigan', expires: later } },
+                { type: 'Feature', id: 'zone', geometry: null, properties: { headline: 'No shape' } },
+            ];
+            return send(200, 'application/geo+json', JSON.stringify({ type: 'FeatureCollection', features }));
         }
         return send(404, 'text/plain', 'not found');
     });

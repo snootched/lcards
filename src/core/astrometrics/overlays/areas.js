@@ -14,6 +14,7 @@
 import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, Color, SRGBColorSpace, DoubleSide, Matrix4, Vector3 } from 'three';
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
+import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
 const DEFAULT_COLORS = ['theme:colors.ui.secondary', 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-red, var(--lcards-orange-dark))'];
@@ -104,6 +105,7 @@ export function buildAreas(cfg, ctx) {
     due = false;
     const h = /** @type {any} */ (host());
     const set = ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
+    if (set.status !== status && (set.status === 'disabled' || set.status === 'unknown')) lcardsLog.warn(`[Astrometrics] areas '${id}': the feed ${feed} is ${set.status === 'disabled' ? 'switched off (LCARdS Config > Weather sources > Area feeds)' : 'not a feed the integration has'}`);
     status = set.status;
     shown = h ? chooseAreas(set.areas ?? [], { kinds, minSeverity, at: ctx.date?.() ?? Date.now() }) : [];
     placedOn = h;

@@ -32,7 +32,7 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
-import { emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
+import { emptyAreaDraft, areaDraftProblems, emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
@@ -70,7 +70,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _keyDraft: { type: Object, state: true },
             _draft: { type: Object, state: true },
             _tried: { type: Boolean, state: true },
-            _trial: { type: Object, state: true }
+            _trial: { type: Object, state: true },
+            _areaFeeds: { type: Object, state: true },
+            _areaDraft: { type: Object, state: true },
+            _areaTried: { type: Boolean, state: true }
         };
     }
 
@@ -95,6 +98,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._tried = false;
         /** A test of the form's layer: { busy } while it runs, then the server's answer @type {any} */
         this._trial = null;
+        /** The area feeds (outlines on a map), as lcards/weather/areas lists them @type {Record<string, any>} */
+        this._areaFeeds = {};
+        /** An area feed of the user's own being added, null when its form is closed @type {any} */
+        this._areaDraft = null;
+        this._areaTried = false;
         /** @type {(() => void) | null} */
         this._stop = null;
         this._reading = false;
@@ -141,6 +149,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._catalogue = catalogue;
             this._status = status;
             this._settings = settings;
+            // (an integration from before area feeds has no such command: the section then stays away)
+            this._areaFeeds = await this._send({ type: 'lcards/weather/areas' }).then((/** @type {any} */ r) => r?.feeds ?? {}, () => ({}));
             this._loaded = true;
         } catch (error) {
             lcardsLog.warn('[WeatherSourcesTab] could not read the weather layers', error);
@@ -255,6 +265,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ${anyEnabled ? nothing : html`<lcards-message type="info" message="No weather layer is enabled yet. Switch on the layers your dashboards use; nothing is fetched for a layer that is off."></lcards-message>`}
                 ${this._renderLayers(layers, admin)}
                 ${this._renderSources(admin)}
+                ${this._renderAreaFeeds(admin)}
                 ${this._renderUserLayers(layers, admin)}
                 ${this._renderCache(admin)}
                 ${this._renderCredits(layers)}
@@ -513,6 +524,80 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         `;
     }
 
+    /** Add the feed in the form (a GeoJSON address of the user's own). */
+    async _saveAreaDraft() {
+        const d = this._areaDraft;
+        if (!d) return;
+        this._areaTried = true;
+        if (Object.keys(areaDraftProblems(d, { taken: Object.keys(this._areaFeeds), allowLocal: !!this._settings?.allow_local_sources })).length) return;
+        const id = userLayerId(d.name);
+        const entry = { name: d.name.trim(), url: d.url.trim(), credit: d.credit.trim(), credit_url: d.creditUrl.trim(), refresh: Math.round(Math.max(MIN_REFRESH_MINUTES, d.refresh) * 60), confirm_rights: d.rights };
+        if (await this._set({ user_areas: { [id]: entry } }, 'area:save')) { this._areaDraft = null; this._areaTried = false; }
+    }
+
+    /**
+     * Area feeds: outlines on a map (weather alert areas), each with a switch; a feed in more
+     * than one language has a choice; a feed of the user's own is a GeoJSON address.
+     * @param {boolean} admin
+     */
+    _renderAreaFeeds(admin) {
+        const feeds = /** @type {[string, any][]} */ (Object.entries(this._areaFeeds));
+        if (!feeds.length) return nothing;
+        const allowed = !!this._settings?.allow_user_layers;
+        const d = this._areaDraft;
+        const problems = d && this._areaTried ? areaDraftProblems(d, { taken: feeds.map(([id]) => id), allowLocal: !!this._settings?.allow_local_sources }) : {};
+        const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper = '') => html`
+            <ha-selector .hass=${this.hass} .label=${label} .value=${d[key] ?? undefined} .helper=${helper} .selector=${selector} data-area-field=${key}
+                @value-changed=${(/** @type {CustomEvent} */ e) => { this._areaDraft = { ...this._areaDraft, [key]: e.detail.value ?? (selector.number ? null : '') }; }}>
+            </ha-selector>
+            ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
+        return html`
+            <lcards-form-section header="Area feeds" icon="mdi:vector-polygon"
+                description="Outlined areas on a map or a globe, such as weather alert areas. An areas object on an astrometrics card draws a feed; it is fetched only while a display shows it."
+                ?expanded=${feeds.some(([, f]) => f.enabled)} ?outlined=${true}>
+                <div class="layers">
+                    ${feeds.map(([id, feed]) => html`
+                        <div class="layer" data-area-feed=${id}>
+                            <ha-switch .checked=${!!feed.enabled} ?disabled=${!admin || this._busy === `area:${id}`}
+                                @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}>
+                                <span class="name">${feed.name}</span>
+                            </ha-switch>
+                            <div class="area-body">
+                                <div class="facts"><code>${id}</code> · ${[
+                                    feed.credit?.name ?? feed.source,
+                                    `every ${Math.round(feed.refresh / 60)} minutes`,
+                                    ...(feed.enabled ? [`${feed.count} ${feed.count === 1 ? 'area' : 'areas'}`, `last fetched ${whenText(feed.fetched)}`] : []),
+                                ].join(' · ')}</div>
+                                ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
+                                ${admin && feed.enabled && (feed.languages ?? []).length > 1 ? html`
+                                    <ha-selector .hass=${this.hass} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
+                                        .helper=${'The language of the alert texts. Auto follows Home Assistant\'s language.'}
+                                        .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
+                                        @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
+                                    </ha-selector>` : nothing}
+                                ${admin && feed.user ? html`<div class="actions start"><ha-button appearance="plain" variant="danger" @click=${() => this._set({ user_areas: { [id]: null } }, `area:remove:${id}`)}>Remove</ha-button></div>` : nothing}
+                            </div>
+                        </div>`)}
+                </div>
+                ${admin && allowed ? (d ? html`
+                    <lcards-form-section header="New area feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
+                        ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
+                        ${field('url', 'Address', { text: {} }, 'The address of a GeoJSON feature collection with polygons, such as https://alerts.example.org/active.geojson. Never put a key in the address.')}
+                        ${field('refresh', 'Check for changes every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } }, `At least ${MIN_REFRESH_MINUTES} minutes. A feed is only checked while a display shows it.`)}
+                        ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show.')}
+                        ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
+                        ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms.')}
+                        <div class="actions start">
+                            <ha-button variant="brand" data-action="save-area-feed" ?loading=${this._busy === 'area:save'} @click=${this._saveAreaDraft}>Add feed</ha-button>
+                            <ha-button appearance="plain" @click=${() => { this._areaDraft = null; this._areaTried = false; }}>Cancel</ha-button>
+                        </div>
+                    </lcards-form-section>`
+                    : html`<div class="actions start"><ha-button data-action="add-area-feed" @click=${() => { this._areaTried = false; this._areaDraft = emptyAreaDraft(); }}>Add a feed of your own</ha-button></div>`)
+                    : (admin ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own layers below.</div>` : nothing)}
+            </lcards-form-section>
+        `;
+    }
+
     /** @param {[string, any][]} layers */
     _renderCredits(layers) {
         const enabled = layers.filter(([, l]) => l.enabled);
@@ -532,7 +617,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                             <span>${source.credit}</span>
                             ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
                         </div>`;
-                }) : (own.length ? nothing : html`<div class="hint">No layer is enabled, so no credit is owed.</div>`)}
+                }) : (own.length || Object.values(this._areaFeeds).some((f) => f.enabled) ? nothing : html`<div class="hint">No layer is enabled, so no credit is owed.</div>`)}
+                ${Object.values(this._areaFeeds).filter((f) => f.enabled && f.credit).map((f) => html`
+                    <div class="source">
+                        <span class="name">${f.credit.name}: ${f.name}</span>
+                        <span>${f.credit.credit}</span>
+                        ${[f.credit.url, f.credit.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
+                    </div>`)}
                 ${own.map(([, l]) => {
                     const source = this._catalogue?.sources?.[l.source] ?? {};
                     return html`
@@ -571,6 +662,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .actions { display: flex; gap: var(--ha-space-2); margin-inline-start: auto; }
         .actions.start { margin-inline-start: 0; }
         .user-form ha-selector { display: block; max-width: 560px; }
+        .area-body { display: contents; }
+        .layer[data-area-feed] ha-selector { display: block; max-width: 320px; margin-top: var(--ha-space-2); }
         .trial { margin-top: var(--ha-space-3); max-width: 560px; }
         .trial img { display: block; width: 100%; background: var(--primary-background-color); border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-md); }
         .user-form ha-selector + ha-selector, .user-form lcards-message + ha-selector { margin-top: var(--ha-space-3); }

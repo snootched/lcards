@@ -692,6 +692,24 @@ views:
           - { type: sphere, id: earth, radius: 30, image: 'builtin:earth_blue_marble' }
           - { type: geo_locations, id: strikes, object: earth, source: lcards_test, max: 5, label: true, labels: 2, color: 'var(--lcars-yellow)' }
 
+  # areas (alert areas route B): the outlines of an area feed on a map. The spec adds the
+  # feed user_test_alerts (the suite's own GeoJSON) and removes it again.
+  - title: Astro areas
+    path: astro-areas
+    cards:
+      - type: custom:lcards-astrometrics-card
+        id: lcards_test_astro_areas
+        console: lcards_test_areas
+        height: 420
+        camera:
+          controls: false
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 90, distance: 75 }
+        objects:
+          - { type: map, id: region, latlon: [45, -84], span: 1600, size: 60, names: false }
+          - { type: areas, id: alerts, object: region, feed: user_test_alerts, label: true, select_key: alert }
+
   # S2 regressions: entity_attr rules, `condition: |` rules, mixed templates.
   # Home Assistant labels (reports/ha-labels-plan.md): ha_label: targets and target conditions,
   # on the labels tests/ha/labels.spec.js creates (ensureLabels)
