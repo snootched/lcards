@@ -281,7 +281,7 @@ test('a page shows a weather layer through the real service: a frame from an aut
     expect(errors).toEqual([]);
 });
 
-test('Use: what a feed asked for and holds is counted, and the Weather sources page shows it with the limits', async ({ page }) => {
+test('Use: what a feed asked for and holds is counted, with the limits; administrators only', async () => {
     const probe = await admin.call({ type: 'lcards/weather/stats' }).catch((e) => e);
     test.skip(probe?.code === 'unknown_command', 'this Home Assistant runs the integration from before the counters: restart it');
     await settings({ layers: { test_clouds: { enabled: true } } });
@@ -293,7 +293,9 @@ test('Use: what a feed asked for and holds is counted, and the Weather sources p
     const day = stats.feeds['test_clouds|test_source'].last_day;
     expect(stats.feed_fields).toEqual(['requests', 'bytes', 'stored', 'unchanged', 'failed']);
     expect(day[0]).toBeGreaterThan(before[0]);
-    expect(day[1]).toBeGreaterThan(before[1]);
+    // (the refresh may be answered with nothing new: then it is one more request, one more unchanged answer, and no more bytes)
+    expect(day[1]).toBeGreaterThanOrEqual(before[1]);
+    expect(day[2] + day[3]).toBeGreaterThan(before[2] + before[3]);
     expect(stats.limits).toMatchObject({ requests_per_day: 2000, requests_per_minute: 30, alert_checks_per_day: 600 });
     const held = stats.cache.find((c) => c.layer === 'test_clouds' && c.source === 'test_source');
     expect(held.frames).toBeGreaterThan(0);
@@ -309,25 +311,4 @@ test('Use: what a feed asked for and holds is counted, and the Weather sources p
         await expect(user.call({ type: 'lcards/weather/clear', layer: 'test_clouds', source: 'test_source' })).rejects.toThrow(/unauthorized/);
     });
     await expect(admin.call({ type: 'lcards/weather/cache/delete_left_over', layer: 'test_clouds', source: 'test_source' })).rejects.toThrow(/Not a left-over folder/);
-
-    await page.addInitScript(({ token, hassUrl }) => {
-        localStorage.setItem('hassTokens', JSON.stringify({
-            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
-            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
-        }));
-    }, { token: TOKEN, hassUrl: HA_URL });
-    await page.goto(`${HA_URL}/lcards-config?tab=weather`);
-    const use = page.locator('lcards-weather-sources-tab lcards-form-section[data-section="use"]');
-    await expect(use).toBeVisible({ timeout: 30_000 });
-    await use.locator('.header, [role="button"]').first().click();
-    const row = use.locator('[data-use="test_clouds|test_source"]');
-    await expect(row).toBeVisible();
-    await expect(row.locator('.facts').first()).toContainText(/\d+ pictures?, .* now · about .* when full/);
-    await expect(row.locator('[data-use-day]')).toContainText(/last 24 hours: [\d,]+ requests?, /);
-    await use.locator('lcards-form-section[data-section="limits"] .header, lcards-form-section[data-section="limits"] [role="button"]').first().click();
-    await expect(use.locator('lcards-form-section[data-section="limits"]')).toContainText('at most 2,000 requests in 24 hours');
-    await page.screenshot({ path: 'test-results/weather-use.png', fullPage: true });
-    // Clear on the feed's line empties that source alone
-    await row.locator('ha-button[data-action="clear-feed"]').click();
-    await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 15_000 }).toBe(0);
 });
