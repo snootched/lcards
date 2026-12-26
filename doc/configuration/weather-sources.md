@@ -36,6 +36,13 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Air quality, fine particles | `air_quality` | Environment and Climate Change Canada | North America | A forecast: hourly, now to 3 days ahead |
 | Sea surface temperature | `sea_temperature` | NASA GIBS | The oceans | Daily, a day or two behind |
 | True colour | `true_colour` | NASA GIBS | The globe, in strips | Daily, a day or two behind |
+| Radar, snow, North America | `radar_snow_north_america` | Environment and Climate Change Canada | Canada and the United States | Every 6 minutes, the last 3 hours |
+| Lightning, Canada | `lightning_canada` | Environment and Climate Change Canada | Canada and the northern United States | Every 10 minutes, the last 3 hours |
+| Cloud forecast | `cloud_forecast` | Environment and Climate Change Canada | The globe | A forecast: hourly then 3-hourly, now to 6 days ahead |
+| Chance of precipitation | `precipitation_forecast` | Environment and Climate Change Canada | The globe | A forecast: hourly then 3-hourly, now to 6 days ahead |
+| Wave height | `wave_height` | Environment and Climate Change Canada | The oceans | A forecast: 3-hourly, now to 10 days ahead |
+| Fires | `fires` | NASA GIBS | The globe | Daily, a day or two behind |
+| Sea ice | `sea_ice` | NASA GIBS | The polar oceans | Daily, a day or two behind |
 
 ::: details More about layers
 - **Switching a layer off** deletes its pictures at once.

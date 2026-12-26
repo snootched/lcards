@@ -31,14 +31,18 @@ test('the shipped catalogue passes its schema', () => {
     assert.equal(catalogue.contract, 1);
 });
 
-test('the Version 1 layers are present, the four proving ones each of a different time shape', () => {
+test('the built-in layers are present, the four proving ones each of a different time shape', () => {
     const L = catalogue.layers;
-    assert.deepEqual(Object.keys(L).sort(), ['air_quality', 'air_temperature', 'clouds', 'precipitation', 'pressure', 'radar_north_america', 'sea_temperature', 'true_colour', 'wind']);
+    assert.deepEqual(Object.keys(L).sort(), ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'true_colour', 'wave_height', 'wind']);
     assert.equal(feeds(L.clouds)[0].time.mode, 'latest');
     assert.equal(L.precipitation.time.mode, 'dated');
     assert.equal(L.radar_north_america.time.mode, 'dated');
     assert.ok(Array.isArray(L.radar_north_america.coverage), 'the radar layer covers a box');
     assert.equal(L.air_temperature.time.mode, 'forecast');
+    // the second round (phase 9): the snow radar is the rain radar's twin, lightning is a box of its own
+    assert.deepEqual([L.radar_snow_north_america.coverage, L.radar_snow_north_america.size, L.radar_snow_north_america.extent], [L.radar_north_america.coverage, L.radar_north_america.size, 'coverage']);
+    assert.equal(L.lightning_canada.extent, 'coverage');
+    for (const id of ['cloud_forecast', 'precipitation_forecast', 'wave_height']) assert.equal(L[id].time.mode, 'forecast', id);
 });
 
 for (const [label, doc] of [['catalogue', catalogue], ['user layer fixture', userLayers]]) {

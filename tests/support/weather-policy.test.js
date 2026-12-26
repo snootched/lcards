@@ -77,7 +77,7 @@ out = {"layers": sorted(cat["layers"]), "problems": problems, "aliases": cat["al
        "default": policy.feed_of(cat, policy.empty_settings(), "clouds")["source"],
        "chosen": policy.feed_of(cat, {"layers": {"clouds": {"source": "cloudy_marble"}}}, "clouds")["source"],
        "bad": sorted(bad["layers"]), "bad_problems": len(bad_problems)}`, { doc: catalogueDoc, bad });
-    assert.deepEqual(out.layers, ['air_quality', 'air_temperature', 'clouds', 'precipitation', 'pressure', 'radar_north_america', 'sea_temperature', 'true_colour', 'wind']);
+    assert.deepEqual(out.layers, ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'true_colour', 'wave_height', 'wind']);
     assert.deepEqual(out.problems, []);
     assert.deepEqual(out.aliases, { pollution: 'air_quality', rain: 'precipitation', true_color: 'true_colour' });
     assert.deepEqual(out.ids, ['clouds', 'precipitation', 'radar_north_america', 'precipitation', null, null, null]);
@@ -335,7 +335,7 @@ test('in use, the schedule and the back-off', { skip }, () => {
 });
 
 test('the request budget over 48 hours: every host stays far inside its limit', { skip }, () => {
-    // Every proving layer in use for two days, each checked every refresh seconds: a capabilities
+    // Every built-in layer in use for two days, each checked every refresh seconds: a capabilities
     // request where the source lists its times, and one frame when one is missing.
     const out = py(`${CAT}
 start = policy.parse_time("2026-12-24T00:00:00Z")
@@ -385,11 +385,14 @@ day_ok, _ = policy.budget_allows([i * 40.0 for i in range(2000)], 2000 * 40.0)
 out = {"counts": counts, "refused": refused, "peak": peak, "minute": ok, "day": day_ok, "after": policy.budget_allows([100.0 + i for i in range(30)], 200.0)[0]}`, { doc: catalogueDoc });
     const perDay = Object.fromEntries(Object.entries(out.counts).map(([host, n]) => [host, n / 2]));
     assert.equal(out.refused, 0, 'the schedule never reaches the budget');
-    assert.ok(perDay['geo.weather.gc.ca'] < 1000, `Environment and Climate Change Canada: ${perDay['geo.weather.gc.ca']} requests a day, against its 86,400`);
-    assert.ok(perDay['gibs.earthdata.nasa.gov'] <= 60, `NASA GIBS: ${perDay['gibs.earthdata.nasa.gov']} a day`);
+    // (all ten Canadian layers shown all day, both radars and lightning included: under the integration's own 2,000 a day,
+    // and about one sixtieth of the 86,400 the service asks to be told about)
+    assert.ok(perDay['geo.weather.gc.ca'] < 1600, `Environment and Climate Change Canada: ${perDay['geo.weather.gc.ca']} requests a day, against its 86,400`);
+    assert.ok(perDay['gibs.earthdata.nasa.gov'] <= 100, `NASA GIBS: ${perDay['gibs.earthdata.nasa.gov']} a day`);
     assert.ok(perDay['clouds.matteason.co.uk'] <= 9, `Live cloud maps: ${perDay['clouds.matteason.co.uk']} a day`);
     assert.equal(perDay['clouds.duotronic.dev'], undefined, 'an opt-in source is never contacted unless chosen');
-    assert.ok(out.peak <= 12, `at most ${out.peak} requests to one host in any minute`);
+    // (the busiest minute is the first, when every layer is switched on at once: a times list and a picture for each of the ten Canadian layers)
+    assert.ok(out.peak <= 24, `at most ${out.peak} requests to one host in any minute, under the 30 allowed`);
     assert.equal(out.minute, false, 'the 31st request in a minute waits');
     assert.equal(out.day, false, 'the 2001st request in a day waits');
     assert.equal(out.after, true);

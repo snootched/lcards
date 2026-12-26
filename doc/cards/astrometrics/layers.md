@@ -128,6 +128,13 @@ objects:
 | `air_quality` (also `pollution`) | Fine particles in the air, a forecast | North America | Hourly, now to 3 days ahead |
 | `sea_temperature` | Sea surface temperature | The oceans | Daily, a day or two behind |
 | `true_colour` (also `true_color`) | The Earth as a satellite saw it | The globe, in strips | Daily, a day or two behind |
+| `radar_snow_north_america` | Snow radar | Canada and the United States | Every 6 minutes, the last 3 hours |
+| `lightning_canada` | Lightning flash density | Canada and the northern United States | Every 10 minutes, the last 3 hours |
+| `cloud_forecast` | Cloud cover, a forecast | The globe | Hourly then 3-hourly, now to 6 days ahead |
+| `precipitation_forecast` | Chance of precipitation, a forecast | The globe | Hourly then 3-hourly, now to 6 days ahead |
+| `wave_height` | Height of waves and swell, a forecast | The oceans | 3-hourly, now to 10 days ahead |
+| `fires` | Heat spots: wildfires, farm burning, gas flares | The globe | Daily, a day or two behind |
+| `sea_ice` | Share of the sea covered by ice | The polar oceans | Daily, a day or two behind |
 
 ::: details More about weather layers
 - **Names:** an id may be written with hyphens (`radar-north-america`), and a layer may have other names (`rain`). They all mean the same layer.

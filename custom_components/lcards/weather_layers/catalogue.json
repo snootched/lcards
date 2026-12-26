@@ -241,6 +241,148 @@
       "history_step": "PT1H",
       "size": [2048, 1024],
       "coverage": "global"
+    },
+    "radar_snow_north_america": {
+      "name": "Radar, snow, North America",
+      "kind": "overlay",
+      "default_opacity": 0.9,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "RADAR_1KM_RSNO", "TIME": "{time}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "PT6M", "discover": "capabilities", "lag": "PT6M", "past": "PT3H", "max_gap": "PT12M" },
+      "refresh": 360,
+      "history": "PT3H",
+      "size": [4096, 1711],
+      "coverage": [-170.32, 16.93, -50.0, 67.19],
+      "extent": "coverage"
+    },
+    "lightning_canada": {
+      "name": "Lightning, Canada",
+      "kind": "overlay",
+      "default_opacity": 0.9,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "Lightning_2.5km_Density", "TIME": "{time}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "PT10M", "discover": "capabilities", "lag": "PT10M", "past": "PT3H", "max_gap": "PT20M" },
+      "refresh": 600,
+      "history": "PT3H",
+      "size": [2048, 736],
+      "coverage": [-156.15, 31.54, -38.69, 73.72],
+      "extent": "coverage"
+    },
+    "cloud_forecast": {
+      "name": "Cloud forecast",
+      "kind": "overlay",
+      "legend": {
+        "image": "https://geo.weather.gc.ca/geomet?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=GDPS-WEonG_15km_SkyState&format=image/png&STYLE=SkyState_Dis"
+      },
+      "default_opacity": 0.6,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "GDPS-WEonG_15km_SkyState", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P6D", "max_gap": "PT3H" },
+      "refresh": 3600,
+      "history": "P1D",
+      "history_step": "PT3H",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "precipitation_forecast": {
+      "name": "Chance of precipitation",
+      "kind": "overlay",
+      "unit": "%",
+      "legend": {
+        "image": "https://geo.weather.gc.ca/geomet?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=GDPS-WEonG_15km_Precip-Prob&format=image/png&STYLE=Precip-Prob"
+      },
+      "default_opacity": 0.7,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "GDPS-WEonG_15km_Precip-Prob", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P6D", "max_gap": "PT3H" },
+      "refresh": 3600,
+      "history": "P1D",
+      "history_step": "PT3H",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "wave_height": {
+      "name": "Wave height",
+      "kind": "field",
+      "unit": "m",
+      "legend": {
+        "image": "https://geo.weather.gc.ca/geomet?version=1.3.0&service=WMS&request=GetLegendGraphic&sld_version=1.1.0&layer=GDWPS_25km_HTSGW_PT3H&format=image/png&STYLE=MODELWAVEHEIGHT_OCEAN-LINEAR"
+      },
+      "default_opacity": 0.8,
+      "source": "eccc",
+      "fetch": {
+        "type": "wms",
+        "version": "1.3.0",
+        "url": "https://geo.weather.gc.ca/geomet",
+        "params": { "LAYERS": "GDWPS_25km_HTSGW_PT3H", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "forecast", "basis": "valid", "step": "PT3H", "run_step": "PT12H", "discover": "capabilities", "future": "P10D", "max_gap": "PT3H" },
+      "refresh": 3600,
+      "history": "P1D",
+      "history_step": "PT3H",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "fires": {
+      "name": "Fires",
+      "kind": "overlay",
+      "default_opacity": 1.0,
+      "source": "nasa_gibs",
+      "fetch": {
+        "type": "wms",
+        "version": "1.1.1",
+        "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+        "params": { "LAYERS": "VIIRS_NOAA20_Thermal_Anomalies_375m_All", "TIME": "{date}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "P1D", "lag": "P1D", "settle": "P3D", "past": "P30D", "max_gap": "P1D" },
+      "refresh": 21600,
+      "history": "P7D",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "sea_ice": {
+      "name": "Sea ice",
+      "kind": "overlay",
+      "default_opacity": 0.9,
+      "source": "nasa_gibs",
+      "fetch": {
+        "type": "wms",
+        "version": "1.1.1",
+        "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+        "params": { "LAYERS": "GHRSST_L4_MUR_Sea_Ice_Concentration", "TIME": "{date}" },
+        "projection": "equirectangular"
+      },
+      "time": { "mode": "dated", "basis": "observed", "step": "P1D", "lag": "P1D", "settle": "P3D", "past": "P30D", "max_gap": "P1D" },
+      "refresh": 21600,
+      "history": "P7D",
+      "size": [2048, 1024],
+      "coverage": "global"
     }
   }
 }
