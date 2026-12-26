@@ -354,6 +354,8 @@ export function createAstroScene(host, config, options = {}) {
   const boundValues = new Map();
   /** @type {Map<string, number>} label opacity from rules (visible: false is 0), by point id */
   const pointAlpha = new Map();
+  /** @type {Map<string, string>} a point an object added after the build (setObjectPoints), to the object's id */
+  const pointMaker = new Map();
   let builds = 0;
   let objectBuilds = 0;
   /** @type {import('./sky.js').SkyState | null} */
@@ -1047,6 +1049,8 @@ export function createAstroScene(host, config, options = {}) {
       // (the label layer may hold the world's own list: only add what is not there)
       if (!w.labels.some((l) => l.id === def.id)) w.labels.push(item);
     }
+    for (const [id, maker] of pointMaker) if (maker === objectId) pointMaker.delete(id);
+    for (const id of ids) pointMaker.set(id, objectId);
     objectPointIds.set(objectId, ids);
     w.places.invalidate();
     requestFrame();
@@ -1423,6 +1427,12 @@ export function createAstroScene(host, config, options = {}) {
       it.world = world.places.get(it.id);
       it.unit = unitOf(def._system);
       it.alphaScale = pointAlpha.get(it.id) ?? 1;
+      // a label an object made itself (a map's place names) shows as much as the object does
+      const maker = pointMaker.get(it.id);
+      if (maker !== undefined) {
+        const b = world.objects.get(maker);
+        it.alphaScale *= b?.config?.visible === false ? 0 : liveAlpha.get(maker) ?? Math.min(1, Math.max(0, num(b?.config?.opacity, 1)));
+      }
       // galaxy-scale labels step aside while the camera works inside a star system
       if (hiddenHere(def, world.frames.current)) it.alphaScale = 0;
       it.alphaScale *= lookAlpha(def, lookW);

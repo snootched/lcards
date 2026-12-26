@@ -206,6 +206,13 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     await expect.poll(async () => (await alphas()).region, { timeout: 10_000 }).toBe(1);
     expect((await alphas()).earth).toBe(0);
     await expect.poll(() => scene(page, (card) => Math.round(card._scene.debug().keys.distance)), { timeout: 15_000 }).toBe(80);
+    // the map's own place names show with the map, and go with it
+    const nameAlphas = () => scene(page, (card) => card._scene.debug().labelItems.filter((l) => l.id.startsWith('region.name.')).map((l) => l.alphaScale));
+    await expect.poll(async () => { const a = await nameAlphas(); return a.length > 0 && a.every((x) => x === 1); }, { timeout: 15_000 }).toBe(true);
+    await set({ 'view.level': 0 });
+    await expect.poll(async () => { const a = await nameAlphas(); return a.length > 0 && a.every((x) => x === 0); }, { timeout: 15_000 }).toBe(true);
+    await set({ 'view.level': 1 });
+    await expect.poll(async () => (await alphas()).region, { timeout: 10_000 }).toBe(1);
     // another place: the map is centred on it, and the first place is off this map's edge
     await set({ 'place.point': 'away' });
     await expect.poll(async () => (await info(page)).centre[0], { timeout: 15_000 }).toBeCloseTo(51.5, 2);

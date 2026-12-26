@@ -51,7 +51,6 @@ objects:
       point_key: place.point
     span: 1300
     size: 60
-    names: false
     opacity:
       map_range:
         key: view.level
