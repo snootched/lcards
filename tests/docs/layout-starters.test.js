@@ -143,7 +143,8 @@ test('places: an entity or typed coordinates, a name, a weather entity; ids from
 });
 
 test('a reticle for each place: a tap selects it in one write, and the panel follows the key', () => {
-    const out = build({ console_id: 'wx', places: PLACES });
+    // (the globe alone: zoom levels have a test of their own)
+    const out = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
     const cards = flat(out.view.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
     assert.deepEqual(globe.points.map((p) => [p.id, p.label, p.marker]), [['wx_place_home', 'HOME', 'reticle'], ['wx_place_the_cottage', 'THE COTTAGE', 'reticle'], ['wx_place_jay', 'JAY', 'reticle']]);
@@ -179,6 +180,72 @@ test('a reticle for each place: a tap selects it in one write, and the panel fol
     assert.match(status.text.forecast.content, /NO FORECAST FOR THIS TIME/);
     assert.deepEqual([status.entity_key, !!status.forecast], ['place.weather', true]);
     assert.deepEqual(issues({ views: [out.view] }), []);
+});
+
+test('zoom levels: buttons under the globe, a regional map and a street map of the selected place on one key', () => {
+    const out = build({ console_id: 'wx', places: PLACES });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // three buttons write the level; the camera's view follows it
+    const row = out.view.cards.find((c) => c.id === 'wx_levels');
+    assert.deepEqual(row.cards.map((c) => [c.text.label.content, c.tap_action]), [
+        ['ORBIT', { action: 'set-state', key: 'view.level', value: 0 }],
+        ['REGION', { action: 'set-state', key: 'view.level', value: 1 }],
+        ['LOCAL', { action: 'set-state', key: 'view.level', value: 2 }]
+    ]);
+    assert.equal(row.view_layout['grid-area'], 'levels');
+    assert.match(out.view.layout['grid-template-areas'], /"layers levels local"/);
+    assert.deepEqual(globe.camera.view, { key: 'view.level', views: ['orbit', 'region', 'local'] });
+    assert.deepEqual(Object.keys(globe.camera.views), ['orbit', 'region', 'local', 'close']);
+    // the level opens on the globe and is not saved; the maps centre on the first place's point
+    assert.deepEqual(out.declaration.keys['view.level'], { type: 'number', default: 0, saved: false });
+    assert.deepEqual(out.declaration.keys['place.point'], { type: 'string', default: 'wx_place_home' });
+    // the globe fades out as the regional map fades in; the street map takes over from that
+    const [earth, region, streets] = globe.objects;
+    assert.deepEqual(earth.opacity, { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } });
+    assert.deepEqual([region.type, region.latlon, region.endless, region.detail], ['map', { point_key: 'place.point', point: 'wx_place_home' }, true, 'medium']);
+    assert.deepEqual(region.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } });
+    assert.deepEqual([streets.type, streets.render, streets.latlon], ['map', 'streets', { point_key: 'place.point', point: 'wx_place_home' }]);
+    assert.deepEqual(streets.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } });
+    // the weather is on the regional map too, on the same keys as the globe's (clouds are not lit there: a map has no night side)
+    assert.deepEqual(region.layers.map((l) => [l.id, l.opacity, l.visible]), earth.layers.map((l) => [l.id, l.opacity, l.visible]));
+    assert.ok(earth.layers.some((l) => l.lit) && !region.layers.some((l) => l.lit));
+    assert.equal(streets.layers, undefined);
+    // each place stands on the globe and on both maps, each reticle while its own level shows; a tap also names the point
+    assert.deepEqual(globe.points.filter((p) => p.label === 'HOME').map((p) => [p.id, p.object, p.visible.when, p.zone_radius]), [
+        ['wx_place_home', 'wx_earth', { key: 'view.level', below: 0.5, default: true }, undefined],
+        ['wx_region_home', 'wx_region', { key: 'view.level', above: 0.5, below: 1.5, default: false }, undefined],
+        // (home is a zone: its radius is drawn on the street map)
+        ['wx_street_home', 'wx_streets', { key: 'view.level', above: 1.5, default: false }, true]
+    ]);
+    assert.equal(globe.points.find((p) => p.id === 'wx_street_the_cottage').zone_radius, undefined);
+    for (const p of globe.points.filter((x) => x.label === 'THE COTTAGE')) assert.equal(p.tap_action.values['place.point'], 'wx_place_the_cottage');
+    assert.deepEqual(issues({ views: [out.view] }), []);
+
+    // orbit and region only: two buttons, no street map, the regional map simply fades in
+    const two = build({ console_id: 'wx', places: PLACES, zoom: 'region', detail: 'high' });
+    const twoGlobe = flat(two.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.deepEqual(two.view.cards.find((c) => c.id === 'wx_levels').cards.map((c) => c.text.label.content), ['ORBIT', 'REGION']);
+    assert.deepEqual(twoGlobe.objects.map((o) => [o.type, o.render]), [['sphere', undefined], ['map', undefined]]);
+    assert.equal(twoGlobe.objects[1].detail, 'high');
+    assert.deepEqual(twoGlobe.objects[1].opacity, { map_range: { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } });
+    assert.deepEqual(twoGlobe.camera.view.views, ['orbit', 'region']);
+    assert.deepEqual(issues({ views: [two.view] }), []);
+
+    // the globe alone: no buttons, no maps, no level key, the layout as it was
+    const none = build({ console_id: 'wx', places: PLACES, zoom: 'none' });
+    const noneGlobe = flat(none.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.equal(none.view.cards.find((c) => c.id === 'wx_levels'), undefined);
+    assert.deepEqual(noneGlobe.objects.map((o) => o.type), ['sphere']);
+    assert.equal(noneGlobe.camera.view, 'orbit');
+    assert.equal(none.declaration.keys['view.level'], undefined);
+    assert.doesNotMatch(none.view.layout['grid-template-areas'], /levels/);
+
+    // an installation without the map tiles integration answers the globe alone; one with it, all three
+    assert.equal(starter.defaults({ hass: { config: { components: ['weather'] }, states: {} } }).zoom, 'none');
+    assert.equal(starter.defaults({ hass: { config: { components: ['map_tiles'] }, states: {} } }).zoom, undefined);
+    // the phone arrangement has the buttons under the globe as well
+    assert.match(build({ arrangement: 'phone', places: PLACES }).view.layout['grid-template-areas'], /"globe"\n"levels"\n"time"/);
 });
 
 test('one place: a reticle with nothing to choose; no place has weather: no readouts', () => {

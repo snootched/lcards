@@ -7,7 +7,8 @@
  * the key `field`, an overlay button toggles `layer.<id>.on`, a slider writes
  * `layer.<id>.opacity`, the timeline writes `time.offset_h`, and the globe's
  * layers and clock follow those keys. Each place has a reticle on the globe:
- * a tap on one writes `place`, `place.weather` and `place.name`, and the local
+ * a tap on one writes `place`, `place.weather` and `place.name` (and `place.point`, the
+ * point the maps centre on), and the local
  * panel's cards take their entity from `place.weather` (`entity_key`). The same defaults go into the console's
  * declaration and into every binding, so the console also works on a page
  * with no integration.
@@ -118,11 +119,17 @@ export function consolePlaces(list) {
  * @param {ReturnType<typeof consoleLayers>} layers
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
+ * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key, and the point the maps centre on
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
-export function consoleDeclaration(layers, scope, places = []) {
+export function consoleDeclaration(layers, scope, places = [], zoom = null) {
   /** @type {Record<string, { type: string, default: any, saved?: boolean }>} */
   const keys = { field: { type: 'string', default: null } };
+  if (zoom) {
+    // the level is never saved: a display opens on the globe
+    keys['view.level'] = { type: 'number', default: 0, saved: false };
+    if (places.length) keys['place.point'] = { type: 'string', default: zoom.point(places[0]) };
+  }
   if (places.length) {
     keys.place = { type: 'string', default: places[0].id };
     keys['place.weather'] = { type: 'string', default: places[0].weather || NO_WEATHER };
@@ -136,6 +143,18 @@ export function consoleDeclaration(layers, scope, places = []) {
   keys['time.offset_h'] = { type: 'number', default: 0, saved: false };
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
 }
+
+/**
+ * The zoom levels a console has (`zoom`): the globe alone, or a regional map of the
+ * selected place under it, or a street map under that. The maps need Home Assistant's
+ * Map tiles integration.
+ */
+const ZOOMS = /** @type {const} */ ({ none: 0, region: 1, local: 2 });
+
+/** An arrangement's grid with a row for the zoom buttons under the globe @param {Record<string, string>} grid @param {boolean} phone */
+const withLevels = (grid, phone) => (phone
+  ? { ...grid, 'grid-template-rows': '48px minmax(320px, 60vh) 36px 64px auto auto', 'grid-template-areas': '"header"\n"globe"\n"levels"\n"time"\n"layers"\n"local"' }
+  : { ...grid, 'grid-template-rows': '48px minmax(0, 1fr) 36px 64px', 'grid-template-areas': '"header header header"\n"layers globe local"\n"layers levels local"\n"time time time"' });
 
 /** The grids of the three arrangements */
 const GRIDS = {
@@ -161,7 +180,7 @@ export default {
   kind: 'console',
   title: 'Weather console',
   summary: 'A globe with live weather layers, layer controls, local readouts and a timeline',
-  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose, a button and an opacity slider for each layer, a reticle for each of your places with readouts for the one you tap, and a timeline that moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
+  description: 'A whole weather console as one layout of ordinary cards: the Earth with real day and night and the weather layers you choose, a button and an opacity slider for each layer, a reticle for each of your places with readouts for the one you tap, buttons that take the view from orbit down to a regional map and a street map of that place, and a timeline that moves everything in time. The cards are yours to edit afterwards. Enable the layers in LCARdS Config > Weather sources first.',
   icon: 'mdi:weather-partly-cloudy',
   params: [
     { key: 'console_id', label: 'Console id', type: 'text', default: 'weather', helper: 'The name the controls and the globe share. Lowercase letters, digits, - and _' },
@@ -169,6 +188,8 @@ export default {
     { key: 'longitude', label: 'Longitude to face', type: 'number', default: 0, helper: 'Your home\'s longitude, degrees east (west is negative): the middle of the globe\'s view' },
     { key: 'latitude', label: 'Latitude to look from', type: 'number', default: 25, helper: 'Degrees north of the equator the view looks down from' },
     { key: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts on the right show that place\'s weather. The first place is the one selected to begin with' },
+    { key: 'zoom', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local: a regional map and a street map of the selected place' }, { value: 'region', label: 'Orbit and region: a regional map of the selected place' }, { value: 'none', label: 'Orbit only: the globe' }], helper: 'The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
+    { key: 'detail', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low: coast, large lakes, borders, a few names' }, { value: 'medium', label: 'Medium: also rivers, state borders, motorways' }, { value: 'high', label: 'High: smaller lakes, finer lines, trunk roads, more names' }] },
     { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
     { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'tablet', options: [{ value: 'tablet', label: 'Tablet: controls left, readouts right' }, { value: 'desktop', label: 'Desktop: wider side columns' }, { value: 'phone', label: 'Phone: one column' }] }
   ],
@@ -185,6 +206,8 @@ export default {
     const weather = Object.keys(hass?.states ?? {}).find((id) => id.startsWith('weather.'));
     const home = hass?.states?.['zone.home'];
     if (home || weather) out.places = [{ entity: home ? 'zone.home' : '', ...(home ? {} : { latitude: Number(hass?.config?.latitude) || 0, longitude: Number(hass?.config?.longitude) || 0 }), name: home?.attributes?.friendly_name || 'Home', weather: weather ?? '' }];
+    // the maps come from Home Assistant's map tiles: without the integration, the globe alone
+    if (Array.isArray(hass?.config?.components) && !hass.config.components.includes('map_tiles')) out.zoom = 'none';
     if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
     return out;
   },
@@ -197,7 +220,11 @@ export default {
     const id = /^[a-z0-9_-]{1,32}$/.test(String(params.console_id ?? '')) ? String(params.console_id) : 'weather';
     const layers = consoleLayers(params.layers, context.catalogue ?? null);
     const places = consolePlaces(params.places);
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places);
+    const levels = ZOOMS[/** @type {keyof typeof ZOOMS} */ (Object.prototype.hasOwnProperty.call(ZOOMS, params.zoom) ? params.zoom : 'local')];
+    const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
+    /** The point the maps centre on for a place: its reticle on the globe (a point keeps its latitude and longitude wherever it stands) */
+    const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null);
     const arrangement = /** @type {keyof typeof GRIDS} */ (Object.prototype.hasOwnProperty.call(GRIDS, params.arrangement) ? params.arrangement : 'tablet');
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
@@ -240,17 +267,32 @@ export default {
       cards: [...rows, ...none]
     };
 
+    /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
+    const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
+      id: l.id,
+      layer: l.id,
+      ...(l.id === 'clouds' ? { blend: 'screen', ...(lit ? { lit: true } : {}) } : {}),
+      opacity: { map_range: { key: `layer.${l.id}.opacity`, default: l.opacity } },
+      visible: l.kind === 'field'
+        ? { when: { key: 'field', state: l.id } }
+        : { when: { key: `layer.${l.id}.on`, state: true, default: l.id === 'clouds' } }
+    }));
+
     // ── The globe ──
     const globe = {
       type: 'custom:lcards-astrometrics-card', id: `${id}_globe`, console: id, height: '100%', ...place('globe'),
       // (the date glides to each new offset in the time a play step takes: an even sweep, not hourly frames)
       clock: { date: 'now', rate: 'live', offset: { map_range: { key: 'time.offset_h', default: 0, smooth: PLAY_INTERVAL } } },
       camera: {
-        view: 'orbit',
+        // with zoom levels the view follows the level the buttons write
+        view: levels ? { key: 'view.level', views: ['orbit', 'region', ...(levels > 1 ? ['local'] : [])] } : 'orbit',
         // the D-pad stays; the timeline below is the time control
         buttons: { time: false },
         views: {
           orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, distance: Math.round(R * 3.1) },
+          // (the maps lie flat where the globe is, north away from the camera)
+          ...(levels ? { region: { target: [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6) } } : {}),
+          ...(levels > 1 ? { local: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3) } } : {}),
           close: { target: [0, 0, 0], yaw: lon, tilt: lat, distance: Math.round(R * 1.9) }
         }
       },
@@ -258,19 +300,26 @@ export default {
       // a reticle for each place: a tap selects it (its id, its weather entity and its name in one
       // write), and the selected one stands out
       ...(places.length ? {
-        points: places.map((p) => ({
-          id: `${id}_place_${p.id}`,
-          ...(p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] }),
-          object: `${id}_earth`, alt: 0.3, marker: 'reticle', label: p.name.toUpperCase(), overlap: true,
-          ...(places.length > 1 ? {
+        points: places.flatMap((p) => {
+          const at = p.entity ? { entity: p.entity, latlon: { entity: p.entity } } : { latlon: [p.latitude, p.longitude] };
+          const select = places.length > 1 ? {
             // (default is also what a place gets while another one is selected)
             opacity: { map_range: { key: 'place', [p.id]: 1, default: 0.45 } },
-            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase() } }
-          } : {})
-        }))
+            tap_action: { action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), ...(levels ? { 'place.point': pointOf(p) } : {}) } }
+          } : {};
+          const reticle = { marker: 'reticle', label: p.name.toUpperCase(), overlap: true };
+          return [
+            // on the globe (with zoom levels: while the globe shows)
+            { id: pointOf(p), ...at, object: `${id}_earth`, alt: 0.3, ...reticle, ...select, ...(levels ? { visible: { when: { key: 'view.level', below: 0.5, default: true } } } : {}) },
+            // the same place on the regional map and the street map, each while its map shows; a zone shows its radius
+            ...(levels ? [{ id: `${id}_region_${p.id}`, ...at, object: `${id}_region`, ...reticle, ...select, visible: { when: { key: 'view.level', above: 0.5, below: 1.5, default: false } } }] : []),
+            ...(levels > 1 ? [{ id: `${id}_street_${p.id}`, ...at, object: `${id}_streets`, ...reticle, ...select, ...(p.entity.startsWith('zone.') ? { zone_radius: true } : {}), visible: { when: { key: 'view.level', above: 1.5, default: false } } }] : [])
+          ];
+        })
       } : {}),
       objects: [{
         type: 'sphere', id: `${id}_earth`, radius: R, line_width: 0,
+        ...(levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {}),
         // the real Earth's Sun on a globe that holds still over home
         body: 'earth', turn: false,
         image: 'builtin:earth_blue_marble',
@@ -278,17 +327,29 @@ export default {
         night: { image: 'builtin:earth_night_lights' },
         atmosphere: { color: 'theme:colors.ui.tertiary' },
         // fields first (they cover the planet), overlays over them, clouds on top
-        layers: [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
-          id: l.id,
-          layer: l.id,
-          ...(l.id === 'clouds' ? { blend: 'screen', lit: true } : {}),
-          opacity: { map_range: { key: `layer.${l.id}.opacity`, default: l.opacity } },
-          visible: l.kind === 'field'
-            ? { when: { key: 'field', state: l.id } }
-            : { when: { key: `layer.${l.id}.on`, state: true, default: l.id === 'clouds' } }
-        }))
-      }]
+        layers: weatherLayers(true)
+      },
+      // REGION: a map of the selected place where the globe was, with the same weather layers on
+      // the same keys. It fades in as the level goes from 0 to 1 (and out again toward 2).
+      ...(levels && places.length ? [{
+        type: 'map', id: `${id}_region`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: 1500, size: R * 3, endless: true, detail,
+        opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } },
+        ...(layers.length ? { layers: weatherLayers(false) } : {})
+      }] : []),
+      // LOCAL: a street map of a few kilometres round it. It starts the first time it shows.
+      ...(levels > 1 && places.length ? [{
+        type: 'map', id: `${id}_streets`, render: 'streets', latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: 8, size: R * 3, endless: true,
+        opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } }
+      }] : [])]
     };
+
+    // ── The zoom buttons under the globe ──
+    const levelNames = ['Orbit', 'Region', 'Local'].slice(0, levels + 1);
+    const levelRow = levels ? {
+      type: 'custom:lcards-layout-card', id: `${id}_levels`, ...place('levels'),
+      layout: { 'grid-gap': '6px', 'grid-template-columns': `repeat(${levelNames.length}, minmax(0, 1fr))`, 'grid-template-rows': 'minmax(0, 1fr)' },
+      cards: levelNames.map((name, n) => button(`level_${name.toLowerCase()}`, name, n === 0 ? { key: 'view.level', zero: ON, default: OFF } : { key: 'view.level', [String(n)]: ON, default: OFF }, { key: 'view.level', value: n }))
+    } : null;
 
     // ── Header, local readouts, timeline ──
     const header = {
@@ -357,8 +418,8 @@ export default {
       ]
     };
 
-    const cards = [header, layerColumn, globe, local, time];
-    const layout = { padding: '8px', 'grid-gap': '8px', ...GRIDS[arrangement] };
+    const cards = [header, layerColumn, globe, ...(levelRow ? [levelRow] : []), local, time];
+    const layout = { padding: '8px', 'grid-gap': '8px', ...(levelRow ? withLevels(GRIDS[arrangement], arrangement === 'phone') : GRIDS[arrangement]) };
     return {
       console: id,
       declaration,

@@ -1276,7 +1276,7 @@ const mapObject = {
                     anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
                     description: 'Centre the map on a point.',
                     properties: {
-                        point: { type: 'string', description: 'The id of the point to centre on.' },
+                        point: { type: 'string', description: 'The id of the point to centre on. With point_key: the point used while the key has no value.' },
                         point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A console key whose value is the id of the point to centre on.' },
                         console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
                     }

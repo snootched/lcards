@@ -108,3 +108,55 @@ test('a tap on a reticle selects its place: three keys in one write, and the pan
     await expect.poll(async () => (await chart())?.entity ?? null).toBe(null);
     await expectNoErrors(page);
 });
+
+test('zoom levels: REGION and LOCAL put a map of the selected place where the globe was, ORBIT brings it back', async ({ page }) => {
+    test.setTimeout(120_000);
+    const zoomed = starter.build({ console_id: 'wz', places: PLACES, layers: '', longitude: -90, latitude: 40, arrangement: 'tablet', zoom: 'local' });
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto('/harness.html?width=1100');
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 20_000 });
+    await page.evaluate((card) => window.__mountExtra(card), zoomed.card);
+    await expect.poll(async () => (await point(page, 'wz_place_coast'))?.visible, { timeout: 30_000 }).toBe(true);
+    const state = async () => (await deep(page, 'lcards-astrometrics-card', (c) => {
+        const d = c._scene.debug();
+        return { distance: Math.round(d.keys.distance), earth: d.live['wz_earth.opacity']?.to, region: d.objectInfo('wz_region'), streets: d.objectInfo('wz_streets') };
+    }))[0];
+    const level = () => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('wz', 'view.level'));
+    const press = async (id) => {
+        const box = (await deep(page, 'lcards-button', (c) => { const r = c.getBoundingClientRect(); return { id: c.config?.id, x: r.x + r.width / 2, y: r.y + r.height / 2 }; })).find((b) => b.id === id);
+        await page.mouse.click(box.x, box.y);
+    };
+    // a tap on a place names the point the maps centre on
+    const home = await point(page, 'wz_place_home');
+    await page.mouse.click(home.x, home.y);
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.get('wz', 'place.point'))).toBe('wz_place_home');
+    await expect.poll(async () => (await state()).region?.known, { timeout: 15_000 }).toBe(true);
+    expect((await state()).region.centre[0]).toBeCloseTo(43.7, 3);
+    // the street map has not started: it does not show yet
+    expect((await state()).streets.street.state).toBe('idle');
+
+    await press('wz_level_region');
+    await expect.poll(level).toBe(1);
+    await expect.poll(async () => (await state()).earth, { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await state()).distance, { timeout: 15_000 }).toBe(72);
+    await expect.poll(async () => { const r = (await state()).region; return r.tiles > 0 && r.drawn === r.tiles; }, { timeout: 30_000 }).toBe(true);
+    // the place's reticle is on the map now, the globe's is gone
+    await expect.poll(async () => (await point(page, 'wz_region_home'))?.visible, { timeout: 10_000 }).toBe(true);
+    expect((await point(page, 'wz_place_home'))?.visible).toBe(false);
+    // another place, picked on the map: the map moves to it
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('wz', { place: 'coast', 'place.point': 'wz_place_coast' }));
+    await expect.poll(async () => (await state()).region.centre[0], { timeout: 15_000 }).toBeCloseTo(25.8, 3);
+
+    await press('wz_level_local');
+    await expect.poll(level).toBe(2);
+    await expect.poll(async () => (await state()).streets.street.state, { timeout: 60_000 }).toBe('ready');
+    await expect.poll(async () => (await state()).streets.street.shown, { timeout: 30_000 }).toBe(true);
+    expect((await state()).streets.centre[0]).toBeCloseTo(25.8, 3);
+    await expect.poll(async () => (await point(page, 'wz_street_coast'))?.visible, { timeout: 10_000 }).toBe(true);
+
+    await press('wz_level_orbit');
+    await expect.poll(level).toBe(0);
+    await expect.poll(async () => (await state()).earth, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => (await point(page, 'wz_place_coast'))?.visible, { timeout: 10_000 }).toBe(true);
+    await page.screenshot({ path: 'test-results/astro-console-levels.png' });
+});

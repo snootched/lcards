@@ -306,3 +306,27 @@ test('clock.offset follows a key: a timeline moves the scene and its weather lay
     expect((await clock()).offset).toBe(6);
     await expectNoErrors(page);
 });
+
+test('a layer on a map has its tag; an object that is faded out has none', async ({ page }) => {
+    await ready(page);
+    // the console's shape: the globe and a map carry the same layer, and one of them shows
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        const config = JSON.parse(JSON.stringify(w.__card._rawConfig));
+        config.objects[0].opacity = { map_range: { key: 'globe.alpha', default: 1 } };
+        config.objects.push({ type: 'map', id: 'region', latlon: [43.65, -79.38], span: 3000, size: 60, names: false, opacity: { map_range: { key: 'map.alpha', default: 1 } }, layers: [{ layer: 'clouds' }] });
+        w.__reconfigure(config);
+    });
+    const cloudTags = async () => (await tags(page)).filter((t) => / · CLOUDS · /.test(t)).length;
+    const mapLayers = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene?.debug().world?.objects.get('region')?.layers?.debug() ?? null);
+    await expect.poll(async () => (await mapLayers())?.layers.clouds.state, { timeout: 20_000 }).toBe('ok');
+    // both show: the layer is named once for each
+    await expect.poll(cloudTags, { timeout: 10_000 }).toBe(2);
+    await write(page, { 'globe.alpha': 0 });
+    await expect.poll(cloudTags, { timeout: 10_000 }).toBe(1);
+    await write(page, { 'globe.alpha': 1, 'map.alpha': 0 });
+    await expect.poll(cloudTags, { timeout: 10_000 }).toBe(1);
+    await write(page, { 'map.alpha': 1 });
+    await expect.poll(cloudTags, { timeout: 10_000 }).toBe(2);
+    await expectNoErrors(page);
+});

@@ -962,16 +962,18 @@ export function createAstroScene(host, config, options = {}) {
 
   /**
    * A map's centre: [lat, lon] as written, or the place of a point (`{ point }`, or
-   * `{ point_key }` for a console key that holds the point's id). null: not known (yet).
+   * `{ point_key }` for a console key that holds the point's id, with `point` for when
+   * the key has no value). null: not known (yet).
    * @param {any} spec
    * @returns {number[] | null}
    */
   function latlonOf(spec) {
     if (Array.isArray(spec)) return spec;
     if (!spec || typeof spec !== 'object') return null;
-    const id = typeof spec.point === 'string' && spec.point ? spec.point
-      : typeof spec.point_key === 'string' && spec.point_key ? options.consoleValue?.(spec.point_key, typeof spec.console === 'string' ? spec.console : undefined) : null;
-    return typeof id === 'string' && id ? pointLatLon(id) : null;
+    // the point the key names; `point` when the key has no value (or there is no key)
+    const named = typeof spec.point_key === 'string' && spec.point_key ? options.consoleValue?.(spec.point_key, typeof spec.console === 'string' ? spec.console : undefined) : null;
+    const id = typeof named === 'string' && named ? named : typeof spec.point === 'string' && spec.point ? spec.point : null;
+    return id ? pointLatLon(id) : null;
   }
 
   /** @type {Map<string, number>} a zone point's radius on the ground, metres (the card reads the entity) */
@@ -2179,7 +2181,13 @@ export function createAstroScene(host, config, options = {}) {
     if (!b) return;
     // the object's own in-place settings first (a belt takes its radius itself)
     if (b.live?.(key, value)) return;
-    if (key === 'opacity') liveAlpha.set(id, Math.min(1, Math.max(0, value)));
+    if (key === 'opacity') {
+      const was = liveAlpha.get(id) ?? 1;
+      const now = Math.min(1, Math.max(0, value));
+      liveAlpha.set(id, now);
+      // an object with layers came into view or left it: its source tags come and go with it
+      if (b.layers && (was > 0.02) !== (now > 0.02)) options.onLayers?.();
+    }
     else if (key === 'spin') b.spin = value;
     else if (key === 'radius' || key === 'size') {
       // against the size it was built at (the card builds it at the value it had then; a model at its real size, as drawn)
@@ -2677,7 +2685,10 @@ export function createAstroScene(host, config, options = {}) {
     refreshCentres,
     /** A source tag for every visible catalogue layer, in object and then list order */
     layerTags() {
-      return (world?.list ?? []).flatMap((b) => b.layers?.tags() ?? []);
+      // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)
+      const shows = (/** @type {import('./objects/common.js').BuiltObject} */ b) => world?.outer.get(b)?.visible !== false
+        && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
+      return (world?.list ?? []).filter(shows).flatMap((b) => b.layers?.tags() ?? []);
     },
     sky: () => sky,
     recolor() {

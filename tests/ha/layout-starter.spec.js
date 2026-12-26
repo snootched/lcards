@@ -78,7 +78,7 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await typeInto(page, `${STUDIO} ha-selector[data-param="latitude"]`, '40');
     await page.waitForTimeout(900);
     await clickOn(page, `${STUDIO} ha-button[data-action="keep"]`);
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
     // kept in the Studio only: Home Assistant still holds the blank card, and nothing is declared
     expect((await held(page)).held).toEqual(blank);
     // (an undeclared console is per device, so asking for it without a device is refused)
@@ -87,7 +87,7 @@ test('a blank card opens the Studio on Starters; a console is answered, tried, k
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
     await expect(studio).toHaveCount(0);
     // what Home Assistant holds for the card: the console, in the phone grid, with this card's own place kept
-    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(5);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(6);
     const { held: card, editor } = await held(page);
     expect(editor).toEqual(card);
     expect(card.type).toBe('custom:lcards-layout-card');
@@ -127,7 +127,7 @@ test('a card that has cards opens on Layout; Use asks before replacing, and Canc
     // Replace puts the console into the Studio; Cancel there still changes nothing
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await confirm.locator('ha-button:has-text("Replace")').click();
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
     await clickOn(page, `${STUDIO} ha-button[slot="secondaryAction"]`);
     await expect(studio).toHaveCount(0);
     await page.waitForTimeout(600);
@@ -159,16 +159,25 @@ test('places: rows with an entity or typed coordinates; each gets a reticle whos
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
     await clickOn(page, `${STUDIO} ha-button[slot="primaryAction"]`);
     await expect(studio).toHaveCount(0);
-    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(5);
+    await expect.poll(async () => (await held(page, 'cards')).held?.length, { timeout: 10_000 }).toBe(6);
     const { held: card } = await held(page);
     const cards = flat(card.cards);
     const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
-    expect(globe.points.map((p) => p.marker)).toEqual(['reticle', 'reticle']);
-    expect(globe.points[0].latlon).toEqual({ entity: 'zone.home' });
-    expect(globe.points[1].latlon).toEqual([45.3, -79.9]);
-    expect(globe.points[1].label).toBe('COTTAGE');
-    expect(globe.points[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE' } });
-    expect(globe.points[0].tap_action.values.place).toBeTruthy();
+    // this Home Assistant has the Map tiles integration, so the starter answers all three zoom levels:
+    // each place has a reticle on the globe, on the regional map and on the street map
+    expect(globe.points.map((p) => p.marker)).toEqual(Array(6).fill('reticle'));
+    const onGlobe = globe.points.filter((p) => String(p.object).endsWith('_earth'));
+    expect(onGlobe).toHaveLength(2);
+    expect(onGlobe[0].latlon).toEqual({ entity: 'zone.home' });
+    expect(onGlobe[1].latlon).toEqual([45.3, -79.9]);
+    expect(onGlobe[1].label).toBe('COTTAGE');
+    expect(onGlobe[1].tap_action).toEqual({ action: 'set-state', values: { place: 'cottage', 'place.weather': 'none', 'place.name': 'COTTAGE', 'place.point': onGlobe[1].id } });
+    expect(onGlobe[0].tap_action.values.place).toBeTruthy();
+    // the maps: a regional one and a street one, centred on the selected place's point; the zone shows its radius on the street map
+    expect(globe.objects.map((o) => [o.type, o.render ?? 'lines'])).toEqual([['sphere', 'lines'], ['map', 'lines'], ['map', 'streets']]);
+    expect(globe.objects[1].latlon).toEqual({ point_key: 'place.point', point: onGlobe[0].id });
+    expect(globe.points.filter((p) => p.zone_radius).map((p) => p.latlon)).toEqual([{ entity: 'zone.home' }]);
+    expect(cards.filter((c) => /_level_(orbit|region|local)$/.test(c.id ?? '')).map((c) => c.tap_action.value)).toEqual([0, 1, 2]);
     // the panel's title reads the selected place's name
     expect(JSON.stringify(cards)).toContain('{console:place.name}');
     expect(errors).toEqual([]);
@@ -208,7 +217,7 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
     await typeInto(page, `${STUDIO} ha-selector[data-param="console_id"]`, CONSOLE);
     // a blank view has nothing to lose: Use does not ask
     await clickOn(page, `${STUDIO} ha-button[data-action="use"]`);
-    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(5);
+    await expect(studio.locator('ha-tab-group-tab[value^="card-"]')).toHaveCount(6);
     // the preview fills the canvas, whatever height the view has on a dashboard
     const box = await studio.locator('#canvas').boundingBox();
     const grid = await studio.locator('#canvas > lcards-layout-card').boundingBox();
@@ -218,7 +227,7 @@ test('a blank layout view offers Start from a starter in its edit bar; the Studi
 
     // the dashboard as Home Assistant stored it: the view's own keys kept, the starter's view grid and cards in it
     const view = async () => (await admin.call({ type: 'lovelace/config', url_path: 'lcards-test' })).views.find((v) => v.path === 'starter');
-    await expect.poll(async () => (await view()).cards?.length, { timeout: 15_000 }).toBe(5);
+    await expect.poll(async () => (await view()).cards?.length, { timeout: 15_000 }).toBe(6);
     const saved = await view();
     expect([saved.type, saved.title, saved.theme]).toEqual(['custom:lcards-layout-view', 'Starter', 'LCARS Zeldaar']);
     expect(saved.layout.height).toContain('100dvh');

@@ -224,6 +224,11 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     expect(Math.hypot(...(await at('away')))).toBeLessThan(0.01);
     expect(await at('home')).toBe(null);
     expect((await info(page)).rings).toBe(0);
+    // a key with no value falls back to the point named beside it
+    const centreOn = (latlon) => page.evaluate((latlon) => { const w = /** @type {any} */ (window); const config = JSON.parse(JSON.stringify(w.__card._rawConfig)); config.objects[1].latlon = latlon; w.__reconfigure(config); }, latlon);
+    await centreOn({ point_key: 'nothing.set', point: 'away' });
+    await expect.poll(async () => (await info(page))?.centre?.[0], { timeout: 15_000 }).toBeCloseTo(51.5, 2);
+    await centreOn({ point_key: 'place.point' });
     // the zone moves: a map centred on it follows
     await set({ 'place.point': 'home' });
     await expect.poll(async () => (await info(page)).centre[0], { timeout: 15_000 }).toBeCloseTo(43.65, 2);

@@ -1033,7 +1033,7 @@ objects:
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `latlon` | `[lat, lon]` / object | required | The map's centre in degrees, or the point to centre on |
-| `latlon.point` | string | - | The id of a point to centre on (it needs a `latlon` of its own) |
+| `latlon.point` | string | - | The id of a point to centre on (it needs a `latlon` of its own). With `point_key`: the point used while the key has no value |
 | `latlon.point_key` | string | - | A console key whose value is the id of the point to centre on |
 | `latlon.console` | string | the card's `console` | The console the key belongs to |
 | `span` | number | `1000` | How much ground the map's width covers, km |
