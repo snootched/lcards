@@ -23,8 +23,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
 from ..const import DOMAIN, DOMAIN_VERSION
-from . import cache, policy
-from .fetcher import FetchError, async_get
+from . import cache, policy, reproject
+from .fetcher import FetchError, async_get, async_get_guarded, guarded_session
 from .store import WeatherStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,8 +42,12 @@ class WeatherManager:
 
     def __init__(self, hass: HomeAssistant, catalogue: dict, root: str) -> None:
         self.hass = hass
+        # The built-in catalogue, and the one in use: with the user's own layers while they are allowed.
+        self.base = catalogue
         self.catalogue = catalogue
         self.root = root
+        self._guarded = None           # the session user layers are fetched with
+        self._user_budget: dict = {}   # host -> {"frames", "requests"} of user layers
         self.store = WeatherStore(hass, catalogue)
         self.indexes: dict = {}
         self._caps: dict = {}          # (layer, source) -> {"data", "at"}
@@ -66,6 +70,7 @@ class WeatherManager:
 
     async def async_start(self) -> None:
         await self.store.async_load()
+        self.catalogue = policy.effective_catalogue(self.base, self.settings)
         self.indexes = await self.hass.async_add_executor_job(cache.read_all, self.root)
         for (layer, source), index in self.indexes.items():
             # An index rebuilt from file names does not know what its pictures cover: its feed says.
@@ -84,6 +89,9 @@ class WeatherManager:
         for task in list(self._tasks):
             task.cancel()
         self._tasks.clear()
+        if self._guarded is not None:
+            await self._guarded.close()
+            self._guarded = None
 
     def _spawn(self, coro) -> asyncio.Task:
         task = self.hass.async_create_background_task(coro, "lcards weather")
@@ -106,7 +114,7 @@ class WeatherManager:
         return self.indexes.setdefault((layer, feed["source"]), cache.empty_index())
 
     def _st(self, layer: str) -> dict:
-        return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}})
+        return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "failing_since": None})
 
     def _keys(self) -> list:
         return list(self.settings["keys"].values())
@@ -187,7 +195,7 @@ class WeatherManager:
             self._busy.discard(layer)
         now = time.time()
         if outcome is None:
-            state.update(failures=0, error=None, error_at=None, next=policy.next_check(now, feed["refresh"], random.random()))
+            state.update(failures=0, error=None, error_at=None, failing_since=None, next=policy.next_check(now, feed["refresh"], random.random()))
         elif outcome == "wait":  # over the request budget: the next cycle
             state["next"] = policy.next_check(now, feed["refresh"], random.random())
         else:
@@ -195,6 +203,19 @@ class WeatherManager:
             if state["failures"] == 1:  # one warning per streak, not per attempt
                 _LOGGER.warning("LCARdS: weather layer %s could not be fetched: %s", layer, outcome)
             state.update(error=outcome, error_at=now, next=now + policy.retry_delay(state["failures"]))
+            if state["failing_since"] is None:
+                state["failing_since"] = now
+            if feed.get("user") and policy.should_pause(state["failing_since"], now):
+                await self._pause(feed["source"])
+
+    async def _pause(self, source: str) -> None:
+        """A user layer that failed for a day is not asked for again until an administrator resumes it."""
+        if source in self.settings["paused"]:
+            return
+        _LOGGER.warning("LCARdS: the user weather layer %s has failed for a day and is paused", source)
+        self.settings["paused"][source] = time.time()
+        await self.store.async_save()
+        self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})
 
     async def _check_once(self, layer: str, feed: dict, force: bool) -> str | None:
         now = time.time()
@@ -228,7 +249,7 @@ class WeatherManager:
             return held["data"]
         if not self._spend(request["url"], now):
             return held["data"] if held else "wait"
-        status, _headers, body = await async_get(async_get_clientsession(self.hass), request, 2_000_000)
+        status, _headers, body = await self._send(feed, request, 2_000_000)
         if status != 200:
             raise FetchError(f"capabilities: status {status}")
         data = policy.read_capabilities(body)
@@ -236,6 +257,24 @@ class WeatherManager:
             raise FetchError("capabilities: the source lists no times")
         self._caps[key] = {"data": data, "at": now}
         return data
+
+    async def _send(self, feed: dict | None, request: dict, limit: int = policy.MAX_BYTES) -> tuple:
+        """One request: a user layer's through the guarded session, any other through Home Assistant's own."""
+        if feed is None or not feed.get("user"):
+            return await async_get(async_get_clientsession(self.hass), request, limit)
+        if self._guarded is None:
+            self._guarded = guarded_session(lambda: bool(self.settings["allow_local_sources"]))
+        auth = self.catalogue["sources"].get(feed["source"], {}).get("auth") or {}
+        secret = (auth["name"],) if auth.get("in") == "header" and auth.get("name") else ()
+        return await async_get_guarded(self._guarded, request, bool(self.settings["allow_local_sources"]), limit, secret)
+
+    def _spend_user(self, url: str, now: float, cost: int = 1) -> bool:
+        """The user layers' own hourly budget to a host: one frame of ``cost`` requests."""
+        host = policy.host_of(url)
+        held = self._user_budget.get(host, {"frames": [], "requests": []})
+        allowed, frames, requests = policy.user_budget_allows(held["frames"], held["requests"], now, cost)
+        self._user_budget[host] = {"frames": frames, "requests": requests}
+        return allowed
 
     def _auth(self, feed: dict) -> tuple:
         source = self.catalogue["sources"].get(feed["source"], {})
@@ -254,11 +293,18 @@ class WeatherManager:
             run = policy.run_for(caps or {}, target)
             if run is None:
                 return "no model run covers that time"
-        request = policy.frame_request(feed, DOMAIN_VERSION, target, run, None, None, *self._auth(feed))
         now = time.time()
-        if not self._spend(request["url"], now):
+        if feed["fetch"]["type"] == "xyz":
+            made = await self._fetch_tiles(feed, target, run)
+            if isinstance(made, str):
+                return made
+            frame = policy.frame_record(target, run, feed["time"].get("basis", "observed"), now, len(made), "png", False, None, policy.extent_of(feed))
+            await self._store(layer, feed, frame, made)
+            return None
+        request = policy.frame_request(feed, DOMAIN_VERSION, target, run, None, None, *self._auth(feed))
+        if not self._spend(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
             return "wait"
-        status, headers, body = await async_get(async_get_clientsession(self.hass), request)
+        status, headers, body = await self._send(feed, request)
         kind, detail = policy.classify_reply(status, headers.get("content-type"), body[:600])
         if kind == "nomatch" and again and caps is not None:
             # The run has gone or does not cover the time: read the list again, ask once more.
@@ -278,9 +324,51 @@ class WeatherManager:
             # Not published yet: nothing is stored, and it is asked for again next cycle.
             state["skip"][target] = now + feed["refresh"] * 0.9
             return None
+        if not transparent and policy.needs_reprojection(feed):
+            body = await self._reproject(feed, body)
+            if body is None:
+                return "the picture could not be re-projected"
+            detail = "png"
         frame = policy.frame_record(target, run, feed["time"].get("basis", "observed"), now, 0 if transparent else len(body), detail, transparent, None, policy.extent_of(feed))
         await self._store(layer, feed, frame, None if transparent else body)
         return None
+
+    async def _reproject(self, feed: dict, body: bytes) -> bytes | None:
+        """A Web Mercator picture as the equirectangular PNG the cache keeps."""
+        box = policy.extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]
+        return await self.hass.async_add_executor_job(reproject.picture_to_frame, body, policy.picture_plan(feed), box, feed["size"])
+
+    async def _fetch_tiles(self, feed: dict, target, run) -> bytes | str:
+        """One frame of a tile source: its tiles fetched, stitched and re-projected. PNG bytes, "wait" or an error text."""
+        plan = policy.tile_plan(feed)
+        if plan is None:
+            return "no zoom level fits this layer"
+        requests = policy.tile_requests(feed, DOMAIN_VERSION, plan, target, run, *self._auth(feed))
+        now = time.time()
+        if not self._spend(requests[0]["url"], now) or not self._spend_user(requests[0]["url"], now, len(requests)):
+            return "wait"
+        tiles: dict = {}
+        errors: list = []
+
+        async def one(request: dict) -> None:
+            try:
+                status, headers, body = await self._send(feed, request, policy.TILE_BYTES)
+            except FetchError as err:
+                errors.append(str(err))
+                return
+            kind, detail = policy.classify_reply(status, headers.get("content-type"), body[:600])
+            if kind == "frame":
+                tiles[(request["x"], request["y"])] = body
+            elif status not in (204, 404):  # (a tile with nothing in it is often simply not there)
+                errors.append(detail or kind)
+
+        for start in range(0, len(requests), 4):
+            await asyncio.gather(*(one(request) for request in requests[start:start + 4]))
+        if not tiles:
+            return errors[0] if errors else "the source has no tiles for that time"
+        box = policy.extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]
+        made, _placed = await self.hass.async_add_executor_job(reproject.tiles_to_frame, tiles, plan, box, feed["size"])
+        return made if made is not None else "the tiles do not decode as pictures"
 
     async def _fetch_latest(self, layer: str, feed: dict, force: bool) -> str | None:
         """A newest-only source: one conditional request; an unchanged reply stores nothing."""
@@ -288,10 +376,18 @@ class WeatherManager:
         now = time.time()
         if not force and isinstance(index.get("expires"), (int, float)) and index["expires"] > now:
             return None  # the source said its picture is good until then
+        if feed["fetch"]["type"] == "xyz":
+            # Tiles carry no one time or tag to ask about: the frame is the tiles as they are now.
+            made = await self._fetch_tiles(feed, None, None)
+            if isinstance(made, str):
+                return made
+            when, basis = policy.frame_time(feed, now)
+            await self._store(layer, feed, policy.frame_record(when, None, basis, now, len(made), "png", False, None, policy.extent_of(feed)), made)
+            return None
         request = policy.frame_request(feed, DOMAIN_VERSION, None, None, index.get("etag"), index.get("modified"), *self._auth(feed))
-        if not self._spend(request["url"], now):
+        if not self._spend(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
             return "wait"
-        status, headers, body = await async_get(async_get_clientsession(self.hass), request)
+        status, headers, body = await self._send(feed, request)
         age = policy.max_age(headers.get("cache-control"))
         index["expires"] = now + age if age else None
         kind, detail = policy.classify_reply(status, headers.get("content-type"), body[:600])
@@ -313,13 +409,18 @@ class WeatherManager:
         side = policy.sidecar_request(feed, DOMAIN_VERSION)
         if side is not None and self._spend(side["url"], now):
             try:
-                side_status, _h, side_body = await async_get(async_get_clientsession(self.hass), side, 1_000_000)
+                side_status, _h, side_body = await self._send(feed, side, 1_000_000)
                 sidecar = json.loads(side_body) if side_status == 200 else None
             except (FetchError, ValueError):
                 sidecar = None
         when, basis = policy.frame_time(feed, now, modified, sidecar)
         index["etag"] = headers.get("etag")
         index["modified"] = headers.get("last-modified")
+        if policy.needs_reprojection(feed):
+            body = await self._reproject(feed, body)
+            if body is None:
+                return "the picture could not be re-projected"
+            detail = "png"
         frame = policy.frame_record(when, None, basis, now, len(body), detail, False, headers.get("etag"), policy.extent_of(feed))
         await self._store(layer, feed, frame, body)
         return None
@@ -429,7 +530,7 @@ class WeatherManager:
             return held[0], held[1]
         if self._spend(request["url"], now):
             try:
-                status, headers, body = await async_get(async_get_clientsession(self.hass), request, 2_000_000)
+                status, headers, body = await self._send(self.feed(layer) if (entry or {}).get("user") else None, request, 2_000_000)
                 kind, ext = policy.classify_reply(status, headers.get("content-type"), body[:600])
                 if kind == "frame" and (await self.hass.async_add_executor_job(cache.inspect, body))[0]:
                     await self.hass.async_add_executor_job(cache.write_legend, self.root, layer, ext, body)
@@ -528,9 +629,24 @@ class WeatherManager:
     async def async_set(self, changes) -> str | None:
         """Merge settings; a layer switched off loses its frames, and the schedule looks again."""
         before = {lid: e.get("enabled") for lid, e in self.settings["layers"].items()}
+        local = self.settings["allow_local_sources"]
+        had = {key: json.dumps((self.settings["user"]["layers"].get(key[1]) or {}).get("fetch"), sort_keys=True) for key in self.indexes if key[1].startswith(policy.USER_PREFIX)}
         error = await self.store.async_merge(changes)
         if error:
             return error
+        self.catalogue = policy.effective_catalogue(self.base, self.settings)
+        if local != self.settings["allow_local_sources"] and self._guarded is not None:
+            # Connections made under the old answer are not kept: every address is resolved, and judged, again.
+            await self._guarded.close()
+            self._guarded = None
+        for (lid, source), fetch in had.items():
+            # A user layer that was removed, or now fetches something else, keeps none of its old frames.
+            if json.dumps((self.settings["user"]["layers"].get(source) or {}).get("fetch"), sort_keys=True) != fetch:
+                await self._clear_feed(lid, source, forget=source not in self.settings["user"]["layers"])
+        if isinstance(changes, dict) and ("resume" in changes or "user_layers" in changes):
+            # A layer resumed or changed starts its day of failures again.
+            for state in self._state.values():
+                state.update(failing_since=None, failures=0)
         for lid, entry in self.settings["layers"].items():
             if before.get(lid) and not entry.get("enabled"):
                 await self.async_clear(lid)
@@ -539,6 +655,16 @@ class WeatherManager:
         # Open pages read the catalogue again: what is enabled, and from which source, may have changed.
         self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})
         return None
+
+    async def _clear_feed(self, layer: str, source: str, forget: bool = False) -> None:
+        folder = cache.feed_dir(self.root, layer, source)
+        if folder:
+            await self.hass.async_add_executor_job(cache.clear, folder)
+        if forget:
+            self.indexes.pop((layer, source), None)
+        else:
+            self.indexes[(layer, source)] = cache.empty_index()
+        self._caps.pop((layer, source), None)
 
     async def async_clear(self, layer: str | None = None) -> None:
         """Delete the cached frames of one layer (every source of it), or of all."""

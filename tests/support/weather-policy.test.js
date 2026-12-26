@@ -19,6 +19,8 @@ const PKG = fileURLToPath(new URL('../../custom_components/lcards/', import.meta
 const catalogueDoc = JSON.parse(readFileSync(join(PKG, 'weather_layers/catalogue.json'), 'utf8'));
 const python = spawnSync('python3', ['--version']);
 const skip = python.status !== 0 && 'python3 not available';
+// (CI has no Pillow; Home Assistant ships it)
+const pillow = !skip && spawnSync('python3', ['-c', 'import PIL']).status === 0;
 
 /** Run Python with `policy` and `cache` loaded and `data` (JSON) at hand; the script sets `out`. */
 function py(body, data = {}) {
@@ -114,7 +116,7 @@ out = {"empty": policy.read_settings(None, cat), "steps": steps, "settings": s, 
             { other: 1 },
         ],
     });
-    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 500 });
+    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 500, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {} });
     assert.deepEqual(out.steps.slice(0, 3), [null, null, null]);
     for (const error of out.steps.slice(3)) assert.equal(typeof error, 'string');
     assert.deepEqual(out.settings.layers, { precipitation: { enabled: true, history: 'P2D' }, clouds: { enabled: false, source: 'cloudy_marble' } });
@@ -125,7 +127,7 @@ out = {"empty": policy.read_settings(None, cat), "steps": steps, "settings": s, 
     assert.equal(out.no_key.available, false, 'a source that needs a key and has none is not available');
     assert.equal(out.public, true);
     assert.equal(out.redact, 'status 403 for ?appid=***&x=1');
-    assert.deepEqual(out.reread, { layers: { precipitation: { enabled: true } }, keys: { eccc: 'k' }, cache_max_mb: 10 });
+    assert.deepEqual(out.reread, { layers: { precipitation: { enabled: true } }, keys: { eccc: 'k' }, cache_max_mb: 10, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {} });
 });
 
 const RADAR_CAPS = '<Layer><Dimension name="time" units="ISO8601" default="2026-12-24T17:36:00Z" nearestValue="0">2026-12-24T14:36:00Z/2026-12-24T17:36:00Z/PT6M</Dimension></Layer>';
@@ -516,12 +518,281 @@ out = {"names": names, "replaced": replaced, "frames": seen,
         assert.deepEqual(out.after_drop, ['index.json']);
         assert.deepEqual(out.cleared, ['index.json']);
         assert.deepEqual(out.inspect[1], [false, false]);
-        assert.equal(out.inspect[0][0], true);
+        // (the test's picture is only a PNG signature: the first bytes decide without Pillow, and Pillow refuses it)
+        assert.equal(out.inspect[0][0], !pillow);
         assert.deepEqual(out.bad, [null, null], 'a folder name is a plain id or nothing');
         assert.deepEqual(readdirSync(root), ['air_temperature']);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
+});
+
+// ── User layers ──────────────────────────────────────────────────────────────
+
+const userDoc = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/weather-user-layer.json', import.meta.url)), 'utf8'));
+const USER = 'user_local_radar';
+const USER_SETUP = `${CAT}
+u = data["user"]
+lid = "${USER}"
+def entry(layer=None, source=None, **more):
+    return {"layer": {**u["layers"][lid], **(layer or {})}, "source": {**u["sources"][lid], **(source or {})}, "confirm_rights": True, **more}
+on, _ = policy.merge_settings(policy.empty_settings(), {"allow_user_layers": True}, cat)
+def add(settings=None, id=lid, **kw):
+    return policy.merge_settings(settings or on, {"user_layers": {id: entry(**kw)}}, cat)
+`;
+
+test('user layers: off until allowed, a credit and a confirmation required, an id of the user\'s own', { skip }, () => {
+    const out = py(`${USER_SETUP}
+added, err = add()
+out = {
+  "off": policy.merge_settings(policy.empty_settings(), {"user_layers": {lid: entry()}}, cat)[1],
+  "unconfirmed": policy.merge_settings(on, {"user_layers": {lid: {**entry(), "confirm_rights": False}}}, cat)[1],
+  "id": policy.merge_settings(on, {"user_layers": {"clouds": entry()}}, cat)[1],
+  "no_credit": add(source={"credit": ""})[1],
+  "no_link": add(source={"url": "http://example.org"})[1],
+  "fast": add(layer={"refresh": 60})[1],
+  "key_place": add(source={"auth": None})[1],
+  "replaces": add(layer={"replaces": "nope"})[1],
+  "err": err,
+  "stored": added["user"],
+  "enabled": added["layers"],
+  "masked": policy.masked_settings(policy.merge_settings(added, {"keys": {lid: "SECRET"}}, cat)[0]),
+  "bad_switch": policy.merge_settings(on, {"allow_local_sources": "yes"}, cat)[1],
+}
+many = on
+for i in range(policy.MAX_USER_LAYERS):
+    many, _e = add(many, id=f"user_layer_{i}", layer={"replaces": None})
+out["too_many"] = add(many, id="user_one_more")[1]
+`, { doc: catalogueDoc, user: userDoc });
+    assert.match(out.off, /turn on Allow user layers first/);
+    assert.match(out.unconfirmed, /confirm that you have the right to use this source/);
+    assert.match(out.id, /starts with user_/);
+    assert.match(out.no_credit, /credit text is required/);
+    assert.match(out.no_link, /credit link/);
+    assert.match(out.fast, /refresh: at least 300 seconds/);
+    assert.match(out.key_place, /says where the key goes/);
+    assert.match(out.replaces, /not a built-in layer/);
+    assert.equal(out.err, null);
+    assert.equal(out.stored.layers[USER].fetch.type, 'xyz');
+    assert.equal(out.stored.sources[USER].credit, 'Radar data: Example Weather Service');
+    // a layer that replaces a built-in follows that layer's switch; it has none of its own
+    assert.deepEqual(out.enabled, {});
+    assert.deepEqual(out.masked.keys, { [USER]: { has_key: true } });
+    assert.ok(!JSON.stringify(out.masked).includes('SECRET'), 'a key never comes back');
+    assert.equal(out.masked.allow_user_layers, true);
+    assert.match(out.bad_switch, /true or false/);
+    assert.match(out.too_many, /at most 24 layers/);
+});
+
+test('user layers: where an address may point, by name, by address and on every redirect', { skip }, () => {
+    const out = py(`
+urls = ["https://tiles.example.org/a.png", "http://tiles.example.org/a.png", "ftp://example.org/a", "https://user:pw@example.org/a", "https:///a",
+        "https://localhost/a", "https://supervisor/core/api", "https://homeassistant.local:8123/a", "https://nas.lan/a", "https://printer.home.arpa/a",
+        "https://127.0.0.1/a", "https://10.1.2.3/a", "https://192.168.1.10/a", "https://172.16.0.1/a", "https://169.254.169.254/latest/meta-data", "https://100.64.0.1/a",
+        "https://[::1]/a", "https://[fe80::1]/a", "https://[fd00::1]/a", "https://[::ffff:192.168.1.1]/a", "https://0.0.0.0/a", "https://8.8.8.8/a", "https://[2606:4700::1111]/a"]
+out = {
+  "problems": [policy.url_problem(u) for u in urls],
+  "local": [policy.url_problem(u, True) for u in ["http://192.168.1.10:8080/a", "https://nas.lan/a", "ftp://nas.lan/a", "http://user:pw@nas.lan/a"]],
+  "addresses": [policy.address_is_local(a) for a in ["8.8.8.8", "10.0.0.1", "127.0.0.1", "169.254.1.1", "::1", "fe80::1%eth0", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:c0a8:101::1", "2606:4700::1111", "example.org", ""]],
+  "hops": [policy.next_hop("https://a.example.org/x", loc, n) for loc, n in [("/y", 0), ("https://b.example.org/z", 1), ("http://b.example.org/z", 0), ("https://192.168.1.1/z", 0), ("https://localhost/z", 0), (None, 0), ("/y", policy.MAX_REDIRECTS)]],
+  "local_hop": policy.next_hop("http://nas.lan/x", "http://192.168.1.2/y", 0, True),
+  "same": [policy.same_host("https://a.example.org/x", "https://a.example.org/y?z=1"), policy.same_host("https://a.example.org/x", "https://b.example.org/x"), policy.same_host("https://a.example.org/x", "http://a.example.org/x"), policy.same_host("https://a.example.org/x", "https://a.example.org:8443/x")],
+}`);
+    const [ok, plain, ftp, signin, nohost, ...rest] = out.problems;
+    assert.equal(ok, null);
+    assert.match(plain, /https/);
+    assert.match(ftp, /https/);
+    assert.match(signin, /user name or password/);
+    assert.match(nohost, /no host/);
+    const local = rest.slice(0, 16), open = rest.slice(16);
+    for (const [i, why] of local.entries()) assert.match(String(why), /local network/, `address ${i} is refused`);
+    assert.deepEqual(open, [null, null], 'public addresses pass');
+    // "Allow local sources": plain http and local hosts pass; other schemes and sign-ins still do not
+    assert.equal(out.local[0], null);
+    assert.equal(out.local[1], null);
+    assert.match(out.local[2], /https/);
+    assert.match(out.local[3], /user name or password/);
+    assert.deepEqual(out.addresses, [false, true, true, true, true, true, true, true, true, false, true, true]);
+    assert.deepEqual(out.hops[0], ['https://a.example.org/y', null]);
+    assert.deepEqual(out.hops[1], ['https://b.example.org/z', null]);
+    for (const hop of out.hops.slice(2, 5)) { assert.equal(hop[0], null); assert.match(hop[1], /refused/); }
+    assert.match(out.hops[5][1], /no address/);
+    assert.match(out.hops[6][1], /too many redirects/);
+    assert.deepEqual(out.local_hop, ['http://192.168.1.2/y', null]);
+    assert.deepEqual(out.same, [true, false, false, false]);
+});
+
+test('user layers: a local address in a layer is refused, and switching local sources off refuses the layer it was for', { skip }, () => {
+    const out = py(`${USER_SETUP}
+local_url = {"fetch": {"type": "xyz", "url": "http://192.168.1.10:8080/{z}/{x}/{y}.png", "projection": "web_mercator"}, "replaces": None}
+both, _ = policy.merge_settings(on, {"allow_local_sources": True}, cat)
+kept, err = add(both, layer=local_url)
+out = {"refused": add(layer=local_url)[1], "allowed": err,
+       "switch_off": policy.merge_settings(kept, {"allow_local_sources": False}, cat)[1],
+       "token_host": add(layer={"fetch": {"type": "xyz", "url": "https://{time}.example.org/{z}/{x}/{y}.png", "projection": "web_mercator"}})[1],
+       "sidecar": add(layer={"time": {"mode": "latest", "basis": "published", "from": "sidecar", "step": "PT1H", "sidecar": {"url": "https://10.0.0.5/time.json", "field": "t"}}, "fetch": {"type": "image", "url": "https://example.org/a.png", "projection": "equirectangular"}}, source={"requires_key": False, "auth": None})[1],
+       "legend": add(layer={"legend": {"image": "https://localhost/legend.png"}})[1]}`, { doc: catalogueDoc, user: userDoc });
+    assert.match(out.refused, /fetch\.url: the address must start with https/);
+    assert.equal(out.allowed, null);
+    assert.match(out.switch_off, /user_layers\.user_local_radar: fetch\.url/, 'the switch cannot be turned off under a layer that needs it');
+    assert.match(out.token_host, /fetch\.url: the address is not valid/, 'a host is written out, never a token');
+    assert.match(out.sidecar, /time\.sidecar\.url: the address is on the local network/);
+    assert.match(out.legend, /legend\.image: the address is on the local network/);
+});
+
+test('user layers: one more source of a built-in layer, or a layer of their own; removed and paused cleanly', { skip }, () => {
+    const out = py(`${USER_SETUP}
+added, _ = add()
+own, _ = add(on, id="user_snow", layer={"replaces": None, "name": "Snow"})
+eff = policy.effective_catalogue(cat, added)
+eff_own = policy.effective_catalogue(cat, own)
+feed = policy.feed_of(eff, added, "radar_north_america")
+chosen, _ = policy.merge_settings(added, {"layers": {"radar_north_america": {"source": "eccc"}}}, cat)
+paused = {**added, "paused": {lid: 1000.0}}
+removed, err = policy.merge_settings(policy.merge_settings(added, {"keys": {lid: "K"}, "layers": {"radar_north_america": {"source": lid}}}, cat)[0], {"user_layers": {lid: None}}, cat)
+off, _ = policy.merge_settings(added, {"allow_user_layers": False}, cat)
+out = {
+  "sources": [f["source"] for f in eff["layers"]["radar_north_america"]["sources"]],
+  "feed": [feed["source"], feed.get("user"), feed["fetch"]["type"]],
+  "no_own_layer": lid in eff["layers"],
+  "base_untouched": [f["source"] for f in cat["layers"]["radar_north_america"]["sources"]],
+  "chosen": policy.feed_of(policy.effective_catalogue(cat, chosen), chosen, "radar_north_america")["source"],
+  "needs_key": policy.layer_state(eff, added, "radar_north_america"),
+  "with_key": policy.layer_state(eff, {**added, "keys": {lid: "K"}}, "radar_north_america")["available"],
+  "paused_feed": policy.feed_of(eff, paused, "radar_north_america")["source"],
+  "own": [eff_own["layers"]["user_snow"]["name"], eff_own["layers"]["user_snow"].get("user"), own["layers"]["user_snow"], policy.layer_id(eff_own, "user-snow")],
+  "own_paused": policy.layer_state(eff_own, {**own, "paused": {"user_snow": 5.0}, "keys": {"user_snow": "K"}}, "user_snow"),
+  "public_user": policy.public_catalogue(eff_own, own)["sources"]["user_snow"].get("user"),
+  "removed": [err, removed["user"], removed["keys"], removed["layers"].get("radar_north_america")],
+  "off": [f["source"] for f in policy.effective_catalogue(cat, off)["layers"]["radar_north_america"]["sources"]],
+  "resume": policy.merge_settings(paused, {"resume": [lid]}, cat)[0]["paused"],
+  "reread": policy.read_settings(json.loads(json.dumps({**added, "paused": {lid: 1000.0, "ghost": 1.0}})), cat)["user"]["layers"][lid]["fetch"]["type"],
+  "pause": [policy.should_pause(None, 1e6), policy.should_pause(0.0, 86399.0), policy.should_pause(0.0, 86400.0)],
+}`, { doc: catalogueDoc, user: userDoc });
+    assert.deepEqual(out.sources, ['eccc', USER]);
+    assert.deepEqual(out.feed, [USER, true, 'xyz'], 'the replacing layer is the source in use');
+    assert.equal(out.no_own_layer, false);
+    assert.deepEqual(out.base_untouched, ['eccc'], 'the built-in catalogue is never changed');
+    assert.equal(out.chosen, 'eccc', 'the administrator may still choose the built-in source');
+    assert.equal(out.needs_key.available, false, 'a source that needs a key is not available without one');
+    assert.equal(out.with_key, true);
+    assert.equal(out.paused_feed, 'eccc', 'a paused replacement steps aside for the source it replaced');
+    assert.deepEqual(out.own, ['Snow', true, { enabled: true }, 'user_snow']);
+    assert.deepEqual(out.own_paused, { enabled: true, available: false, source: 'user_snow', paused: true });
+    assert.equal(out.public_user, true);
+    assert.deepEqual(out.removed, [null, { sources: {}, layers: {} }, {}, { enabled: false }], 'removing a layer removes its key and the choice of it');
+    assert.deepEqual(out.off, ['eccc']);
+    assert.deepEqual(out.resume, {});
+    assert.equal(out.reread, 'xyz');
+    assert.deepEqual(out.pause, [false, false, true]);
+});
+
+test('user layers: the hourly budget to one host counts frames and requests', { skip }, () => {
+    const out = py(`
+frames, requests = [], []
+ok = 0
+for i in range(100):
+    allowed, frames, requests = policy.user_budget_allows(frames, requests, 1000.0 + i)
+    ok += allowed
+tiles_f, tiles_r, tiled = [], [], 0
+for i in range(30):
+    allowed, tiles_f, tiles_r = policy.user_budget_allows(tiles_f, tiles_r, 1000.0 + i, 64)
+    tiled += allowed
+later = policy.user_budget_allows(frames, requests, 1000.0 + 3700.0)
+out = {"single": ok, "tiled": tiled, "requests": len(tiles_r), "later": later[0]}`);
+    assert.equal(out.single, 60, 'at most 60 frames an hour to one host');
+    assert.equal(out.tiled, 15, 'frames of 64 tiles stop at 1,000 requests an hour');
+    assert.equal(out.requests, 960);
+    assert.equal(out.later, true, 'an hour on, the budget is free again');
+});
+
+test('tiles: the plan for a frame, its requests, and the rows a Mercator picture moves to', { skip }, () => {
+    const out = py(`${USER_SETUP}
+added, _ = add()
+eff = policy.effective_catalogue(cat, added)
+feed = policy.feed_of(eff, added, "radar_north_america")
+plan = policy.tile_plan(feed)
+world = {"fetch": {"type": "xyz", "url": "https://t.example.org/{z}/{x}/{y}.png?v={time}", "projection": "web_mercator"}, "size": [2048, 1024], "coverage": "global"}
+wplan = policy.tile_plan(world)
+reqs = policy.tile_requests(feed, "2026.12.3", plan, policy.parse_time("2026-12-25T00:00:00Z"), None, {"in": "query", "name": "apikey"}, "SECRET")
+edges = policy.row_edges(1024, -90.0, 90.0, 0.0, 1.0, 2048)
+inner = [e for e in edges if e is not None]
+wms = dict(world, fetch={"type": "wms", "version": "1.3.0", "url": "https://w.example.org/wms", "params": {"LAYERS": "a"}, "projection": "web_mercator"})
+out = {
+  "plan": plan, "world": wplan,
+  "big": policy.tile_plan(dict(world, fetch=dict(world["fetch"], zoom=5))),
+  "deep": policy._feed_problem(dict(world, source="s", time={"mode": "latest", "step": "PT1H"}, refresh=600, fetch=dict(world["fetch"], zoom=5)), {"s": {}}),
+  "count": len(reqs), "first": reqs[0], "last": [reqs[-1]["x"], reqs[-1]["y"]],
+  "lat": [policy.merc_lat(policy.merc_y(v)) for v in (0.0, 45.0, -60.0)],
+  "edges": [edges[0], edges[512], edges[-1], len(edges), inner[0], inner[-1], all(b > a for a, b in zip(inner, inner[1:]))],
+  "polar_rows": sum(1 for e in edges if e is None),
+  "columns": policy.column_span(-10.5, 2.5, plan["west"], plan["east"], plan["width"]),
+  "wms": policy.frame_request(wms, "1")["params"],
+  "wms_plan": policy.picture_plan(wms),
+  "size": [policy.default_size("global", None), policy.default_size([-10.5, 49.5, 2.5, 61.0], "coverage"), policy.default_size([0, 0, 10, 80], "coverage")],
+}`, { doc: catalogueDoc, user: userDoc });
+    // the British Isles box: the deepest zoom whose tiles are at most 64 and at most 4096 pixels a side
+    assert.equal(out.plan.z, 7);
+    assert.equal(out.plan.count, 40);
+    assert.ok(out.plan.west <= -10.5 && out.plan.east >= 2.5, 'the tiles cover the box');
+    assert.deepEqual([out.world.z, out.world.count, out.world.width, out.world.top, out.world.bottom], [3, 64, 2048, 0, 1]);
+    assert.equal(out.big, null, 'a zoom that needs more than 64 tiles has no plan');
+    assert.match(out.deep, /more than 64/);
+    assert.equal(out.count, 40);
+    assert.equal(out.first.url, 'https://radar.example.org/tiles/2026-12-25T00:00:00Z/7/60/36.png');
+    assert.equal(out.first.params.apikey, 'SECRET', 'the key is placed per request, never in the template');
+    assert.match(out.first.headers['User-Agent'], /^LCARdS\//);
+    assert.deepEqual(out.last, [64, 43]);
+    out.lat.forEach((v, i) => assert.ok(Math.abs(v - [0, 45, -60][i]) < 1e-9));
+    // the poles have no Mercator rows; the equator is the middle row; rows only ever go down
+    assert.equal(out.edges[0], null);
+    assert.ok(Math.abs(out.edges[1] - 1024) < 1e-6);
+    assert.equal(out.edges[2], null);
+    assert.equal(out.edges[3], 1025);
+    assert.ok(out.edges[4] >= 0 && out.edges[4] < 12 && out.edges[5] <= 2048 && out.edges[5] > 2036, 'the first and last Mercator rows are within a row of the edge of the picture');
+    assert.equal(out.edges[6], true);
+    assert.ok(out.polar_rows >= 54 && out.polar_rows <= 58, 'about 5 degrees at each pole are beyond Mercator');
+    assert.ok(out.columns[0] > 0 && out.columns[1] < out.plan.width);
+    // a Web Mercator WMS is asked in EPSG:3857, in metres, the whole square for the globe
+    assert.equal(out.wms.CRS, 'EPSG:3857');
+    assert.equal(out.wms.BBOX, '-20037508.34,-20037508.34,20037508.34,20037508.34');
+    assert.deepEqual([out.wms.WIDTH, out.wms.HEIGHT], ['2048', '2048']);
+    assert.deepEqual(out.size, [[2048, 1024], [2048, 1812], [256, 2048]]);
+});
+
+test('re-projection: stitched tiles land on the right rows, and the poles are clear (needs Pillow)', { skip: skip || (!pillow && 'Pillow is not installed') }, () => {
+    const out = py(`
+import io
+from PIL import Image
+from weather_layers import reproject
+world = {"fetch": {"type": "xyz", "url": "https://t.example.org/{z}/{x}/{y}.png", "projection": "web_mercator", "zoom": 1}, "size": [512, 256], "coverage": "global"}
+plan = policy.tile_plan(world)
+def tile(colour):
+    held = io.BytesIO()
+    Image.new("RGBA", (256, 256), colour).save(held, format="PNG")
+    return held.getvalue()
+# north half red, south half blue; one tile missing (south-east) and one that is not a picture
+tiles = {(0, 0): tile((255, 0, 0, 255)), (1, 0): tile((255, 0, 0, 255)), (0, 1): tile((0, 0, 255, 255)), (1, 1): b"not a picture"}
+made, placed = reproject.tiles_to_frame(tiles, plan, [-180.0, -90.0, 180.0, 90.0], [512, 256])
+img = Image.open(io.BytesIO(made))
+px = lambda x, y: list(img.getpixel((x, y)))
+box_made = reproject.picture_to_frame(tile((0, 255, 0, 255)), {"west": -20.0, "east": 20.0, "top": policy.merc_y(60.0), "bottom": policy.merc_y(20.0)}, [-10.0, 30.0, 10.0, 50.0], [64, 64])
+box = Image.open(io.BytesIO(box_made))
+out = {"placed": placed, "size": list(img.size), "mode": img.mode,
+       "pole": px(100, 0), "north": px(100, 60), "above": px(100, 126), "below": px(100, 130), "south_east": px(400, 200), "south_pole": px(100, 255),
+       "none": reproject.tiles_to_frame({(0, 0): b"x"}, plan, [-180.0, -90.0, 180.0, 90.0], [512, 256])[0],
+       "box": [list(box.size), list(box.getpixel((32, 32))), list(box.getpixel((1, 1)))], "bad": reproject.picture_to_frame(b"nope", plan, [-180.0, -90.0, 180.0, 90.0], [8, 4])}`);
+    assert.equal(out.placed, 3);
+    assert.deepEqual(out.size, [512, 256]);
+    assert.equal(out.pole[3], 0, 'beyond 85 degrees is transparent');
+    assert.equal(out.south_pole[3], 0);
+    assert.deepEqual(out.north, [255, 0, 0, 255]);
+    assert.deepEqual(out.above, [255, 0, 0, 255], 'just north of the equator is the north tile');
+    assert.deepEqual(out.below, [0, 0, 255, 255], 'just south of it is the south tile');
+    assert.equal(out.south_east[3], 0, 'a missing tile stays transparent');
+    assert.equal(out.none, null);
+    assert.deepEqual(out.box, [[64, 64], [0, 255, 0, 255], [0, 255, 0, 255]]);
+    assert.equal(out.bad, null);
 });
 
 test('the pure modules import nothing from Home Assistant', () => {

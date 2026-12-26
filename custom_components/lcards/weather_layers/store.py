@@ -36,3 +36,7 @@ class WeatherStore:
         self.settings = merged
         await self._file.async_save(self.settings)
         return None
+
+    async def async_save(self) -> None:
+        """Save the record as it is (the manager pausing a layer)."""
+        await self._file.async_save(self.settings)

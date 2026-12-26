@@ -70,13 +70,16 @@
       "properties": {
         "type": { "enum": ["image", "wms", "xyz"], "description": "One whole picture; a WMS GetMap request; a tile pyramid stitched on the server." },
         "version": { "enum": ["1.1.1", "1.3.0"], "description": "wms only: the WMS version, which decides how the reference system is named and the box ordered." },
-        "url": { "$ref": "#/definitions/https_url", "description": "The request template. Tokens: {time}, {date}, {run}, and for tiles {host}, {path}, {z}, {x}, {y}." },
+        "url": { "$ref": "#/definitions/https_url", "description": "The request template. Tokens: {time}, {date}, {run}, and for tiles {z}, {x}, {y}." },
         "params": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Query parameters; values may hold the same tokens." },
-        "index": { "$ref": "#/definitions/https_url", "description": "For a feed that publishes a list of frames: the address of that list." },
+        "index": { "$ref": "#/definitions/https_url", "description": "For a feed that publishes a list of frames: the address of that list. Reserved: no reader uses it yet." },
+        "zoom": { "type": "integer", "minimum": 0, "maximum": 12, "description": "xyz only: the zoom level to fetch. Left out, the deepest whose tiles over the picture's box are at most 64 and at most 4096 pixels a side." },
+        "tile_size": { "enum": [256, 512], "description": "xyz only: pixels of one tile. 256 when left out." },
         "projection": { "enum": ["equirectangular", "web_mercator"], "description": "What the source returns. The cache always stores equirectangular." }
       },
       "allOf": [
-        { "if": { "properties": { "type": { "const": "wms" } } }, "then": { "required": ["version", "params"] } }
+        { "if": { "properties": { "type": { "const": "wms" } } }, "then": { "required": ["version", "params"] } },
+        { "if": { "properties": { "type": { "const": "xyz" } } }, "then": { "properties": { "projection": { "const": "web_mercator" } } } }
       ]
     },
     "time": {

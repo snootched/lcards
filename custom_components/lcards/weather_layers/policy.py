@@ -15,16 +15,19 @@ Words used throughout:
 """
 from __future__ import annotations
 
+import ipaddress
+import math
 import re
 from calendar import timegm
 from time import gmtime, strftime
+from urllib.parse import urljoin, urlsplit
 
 CONTRACT = 1
 ROUTE_WORDS = ("frames", "latest", "catalogue", "legend")
 # A legend picture is asked for again this long after it was fetched
 LEGEND_MAX_AGE = 30 * 86400.0
 SIZES = (256, 512, 1024, 2048)
-FETCH_TYPES = ("image", "wms")  # "xyz" arrives with user layers
+FETCH_TYPES = ("image", "wms", "xyz")
 DEFAULT_CACHE_MB = 500
 MIN_CACHE_MB = 10
 MAX_CACHE_MB = 10000
@@ -145,8 +148,19 @@ def _feed_problem(feed, sources) -> str | None:
         return "fetch and time are required"
     if fetch.get("type") not in FETCH_TYPES:
         return f"fetch type {fetch.get('type')!r} is not built"
-    if fetch.get("projection", "equirectangular") != "equirectangular":
-        return "only equirectangular sources are built"
+    projection = fetch.get("projection", "equirectangular")
+    if projection not in ("equirectangular", "web_mercator"):
+        return "fetch.projection must be equirectangular or web_mercator"
+    if fetch["type"] == "xyz":
+        if projection != "web_mercator":
+            return "a tile source is web_mercator"
+        if not all(token in str(fetch.get("url")) for token in ("{z}", "{x}", "{y}")):
+            return "a tile source needs {z}, {x} and {y} in its address"
+        if fetch.get("tile_size", 256) not in (256, 512):
+            return "fetch.tile_size must be 256 or 512"
+        zoom = fetch.get("zoom")
+        if zoom is not None and (isinstance(zoom, bool) or not isinstance(zoom, int) or not 0 <= zoom <= MAX_ZOOM):
+            return f"fetch.zoom must be a whole number from 0 to {MAX_ZOOM}"
     url = fetch.get("url")
     if not isinstance(url, str) or not url.startswith(("https://", "http://")):
         return "fetch.url must be an http(s) address"
@@ -169,6 +183,8 @@ def _feed_problem(feed, sources) -> str | None:
         return "extent must be global or coverage"
     if feed.get("extent") == "coverage" and extent_of(feed) is None:
         return "extent: coverage needs a coverage box [west, south, east, north]"
+    if fetch["type"] == "xyz" and tile_plan(feed) is None:
+        return f"the tiles for this area at that zoom are more than {MAX_TILES}, or wider than {MAX_SIDE} pixels"
     return None
 
 
@@ -218,7 +234,7 @@ def read_catalogue(doc) -> tuple[dict, list]:
             if problem:
                 problems.append(f"layer {lid}: {problem}")
                 continue
-            kept.append({k: feed[k] for k in ("source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in feed})
+            kept.append({k: feed[k] for k in ("source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent", "user", "replaces") if k in feed})
         if not kept:
             continue
         entry = {k: layer[k] for k in ("name", "kind", "unit", "legend", "default_opacity") if k in layer}
@@ -252,6 +268,10 @@ def feed_of(catalogue: dict, settings: dict, lid: str) -> dict | None:
         if chosen and feed["source"] == chosen:
             return feed
     for feed in layer["sources"]:
+        # a user layer that replaces this one is selected until another source is chosen (or it is paused)
+        if feed.get("replaces") and feed["source"] not in (settings.get("paused") or {}):
+            return feed
+    for feed in layer["sources"]:
         if not feed.get("opt_in"):
             return feed
     return None
@@ -266,7 +286,11 @@ def layer_state(catalogue: dict, settings: dict, lid: str) -> dict:
         source = catalogue["sources"].get(feed["source"], {})
         if source.get("requires_key") and not settings.get("keys", {}).get(feed["source"]):
             available = False
-    return {"enabled": bool(entry.get("enabled")), "available": available, "source": feed["source"] if feed else None}
+    paused = lid in (settings.get("paused") or {}) or bool(feed and feed["source"] in (settings.get("paused") or {}))
+    out = {"enabled": bool(entry.get("enabled")), "available": available and not paused, "source": feed["source"] if feed else None}
+    if paused:
+        out["paused"] = True
+    return out
 
 
 def public_catalogue(catalogue: dict, settings: dict) -> dict:
@@ -280,14 +304,34 @@ def public_catalogue(catalogue: dict, settings: dict) -> dict:
 # ── Settings ─────────────────────────────────────────────────────────────────
 
 def empty_settings() -> dict:
-    return {"layers": {}, "keys": {}, "cache_max_mb": DEFAULT_CACHE_MB}
+    return {
+        "layers": {}, "keys": {}, "cache_max_mb": DEFAULT_CACHE_MB,
+        "allow_user_layers": False, "allow_local_sources": False,
+        "user": {"sources": {}, "layers": {}}, "paused": {},
+    }
 
 
-def read_settings(raw, catalogue: dict) -> dict:
-    """The stored record, tidied: ids normalised, unknown layers and odd values dropped."""
+def read_settings(raw, base: dict) -> dict:
+    """The stored record, tidied: ids normalised, unknown layers and odd values dropped.
+
+    ``base`` is the built-in catalogue; the user's own layers are read first,
+    so a layer entry may name one of them.
+    """
     out = empty_settings()
     if not isinstance(raw, dict):
         return out
+    out["allow_user_layers"] = raw.get("allow_user_layers") is True
+    out["allow_local_sources"] = raw.get("allow_local_sources") is True
+    user = raw.get("user") if isinstance(raw.get("user"), dict) else {}
+    for lid, layer in (user.get("layers") or {}).items():
+        source = (user.get("sources") or {}).get(lid)
+        kept, problem = read_user_layer(lid, layer, source, base, out["allow_local_sources"])
+        if problem is None and len(out["user"]["layers"]) < MAX_USER_LAYERS:
+            out["user"]["layers"][lid], out["user"]["sources"][lid] = kept
+    catalogue = effective_catalogue(base, out)
+    for lid, since in (raw.get("paused") or {}).items():
+        if lid in out["user"]["layers"] and isinstance(since, (int, float)):
+            out["paused"][lid] = float(since)
     for written, entry in (raw.get("layers") or {}).items():
         lid = layer_id(catalogue, written)
         if lid is None or not isinstance(entry, dict):
@@ -309,18 +353,79 @@ def read_settings(raw, catalogue: dict) -> dict:
     return out
 
 
-def merge_settings(settings: dict, changes, catalogue: dict) -> tuple[dict | None, str | None]:
+def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, str | None]:
     """Settings with ``changes`` merged in, or an error naming the field.
 
     ``layers.<id>`` merges key by key (null removes a key); ``keys.<source>``
-    sets a key and null removes it; ``cache_max_mb`` replaces.
+    sets a key and null removes it; ``cache_max_mb`` replaces. ``base`` is the
+    built-in catalogue.
+
+    User layers: ``allow_user_layers`` and ``allow_local_sources`` are true or
+    false. ``user_layers.<id>`` is ``{"layer", "source", "confirm_rights": true}``
+    to add or change a layer of the user's own (a new one is enabled), or null
+    to remove it with its key. ``resume`` is a list of paused layers to try again.
     """
     if not isinstance(changes, dict):
         return None, "changes must be an object"
     for name in changes:
-        if name not in ("layers", "keys", "cache_max_mb"):
+        if name not in ("layers", "keys", "cache_max_mb", "allow_user_layers", "allow_local_sources", "user_layers", "resume"):
             return None, f"{name}: unknown setting"
-    out = {"layers": {k: dict(v) for k, v in settings["layers"].items()}, "keys": dict(settings["keys"]), "cache_max_mb": settings["cache_max_mb"]}
+    out = {
+        "layers": {k: dict(v) for k, v in settings["layers"].items()}, "keys": dict(settings["keys"]), "cache_max_mb": settings["cache_max_mb"],
+        "allow_user_layers": bool(settings.get("allow_user_layers")), "allow_local_sources": bool(settings.get("allow_local_sources")),
+        "user": {"sources": dict((settings.get("user") or {}).get("sources") or {}), "layers": dict((settings.get("user") or {}).get("layers") or {})},
+        "paused": dict(settings.get("paused") or {}),
+    }
+    for name in ("allow_user_layers", "allow_local_sources"):
+        if name in changes:
+            if not isinstance(changes[name], bool):
+                return None, f"{name}: true or false"
+            out[name] = changes[name]
+    if "user_layers" in changes:
+        if not isinstance(changes["user_layers"], dict):
+            return None, "user_layers: must be an object"
+        for written, entry in changes["user_layers"].items():
+            lid = clean_id(written)
+            if lid is None or not lid.startswith(USER_PREFIX) or lid == USER_PREFIX:
+                return None, f"user_layers.{written}: an id of your own starts with {USER_PREFIX}"
+            if entry is None:
+                out["user"]["layers"].pop(lid, None)
+                out["user"]["sources"].pop(lid, None)
+                out["layers"].pop(lid, None)
+                out["keys"].pop(lid, None)
+                out["paused"].pop(lid, None)
+                continue
+            if not out["allow_user_layers"]:
+                return None, "user_layers: turn on Allow user layers first"
+            if not isinstance(entry, dict) or entry.get("confirm_rights") is not True:
+                return None, f"user_layers.{written}.confirm_rights: confirm that you have the right to use this source"
+            if lid not in out["user"]["layers"] and len(out["user"]["layers"]) >= MAX_USER_LAYERS:
+                return None, f"user_layers: at most {MAX_USER_LAYERS} layers of your own"
+            kept, problem = read_user_layer(lid, entry.get("layer"), entry.get("source"), base, out["allow_local_sources"])
+            if problem:
+                return None, f"user_layers.{written}: {problem}"
+            new = lid not in out["user"]["layers"]
+            out["user"]["layers"][lid], out["user"]["sources"][lid] = kept
+            out["paused"].pop(lid, None)
+            target = kept[0].get("replaces") or lid
+            if new and target == lid:
+                out["layers"].setdefault(lid, {})["enabled"] = True
+    if "resume" in changes:
+        if not isinstance(changes["resume"], list):
+            return None, "resume: a list of layer ids"
+        for written in changes["resume"]:
+            out["paused"].pop(clean_id(written) or "", None)
+    # A layer the user removed, or one that no longer passes (local sources switched off), leaves nothing behind.
+    for lid in list(out["user"]["layers"]):
+        _kept, problem = read_user_layer(lid, out["user"]["layers"][lid], out["user"]["sources"].get(lid), base, out["allow_local_sources"])
+        if problem:
+            return None, f"user_layers.{lid}: {problem}"
+    catalogue = effective_catalogue(base, out)
+    for lid in list(out["layers"]):
+        if lid not in catalogue["layers"]:
+            del out["layers"][lid]
+        elif out["layers"][lid].get("source") and not any(f["source"] == out["layers"][lid]["source"] for f in catalogue["layers"][lid]["sources"]):
+            del out["layers"][lid]["source"]
     for written, entry in (changes.get("layers") or {}).items():
         lid = layer_id(catalogue, written)
         if lid is None:
@@ -368,10 +473,15 @@ def merge_settings(settings: dict, changes, catalogue: dict) -> tuple[dict | Non
 
 def masked_settings(settings: dict) -> dict:
     """The record as a browser may see it: a key is only ever reported as present."""
+    user = settings.get("user") or {}
     return {
         "layers": {k: dict(v) for k, v in settings["layers"].items()},
         "keys": {sid: {"has_key": True} for sid in settings["keys"]},
         "cache_max_mb": settings["cache_max_mb"],
+        "allow_user_layers": bool(settings.get("allow_user_layers")),
+        "allow_local_sources": bool(settings.get("allow_local_sources")),
+        "user": {"sources": {k: dict(v) for k, v in (user.get("sources") or {}).items()}, "layers": {k: dict(v) for k, v in (user.get("layers") or {}).items()}},
+        "paused": {lid: iso(since) for lid, since in (settings.get("paused") or {}).items()},
     }
 
 
@@ -653,14 +763,21 @@ def frame_request(feed: dict, version: str, time=None, run=None, etag=None, modi
     if fetch["type"] == "wms":
         width, height = feed["size"]
         params = {"SERVICE": "WMS", "VERSION": fetch["version"], "REQUEST": "GetMap", "STYLES": "", "FORMAT": "image/png", "TRANSPARENT": "TRUE", "WIDTH": str(width), "HEIGHT": str(height)}
-        # The two versions name the reference system differently and order the box differently.
-        west, south, east, north = (f"{n:g}" for n in (extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]))
-        if fetch["version"] == "1.3.0":
-            params["CRS"] = "EPSG:4326"
-            params["BBOX"] = f"{south},{west},{north},{east}"
+        # The two versions name the reference system differently.
+        system = "CRS" if fetch["version"] == "1.3.0" else "SRS"
+        if fetch.get("projection") == "web_mercator":
+            # Web Mercator is easting then northing in both versions; the picture is re-projected once it arrives.
+            plan = picture_plan(feed)
+            half = 20037508.342789244
+            params[system] = "EPSG:3857"
+            params["BBOX"] = ",".join(f"{v:.2f}" for v in (
+                plan["west"] / 180.0 * half, (1.0 - 2.0 * plan["bottom"]) * half, plan["east"] / 180.0 * half, (1.0 - 2.0 * plan["top"]) * half))
+            params["WIDTH"], params["HEIGHT"] = str(plan["width"]), str(plan["height"])
         else:
-            params["SRS"] = "EPSG:4326"
-            params["BBOX"] = f"{west},{south},{east},{north}"
+            west, south, east, north = (f"{n:g}" for n in (extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]))
+            params[system] = "EPSG:4326"
+            # The two versions order the box differently.
+            params["BBOX"] = f"{south},{west},{north},{east}" if fetch["version"] == "1.3.0" else f"{west},{south},{east},{north}"
     for name, value in (fetch.get("params") or {}).items():
         params[name] = _fill(value, time, run)
     request = {"url": _fill(fetch["url"], time, run), "params": params, "headers": _headers(version, etag, modified)}
@@ -864,3 +981,346 @@ def stale_after(feed: dict) -> float:
     """Seconds after its time at which a frame reads as stale: twice the step plus the delay."""
     spec = feed["time"]
     return 2 * (duration(spec.get("step")) or 0.0) + (duration(spec.get("lag")) or 0.0)
+
+
+# ── User layers ──────────────────────────────────────────────────────────────
+#
+# A layer of the user's own is a catalogue entry kept in the weather settings.
+# The integration fetches its address on a schedule from the server, so it is
+# held to more than a built-in layer: where it may point, how often, and what
+# happens when it keeps failing. Nothing here is asked of a built-in layer.
+
+USER_PREFIX = "user_"
+MAX_USER_LAYERS = 24
+# A user layer is checked no more often than this (seconds)
+USER_MIN_REFRESH = 300
+# To one host, across all user layers: frames fetched in an hour, and requests in all (a frame of tiles is many)
+USER_FRAMES_PER_HOUR = 60
+USER_REQUESTS_PER_HOUR = 1000
+# A user layer that failed for this long is paused until an administrator resumes it
+PAUSE_AFTER = 86400.0
+MAX_REDIRECTS = 5
+MAX_TILES = 64
+MAX_ZOOM = 12
+MAX_SIDE = 4096
+TILE_BYTES = 2 * 1024 * 1024
+# Web Mercator ends here: beyond it a re-projected picture is transparent
+MERCATOR_LAT = 85.0511287798066
+
+# Names that mean this machine or its neighbours, whatever they resolve to
+_LOCAL_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".home.arpa", ".local.hass.io", ".intranet", ".corp")
+
+
+def address_is_local(text) -> bool:
+    """Whether an address is anything but a public one: private, loopback, link-local, reserved, or not an address."""
+    try:
+        ip = ipaddress.ip_address(str(text).split("%")[0].strip("[]"))
+    except ValueError:
+        return True
+    if ip.version == 6:
+        inner = ip.ipv4_mapped or ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
+        if inner is None and ip in ipaddress.ip_network("64:ff9b::/96"):
+            inner = ipaddress.ip_address(int(ip) & 0xFFFFFFFF)
+        if inner is not None:
+            ip = inner
+    return not ip.is_global
+
+
+def url_problem(url, allow_local: bool = False) -> str | None:
+    """Why the integration will not fetch an address, or None.
+
+    HTTPS only, no sign-in in the address, and no host on the local network
+    (by name here; by the address it resolves to when the connection is made).
+    With ``allow_local`` (an administrator's switch, for someone running their
+    own tile server) plain HTTP and local hosts pass.
+    """
+    try:
+        parts = urlsplit(str(url))
+        host = (parts.hostname or "").rstrip(".").lower()
+        parts.port  # (a port that is not a number raises here)
+    except ValueError:
+        return "the address is not valid"
+    if parts.scheme not in (("https", "http") if allow_local else ("https",)):
+        return "the address must start with https://"
+    if not host:
+        return "the address has no host"
+    if parts.username is not None or parts.password is not None:
+        return "the address must not hold a user name or password"
+    if allow_local:
+        return None
+    try:
+        ipaddress.ip_address(host)
+        literal = True
+    except ValueError:
+        literal = False
+    if literal:
+        return "the address is on the local network" if address_is_local(host) else None
+    if "." not in host or host.endswith(_LOCAL_SUFFIXES):
+        return "the address is on the local network"
+    return None
+
+
+def next_hop(url: str, location, hops: int, allow_local: bool = False) -> tuple[str | None, str | None]:
+    """Where a redirect leads, checked like the first address: (address, None) or (None, why not)."""
+    if hops >= MAX_REDIRECTS:
+        return None, "too many redirects"
+    if not location:
+        return None, "a redirect with no address"
+    target = urljoin(url, str(location))
+    problem = url_problem(target, allow_local)
+    return (None, f"redirected to an address that is refused ({problem})") if problem else (target, None)
+
+
+def same_host(a: str, b: str) -> bool:
+    """Whether two addresses are the same scheme, host and port: a key travels no further."""
+    try:
+        x, y = urlsplit(a), urlsplit(b)
+        return (x.scheme, x.hostname, x.port) == (y.scheme, y.hostname, y.port)
+    except ValueError:
+        return False
+
+
+def user_budget_allows(frames: list, requests: list, now: float, cost: int = 1) -> tuple[bool, list, list]:
+    """Whether one more frame of ``cost`` requests to a host fits the user layers' hourly budget.
+
+    Returns (allowed, frame times kept, request times kept), this frame added when allowed.
+    """
+    frames = [t for t in frames if now - t < 3600.0]
+    requests = [t for t in requests if now - t < 3600.0]
+    if len(frames) >= USER_FRAMES_PER_HOUR or len(requests) + cost > USER_REQUESTS_PER_HOUR:
+        return False, frames, requests
+    return True, frames + [now], requests + [now] * cost
+
+
+def should_pause(failing_since, now: float) -> bool:
+    """A user layer that has failed for a day stops being asked for."""
+    return failing_since is not None and now - failing_since >= PAUSE_AFTER
+
+
+def _text(value, most: int) -> str | None:
+    return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= most else None
+
+
+def default_size(coverage, extent) -> list:
+    """The cached picture's size where a user layer names none: 2048 wide, in the shape of what it covers."""
+    box = extent_of({"coverage": coverage, "extent": extent})
+    if box is None:
+        return [2048, 1024]
+    west, south, east, north = box
+    ratio = (north - south) / (east - west)
+    width = 2048 if ratio <= 1.0 else max(16, int(round(2048 / ratio)))
+    return [width, max(16, min(MAX_SIDE, int(round(width * ratio))))]
+
+
+def read_user_layer(lid, layer, source, base: dict, allow_local: bool = False) -> tuple[tuple | None, str | None]:
+    """A layer of the user's own, checked: ((layer, source), None) or (None, the problem).
+
+    The same format as a catalogue entry with one source, whose id is the
+    layer's. Every address in it must pass ``url_problem``.
+    """
+    if clean_id(lid) != lid or not str(lid).startswith(USER_PREFIX) or lid == USER_PREFIX or len(lid) > 48:
+        return None, f"the id must start with {USER_PREFIX}"
+    if not isinstance(layer, dict) or not isinstance(source, dict):
+        return None, "layer and source are required"
+    name = _text(layer.get("name"), 80)
+    if name is None:
+        return None, "name: required, at most 80 characters"
+    if layer.get("kind") not in ("field", "overlay"):
+        return None, "kind: field or overlay"
+    credit = _text(source.get("credit"), 500)
+    link = source.get("url")
+    if credit is None:
+        return None, "credit: the credit text is required (the source tag shows it)"
+    if url_problem(link) is not None:
+        return None, "credit link: an https:// address is required"
+    kept_source: dict = {
+        "name": _text(source.get("name"), 80) or name, "url": link, "credit": credit,
+        "credit_short": _text(source.get("credit_short"), 120) or credit[:120], "requires_key": source.get("requires_key") is True,
+    }
+    auth = source.get("auth")
+    if auth is not None:
+        if not isinstance(auth, dict) or auth.get("in") not in ("query", "header") or not re.match(r"^[A-Za-z0-9_-]{1,64}$", str(auth.get("name") or "")):
+            return None, "auth: where the key goes (query or header) and its name"
+        kept_source["auth"] = {"in": auth["in"], "name": auth["name"]}
+    if kept_source["requires_key"] and "auth" not in kept_source:
+        return None, "auth: a source that needs a key says where the key goes"
+    feed = {k: layer[k] for k in ("fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in layer}
+    feed["source"] = lid
+    feed.setdefault("coverage", "global")
+    if "size" not in feed:
+        feed["size"] = default_size(feed.get("coverage"), feed.get("extent"))
+    fetch = feed.get("fetch") if isinstance(feed.get("fetch"), dict) else {}
+    extra = [k for k in fetch if k not in ("type", "version", "url", "params", "projection", "zoom", "tile_size")]
+    if extra:
+        return None, f"fetch.{extra[0]}: not a setting of a user layer"
+    params = fetch.get("params")
+    if params is not None and (not isinstance(params, dict) or len(params) > 24 or not all(isinstance(k, str) and isinstance(v, str) and len(k) <= 64 and len(v) <= 400 for k, v in params.items())):
+        return None, "fetch.params: names and text values"
+    problem = _feed_problem(feed, {lid: kept_source})
+    if problem:
+        return None, problem
+    if feed["refresh"] < USER_MIN_REFRESH:
+        return None, f"refresh: at least {USER_MIN_REFRESH} seconds"
+    if feed["size"][0] * feed["size"][1] > MAX_SIDE * MAX_SIDE // 2:
+        return None, "size: at most 8.4 million pixels"
+    if duration(feed.get("history", "PT0S")) is None:
+        return None, "history: an ISO 8601 duration such as P1D"
+    addresses = [("fetch.url", fetch.get("url"))]
+    side = feed["time"].get("sidecar")
+    if isinstance(side, dict):
+        addresses.append(("time.sidecar.url", side.get("url")))
+    legend = layer.get("legend")
+    if legend is not None:
+        if not isinstance(legend, dict) or not isinstance(legend.get("image"), str):
+            return None, "legend: a legend picture's address"
+        addresses.append(("legend.image", legend["image"]))
+    for label, address in addresses:
+        # (the tokens are filled with plain values first: an address is judged as it will be sent)
+        why = url_problem(_fill(str(address).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0"), 0.0, 0.0), allow_local)
+        if why:
+            return None, f"{label}: {why}"
+    if kept_source.get("auth") and "{" in str(fetch.get("url")).split("?")[0].split("/")[2]:
+        return None, "fetch.url: the host of a source with a key is written out"
+    kept_layer = {"name": name, "kind": layer["kind"], **feed}
+    for key in ("unit", "legend"):
+        if key in layer:
+            kept_layer[key] = layer[key]
+    opacity = layer.get("default_opacity")
+    if isinstance(opacity, (int, float)) and not isinstance(opacity, bool):
+        kept_layer["default_opacity"] = min(1.0, max(0.0, float(opacity)))
+    replaces = layer.get("replaces")
+    if replaces is not None:
+        if replaces not in base["layers"]:
+            return None, "replaces: not a built-in layer"
+        kept_layer["replaces"] = replaces
+    return (kept_layer, kept_source), None
+
+
+def effective_catalogue(base: dict, settings: dict) -> dict:
+    """The catalogue in use: the built-in one, and the user's own layers while they are allowed.
+
+    A user layer is a layer of its own, or with ``replaces`` one more source of
+    a built-in layer. Its feed is marked ``user`` so the fetcher guards it.
+    """
+    user = settings.get("user") or {}
+    if not settings.get("allow_user_layers") or not user.get("layers"):
+        return base
+    out = {"contract": base["contract"], "sources": dict(base["sources"]), "layers": {k: dict(v) for k, v in base["layers"].items()}, "aliases": dict(base["aliases"])}
+    for lid, layer in user["layers"].items():
+        source = (user.get("sources") or {}).get(lid)
+        if lid in base["layers"] or lid in base["sources"] or not isinstance(source, dict):
+            continue
+        out["sources"][lid] = {**source, "user": True}
+        feed = {k: layer[k] for k in ("source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in layer}
+        feed["user"] = True
+        target = layer.get("replaces")
+        if target in out["layers"]:
+            entry = out["layers"][target]
+            out["layers"][target] = {**entry, "sources": [*entry["sources"], {**feed, "replaces": True}]}
+            continue
+        entry = {k: layer[k] for k in ("name", "kind", "unit", "legend", "default_opacity") if k in layer}
+        entry["aliases"] = []
+        entry["user"] = True
+        entry["sources"] = [feed]
+        out["layers"][lid] = entry
+    return out
+
+
+# ── Web Mercator ─────────────────────────────────────────────────────────────
+#
+# Mercator and equirectangular share the same linear longitude, so converting
+# between them only moves rows: no per-pixel warp. y runs 0 at the top of the
+# Mercator square (85.05 north) to 1 at its bottom.
+
+def merc_y(lat: float) -> float:
+    lat = max(-MERCATOR_LAT, min(MERCATOR_LAT, float(lat)))
+    return (1.0 - math.log(math.tan(math.pi / 4.0 + math.radians(lat) / 2.0)) / math.pi) / 2.0
+
+
+def merc_lat(y: float) -> float:
+    return math.degrees(2.0 * math.atan(math.exp(math.pi * (1.0 - 2.0 * y))) - math.pi / 2.0)
+
+
+def _mercator_box(feed: dict) -> list:
+    west, south, east, north = extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]
+    return [west, max(south, -MERCATOR_LAT), east, min(north, MERCATOR_LAT)]
+
+
+def tile_plan(feed: dict) -> dict | None:
+    """The tiles one frame of a tile source is made of, or None when no zoom fits.
+
+    The zoom is ``fetch.zoom``, or the deepest whose tiles over the picture's
+    box are at most MAX_TILES and at most MAX_SIDE pixels a side. ``west``,
+    ``east`` (degrees) and ``top``, ``bottom`` (Mercator y) say what the
+    stitched picture covers, which is the tiles' own edges, not the box's.
+    """
+    fetch = feed["fetch"]
+    west, south, east, north = _mercator_box(feed)
+    if not (east > west and north > south):
+        return None
+    tile = fetch.get("tile_size", 256)
+    found = None
+    for z in ([fetch["zoom"]] if fetch.get("zoom") is not None else range(MAX_ZOOM + 1)):
+        n = 2 ** z
+        x0 = min(n - 1, max(0, int(math.floor((west + 180.0) / 360.0 * n))))
+        x1 = min(n - 1, max(x0, int(math.ceil((east + 180.0) / 360.0 * n)) - 1))
+        y0 = min(n - 1, max(0, int(math.floor(merc_y(north) * n))))
+        y1 = min(n - 1, max(y0, int(math.ceil(merc_y(south) * n)) - 1))
+        across, down = x1 - x0 + 1, y1 - y0 + 1
+        if across * down > MAX_TILES or across * tile > MAX_SIDE or down * tile > MAX_SIDE:
+            break
+        found = {
+            "z": z, "x0": x0, "x1": x1, "y0": y0, "y1": y1, "tile": tile, "count": across * down,
+            "width": across * tile, "height": down * tile,
+            "west": x0 / n * 360.0 - 180.0, "east": (x1 + 1) / n * 360.0 - 180.0, "top": y0 / n, "bottom": (y1 + 1) / n,
+        }
+    return found
+
+
+def picture_plan(feed: dict) -> dict:
+    """What one Web Mercator picture (an ``image`` or ``wms`` source) covers, and for a WMS the size to ask for."""
+    west, south, east, north = _mercator_box(feed)
+    top, bottom = merc_y(north), merc_y(south)
+    width = int(feed["size"][0])
+    height = max(1, min(MAX_SIDE, int(round(width * (bottom - top) / ((east - west) / 360.0)))))
+    return {"west": west, "east": east, "top": top, "bottom": bottom, "width": width, "height": height}
+
+
+def tile_requests(feed: dict, version: str, plan: dict, time=None, run=None, auth=None, key=None) -> list:
+    """One request per tile of a frame, row by row: ``{"x", "y", "url", "params", "headers"}``."""
+    fetch = feed["fetch"]
+    out = []
+    for y in range(plan["y0"], plan["y1"] + 1):
+        for x in range(plan["x0"], plan["x1"] + 1):
+            place = lambda value: _fill(value, time, run).replace("{z}", str(plan["z"])).replace("{x}", str(x)).replace("{y}", str(y))  # noqa: E731
+            request = {"url": place(fetch["url"]), "params": {name: place(value) for name, value in (fetch.get("params") or {}).items()}, "headers": _headers(version)}
+            out.append({"x": x, "y": y, **_with_key(request, auth, key)})
+    return out
+
+
+def row_edges(height: int, south: float, north: float, top: float, bottom: float, source_height: int) -> list:
+    """For each of the ``height + 1`` row edges of an equirectangular picture from ``north`` down to ``south``:
+
+    the row of the Mercator source picture (which covers Mercator y ``top`` to
+    ``bottom`` in ``source_height`` rows) that lies there, as a fraction of a
+    row; None beyond where Mercator, or the source, has data.
+    """
+    out = []
+    for r in range(height + 1):
+        lat = north - r * (north - south) / height
+        if abs(lat) > MERCATOR_LAT + 1e-9:
+            out.append(None)
+            continue
+        y = (merc_y(lat) - top) / (bottom - top) * source_height
+        out.append(y if -1e-6 <= y <= source_height + 1e-6 else None)
+    return out
+
+
+def column_span(west: float, east: float, source_west: float, source_east: float, source_width: int) -> tuple[float, float]:
+    """The columns of the source picture that the box's west and east edges fall on (longitude is linear in both)."""
+    scale = source_width / (source_east - source_west)
+    return (west - source_west) * scale, (east - source_west) * scale
+
+
+def needs_reprojection(feed: dict) -> bool:
+    return feed["fetch"].get("projection") == "web_mercator"
