@@ -122,6 +122,14 @@ class Source:
         self.requests.append(("away", dict(request.query), dict(request.headers)))
         raise web.HTTPFound("ftp://127.0.0.1/secret")
 
+    async def keyed(self, request):
+        """A WMS that wants a key, and repeats the one it was given in its error text (as real ones do)."""
+        self.requests.append(("keyed", dict(request.query), dict(request.headers)))
+        given = request.query.get("k") or request.headers.get("X-Key")
+        if given != "GOODKEY":
+            return web.Response(text=f'<ServiceExceptionReport><ServiceException code="InvalidParameterValue">The key {given} is not valid for {request.url}</ServiceException></ServiceExceptionReport>', content_type="text/xml")
+        return web.Response(body=png((1, 2, 3, 255)), content_type="image/png")
+
     async def alerts(self, request):
         """Area feeds: three alerts as the Canadian service writes them (one ended), or plain GeoJSON with ?plain=1."""
         self.requests.append(("alerts", dict(request.query), dict(request.headers)))
@@ -211,6 +219,7 @@ async def main():
     app.router.add_get("/mercator", source.mercator)
     app.router.add_get("/away/{z}/{x}/{y}.png", source.away)
     app.router.add_get("/alerts", source.alerts)
+    app.router.add_get("/keyed", source.keyed)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -515,6 +524,59 @@ async def main():
         tried = await manager.async_try("user_trial_run", own({**tiles, "url": "ftp://example.org/{z}/{x}/{y}.png"}, name="Trial"))
         check("a test checks the layer first", tried.get("ok") is False and "fetch.url" in str(tried.get("error")) and "requests" not in tried, json.dumps(tried))
 
+        # What a signed-in user who is no administrator can read of a user layer: no address, and no error that names one.
+        seen = json.dumps([policy.public_catalogue(manager.catalogue, manager.settings), manager.status(False), manager.frames("user_tiles"), manager.frames("test_clouds"), manager.area_list(False)])
+        check("no address of a user layer is in what every signed-in user reads", f"127.0.0.1:{port}/tiles" not in seen and "/away/" not in seen and "/mercator" not in seen and '"fetch"' in seen, seen[:300])
+        check("nor the reason one failed, which an administrator still reads", manager.status(False)["layers"]["user_away"]["error"] == manager_module.HIDDEN_ERROR and "refused" in manager.status(True)["layers"]["user_away"]["error"])
+        check("a built-in layer's error is for everyone", manager.status(False)["layers"]["test_rain"]["error"] == manager.status(True)["layers"]["test_rain"]["error"])
+        error = await manager.async_set({"user_layers": {"user_leak": own({**tiles, "url": f"{base}/tiles/{{z}}/{{x}}/{{y}}.png?appid=SECRET"}, name="Leak")}})
+        check("an address that holds a key is refused", isinstance(error, str) and "holds a key" in error and "user_leak" not in manager.settings["user"]["layers"], str(error))
+
+        # A source with a key: the key typed for a test is sent and kept nowhere; a stored key goes only to its own host.
+        keyed_source = {**own_source, "requires_key": True, "auth": {"in": "query", "name": "k"}}
+        def keyed(url=None, **auth):
+            layer = {"name": "Keyed", "kind": "overlay", "fetch": {"type": "wms", "version": "1.3.0", "url": url or f"{base}/keyed", "params": {"LAYERS": "x"}, "projection": "equirectangular"},
+                     "time": {"mode": "latest", "basis": "fetched", "from": "fetched", "step": "PT10M"}, "refresh": 300, "history": "PT1H", "size": [64, 32], "coverage": "global"}
+            return {"layer": layer, "source": {**keyed_source, **({"auth": auth} if auth else {})}, "confirm_rights": True}
+        def sent(n=1):
+            return [(r[1].get("k"), r[2].get("X-Key")) for r in source.requests if r[0] == "keyed"][-n:]
+        stored_before = dict(manager.settings["keys"])
+        manager._budget.clear()  # noqa: SLF001
+        asked = source.count("keyed")
+        tried = await manager.async_try("user_keyed", keyed())
+        check("a new layer that needs a key is not tested without one, and nothing is sent", tried.get("ok") is False and "enter the key" in str(tried.get("error")) and source.count("keyed") == asked, json.dumps(tried))
+        tried = await manager.async_try("user_keyed", keyed(), "GOODKEY")
+        check("a key typed for the test is sent with it", tried.get("ok") is True and sent() == [("GOODKEY", None)], json.dumps({k: v for k, v in tried.items() if k != "picture"}))
+        tried = await manager.async_try("user_keyed", keyed(**{"in": "header", "name": "X-Key"}), "GOODKEY")
+        check("as a header where the layer says so", tried.get("ok") is True and sent() == [(None, "GOODKEY")], str(sent()))
+        check("and is stored nowhere", manager.settings["keys"] == stored_before and "GOODKEY" not in json.dumps(manager.settings) and manager._trial is None and "GOODKEY" not in manager._keys())  # noqa: SLF001
+        tried = await manager.async_try("user_keyed", keyed(), "WRONG-KEY+1")
+        check("a typed key is taken out of the error the source sends back", tried.get("ok") is False and "WRONG-KEY" not in str(tried.get("error")) and "WRONG-KEY%2B1" not in str(tried.get("error")) and "***" in str(tried.get("error")), json.dumps(tried))
+        error = await manager.async_set({"user_layers": {"user_keyed": keyed()}, "keys": {"user_keyed": "STOREDKEY"}})
+        check("a layer and its key are saved in one change", error is None and manager.settings["keys"].get("user_keyed") == "STOREDKEY", str(error))
+        manager._budget.clear()  # noqa: SLF001
+        tried = await manager.async_try("user_keyed", keyed())
+        check("a test of a saved layer sends its stored key to the same host", sent() == [("STOREDKEY", None)], str(sent()))
+        asked = source.count("keyed")
+        tried = await manager.async_try("user_keyed", keyed(f"http://localhost:{port}/keyed"))
+        check("and never to another host: the test asks for a key, and sends nothing", tried.get("ok") is False and "enter the key" in str(tried.get("error")) and source.count("keyed") == asked, json.dumps(tried))
+        manager.hold(["user_keyed"])
+        await go("user_keyed")
+        status = manager.status()["layers"]["user_keyed"]
+        check("a stored key is taken out of an error the source sends back", sent() == [("STOREDKEY", None)] and status["error"] and "STOREDKEY" not in status["error"] and "***" in status["error"], str(status["error"]))
+        check("a key is in nothing a browser reads", "STOREDKEY" not in json.dumps([policy.public_catalogue(manager.catalogue, manager.settings), manager.status(), policy.masked_settings(manager.settings)]))
+        await manager.async_set({"user_layers": {"user_keyed": None}})
+
+        # Switching user layers off and on again loses nothing.
+        await manager.async_set({"keys": {"user_tiles": "TILEKEY"}, "layers": {"user_tiles": {"history": "PT3H"}}})
+        await manager.async_set({"allow_user_layers": False})
+        check("off, a user layer's state and key wait", manager.settings["layers"].get("user_tiles") == {"enabled": True, "history": "PT3H"} and manager.settings["keys"].get("user_tiles") == "TILEKEY" and "user_tiles" not in manager.catalogue["layers"], json.dumps(manager.settings["layers"].get("user_tiles")))
+        again = policy.read_settings(json.loads(json.dumps(manager.settings)), manager.base)
+        check("and a restart while off keeps them", again["layers"].get("user_tiles") == {"enabled": True, "history": "PT3H"} and again["keys"].get("user_tiles") == "TILEKEY")
+        await manager.async_set({"allow_user_layers": True})
+        check("on again, the layer is as it was: enabled, with its own source back in place of the built-in one", manager._usable("user_tiles") and manager.feed("test_clouds")["source"] == "user_swap")  # noqa: SLF001
+        await manager.async_set({"keys": {"user_tiles": None}, "layers": {"user_tiles": {"history": None}}})
+
         # A day of failures pauses a user layer; resuming tries again.
         source.fail = True
         manager._st("user_tiles")["failing_since"] = time.time() - policy.PAUSE_AFTER - 10  # noqa: SLF001
@@ -647,6 +709,14 @@ async def main():
         check("a feed of your own is read as GeoJSON: title, severity, kind from its words; a feature with no shape is left out", error is None and own_state == "ok" and len(own_got["areas"]) == 1 and one.get("title") == "Flood Warning for Test County" and one.get("severity") == 2 and one.get("kind") == "warning" and one.get("area") == "Test County", f"{error} {json.dumps({k: v for k, v in one.items() if k != 'shape'})}")
         listed = manager.area_list()
         check("it is listed with its own credit", listed["user_own_alerts"]["user"] is True and listed["user_own_alerts"]["credit"]["credit"] == "Own credit" and listed["user_own_alerts"]["enabled"] is True)
+        source.fail = True
+        manager._ast("user_own_alerts")["next"] = 0.0  # noqa: SLF001
+        await look()
+        source.fail = False
+        check("why a feed of your own failed is for an administrator only", "500" in str(manager.area_list()["user_own_alerts"]["error"]) and manager.area_list(False)["user_own_alerts"]["error"] == manager_module.HIDDEN_ERROR
+              and manager.area_answer("user_own_alerts", "en", False)[1]["error"] == manager_module.HIDDEN_ERROR and "plain=1" not in json.dumps([manager.area_list(False), manager.area_answer("user_own_alerts", "en", False)[1]]))
+        error = await manager.async_set({"user_areas": {"user_own_alerts": {**own_feed, "url": f"{base}/alerts?plain=1&token=abc"}}})
+        check("a feed address that holds a key is refused", isinstance(error, str) and "holds a key" in error, str(error))
         error = await manager.async_set({"user_areas": {"user_own_alerts": None}})
         check("removing it takes it out of the list and its file with it", error is None and "user_own_alerts" not in manager.area_list() and not os.path.exists(os.path.join(manager.root, "areas", "user_own_alerts.json")), str(error))
         await manager.async_set({"areas": {"test_alerts": {"enabled": False}}})

@@ -38,6 +38,8 @@ USE_WRITE_EVERY = 600.0
 RETRY_AFTER = 10
 # The layer name a test of a user layer runs under: nothing of it is stored.
 TRIAL = "user__trial"
+# What a user who is no administrator reads in place of a user layer's error: the real text can name its host
+HIDDEN_ERROR = "the last fetch failed"
 # An area feed counts as in use this long after the last page asked for it (a page that
 # cannot hold a subscription open still keeps it fresh)
 AREA_USE = 900.0
@@ -183,7 +185,9 @@ class WeatherManager:
         return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "failing_since": None})
 
     def _keys(self) -> list:
-        return list(self.settings["keys"].values())
+        """Every key an error text must not hold: the stored ones, and one typed for a test in progress."""
+        trial = [self._trial["key"]] if self._trial is not None and self._trial.get("key") else []
+        return [*self.settings["keys"].values(), *trial]
 
     def _usable(self, layer: str) -> bool:
         state = policy.layer_state(self.catalogue, self.settings, layer)
@@ -254,10 +258,16 @@ class WeatherManager:
     def _area_refresh(self, fid: str, feed: dict) -> int:
         return areas.refresh_of(fid, feed, self.settings["areas"])
 
-    def area_list(self) -> dict:
-        return areas.public_feeds(self.feeds, self.settings["areas"], self.catalogue["sources"], self._area_state)
+    def area_list(self, admin: bool = True) -> dict:
+        """The feed list of the contract. Only an administrator reads why a feed of their own failed."""
+        out = areas.public_feeds(self.feeds, self.settings["areas"], {sid: {k: v for k, v in source.items() if k != "auth"} for sid, source in self.catalogue["sources"].items()}, self._area_state)
+        if not admin:
+            for feed in out.values():
+                if feed["user"] and feed["error"]:
+                    feed["error"] = HIDDEN_ERROR
+        return out
 
-    def area_answer(self, fid: str, asked_language) -> tuple[str, dict | None, str | None]:
+    def area_answer(self, fid: str, asked_language, admin: bool = True) -> tuple[str, dict | None, str | None]:
         """("unknown" | "disabled" | "ok", the page's answer, its tag). Asking counts as use."""
         feed = self.feeds.get(fid)
         if feed is None:
@@ -279,7 +289,7 @@ class WeatherManager:
         source = self.catalogue["sources"].get(feed["source"]) or {}
         payload.update(name=feed["name"], refresh=self._area_refresh(fid, feed), credit={k: v for k, v in source.items() if k != "auth"})
         if state["error"]:
-            payload["error"] = state["error"]
+            payload["error"] = state["error"] if admin or not feed.get("user") else HIDDEN_ERROR
         return "ok", payload, areas.etag(payload)
 
     async def _check_areas(self, fid: str, feed: dict) -> None:
@@ -303,7 +313,7 @@ class WeatherManager:
                 else:
                     read, dropped, problem = await self.hass.async_add_executor_job(areas.digest, body, feed["reader"], now)
                     if problem:
-                        outcome = problem
+                        outcome = policy.redact(problem, self._keys())
                     else:
                         state.update(areas=read, dropped=dropped, fetched=now)
                         await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "dropped": dropped})
@@ -313,7 +323,7 @@ class WeatherManager:
             raise
         except Exception as err:  # noqa: BLE001 - one feed's trouble must not stop the schedule
             _LOGGER.exception("LCARdS: weather areas %s", fid)
-            outcome = f"{type(err).__name__}: {err}"
+            outcome = policy.redact(f"{type(err).__name__}: {err}", self._keys())
         finally:
             self._area_busy.discard(fid)
         now = time.time()
@@ -360,6 +370,9 @@ class WeatherManager:
         try:
             async with self._slots:
                 outcome = await self._check_once(layer, feed, force)
+            if outcome not in (None, "wait"):
+                # (an error that is returned can repeat a key as well as one that is raised: a WMS exception text does)
+                outcome = policy.redact(outcome, self._keys())
         except FetchError as err:
             outcome = policy.redact(err, self._keys())
         except asyncio.CancelledError:
@@ -442,7 +455,7 @@ class WeatherManager:
             return await async_get(async_get_clientsession(self.hass), request, limit)
         if self._guarded is None:
             self._guarded = guarded_session(lambda: bool(self.settings["allow_local_sources"]))
-        auth = self.catalogue["sources"].get(feed["source"], {}).get("auth") or {}
+        auth = self._auth(feed)[0] or {}
         secret = (auth["name"],) if auth.get("in") == "header" and auth.get("name") else ()
         return await async_get_guarded(self._guarded, request, bool(self.settings["allow_local_sources"]), limit, secret)
 
@@ -455,6 +468,9 @@ class WeatherManager:
         return allowed
 
     def _auth(self, feed: dict) -> tuple:
+        """(where a feed's key goes, the key). A test has its own of both: the layer as written, not the saved one."""
+        if self._trial is not None and feed is self._trial["feed"]:
+            return self._trial["auth"], self._trial["key"]
         source = self.catalogue["sources"].get(feed["source"], {})
         return source.get("auth"), self.settings["keys"].get(feed["source"])
 
@@ -610,8 +626,12 @@ class WeatherManager:
         await self._store(layer, feed, frame, body)
         return None
 
-    async def async_try(self, lid, entry) -> dict:
+    async def async_try(self, lid, entry, key=None) -> dict:
         """Test a user layer as written: fetch its newest picture through the same guards and budgets, store nothing.
+
+        ``key`` is a key to test with. It is sent to the source and kept nowhere: not
+        stored, not logged, and taken out of the error text. Without one the stored key
+        is sent, and only to the host it was stored for (``policy.trial_key``).
 
         Returns ``{"ok": True, "picture": a data URL (at most 1024 wide), "width", "height",
         "bytes", "requests", "seconds", "time", "extent"}`` or ``{"ok": False, "error"}``.
@@ -624,12 +644,16 @@ class WeatherManager:
         made, problem = policy.read_user_layer(lid, entry.get("layer"), entry.get("source"), self.base, bool(self.settings["allow_local_sources"]))
         if made is None:
             return {"ok": False, "error": problem}
-        layer = made[0]
+        layer, source = made
+        secret = policy.trial_key(self.settings, lid, layer, key)
+        if source.get("requires_key") and not secret:
+            return {"ok": False, "error": "this source needs a key: enter the key to test with (a stored key is only sent to the address it was stored for)"}
         feed = {k: layer[k] for k in ("source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in layer}
         feed["user"] = True
         started = time.time()
+        hidden = [*self.settings["keys"].values(), secret]
         trial = self._trial = {
-            "feed": feed, "index": cache.empty_index(), "frame": None, "data": None, "requests": 0,
+            "feed": feed, "auth": source.get("auth"), "key": secret, "index": cache.empty_index(), "frame": None, "data": None, "requests": 0,
             "state": {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "failing_since": None},
         }
         try:
@@ -642,7 +666,8 @@ class WeatherManager:
         except FetchError as err:
             error = str(err)
         except Exception as err:  # noqa: BLE001 - a test reports whatever went wrong
-            _LOGGER.debug("LCARdS weather: a user layer test failed", exc_info=True)
+            # (no traceback in the log: an exception can carry the address it was sent to, key and all)
+            _LOGGER.debug("LCARdS weather: a user layer test failed (%s)", type(err).__name__)
             error = f"{type(err).__name__}: {err}"
         finally:
             self._trial = None
@@ -650,7 +675,7 @@ class WeatherManager:
         if error == "wait":
             error = "the request limit for this host is used up for now: try again later"
         if error:
-            return {"ok": False, "error": error, "requests": trial["requests"]}
+            return {"ok": False, "error": policy.redact(error, hidden), "requests": trial["requests"]}
         frame, data = trial["frame"], trial["data"]
         if frame is None or data is None:
             return {"ok": False, "error": "the source answered with an empty picture", "requests": trial["requests"]}
@@ -849,12 +874,15 @@ class WeatherManager:
         except FetchError as err:
             outcome = policy.redact(err, self._keys())
         if outcome not in (None, "wait"):
-            state.update(error=outcome, error_at=time.time())
+            state.update(error=policy.redact(outcome, self._keys()), error_at=time.time())
 
     # ── Status and administration ────────────────────────────────────────────
 
-    def status(self) -> dict:
-        """Per layer: last fetch, next fetch, bytes cached, last error. Never a key."""
+    def status(self, admin: bool = True) -> dict:
+        """Per layer: last fetch, next fetch, bytes cached, last error. Never a key.
+
+        Only an administrator reads why a user layer failed: the text can name its host.
+        """
         now = time.time()
         layers = {}
         total = 0
@@ -874,7 +902,7 @@ class WeatherManager:
                 "frames": len(index["frames"]),
                 "newest": policy.iso(index["frames"][-1]["time"]) if index["frames"] else None,
                 "bytes": sum(f.get("bytes", 0) for f in index["frames"]),
-                "error": state["error"],
+                "error": HIDDEN_ERROR if state["error"] and not admin and feed and feed.get("user") else state["error"],
                 "error_at": policy.iso(state["error_at"]),
             }
         return {"contract": policy.CONTRACT, "layers": layers, "bytes": total, "cache_max_mb": self.settings["cache_max_mb"]}

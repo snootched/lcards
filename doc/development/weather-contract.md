@@ -182,6 +182,8 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 
 - Its layer id and its source id start with `user_`. The source entry holds the credit text and link the user supplied; both are required.
 - It is fetched, cached and served exactly as a built-in layer. In the catalogue a consumer reads, the layer and its source carry `"user": true`.
+- Where it is fetched from is not in the catalogue a consumer reads: a user feed there has no `fetch` and no `time.sidecar`, its layer's `legend.image` is `true` (the picture is at the legend route) and no source has `auth`. Everything else a consumer uses is there (`time`, `refresh`, `size`, `coverage`, `extent`, `history`). Only an administrator reads the addresses, in the settings.
+- An address a user writes may not hold a key: a query parameter named `key`, `apikey`, `appid`, `token`, `secret`, `password`, `signature` or the like is refused, in `fetch.url`, `fetch.params`, `time.sidecar.url` and `legend.image`. The key goes in the settings, placed by the source's `auth`.
 - It exists only while the administrator allows user layers; switched off, the layer is not in the catalogue and its address is never asked for.
 - With `replaces` set to a built-in id it becomes one more source of that layer, selected, so an existing console keeps working. Removing it restores the previous source.
 
@@ -222,7 +224,7 @@ The same data is available over the WebSocket connection:
 | `lcards/weather/catalogue` | Any signed-in user | The catalogue with `enabled` and `available` |
 | `lcards/weather/frames` | Any signed-in user | The frame list of one layer |
 | `lcards/weather/request` | any signed-in user | Asks for the frame at `time` (left out: the newest) without loading it: `{ state: cached, time }`, `{ state: fetching }` (the source offers it; `weather_frame` announces it), `{ state: none }` or `{ state: disabled }`. What a display uses for a time the cache lacks, in place of polling the frame's address |
-| `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included |
+| `lcards/weather/status` | Any signed-in user | Per layer: last fetch, next fetch, bytes cached, last error. Keys are never included. The error of a user layer can name its host, so anyone but an administrator reads `the last fetch failed` in its place; the same holds for an area feed of the user's own |
 | `lcards/weather/subscribe` | Any signed-in user | Holds the named `layers` in use for as long as the subscription is open |
 
 When a new frame is stored the integration fires `lcards_event` with `action: weather_frame`, `layer`, `time` and `run`, so cards refresh without polling. A layer whose cache was cleared fires it with `time: null`. When an administrator changes the weather settings (a layer enabled, another source chosen) it fires `action: weather_settings`, and consumers read the catalogue again.

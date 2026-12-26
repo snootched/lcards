@@ -764,6 +764,149 @@ out = {
     assert.deepEqual(out.pause, [false, false, true]);
 });
 
+test('user layers: a signed-in user who is no administrator reads no address and no key of one', { skip }, () => {
+    const out = py(`${USER_SETUP}
+swap, _ = add()
+both, err = add(swap, id="user_snow", layer={"replaces": None, "name": "Snow", "legend": {"image": "https://legend.example.net/snow.png"},
+    "fetch": {"type": "image", "url": "https://pictures.example.net/snow.png", "projection": "equirectangular"},
+    "time": {"mode": "latest", "basis": "published", "from": "sidecar", "step": "PT1H", "sidecar": {"url": "https://side.example.net/time.json", "field": "t"}}})
+both, err2 = policy.merge_settings(both, {"keys": {lid: "SECRETKEY", "user_snow": "OTHERKEY"}}, cat)
+eff = policy.effective_catalogue(cat, both)
+seen = policy.public_catalogue(eff, both)
+snow = seen["layers"]["user_snow"]
+radar = seen["layers"]["radar_north_america"]
+out = {
+  "err": [err, err2],
+  "text": json.dumps(seen),
+  "snow_feed": sorted(snow["sources"][0]), "snow_time": snow["sources"][0]["time"], "legend": snow.get("legend"),
+  "radar_feeds": [[f["source"], "fetch" in f, f.get("user")] for f in radar["sources"]],
+  "radar_kept": [radar["sources"][1].get(k) for k in ("refresh", "size", "coverage", "extent", "history", "replaces")],
+  "source": seen["sources"]["user_snow"], "built_in_fetch": "fetch" in seen["layers"]["clouds"]["sources"][0],
+  "internal": [eff["layers"]["user_snow"]["sources"][0]["fetch"]["url"], eff["layers"]["user_snow"]["legend"]["image"], eff["sources"][lid]["auth"]],
+  "admin": policy.masked_settings(both)["user"]["layers"]["user_snow"]["fetch"]["url"],
+}`, { doc: catalogueDoc, user: userDoc });
+    assert.deepEqual(out.err, [null, null]);
+    for (const secret of ['radar.example.org/tiles', 'pictures.example.net', 'side.example.net', 'legend.example.net', 'SECRETKEY', 'OTHERKEY', 'apikey']) {
+        assert.ok(!out.text.includes(secret), `the catalogue every user reads does not hold ${secret}`);
+    }
+    assert.ok(!out.snow_feed.includes('fetch'), 'a user layer\'s feed has no fetch');
+    assert.deepEqual(out.snow_time, { mode: 'latest', basis: 'published', from: 'sidecar', step: 'PT1H' }, 'its time keeps what a card needs, without the time file\'s address');
+    assert.deepEqual(out.legend, { image: true }, 'a card still learns there is a legend picture (it asks the integration for it)');
+    assert.deepEqual(out.radar_feeds, [['eccc', true, null], [USER, false, true]], 'a user source of a built-in layer has no fetch either; the built-in one keeps its own');
+    assert.deepEqual(out.radar_kept, [600, [1024, 906], [-10.5, 49.5, 2.5, 61.0], 'coverage', 'PT2H', true], 'what a card and the page use is still there');
+    assert.deepEqual(out.source, { name: 'My regional radar', url: 'https://radar.example.org/about', credit: 'Radar data: Example Weather Service', credit_short: 'Example Weather Service', requires_key: true, user: true }, 'the credit and its link are public; where the key goes is not');
+    assert.equal(out.built_in_fetch, true);
+    // the integration itself, and the administrator's settings, still have everything
+    assert.deepEqual(out.internal, ['https://pictures.example.net/snow.png', 'https://legend.example.net/snow.png', { in: 'query', name: 'apikey' }]);
+    assert.equal(out.admin, 'https://pictures.example.net/snow.png');
+});
+
+test('user layers: an address that names a key is refused, and says to use the key field', { skip }, () => {
+    const out = py(`${USER_SETUP}
+def url(u, **more):
+    return add(layer={"replaces": None, "fetch": {"type": "xyz", "url": u, "projection": "web_mercator", **more}})[1]
+base = "https://tiles.example.org/{time}/{z}/{x}/{y}.png"
+names = ["key", "KEY", "appid", "apikey", "api_key", "api-key", "APPID", "token", "access_token", "auth", "secret", "client_secret", "password", "sig", "signature", "subscription-key", "x-api-key", "license_key"]
+out = {
+  "names": [url(base + "?" + n + "=abc") for n in names],
+  "second": url(base + "?style=dark&appid=abc"),
+  "fine": [url(base + "?style=dark&v=2"), url(base + "?monkey=1&keyboard=2&tokens=3")],
+  "params": add(layer={"replaces": None, "fetch": {"type": "wms", "version": "1.3.0", "url": "https://maps.example.org/wms", "params": {"LAYERS": "x", "TIME": "{time}", "apikey": "abc"}, "projection": "equirectangular"}})[1],
+  "sidecar": add(layer={"time": {"mode": "latest", "basis": "published", "from": "sidecar", "step": "PT1H", "sidecar": {"url": "https://example.org/time.json?token=abc", "field": "t"}}, "fetch": {"type": "image", "url": "https://example.org/a.png", "projection": "equirectangular"}}, source={"requires_key": False, "auth": None})[1],
+  "legend": add(layer={"legend": {"image": "https://example.org/legend.png?key=abc"}})[1],
+  "problem": [policy.key_problem("https://a.example.org/x?appid=1"), policy.key_problem("https://a.example.org/x?a=1"), policy.key_problem("https://a.example.org/x"), policy.key_problem("https://a.example.org/x", {"Token": "1"})],
+  # (a redirect is the provider's own doing: a signed address there is not the user's key)
+  "hop": policy.next_hop("https://a.example.org/x", "https://cdn.example.org/y?X-Amz-Signature=abc&token=1", 0),
+}`, { doc: catalogueDoc, user: userDoc });
+    for (const [i, why] of out.names.entries()) assert.match(String(why), /fetch\.url: the address holds a key \("[^"]+"\): leave it out and enter the key in the key field/, `name ${i}`);
+    assert.match(out.second, /holds a key \("appid"\)/);
+    assert.deepEqual(out.fine, [null, null], 'ordinary parameters pass, and so do names that only contain such a word');
+    assert.match(out.params, /fetch\.params: the address holds a key \("apikey"\)/);
+    assert.match(out.sidecar, /time\.sidecar\.url: the address holds a key \("token"\)/);
+    assert.match(out.legend, /legend\.image: the address holds a key \("key"\)/);
+    assert.equal(out.problem[1], null);
+    assert.equal(out.problem[2], null);
+    assert.match(out.problem[0], /"appid"/);
+    assert.match(out.problem[3], /"Token"/);
+    assert.equal(out.hop[1], null);
+});
+
+test('user layers: short and odd forms of a numeric address are refused by the first check too', { skip }, () => {
+    const out = py(`
+urls = ["https://127.1/a", "https://0177.0.0.1/a", "https://0x7f.1/a", "https://0x7f000001/a", "https://2130706433/a", "https://127.0.1/a", "https://10.1/a", "https://1.2.3.4.5/a", "https://example.123/a", "https://0x7F.0.0.1/a", "https://127.0.0.1./a"]
+out = {"refused": [policy.url_problem(u) for u in urls],
+       "names": [policy.url_problem(u) for u in ["https://1.example.org/a", "https://123.example.org/a", "https://tiles.example.org:8443/a", "https://8.8.8.8/a", "https://0x.example.org/a"]],
+       "hop": policy.next_hop("https://a.example.org/x", "https://127.1/y", 0),
+       "local": policy.url_problem("http://127.1/a", True)}`);
+    for (const [i, why] of out.refused.entries()) assert.match(String(why), /local network|not a host name/, `address ${i} is refused`);
+    assert.deepEqual(out.names, [null, null, null, null, null], 'a name with digits in it, and a plain public address, still pass');
+    assert.equal(out.hop[0], null);
+    assert.equal(out.local, null, 'with local sources allowed nothing is judged by where it points');
+});
+
+test('user layers: switching them off and on, or a restart while off, loses no layer\'s state and no key', { skip }, () => {
+    const out = py(`${USER_SETUP}
+s, _ = add()
+s, _ = add(s, id="user_snow", layer={"replaces": None, "name": "Snow"})
+s, e1 = policy.merge_settings(s, {"keys": {lid: "K1", "user_snow": "K2"}, "layers": {"radar_north_america": {"enabled": True, "source": lid}, "user_snow": {"history": "PT3H"}}}, cat)
+s = {**s, "paused": {"user_snow": 5.0}}
+off, e2 = policy.merge_settings(s, {"allow_user_layers": False}, cat)
+restarted = policy.read_settings(json.loads(json.dumps(off)), cat)
+eff_off = policy.effective_catalogue(cat, restarted)
+other, e3 = policy.merge_settings(restarted, {"layers": {"clouds": {"enabled": True}}, "cache_max_mb": 200}, cat)
+back, e4 = policy.merge_settings(other, {"allow_user_layers": True}, cat)
+eff = policy.effective_catalogue(cat, back)
+out = {
+  "errors": [e1, e2, e3, e4],
+  "off_ignored": [lid in eff_off["sources"], "user_snow" in eff_off["layers"], policy.feed_of(eff_off, restarted, "radar_north_america")["source"], policy.layer_state(eff_off, restarted, "radar_north_america")],
+  "off_unknown": policy.merge_settings(off, {"layers": {"user_snow": {"enabled": False}}}, cat)[1],
+  "off_key": policy.merge_settings(off, {"keys": {"user_snow": "X"}}, cat)[1],
+  "back": [back["layers"].get("user_snow"), back["layers"].get("radar_north_america"), back["keys"], back["paused"], sorted(back["user"]["layers"])],
+  "in_use": policy.feed_of(eff, back, "radar_north_america")["source"],
+  "ghost": policy.read_settings({**json.loads(json.dumps(off)), "layers": {"user_ghost": {"enabled": True}, "nope": {"enabled": True}}, "keys": {"user_ghost": "K", "nope": "K"}}, cat),
+  "removed_while_off": policy.merge_settings(off, {"user_layers": {"user_snow": None}}, cat)[0],
+}`, { doc: catalogueDoc, user: userDoc });
+    assert.deepEqual(out.errors, [null, null, null, null]);
+    // off: nothing of a user layer is in use, and a built-in layer is back on its own source
+    assert.deepEqual(out.off_ignored.slice(0, 3), [false, false, 'eccc']);
+    assert.deepEqual(out.off_ignored[3], { enabled: true, available: true, source: 'eccc' });
+    assert.match(out.off_unknown, /layers\.user_snow: unknown layer/);
+    assert.match(out.off_key, /keys\.user_snow: unknown source/);
+    // on again, after a restart and other changes in between: as it was
+    assert.deepEqual(out.back, [{ enabled: true, history: 'PT3H' }, { enabled: true, source: USER }, { [USER]: 'K1', user_snow: 'K2' }, { user_snow: 5.0 }, [USER, 'user_snow']]);
+    assert.equal(out.in_use, USER);
+    // what belongs to no layer at all is still dropped
+    assert.deepEqual(Object.keys(out.ghost.layers), []);
+    assert.deepEqual(out.ghost.keys, {});
+    // removing a layer while they are off still takes its state and key
+    assert.deepEqual([out.removed_while_off.layers.user_snow, out.removed_while_off.keys.user_snow, out.removed_while_off.paused.user_snow], [undefined, undefined, undefined]);
+});
+
+test('user layers: a test sends the typed key, or the stored one only to the host it was stored for', { skip }, () => {
+    const out = py(`${USER_SETUP}
+s, _ = add()
+s, _ = policy.merge_settings(s, {"keys": {lid: "STORED"}}, cat)
+layer = s["user"]["layers"][lid]
+moved = {**layer, "fetch": {**layer["fetch"], "url": "https://elsewhere.example.net/{time}/{z}/{x}/{y}.png"}}
+path = {**layer, "fetch": {**layer["fetch"], "url": "https://radar.example.org/v2/{time}/{z}/{x}/{y}.png"}}
+port = {**layer, "fetch": {**layer["fetch"], "url": "https://radar.example.org:8443/tiles/{time}/{z}/{x}/{y}.png"}}
+out = {
+  "same": policy.trial_key(s, lid, layer, None), "path": policy.trial_key(s, lid, path, None),
+  "moved": policy.trial_key(s, lid, moved, None), "port": policy.trial_key(s, lid, port, None),
+  "typed": [policy.trial_key(s, lid, moved, "TYPED"), policy.trial_key(s, lid, layer, "TYPED"), policy.trial_key(s, "user_new", layer, "TYPED")],
+  "new": policy.trial_key(s, "user_new", layer, None), "blank": policy.trial_key(s, lid, layer, ""),
+  "redact": [policy.redact("GET https://a.example.org/x?appid=S3CRET failed", ["S3CRET"]), policy.redact("bad https://a.example.org/x?k=a%2Bb%2Fc%3D and a+b/c=", ["a+b/c="]), policy.redact("nothing here", ["", None])],
+}`, { doc: catalogueDoc, user: userDoc });
+    assert.equal(out.same, 'STORED');
+    assert.equal(out.path, 'STORED', 'another path on the same host is the same source');
+    assert.equal(out.moved, null, 'a stored key is never sent to another host');
+    assert.equal(out.port, null);
+    assert.deepEqual(out.typed, ['TYPED', 'TYPED', 'TYPED'], 'a key typed for the test is the one sent');
+    assert.equal(out.new, null);
+    assert.equal(out.blank, 'STORED');
+    assert.deepEqual(out.redact, ['GET https://a.example.org/x?appid=*** failed', 'bad https://a.example.org/x?k=*** and ***', 'nothing here'], 'a key is taken out of a text as written and as an address carries it');
+});
+
 test('user layers: the hourly budget to one host counts frames and requests', { skip }, () => {
     const out = py(`
 frames, requests = [], []

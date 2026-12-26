@@ -20,7 +20,7 @@ import math
 import re
 from calendar import timegm
 from time import gmtime, strftime
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, quote_plus, urljoin, urlsplit
 
 from . import areas
 
@@ -305,8 +305,30 @@ def public_catalogue(catalogue: dict, settings: dict) -> dict:
     """What a browser gets: the catalogue with ``enabled``, ``available`` and ``source`` on each layer."""
     layers = {}
     for lid, layer in catalogue["layers"].items():
-        layers[lid] = {**layer, **layer_state(catalogue, settings, lid)}
-    return {"contract": CONTRACT, "sources": catalogue["sources"], "layers": layers}
+        entry = {**layer, **layer_state(catalogue, settings, lid)}
+        entry["sources"] = [_public_feed(feed) for feed in layer["sources"]]
+        if layer.get("user") and isinstance(layer.get("legend"), dict) and layer["legend"].get("image"):
+            # (a card only needs to know there is one: it asks the legend endpoint for the picture)
+            entry["legend"] = {**layer["legend"], "image": True}
+        layers[lid] = entry
+    # Where a key goes is nobody's business but the fetcher's.
+    sources = {sid: {k: v for k, v in source.items() if k != "auth"} for sid, source in catalogue["sources"].items()}
+    return {"contract": CONTRACT, "sources": sources, "layers": layers}
+
+
+def _public_feed(feed: dict) -> dict:
+    """A feed as any signed-in user may read it.
+
+    A user layer's addresses are an administrator's (they may be private, and
+    people do type keys into them): its ``fetch`` and its time file are left
+    out. The administrator's page reads them from the settings instead.
+    """
+    if not feed.get("user"):
+        return feed
+    out = {k: v for k, v in feed.items() if k != "fetch"}
+    if isinstance(out.get("time"), dict):
+        out["time"] = {k: v for k, v in out["time"].items() if k != "sidecar"}
+    return out
 
 
 # ── Settings ─────────────────────────────────────────────────────────────────
@@ -338,7 +360,9 @@ def read_settings(raw, base: dict) -> dict:
         kept, problem = read_user_layer(lid, layer, source, base, out["allow_local_sources"])
         if problem is None and len(out["user"]["layers"]) < MAX_USER_LAYERS:
             out["user"]["layers"][lid], out["user"]["sources"][lid] = kept
-    catalogue = effective_catalogue(base, out)
+    # What is kept is judged with the user's layers counted in, allowed or not: switching
+    # them off only stops their use, and on again everything is as it was.
+    catalogue = effective_catalogue(base, {**out, "allow_user_layers": True})
     for lid, since in (raw.get("paused") or {}).items():
         if lid in out["user"]["layers"] and isinstance(since, (int, float)):
             out["paused"][lid] = float(since)
@@ -360,7 +384,7 @@ def read_settings(raw, base: dict) -> dict:
     cap = raw.get("cache_max_mb")
     if isinstance(cap, (int, float)) and not isinstance(cap, bool):
         out["cache_max_mb"] = int(min(MAX_CACHE_MB, max(MIN_CACHE_MB, cap)))
-    out["areas"] = areas.read_settings(raw.get("areas"), base.get("areas") or {}, url_problem, out["allow_user_layers"], out["allow_local_sources"])
+    out["areas"] = areas.read_settings(raw.get("areas"), base.get("areas") or {}, written_problem, out["allow_user_layers"], out["allow_local_sources"])
     return out
 
 
@@ -392,7 +416,7 @@ def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, st
             if not isinstance(changes[name], bool):
                 return None, f"{name}: true or false"
             out[name] = changes[name]
-    out["areas"], problem = areas.merge_settings(settings.get("areas") or areas.empty_settings(), changes, base.get("areas") or {}, url_problem, out["allow_user_layers"], out["allow_local_sources"])
+    out["areas"], problem = areas.merge_settings(settings.get("areas") or areas.empty_settings(), changes, base.get("areas") or {}, written_problem, out["allow_user_layers"], out["allow_local_sources"])
     if problem:
         return None, problem
     if "user_layers" in changes:
@@ -434,12 +458,15 @@ def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, st
         _kept, problem = read_user_layer(lid, out["user"]["layers"][lid], out["user"]["sources"].get(lid), base, out["allow_local_sources"])
         if problem:
             return None, f"user_layers.{lid}: {problem}"
-    catalogue = effective_catalogue(base, out)
+    # What is kept is judged with the user's layers counted in, allowed or not (their state and
+    # keys wait for the switch to come back on); what is changed, against the catalogue in use.
+    known = effective_catalogue(base, {**out, "allow_user_layers": True})
     for lid in list(out["layers"]):
-        if lid not in catalogue["layers"]:
+        if lid not in known["layers"]:
             del out["layers"][lid]
-        elif out["layers"][lid].get("source") and not any(f["source"] == out["layers"][lid]["source"] for f in catalogue["layers"][lid]["sources"]):
+        elif out["layers"][lid].get("source") and not any(f["source"] == out["layers"][lid]["source"] for f in known["layers"][lid]["sources"]):
             del out["layers"][lid]["source"]
+    catalogue = effective_catalogue(base, out)
     for written, entry in (changes.get("layers") or {}).items():
         lid = layer_id(catalogue, written)
         if lid is None:
@@ -505,7 +532,9 @@ def redact(text, keys) -> str:
     out = str(text)
     for key in keys or ():
         if key:
-            out = out.replace(key, "***")
+            # (as written, and as an address carries it)
+            for form in {str(key), quote(str(key), safe=""), quote_plus(str(key))}:
+                out = out.replace(form, "***")
     return out[:500]
 
 
@@ -1099,7 +1128,62 @@ def url_problem(url, allow_local: bool = False) -> str | None:
         return "the address is on the local network" if address_is_local(host) else None
     if "." not in host or host.endswith(_LOCAL_SUFFIXES):
         return "the address is on the local network"
+    if _NUMBER.match(host.rsplit(".", 1)[-1]):
+        # 127.1, 0177.0.0.1, 0x7f.1: forms of a numeric address that some resolvers read
+        # and this check cannot judge. No real name ends in a number.
+        return "the address is not a host name: write a numeric address as four plain numbers"
     return None
+
+
+_NUMBER = re.compile(r"^(?:\d+|0x[0-9a-f]*)$")
+# Query names that mean a key, with case and punctuation taken out; and the last word of a
+# name written in several (api_key, access-token, client_secret).
+_KEY_NAMES = frozenset((
+    "key", "apikey", "appkey", "appid", "accesskey", "licensekey", "licencekey", "subscriptionkey", "xapikey",
+    "token", "accesstoken", "authtoken", "apitoken", "auth", "authorization", "secret", "clientsecret", "apisecret",
+    "password", "passwd", "pwd", "sig", "signature"))
+_KEY_WORDS = ("key", "token", "secret", "password")
+
+
+def key_problem(url, params=None) -> str | None:
+    """Why an address as written is refused for holding a key, or None.
+
+    A key belongs in the key field: stored apart, masked, sent only to its
+    source and taken out of every error text. One typed into the address is
+    none of that. (Only what a user writes is judged this way: a redirect to a
+    signed address is the provider's doing.)
+    """
+    try:
+        names = [name for name, _value in parse_qsl(urlsplit(str(url or "")).query, keep_blank_values=True)]
+    except ValueError:
+        names = []
+    for name in [*names, *(params or {})]:
+        words = [w for w in re.split(r"[^a-z0-9]+", str(name).lower()) if w]
+        if "".join(words) in _KEY_NAMES or (words and words[-1] in _KEY_WORDS):
+            return f'the address holds a key ("{name}"): leave it out and enter the key in the key field'
+    return None
+
+
+def written_problem(url, allow_local: bool = False) -> str | None:
+    """``url_problem`` for an address a user wrote, which may not hold a key either."""
+    return url_problem(url, allow_local) or key_problem(url)
+
+
+def trial_key(settings: dict, lid: str, layer: dict, typed=None) -> str | None:
+    """The key a test of a user layer sends.
+
+    The one typed for the test; else the stored one, and only while the layer
+    as written still asks the host the key was stored for (an edited address
+    never carries the old key somewhere else).
+    """
+    if isinstance(typed, str) and typed:
+        return typed
+    stored = (settings.get("keys") or {}).get(lid)
+    saved = ((settings.get("user") or {}).get("layers") or {}).get(lid)
+    if not stored or not isinstance(saved, dict):
+        return None
+    was, now = (saved.get("fetch") or {}).get("url"), (layer.get("fetch") or {}).get("url")
+    return stored if isinstance(was, str) and isinstance(now, str) and same_host(was, now) else None
 
 
 def next_hop(url: str, location, hops: int, allow_local: bool = False) -> tuple[str | None, str | None]:
@@ -1198,6 +1282,8 @@ def read_user_layer(lid, layer, source, base: dict, allow_local: bool = False) -
     params = fetch.get("params")
     if params is not None and (not isinstance(params, dict) or len(params) > 24 or not all(isinstance(k, str) and isinstance(v, str) and len(k) <= 64 and len(v) <= 400 for k, v in params.items())):
         return None, "fetch.params: names and text values"
+    if key_problem("", params):
+        return None, f"fetch.params: {key_problem('', params)}"
     problem = _feed_problem(feed, {lid: kept_source})
     if problem:
         return None, problem
@@ -1218,7 +1304,7 @@ def read_user_layer(lid, layer, source, base: dict, allow_local: bool = False) -
         addresses.append(("legend.image", legend["image"]))
     for label, address in addresses:
         # (the tokens are filled with plain values first: an address is judged as it will be sent)
-        why = url_problem(_fill(str(address).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0"), 0.0, 0.0), allow_local)
+        why = url_problem(_fill(str(address).replace("{z}", "0").replace("{x}", "0").replace("{y}", "0"), 0.0, 0.0), allow_local) or key_problem(address)
         if why:
             return None, f"{label}: {why}"
     if kept_source.get("auth") and "{" in str(fetch.get("url")).split("?")[0].split("/")[2]:

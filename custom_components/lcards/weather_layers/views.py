@@ -176,7 +176,8 @@ class WeatherAreasView(HomeAssistantView):
         manager = manager_of(self.hass)
         if manager is None:
             return _unavailable()
-        state, payload, tag = manager.area_answer(feed, request.query.get("lang"))
+        user = request.get("hass_user")
+        state, payload, tag = manager.area_answer(feed, request.query.get("lang"), bool(user and user.is_admin))
         if state == "unknown":
             return _message("Unknown area feed.", HTTPStatus.NOT_FOUND, {"X-LCARdS-Reason": "unknown"})
         if state == "disabled":

@@ -186,6 +186,28 @@ out = [steps, sorted(with_own["areas"]), with_own["sources"]["user_mine"], with_
     assert.deepEqual(masked, last);
 });
 
+test('a feed of your own: no key in its address, no address for other users, and its state survives the switch', { skip }, () => {
+    const own = { name: 'My alerts', url: 'https://alerts.example.org/active.geojson', credit: 'Alerts: Example', credit_url: 'https://example.org/terms', confirm_rights: true };
+    const out = py(`cat, _ = policy.read_catalogue(data["doc"])
+s, _ = policy.merge_settings(policy.empty_settings(), {"allow_user_layers": True}, cat)
+keyed = policy.merge_settings(s, {"user_areas": {"user_mine": {**data["own"], "url": data["own"]["url"] + "?format=geojson&apikey=SECRET"}}}, cat)[1]
+s, e1 = policy.merge_settings(s, {"user_areas": {"user_mine": {**data["own"], "url": data["own"]["url"] + "?format=geojson"}}}, cat)
+s, e2 = policy.merge_settings(s, {"areas": {"user_mine": {"language": "fr", "refresh": 900}}}, cat)
+eff = policy.effective_catalogue(cat, s)
+listed = areas.public_feeds(eff["areas"], s["areas"], eff["sources"], {"user_mine": {"error": "boom"}})
+off, e3 = policy.merge_settings(s, {"allow_user_layers": False}, cat)
+restarted = policy.read_settings(json.loads(json.dumps(off)), cat)
+back, e4 = policy.merge_settings(restarted, {"allow_user_layers": True}, cat)
+out = [keyed, [e1, e2, e3, e4], json.dumps([listed, policy.public_catalogue(eff, s)]), sorted(policy.effective_catalogue(cat, restarted)["areas"]), back["areas"]["feeds"], sorted(policy.effective_catalogue(cat, back)["areas"])]`, { doc: catalogueDoc, own });
+    const [keyed, errors, seen, off, back, on] = out;
+    assert.match(keyed, /user_areas\.user_mine: url: the address holds a key \("apikey"\)/);
+    assert.deepEqual(errors, [null, null, null, null]);
+    assert.ok(!seen.includes('alerts.example.org'), 'what every signed-in user reads does not hold the feed\'s address');
+    assert.deepEqual(off, ['alerts_canada']);
+    assert.deepEqual(back, { user_mine: { enabled: true, language: 'fr', refresh: 900 } }, 'off, a restart, and on again: as it was');
+    assert.deepEqual(on, ['alerts_canada', 'user_mine']);
+});
+
 test('how often a feed is checked: 5, 10, 15 or 30 minutes per feed, 10 until chosen', { skip }, () => {
     const own = { name: 'My alerts', url: 'https://alerts.example.org/active.geojson', credit: 'Alerts: Example', credit_url: 'https://example.org/terms', confirm_rights: true };
     const out = py(`cat, _ = policy.read_catalogue(data["doc"])

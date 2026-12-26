@@ -3,7 +3,9 @@
 Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe``, ``areas`` (the
 contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
 ``refresh``, ``user_layer/test``. A provider key never leaves the server: ``settings/get`` reports
-only that one is stored.
+only that one is stored. Nor does the address of a layer or feed of the user's own reach anyone
+but an administrator: the catalogue leaves it out, and an error that could name its host is
+replaced for everyone else (``tests/support/weather-policy.test.js``, ``tests/ha/weather_smoke.py``).
 
 Registered once from ``async_setup_ws``; each looks the manager up per request.
 """
@@ -86,7 +88,7 @@ async def ws_weather_status(hass: HomeAssistant, connection, msg: dict) -> None:
     """lcards/weather/status: per layer, last and next fetch, bytes cached, last error."""
     manager = _manager(hass, connection, msg)
     if manager is not None:
-        connection.send_result(msg["id"], manager.status())
+        connection.send_result(msg["id"], manager.status(connection.user.is_admin))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/subscribe", vol.Required("layers"): vol.All([_LAYER], vol.Length(max=64))})
@@ -165,16 +167,22 @@ async def ws_weather_areas(hass: HomeAssistant, connection, msg: dict) -> None:
     """lcards/weather/areas: the area feeds, each with enabled, its credit and how its last fetch went."""
     manager = _manager(hass, connection, msg)
     if manager is not None:
-        connection.send_result(msg["id"], {"contract": policy.CONTRACT, "feeds": manager.area_list()})
+        connection.send_result(msg["id"], {"contract": policy.CONTRACT, "feeds": manager.area_list(connection.user.is_admin)})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/user_layer/test", vol.Required("layer"): _LAYER, vol.Required("entry"): dict})
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/weather/user_layer/test", vol.Required("layer"): _LAYER, vol.Required("entry"): dict,
+    vol.Optional("key"): vol.Any(None, vol.All(str, vol.Length(max=512))),
+})
 @websocket_api.async_response
 async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict) -> None:
-    """lcards/weather/user_layer/test (administrator): fetch one picture of a user layer as written, and store nothing."""
+    """lcards/weather/user_layer/test (administrator): fetch one picture of a user layer as written, and store nothing.
+
+    ``key`` is a key to test with: sent to the source, and kept nowhere.
+    """
     manager = _manager(hass, connection, msg, admin=True)
     if manager is not None:
-        connection.send_result(msg["id"], await manager.async_try(msg["layer"], msg["entry"]))
+        connection.send_result(msg["id"], await manager.async_try(msg["layer"], msg["entry"], msg.get("key")))
 
 
 COMMANDS = (
