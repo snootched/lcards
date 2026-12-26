@@ -71,6 +71,9 @@ export const OPTION_CHART_TYPES = {
     'split.columns': except(MIXED, ['bar']),
     'split.same_scale': except(MIXED, ['bar']),
     state_bands: STATE_BANDS,
+    // a line at a time of its own, on a time axis
+    'cursor.offset': STATE_BANDS,
+    'cursor.color': STATE_BANDS,
 
     // colours
     'style.colors.series': except(ALL, ['treemap']),

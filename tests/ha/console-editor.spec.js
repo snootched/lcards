@@ -294,7 +294,7 @@ const openAll = (/** @type {string} */ tag) => page.evaluate(async (tag) => {
     await w.__sleep(500);
 }, tag);
 
-test('the Chart Studio: a source takes its entity from a console key', async () => {
+test('the Chart Studio: a source takes its entity from a console key, and a cursor follows one', async () => {
     await openDialog(page, { type: 'custom:lcards-chart', console: CONSOLE, chart_type: 'line', sources: [{ entity: 'sensor.lcards_test_missing' }] });
     await clickOn(page, 'lcards-chart-editor >> ha-button:has-text("Open Configuration Studio")');
     const tag = 'lcards-chart-studio-dialog';
@@ -304,10 +304,21 @@ test('the Chart Studio: a source takes its entity from a console key', async () 
     await typeInto(page, `${tag} >> [data-field="entity_key"]`, 'place.weather');
     expect(await inStudio(tag, 'sources.0')).toEqual({ entity: 'sensor.lcards_test_missing', entity_key: 'place.weather' });
     await page.screenshot({ path: 'test-results/chart-studio-entity-key.png' });
+    // the cursor: a number of hours, then linked to a console key (a timeline's hour)
+    await typeInto(page, `${tag} >> [data-field="cursor.offset"]`, -6);
+    expect(await inStudio(tag, 'cursor')).toEqual({ offset: -6 });
+    await clickOn(page, `${tag} >> [data-follow-link="cursor.offset"]`);
+    await clickOn(page, `${tag} >> [data-follow-mode="cursor.offset"] ha-button[data-value="key"]`);
+    await typeInto(page, `${tag} >> [data-follow-key="cursor.offset~key"]`, 'time.offset_h');
+    expect((await inStudio(tag, 'cursor')).offset.map_range.key).toBe('time.offset_h');
+    expect((await inStudio(tag, 'cursor')).offset.map_range.entity).toBeUndefined();
+    await page.locator(`${tag} >> [data-follow-key="cursor.offset~key"] >> visible=true`).first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/chart-studio-cursor.png' });
     // Save: the card dialog holds it
     await clickOn(page, `${tag} >> ha-button[slot="primaryAction"]`);
     await page.waitForTimeout(1200);
     expect((await saved('sources'))[0]).toEqual({ entity: 'sensor.lcards_test_missing', entity_key: 'place.weather' });
+    expect((await saved('cursor')).offset.map_range.key).toBe('time.offset_h');
 });
 
 test('the Astrometrics Studio: a guided tour follows a console key, and a map centres on a point or a key', async () => {

@@ -1711,6 +1711,8 @@ export class LCARdSChartStudioDialog extends LitElement {
                         .selector=${{ text: {} }}
                         @value-changed=${(e) => this._updateConfig('sync_group', e.detail.value || undefined)}>
                     </ha-selector>` : ''}
+                    ${this._field('cursor.offset')}
+                    ${this._workingConfig.cursor ? this._field('cursor.color') : ''}
                 </div>
 
                 ${this._applies('yaxis') ? html`
