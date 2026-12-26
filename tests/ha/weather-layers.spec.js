@@ -369,6 +369,9 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
     await expect(row.locator('.facts').first()).toContainText(/\d+ pictures?, .* now/);
     await expect(row.locator('[data-use-day]')).toContainText(/last 24 hours: [\d,]+ requests?, /);
 
+    // the log is Home Assistant's own, opened filtered to LCARdS
+    await expect(use.locator('ha-button[data-action="open-log"]')).toHaveAttribute('href', '/config/logs?integration=lcards');
+
     // Live: another request is counted on the page with no reload and nothing pressed
     test.skip(!live, 'this Home Assistant runs the integration from before the live counters: restart it');
     const total = async () => (await drawn('requests')).series.find((s) => s.name === 'Last 24 hours').last;
@@ -380,4 +383,8 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
     await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 15_000 }).toBe(0);
     await expect(row.locator('.facts').first()).toContainText('0 pictures', { timeout: 15_000 });
     expect(errors).toEqual([]);
+    // and the link lands on Home Assistant's log page with its filter
+    await use.locator('ha-button[data-action="open-log"]').click();
+    await expect(page).toHaveURL(/\/config\/logs\?.*integration=lcards/, { timeout: 15_000 });
+    await expect(page.locator('ha-config-logs')).toBeAttached({ timeout: 15_000 });
 });

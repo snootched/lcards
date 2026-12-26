@@ -44,6 +44,8 @@ const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 
 /** How often an area feed is checked, seconds (areas.py REFRESH_CHOICES) */
 const AREA_REFRESH_CHOICES = [5, 10, 15, 30].map((m) => ({ value: String(m * 60), label: `Every ${m} minutes` }));
 const MB = 1024 * 1024;
+/** Home Assistant's own log page, filtered to LCARdS (its address takes the filter) */
+const LOG_LINK = '/config/logs?integration=lcards';
 /** The charts' series colours, from the theme's palette */
 const USE_COLOR_VARS = ['--lcars-orange', '--lcars-blue', '--lcars-yellow', '--lcars-violet', '--lcars-green', '--lcars-red', '--lcars-lilac', '--lcars-african-violet'];
 
@@ -716,6 +718,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     description="The limits LCARdS holds itself to, so that no installation is a burden on a provider. They are fixed, and are the lines in the charts.">
                     ${limitLines(stats.limits).map((line) => html`<div class="facts">${line}</div>`)}
                 </lcards-form-section>
+
+                <div class="use-bar" data-use-log>
+                    <span class="hint">When a layer or feed starts to fail, the reason is written to Home Assistant's log once. Nothing is logged for each request.</span>
+                    <ha-button appearance="plain" href=${LOG_LINK} data-action="open-log"><ha-icon slot="start" icon="mdi:text-box-search-outline"></ha-icon>Open the log</ha-button>
+                </div>
 
                 ${left.length ? html`
                     <lcards-form-section header="Left over" icon="mdi:folder-alert-outline" nested ?outlined=${true} ?expanded=${true} data-section="left-over"

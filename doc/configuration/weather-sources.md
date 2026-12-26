@@ -171,6 +171,7 @@ Because the server fetches these addresses on a schedule, it holds them to a few
 - **Cache by layer:** what each layer holds now and about what it holds once its history is full. All layers together stand against the cache's size, drawn as a dashed line.
 - **Layers and feeds** has the same in numbers for the last 24 hours, and a **Clear** that deletes the pictures of that source alone.
 - **Limits** lists the limits LCARdS holds itself to: the dashed lines in the charts. They are fixed.
+- **Open the log** opens Home Assistant's own log, filtered to LCARdS. When a layer or feed starts to fail, the reason is written there once; nothing is logged for each request.
 - **Left over** appears when the cache has a folder that belongs to no layer any more, with its size and a Delete.
 
 ::: details More about the numbers
