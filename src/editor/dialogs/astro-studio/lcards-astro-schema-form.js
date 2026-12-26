@@ -38,7 +38,7 @@ import { shapePicture } from './starter-gallery.js';
 import { SETTING_WORDS } from '../../../core/astrometrics/names.js';
 import {
   renderFollowButtonWith, renderFollowPanelWith, renderTemplatePanel, renderWhenPanel, showsTemplate,
-  rememberPlain, backToPlain, toTemplate, startFollow
+  rememberPlain, backToPlain, toTemplate, startFollow, renderModeChoice, renderKeyFields, renderPills
 } from '../../components/shared/follow-entity-field.js';
 import { isMapRangeValue, isWhenValue } from '../../../core/bindings/dynamic-values.js';
 import '../../components/shared/lcards-asset-source-picker.js';
@@ -93,6 +93,10 @@ export class LCARdSAstroSchemaForm extends LitElement {
     this.cardConsole = undefined;
     /** A number that follows an entity: shown as a range or by state, by key (before it has state keys) @type {Map<string, 'range' | 'state'>} */
     this._bindModes = new Map();
+    /** What a guided tour follows, as chosen here, by key: an entity or a console key @type {Record<string, string>} */
+    this._tourModes = {};
+    /** A value-or-object field shown as its value or its object, as chosen here, by key @type {Record<string, string>} */
+    this._ways = {};
     /** @type {any} */
     this.hass = null;
     /** @type {Record<string, any>} */
@@ -639,6 +643,9 @@ export class LCARdSAstroSchemaForm extends LitElement {
     const setStop = (i, stop) => setStops(stops.map((x, j) => (j === i ? stop : x)));
     const viewOf = (/** @type {any} */ st) => (typeof st === 'string' ? st : String(st?.view ?? ''));
     const options = views.map((v) => ({ value: v, label: v }));
+    // what the tour follows: an entity, or a key of a console (chosen here; a key in the config says so itself)
+    /** @type {'entity' | 'key'} */
+    const mode = this._tourModes?.[key] === 'key' || (this._tourModes?.[key] === undefined && typeof value.key === 'string' && value.key !== '') ? 'key' : 'entity';
     return html`
       <lcards-form-section class="full binding" data-key=${key} header=${`${label}: a guided tour`} icon="mdi:map-marker-path" nested outlined ?expanded=${true}>
         <ha-icon-button slot="header-icons" data-key=${`${key}-unbind`} .label=${'Back to one view'} title="Back to one view"
@@ -646,9 +653,15 @@ export class LCARdSAstroSchemaForm extends LitElement {
           <ha-icon icon="mdi:link-variant-off"></ha-icon>
         </ha-icon-button>
         <div class="sub-body">
+        ${renderModeChoice(key, mode, (m) => { this._tourModes = { ...this._tourModes, [key]: m }; this.requestUpdate(); }, { keys: true })}
+        ${mode === 'key'
+          // (a console key: the dashboard's own buttons step the tour; typing the key lets go of the entity)
+          ? renderKeyFields(key, value, this.cardConsole, 'A number key picks the nth stop (from 0); a text key names the view. A button writes it with a set-state action.',
+            (next) => { const { entity: _e, attribute: _a, ...rest } = next; this._set(key, rest.key ? rest : { ...rest, entity: value.entity ?? '' }); })
+          : html`
         ${this._selector(`${key}~entity`, { entity: {} }, value.entity || undefined, 'Entity', 'An input_number picks the nth stop (from 0); an input_select names the view. ' + helper, '',
-          (v) => set({ entity: v || '', attribute: undefined }))}
-        ${this._attribute(key, value, set)}
+          (v) => set({ entity: v || '', attribute: undefined, key: undefined, console: undefined }))}
+        ${this._attribute(key, value, set)}`}
         <span class="field-label">Stops</span>
         ${stops.length ? nothing : html`<div class="hint">No stops: the entity's state names the view (an input_select of view names).</div>`}
         ${stops.map((stop, i) => {
@@ -1047,6 +1060,23 @@ export class LCARdSAstroSchemaForm extends LitElement {
     if (kind === 'valueOrObject') {
       // the short form shows in its own field; set alone, it stays short (image: builtin:mars_viking)
       const alt = objectAlternative(s);
+      // Coordinates, or an object that says where they come from (a map's centre: [lat, lon], or a point
+      // or a console key to centre on). The two are different things, so one is chosen and shown;
+      // the choice alone writes nothing.
+      const short = /** @type {any[]} */ (s.oneOf ?? s.anyOf).find((b) => b !== alt);
+      if (short?.type === 'array' && !Object.values(alt.properties).includes(short)) {
+        /** @type {'value' | 'object'} */
+        const way = this._ways[key] === 'object' || (this._ways[key] === undefined && isObj(value)) ? 'object' : 'value';
+        const names = tupleLabels(short.description, tupleSize(short)).join(' and ');
+        return html`
+          <lcards-form-section data-key=${key} header=${label} description=${helper} icon=${sectionIcon(key, kind)} nested outlined ?expanded=${true}>
+            ${renderPills(key, 'data-follow-way', way, [['value', 'Coordinates', `Type the ${names}`], ['object', 'A point', 'Take them from a point of the card, or from the point a console key names']],
+              (v) => { this._ways = { ...this._ways, [key]: v }; this.requestUpdate(); })}
+            ${way === 'value'
+              ? this._tuple(key, short, Array.isArray(value) ? value : undefined, labelFor(key), '', 'tuple')
+              : this._sub(alt.properties, isObj(value) ? value : {}, (v) => this._set(key, isUnset(v) ? undefined : v))}
+          </lcards-form-section>`;
+      }
       const sk = /** @type {string} */ (shorthandKey(s));
       const obj = isObj(value) ? value : value === undefined ? {} : { [sk]: value };
       /** @param {any} v */

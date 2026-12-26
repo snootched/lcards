@@ -397,7 +397,7 @@ function pickSource(id, spec, to, write, redraw) {
  * @param {string} id @param {Record<string, any>} spec @param {string | undefined} cardConsole
  * @param {string} hint - the Key field's @param {(next: Record<string, any>) => void} write - the whole new spec
  */
-function renderKeyFields(id, spec, cardConsole, hint, write) {
+export function renderKeyFields(id, spec, cardConsole, hint, write) {
     /** @param {string} name @param {string} v */
     const put = (name, v) => {
         const next = { ...spec };
@@ -619,7 +619,7 @@ function toEntity(editor, path, schema, text, source = 'entity') {
  * @param {string} id @param {'entity' | 'key' | 'template'} mode @param {(to: string) => void} pick
  * @param {{ keys?: boolean, template?: boolean }} offers
  */
-function renderModeChoice(id, mode, pick, offers) {
+export function renderModeChoice(id, mode, pick, offers) {
     /** @type {Array<[string, string, string]>} */
     const options = [['entity', 'Entity', 'Follow an entity with a few fields']];
     if (offers.keys) options.push(['key', 'Console key', 'Follow a key of a console: a value the dashboard\'s own controls write']);

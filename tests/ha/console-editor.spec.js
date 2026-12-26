@@ -281,3 +281,76 @@ test('the Astrometrics Studio: a setting follows a console key', async () => {
 test.afterEach(() => {
     expect(errors, 'no LCARdS page errors').toEqual([]);
 });
+
+const inStudio = (/** @type {string} */ tag, /** @type {string} */ path) => page.evaluate(({ tag, path }) => {
+    const w = /** @type {any} */ (window);
+    const s = w.__deepIn(document.querySelector('home-assistant').shadowRoot, tag)[0];
+    return path.split('.').reduce((o, k) => o?.[k], s?._workingConfig ?? s?.config ?? s?._config);
+}, { tag, path });
+const openAll = (/** @type {string} */ tag) => page.evaluate(async (tag) => {
+    const w = /** @type {any} */ (window);
+    const s = w.__deepIn(document.querySelector('home-assistant').shadowRoot, tag)[0];
+    for (const el of w.__deepIn(s.shadowRoot, 'lcards-form-section, lcards-collapsible-section')) el.expanded = true;
+    await w.__sleep(500);
+}, tag);
+
+test('the Chart Studio: a source takes its entity from a console key', async () => {
+    await openDialog(page, { type: 'custom:lcards-chart', console: CONSOLE, chart_type: 'line', sources: [{ entity: 'sensor.lcards_test_missing' }] });
+    await clickOn(page, 'lcards-chart-editor >> ha-button:has-text("Open Configuration Studio")');
+    const tag = 'lcards-chart-studio-dialog';
+    await page.locator(tag).waitFor({ state: 'attached', timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await openAll(tag);
+    await typeInto(page, `${tag} >> [data-field="entity_key"]`, 'place.weather');
+    expect(await inStudio(tag, 'sources.0')).toEqual({ entity: 'sensor.lcards_test_missing', entity_key: 'place.weather' });
+    await page.screenshot({ path: 'test-results/chart-studio-entity-key.png' });
+    // Save: the card dialog holds it
+    await clickOn(page, `${tag} >> ha-button[slot="primaryAction"]`);
+    await page.waitForTimeout(1200);
+    expect((await saved('sources'))[0]).toEqual({ entity: 'sensor.lcards_test_missing', entity_key: 'place.weather' });
+});
+
+test('the Astrometrics Studio: a guided tour follows a console key, and a map centres on a point or a key', async () => {
+    await openDialog(page, {
+        type: 'custom:lcards-astrometrics-card', console: CONSOLE, height: 300,
+        camera: { view: { entity: 'input_number.lcards_test_level', views: ['far', 'near'] }, views: { far: { target: [0, 0, 0], yaw: 0, tilt: 30, distance: 160 }, near: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: 80 } } },
+        points: [{ id: 'home', latlon: [43.65, -79.38], object: 'globe', label: 'HOME' }],
+        objects: [
+            { type: 'sphere', id: 'globe', radius: 20 },
+            { type: 'map', id: 'region', latlon: [43.65, -79.38], span: 1300, size: 60 },
+        ],
+    });
+    await clickOn(page, 'lcards-astrometrics-editor >> ha-button:has-text("Open Astrometrics Studio")');
+    const tag = 'lcards-astrometrics-studio-dialog';
+    await page.locator(tag).waitFor({ state: 'attached', timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await clickOn(page, `${tag} >> ha-tab-group-tab[value="camera"]`);
+    await openAll(tag);
+    // the tour: Console key in place of the entity
+    await clickOn(page, `${tag} >> [data-follow-mode="view"] ha-button[data-value="key"]`);
+    expect((await inStudio(tag, 'camera.view')).entity, 'the choice alone writes nothing').toBe('input_number.lcards_test_level');
+    await typeInto(page, `${tag} >> [data-follow-key="view~key"]`, 'view.level');
+    expect(await inStudio(tag, 'camera.view')).toEqual({ key: 'view.level', views: ['far', 'near'] });
+    await page.screenshot({ path: 'test-results/astro-studio-tour-key.png' });
+    // the map's centre
+    await clickOn(page, `${tag} >> ha-tab-group-tab[value="objects"]`);
+    await clickOn(page, `${tag} >> [data-object="1"]`);
+    await openAll(tag);
+    const centre = `${tag} >> [data-object="1"] >> [data-key="latlon"]`;
+    // typed coordinates show as two numbers
+    await typeInto(page, `${centre} >> .row`, 45.5);
+    expect(await inStudio(tag, 'objects.1.latlon')).toEqual([45.5, -79.38]);
+    // A point: the choice alone writes nothing; a console key that names the point, then the point used until it has a value
+    await clickOn(page, `${centre} >> [data-follow-way="latlon"] ha-button[data-value="object"]`);
+    expect(await inStudio(tag, 'objects.1.latlon')).toEqual([45.5, -79.38]);
+    await typeInto(page, `${centre} >> [data-key="point_key"]`, 'place.point');
+    expect(await inStudio(tag, 'objects.1.latlon')).toEqual({ point_key: 'place.point' });
+    // (the points of the card, in a dropdown)
+    await choose(page, `${centre} >> [data-key="point"]`, 'home');
+    expect(await inStudio(tag, 'objects.1.latlon')).toEqual({ point_key: 'place.point', point: 'home' });
+    await page.locator(`${centre} >> visible=true`).first().screenshot({ path: 'test-results/astro-studio-map-latlon.png' });
+    await clickOn(page, `${tag} >> ha-button[slot="primaryAction"]`);
+    await page.waitForTimeout(1200);
+    expect((await saved('camera')).view).toEqual({ key: 'view.level', views: ['far', 'near'] });
+    expect((await saved('objects'))[1].latlon).toEqual({ point_key: 'place.point', point: 'home' });
+});

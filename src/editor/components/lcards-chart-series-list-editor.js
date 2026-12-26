@@ -115,7 +115,7 @@ export function seriesPreset(chartType) {
 }
 
 /** Fields that belong to one source kind; dropped when switching kinds. */
-const KIND_FIELDS = ['entity', 'attribute', 'statistics', 'datasource', 'buffer'];
+const KIND_FIELDS = ['entity', 'entity_key', 'attribute', 'statistics', 'datasource', 'buffer'];
 
 /** Keys of a source that picks its entities with a Home Assistant target. */
 const TARGET_FIELDS = ['target', 'filter', 'sort', 'max_items'];
@@ -294,7 +294,9 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       const next = prune({ ...s, ...patch });
       // an entity series keeps its (empty) entity until one is picked: without it the
       // series reads as the old format and its name turns into a data source
-      if (next.datasource === undefined && !next.target && next.entity === undefined) next.entity = '';
+      if (next.datasource === undefined && !next.target && next.entity === undefined && !next.entity_key) next.entity = '';
+      // (a source that takes its entity from a console key needs none of its own)
+      if (next.entity === '' && next.entity_key) delete next.entity;
       return next;
     });
     this._commit(sources);
@@ -342,7 +344,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
     // a data source has no Home Assistant target; history and statistics keep theirs
     const dropped = kind === 'datasource' ? [...KIND_FIELDS, ...TARGET_FIELDS] : KIND_FIELDS;
     const display = Object.fromEntries(Object.entries(current).filter(([k]) => !dropped.includes(k)));
-    const pick = current.target && kind !== 'datasource' ? {} : { entity: current.entity ?? '' };
+    const pick = current.target && kind !== 'datasource' ? {} : { entity: current.entity ?? '', ...(current.entity_key ? { entity_key: current.entity_key } : {}) };
     // a range area's band from statistics is each period's min and max: no grouping
     if (kind === 'statistics' && this.config?.chart_type === 'rangeArea') delete display.group_by;
     const next = kind === 'datasource'
@@ -481,7 +483,7 @@ export class LCARdSChartSeriesListEditor extends LitElement {
           { value: 'one', label: 'One entity' },
           { value: 'target', label: 'Every entity of a label, area or device' }
         ], (v) => this._patch(index, v === 'target'
-          ? { target: series.target ?? { label_id: [] }, entity: undefined, attribute: undefined, name: undefined, color: typeof series.color === 'object' ? series.color : undefined }
+          ? { target: series.target ?? { label_id: [] }, entity: undefined, entity_key: undefined, attribute: undefined, name: undefined, color: typeof series.color === 'object' ? series.color : undefined }
           : { target: undefined, filter: undefined, sort: undefined, max_items: undefined, entity: '' }))}
       </div>
       ${fromTarget ? html`
@@ -506,12 +508,19 @@ export class LCARdSChartSeriesListEditor extends LitElement {
       <ha-selector
         class=${kind === 'statistics' ? '' : 'full'}
         .hass=${this.hass}
-        .label=${'Entity'}
+        .label=${series.entity_key ? 'Entity (while the key has no value)' : 'Entity'}
         .value=${series.entity ?? ''}
-        .required=${true}
+        .required=${!series.entity_key}
         .selector=${{ entity: {} }}
+        data-field="entity"
         @value-changed=${(e) => this._patch(index, { entity: e.detail.value, attribute: undefined })}>
-      </ha-selector>`}
+      </ha-selector>
+      <div class="full" data-field="entity_key">
+        ${this._textHelp('Entity from a console key (optional)', series.entity_key, (v) => this._patch(index, { entity_key: v }), 'place.weather',
+          'A key of the card\'s console that holds the entity id to plot, so the chart follows a selected place. The card needs a console.')}
+      </div>
+      ${series.entity_key && !this.config?.console ? html`<lcards-message class="full" type="warning" data-entity-key-note="console"
+        message="This source follows a console key, but the card names no console. Set Console on the card."></lcards-message>` : nothing}`}
       ${kind === 'statistics' ? html`
         ${this._select('Statistic', series.statistics?.type ?? 'mean', STAT_TYPES.map(t => ({ value: t, label: STAT_LABELS[t] ?? t })),
           (v) => this._patch(index, { statistics: { ...series.statistics, type: v } }))}
