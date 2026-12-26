@@ -58,6 +58,8 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 
 - Your own layers are off until an administrator switches on **Allow your own layers**. Only administrators see the section.
 - **Add layer** opens a form: a name, the address, what the layer covers, how often it changes and the credit its source asks for.
+- **Fill in an example** puts a working source in the form (NASA's Earth at night, as map tiles), so you can see what each field takes.
+- **Test** fetches one picture from the source as the form has it and shows it under the buttons, with its size, how many requests it took and how long. Nothing is stored and no layer is added, so you can try an address before you keep it. A source that fails says why.
 - You are responsible for what you point LCARdS at. The form asks you to confirm that you may use the source; many sources allow personal use and ask for a credit.
 - A layer of your own gets an id that starts with `user_`, made from its name. Use that id wherever a layer is named: `layer: user_my_radar`.
 
@@ -93,6 +95,7 @@ objects:
 - **A region is sharper:** a layer that covers a box is kept as a picture of that box alone, so it has far more detail on a regional map than a picture of the whole globe.
 - **Map tiles** are fetched at the deepest zoom that needs at most 64 tiles for the area, then joined into one picture. LCARdS turns Web Mercator into the latitude and longitude picture a globe needs; beyond 85 degrees north and south, where Web Mercator ends, the layer is clear.
 - **Pictures** must be PNG, JPEG or WebP, at most 20 MB.
+- **A test counts:** Test goes through the same checks and the same hourly limits as the layer itself, and a tile source asks for all its tiles. Changing the form clears the last answer.
 - **Keys:** a key is never part of the address. It is stored on the server, sent only to that source and never shown again.
 - **A layer that keeps failing** is tried again with longer waits, up to an hour. After a day of failures it is paused and says so; press **Resume** once the source works again.
 - **Removing a layer** deletes its key and its pictures.

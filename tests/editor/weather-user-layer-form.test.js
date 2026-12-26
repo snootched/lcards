@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { emptyDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId } from '../../src/panels/components/weather-user-layer-form.js';
+import { emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId } from '../../src/panels/components/weather-user-layer-form.js';
 
 const PKG = fileURLToPath(new URL('../../custom_components/lcards/', import.meta.url));
 const catalogue = JSON.parse(readFileSync(`${PKG}weather_layers/catalogue.json`, 'utf8'));
@@ -24,6 +24,8 @@ const DRAFTS = {
     wms_mercator: good({ type: 'wms', url: 'https://maps.example.org/wms', wmsLayers: 'rain', projection: 'web_mercator', version: '1.1.1' }),
     picture: good({ type: 'image', url: 'https://example.org/latest.png', step: 'PT3H', history: 'PT0S', kind: 'field' }),
     keyed: good({ needsKey: true, keyIn: 'header', keyName: 'X-API-Key', refresh: 5 }),
+    // the form's own "Fill in an example", once the user has confirmed
+    example: { ...exampleDraft(), rights: true },
 };
 
 test('an id comes from the name', () => {
@@ -95,4 +97,9 @@ test('the integration accepts every entry the form builds', { skip }, () => {
     const r = spawnSync('python3', ['-c', script, PKG], { input: JSON.stringify({ doc: catalogue, entries }), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     for (const [name, error] of Object.entries(JSON.parse(r.stdout))) assert.equal(error, null, name);
+});
+
+test('the example lacks only the confirmation', () => {
+    assert.deepEqual(draftProblems(exampleDraft()), { rights: 'Confirm that you may use this source.' });
+    assert.equal(layerFromDraft(exampleDraft()).id, 'user_earth_at_night');
 });

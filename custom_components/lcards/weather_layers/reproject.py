@@ -94,3 +94,17 @@ def picture_to_frame(data: bytes, plan: dict, box: list, size: list) -> bytes | 
     if source.width * source.height > policy.MAX_SIDE * policy.MAX_SIDE:
         return None
     return to_equirectangular(source, plan, box, size)
+
+
+def preview(data: bytes, width: int = 1024) -> tuple[bytes, int, int] | None:
+    """A frame made small for a look at it: (PNG bytes, the frame's own width, its height), or None when it does not decode."""
+    try:
+        source = _open(data)
+    except Exception:  # noqa: BLE001
+        return None
+    full = (source.width, source.height)
+    if source.width > width:
+        source = source.resize((width, max(1, round(source.height * width / source.width))))
+    held = io.BytesIO()
+    source.save(held, format="PNG")
+    return held.getvalue(), full[0], full[1]

@@ -11,6 +11,7 @@ and websocket commands are registered once at start and look it up per request.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import random
@@ -35,6 +36,8 @@ TICK = timedelta(seconds=15)
 EVENT = "lcards_event"
 USE_WRITE_EVERY = 600.0
 RETRY_AFTER = 10
+# The layer name a test of a user layer runs under: nothing of it is stored.
+TRIAL = "user__trial"
 
 
 class WeatherManager:
@@ -47,6 +50,7 @@ class WeatherManager:
         self.catalogue = catalogue
         self.root = root
         self._guarded = None           # the session user layers are fetched with
+        self._trial: dict | None = None  # a test of a user layer in progress: its scratch index, state and result
         self._user_budget: dict = {}   # host -> {"frames", "requests"} of user layers
         self.store = WeatherStore(hass, catalogue)
         self.indexes: dict = {}
@@ -111,9 +115,13 @@ class WeatherManager:
         return cache.feed_dir(self.root, layer, feed["source"])
 
     def _index(self, layer: str, feed: dict) -> dict:
+        if layer == TRIAL and self._trial is not None:
+            return self._trial["index"]
         return self.indexes.setdefault((layer, feed["source"]), cache.empty_index())
 
     def _st(self, layer: str) -> dict:
+        if layer == TRIAL and self._trial is not None:
+            return self._trial["state"]
         return self._state.setdefault(layer, {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "failing_since": None})
 
     def _keys(self) -> list:
@@ -260,6 +268,8 @@ class WeatherManager:
 
     async def _send(self, feed: dict | None, request: dict, limit: int = policy.MAX_BYTES) -> tuple:
         """One request: a user layer's through the guarded session, any other through Home Assistant's own."""
+        if self._trial is not None and feed is self._trial["feed"]:
+            self._trial["requests"] += 1
         if feed is None or not feed.get("user"):
             return await async_get(async_get_clientsession(self.hass), request, limit)
         if self._guarded is None:
@@ -425,7 +435,65 @@ class WeatherManager:
         await self._store(layer, feed, frame, body)
         return None
 
+    async def async_try(self, lid, entry) -> dict:
+        """Test a user layer as written: fetch its newest picture through the same guards and budgets, store nothing.
+
+        Returns ``{"ok": True, "picture": a data URL (at most 1024 wide), "width", "height",
+        "bytes", "requests", "seconds", "time", "extent"}`` or ``{"ok": False, "error"}``.
+        """
+        if not self.settings["allow_user_layers"]:
+            return {"ok": False, "error": "your own layers are not allowed yet"}
+        if self._trial is not None:
+            return {"ok": False, "error": "another test is running"}
+        entry = entry if isinstance(entry, dict) else {}
+        made, problem = policy.read_user_layer(lid, entry.get("layer"), entry.get("source"), self.base, bool(self.settings["allow_local_sources"]))
+        if made is None:
+            return {"ok": False, "error": problem}
+        layer = made[0]
+        feed = {k: layer[k] for k in ("source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in layer}
+        feed["user"] = True
+        started = time.time()
+        trial = self._trial = {
+            "feed": feed, "index": cache.empty_index(), "frame": None, "data": None, "requests": 0,
+            "state": {"next": 0.0, "failures": 0, "error": None, "error_at": None, "last_fetch": None, "skip": {}, "failing_since": None},
+        }
+        try:
+            if feed["time"]["mode"] == "latest":
+                error = await self._fetch_latest(TRIAL, feed, True)
+            else:
+                caps = await self._capabilities(TRIAL, feed, fresh=True)
+                target = None if caps == "wait" else policy.newest_time(feed, caps, started)
+                error = "wait" if caps == "wait" else "the source lists no time to ask for" if target is None else await self._fetch_frame(TRIAL, feed, target, caps)
+        except FetchError as err:
+            error = str(err)
+        except Exception as err:  # noqa: BLE001 - a test reports whatever went wrong
+            _LOGGER.debug("LCARdS weather: a user layer test failed", exc_info=True)
+            error = f"{type(err).__name__}: {err}"
+        finally:
+            self._trial = None
+            self._caps.pop((TRIAL, feed["source"]), None)
+        if error == "wait":
+            error = "the request limit for this host is used up for now: try again later"
+        if error:
+            return {"ok": False, "error": error, "requests": trial["requests"]}
+        frame, data = trial["frame"], trial["data"]
+        if frame is None or data is None:
+            return {"ok": False, "error": "the source answered with an empty picture", "requests": trial["requests"]}
+        seen = await self.hass.async_add_executor_job(reproject.preview, data)
+        if seen is None:
+            return {"ok": False, "error": "the picture does not decode", "requests": trial["requests"]}
+        small, width, height = seen
+        return {
+            "ok": True, "picture": "data:image/png;base64," + base64.b64encode(small).decode("ascii"),
+            "width": width, "height": height, "bytes": len(data), "requests": trial["requests"],
+            "seconds": round(time.time() - started, 2), "time": policy.iso(frame["time"]), "extent": frame.get("extent"),
+        }
+
     async def _store(self, layer: str, feed: dict, frame: dict, data) -> None:
+        if layer == TRIAL:
+            if self._trial is not None:
+                self._trial["frame"], self._trial["data"] = frame, data
+            return
         folder = self._folder(layer, feed)
         if folder is None:
             return

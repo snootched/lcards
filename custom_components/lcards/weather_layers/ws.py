@@ -2,7 +2,7 @@
 
 Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe`` (the
 contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
-``refresh``. A provider key never leaves the server: ``settings/get`` reports
+``refresh``, ``user_layer/test``. A provider key never leaves the server: ``settings/get`` reports
 only that one is stored.
 
 Registered once from ``async_setup_ws``; each looks the manager up per request.
@@ -159,7 +159,16 @@ async def ws_weather_refresh(hass: HomeAssistant, connection, msg: dict) -> None
         connection.send_result(msg["id"], {"layers": manager.refresh(lid)})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/user_layer/test", vol.Required("layer"): _LAYER, vol.Required("entry"): dict})
+@websocket_api.async_response
+async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/user_layer/test (administrator): fetch one picture of a user layer as written, and store nothing."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is not None:
+        connection.send_result(msg["id"], await manager.async_try(msg["layer"], msg["entry"]))
+
+
 COMMANDS = (
     ws_weather_catalogue, ws_weather_frames, ws_weather_request, ws_weather_status, ws_weather_subscribe,
-    ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh,
+    ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh, ws_weather_user_layer_test,
 )

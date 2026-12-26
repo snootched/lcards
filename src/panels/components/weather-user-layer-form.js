@@ -68,6 +68,23 @@ export function emptyDraft() {
 }
 
 /**
+ * A working example to start from: NASA's Earth at night as map tiles (a
+ * picture that never changes, so a test always has something to show).
+ * The user still confirms their right to use it.
+ * @returns {UserLayerDraft}
+ */
+export function exampleDraft() {
+    return {
+        ...emptyDraft(),
+        name: 'Earth at night', kind: 'field', type: 'xyz',
+        url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+        mode: 'latest', step: 'P1D', history: 'PT0S', refresh: 1440,
+        credit: 'We acknowledge the use of imagery provided by services from NASA\'s Global Imagery Browse Services (GIBS), part of NASA\'s Earth Science Data and Information System (ESDIS).',
+        creditUrl: 'https://www.earthdata.nasa.gov/gibs'
+    };
+}
+
+/**
  * The draft of a stored layer, to edit it.
  * @param {string} id @param {any} layer @param {any} source
  * @returns {UserLayerDraft}

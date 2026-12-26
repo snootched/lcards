@@ -14,6 +14,7 @@ eviction, clearing. It contacts no provider. Exit status 0 when every check
 passed.
 """
 import asyncio
+import base64
 import io
 import json
 import os
@@ -452,6 +453,18 @@ async def main():
         await go("test_clouds")
         got = await manager.async_frame("test_clouds", None)
         check("that layer is then served from the user's source", got[0] == "frame" and got[3] == "user_swap", str(got[0]))
+
+        # A test of a layer as written: one picture fetched, nothing stored, nothing added.
+        manager._budget.clear()  # noqa: SLF001
+        before = (json.dumps(manager.settings["user"], sort_keys=True), sorted(manager.indexes))
+        tried = await manager.async_try("user_trial_run", own(tiles, name="Trial"))
+        seen = pixels(base64.b64decode(tried["picture"].split(",", 1)[1])) if tried.get("ok") else None
+        check("a test returns the picture it would store", tried.get("ok") is True and seen is not None and seen.size == (64, 32) and tried["requests"] == 4 and (tried["width"], tried["height"]) == (64, 32), json.dumps({k: v for k, v in tried.items() if k != "picture"}))
+        check("a test stores and adds nothing", before == (json.dumps(manager.settings["user"], sort_keys=True), sorted(manager.indexes)) and "user_trial_run" not in manager.catalogue["layers"] and manager._trial is None)  # noqa: SLF001
+        tried = await manager.async_try("user_trial_run", own({**tiles, "url": f"{base}/away/{{z}}/{{x}}/{{y}}.png"}, name="Trial"))
+        check("a test reports what went wrong", tried.get("ok") is False and "refused" in str(tried.get("error")), json.dumps(tried))
+        tried = await manager.async_try("user_trial_run", own({**tiles, "url": "ftp://example.org/{z}/{x}/{y}.png"}, name="Trial"))
+        check("a test checks the layer first", tried.get("ok") is False and "fetch.url" in str(tried.get("error")) and "requests" not in tried, json.dumps(tried))
 
         # A day of failures pauses a user layer; resuming tries again.
         source.fail = True

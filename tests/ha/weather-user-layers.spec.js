@@ -258,3 +258,50 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     // nothing was ever asked of the example host: no display shows the layer
     await settings({ user_layers: { user_test_page_layer: null } });
 });
+
+test('the form: an example to start from, and Test fetches one picture and stores nothing', async ({ page }) => {
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    const info = await admin.call({ type: 'lcards/info' }).catch(() => ({}));
+    const tried = await admin.call({ type: 'lcards/weather/user_layer/test', layer: 'user_x', entry: {} }).catch((e) => e);
+    test.skip(tried?.code === 'unknown_command', `this Home Assistant (${info.version}) runs the integration from before the test command: restart it`);
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    await page.goto('/lcards-config?tab=weather');
+    const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
+    const add = section.locator('ha-button[data-action="add-layer"]');
+    await expect(add).toBeVisible({ timeout: 30_000 });
+    await add.click();
+    const form = section.locator('lcards-form-section.user-form');
+    const value = (field) => form.locator(`ha-selector[data-field="${field}"] input`).first().inputValue();
+    // the example fills the form with a real source; only the confirmation is left to the user
+    await form.locator('ha-button[data-action="example-layer"]').click();
+    await expect.poll(() => value('name')).toBe('Earth at night');
+    expect(await value('url')).toMatch(/^https:\/\/gibs\.earthdata\.nasa\.gov\/.*\{z\}\/\{y\}\/\{x\}\.png$/);
+    await form.locator('ha-button[data-action="test-layer"]').click();
+    await expect(form.locator('lcards-message', { hasText: 'Confirm that you may use this source.' })).toBeVisible();
+    // (the test itself runs against the suite's own tiles: no test contacts a real provider)
+    const retype = async (field, text) => { await form.locator(`ha-selector[data-field="${field}"] input`).first().fill(''); await form.locator(`ha-selector[data-field="${field}"] input`).first().click(); await page.keyboard.type(text); };
+    await retype('url', `${BASE}/tiles/{z}/{x}/{y}.png`);
+    await form.locator('ha-selector[data-field="rights"] ha-switch').click();
+    const before = provider.requests.length;
+    await form.locator('ha-button[data-action="test-layer"]').click();
+    const shown = form.locator('.trial[data-trial="ok"] img');
+    await expect(shown).toBeVisible({ timeout: 30_000 });
+    expect(await shown.evaluate((img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight]))).toEqual([1024, 512]);
+    await expect(form.locator('.trial .hint')).toContainText('Nothing was stored.');
+    expect(provider.requests.length).toBeGreaterThan(before);
+    await page.screenshot({ path: 'test-results/weather-user-layer-test.png', fullPage: true });
+    const kept = await admin.call({ type: 'lcards/weather/settings/get' });
+    expect(Object.keys(kept.user.layers)).toEqual([]);
+    expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.user_earth_at_night).toBeUndefined();
+    // a source that fails says why, and changing the form takes the old answer away
+    await retype('url', `${BASE}/nothing-here/{z}/{x}/{y}.png`);
+    await expect(form.locator('.trial')).toBeHidden();
+    await form.locator('ha-button[data-action="test-layer"]').click();
+    await expect(form.locator('lcards-message[data-trial="failed"]')).toBeVisible({ timeout: 30_000 });
+});

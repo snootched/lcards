@@ -32,7 +32,7 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
-import { emptyDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
+import { emptyDraft, exampleDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
@@ -69,7 +69,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _busy: { type: String, state: true },
             _keyDraft: { type: Object, state: true },
             _draft: { type: Object, state: true },
-            _tried: { type: Boolean, state: true }
+            _tried: { type: Boolean, state: true },
+            _trial: { type: Object, state: true }
         };
     }
 
@@ -92,6 +93,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._draft = null;
         /** Save was pressed: the form shows what is missing */
         this._tried = false;
+        /** A test of the form's layer: { busy } while it runs, then the server's answer @type {any} */
+        this._trial = null;
         /** @type {(() => void) | null} */
         this._stop = null;
         this._reading = false;
@@ -170,7 +173,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
 
     /** @param {Partial<import('./weather-user-layer-form.js').UserLayerDraft>} patch */
     _edit(patch) {
-        if (this._draft) this._draft = { ...this._draft, ...patch };
+        if (this._draft) { this._draft = { ...this._draft, ...patch }; this._trial = null; }
     }
 
     async _saveDraft() {
@@ -179,7 +182,27 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const taken = Object.keys(this._settings?.user?.layers ?? {});
         if (Object.keys(draftProblems(this._draft, { taken, allowLocal: !!this._settings?.allow_local_sources })).length) return;
         const { id, entry } = layerFromDraft(this._draft);
-        if (await this._set({ user_layers: { [id]: entry } }, 'user:save')) { this._draft = null; this._tried = false; }
+        if (await this._set({ user_layers: { [id]: entry } }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; }
+    }
+
+    /** Test the layer as the form has it: the server fetches one picture and stores nothing. */
+    async _testDraft() {
+        if (!this._draft || this._trial?.busy) return;
+        this._tried = true;
+        const taken = Object.keys(this._settings?.user?.layers ?? {});
+        if (Object.keys(draftProblems(this._draft, { taken, allowLocal: !!this._settings?.allow_local_sources })).length) return;
+        const { id, entry } = layerFromDraft(this._draft);
+        const draft = this._draft;
+        this._trial = { busy: true };
+        /** @type {any} */
+        let result;
+        try {
+            result = await this._send({ type: 'lcards/weather/user_layer/test', layer: id, entry });
+        } catch (error) {
+            result = { ok: false, error: /** @type {any} */ (error)?.message ?? String(error) };
+        }
+        // (the form changed meanwhile: that answer is for another layer)
+        if (this._draft === draft) this._trial = result;
     }
 
     /** @param {string} id @param {string} name */
@@ -379,14 +402,14 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                 <div class="controls">
                                     <div class="actions">
                                         ${paused[id] ? html`<ha-button appearance="plain" variant="brand" @click=${() => this._set({ resume: [id] }, `user:resume:${id}`)}>Resume</ha-button>` : nothing}
-                                        <ha-button appearance="plain" @click=${() => { this._tried = false; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
+                                        <ha-button appearance="plain" @click=${() => { this._tried = false; this._trial = null; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
                                         <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Remove</ha-button>
                                     </div>
                                 </div>
                             </div>`)}
                     </div>
                     ${this._draft ? this._renderUserForm(builtIn, local, own.map(([id]) => id))
-                        : html`<div class="actions start"><ha-button variant="brand" data-action="add-layer" @click=${() => { this._tried = false; this._draft = emptyDraft(); }}>Add layer</ha-button></div>`}
+                        : html`<div class="actions start"><ha-button variant="brand" data-action="add-layer" @click=${() => { this._tried = false; this._trial = null; this._draft = emptyDraft(); }}>Add layer</ha-button></div>`}
                 ` : nothing}
             </lcards-form-section>
         `;
@@ -396,6 +419,23 @@ export class LCARdSWeatherSourcesTab extends LitElement {
      * The form of the layer being added or changed.
      * @param {[string, any][]} builtIn @param {boolean} local @param {string[]} taken
      */
+    /** What a test of the form's layer returned: its picture and what it took, or what went wrong. */
+    _renderTrial() {
+        const t = this._trial;
+        if (!t) return html`<div class="hint">Test fetches one picture from the source as written here and shows it. Nothing is stored or added.</div>`;
+        if (t.busy) return html`<div class="hint">Fetching one picture from the source...</div>`;
+        if (!t.ok) return html`<lcards-message type="error" data-trial="failed" .message=${`The test failed: ${t.error}`}></lcards-message>`;
+        const facts = [
+            `${t.width} × ${t.height} px`, `${t.requests} ${t.requests === 1 ? 'request' : 'requests'}`, `${t.seconds} s`,
+            `${Math.max(1, Math.round(t.bytes / 1024))} kB`, t.extent ? 'a picture of its box' : 'a picture of the globe'
+        ];
+        return html`
+            <div class="trial" data-trial="ok">
+                <img src=${t.picture} alt="The picture the source returned">
+                <div class="hint">${facts.join(' · ')}. Nothing was stored.</div>
+            </div>`;
+    }
+
     _renderUserForm(builtIn, local, taken) {
         const d = /** @type {import('./weather-user-layer-form.js').UserLayerDraft} */ (this._draft);
         const problems = this._tried ? draftProblems(d, { taken, allowLocal: local }) : {};
@@ -410,6 +450,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const address = d.type === 'xyz' ? 'https://tiles.example.org/{z}/{x}/{y}.png' : d.type === 'wms' ? 'https://maps.example.org/wms' : 'https://example.org/latest.png';
         return html`
             <lcards-form-section header=${d.id ? `Edit ${d.name || d.id}` : 'New layer'} icon="mdi:layers-edit" ?expanded=${true} ?outlined=${true} class="user-form">
+                ${d.id ? nothing : html`
+                    <div class="actions start">
+                        <ha-button appearance="plain" data-action="example-layer" @click=${() => { this._draft = exampleDraft(); this._tried = false; this._trial = null; }}>Fill in an example</ha-button>
+                        <span class="hint">NASA's Earth at night, as map tiles. Fill it in, confirm at the bottom, then Test.</span>
+                    </div>`}
                 ${field('name', 'Name', { text: {} }, d.id ? `Id: ${d.id}` : `Dashboards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
                 ${field('kind', 'Kind', pick([['overlay', 'Overlay (mostly see-through: clouds, rain, radar)'], ['field', 'Field (covers the planet: temperature, pressure)']]))}
                 ${field('type', 'Source type', pick([['xyz', 'Map tiles (XYZ)'], ['wms', 'WMS'], ['image', 'A single picture']]))}
@@ -438,8 +483,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}
                 <div class="actions start">
                     <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add layer'}</ha-button>
-                    <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; }}>Cancel</ha-button>
+                    <ha-button data-action="test-layer" ?loading=${!!this._trial?.busy} @click=${this._testDraft}>Test</ha-button>
+                    <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; this._trial = null; }}>Cancel</ha-button>
                 </div>
+                ${this._renderTrial()}
             </lcards-form-section>
         `;
     }
@@ -511,6 +558,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .actions { display: flex; gap: var(--ha-space-2); margin-inline-start: auto; }
         .actions.start { margin-inline-start: 0; }
         .user-form ha-selector { display: block; max-width: 560px; }
+        .trial { margin-top: var(--ha-space-3); max-width: 560px; }
+        .trial img { display: block; width: 100%; background: var(--primary-background-color); border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-md); }
         .user-form ha-selector + ha-selector, .user-form lcards-message + ha-selector { margin-top: var(--ha-space-3); }
         .box { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--ha-space-3); max-width: 560px; margin-top: var(--ha-space-3); }
         .key-row { display: flex; gap: var(--ha-space-2); align-items: center; flex-wrap: wrap; }
