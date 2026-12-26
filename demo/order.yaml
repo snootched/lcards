@@ -103,7 +103,7 @@ releases:
           - "Left: a globe with a storm's lightning strikes (yellow) and a few earthquakes (orange, the newest three named). Right: the same strikes on a regional map."
           - "The entities are made by npm run demo:push and have no integration behind them. A Home Assistant restart drops them: push again."
           - "To see one arrive: in Developer tools, States, set a new entity such as geo_location.lcards_demo_new with the attributes latitude: 40, longitude: -90, source: lcards_demo_lightning. Its dot flashes on both cards within a second or two."
-          - "With a real integration (Blitzortung, USGS earthquakes, GDACS), source is that integration's own source name."
+          - "Last card: real data from GDACS, GeoJSON, the USGS earthquakes feed and Blitzortung, when those integrations are installed (empty without them). Drag the globe to find their events."
         session: "Weather console phase 7"
         public: false
       - file: astro-map

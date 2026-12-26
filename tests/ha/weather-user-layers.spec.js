@@ -289,6 +289,8 @@ test('the form: an example to start from, and Test fetches one picture and store
     await retype('url', `${BASE}/tiles/{z}/{x}/{y}.png`);
     await form.locator('ha-selector[data-field="rights"] ha-switch').click();
     const before = provider.requests.length;
+    // (earlier tests of this file may have left layers of their own: the test adds none to them)
+    const had = Object.keys((await admin.call({ type: 'lcards/weather/settings/get' })).user.layers).sort();
     await form.locator('ha-button[data-action="test-layer"]').click();
     const shown = form.locator('.trial[data-trial="ok"] img');
     await expect(shown).toBeVisible({ timeout: 30_000 });
@@ -297,7 +299,7 @@ test('the form: an example to start from, and Test fetches one picture and store
     expect(provider.requests.length).toBeGreaterThan(before);
     await page.screenshot({ path: 'test-results/weather-user-layer-test.png', fullPage: true });
     const kept = await admin.call({ type: 'lcards/weather/settings/get' });
-    expect(Object.keys(kept.user.layers)).toEqual([]);
+    expect(Object.keys(kept.user.layers).sort()).toEqual(had);
     expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.user_earth_at_night).toBeUndefined();
     // a source that fails says why, and changing the form takes the old answer away
     await retype('url', `${BASE}/nothing-here/{z}/{x}/{y}.png`);
