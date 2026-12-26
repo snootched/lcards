@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickFrame, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
+import { pickFrame, renewal, isoDuration, layerTime, isStale, tagLine, tagTime, tagRun, isoTime, aheadWant, LOOK_AHEAD, MOVING_RATE } from '../../src/core/astrometrics/layers/frames.js';
 import { normalizeLayers } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, catalogueLayers, catalogueLayerId } from '../../src/core/astrometrics/names.js';
 import { WeatherLayerService, cleanLayerId } from '../../src/core/services/WeatherLayerService.js';
@@ -64,6 +64,22 @@ test('pick: a time the cache lacks is asked for only when the source offers it',
     assert.deepEqual(pickFrame(empty, RAIN, T('2026-12-24T10:00:00Z')), { state: 'loading', key: null, ask: 'latest' });
     // a layer that has just come into use, before the server has fetched anything or read what the source offers
     assert.deepEqual(pickFrame(list([], { from: null, to: null }), air, T('2026-12-24T18:30:00Z')), { state: 'loading', key: null, ask: 'latest' });
+});
+
+test('a newer run: the shown frame is loaded again once the list has it, and asked for while only other hours do', () => {
+    const now = T('2026-12-26T06:10:00Z'), A = '2026-12-25T12:00:00Z', B = '2026-12-26T00:00:00Z';
+    const runs = (/** @type {Record<string, string | null>} */ o) => ({ frames: Object.entries(o).map(([time, run]) => ({ time, run })) });
+    const hour = '2026-12-26T06:00:00Z', ahead = '2026-12-27T06:00:00Z';
+    assert.equal(renewal(runs({ [hour]: A, [ahead]: A }), ahead, A, now), null, 'one run: nothing to do');
+    assert.equal(renewal(runs({ [hour]: B, [ahead]: A }), ahead, A, now), 'ask');
+    assert.equal(renewal(runs({ [hour]: B, [ahead]: B }), ahead, A, now), 'load');
+    assert.equal(renewal(runs({ [hour]: B, [ahead]: B }), ahead, B, now), null);
+    // an hour that has passed keeps the run it was shown with; the hour now is the schedule's own work
+    assert.equal(renewal(runs({ [hour]: B, '2026-12-26T03:00:00Z': A }), '2026-12-26T03:00:00Z', A, now), null);
+    // a layer with no runs, a frame that left the list, no list
+    assert.equal(renewal(runs({ [hour]: null }), hour, null, now), null);
+    assert.equal(renewal(runs({ [hour]: B }), ahead, A, now), null);
+    assert.equal(renewal(null, ahead, A, now), null);
 });
 
 test('pick: a newest-only source has no gap limit, and its first picture is on the way', () => {
@@ -151,7 +167,7 @@ function scripted({ capabilities = ['weather_layers'] } = {}) {
                 return () => { sub.open = false; };
             },
         },
-        async fetchWithAuth(url) { fetched.push(url); return state.reply; },
+        async fetchWithAuth(url, init) { fetched.push(url); state.init = init; return state.reply; },
     };
     const service = new WeatherLayerService({ integration: () => ({ capabilities: new Set(capabilities) }), hass: () => hass });
     return { service, sent, subs, fetched, state };
@@ -214,6 +230,9 @@ test('the service: a frame is what the endpoint said, never a guess', async () =
     state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T10:00:00Z', 'X-LCARdS-Run': '2026-12-24T00:00:00Z' });
     assert.equal((await service.loadFrame('precipitation', null, 999)).run, '2026-12-24T00:00:00Z');
     assert.equal(fetched[1], '/api/lcards/weather/precipitation/latest', 'the newest; an odd width is not sent');
+    // a frame replaced by a newer run is asked for past the browser's own copy (a frame may be kept for its refresh)
+    await service.loadFrame('precipitation', '2026-12-24T10:00:00Z', undefined, { fresh: true });
+    assert.equal(state.init?.cache, 'no-cache');
     state.reply = reply(503, { 'Retry-After': '10' });
     assert.deepEqual(await service.loadFrame('rain', '2026-12-26T00:00:00Z'), { status: 'fetching', retryAfter: 10 });
     state.reply = reply(404, { 'X-LCARdS-Nearest': '2026-12-24T10:00:00Z' });

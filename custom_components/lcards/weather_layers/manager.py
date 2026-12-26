@@ -736,9 +736,12 @@ class WeatherManager:
         native = feed["size"][0]
         scaled = width if width in policy.SIZES and width < native else None
         data = await self.hass.async_add_executor_job(cache.read_frame, folder, frame, scaled) if folder else None
-        if data is None:  # the file has gone: the cache rebuilds
-            frames.remove(frame)
+        if data is None:
+            if frame not in frames:  # a newer run took its place while it was read
+                return ("fetching", 1)
+            frames.remove(frame)  # the file has gone: the cache rebuilds
             return ("none", None)
+        self._renew(layer, feed, frame, now)
         return ("frame", frame, data, feed["source"])
 
     async def async_legend(self, layer: str) -> tuple[bytes, str] | None:
@@ -762,6 +765,12 @@ class WeatherManager:
                 pass
         # (an older copy is better than none)
         return (held[0], held[1]) if held is not None else None
+
+    def _renew(self, layer: str, feed: dict, frame: dict, now: float) -> None:
+        """A forecast frame ahead of now that a newer run covers: it is served as it is, and fetched again behind."""
+        held = self._caps.get((layer, feed["source"]))
+        if policy.newer_run(feed, held["data"] if held else None, frame, now) is not None:
+            self._ask(layer, feed, frame["time"])
 
     def _ask(self, layer: str, feed: dict, target) -> bool:
         """Start an on-demand fetch. False when too many of the layer's are waiting already (it is asked for again)."""
@@ -792,6 +801,7 @@ class WeatherManager:
         frames = self._index(layer, feed)["frames"]
         frame = policy.choose_frame(frames, when, policy.max_gap_of(feed))
         if frame is not None:
+            self._renew(layer, feed, frame, now)
             return {"state": "cached", "time": policy.iso(frame["time"])}
         if not frames and not self._st(layer)["failures"]:
             self._tick()

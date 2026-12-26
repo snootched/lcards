@@ -55,7 +55,7 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 ::: details More about layers
 - **Switching a layer off** deletes its pictures at once.
 - **A newest-only layer** (clouds) has no past at its provider: its history starts when you enable it and grows from there.
-- **Forecasts** are fetched for the current hour. A time further ahead is fetched when a display's timeline reaches it, and kept.
+- **Forecasts** are fetched for the current hour. A time further ahead is fetched when a display's timeline reaches it, and kept until a newer forecast replaces it.
 - **How often:** each layer is checked as often as its provider publishes, never faster, and LCARdS keeps well inside each provider's request limits.
 :::
 

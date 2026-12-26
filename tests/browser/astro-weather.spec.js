@@ -125,6 +125,72 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     await expectNoErrors(page);
 });
 
+/** The colour at the middle of the card, as painted */
+async function middle(page) {
+    const box = await page.locator('#mount > *').boundingBox();
+    const png = (await page.screenshot()).toString('base64');
+    return page.evaluate(async ({ png, box }) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+        g.drawImage(img, 0, 0);
+        const scale = img.width / window.innerWidth;
+        return [...g.getImageData(Math.round((box.x + box.width / 2) * scale), Math.round((box.y + box.height / 2) * scale), 1, 1).data];
+    }, { png, box });
+}
+
+test('a display left on an hour ahead: a newer run is asked for, and its picture replaces the old one', async ({ page }) => {
+    await mountCase(page, 'astro-weather', { width: '800', weather: '1' });
+    // the old run's pictures are red, a newer run's green
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window).__weather;
+        const old = w.frames('air_temperature').frames.at(-1).run;
+        w.paint = (layer, _time, run) => (layer !== 'air_temperature' ? [0, 0, 0, 0] : run === old ? [255, 0, 0, 255] : [0, 255, 0, 255]);
+    });
+    await page.evaluate(() => /** @type {any} */ (window).__reconfigure({
+        .../** @type {any} */ (window).__card.config, id: 'astro_weather_run',
+        objects: [{ type: 'sphere', id: 'earth', radius: 20, line_width: 0, image: 'builtin:earth_blue_marble', layers: [{ id: 'temp', layer: 'air_temperature', opacity: 1, crossfade: 200 }] }],
+    }));
+    await expect.poll(async () => (await layers(page))?.layers.temp?.state, { timeout: 20_000 }).toBe('ok');
+    await setClock(page, 5);
+    await expect.poll(async () => { const l = (await layers(page)).layers.temp; return l.state === 'ok' && !l.next && Date.parse(l.shown) > Date.now(); }, { timeout: 15_000 }).toBe(true);
+    const ahead = (await layers(page)).layers.temp.shown;
+    await expect.poll(async () => (await middle(page))[0], { timeout: 5000 }).toBeGreaterThan(200);
+
+    // a newer run is out: the schedule fetched the frame for now from it, and nothing else
+    const newer = await page.evaluate(() => {
+        const w = /** @type {any} */ (window).__weather;
+        const list = w.frames('air_temperature').frames;
+        const now = list.filter((f) => Date.parse(f.time) <= Date.now()).at(-1);
+        const run = new Date(Date.parse(now.run) + 12 * 3600e3).toISOString().replace('.000Z', 'Z');
+        w.requests.length = 0; w.calls.length = 0;
+        w.setRun('air_temperature', now.time, run);
+        return run;
+    });
+    // the display asks for its own hour again, once; the old picture stays up meanwhile
+    const requests = () => page.evaluate(() => /** @type {any} */ (window).__weather.requests.map((r) => ({ ...r })));
+    await expect.poll(requests, { timeout: 5000 }).toEqual([{ layer: 'air_temperature', time: ahead }]);
+    await page.waitForTimeout(1200);
+    expect(await requests()).toHaveLength(1);
+    expect((await layers(page)).layers.temp).toMatchObject({ state: 'ok', shown: ahead, next: null });
+
+    // the integration has it: the same hour is loaded again, past the browser's own copy, and drawn
+    await page.evaluate(([t, r]) => /** @type {any} */ (window).__weather.setRun('air_temperature', t, r), [ahead, newer]);
+    await expect.poll(() => calls(page), { timeout: 5000 }).toEqual([expect.objectContaining({ layer: 'air_temperature', time: ahead, fresh: true })]);
+    await expect.poll(async () => { const c = await middle(page); return c[1] > 200 && c[0] < 60; }, { timeout: 5000 }).toBe(true);
+    const day = new Date(newer);
+    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(new RegExp(`RUN ${day.getUTCDate()} [A-Z]{3} ${String(day.getUTCHours()).padStart(2, '0')}Z$`));
+    // the old picture of that hour is let go, not kept as a spare of itself
+    await expect.poll(async () => (await layers(page)).layers.temp.next, { timeout: 5000 }).toBe(null);
+    expect((await layers(page)).layers.temp.spare).not.toContain(ahead);
+    await page.waitForTimeout(900);
+    expect(await calls(page)).toHaveLength(1);
+    await expectNoErrors(page);
+});
+
 test('source tags: the credit line, the name and the data time of each visible layer, and the credits panel', async ({ page }) => {
     await ready(page);
     await expect.poll(async () => (await tags(page)).length, { timeout: 5000 }).toBe(2);

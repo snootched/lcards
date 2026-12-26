@@ -360,6 +360,26 @@ async def main():
             current = next(f for f in manager.frames("test_air")["frames"] if f["time"] == policy.iso(hour))
             check("the previous run's frame stays until the new run covers the time", current["run"] == policy.iso(old_run), json.dumps(current))
 
+        # The frames ahead of now, fetched from the older run: the old one is served at once, the new one
+        # fetched behind it, and a frame nobody asks for costs nothing.
+        def run_of(when):
+            return next(f["run"] for f in manager.frames("test_air")["frames"] if f["time"] == policy.iso(when))
+        check("a frame ahead still has the older run", run_of(ahead) == policy.iso(old_run) and run_of(asked[2]) == policy.iso(old_run))
+        maps_before = source.count("wms", layers="air", request="GetMap")
+        got = await manager.async_frame("test_air", ahead)
+        check("the older run's frame is served while the newer one is fetched", got[0] == "frame" and got[1]["run"] == old_run, str(got[0]))
+        await settle(manager)
+        got = await manager.async_frame("test_air", ahead)
+        check("a newer run replaces a frame ahead of now when it is asked for", got[0] == "frame" and got[1]["run"] == source.newest_run, policy.iso(got[1]["run"]) if got[0] == "frame" else got[0])
+        check("and it is announced with its run", any(e.get("action") == "weather_frame" and e.get("time") == policy.iso(ahead) and e.get("run") == policy.iso(source.newest_run) for e in events))
+        state = await manager.async_request("test_air", asked[2])
+        await settle(manager)
+        check("asking without loading it replaces it too, and it reads as cached meanwhile", state == {"state": "cached", "time": policy.iso(asked[2])} and run_of(asked[2]) == policy.iso(source.newest_run), f"{state} {run_of(asked[2])}")
+        await manager.async_frame("test_air", ahead)
+        await manager.async_request("test_air", asked[2])
+        await settle(manager)
+        check("each was fetched once, and a frame nobody asked for was not", source.count("wms", layers="air", request="GetMap") - maps_before == 2 and run_of(asked[0]) == policy.iso(old_run), str(source.count("wms", layers="air", request="GetMap") - maps_before))
+
         # An XML error sent as success, and a source that is down: a failure, backed off, one warning.
         source.fail = True
         release = manager.hold(["test_rain"])

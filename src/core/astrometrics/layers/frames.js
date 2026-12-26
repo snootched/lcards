@@ -16,6 +16,8 @@
 export const PICK_REST = 250;
 /** A frame the integration was asked to fetch is asked for again after this long without arriving, ms */
 export const REASK_AFTER = 15000;
+/** A frame that a newer model run replaces is asked for (or loaded) again after this long without arriving, ms */
+export const RENEW_AFTER = 300000;
 /** Frames a layer keeps as textures beside the one it shows */
 export const SPARE_FRAMES = 1;
 /** A scene date that moves faster than this is being played or dragged: date ms per wall ms (a minute a second) */
@@ -131,6 +133,27 @@ export function aheadWant(list, time, want, rate) {
   } else next = best === null ? null : best - 1;
   if (next === null) return null;
   return Math.abs(next - want) <= Math.abs(rate) * LOOK_AHEAD ? next : null;
+}
+
+/**
+ * What a shown frame needs when the source has published a newer model run. A forecast hour
+ * keeps its time from run to run, so the pick alone never notices.
+ * - `load`: the frame list holds this hour from another run than the picture shown.
+ * - `ask`: the hour is ahead of now and other hours come from a newer run, so this one is out
+ *   of date. The integration is asked for it, and the old picture stands until it is there.
+ * @param {{ frames?: any[] } | null} list
+ * @param {string} key - the shown frame's time @param {string | null | undefined} shownRun - the run it was loaded from
+ * @param {number} [now] - the present, ms
+ * @returns {'load' | 'ask' | null}
+ */
+export function renewal(list, key, shownRun, now = Date.now()) {
+  const frames = list?.frames ?? [];
+  const frame = frames.find((f) => f?.time === key);
+  if (!frame?.run || !shownRun) return null;
+  if (frame.run !== shownRun) return 'load';
+  if (!(Date.parse(key) > now)) return null;
+  const run = Date.parse(frame.run);
+  return frames.some((f) => Date.parse(f?.run ?? '') > run) ? 'ask' : null;
 }
 
 /**

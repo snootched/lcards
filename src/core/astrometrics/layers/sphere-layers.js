@@ -12,7 +12,8 @@
  * - A catalogue layer (`layer: clouds`) takes its pictures from the weather
  *   layer service: it picks a frame from the layer's frame list for the scene
  *   date (frames.js), loads it, and crossfades from the frame it showed. It
- *   picks again when the date moves and when a new frame arrives.
+ *   picks again when the date moves and when a new frame arrives. A frame a newer
+ *   model run replaces is loaded again, and the old picture stands until then.
  *
  * @module core/astrometrics/layers/sphere-layers
  */
@@ -21,7 +22,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
 import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, detailWidth, boxUv, WHOLE_BOX, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
-import { pickFrame, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER } from './frames.js';
+import { pickFrame, renewal, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER, RENEW_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
@@ -99,6 +100,7 @@ async function loadPicture(url, width) {
  * @property {string | null} asked - the time the integration was last asked to fetch @property {number} askedAt
  * @property {number} rate - how fast the scene date moves, date ms per wall ms (0 for a jump) @property {number} rawRate - the last sample @property {number | null} wantWas @property {number} wantAt
  * @property {string | null} readying - the frame being made ready ahead of a moving date @property {string | null} askedAhead @property {number} askedAheadAt
+ * @property {string | null} renewed - the last frame asked for again because of a newer model run @property {number} renewedAt
  */
 
 /**
@@ -167,7 +169,7 @@ export function sphereLayers(cfg, ctx, o) {
   /** @type {LayerState[]} */
   const layers = defs.map((def) => ({
     def, opacity: null, visible: null, elapsed: 0, textures: def.layer ? [null, null] : def.frames.map(() => null), load: 0, wanted: false, width: 0, timer: undefined,
-    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
+    feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, renewed: null, renewedAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
   /** Where each picture of a box lies on the body (a picture of the globe has no entry) @type {WeakMap<object, readonly number[]>} */
@@ -214,12 +216,19 @@ export function sphereLayers(cfg, ctx, o) {
     held.texture.dispose();
   }
 
-  /** The shown frame steps aside for another: kept as a spare (stepping back does not reload), the oldest spares let go @param {LayerState} l */
-  function stash(l) {
+  /**
+   * The shown frame steps aside for another: kept as a spare (stepping back does not reload), the
+   * oldest spares let go. A frame that makes way for a newer run of itself is not kept.
+   * @param {LayerState} l @param {string | null} by - the frame that replaces it
+   */
+  function stash(l, by) {
     const f = /** @type {FeedState} */ (l.feed);
     const texture = l.textures[0];
     if (!texture || !f.shown) return;
     const key = f.shown;
+    if (key === by) { drop({ texture }); return; }
+    const held = f.spare.get(key);
+    if (held && held.texture !== texture) drop(held);
     f.spare.delete(key);
     f.spare.set(key, { texture, bytes: 0 });
     layerBudget.use(texture, false);
@@ -240,12 +249,12 @@ export function sphereLayers(cfg, ctx, o) {
     const f = /** @type {FeedState} */ (l.feed);
     layerBudget.use(texture, true);
     if (!l.textures[0] || !(l.def.crossfade > 0)) {
-      stash(l);
+      stash(l, key);
       l.textures[0] = texture;
       f.shown = key;
     } else {
       // (a fade under way lands at once: the frame it reached becomes the one this fade leaves)
-      if (l.textures[1] && f.next) { stash(l); l.textures[0] = l.textures[1]; f.shown = f.next; }
+      if (l.textures[1] && f.next) { stash(l, f.next); l.textures[0] = l.textures[1]; f.shown = f.next; }
       l.textures[1] = texture;
       f.next = key;
       f.mix = 0;
@@ -317,15 +326,44 @@ export function sphereLayers(cfg, ctx, o) {
     }, () => { if (!stale()) f.readying = null; });
   }
 
-  /** Load a frame and fade to it @param {LayerState} l @param {string} ask - a time, or `latest` */
-  function loadFrame(l, ask) {
+  /**
+   * The source has a newer model run than the frame shown was made from: ask the integration for
+   * the frame again, and load it once the list has it. The picture shown stands meanwhile.
+   * @param {LayerState} l @param {string} key - the frame shown @param {number} at
+   */
+  function renew(l, key, at) {
+    const f = /** @type {FeedState} */ (l.feed);
+    if (f.loading || Math.abs(f.rate) > MOVING_RATE) return;
+    const list = weather.frames(l.def.layer);
+    const what = renewal(list, key, f.meta.get(key)?.run);
+    if (!what) return;
+    const mark = `${what}|${key}|${list.frames.find((/** @type {any} */ x) => x.time === key).run}`;
+    if (f.renewed === mark && at - f.renewedAt < RENEW_AFTER) return;
+    f.renewed = mark;
+    f.renewedAt = at;
+    if (what === 'ask') weather.requestFrame(l.def.layer, key);
+    else loadFrame(l, key, true);
+  }
+
+  /**
+   * Load a frame and fade to it.
+   * @param {LayerState} l @param {string} ask - a time, or `latest`
+   * @param {boolean} [again] - the frame shown, from a newer run: until it is here nothing changes
+   */
+  function loadFrame(l, ask, again = false) {
     const f = /** @type {FeedState} */ (l.feed);
     const gen = l.load;
     f.loading = ask;
     const stale = () => disposed || gen !== l.load || f.loading !== ask;
     const { width, ask: size } = frameWidth(l);
-    weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, size).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
+    weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, size, again ? { fresh: true } : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
       if (stale()) return;
+      const current = () => f.next ?? f.shown;
+      if (again && (result.status !== 'ok' || !result.blob || (result.dataTime ?? ask) !== current() || (result.run ?? null) === (f.meta.get(ask)?.run ?? null))) {
+        // (not there yet, or the date has moved on: the picture shown stands, and renew() tries again)
+        f.loading = null;
+        return;
+      }
       if (result.status !== 'ok' || !result.blob) {
         f.loading = null;
         clearTimeout(f.retry);
@@ -338,13 +376,17 @@ export function sphereLayers(cfg, ctx, o) {
       }
       const key = result.dataTime ?? ask;
       f.resolved.set(ask, key);
-      f.meta.set(key, { dataTime: key, basis: result.basis ?? 'observed', run: result.run ?? null });
-      if (key === f.shown || key === f.next) { f.loading = null; setState(l, 'ok'); tagsChanged(); return; }
+      const meta = { dataTime: key, basis: result.basis ?? 'observed', run: result.run ?? null };
+      // (the tag of a frame shown keeps its run until the newer picture is up)
+      if (!again) f.meta.set(key, meta);
+      if (!again && (key === f.shown || key === f.next)) { f.loading = null; setState(l, 'ok'); tagsChanged(); return; }
       const url = URL.createObjectURL(result.blob);
       try {
         const { texture, bytes, size: loadedAt } = await loadPicture(url, width);
         if (stale()) { texture.dispose(); return; }
         f.loading = null;
+        if (again && key !== current()) { texture.dispose(); return; }
+        f.meta.set(key, meta);
         place(texture, result.extent, loadedAt);
         ctx.uploadTexture?.(texture);
         layerBudget.add(texture, bytes, () => taken(l, texture), true);
@@ -398,6 +440,7 @@ export function sphereLayers(cfg, ctx, o) {
       // (a frame that has grown stale says so on its tag)
       const stale = isStale(info.time, key, typeof want === 'number' ? want : Date.now());
       if (stale !== f.stale) { f.stale = stale; tagsChanged(); }
+      renew(l, key, at);
       return;
     }
     if (f.loading === target) return;
@@ -451,7 +494,7 @@ export function sphereLayers(cfg, ctx, o) {
     for (const held of f.spare.values()) drop(held);
     f.spare.clear();
     f.resolved.clear();
-    f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = f.readying = f.askedAhead = f.wantWas = null;
+    f.shown = f.next = f.loading = f.lastPick = f.none = f.asked = f.readying = f.askedAhead = f.renewed = f.wantWas = null;
     f.rate = f.rawRate = 0;
     f.mix = 0;
   }
@@ -556,7 +599,7 @@ export function sphereLayers(cfg, ctx, o) {
           if (!l.textures[1]) continue;
           f.mix = Math.min(1, f.mix + dt / Math.max(1, l.def.crossfade));
           if (f.mix >= 1) {
-            stash(l);
+            stash(l, f.next);
             l.textures[0] = l.textures[1]; f.shown = f.next;
             l.textures[1] = null; f.next = null; f.mix = 0;
           }

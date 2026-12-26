@@ -100,7 +100,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
         /**
          * The colour of a picture, `[r, g, b, a]` (0..255), or `{ north, south }` (a colour for each
          * half, to tell which way up a picture is drawn), or null for the drawn pattern.
-         * @type {((layer: string, time: string) => number[] | { north: number[], south: number[] } | null) | null}
+         * @type {((layer: string, time: string, run?: string | null) => number[] | { north: number[], south: number[] } | null) | null}
          */
         paint: null,
         updateHass() {},
@@ -168,6 +168,14 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             frames[id].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
             tell(id);
         },
+        /** A frame fetched again from another model run (as the integration does when a newer run is out) */
+        setRun(written, time, newRun) {
+            const id = resolve(written);
+            const f = id ? frames[id].find((x) => x.time === time) : null;
+            if (!f) return;
+            f.run = newRun;
+            tell(id);
+        },
         setEnabled(written, enabled) {
             const id = resolve(written);
             if (!id) return;
@@ -196,9 +204,9 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             }
             return 'fetching';
         },
-        async loadFrame(written, time, width) {
+        async loadFrame(written, time, width, opts) {
             const id = resolve(written);
-            service.calls.push({ layer: id ?? String(written), time, width });
+            service.calls.push({ layer: id ?? String(written), time, width, ...(opts?.fresh ? { fresh: true } : {}) });
             if (!service.available || !id) return { status: 'error' };
             const layer = LAYERS[id];
             if (layer.enabled === false) return { status: 'disabled' };
@@ -223,7 +231,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
                 }
                 return { status: 'none', nearest: list[0]?.time ?? null };
             }
-            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint, shape(layer, width ? [width, width / 2] : size)), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source, extent: layer.extent ?? null };
+            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint && ((l, t) => service.paint(l, t, frame.run)), shape(layer, width ? [width, width / 2] : size)), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source, extent: layer.extent ?? null };
         },
     };
     return service;

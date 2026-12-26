@@ -456,15 +456,17 @@ export class WeatherLayerService extends BaseService {
      * @param {any} written - a layer id
      * @param {string | null} time - ISO 8601, UTC
      * @param {number} [width] - ask for the frame scaled to this width (256, 512, 1024 or 2048)
+     * @param {{ fresh?: boolean }} [opts] - fresh: check with the integration rather than use the
+     *   browser's own copy (the frame was replaced by a newer model run, at the same address)
      * @returns {Promise<WeatherFrameResult>}
      */
-    async loadFrame(written, time, width) {
+    async loadFrame(written, time, width, opts = {}) {
         const id = this.resolve(written) ?? cleanLayerId(written);
         const hass = this._getHass();
         if (!hass?.fetchWithAuth || !this.available) return { status: 'error' };
         const size = width && SIZES.includes(width) ? `?size=${width}` : '';
         try {
-            const reply = await hass.fetchWithAuth(`${BASE}/${encodeURIComponent(id)}/${time ? encodeURIComponent(time) : 'latest'}${size}`);
+            const reply = await hass.fetchWithAuth(`${BASE}/${encodeURIComponent(id)}/${time ? encodeURIComponent(time) : 'latest'}${size}`, opts.fresh ? { cache: 'no-cache' } : undefined);
             if (reply.status === 200) {
                 return {
                     status: 'ok', blob: await reply.blob(),

@@ -497,6 +497,22 @@ out = {"stored": index["frames"], "read": again["frames"], "bad": cache.read_ind
     }
 });
 
+test('a frame ahead of now from an older run is replaced by the newest run that covers it; the past keeps its own', { skip }, () => {
+    const out = py(`${CAT}
+air, rain = ${feedOf('air_temperature')}, ${feedOf('precipitation')}
+H = 3600
+new = policy.parse_time("2026-12-26T00:00:00Z")
+old = new - 12 * H
+now = new + 6 * H
+caps = {"times": [new + h * H for h in range(0, 49)], "runs": [old - 12 * H, old, new], "run": new}
+frame = lambda h, run: {"time": now + h * H, "run": run}
+out = [policy.newer_run(air, caps, frame(24, old), now), policy.newer_run(air, caps, frame(24, new), now), policy.newer_run(air, caps, frame(-3, old), now),
+       policy.newer_run(air, caps, frame(60, old), now), policy.newer_run(air, None, frame(24, old), now), policy.newer_run(rain, caps, frame(24, None), now), policy.newer_run(air, caps, frame(24, new + 12 * H), now)]
+out = [out, new]`, { doc: catalogueDoc });
+    const [runs, newest] = out;
+    assert.deepEqual(runs, [newest, null, null, null, null, null, null]);
+});
+
 test('a newest-only picture takes its time as the catalogue says', { skip }, () => {
     const out = py(`${CAT}
 now = policy.parse_time("2026-12-24T12:00:30Z")

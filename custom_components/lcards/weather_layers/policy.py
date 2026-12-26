@@ -589,6 +589,19 @@ def run_for(caps: dict, time: float):
     return None
 
 
+def newer_run(feed: dict, caps: dict | None, frame: dict, now: float):
+    """The run that should replace a cached forecast frame ahead of now, or None when the frame is good.
+
+    The schedule keeps the valid time now on the newest run; a frame ahead is
+    only fetched when a display asks for it, so it is looked at when one does.
+    A frame in the past keeps the run it was shown with.
+    """
+    if feed["time"]["mode"] != "forecast" or not caps or frame["time"] <= now:
+        return None
+    run = run_for(caps, frame["time"])
+    return run if run is not None and (frame.get("run") is None or run > frame["run"]) else None
+
+
 def offered_times(feed: dict, caps: dict | None, now: float) -> list | None:
     """The times a source lists, where it lists them (None when only a range is known)."""
     mode = feed["time"]["mode"]

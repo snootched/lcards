@@ -137,7 +137,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | `past`, `future` | duration, optional | How far the source reaches back and ahead |
 | `max_gap` | duration | The furthest a frame may lie before the time asked for and still be shown. Beyond it the layer has no data for that time |
 
-- **Forecast layers.** Every request names its model run. The run asked for is the newest run the source lists that covers the valid time. A frame from a newer run replaces the cached one for the same valid time.
+- **Forecast layers.** Every request names its model run. The run asked for is the newest run the source lists that covers the valid time. A frame from a newer run replaces the cached one for the same valid time; for a time ahead of now that happens when a display asks for it (`lcards/weather/request`, or a request for the frame), and the old frame is served until the new one is stored. A display that shows such a frame compares the runs in the frame list, asks for its hour again and loads it once the list has the newer run, checking with the server rather than its own HTTP cache.
 - **Newest-only sources.** A `latest` source has no history of its own: the cache holds past frames only from the time it began fetching. Where the source publishes no time for its picture, the frame's time is the fetch time, its basis is `fetched`, and the source tag shows it as "RECEIVED".
 - **A reply is a frame only if it is a picture.** Some sources answer an error with status 200 and an XML body, and some answer a time they do not have yet with a valid, fully transparent picture.
 
