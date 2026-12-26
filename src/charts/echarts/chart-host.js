@@ -164,6 +164,16 @@ export class ChartHost {
   }
 
   /**
+   * Change part of what is drawn and leave the rest: a plain merge, series by id. For a small
+   * change to one series (the cursor's line); `setOption` replaces the series list as a whole.
+   * @param {Record<string, any>} option
+   */
+  patch(option) {
+    if (this.disposed) return;
+    this._withRemote(() => this.chart.setOption(option));
+  }
+
+  /**
    * Stop or start the chart's animations (off screen: the live point's ripple
    * would repaint every frame for nobody).
    * @param {boolean} paused

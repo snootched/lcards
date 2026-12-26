@@ -116,3 +116,52 @@ test('live updates: a new point repaints the chart once, not for an animation', 
     expect(frames).toBeLessThanOrEqual(4);
     await expectNoErrors(page);
 });
+
+test('a cursor that follows a console key moves its line alone: the chart is not drawn again', async ({ page }) => {
+    await mountCase(page, 'chart-four-series', { width: '600', height: '300' });
+    await page.waitForFunction(() => window.__card?._chartReady && window.__card?._dataArrived, null, { timeout: 15000 });
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.lcards.core.consoleStateService.set('bridge', { 'time.offset_h': -2 });
+        w.__reconfigure({ ...JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config)), console: 'bridge', cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } }, color: 'red' } });
+    });
+    const line = () => page.evaluate(() => {
+        const card = /** @type {any} */ (window).__card;
+        const s = card._chart?.chart?.getOption()?.series?.find((/** @type {any} */ x) => x?.id === 'lcards-cursor');
+        // (the lines that hold data: a list slot left empty is not a line)
+        return s ? { at: s.markLine.data[0].xAxis, series: card._chart.chart.getOption().series.filter((/** @type {any} */ x) => x && x.id !== 'lcards-cursor' && (x.data?.length ?? 0) > 0).length, color: s.markLine.lineStyle.color } : null;
+    });
+    await expect.poll(async () => (await line())?.at, { timeout: 15_000 }).toBeTruthy();
+    await page.waitForTimeout(1200);
+    const first = await line();
+    // two hours before now, on the chart's own clock (the window's end is now)
+    const end = await page.evaluate(() => /** @type {any} */ (window).__card._chart.chart.getOption().xAxis[0].max);
+    expect(Math.abs((end - first.at) - 2 * 3_600_000)).toBeLessThan(120_000);
+    expect(first.color).toMatch(/^(red|#ff0000|rgb\(255, ?0, ?0\))$/i);
+    // the key moves (a timeline that plays): the line follows, with one small merge each time and no redraw
+    await page.evaluate(() => {
+        const host = /** @type {any} */ (window).__card._chart;
+        /** @type {any} */ (window).__calls = [];
+        const o = host.setOption.bind(host);
+        host.setOption = (/** @type {any[]} */ ...a) => { /** @type {any} */ (window).__calls.push(Object.keys(a[0]).join(',') + (a[1]?.replace ? ':replace' : '')); return o(...a); };
+        const patch = host.patch.bind(host);
+        host.patch = (/** @type {any} */ option) => { /** @type {any} */ (window).__calls.push(`patch:${Object.keys(option).join(',')}`); return patch(option); };
+        /** @type {any} */ (window).__moves = /** @type {any} */ (window).__card._cursorMoves;
+    });
+    for (const hours of [-3, -4, -5]) {
+        await page.evaluate((h) => /** @type {any} */ (window).lcards.core.consoleStateService.set('bridge', { 'time.offset_h': h }), hours);
+        await page.waitForTimeout(350);
+    }
+    await expect.poll(async () => { const l = await line(); return Math.round((end - l.at) / 3_600_000); }, { timeout: 5000 }).toBe(5);
+    const calls = await page.evaluate(() => /** @type {any} */ (window).__calls);
+    expect(calls.length).toBeGreaterThanOrEqual(1);
+    expect(calls.every((c) => c === 'patch:series'), calls.join(' | ')).toBe(true);
+    // every line that had data still has it
+    expect(first.series).toBe(4);
+    expect((await line()).series).toBe(4);
+    expect(await page.evaluate(() => /** @type {any} */ (window).__card._cursorMoves - /** @type {any} */ (window).__moves)).toBeGreaterThanOrEqual(1);
+    // a change of anything else still draws the chart
+    await page.evaluate(() => { const w = /** @type {any} */ (window); w.__calls.length = 0; w.__reconfigure({ ...JSON.parse(JSON.stringify(w.__card._rawConfig ?? w.__card.config)), console: 'bridge', graph_span: '12h', cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } } }); });
+    await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).__card._chartReady), { timeout: 10_000 }).toBe(true);
+    await expectNoErrors(page);
+});

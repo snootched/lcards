@@ -633,6 +633,64 @@ state_bands:
 | `state_bands[].opacity` | number | `0.2` | How strongly the bands are shaded (0 to 1) |
 | `state_bands[].label` | boolean | `false` | Write the state at the top of each band |
 
+## Cursor
+
+**`cursor` draws a vertical line across the chart at a time of its own: so many hours from now.** With an offset that follows a [console key](../../core/console-state) the line stands at the hour a timeline is set to, and moves with it.
+
+- `offset` is in hours from now: `0` is now, `-6` is six hours ago, `12` is twelve hours ahead. With `cursor: {}` the line stands at now.
+- It works on charts with a time axis: `line`, `area`, `column`, `scatter`, `rangeArea`, `rangeBar`, `candlestick` and `boxPlot`.
+- The line is drawn only while its time is inside the chart's window, so a window that reaches ahead (a forecast, or `span.offset`) is needed for a time ahead of now.
+- `offset` can follow a console key like any number setting. The line then moves on its own: the chart is not drawn again each time the key changes.
+
+```yaml live
+# a line six hours ago
+type: custom:lcards-chart
+chart_type: line
+graph_span: 24h
+sources:
+  - entity: sensor.demo_temperature
+    name: Hall
+cursor:
+  offset: -6
+```
+
+```yaml
+# the last day as recorded and the next two as forecast, with a line at a timeline's hour
+type: custom:lcards-chart
+console: weather
+chart_type: line
+graph_span: 72h
+span:
+  start: hour
+  offset: -24h
+cursor:
+  offset:
+    map_range:
+      key: time.offset_h
+      default: 0
+sources:
+  - entity: weather.home
+    attribute: temperature
+    name: Recorded
+  - entity: weather.home
+    attribute: temperature
+    name: Forecast
+    forecast:
+      type: hourly
+```
+
+::: details More about the cursor
+- **It is not the hover line.** Hovering the chart still shows its own crosshair and tooltip; the cursor stays where its offset puts it.
+- **Linked charts** ([`sync_group`](./linked)) each need their own `cursor`.
+- **The weather console starter** uses it: its forecast chart shows the timeline's hour.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `cursor` | object | - | A vertical line at a time of its own |
+| `cursor.offset` | number | `0` | Hours from now where the line stands. Can follow a console key |
+| `cursor.color` | colour | the chart's text colour | The line's colour |
+
 ## Y axes
 
 **`yaxis` gives series their own Y axes, for series with very different ranges such as temperature and humidity.** Without it all series share one axis that scales itself.

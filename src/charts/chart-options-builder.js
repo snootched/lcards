@@ -175,6 +175,52 @@ export function timeAxisData({ config, span = null, points, hass }) {
   };
 }
 
+/** The id of the cursor's series (`cursor` in the config) */
+export const CURSOR_SERIES_ID = 'lcards-cursor';
+
+/**
+ * Where a chart's cursor stands: `cursor.offset` hours from now (0, or none given: now), as the
+ * time axis has it (Home Assistant's wall clock where the axis is). null with no `cursor`.
+ * @param {{ config: Record<string, any>, hass: any, now?: number }} args
+ * @returns {number | null}
+ */
+export function cursorTime({ config, hass, now = Date.now() }) {
+  const cursor = config?.cursor;
+  if (!cursor || typeof cursor !== 'object') return null;
+  const offset = Number(cursor.offset);
+  const time = now + (Number.isFinite(offset) ? offset : 0) * 3_600_000;
+  const chartType = chartTypeOf(config);
+  const timeZone = chartTimeZone(hass);
+  const wallClock = !!timeZone && (config.xaxis_type ?? 'datetime') === 'datetime' && TIME_AXIS_CHART_TYPES.has(chartType) && chartType !== 'bar';
+  return wallClock && timeZone ? toWallClock(time, timeZone) : time;
+}
+
+/**
+ * The cursor as a series of its own: no data, one vertical line. Moving it is a merge of this
+ * series alone (`cursorUpdate`), so a timeline that plays does not redraw the chart.
+ * @param {{ config: Record<string, any>, hass: any, color: (value: any, fallback?: any) => any, text?: { foreground?: string }, now?: number }} args
+ * @returns {Record<string, any> | null}
+ */
+export function cursorSeries({ config, hass, color, text, now }) {
+  const time = cursorTime({ config, hass, now });
+  if (time === null) return null;
+  const stroke = color(config.cursor.color, text?.foreground ?? 'var(--primary-text-color)');
+  return {
+    id: CURSOR_SERIES_ID, type: 'line', data: [], silent: true, animation: false, showInLegend: false, tooltip: { show: false },
+    markLine: { silent: true, symbol: 'none', animation: false, label: { show: false }, lineStyle: { color: stroke, width: 2, type: 'solid' }, data: [{ xAxis: time }] }
+  };
+}
+
+/**
+ * What to merge into a drawn chart to move its cursor.
+ * @param {{ config: Record<string, any>, hass: any, now?: number }} args
+ * @returns {Record<string, any> | null} null with no `cursor`
+ */
+export function cursorUpdate({ config, hass, now }) {
+  const time = cursorTime({ config, hass, now });
+  return time === null ? null : { series: [{ id: CURSOR_SERIES_ID, markLine: { data: [{ xAxis: time }] } }] };
+}
+
 /**
  * Zoom (drag or pinch on the x axis) and the toolbox. The toolbox always holds
  * the zoom feature (drag-to-zoom needs it); with style.display.toolbar off it is
@@ -341,6 +387,10 @@ export function buildChartOptions({
       option.toolbox = { show: true, right: 8, top: 0, feature: { saveAsImage: { title: 'Save as image', backgroundColor: 'transparent' } } };
     }
   }
+
+  // cursor: a line at a time of its own (a timeline's hour), on a series of its own so it moves alone
+  const cursor = cursorSeries({ config, hass, color: ctx.color, text: textBasics(ctx) });
+  if (cursor && X_AXIS_CHART_TYPES.has(chartType) && chartType !== 'bar' && (config.xaxis_type ?? 'datetime') !== 'category') option.series.push(cursor);
 
   // split and join: every series on a grid of its own, laid over each other or in cells
   if (splitAllowed(config, series.length)) {

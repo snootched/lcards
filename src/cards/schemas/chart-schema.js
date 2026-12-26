@@ -418,6 +418,26 @@ export function getChartSchema(options = {}) {
                 },
                 examples: [[{ entity: 'climate.hall', states: ['heat', 'cool'], label: true }]]
             },
+            cursor: {
+                type: 'object',
+                description: 'A vertical line across a chart with a time axis (line, area, column, scatter, timeline), at a time of its own: offset hours from now. With an offset that follows a console key the line stands at a timeline\'s hour and moves with it, without the chart being drawn again. Not drawn on a category axis.',
+                properties: {
+                    offset: {
+                        type: 'number',
+                        default: 0,
+                        description: 'Hours from now where the line stands: 0 is now, negative is the past. Can follow a console key. A time outside the chart\'s window draws no line.',
+                        examples: [0, -6, { map_range: { key: 'time.offset_h', default: 0 } }],
+                        'x-ui-hints': {
+                            label: 'Cursor: hours from now',
+                            helper: '0 stands at now. Link it to a console key to follow a timeline.',
+                            selector: { number: { mode: 'box', step: 1 } }
+                        }
+                    },
+                    color: { ...simpleColorSchema, description: 'The line\'s colour. Default: the chart\'s text colour.' }
+                },
+                additionalProperties: false,
+                examples: [{ offset: { map_range: { key: 'time.offset_h', default: 0 } } }]
+            },
             graph_span: {
                 type: 'string',
                 pattern: '^\\d+(\\.\\d+)?\\s*(s|sec|m|min|h|hour|d|day|w|week|mo|month|y|year)s?$',

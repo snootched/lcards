@@ -256,6 +256,11 @@ export class LCARdSChart extends LCARdSCard {
     this._chartGeneration = 0; // Bumped on every init/teardown so a stale async init is dropped
     /** @type {import('../charts/chart-sources.js').ChartSeries[]} */
     this._series = [];
+    /** The config last drawn, without its cursor, and whether it had one: a change of the cursor alone moves its line @type {string | null} */
+    this._restDrawn = null;
+    this._cursorDrawn = false;
+    /** How often the cursor was moved without a redraw (tests) */
+    this._cursorMoves = 0;
     /** @type {(() => void)|null} leaves the sync_group (listeners, membership) */
     this._syncCleanup = null;
     /** @type {Array<any>} state_bands as history series (normalizeStateBands) */
@@ -687,6 +692,18 @@ export class LCARdSChart extends LCARdSCard {
    * @protected
    */
   _onRulePatchesChanged() {
+    // Only the cursor moved (it follows a timeline that plays): its line moves, the chart is not drawn again
+    const { cursor, ...rest } = this.config ?? {};
+    const sameRest = JSON.stringify(rest);
+    const only = this._restDrawn === sameRest && this._chart && this._chartReady && chartBuilder && !!cursor === this._cursorDrawn;
+    this._restDrawn = sameRest;
+    this._cursorDrawn = !!cursor;
+    const builder = chartBuilder, chart = this._chart;
+    if (only && builder && chart) {
+      const move = builder.cursorUpdate({ config: this.config, hass: this.hass });
+      if (move) { try { chart.patch(move); this._cursorMoves++; } catch (error) { lcardsLog.debug('[LCARdSChart] cursor', error); } }
+      return;
+    }
     this._draw({ replace: true });
     // a rule can change the tracer's repeat
     if (this._chartReady) this._startTracerBeat();
