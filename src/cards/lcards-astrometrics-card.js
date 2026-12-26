@@ -923,6 +923,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             onTap: (hit) => this._onSceneAction(hit, 'tap_action'),
             onHold: (hit) => { this._onSceneAction(hit, 'hold_action'); },
             onArea: (tap) => this._onAreaTap(tap),
+            areaConsole: (areas) => this._areaConsole(areas),
             onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
             onClock: (c) => this._onClock(c),
@@ -1722,6 +1723,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         return typeof value === 'boolean' ? (value ? 1 : 0) : typeof value === 'number' ? value : null;
     }
 
+    /** The console an areas object writes to: its own, else the card's @private @param {any} areas @returns {string | null} */
+    _areaConsole(areas) {
+        return typeof areas?.console === 'string' ? areas.console : typeof this.config?.console === 'string' ? this.config.console : null;
+    }
+
     /**
      * An areas object was tapped (`select_key`): the area under the tap goes to the console as
      * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words) and
@@ -1731,7 +1737,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
      * @param {{ object: string, config: any, area: any | null }} tap
      */
     _onAreaTap(tap) {
-        const consoleId = typeof tap.config?.console === 'string' ? tap.config.console : typeof this.config?.console === 'string' ? this.config.console : null;
+        const consoleId = this._areaConsole(tap.config);
         const key = tap.config?.select_key;
         const consoles = window.lcards?.core?.consoleStateService;
         if (!consoleId || typeof key !== 'string' || !consoles) return;

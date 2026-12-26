@@ -128,7 +128,8 @@ const KEY_COMMANDS = {
  * @typedef {Object} AstroSceneOptions
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
- * @property {(tap: { object: string, config: any, area: any | null }) => void} [onArea] - an areas object with select_key was tapped: the area under the tap, or null for none
+ * @property {(tap: { object: string, config: any, area: any | null }) => void} [onArea] - the areas objects of one select_key were tapped: the area under the tap, or null for none (once per key, however many objects share it)
+ * @property {(config: any) => string | null} [areaConsole] - the console an areas object's select_key belongs to (its own, else the card's)
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
  * @property {(hit: AstroTapHit) => void} [onHold] - a press held HOLD_MS within the tap distance, on a point or an object with a `hold_action`
  * @property {(reason: string) => void} [onFail] - no WebGL, or the context was lost
@@ -1879,11 +1880,23 @@ export function createAstroScene(host, config, options = {}) {
   function tapArea(x, y) {
     let found = false;
     for (const b of world?.list ?? []) {
-      const o = /** @type {any} */ (b);
-      if (!o.areaUnder || typeof b.config?.select_key !== 'string') continue;
-      const area = found ? null : o.areaUnder(rig.camera, (x / cssW) * 2 - 1, -((y / cssH) * 2 - 1));
-      o.selectArea(area?.id ?? null);
-      options.onArea?.({ object: b.id, config: b.config, area });
+      if (!(/** @type {any} */ (b).areaUnder) || typeof b.config?.select_key !== 'string') continue;
+      const key = `${options.areaConsole?.(b.config) ?? b.config.console ?? ''}|${b.config.select_key}`;
+      groups.set(key, [...groups.get(key) ?? [], b]);
+    }
+    let found = false;
+    for (const group of groups.values()) {
+      // (out of its distance range is not showing either)
+      const seen = group.filter((b) => shows(b) && (fader.alphas.get(b.id) ?? 1) > 0.02);
+      if (!seen.length) continue;
+      let from = seen[0];
+      let area = null;
+      for (const b of seen) {
+        area = b.areaUnder(rig.camera, (x / cssW) * 2 - 1, -((y / cssH) * 2 - 1));
+        if (area) { from = b; break; }
+      }
+      for (const b of group) b.selectArea(area?.id ?? null);
+      options.onArea?.({ object: from.id, config: from.config, area });
       if (area) found = true;
     }
     return found;
@@ -1899,6 +1912,10 @@ export function createAstroScene(host, config, options = {}) {
       return;
     }
     const hit = pickAt(x, y, 'tap_action');
+  /** Whether an object shows: not switched off, and not faded out by its opacity @param {import('./objects/common.js').BuiltObject} b */
+  const shows = (b) => world?.outer.get(b)?.visible !== false
+    && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
+
     // An areas object with select_key: the area under the tap is selected (a label or marker on top of it wins)
     // (a label whose tap does nothing, such as an area's own name, does not stand in the way)
     if (!(hit?.kind === 'point' && hit.config?.tap_action?.action !== 'none') && tapArea(x, y)) return;
@@ -2723,8 +2740,6 @@ export function createAstroScene(host, config, options = {}) {
     /** A source tag for every visible catalogue layer, in object and then list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)
-      const shows = (/** @type {import('./objects/common.js').BuiltObject} */ b) => world?.outer.get(b)?.visible !== false
-        && (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) > 0.02;
       return (world?.list ?? []).filter(shows).flatMap((b) => b.layers?.tags() ?? []);
     },
     sky: () => sky,

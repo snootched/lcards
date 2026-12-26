@@ -88,3 +88,47 @@ test('a tap selects the area under it: it is marked, and its details go to the c
     expect((await info(page, 'alerts')).selected).toBeNull();
     await expectNoErrors(page);
 });
+
+test('two areas objects on one select_key: a tap is one write, and an object that does not show takes none', async ({ page }) => {
+    await mountCase(page, 'astro-areas', { weather: '1' });
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
+    // the map's areas first, then the globe's: both write under `alert` (one names the console the card already has)
+    const mount = (map, globe) => page.evaluate(([map, globe]) => {
+        const w = /** @type {any} */ (window);
+        const config = JSON.parse(JSON.stringify(w.__card.config));
+        const by = (id) => config.objects.find((o) => o.id === id);
+        w.__reconfigure({ ...config, objects: [by('earth'), by('region'), { ...by('alerts'), ...map }, { ...by('globe_alerts'), select_key: 'alert', console: 'areas_test', ...globe }] });
+        const consoles = w.lcards.core.consoleStateService;
+        w.__set ??= consoles.set.bind(consoles);
+        w.__writes = [];
+        consoles.set = (id, values, options) => { if ('alert.id' in values) w.__writes.push(values['alert.id']); return w.__set(id, values, options); };
+    }, [map, globe]);
+    const writes = () => page.evaluate(() => /** @type {any} */ (window).__writes);
+    const tapSquall = async () => {
+        const box = await page.locator('#mount > *').getByText('SNOW SQUALL', { exact: true }).boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await mount({}, {});
+    await expect.poll(async () => (await info(page, 'globe_alerts'))?.shown?.length, { timeout: 15_000 }).toBe(4);
+    await expect.poll(() => labels(page), { timeout: 10_000 }).toHaveLength(3);
+    const at = await page.locator('#mount > *').getByText('SNOW SQUALL', { exact: true }).boundingBox();
+    await tapSquall();
+    await expect.poll(writes, { timeout: 5000 }).toEqual(['tor.SSV']);
+    // the same alert is marked wherever it is drawn
+    expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
+    expect((await info(page, 'globe_alerts')).selected).toBe('tor.SSV');
+
+    // the map's areas are faded out: a tap where one was selects nothing there, it is a tap on open map
+    await mount({ opacity: 0 }, {});
+    await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 15_000 }).toBe(3);
+    await page.waitForTimeout(700);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect.poll(writes, { timeout: 5000 }).toEqual([null]);
+    // neither shows: nothing is written at all
+    await mount({ opacity: 0 }, { opacity: 0 });
+    await page.waitForTimeout(700);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await page.waitForTimeout(700);
+    expect(await writes()).toEqual([]);
+    await expectNoErrors(page);
+});
