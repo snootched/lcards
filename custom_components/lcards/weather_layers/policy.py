@@ -23,7 +23,7 @@ CONTRACT = 1
 ROUTE_WORDS = ("frames", "latest", "catalogue", "legend")
 # A legend picture is asked for again this long after it was fetched
 LEGEND_MAX_AGE = 30 * 86400.0
-SIZES = (256, 512, 1024)
+SIZES = (256, 512, 1024, 2048)
 FETCH_TYPES = ("image", "wms")  # "xyz" arrives with user layers
 DEFAULT_CACHE_MB = 500
 MIN_CACHE_MB = 10
@@ -165,7 +165,29 @@ def _feed_problem(feed, sources) -> str | None:
     size = feed.get("size")
     if not (isinstance(size, list) and len(size) == 2 and all(isinstance(n, int) and 16 <= n <= 4096 for n in size)):
         return "size must be [width, height]"
+    if feed.get("extent", "global") not in ("global", "coverage"):
+        return "extent must be global or coverage"
+    if feed.get("extent") == "coverage" and extent_of(feed) is None:
+        return "extent: coverage needs a coverage box [west, south, east, north]"
     return None
+
+
+def extent_of(feed: dict) -> list | None:
+    """The box a feed's picture covers, ``[west, south, east, north]``, or None when it covers the globe.
+
+    A feed with ``extent: coverage`` is asked for its coverage box alone, so its
+    pixels are spent where it has data (radar of one continent). The box must
+    not cross 180 degrees.
+    """
+    if feed.get("extent") != "coverage":
+        return None
+    box = feed.get("coverage")
+    if not (isinstance(box, list) and len(box) == 4 and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in box)):
+        return None
+    west, south, east, north = (float(n) for n in box)
+    if not (-180.0 <= west < east <= 180.0 and -90.0 <= south < north <= 90.0):
+        return None
+    return [west, south, east, north]
 
 
 def read_catalogue(doc) -> tuple[dict, list]:
@@ -196,7 +218,7 @@ def read_catalogue(doc) -> tuple[dict, list]:
             if problem:
                 problems.append(f"layer {lid}: {problem}")
                 continue
-            kept.append({k: feed[k] for k in ("source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage") if k in feed})
+            kept.append({k: feed[k] for k in ("source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent") if k in feed})
         if not kept:
             continue
         entry = {k: layer[k] for k in ("name", "kind", "unit", "legend", "default_opacity") if k in layer}
@@ -632,12 +654,13 @@ def frame_request(feed: dict, version: str, time=None, run=None, etag=None, modi
         width, height = feed["size"]
         params = {"SERVICE": "WMS", "VERSION": fetch["version"], "REQUEST": "GetMap", "STYLES": "", "FORMAT": "image/png", "TRANSPARENT": "TRUE", "WIDTH": str(width), "HEIGHT": str(height)}
         # The two versions name the reference system differently and order the box differently.
+        west, south, east, north = (f"{n:g}" for n in (extent_of(feed) or [-180.0, -90.0, 180.0, 90.0]))
         if fetch["version"] == "1.3.0":
             params["CRS"] = "EPSG:4326"
-            params["BBOX"] = "-90,-180,90,180"
+            params["BBOX"] = f"{south},{west},{north},{east}"
         else:
             params["SRS"] = "EPSG:4326"
-            params["BBOX"] = "-180,-90,180,90"
+            params["BBOX"] = f"{west},{south},{east},{north}"
     for name, value in (fetch.get("params") or {}).items():
         params[name] = _fill(value, time, run)
     request = {"url": _fill(fetch["url"], time, run), "params": params, "headers": _headers(version, etag, modified)}
@@ -731,13 +754,25 @@ def frame_time(feed: dict, now: float, modified=None, sidecar=None) -> tuple[flo
 
 # ── Frames in the cache ──────────────────────────────────────────────────────
 
-def frame_record(time: float, run, basis: str, fetched: float, size: int, ext: str, empty: bool = False, etag=None) -> dict:
-    return {"time": time, "run": run, "basis": basis, "fetched": fetched, "bytes": size, "empty": bool(empty), "ext": ext, "etag": etag}
+def frame_record(time: float, run, basis: str, fetched: float, size: int, ext: str, empty: bool = False, etag=None, extent=None) -> dict:
+    """``extent`` is the box the picture covers (None: the globe), kept with the frame: a frame stored before its feed changed keeps its own."""
+    record = {"time": time, "run": run, "basis": basis, "fetched": fetched, "bytes": size, "empty": bool(empty), "ext": ext, "etag": etag}
+    if extent:
+        record["extent"] = list(extent)
+    return record
+
+
+def extent_text(extent) -> str | None:
+    """A box as the ``X-LCARdS-Extent`` header carries it: west,south,east,north."""
+    return ",".join(f"{float(n):g}" for n in extent) if extent else None
 
 
 def public_frame(frame: dict) -> dict:
     """A frame as the contract lists it."""
-    return {"time": iso(frame["time"]), "run": iso(frame.get("run")), "basis": frame.get("basis"), "fetched": iso(frame.get("fetched")), "bytes": frame.get("bytes", 0), "empty": bool(frame.get("empty"))}
+    out = {"time": iso(frame["time"]), "run": iso(frame.get("run")), "basis": frame.get("basis"), "fetched": iso(frame.get("fetched")), "bytes": frame.get("bytes", 0), "empty": bool(frame.get("empty"))}
+    if frame.get("extent"):
+        out["extent"] = frame["extent"]
+    return out
 
 
 def choose_frame(frames: list, time: float | None, max_gap: float | None):

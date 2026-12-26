@@ -12,7 +12,7 @@ integration is not set up.
 ``GET /api/lcards/weather/{layer}/{time}``    the frame at a time, or the nearest earlier one within max_gap
 
 A wrong frame is never served silently: the headers name the frame's own time,
-basis, run and source.
+basis, run and source, and the box its picture covers when that is not the globe.
 """
 from __future__ import annotations
 
@@ -101,6 +101,8 @@ async def _serve(hass: HomeAssistant, request: web.Request, layer: str, when: fl
         "ETag": etag,
         "Cache-Control": f"private, max-age={int(feed['refresh']) if feed else 60}",
     }
+    if frame.get("extent"):
+        headers["X-LCARdS-Extent"] = policy.extent_text(frame["extent"])
     if frame.get("run") is not None:
         headers["X-LCARdS-Run"] = policy.iso(frame["run"])
     if request.headers.get("If-None-Match") == etag:

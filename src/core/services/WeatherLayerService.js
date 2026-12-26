@@ -26,7 +26,20 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 
 const BASE = '/api/lcards/weather';
 /** Widths the endpoint scales a frame to */
-const SIZES = [256, 512, 1024];
+const SIZES = [256, 512, 1024, 2048];
+
+/**
+ * A box as the endpoint's `X-LCARdS-Extent` header carries it.
+ * @param {string | null | undefined} text - "west,south,east,north" in degrees
+ * @returns {number[] | null} null for the globe, and for anything that is not a box
+ */
+export function parseExtent(text) {
+    if (typeof text !== 'string' || !text.trim()) return null;
+    const box = text.split(',').map((n) => Number(n.trim()));
+    if (box.length !== 4 || !box.every(Number.isFinite)) return null;
+    const [west, south, east, north] = box;
+    return east > west && north > south && west >= -180 && east <= 180 && south >= -90 && north <= 90 ? box : null;
+}
 
 /** A layer id as written anywhere: lowercase, hyphens as underscores @param {any} id @returns {string} */
 export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
@@ -40,6 +53,7 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @property {any} credit - that source's catalogue entry (name, url, credit, credit_short, licence_url)
  * @property {any} time - the feed's `time` (mode, basis, step, lag, max_gap, ...)
  * @property {number} refresh @property {number[]} size
+ * @property {number[] | null} extent - the box the layer's pictures cover (west, south, east, north), null: the globe
  * @property {number | undefined} default_opacity
  * @property {any} legend @property {string | undefined} unit
  */
@@ -50,6 +64,7 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @property {Blob} [blob] - the picture (ok)
  * @property {string} [dataTime] - the frame's own time (ok)
  * @property {string} [basis] @property {string | null} [run] @property {string | null} [source]
+ * @property {number[] | null} [extent] - the box this picture covers (ok), null: the globe
  * @property {number} [retryAfter] - seconds (fetching)
  * @property {string | null} [nearest] - the nearest time there is (none)
  */
@@ -167,6 +182,7 @@ export class WeatherLayerService extends BaseService {
             id, name: layer.name, kind: layer.kind, enabled: !!layer.enabled, available: !!layer.available,
             source: layer.source ?? null, credit: this._catalogue.sources?.[layer.source] ?? null,
             time: feed.time ?? {}, refresh: feed.refresh ?? 3600, size: feed.size ?? [2048, 1024],
+            extent: feed.extent === 'coverage' && Array.isArray(feed.coverage) ? feed.coverage : null,
             default_opacity: layer.default_opacity, legend: layer.legend, unit: layer.unit
         };
     }
@@ -328,7 +344,7 @@ export class WeatherLayerService extends BaseService {
      * (the endpoint decides, and says which it sent). Null time: the newest.
      * @param {any} written - a layer id
      * @param {string | null} time - ISO 8601, UTC
-     * @param {number} [width] - ask for the frame scaled to this width (256, 512 or 1024)
+     * @param {number} [width] - ask for the frame scaled to this width (256, 512, 1024 or 2048)
      * @returns {Promise<WeatherFrameResult>}
      */
     async loadFrame(written, time, width) {
@@ -343,7 +359,8 @@ export class WeatherLayerService extends BaseService {
                     status: 'ok', blob: await reply.blob(),
                     dataTime: reply.headers.get('X-LCARdS-Data-Time') ?? time ?? undefined,
                     basis: reply.headers.get('X-LCARdS-Time-Basis') ?? 'observed',
-                    run: reply.headers.get('X-LCARdS-Run'), source: reply.headers.get('X-LCARdS-Source')
+                    run: reply.headers.get('X-LCARdS-Run'), source: reply.headers.get('X-LCARdS-Source'),
+                    extent: parseExtent(reply.headers.get('X-LCARdS-Extent'))
                 };
             }
             if (reply.status === 503) return { status: 'fetching', retryAfter: Number(reply.headers.get('Retry-After')) || 10 };

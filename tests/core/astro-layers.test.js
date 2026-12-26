@@ -5,8 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, BUDGET_BYTES } from '../../src/core/astrometrics/layers/layer-list.js';
+import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, detailWidth, boxUv, WHOLE_BOX, TextureBudget, SLOTS, BUDGET_BYTES } from '../../src/core/astrometrics/layers/layer-list.js';
 import { layerIds, layerLiveKey, parseLayerLiveKey, usesLayers } from '../../src/core/astrometrics/names.js';
+import { parseExtent } from '../../src/core/services/WeatherLayerService.js';
 import { collectBindings, settingConfig, bindingKey } from '../../src/core/astrometrics/bindings.js';
 
 test('the layer list: ids, a still picture or a loop, defaults and limits', () => {
@@ -103,6 +104,34 @@ test('texture size and the width a loop loads at', () => {
     assert.equal(loadWidth(24, 0), 2048);
     assert.equal(loadWidth(25, 0), 1024);
     assert.equal(loadWidth(8, BUDGET_BYTES - 5 * textureBytes(2048, 1024)), 1024);
+});
+
+test('a picture of a box: where it lies on the body, and the width it loads at on a map', () => {
+    // the globe, and anything that is not a box, is the whole body
+    assert.equal(boxUv(null), WHOLE_BOX);
+    assert.equal(boxUv([10, 0, -10, 5]), WHOLE_BOX);
+    assert.equal(boxUv([0, 0, 200, 5]), WHOLE_BOX);
+    assert.deepEqual(boxUv([-180, -90, 180, 90]), [0, 0, 1, 1]);
+    // a quarter of the globe, from the middle to the east and the north pole
+    assert.deepEqual(boxUv([0, 0, 180, 90]), [0.5, 0.5, 2, 2]);
+    const [u, v, su, sv] = boxUv([-170.32, 16.93, -50, 67.19]);
+    const at = (lon, lat) => [((lon + 180) / 360 - u) * su, ((lat + 90) / 180 - v) * sv];
+    assert.deepEqual(at(-170.32, 16.93).map((n) => +n.toFixed(6)), [0, 0], 'the south-west corner is the picture\'s corner');
+    assert.deepEqual(at(-50, 67.19).map((n) => +n.toFixed(6)), [1, 1]);
+    assert.ok(at(0, 50)[0] > 1 && at(-100, 0)[1] < 0, 'outside the box is outside the picture');
+    // the endpoint's header
+    assert.deepEqual(parseExtent('-170.32,16.93,-50,67.19'), [-170.32, 16.93, -50, 67.19]);
+    assert.equal(parseExtent(null), null);
+    assert.equal(parseExtent('1,2,3'), null);
+    assert.equal(parseExtent('a,b,c,d'), null);
+    assert.equal(parseExtent('170,0,-170,10'), null);
+    // on a map a box loads at its own width while two fit in the budget; a small load stays small
+    assert.equal(detailWidth(2048, [4096, 1711], 2, 0), 4096);
+    assert.equal(detailWidth(2048, [2048, 1024], 2, 0), 2048, 'a picture no wider gains nothing');
+    assert.equal(detailWidth(2048, [8192, 4096], 2, 0), 4096, 'never wider than 4096');
+    assert.equal(detailWidth(2048, [4096, 1711], 2, BUDGET_BYTES - textureBytes(4096, 1711)), 2048, 'two do not fit: the usual width');
+    assert.equal(detailWidth(1024, [4096, 1711], 2, 0), 1024, 'a page short of room stays small');
+    assert.equal(detailWidth(2048, undefined, 2, 0), 2048);
 });
 
 test('the budget lets go of idle pictures, least recently used first, and never one in use', () => {

@@ -20,7 +20,7 @@ import { Mesh, Texture, ImageLoader, NoColorSpace, LinearMipmapLinearFilter, Lin
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { parseLayerLiveKey } from '../names.js';
 import { layerMaterial, blankTexture } from './layer-material.js';
-import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
+import { normalizeLayers, loopAt, assignSlots, textureBytes, loadWidth, detailWidth, boxUv, WHOLE_BOX, TextureBudget, SLOTS, RELEASE_AFTER, SMALL_WIDTH } from './layer-list.js';
 import { pickFrame, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAMES, PLAY_SPARES, MOVING_RATE, REASK_AFTER } from './frames.js';
 
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
@@ -51,7 +51,7 @@ function pictureTexture(image, flipped) {
 /**
  * Load a picture at most `width` wide, decoded off the main thread where the browser can.
  * @param {string} url @param {number} width
- * @returns {Promise<{ texture: Texture, bytes: number }>}
+ * @returns {Promise<{ texture: Texture, bytes: number, size: number[] }>} size: the pixels it was loaded at
  */
 async function loadPicture(url, width) {
   const img = await loader.loadAsync(url);
@@ -63,12 +63,12 @@ async function loadPicture(url, width) {
       const texture = pictureTexture(bitmap, true);
       // once it is on the GPU the decoded picture can go: only the GPU copy is kept
       texture.onUpdate = () => { bitmap.close?.(); /** @type {any} */ (texture).onUpdate = null; };
-      return { texture, bytes: textureBytes(w, h) };
+      return { texture, bytes: textureBytes(w, h), size: [w, h] };
     } catch {
       // (an engine that cannot flip or resize at decode: the image element as it is)
     }
   }
-  return { texture: pictureTexture(img, false), bytes: textureBytes(img.naturalWidth || img.width, img.naturalHeight || img.height) };
+  return { texture: pictureTexture(img, false), bytes: textureBytes(img.naturalWidth || img.width, img.naturalHeight || img.height), size: [img.naturalWidth || img.width, img.naturalHeight || img.height] };
 }
 
 /**
@@ -106,9 +106,10 @@ async function loadPicture(url, width) {
  * @param {import('../objects/common.js').BuildContext & { fileUrl?: (src: string) => Promise<string>, uploadTexture?: (t: Texture) => void }} ctx -
  *   `ctx.weather` is the weather layer service (catalogue layers), `ctx.layersChanged` tells the card its source tags changed
  * @param {{ geometry: import('three').BufferGeometry, base: { map: Texture | null, color: number[], opacity: number } | null,
- *   look?: { lighting: boolean, shade: number, terminator: number, night: Texture | null, rim: number[] | null } | null }} o -
+ *   look?: { lighting: boolean, shade: number, terminator: number, night: Texture | null, rim: number[] | null } | null, detail?: boolean }} o -
  *   base: what the body shows under the layers; null when something else paints the body (fill.effect) and the layers go over it.
- *   look: the planet look (day and night, a night map, the air at the limb); with one the body uses this material even without layers
+ *   look: the planet look (day and night, a night map, the air at the limb); with one the body uses this material even without layers.
+ *   detail: a picture of a box loads at its own width (a map, where it is seen close); a globe keeps the usual width
  * @returns {SphereLayers | null} null with nothing to draw: no layer that has a picture and no planet look
  */
 export function sphereLayers(cfg, ctx, o) {
@@ -169,6 +170,23 @@ export function sphereLayers(cfg, ctx, o) {
     feed: def.layer ? { shown: null, next: null, mix: 0, spare: new Map(), meta: new Map(), resolved: new Map(), loading: null, lastPick: null, pickedAt: 0, state: 'loading', stale: false, none: null, asked: null, askedAt: 0, rate: 0, rawRate: 0, wantWas: null, wantAt: 0, readying: null, askedAhead: null, askedAheadAt: 0, unwatch: null, timer: undefined, retry: undefined } : null
   }));
   const weather = /** @type {any} */ (ctx).weather ?? null;
+  /** Where each picture of a box lies on the body (a picture of the globe has no entry) @type {WeakMap<object, readonly number[]>} */
+  const boxes = new WeakMap();
+  /** @param {Texture} texture @param {any} extent - the frame's own, as the endpoint said @param {number[]} size */
+  const place = (texture, extent, size) => { const box = boxUv(extent); if (box !== WHOLE_BOX) boxes.set(texture, box); pixels.set(texture, size); };
+  /** The pixels each catalogue frame was loaded at @type {WeakMap<object, number[]>} */
+  const pixels = new WeakMap();
+  /**
+   * The width a catalogue layer's frame loads at, and the size to ask the endpoint for
+   * (none: the picture as it is kept).
+   * @param {LayerState} l @returns {{ width: number, ask: number | undefined }}
+   */
+  function frameWidth(l) {
+    const size = weather?.layer(l.def.layer)?.size;
+    const own = Number(size?.[0]) || 0;
+    const width = o.detail ? detailWidth(l.width, size, 2, layerBudget.inUse) : l.width;
+    return { width, ask: own > width || width <= SMALL_WIDTH ? width : undefined };
+  }
   const tagsChanged = () => /** @type {any} */ (ctx).layersChanged?.();
   /** @type {import('./layer-list.js').SlotUse[]} */
   let slots = [];
@@ -273,7 +291,8 @@ export function sphereLayers(cfg, ctx, o) {
     const gen = l.load;
     f.readying = target;
     const stale = () => disposed || gen !== l.load || f.readying !== target;
-    weather.loadFrame(l.def.layer, target, l.width <= SMALL_WIDTH ? SMALL_WIDTH : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
+    const { width, ask } = frameWidth(l);
+    weather.loadFrame(l.def.layer, target, ask).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
       if (stale()) return;
       if (result.status !== 'ok' || !result.blob) { f.readying = null; return; }
       const got = result.dataTime ?? target;
@@ -282,9 +301,10 @@ export function sphereLayers(cfg, ctx, o) {
       if (got === f.shown || got === f.next || f.spare.has(got)) { f.readying = null; return; }
       const url = URL.createObjectURL(result.blob);
       try {
-        const { texture, bytes } = await loadPicture(url, l.width);
+        const { texture, bytes, size: loadedAt } = await loadPicture(url, width);
         if (stale()) { texture.dispose(); return; }
         f.readying = null;
+        place(texture, result.extent, loadedAt);
         ctx.uploadTexture?.(texture);
         layerBudget.add(texture, bytes, () => taken(l, texture), false);
         f.spare.set(got, { texture, bytes: 0 });
@@ -303,7 +323,8 @@ export function sphereLayers(cfg, ctx, o) {
     const gen = l.load;
     f.loading = ask;
     const stale = () => disposed || gen !== l.load || f.loading !== ask;
-    weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, l.width <= SMALL_WIDTH ? SMALL_WIDTH : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
+    const { width, ask: size } = frameWidth(l);
+    weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, size).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
       if (stale()) return;
       if (result.status !== 'ok' || !result.blob) {
         f.loading = null;
@@ -321,9 +342,10 @@ export function sphereLayers(cfg, ctx, o) {
       if (key === f.shown || key === f.next) { f.loading = null; setState(l, 'ok'); tagsChanged(); return; }
       const url = URL.createObjectURL(result.blob);
       try {
-        const { texture, bytes } = await loadPicture(url, l.width);
+        const { texture, bytes, size: loadedAt } = await loadPicture(url, width);
         if (stale()) { texture.dispose(); return; }
         f.loading = null;
+        place(texture, result.extent, loadedAt);
         ctx.uploadTexture?.(texture);
         layerBudget.add(texture, bytes, () => taken(l, texture), true);
         fadeTo(l, key, texture);
@@ -511,7 +533,10 @@ export function sphereLayers(cfg, ctx, o) {
       const u = /** @type {any} */ (mat.uniforms);
       for (let i = 0; i < SLOTS; i++) {
         const s = slots[p * SLOTS + i];
-        u.uLayers.value[i] = s ? /** @type {any} */ (layers[s.layer]).textures[s.frame] : clear;
+        const texture = s ? /** @type {any} */ (layers[s.layer]).textures[s.frame] : null;
+        u.uLayers.value[i] = texture ?? clear;
+        const box = (texture && boxes.get(texture)) || WHOLE_BOX;
+        for (let k = 0; k < 4; k++) u.uBoxes.value[i * 4 + k] = box[k];
         u.uWeights.value[i] = s ? s.weight : 0;
         u.uBlends.value[i] = s ? s.blend : 0;
         u.uLit.value[i] = s && /** @type {any} */ (layers[s.layer]).def.lit ? 1 : 0;
@@ -598,9 +623,11 @@ export function sphereLayers(cfg, ctx, o) {
         look: o.look ? { lighting: o.look.lighting, sun: [.../** @type {any} */ (mats[0]?.uniforms).uSun.value], shade: o.look.shade, night: !!o.look.night, rim: /** @type {any} */ (mats[0]?.uniforms).uRim.value[3] } : null,
         slots: slots.map((s) => ({ layer: /** @type {any} */ (layers[s.layer]).def.id, frame: s.frame, weight: s.weight, blend: s.blend })),
         weights: mats.flatMap((mat) => [.../** @type {any} */ (mat.uniforms).uWeights.value]),
+        boxes: mats.flatMap((mat) => { const v = /** @type {any} */ (mat.uniforms).uBoxes.value; return Array.from({ length: SLOTS }, (_x, i) => v.slice(i * 4, i * 4 + 4)); }),
         layers: Object.fromEntries(layers.map((l) => [l.def.id, {
           ...(l.feed ? { layer: l.def.layer, state: l.feed.state, shown: l.feed.shown, next: l.feed.next, mix: l.feed.mix, spare: [...l.feed.spare.keys()] } : {}),
           weight: weight(l), loaded: l.textures.filter(Boolean).length, of: l.def.frames.length, width: l.width,
+          ...(l.feed && l.textures[0] ? { pixels: pixels.get(/** @type {any} */ (l.textures[0])) ?? null, box: boxes.get(/** @type {any} */ (l.textures[0])) ?? null } : {}),
           playing: l.def.frames.length > 1 && weight(l) > 0 && loaded(l), elapsed: l.elapsed, releasing: l.timer !== undefined
         }])),
         bytes: layerBudget.bytes,

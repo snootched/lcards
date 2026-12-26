@@ -172,6 +172,38 @@ export function loadWidth(count, inUse, limit = BUDGET_BYTES) {
   return count * textureBytes(FULL_WIDTH, FULL_WIDTH / 2) <= limit - inUse ? FULL_WIDTH : SMALL_WIDTH;
 }
 
+/** The widest a picture is ever loaded (a picture of a box, on a map) */
+export const DETAIL_WIDTH = 4096;
+
+/**
+ * The width a picture of a box loads at where its detail shows (a map): its own
+ * width when the pictures the layer keeps fit in what the budget has left, else `width`.
+ * @param {number} width - what `loadWidth()` gave @param {number[] | null | undefined} size - the picture's own [width, height]
+ * @param {number} count @param {number} inUse @param {number} [limit]
+ */
+export function detailWidth(width, size, count, inUse, limit = BUDGET_BYTES) {
+  const own = Math.min(DETAIL_WIDTH, Math.floor(Number(size?.[0]) || 0));
+  if (!(own > width) || width < FULL_WIDTH) return width;
+  const height = Math.max(1, Math.round(own * ((Number(size?.[1]) || own / 2) / (Number(size?.[0]) || own))));
+  return count * textureBytes(own, height) <= limit - inUse ? own : width;
+}
+
+/** The globe as a box in uv: corner, then 1 / size */
+export const WHOLE_BOX = Object.freeze([0, 0, 1, 1]);
+
+/**
+ * Where a picture of a box lies on a body whose uv runs from 180 west and the south
+ * pole: the box's corner in uv, then 1 / its size, as the layer shader reads it.
+ * @param {any} extent - [west, south, east, north] in degrees; anything else is the globe
+ * @returns {readonly number[]}
+ */
+export function boxUv(extent) {
+  if (!Array.isArray(extent) || extent.length !== 4 || !extent.every((n) => typeof n === 'number' && Number.isFinite(n))) return WHOLE_BOX;
+  const [west, south, east, north] = extent;
+  if (!(east > west && north > south) || west < -180 || east > 180 || south < -90 || north > 90) return WHOLE_BOX;
+  return [(west + 180) / 360, (south + 90) / 180, 360 / (east - west), 180 / (north - south)];
+}
+
 /**
  * One budget for every layer picture on the page: when the total passes the limit,
  * the pictures least recently used that nothing is showing are let go first.

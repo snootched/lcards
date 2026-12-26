@@ -67,6 +67,14 @@ class WeatherManager:
     async def async_start(self) -> None:
         await self.store.async_load()
         self.indexes = await self.hass.async_add_executor_job(cache.read_all, self.root)
+        for (layer, source), index in self.indexes.items():
+            # An index rebuilt from file names does not know what its pictures cover: its feed says.
+            entry = self.catalogue["layers"].get(layer)
+            feed = next((f for f in entry["sources"] if f["source"] == source), None) if entry else None
+            extent = policy.extent_of(feed) if feed else None
+            for frame in index["frames"]:
+                if frame.pop("rebuilt", False) and extent:
+                    frame["extent"] = extent
         self._unsub = async_track_time_interval(self.hass, self._tick, TICK)
 
     async def async_stop(self) -> None:
@@ -270,7 +278,7 @@ class WeatherManager:
             # Not published yet: nothing is stored, and it is asked for again next cycle.
             state["skip"][target] = now + feed["refresh"] * 0.9
             return None
-        frame = policy.frame_record(target, run, feed["time"].get("basis", "observed"), now, 0 if transparent else len(body), detail, transparent)
+        frame = policy.frame_record(target, run, feed["time"].get("basis", "observed"), now, 0 if transparent else len(body), detail, transparent, None, policy.extent_of(feed))
         await self._store(layer, feed, frame, None if transparent else body)
         return None
 
@@ -312,7 +320,7 @@ class WeatherManager:
         when, basis = policy.frame_time(feed, now, modified, sidecar)
         index["etag"] = headers.get("etag")
         index["modified"] = headers.get("last-modified")
-        frame = policy.frame_record(when, None, basis, now, len(body), detail, False, headers.get("etag"))
+        frame = policy.frame_record(when, None, basis, now, len(body), detail, False, headers.get("etag"), policy.extent_of(feed))
         await self._store(layer, feed, frame, body)
         return None
 

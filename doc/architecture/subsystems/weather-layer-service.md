@@ -36,11 +36,11 @@ weather_frame event (a new frame was stored)  →  the frame list is read again 
 | `catalogue(fresh?)` | The catalogue, read once and kept (`fresh` reads it again). Resolves null without the integration |
 | `catalogueNow` | The catalogue as last read, or null |
 | `resolve(id)` | The catalogue id a written id means: an alias, the hyphen form, any case. Null when the catalogue has no such layer |
-| `layer(id)` | The layer with the feed of the source in use: `{ id, name, kind, enabled, available, source, credit, time, refresh, size, default_opacity, legend, unit }`. Null until the catalogue is in |
+| `layer(id)` | The layer with the feed of the source in use: `{ id, name, kind, enabled, available, source, credit, time, refresh, size, extent, default_opacity, legend, unit }`. Null until the catalogue is in |
 | `frames(id)` | The layer's frame list as last read (`{ offered, frames }`), or null |
 | `watch(id, callback)` | Keeps the layer in use, loads its frame list, calls back on every change. Returns a function that stops it |
 | `listen(callback)` | Called on any change (the Weather sources tab). Returns a function that stops it |
-| `loadFrame(id, time, width?)` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source }`, `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest |
+| `loadFrame(id, time, width?)` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source, extent }` (`extent`: the box the picture covers, null for the globe), `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest |
 | `handleEvent(payload)` | `weather_frame`: reads that layer's frame list again. `weather_settings`: reads the catalogue and every watched list again |
 
 A frame comes back as a `Blob`, not a URL: the caller turns it into an object URL, decodes it with the same loader a `src` picture uses (`createImageBitmap` flipped at decode, an image element where the engine cannot) and revokes the URL. That path is tested on Chromium and WebKit (`tests/browser/astro-weather.spec.js`, "the right way up").

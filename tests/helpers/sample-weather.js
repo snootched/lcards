@@ -30,7 +30,7 @@ const SOURCES = {
 const LAYERS = {
     clouds: { name: 'Clouds', kind: 'overlay', default_opacity: 0.6, source: 'sample_satellite', colour: [255, 255, 255], time: { mode: 'latest', basis: 'fetched', from: 'fetched', step: 'PT3H' }, refresh: 10800 },
     precipitation: { name: 'Precipitation rate', kind: 'overlay', aliases: ['rain'], default_opacity: 1, source: 'sample_satellite', colour: [70, 150, 255], time: { mode: 'dated', basis: 'observed', step: 'PT30M', lag: 'PT1H', max_gap: 'PT1H' }, refresh: 1800 },
-    radar_north_america: { name: 'Radar, North America', kind: 'overlay', default_opacity: 0.9, source: 'sample_model', colour: [90, 255, 130], time: { mode: 'dated', basis: 'observed', step: 'PT6M', lag: 'PT6M', max_gap: 'PT12M' }, refresh: 360 },
+    radar_north_america: { name: 'Radar, North America', kind: 'overlay', default_opacity: 0.9, source: 'sample_model', colour: [90, 255, 130], extent: [-170.32, 16.93, -50, 67.19], time: { mode: 'dated', basis: 'observed', step: 'PT6M', lag: 'PT6M', max_gap: 'PT12M' }, refresh: 360 },
     air_temperature: { name: 'Air temperature', kind: 'field', unit: '°C', default_opacity: 0.7, source: 'sample_model', colour: [255, 120, 40], time: { mode: 'forecast', basis: 'valid', step: 'PT1H', max_gap: 'PT3H' }, refresh: 3600 },
     sea_temperature: { name: 'Sea temperature', kind: 'field', default_opacity: 0.6, source: 'sample_satellite', colour: [40, 200, 200], time: { mode: 'dated', basis: 'observed', step: 'P1D', max_gap: 'P1D' }, refresh: 21600, enabled: false },
 };
@@ -93,7 +93,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             const id = resolve(written);
             if (!id || !service.available) return null;
             const l = LAYERS[id];
-            return { id, name: l.name, kind: l.kind, enabled: l.enabled !== false, available: true, source: l.source, credit: SOURCES[l.source], time: l.time, refresh: l.refresh, size, default_opacity: l.default_opacity, legend: l.kind === 'field' && l.unit ? { image: 'sample' } : undefined, unit: l.unit };
+            return { id, name: l.name, kind: l.kind, enabled: l.enabled !== false, available: true, source: l.source, credit: SOURCES[l.source], time: l.time, refresh: l.refresh, size: shape(l, size), extent: l.extent ?? null, default_opacity: l.default_opacity, legend: l.kind === 'field' && l.unit ? { image: 'sample' } : undefined, unit: l.unit };
         },
         frames(written) {
             const id = resolve(written);
@@ -187,10 +187,17 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
                 }
                 return { status: 'none', nearest: list[0]?.time ?? null };
             }
-            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint, width ? [width, width / 2] : size), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source };
+            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint, shape(layer, width ? [width, width / 2] : size)), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source, extent: layer.extent ?? null };
         },
     };
     return service;
+}
+
+/** A layer's picture size: 2 to 1 for the globe, the shape of its box for a layer that covers one */
+function shape(layer, [w, h]) {
+    if (!layer.extent) return [w, h];
+    const [west, south, east, north] = layer.extent;
+    return [w, Math.max(1, Math.round(w * (north - south) / (east - west)))];
 }
 
 /** One picture, as a PNG blob: a flat colour (tests), or drifting patches with the layer's name and time (the docs) */

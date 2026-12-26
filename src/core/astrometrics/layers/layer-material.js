@@ -47,6 +47,7 @@ const FRAG = /* glsl */`
   uniform float uWeights[${SLOTS}];
   uniform int uBlends[${SLOTS}];
   uniform float uLit[${SLOTS}];   // 1: the layer darkens on the night side with the body
+  uniform vec4 uBoxes[${SLOTS}];  // where a picture lies on the body: its corner (xy) and 1 / its size (zw), in uv; the globe is 0, 0, 1, 1
   uniform float uLighting;        // 0 none, 1 lit by the Sun
   uniform vec3 uSun;              // toward the Sun, in the body's own frame
   uniform float uShade;           // how dark the unlit side is, 0..1
@@ -66,7 +67,8 @@ const FRAG = /* glsl */`
     return vec4(rgb, c.a + a * (1.0 - c.a));
   }
   // (a lit layer takes the body's shade: day is 1 in daylight, 1 - uShade at night)
-  #define LAYER(i) if (uWeights[i] > 0.0) { vec4 s = texture2D(uLayers[i], vUv); s.rgb *= mix(1.0, light, uLit[i]); c = blendLayer(c, s, uWeights[i], uBlends[i]); }
+  // (a picture of a box is read everywhere and cleared outside it: a read inside a branch on q has no mip level at the edge)
+  #define LAYER(i) if (uWeights[i] > 0.0) { vec2 q = (vUv - uBoxes[i].xy) * uBoxes[i].zw; vec4 s = texture2D(uLayers[i], q); s.a *= step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); s.rgb *= mix(1.0, light, uLit[i]); c = blendLayer(c, s, uWeights[i], uBlends[i]); }
   void main() {
     // how much daylight this point has: 1 in the day, 0 at night, soft across the terminator
     // (vLocal is a unit vector at each vertex; between them it is short by far less than the soft edge is wide)
@@ -120,6 +122,8 @@ export function layerMaterial({ base }) {
       uWeights: { value: new Array(SLOTS).fill(0) },
       uBlends: { value: new Array(SLOTS).fill(0) },
       uLit: { value: new Array(SLOTS).fill(0) },
+      // (flat: four numbers a slot)
+      uBoxes: { value: Array.from({ length: SLOTS * 4 }, (_v, i) => (i % 4 > 1 ? 1 : 0)) },
       uLighting: { value: 0 },
       uSun: { value: [0, 0, 1] },
       uShade: { value: 0.75 },

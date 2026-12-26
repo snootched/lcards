@@ -123,7 +123,8 @@
         "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks for a new frame." },
         "history": { "$ref": "#/definitions/duration", "description": "How far back fetched frames are kept by default." },
         "history_step": { "$ref": "#/definitions/duration", "description": "A coarser spacing to keep in the history." },
-        "size": { "type": "array", "items": [{ "type": "integer", "minimum": 256, "maximum": 4096 }, { "type": "integer", "minimum": 128, "maximum": 2048 }], "minItems": 2, "maxItems": 2, "description": "Pixels of the cached picture, width then height, 2 to 1." },
+        "size": { "type": "array", "items": [{ "type": "integer", "minimum": 256, "maximum": 4096 }, { "type": "integer", "minimum": 128, "maximum": 2048 }], "minItems": 2, "maxItems": 2, "description": "Pixels of the cached picture, width then height: 2 to 1 for the globe, the shape of the box with extent: coverage." },
+        "extent": { "enum": ["global", "coverage"], "description": "What the cached picture covers: the globe (the default), or the coverage box alone, so its pixels are spent where the layer has data. The box must not cross 180 degrees." },
         "coverage": {
           "description": "Where the layer has data: the whole globe, or a box as west, south, east, north in degrees.",
           "oneOf": [
@@ -158,11 +159,11 @@
             "allOf": [{ "$ref": "#/definitions/feed" }],
             "type": "object",
             "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"],
-            "propertyNames": { "enum": ["source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage"] }
+            "propertyNames": { "enum": ["source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] }
           }
         }
       },
-      "propertyNames": { "enum": ["name", "kind", "aliases", "unit", "legend", "default_opacity", "replaces", "sources", "source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage"] },
+      "propertyNames": { "enum": ["name", "kind", "aliases", "unit", "legend", "default_opacity", "replaces", "sources", "source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] },
       "oneOf": [
         { "required": ["sources"], "not": { "anyOf": [{ "required": ["source"] }, { "required": ["fetch"] }, { "required": ["time"] }] } },
         { "allOf": [{ "$ref": "#/definitions/feed" }], "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"], "not": { "required": ["sources"] } }

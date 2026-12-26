@@ -111,8 +111,9 @@
       "time": { "mode": "dated", "basis": "observed", "step": "PT6M", "discover": "capabilities", "lag": "PT6M", "past": "PT3H", "max_gap": "PT12M" },
       "refresh": 360,
       "history": "PT3H",
-      "size": [2048, 1024],
-      "coverage": [-170.32, 16.93, -50.0, 67.19]
+      "size": [4096, 1711],
+      "coverage": [-170.32, 16.93, -50.0, 67.19],
+      "extent": "coverage"
     },
     "air_temperature": {
       "name": "Air temperature",

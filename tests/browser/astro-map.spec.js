@@ -280,3 +280,46 @@ test('pictures over the map: a layer is drawn on it, its opacity follows a key, 
     await page.screenshot({ path: 'test-results/astro-map-layers.png' });
     await expectNoErrors(page);
 });
+
+test('a picture of a box lies on its box: radar of North America covers the west of 50 west and nothing east of it', async ({ page }) => {
+    await mountCase(page, 'astro-map-radar', { weather: '1' });
+    const layers = (id) => page.evaluate((o) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world?.objects.get(o)?.layers?.debug() ?? null, id);
+    await expect.poll(async () => (await layers('region'))?.layers.radar.state, { timeout: 30_000 }).toBe('ok');
+    // a flat red frame, so the picture's edge is the only edge on the canvas
+    const next = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    await page.evaluate((t) => {
+        const w = /** @type {any} */ (window).__weather;
+        w.paint = () => [255, 0, 0, 255];
+        w.addFrame('radar_north_america', t);
+    }, next);
+    await expect.poll(async () => (await layers('region')).layers.radar.shown, { timeout: 20_000 }).toBe(next);
+    await expect.poll(async () => (await layers('earth'))?.layers.radar.shown, { timeout: 20_000 }).toBe(next);
+    // both bodies place the picture by the box the frame came with
+    const box = [(-170.32 + 180) / 360, (16.93 + 90) / 180, 360 / 120.32, 180 / 50.26];
+    for (const id of ['region', 'earth']) {
+        const d = await layers(id);
+        d.layers.radar.box.forEach((n, i) => expect(n).toBeCloseTo(box[i], 4));
+        d.boxes[0].forEach((n, i) => expect(n).toBeCloseTo(box[i], 4));
+        expect(d.boxes[1]).toEqual([0, 0, 1, 1]);
+    }
+    // the picture has the shape of its box, not of the globe
+    const [w, h] = (await layers('region')).layers.radar.pixels;
+    expect(w / h).toBeCloseTo(120.32 / 50.26, 1);
+    // red west of the edge, nothing east of it
+    const red = () => page.evaluate(async () => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        card._scene.requestFrame?.();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const canvas = card.shadowRoot.querySelector('canvas');
+        const c = document.createElement('canvas'); c.width = 80; c.height = 40;
+        const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, 80, 40);
+        const at = (x, y) => [...g.getImageData(x, y, 1, 1).data];
+        return { west: at(28, 20), east: at(52, 20) };
+    });
+    await expect.poll(async () => (await red()).west[0], { timeout: 10_000 }).toBeGreaterThan(180);
+    const seen = await red();
+    expect(seen.west[1]).toBeLessThan(60);
+    expect(seen.east[0]).toBeLessThan(60);
+    await page.screenshot({ path: 'test-results/astro-map-radar.png' });
+    await expectNoErrors(page);
+});

@@ -211,6 +211,9 @@ out = {"reqs": reqs, "no_caps": policy.capabilities_request(${feedOf('precipitat
     assert.equal(reqs.air.params.DIM_REFERENCE_TIME, '2026-12-24T12:00:00Z');
     assert.deepEqual([reqs.air.params.WIDTH, reqs.air.params.HEIGHT, reqs.air.params.FORMAT, reqs.air.params.TRANSPARENT], ['2048', '1024', 'image/png', 'TRUE']);
     assert.equal(reqs.radar.params.LAYERS, 'RADAR_1KM_RRAI');
+    // a feed with extent: coverage is asked for its box alone (1.3.0: south, west, north, east), at its own size
+    assert.equal(reqs.radar.params.BBOX, '16.93,-170.32,67.19,-50');
+    assert.deepEqual([reqs.radar.params.WIDTH, reqs.radar.params.HEIGHT], ['4096', '1711']);
     // a newest-only picture is asked for conditionally
     assert.deepEqual(reqs.clouds.params, {});
     assert.equal(reqs.clouds.headers['If-None-Match'], '"abc"');
@@ -225,6 +228,35 @@ out = {"reqs": reqs, "no_caps": policy.capabilities_request(${feedOf('precipitat
     assert.equal(reqs.header_key.headers['X-Key'], 'SECRET');
     assert.ok(!reqs.header_key.url.includes('SECRET') && !JSON.stringify(reqs.header_key.params).includes('SECRET'));
     assert.equal(out.host, 'geo.weather.gc.ca');
+});
+
+test('a picture of a box: the extent is the coverage, kept with each frame and sent as a header', { skip }, () => {
+    const out = py(`${CAT}
+radar = ${feedOf('radar_north_america')}
+old = dict(radar, fetch=dict(radar["fetch"], version="1.1.1"))
+def problem(**over):
+    doc = json.loads(json.dumps(data["doc"]))
+    doc["layers"]["radar_north_america"].update(over)
+    return [p for p in policy.read_catalogue(doc)[1]]
+frame = policy.frame_record(100.0, None, "observed", 200.0, 5, "png", False, None, policy.extent_of(radar))
+out = {"extent": policy.extent_of(radar), "global": policy.extent_of(${feedOf('clouds')}),
+       "old_box": policy.frame_request(old, "1", 0.0)["params"]["BBOX"],
+       "frame": frame, "public": policy.public_frame(frame), "plain": policy.public_frame(policy.frame_record(100.0, None, "observed", 200.0, 5, "png")),
+       "header": policy.extent_text(frame["extent"]), "no_header": policy.extent_text(None),
+       "no_box": problem(coverage="global"), "across": problem(coverage=[170, 0, -170, 10]), "word": problem(extent="box"),
+       "sizes": list(policy.SIZES)}`, { doc: catalogueDoc });
+    assert.deepEqual(out.extent, [-170.32, 16.93, -50, 67.19]);
+    assert.equal(out.global, null, 'a layer of the globe has no extent');
+    assert.equal(out.old_box, '-170.32,16.93,-50,67.19', 'WMS 1.1.1 orders the box west, south, east, north');
+    assert.deepEqual(out.frame.extent, [-170.32, 16.93, -50, 67.19]);
+    assert.deepEqual(out.public.extent, [-170.32, 16.93, -50, 67.19]);
+    assert.ok(!('extent' in out.plain), 'a frame of the globe lists no extent');
+    assert.equal(out.header, '-170.32,16.93,-50,67.19');
+    assert.equal(out.no_header, null);
+    assert.match(out.no_box.join(), /extent: coverage needs a coverage box/);
+    assert.match(out.across.join(), /extent: coverage needs a coverage box/, 'a box across 180 degrees is refused');
+    assert.match(out.word.join(), /extent must be global or coverage/);
+    assert.ok(out.sizes.includes(2048), 'a 4096 picture can be asked for at 2048');
 });
 
 test('replies: only a picture is a frame, whatever the status says', { skip }, () => {

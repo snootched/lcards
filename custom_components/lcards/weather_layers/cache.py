@@ -67,7 +67,8 @@ def _rebuild(folder: str) -> dict:
             stat = os.stat(os.path.join(folder, name))
         except OSError:
             continue
-        index["frames"].append(policy.frame_record(time, run, "observed", stat.st_mtime, stat.st_size, ext))
+        # (rebuilt: the manager gives the frame its feed's extent, which a file name does not carry)
+        index["frames"].append({**policy.frame_record(time, run, "observed", stat.st_mtime, stat.st_size, ext), "rebuilt": True})
     index["frames"].sort(key=lambda f: f["time"])
     return index
 

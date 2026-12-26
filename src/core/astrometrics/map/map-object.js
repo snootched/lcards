@@ -168,7 +168,7 @@ export function buildMap(cfg, ctx) {
         if (!pictures.index) pictures.setIndex(surface.index);
     };
     const layered = known && Array.isArray(cfg.layers) && cfg.layers.length && /** @type {any} */ (ctx).layers
-        ? /** @type {any} */ (ctx).layers.sphereLayers(cfg, ctx, { geometry: pictures, base: null, look: null }) : null;
+        ? /** @type {any} */ (ctx).layers.sphereLayers(cfg, ctx, { geometry: pictures, base: null, look: null, detail: true }) : null;
     if (layered) {
         coverPictures({ x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD });
         for (const mesh of layered.meshes) {

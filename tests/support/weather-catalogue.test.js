@@ -64,10 +64,17 @@ for (const [label, doc] of [['catalogue', catalogue], ['user layer fixture', use
         }
     });
 
-    test(`${label}: pictures are 2 to 1 and boxes are west, south, east, north`, () => {
+    test(`${label}: pictures are 2 to 1 (or the shape of their box) and boxes are west, south, east, north`, () => {
         for (const [id, layer] of Object.entries(doc.layers)) {
             for (const feed of feeds(layer)) {
-                assert.equal(feed.size[0], feed.size[1] * 2, `${id}: size`);
+                if (feed.extent === 'coverage') {
+                    // the picture covers the box alone: square degrees, so the height follows from the box
+                    const [w, s, e, n] = feed.coverage;
+                    assert.ok(w < e, `${id}: a box with extent: coverage does not cross 180 degrees`);
+                    assert.ok(Math.abs(feed.size[1] - feed.size[0] * (n - s) / (e - w)) <= 1, `${id}: size has the shape of the box`);
+                } else {
+                    assert.equal(feed.size[0], feed.size[1] * 2, `${id}: size`);
+                }
                 if (Array.isArray(feed.coverage)) {
                     const [w, s, e, n] = feed.coverage;
                     assert.ok(w < e && s < n && s >= -90 && n <= 90, `${id}: coverage box`);

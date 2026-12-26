@@ -111,8 +111,9 @@ A layer with one source carries the feed fields directly. A layer with several c
 | `time` | object | See [Time](#time) |
 | `refresh` | seconds, 60 or more | How often the integration checks for a new frame |
 | `history` | duration | How far back fetched frames are kept by default. `history_step` may name a coarser spacing to keep |
-| `size` | `[width, height]` | Pixels of the cached picture, 2 to 1 |
-| `coverage` | `global` or `[west, south, east, north]` | Where the layer has data. The cached picture always covers the globe: a layer with a box is transparent outside it |
+| `size` | `[width, height]` | Pixels of the cached picture: 2 to 1 for a picture of the globe, the shape of the box with `extent: coverage` |
+| `coverage` | `global` or `[west, south, east, north]` | Where the layer has data |
+| `extent` | `global` or `coverage` | What the cached picture covers. `global` (the default): the whole globe, transparent outside the layer's box. `coverage`: the box alone, so every pixel is spent where the layer has data (the radar of one continent). The box must not cross 180 degrees |
 
 Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 
@@ -199,13 +200,13 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | Route | Returns |
 | --- | --- |
 | `GET /api/lcards/weather/catalogue` | The catalogue, with `enabled` and `available` added to each layer |
-| `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty" }] }`. `offered` is what the source has; `frames` is what the cache holds |
+| `GET /api/lcards/weather/{layer}/frames` | `{ "contract": 1, "layer", "source", "offered": { "from", "to", "step" }, "frames": [{ "time", "run", "basis", "fetched", "bytes", "empty", "extent" }] }`. `extent` is listed only for a picture of a box. `offered` is what the source has; `frames` is what the cache holds |
 | `GET /api/lcards/weather/{layer}/latest` | The newest cached frame |
 | `GET /api/lcards/weather/{layer}/legend` | A field layer's legend picture (`legend.image`), fetched from the source once and kept for 30 days. 404 for a layer without one |
 | `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
 
-- **Query.** `size` returns the frame scaled to that width: 256, 512, 1024 or the native width.
-- **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
+- **Query.** `size` returns the frame scaled to that width: 256, 512, 1024, 2048 or the native width. The picture keeps its shape.
+- **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `X-LCARdS-Extent` (`west,south,east,north` in degrees, sent only when the picture covers a box and not the globe: place the picture on that box); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
 - **A time the cache lacks.** If the source offers that time, the request starts a fetch and answers 503 with `Retry-After`. Future forecast frames and older past frames arrive this way, only when a display asks for them.
 - **Errors.** 404 for an unknown layer, and for a time with no frame within `max_gap` that the source does not offer; `X-LCARdS-Nearest` then names the nearest available time. 409 when the layer is disabled or missing its key. A wrong frame is never served silently.
 - **Authentication.** The LCARdS card loads frames with an authenticated request and decodes the reply itself. Any other consumer sends a long-lived access token in the `Authorization` header. A signed path also works: it covers one exact path and query, lasts 30 seconds unless a longer life is asked for, and stops working when Home Assistant restarts.

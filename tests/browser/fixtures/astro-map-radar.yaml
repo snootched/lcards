@@ -1,0 +1,38 @@
+# A picture of a box (astro-map.spec.js): the radar layer covers North America alone, and its
+# picture is only that box. The map is centred on the box's east edge (50 west), so the west
+# half of the view is inside the picture and the east half is outside it. A small globe carries
+# the same layer. The harness runs with ?weather=1 (tests/helpers/sample-weather.js).
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  controls: false
+  view: over
+  views:
+    over:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 95
+objects:
+  - type: map
+    id: region
+    latlon: [45, -50]
+    span: 3000
+    size: 60
+    names: false
+    layers:
+      - id: radar
+        layer: radar_north_america
+        time: latest
+        opacity: 1
+        crossfade: 0
+  - type: sphere
+    id: earth
+    radius: 3
+    position: [0, -40, 0]
+    line_width: 0
+    layers:
+      - id: radar
+        layer: radar_north_america
+        time: latest
+        crossfade: 0

@@ -205,7 +205,11 @@ test('the service: a frame is what the endpoint said, never a guess', async () =
     await service.catalogue();
     const reply = (status, headers = {}) => ({ status, headers: new Map(Object.entries(headers)), blob: async () => 'PICTURE' });
     state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T09:30:00Z', 'X-LCARdS-Time-Basis': 'observed', 'X-LCARdS-Source': 'nasa' });
-    assert.deepEqual(await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024), { status: 'ok', blob: 'PICTURE', dataTime: '2026-12-24T09:30:00Z', basis: 'observed', run: undefined, source: 'nasa' });
+    assert.deepEqual(await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024), { status: 'ok', blob: 'PICTURE', dataTime: '2026-12-24T09:30:00Z', basis: 'observed', run: undefined, source: 'nasa', extent: null });
+    // a picture of a box says which box, and the card places it there
+    state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T09:30:00Z', 'X-LCARdS-Extent': '-170.32,16.93,-50,67.19' });
+    assert.deepEqual((await service.loadFrame('rain', '2026-12-24T09:45:00Z', 2048)).extent, [-170.32, 16.93, -50, 67.19]);
+    assert.match(fetched.pop(), /\?size=2048$/);
     assert.equal(fetched[0], '/api/lcards/weather/precipitation/2026-12-24T09%3A45%3A00Z?size=1024');
     state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T10:00:00Z', 'X-LCARdS-Run': '2026-12-24T00:00:00Z' });
     assert.equal((await service.loadFrame('precipitation', null, 999)).run, '2026-12-24T00:00:00Z');
