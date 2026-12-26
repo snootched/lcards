@@ -647,6 +647,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                 }
                 .astro-credits .title { font-size: var(--ha-font-size-l); letter-spacing: 1px; color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 .astro-credits .source { display: flex; flex-direction: column; gap: var(--ha-space-1); }
+                .astro-credits .note { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
                 .astro-credits .name { color: var(--lcars-orange, var(--lcards-orange-medium)); }
                 .astro-credits a { color: inherit; overflow-wrap: anywhere; }
                 .astro-credits button {
@@ -1942,10 +1943,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
                     <div class="title">DATA SOURCES</div>
                     ${sources.map((t) => html`
                         <div class="source">
-                            <span class="name">${t.source.name}: ${tags.filter((x) => x.source?.name === t.source.name).map((x) => x.name).join(', ')}</span>
+                            <span class="name">${t.source.name}: ${tags.filter((x) => x.source?.name === t.source.name && x.source?.credit === t.source.credit).map((x) => x.name).join(', ')}</span>
                             <span>${t.source.credit}</span>
                             ${[t.source.url, t.source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
                         </div>`)}
+                    <div class="note">Shown as received from each source: it can be late, incomplete or wrong. For interest only, not for decisions about safety.</div>
                     <button type="button" @click=${() => { this._creditsOpen = false; }}>CLOSE</button>
                 </div>` : ''}
         `;

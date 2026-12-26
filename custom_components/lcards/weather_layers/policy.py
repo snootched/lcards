@@ -234,7 +234,7 @@ def read_catalogue(doc) -> tuple[dict, list]:
             if problem:
                 problems.append(f"layer {lid}: {problem}")
                 continue
-            kept.append({k: feed[k] for k in ("source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent", "user", "replaces") if k in feed})
+            kept.append({k: feed[k] for k in ("source", "opt_in", "credit", "credit_short", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent", "user", "replaces") if k in feed})
         if not kept:
             continue
         entry = {k: layer[k] for k in ("name", "kind", "unit", "legend", "default_opacity") if k in layer}

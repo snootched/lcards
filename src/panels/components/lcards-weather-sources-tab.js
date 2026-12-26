@@ -249,6 +249,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const anyEnabled = layers.some(([, l]) => l.enabled);
         return html`
             <div class="studio-layout"><div class="scrollable-body">
+                <lcards-message type="warning" data-disclaimer message="For display only. Weather data is shown as received and can be late, incomplete or wrong. LCARdS is for interest and entertainment, not a safety device: follow your official weather service."></lcards-message>
                 ${admin ? nothing : html`<lcards-message type="info" message="Only an administrator can change weather sources."></lcards-message>`}
                 ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
                 ${anyEnabled ? nothing : html`<lcards-message type="info" message="No weather layer is enabled yet. Switch on the layers your dashboards use; nothing is fetched for a layer that is off."></lcards-message>`}
@@ -515,7 +516,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     /** @param {[string, any][]} layers */
     _renderCredits(layers) {
         const enabled = layers.filter(([, l]) => l.enabled);
-        const ids = [...new Set(enabled.map(([, l]) => l.source))];
+        // (a layer may carry a credit of its own: its provider asks for that layer's data source to be named)
+        const feedOf = (/** @type {any} */ l) => l.sources?.find((/** @type {any} */ f) => f.source === l.source) ?? {};
+        const own = enabled.filter(([, l]) => typeof feedOf(l).credit === 'string');
+        const ids = [...new Set(enabled.filter(([, l]) => typeof feedOf(l).credit !== 'string').map(([, l]) => l.source))];
         return html`
             <lcards-form-section header="Credits" icon="mdi:copyright"
                 description="What each provider asks you to show with its pictures. The source tags on a card carry the short line; this is the full text."
@@ -524,11 +528,20 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     const source = this._catalogue?.sources?.[id] ?? {};
                     return html`
                         <div class="source">
-                            <span class="name">${source.name}: ${enabled.filter(([, l]) => l.source === id).map(([, l]) => l.name).join(', ')}</span>
+                            <span class="name">${source.name}: ${enabled.filter(([, l]) => l.source === id && typeof feedOf(l).credit !== 'string').map(([, l]) => l.name).join(', ')}</span>
                             <span>${source.credit}</span>
                             ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
                         </div>`;
-                }) : html`<div class="hint">No layer is enabled, so no credit is owed.</div>`}
+                }) : (own.length ? nothing : html`<div class="hint">No layer is enabled, so no credit is owed.</div>`)}
+                ${own.map(([, l]) => {
+                    const source = this._catalogue?.sources?.[l.source] ?? {};
+                    return html`
+                        <div class="source">
+                            <span class="name">${source.name}: ${l.name}</span>
+                            <span>${feedOf(l).credit}</span>
+                            ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
+                        </div>`;
+                })}
             </lcards-form-section>
         `;
     }

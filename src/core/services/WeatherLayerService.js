@@ -69,6 +69,17 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @property {string | null} [nearest] - the nearest time there is (none)
  */
 
+/**
+ * The credit of a layer: its source's entry, with the feed's own credit text in place of the
+ * source's where the provider asks for one per layer (the layer's own data source).
+ * @param {any} source @param {any} feed
+ * @returns {any} null without a source
+ */
+export function creditOf(source, feed) {
+    if (!source) return null;
+    return typeof feed?.credit === 'string' ? { ...source, credit: feed.credit, credit_short: feed.credit_short ?? source.credit_short } : source;
+}
+
 export class WeatherLayerService extends BaseService {
     /**
      * @param {{ integration?: () => any, hass?: () => any }} [deps] - for tests and the docs demos;
@@ -180,7 +191,7 @@ export class WeatherLayerService extends BaseService {
         const feed = layer.sources?.find((/** @type {any} */ f) => f.source === layer.source) ?? layer.sources?.[0] ?? {};
         return {
             id, name: layer.name, kind: layer.kind, enabled: !!layer.enabled, available: !!layer.available,
-            source: layer.source ?? null, credit: this._catalogue.sources?.[layer.source] ?? null,
+            source: layer.source ?? null, credit: creditOf(this._catalogue.sources?.[layer.source], feed),
             time: feed.time ?? {}, refresh: feed.refresh ?? 3600, size: feed.size ?? [2048, 1024],
             extent: feed.extent === 'coverage' && Array.isArray(feed.coverage) ? feed.coverage : null,
             default_opacity: layer.default_opacity, legend: layer.legend, unit: layer.unit

@@ -383,6 +383,103 @@
       "history": "P7D",
       "size": [2048, 1024],
       "coverage": "global"
+    },
+    "snow": {
+      "name": "Snow cover",
+      "kind": "overlay",
+      "default_opacity": 0.9,
+      "source": "cloudy_marble",
+      "credit": "Snow cover: Cloudy Marble, from NOAA-20/21 VIIRS via NASA GIBS.",
+      "credit_short": "Cloudy Marble, from NOAA-20/21 VIIRS via NASA GIBS",
+      "fetch": {
+        "type": "image",
+        "url": "https://clouds.duotronic.dev/images/2048x1024/snow-alpha.png",
+        "projection": "equirectangular"
+      },
+      "time": {
+        "mode": "latest",
+        "basis": "observed",
+        "from": "sidecar",
+        "sidecar": { "url": "https://clouds.duotronic.dev/images/layers.json", "field": "time" },
+        "step": "P1D"
+      },
+      "refresh": 21600,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "water_vapour": {
+      "name": "Water vapour",
+      "kind": "overlay",
+      "default_opacity": 0.7,
+      "source": "cloudy_marble",
+      "credit": "Water vapour: Cloudy Marble, from NOAA GMGSI (GOES-18/19, Meteosat-9/10, Himawari-9).",
+      "credit_short": "Cloudy Marble, from NOAA GMGSI (GOES-18/19, Meteosat-9/10, Himawari-9)",
+      "fetch": {
+        "type": "image",
+        "url": "https://clouds.duotronic.dev/images/2048x1024/water-vapour-alpha.png",
+        "projection": "equirectangular"
+      },
+      "time": {
+        "mode": "latest",
+        "basis": "observed",
+        "from": "sidecar",
+        "sidecar": { "url": "https://clouds.duotronic.dev/images/layers.json", "field": "time" },
+        "step": "PT3H"
+      },
+      "refresh": 10800,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global",
+      "aliases": ["water_vapor"]
+    },
+    "smoke": {
+      "name": "Smoke",
+      "kind": "overlay",
+      "default_opacity": 0.8,
+      "source": "cloudy_marble",
+      "credit": "Smoke: Cloudy Marble, from NOAA GEFS-Aerosols, 0.25 degree.",
+      "credit_short": "Cloudy Marble, from NOAA GEFS-Aerosols, 0.25 degree",
+      "fetch": {
+        "type": "image",
+        "url": "https://clouds.duotronic.dev/images/2048x1024/smoke-alpha.png",
+        "projection": "equirectangular"
+      },
+      "time": {
+        "mode": "latest",
+        "basis": "observed",
+        "from": "sidecar",
+        "sidecar": { "url": "https://clouds.duotronic.dev/images/layers.json", "field": "time" },
+        "step": "PT6H"
+      },
+      "refresh": 21600,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global"
+    },
+    "dust": {
+      "name": "Dust",
+      "kind": "overlay",
+      "default_opacity": 0.8,
+      "source": "cloudy_marble",
+      "credit": "Dust: Cloudy Marble, from NOAA GEFS-Aerosols, 0.25 degree.",
+      "credit_short": "Cloudy Marble, from NOAA GEFS-Aerosols, 0.25 degree",
+      "fetch": {
+        "type": "image",
+        "url": "https://clouds.duotronic.dev/images/2048x1024/dust-alpha.png",
+        "projection": "equirectangular"
+      },
+      "time": {
+        "mode": "latest",
+        "basis": "observed",
+        "from": "sidecar",
+        "sidecar": { "url": "https://clouds.duotronic.dev/images/layers.json", "field": "time" },
+        "step": "PT6H"
+      },
+      "refresh": 21600,
+      "history": "P1D",
+      "size": [2048, 1024],
+      "coverage": "global"
     }
   }
 }

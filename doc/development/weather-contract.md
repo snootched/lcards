@@ -103,6 +103,7 @@ A layer with one source carries the feed fields directly. A layer with several c
 | --- | --- | --- |
 | `source` | id | A key of `sources` at the top of the file |
 | `opt_in` | boolean, optional | Never chosen automatically: the user must select this source |
+| `credit`, `credit_short` | string, optional | This layer's own credit text and tag line, where the provider asks for more than its general credit (the layer's own data source). Shown in place of the source's for this layer |
 | `fetch.type` | `image`, `wms` or `xyz` | One whole picture; a WMS GetMap request; a tile pyramid stitched on the server |
 | `fetch.version` | `1.1.1` or `1.3.0` | `wms` only. The two versions name the reference system differently and order the box differently; the fetcher builds the request from this |
 | `fetch.url`, `fetch.params` | string, object | The request template. Tokens: `{time}` (ISO timestamp, UTC), `{date}` (a day, for daily layers), `{run}` (a forecast's model run), and for tiles `{z}`, `{x}`, `{y}`. A feed uses `{time}` or `{date}`, never both |

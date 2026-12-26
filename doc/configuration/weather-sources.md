@@ -10,6 +10,10 @@ description: "Weather sources in LCARdS: enabling the weather layers your dashbo
 - An enabled layer is fetched only while a display is showing it, and for a day after. A tablet that sleeps at night costs the providers nothing.
 - No display contacts a weather provider: tablets and phones only talk to your own Home Assistant.
 
+::: warning For display only
+Weather data here comes from the feeds you switch on and is shown as received: it can be late, incomplete or wrong. LCARdS is for interest and entertainment, not a safety device. Do not rely on it for decisions about safety, health or travel; follow your official weather service.
+:::
+
 ::: tip Try it
 Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch on **Clouds**, then add `layer: clouds` to a sphere on an astrometrics card: [Sphere Layers](../cards/astrometrics/layers#weather-layers).
 :::
@@ -43,6 +47,10 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Wave height | `wave_height` | Environment and Climate Change Canada | The oceans | A forecast: 3-hourly, now to 10 days ahead |
 | Fires | `fires` | NASA GIBS | The globe | Daily, a day or two behind |
 | Sea ice | `sea_ice` | NASA GIBS | The polar oceans | Daily, a day or two behind |
+| Snow cover | `snow` | Cloudy Marble | The globe | The newest clear daytime view of the last 8 days |
+| Water vapour | `water_vapour` | Cloudy Marble | The globe, to about 70 degrees north and south | The newest picture, every 3 hours |
+| Smoke | `smoke` | Cloudy Marble (a forecast model) | The globe | The newest picture, every 6 hours |
+| Dust | `dust` | Cloudy Marble (a forecast model) | The globe | The newest picture, every 6 hours |
 
 ::: details More about layers
 - **Switching a layer off** deletes its pictures at once.

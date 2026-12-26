@@ -33,7 +33,7 @@ test('the shipped catalogue passes its schema', () => {
 
 test('the built-in layers are present, the four proving ones each of a different time shape', () => {
     const L = catalogue.layers;
-    assert.deepEqual(Object.keys(L).sort(), ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'true_colour', 'wave_height', 'wind']);
+    assert.deepEqual(Object.keys(L).sort(), ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'dust', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'smoke', 'snow', 'true_colour', 'water_vapour', 'wave_height', 'wind']);
     assert.equal(feeds(L.clouds)[0].time.mode, 'latest');
     assert.equal(L.precipitation.time.mode, 'dated');
     assert.equal(L.radar_north_america.time.mode, 'dated');
@@ -131,12 +131,25 @@ test('every source is credited on the docs About page, in its own words', () => 
         assert.ok(feeds.includes(s.credit), `${id}: credit text`);
         assert.ok(feeds.includes(s.url), `${id}: link`);
     }
+    // and a layer's own credit, where it has one
+    for (const [id, layer] of Object.entries(catalogue.layers)) for (const f of (layer.sources ?? [layer])) if (f.credit) assert.ok(feeds.includes(f.credit), `${id}: its own credit text`);
 });
 
-test('Cloudy Marble is never chosen automatically', () => {
-    for (const [id, layer] of Object.entries(catalogue.layers)) {
-        for (const feed of feeds(layer)) if (feed.source === 'cloudy_marble') assert.equal(feed.opt_in, true, id);
+// Cloudy Marble may be a layer's own source (the maintainer, 26 December 2026: it moved to
+// Cloudflare, so only its posted rules apply). Its rule: its credit line, plus the layer's own
+// data source from its layer list for any layer but the clouds.
+test('a Cloudy Marble layer other than the clouds names its own data source in its credit', () => {
+    const own = Object.entries(catalogue.layers).flatMap(([id, layer]) => feeds(layer).filter((f) => f.source === 'cloudy_marble').map((f) => [id, f]));
+    assert.deepEqual(own.map(([id]) => id).sort(), ['clouds', 'dust', 'smoke', 'snow', 'water_vapour']);
+    for (const [id, feed] of own) {
+        if (id === 'clouds') { assert.equal(feed.opt_in, true, 'for clouds it stays a choice beside Live cloud maps'); continue; }
+        assert.match(feed.credit, /^[A-Z][a-z ]+: Cloudy Marble, from NOAA.+\.$/, id);
+        assert.equal(feed.credit_short, feed.credit.replace(/^[^:]+: /, '').replace(/\.$/, ''), id);
+        assert.ok(feed.credit_short.length <= 120, id);
     }
+    // the sources as its layer list gives them (clouds.duotronic.dev/images/layers.json, read 26 December 2026)
+    assert.equal(catalogue.layers.snow.credit, 'Snow cover: Cloudy Marble, from NOAA-20/21 VIIRS via NASA GIBS.');
+    assert.equal(catalogue.layers.smoke.credit, 'Smoke: Cloudy Marble, from NOAA GEFS-Aerosols, 0.25 degree.');
 });
 
 test('a user layer in the same format passes the schema, with user_ ids', () => {

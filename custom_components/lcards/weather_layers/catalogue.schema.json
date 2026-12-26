@@ -121,6 +121,8 @@
       "properties": {
         "source": { "$ref": "#/definitions/id", "description": "A key of sources." },
         "opt_in": { "type": "boolean", "description": "Never chosen automatically: the user must select this source." },
+        "credit": { "type": "string", "minLength": 1, "description": "This layer's own credit text, where the provider asks for more than its general one (the layer's own data source). Shown in place of the source's credit for this layer." },
+        "credit_short": { "type": "string", "minLength": 1, "maxLength": 120, "description": "With credit: the line the source tag shows for this layer." },
         "fetch": { "$ref": "#/definitions/fetch" },
         "time": { "$ref": "#/definitions/time" },
         "refresh": { "type": "integer", "minimum": 60, "description": "Seconds between checks for a new frame." },
@@ -162,11 +164,11 @@
             "allOf": [{ "$ref": "#/definitions/feed" }],
             "type": "object",
             "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"],
-            "propertyNames": { "enum": ["source", "opt_in", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] }
+            "propertyNames": { "enum": ["source", "opt_in", "credit", "credit_short", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] }
           }
         }
       },
-      "propertyNames": { "enum": ["name", "kind", "aliases", "unit", "legend", "default_opacity", "replaces", "sources", "source", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] },
+      "propertyNames": { "enum": ["name", "kind", "aliases", "unit", "legend", "default_opacity", "replaces", "sources", "source", "credit", "credit_short", "fetch", "time", "refresh", "history", "history_step", "size", "coverage", "extent"] },
       "oneOf": [
         { "required": ["sources"], "not": { "anyOf": [{ "required": ["source"] }, { "required": ["fetch"] }, { "required": ["time"] }] } },
         { "allOf": [{ "$ref": "#/definitions/feed" }], "required": ["source", "fetch", "time", "refresh", "history", "size", "coverage"], "not": { "required": ["sources"] } }

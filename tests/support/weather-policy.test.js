@@ -77,9 +77,9 @@ out = {"layers": sorted(cat["layers"]), "problems": problems, "aliases": cat["al
        "default": policy.feed_of(cat, policy.empty_settings(), "clouds")["source"],
        "chosen": policy.feed_of(cat, {"layers": {"clouds": {"source": "cloudy_marble"}}}, "clouds")["source"],
        "bad": sorted(bad["layers"]), "bad_problems": len(bad_problems)}`, { doc: catalogueDoc, bad });
-    assert.deepEqual(out.layers, ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'true_colour', 'wave_height', 'wind']);
+    assert.deepEqual(out.layers, ['air_quality', 'air_temperature', 'cloud_forecast', 'clouds', 'dust', 'fires', 'lightning_canada', 'precipitation', 'precipitation_forecast', 'pressure', 'radar_north_america', 'radar_snow_north_america', 'sea_ice', 'sea_temperature', 'smoke', 'snow', 'true_colour', 'water_vapour', 'wave_height', 'wind']);
     assert.deepEqual(out.problems, []);
-    assert.deepEqual(out.aliases, { pollution: 'air_quality', rain: 'precipitation', true_color: 'true_colour' });
+    assert.deepEqual(out.aliases, { pollution: 'air_quality', rain: 'precipitation', true_color: 'true_colour', water_vapor: 'water_vapour' });
     assert.deepEqual(out.ids, ['clouds', 'precipitation', 'radar_north_america', 'precipitation', null, null, null]);
     assert.deepEqual(out.sources, ['live_cloud_maps', 'cloudy_marble']);
     assert.equal(out.default, 'live_cloud_maps', 'an opt-in source is never chosen by itself');
@@ -390,7 +390,8 @@ out = {"counts": counts, "refused": refused, "peak": peak, "minute": ok, "day": 
     assert.ok(perDay['geo.weather.gc.ca'] < 1600, `Environment and Climate Change Canada: ${perDay['geo.weather.gc.ca']} requests a day, against its 86,400`);
     assert.ok(perDay['gibs.earthdata.nasa.gov'] <= 100, `NASA GIBS: ${perDay['gibs.earthdata.nasa.gov']} a day`);
     assert.ok(perDay['clouds.matteason.co.uk'] <= 9, `Live cloud maps: ${perDay['clouds.matteason.co.uk']} a day`);
-    assert.equal(perDay['clouds.duotronic.dev'], undefined, 'an opt-in source is never contacted unless chosen');
+    // (Cloudy Marble's four own layers: a picture and its times file at each check; its clouds stay a choice and are not asked for)
+    assert.ok(perDay['clouds.duotronic.dev'] <= 48, `Cloudy Marble: ${perDay['clouds.duotronic.dev']} a day`);
     // (the busiest minute is the first, when every layer is switched on at once: a times list and a picture for each of the ten Canadian layers)
     assert.ok(out.peak <= 24, `at most ${out.peak} requests to one host in any minute, under the 30 allowed`);
     assert.equal(out.minute, false, 'the 31st request in a minute waits');
