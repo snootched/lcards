@@ -141,3 +141,23 @@ test('decoding: a vector tile\'s bytes become the plain shape, for the layers th
     const drawn = tileFeatures(decodeTile(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)), mapDetail('medium'));
     assert.deepEqual([drawn.water.length, drawn.lines.country.length / 4, drawn.places[0].name], [1, 2, 'Toronto']);
 });
+
+test('a sea cut at the tile\'s edge draws no line along the edge, however far lines are thinned', () => {
+    // the sea fills the tile's east half; its ring comes to the edge two units from each corner,
+    // as real tiles do, so thinning must not move the corner off the edge
+    const E = 2048;
+    const ring = [1000, 0, 2046, 0, 2048, 0, 2048, 2, 2048, 2046, 2048, 2048, 2046, 2048, 1000, 2048, 900, 1024, 1000, 0];
+    assert.deepEqual(thinLine(ring, 50, E).slice(2, 12), [2046, 0, 2048, 0, 2048, 2, 2048, 2046, 2048, 2048]);
+    const tile = { ocean: { extent: E, features: [{ properties: {}, rings: [ring] }] } };
+    const drawn = tileFeatures(tile, mapDetail({ level: 'low', thin: 0.05, water: 0 }));
+    const coast = drawn.lines.coast;
+    assert.ok(coast.length >= 8);
+    for (let i = 0; i < coast.length; i += 4) {
+        const onEdge = (a, b) => (a <= 0 && b <= 0) || (a >= MAP_EXTENT && b >= MAP_EXTENT);
+        assert.ok(!onEdge(coast[i], coast[i + 2]) && !onEdge(coast[i + 1], coast[i + 3]), `a piece along the edge: ${coast.slice(i, i + 4)}`);
+        // and none that runs most of the tile: the coast here is the two short western sides
+        assert.ok(Math.hypot(coast[i + 2] - coast[i], coast[i + 3] - coast[i + 1]) < MAP_EXTENT * 0.6);
+    }
+    // the fill still reaches the tile's corners, so it meets the next tile's
+    assert.ok(drawn.water[0].outer.includes(MAP_EXTENT));
+});

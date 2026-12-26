@@ -73,18 +73,23 @@ export function ringArea(ring) {
 /**
  * A line with the points too near the last one kept left out. The first and last
  * points always stay, so a line still meets its neighbour at a tile's edge.
+ * With `extent` (a sea or lake cut at the tile's edge), a point on the edge always stays
+ * too: the side that runs along the edge is then still exactly on it, so it can be told
+ * from a coast and left out, and the fill meets the next tile's.
  * @param {ArrayLike<number>} ring - x0, y0, x1, y1, ...
  * @param {number} least - the distance, in tile units
+ * @param {number} [extent] - the tile's width, for a ring cut at its edge
  * @returns {number[]}
  */
-export function thinLine(ring, least) {
+export function thinLine(ring, least, extent = 0) {
     const n = ring.length / 2;
     if (n < 4 || !(least > 0)) return Array.from(ring);
     const min = least * least;
     const out = [ring[0], ring[1]];
     for (let i = 1; i < n - 1; i++) {
-        const dx = ring[i * 2] - out[out.length - 2], dy = ring[i * 2 + 1] - out[out.length - 1];
-        if (dx * dx + dy * dy >= min) out.push(ring[i * 2], ring[i * 2 + 1]);
+        const x = ring[i * 2], y = ring[i * 2 + 1];
+        const dx = x - out[out.length - 2], dy = y - out[out.length - 1];
+        if (dx * dx + dy * dy >= min || (extent > 0 && (x <= 0 || y <= 0 || x >= extent || y >= extent))) out.push(x, y);
     }
     out.push(ring[(n - 1) * 2], ring[(n - 1) * 2 + 1]);
     return out;
@@ -139,7 +144,7 @@ export function tileFeatures(tile, detail) {
                 const outer = area > 0 || !shape;
                 // water too small to read at this scale, and islands that small, are left out
                 if (Math.abs(area) < smallest) { if (outer) shape = null; continue; }
-                const ring = thinLine(full, least);
+                const ring = thinLine(full, least, extent);
                 pushPieces(out.lines[key], ring, extent, true);
                 if (outer) { shape = { outer: scaled(ring, extent), holes: [] }; out.water.push(shape); } else if (shape) shape.holes.push(scaled(ring, extent));
             }
