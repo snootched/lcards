@@ -34,7 +34,7 @@ test('source is one name, a list or nothing', () => {
 
 test('the template asks for what the reader reads, and the fake Home Assistant answers the same way', () => {
     assert.ok(isGeoTemplate({ template: GEO_TEMPLATE }));
-    for (const word of ['sources', 'max', 'latitude', 'longitude', 'publication_date', "join('|')"]) assert.ok(GEO_TEMPLATE.includes(word), word);
+    for (const word of ['sources', 'max', 'latitude', 'longitude', 'publication_date', 'a.time', 'from_date', "join('|')"]) assert.ok(GEO_TEMPLATE.includes(word), word);
     const states = makeStates(sampleGeoStates(Date.UTC(2026, 11, 26, 12)));
     const all = readGeo(geoRows(states, { sources: [], max: 1000 }));
     assert.equal(all.length, 68);
@@ -44,6 +44,9 @@ test('the template asks for what the reader reads, and the fake Home Assistant a
     // newest first, and the most is kept
     assert.equal(strikes[0].id, 'geo_location.sample_strike_1');
     assert.equal(readGeo(geoRows(states, { sources: ['sample_lightning'], max: 5 })).length, 5);
+    // an event that only says when it began (GDACS) is as old as that
+    const began = makeStates({ 'geo_location.flood': { state: '10', attributes: { latitude: 1, longitude: 2, source: 'gdacs', friendly_name: 'Flood', from_date: '2026-12-20T00:00:00+00:00' } } });
+    assert.equal(readGeo(geoRows(began))[0].time, Date.UTC(2026, 11, 20) / 1000);
     // an earthquake's time is its own, not when the entity changed
     const quake = readGeo(geoRows(states, { sources: ['sample_earthquakes'], max: 10 }))[0];
     assert.equal(quake.time, Date.UTC(2026, 11, 26, 12) / 1000 - 20 * 60);

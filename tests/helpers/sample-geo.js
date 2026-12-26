@@ -65,7 +65,7 @@ export function geoRows(states, { sources = [], max = 200 } = {}) {
         if (typeof a.latitude !== 'number' || typeof a.longitude !== 'number') continue;
         if (sources.length && !sources.includes(a.source)) continue;
         const changed = Date.parse(s.last_changed) || 0;
-        const time = Date.parse(a.publication_date ?? a.time ?? '') || changed;
+        const time = Date.parse(a.publication_date ?? a.time ?? a.from_date ?? '') || changed;
         rows.push({ changed, text: [id, a.latitude, a.longitude, time / 1000, a.source ?? '', String(a.friendly_name ?? id).replace(/\|/g, '/').replace(/\n/g, ' ')].join('|') });
     }
     rows.sort((x, y) => y.changed - x.changed);

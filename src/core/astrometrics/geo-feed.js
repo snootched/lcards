@@ -23,7 +23,7 @@ export const GEO_MOST = 1000;
 /**
  * Newest first, at most `max`, of the sources in `sources` (all when empty). A row is
  * `id|lat|lon|time|source|name`; the `geo:` in front keeps Home Assistant from reading the
- * result as a number or a list. The time is the entity's own (`publication_date`, `time`)
+ * result as a number or a list. The time is the entity's own (`publication_date`, `time`, `from_date`)
  * or else when it last changed: a strike's entity is made when it struck.
  */
 export const GEO_TEMPLATE = [
@@ -31,7 +31,7 @@ export const GEO_TEMPLATE = [
   "{%- for s in states.geo_location | sort(attribute='last_changed', reverse=true) -%}",
   "{%- set a = s.attributes -%}",
   "{%- if a.latitude is number and a.longitude is number and (not sources or a.source in sources) and ns.rows | length < max -%}",
-  "{%- set ns.rows = ns.rows + [[s.entity_id, a.latitude, a.longitude, as_timestamp(a.publication_date | default(a.time | default(s.last_changed)), as_timestamp(s.last_changed)) | round(3), a.source | default(''), s.name | replace('|', '/') | replace('\\n', ' ')] | join('|')] -%}",
+  "{%- set ns.rows = ns.rows + [[s.entity_id, a.latitude, a.longitude, as_timestamp(a.publication_date | default(a.time | default(a.from_date | default(s.last_changed))), as_timestamp(s.last_changed)) | round(3), a.source | default(''), s.name | replace('|', '/') | replace('\\n', ' ')] | join('|')] -%}",
   "{%- endif -%}{%- endfor -%}",
   "geo:{{ ns.rows | join('\\n') }}"
 ].join('');

@@ -1106,7 +1106,7 @@ objects:
 ::: details More about geo_locations
 - **The sources on this page are samples.** With your own Home Assistant, use the source name of your integration. To find it, open one of its entities in Developer tools and read its `source` attribute.
 - **LCARdS contacts no provider.** It draws the entities your integrations hold, so what you see is what they report, as often as they report it.
-- **The time of an event** is the entity's `publication_date` or `time` attribute when it has one, else the moment the entity last changed.
+- **The time of an event** is the entity's `publication_date`, `time` or `from_date` attribute when it has one, else the moment the entity last changed.
 - **Many events:** the dots are drawn as one set, so several hundred strikes cost little. `max` keeps the newest ones (1,000 at most). Labels are ordinary labels, so keep `labels` small.
 - **One place of its own** (a marker shape, a card, actions) is a [point](../points) with `latlon`, not this object.
 - `at`, `rotation`, `spin` and `face` do not apply: the dots stand on their object and turn with it.
