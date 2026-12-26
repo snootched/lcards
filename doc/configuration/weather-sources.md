@@ -91,6 +91,7 @@ objects:
 
 ::: details More about area feeds
 - **For display only.** Alerts are shown as received, unchanged, and can be late or missing. Follow your official weather service.
+- **Alerts go first:** LCARdS sends a provider at most 2,000 requests a day. When that is used up pictures wait, and area feeds are still checked (up to 600 times a day for one provider).
 - **What is fetched:** the whole feed in one request, every 5 minutes while a display shows it. Ended alerts are left out, and outlines are thinned so a tablet draws them easily.
 - **A feed of your own** is read as GeoJSON: polygons are the shapes; the title comes from `headline`, `title`, `event` or `name`, the text from `description`, the area from `areaDesc`, the end from `expires` or `ends`, and the severity from `severity` (minor, moderate, severe, extreme). A feature without a polygon is left out.
 - The same guards apply as to a layer of your own: an https address on the internet unless **Allow local sources** is on, at most 2 MB, checked no more often than every 5 minutes.

@@ -602,6 +602,21 @@ async def main():
         good = manager.area_answer("test_alerts", "en")
         check("the same areas received again: pages are told and the time moves", told() == 3 and manager._ast("test_alerts")["fetched"] > before and "error" not in good[1], str(told()))  # noqa: SLF001
         check("the answer has what a source tag needs: the name, the credit without the key's place, the refresh", good[1]["name"] == "Test alerts" and good[1]["credit"].get("credit_short") and "auth" not in good[1]["credit"] and good[1]["refresh"] == 300, json.dumps(good[1]["credit"]))
+        # the host's requests for the day are spent: alerts still go, pictures wait
+        spent = [time.time() - 100.0] * policy.BUDGET_PER_DAY
+        host = policy.host_of(base)
+        manager._budget[host] = list(spent)  # noqa: SLF001
+        manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
+        asked = source.count("alerts")
+        manager._tick()  # noqa: SLF001
+        await settle(manager)
+        check("with the day's requests spent an alert check still goes, and counts", source.count("alerts") == asked + 1 and len(manager._budget[host]) == policy.BUDGET_PER_DAY + 1, str(source.count("alerts") - asked))  # noqa: SLF001
+        check("and a picture waits", manager._spend(f"{base}/wms", time.time()) is False)  # noqa: SLF001
+        manager._alert_checks[host] = [time.time()] * policy.ALERTS_PER_DAY  # noqa: SLF001
+        manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
+        await look()
+        check("alert checks have a ceiling too, which is no failure of the feed", source.count("alerts") == asked + 1 and manager.area_list()["test_alerts"]["error"] is None)
+        manager._alert_checks.clear()  # noqa: SLF001
         # a feed of the user's own: plain GeoJSON, through the guarded session
         own_feed = {"name": "Own alerts", "url": f"{base}/alerts?plain=1", "credit": "Own credit", "credit_url": "https://example.org/terms", "confirm_rights": True}
         await manager.async_set({"allow_user_layers": False})

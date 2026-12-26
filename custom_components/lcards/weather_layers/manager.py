@@ -112,6 +112,7 @@ class WeatherManager:
         self._subs: dict = {}          # layer -> open subscriptions naming it
         self._released: dict = {}      # layer -> when its last subscription closed
         self._budget: dict = {}        # host -> request times
+        self._alert_checks: dict = {}  # host -> times of its area feed checks, which do not wait for that budget
         self._busy: set = set()        # layers with a check running
         self._pending: dict = {}       # (layer, time) -> task of an on-demand fetch
         self._use_written: dict = {}
@@ -289,7 +290,7 @@ class WeatherManager:
         outcome = None
         try:
             request = {"url": feed["url"], "params": dict(feed.get("params") or {}), "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}
-            if not self._spend(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
+            if not self._spend_alert(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
                 outcome = "wait"
             else:
                 async with self._slots:
@@ -332,14 +333,7 @@ class WeatherManager:
     @callback
     def _tick(self, _now=None) -> None:
         now = time.time()
-        for layer in self.catalogue["layers"]:
-            if layer in self._busy or not self._usable(layer):
-                continue
-            feed = self.feed(layer)
-            if feed is None or self._st(layer)["next"] > now or not self._in_use(layer, feed, now):
-                continue
-            self._busy.add(layer)
-            self._spawn(self._check(layer, feed))
+        # (alerts first: two requests run at a time, and a picture can take a while)
         for fid, feed in self.feeds.items():
             state = self._ast(fid)
             if fid in self._area_busy or not self.area_enabled(fid) or state["next"] > now:
@@ -348,6 +342,14 @@ class WeatherManager:
                 continue
             self._area_busy.add(fid)
             self._spawn(self._check_areas(fid, feed))
+        for layer in self.catalogue["layers"]:
+            if layer in self._busy or not self._usable(layer):
+                continue
+            feed = self.feed(layer)
+            if feed is None or self._st(layer)["next"] > now or not self._in_use(layer, feed, now):
+                continue
+            self._busy.add(layer)
+            self._spawn(self._check(layer, feed))
 
     async def _check(self, layer: str, feed: dict, force: bool = False) -> None:
         """One scheduled look at a layer: the newest frame first, else one older frame."""
@@ -457,6 +459,13 @@ class WeatherManager:
         host = policy.host_of(url)
         allowed, kept = policy.budget_allows(self._budget.get(host, []), now)
         self._budget[host] = kept
+        return allowed
+
+    def _spend_alert(self, url: str, now: float) -> bool:
+        """An area feed's check: ahead of the pictures, under a ceiling of its own."""
+        host = policy.host_of(url)
+        allowed, checks, sent = policy.alert_allows(self._alert_checks.get(host, []), self._budget.get(host, []), now)
+        self._alert_checks[host], self._budget[host] = checks, sent
         return allowed
 
     async def _fetch_frame(self, layer: str, feed: dict, target: float, caps, again: bool = True) -> str | None:

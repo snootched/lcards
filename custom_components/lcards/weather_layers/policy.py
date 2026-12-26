@@ -43,6 +43,9 @@ USE_WINDOW = 86400.0
 
 BUDGET_PER_MINUTE = 30
 BUDGET_PER_DAY = 2000
+# Alert checks do not wait for the budget above, but have a ceiling of their own to a host: two
+# feeds of one host checked every 5 minutes all day (576), and no more.
+ALERTS_PER_DAY = 600
 MAX_CONCURRENT = 2
 # On-demand fetches of one layer that may wait at once (a playing timeline asks for a run of
 # frames; the host's request budget paces them, and what does not fit is asked for again)
@@ -739,6 +742,20 @@ def budget_allows(sent: list, now: float, per_minute: int = BUDGET_PER_MINUTE, p
         return False, kept
     kept.append(now)
     return True, kept
+
+
+def alert_allows(checks: list, sent: list, now: float, per_day: int = ALERTS_PER_DAY) -> tuple[bool, list, list]:
+    """Whether one more check of an area feed may go to a host: (allowed, alert checks kept, all requests kept).
+
+    Alerts go first: a host's spent budget does not hold a check back, only the ceiling on the
+    checks themselves does. A check still counts in the host's requests, so it is the pictures
+    that make room for it.
+    """
+    checks = [t for t in checks if now - t < 86400.0]
+    sent = [t for t in sent if now - t < 86400.0]
+    if len(checks) >= per_day:
+        return False, checks, sent
+    return True, checks + [now], sent + [now]
 
 
 def host_of(url: str) -> str:

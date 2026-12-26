@@ -342,6 +342,7 @@ start = policy.parse_time("2026-12-24T00:00:00Z")
 settings = policy.empty_settings()
 sent, counts, refused = {}, {}, 0
 state = {lid: {"next": start, "frames": []} for lid in cat["layers"]}
+alerts = {"next": start, "checks": [], "url": cat["areas"]["alerts_canada"]["url"]}
 def spend(url, now):
     global refused
     host = policy.host_of(url)
@@ -379,6 +380,15 @@ for tick in range(0, 48 * 3600, 15):
         target = policy.next_fetch(policy.wanted_times(feed, None, caps, now), st["frames"])
         if target is not None and spend(feed["fetch"]["url"], now):
             st["frames"].append({"time": target})
+    # the alerts feed beside them, checked as often as an administrator can choose
+    if alerts["next"] <= now:
+        alerts["next"] = policy.next_check(now, 300, 0.5)
+        host = policy.host_of(alerts["url"])
+        ok, alerts["checks"], sent[host] = policy.alert_allows(alerts["checks"], sent.get(host, []), now)
+        if ok:
+            counts[host] = counts.get(host, 0) + 1
+        else:
+            refused += 1
     peak = max(peak, max((sum(1 for t in times if now - t < 60) for times in sent.values()), default=0))
 ok, kept = policy.budget_allows([100.0 + i for i in range(30)], 120.0)
 day_ok, _ = policy.budget_allows([i * 40.0 for i in range(2000)], 2000 * 40.0)
@@ -392,11 +402,32 @@ out = {"counts": counts, "refused": refused, "peak": peak, "minute": ok, "day": 
     assert.ok(perDay['clouds.matteason.co.uk'] <= 9, `Live cloud maps: ${perDay['clouds.matteason.co.uk']} a day`);
     // (Cloudy Marble's four own layers: a picture and its times file at each check; its clouds stay a choice and are not asked for)
     assert.ok(perDay['clouds.duotronic.dev'] <= 48, `Cloudy Marble: ${perDay['clouds.duotronic.dev']} a day`);
+    assert.ok(perDay['api.weather.gc.ca'] >= 270 && perDay['api.weather.gc.ca'] <= 290, `Canadian alerts, every 5 minutes: ${perDay['api.weather.gc.ca']} a day`);
     // (the busiest minute is the first, when every layer is switched on at once: a times list and a picture for each of the ten Canadian layers)
     assert.ok(out.peak <= 24, `at most ${out.peak} requests to one host in any minute, under the 30 allowed`);
     assert.equal(out.minute, false, 'the 31st request in a minute waits');
     assert.equal(out.day, false, 'the 2001st request in a day waits');
     assert.equal(out.after, true);
+});
+
+test('alert checks go first: a spent budget does not hold them back, pictures wait for them, and they have a ceiling', { skip }, () => {
+    const out = py(`
+now = 1000000.0
+# pictures have used up the day at a host that serves alerts too
+full = [now - 86000 + i * 40 for i in range(2000)]
+picture = policy.budget_allows(full, now)[0]
+ok, checks, sent = policy.alert_allows([], full, now)
+# one place left: the alert takes it, and the picture waits
+one_left = full[1:]
+_, _, after = policy.alert_allows([], one_left, now)
+beside = [policy.budget_allows(one_left, now)[0], policy.budget_allows(after, now)[0]]
+# a feed that is asked for without end stops at the ceiling, and starts again a day later
+checks, refused = [], 0
+for i in range(1000):
+    allowed, checks, _ = policy.alert_allows(checks, [], now + i)
+    refused += not allowed
+out = [picture, ok, len(sent), beside, len(checks), refused, policy.alert_allows(checks, [], now + 86400 + 999)[0]]`);
+    assert.deepEqual(out, [false, true, 2001, [true, false], 600, 400, true]);
 });
 
 test('eviction: history first, then the oldest across layers, never the newest of a layer in use', { skip }, () => {
