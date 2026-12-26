@@ -1455,8 +1455,12 @@ export function createAstroScene(host, config, options = {}) {
       sitting.set(b.config.at, Math.max(r, sitting.get(b.config.at) ?? 0));
     }
     for (const it of labels.items) it.clear = sitting.get(it.id) ?? 0;
+    // An object that does not show hides nothing: a globe faded out for a map that took its
+    // place is still in the scene, and its sphere would hide the map's labels behind it
+    const unseen = (/** @type {import('./objects/common.js').BuiltObject} */ b) => world?.outer.get(b)?.visible === false
+      || (liveAlpha.get(b.id) ?? Math.min(1, Math.max(0, num(b.config?.opacity, 1)))) <= 0.02 || (fader.alphas.get(b.id) ?? 1) <= 0.02;
     for (const b of world.list) {
-      if (!b.occludes || !b.radius) continue;
+      if (!b.occludes || !b.radius || unseen(b)) continue;
       const center = new Vector3().setFromMatrixPosition(b.node.matrixWorld);
       const scale = new Vector3().setFromMatrixScale(b.node.matrixWorld).x;
       if (b.occluder === 'depth') continue;

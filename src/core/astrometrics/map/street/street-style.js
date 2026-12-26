@@ -47,19 +47,23 @@ export const PLACE_KINDS = /** @type {const} */ ([
     { kinds: ['capital', 'state_capital', 'city'], minzoom: 3 },
     { kinds: ['town'], minzoom: 7 },
     { kinds: ['village', 'hamlet'], minzoom: 10 },
-    { kinds: ['suburb', 'quarter', 'neighbourhood'], minzoom: 11 }
+    { kinds: ['suburb'], minzoom: 11 },
+    { kinds: ['quarter'], minzoom: 13 },
+    { kinds: ['neighbourhood'], minzoom: 14.5 }
 ]);
 
 /**
  * The places a street map names at a zoom: the kinds that show there, the most important
- * kind first and the largest place first within a kind, one label a name.
+ * kind first and the largest place first within a kind, one label a name. What shows is
+ * decided by kind and zoom, not by a small count, so a name does not come and go as the
+ * map is moved: `count` is only a ceiling for a view with very many.
  * @template {{ name: string, kind: string, population: number }} P
  * @param {P[]} places
  * @param {number} zoom
  * @param {number} [count]
  * @returns {(P & { rank: number })[]} `rank`: 0 for a city, rising for smaller kinds
  */
-export function streetPlaces(places, zoom, count = 24) {
+export function streetPlaces(places, zoom, count = 80) {
     const rankOf = (/** @type {string} */ kind) => PLACE_KINDS.findIndex((k) => zoom >= k.minzoom && /** @type {readonly string[]} */ (k.kinds).includes(kind));
     const seen = new Set();
     return places

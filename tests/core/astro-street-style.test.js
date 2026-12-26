@@ -94,4 +94,9 @@ test('the places a street map names: by kind as the view closes in, cities first
     assert.deepEqual(names(13), ['Toronto', 'Oakville', 'Milton', 'Smallville', 'Downtown']);
     assert.deepEqual(names(13, 2), ['Toronto', 'Oakville']);
     assert.deepEqual(streetPlaces(places, 13).map((p) => p.rank), [0, 1, 1, 2, 3]);
+    // smaller districts come in closer still; what shows depends on the zoom, not on how many there are
+    const districts = [{ name: 'Q', kind: 'quarter', population: 0 }, { name: 'N', kind: 'neighbourhood', population: 0 }, ...Array.from({ length: 40 }, (_v, i) => ({ name: `S${i}`, kind: 'suburb', population: 0 }))];
+    assert.equal(streetPlaces(districts, 12).length, 40);
+    assert.equal(streetPlaces(districts, 13.5).length, 41);
+    assert.equal(streetPlaces(districts, 15).length, 42);
 });

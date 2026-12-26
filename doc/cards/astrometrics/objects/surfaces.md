@@ -983,7 +983,7 @@ objects:
 - `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it. Without it the map ends at its `size`.
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
-- Place names are the card's own labels, so they keep clear of each other like any others.
+- Place names are the card's own labels: each moves to a free side of its place when it can, and none is hidden when two meet, so a name does not come and go as you move the map. `detail.names` sets how many there are.
 - A point with `latlon` and the map as its `object` stands on that place, as it would on a globe. On a map with an edge, a point off the edge is hidden.
 - `layers` puts pictures over the map, with the same keys as a sphere's layers: weather from the catalogue (`layer: clouds`) or files of your own. They sit over the water and under the lines and names.
 - `zone_radius: true` on such a point draws its zone's radius as a ring on the ground, from the `radius` of the point's entity.

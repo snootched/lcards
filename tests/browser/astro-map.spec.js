@@ -209,6 +209,9 @@ test('levels: the globe and the map trade places, the map centres on the selecte
     // the map's own place names show with the map, and go with it
     const nameAlphas = () => scene(page, (card) => card._scene.debug().labelItems.filter((l) => l.id.startsWith('region.name.')).map((l) => l.alphaScale));
     await expect.poll(async () => { const a = await nameAlphas(); return a.length > 0 && a.every((x) => x === 1); }, { timeout: 15_000 }).toBe(true);
+    // and none of them is hidden as "behind" the globe: faded out, it is still there at the same spot, and hides nothing
+    const reasons = () => scene(page, (card) => card._scene.debug().labelItems.filter((l) => l.id.startsWith('region.name.') || l.id === 'home').map((l) => l.reason));
+    await expect.poll(async () => { const r = await reasons(); return r.length > 1 && !r.includes('occluded'); }, { timeout: 15_000 }).toBe(true);
     await set({ 'view.level': 0 });
     await expect.poll(async () => { const a = await nameAlphas(); return a.length > 0 && a.every((x) => x === 0); }, { timeout: 15_000 }).toBe(true);
     await set({ 'view.level': 1 });

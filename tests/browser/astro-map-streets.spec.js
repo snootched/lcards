@@ -28,11 +28,9 @@ test('a street map starts, draws its picture on the plane, and asks only Home As
     expect(map.street.want.zoom).toBeGreaterThan(10);
     expect(map.street.want.zoom).toBeLessThan(14);
     // its tiles came from this page's own address, with the token; nothing else was fetched for it
-    const tiles = asked.filter((u) => u.includes('/api/map_tiles/'));
-    expect(tiles.length).toBeGreaterThan(0);
+    // (the first picture is the bare ground; the tiles are asked for right after)
+    await expect.poll(() => asked.filter((u) => u.includes('/api/map_tiles/')).length, { timeout: 30_000 }).toBeGreaterThan(0);
     const origin = new URL(page.url()).origin;
-    expect(asked.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
-    expect(asked.some((u) => u.endsWith('chunks/maplibre-gl-worker.js'))).toBe(true);
     // the picture has something on it: the made-up country's roads and water over the black ground
     const lit = () => page.evaluate(() => {
         const card = /** @type {any} */ (document.querySelector('#mount > *'));
@@ -50,6 +48,12 @@ test('a street map starts, draws its picture on the plane, and asks only Home As
     const names = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.startsWith('town.name.')).map((l) => l.fields?.[0]?.text ?? ''));
     await expect.poll(async () => (await names()).length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect((await names()).some((n) => n.startsWith('CAPITAL ') || n === 'EVERYWHERE')).toBe(true);
+    // and a name is never hidden by another label, however the map is turned
+    const kept = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.startsWith('town.name.')).map((l) => l.overlap));
+    expect((await kept()).every((o) => o === true)).toBe(true);
+    // nothing but this page's own address was asked, for the tiles, the worker or anything else
+    expect(asked.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'))).toEqual([]);
+    expect(asked.some((u) => u.endsWith('chunks/maplibre-gl-worker.js'))).toBe(true);
     // a point by latitude and longitude stands on a street map too
     const centre = await page.evaluate(() => { const p = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world.places.get('centre'); return p ? Math.hypot(p.x, p.z) : null; });
     expect(centre).toBeLessThan(0.01);
