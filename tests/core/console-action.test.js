@@ -126,7 +126,8 @@ test('dynamic values: keys are read from the console, entities from Home Assista
 test('astrometrics: a setting follows a console key through the same binding, read as one id', async () => {
     const { collectBindings, mapEntity, whenValue, followSource, consoleSource, isBinding, isTourView } = await import('../../src/core/astrometrics/bindings.js');
     assert.ok(isBinding({ map_range: { key: 'zoom' } }) && isBinding({ key: 'zoom' }) && isBinding({ when: { key: 'on', state: true } }));
-    assert.ok(!isTourView({ key: 'zoom' }), 'a tour follows an entity');
+    assert.ok(isTourView({ key: 'zoom' }) && isTourView({ entity: 'input_select.stop' }), 'a tour follows a console key or an entity');
+    assert.ok(!isTourView({ key: '' }) && !isTourView('over'), 'an empty key or a plain view name is no tour');
     assert.equal(followSource({ entity: 'light.x' }, 'weather'), 'light.x');
     assert.equal(followSource({ key: 'layer.clouds.opacity' }, 'weather'), 'console!weather!layer.clouds.opacity');
     assert.equal(followSource({ key: 'zoom', console: 'energy' }, 'weather'), 'console!energy!zoom');
