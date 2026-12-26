@@ -105,8 +105,9 @@ A layer with one source carries the feed fields directly. A layer with several c
 | `opt_in` | boolean, optional | Never chosen automatically: the user must select this source |
 | `fetch.type` | `image`, `wms` or `xyz` | One whole picture; a WMS GetMap request; a tile pyramid stitched on the server |
 | `fetch.version` | `1.1.1` or `1.3.0` | `wms` only. The two versions name the reference system differently and order the box differently; the fetcher builds the request from this |
-| `fetch.url`, `fetch.params` | string, object | The request template. Tokens: `{time}` (ISO timestamp, UTC), `{date}` (a day, for daily layers), `{run}` (a forecast's model run), and for tiles `{host}`, `{path}`, `{z}`, `{x}`, `{y}`. A feed uses `{time}` or `{date}`, never both |
-| `fetch.index` | string, optional | For a feed that publishes a list of frames: the address of that list |
+| `fetch.url`, `fetch.params` | string, object | The request template. Tokens: `{time}` (ISO timestamp, UTC), `{date}` (a day, for daily layers), `{run}` (a forecast's model run), and for tiles `{z}`, `{x}`, `{y}`. A feed uses `{time}` or `{date}`, never both |
+| `fetch.index` | string, optional | For a feed that publishes a list of frames: the address of that list. Reserved: the integration does not read it yet |
+| `fetch.zoom`, `fetch.tile_size` | whole number, 256 or 512; optional | `xyz` only. The zoom level to fetch (left out: the deepest whose tiles over the picture's box are at most 64 and at most 4096 pixels a side), and the pixels of one tile (256) |
 | `fetch.projection` | `equirectangular` or `web_mercator` | What the source returns. The cache always stores equirectangular |
 | `time` | object | See [Time](#time) |
 | `refresh` | seconds, 60 or more | How often the integration checks for a new frame |
@@ -179,7 +180,8 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 **A user's own layer is a catalogue entry in the same format, kept in the integration's settings instead of the catalogue file.**
 
 - Its layer id and its source id start with `user_`. The source entry holds the credit text and link the user supplied; both are required.
-- It is fetched, cached and served exactly as a built-in layer.
+- It is fetched, cached and served exactly as a built-in layer. In the catalogue a consumer reads, the layer and its source carry `"user": true`.
+- It exists only while the administrator allows user layers; switched off, the layer is not in the catalogue and its address is never asked for.
 - With `replaces` set to a built-in id it becomes one more source of that layer, selected, so an existing console keeps working. Removing it restores the previous source.
 
 ### The Four Layers In The File Today

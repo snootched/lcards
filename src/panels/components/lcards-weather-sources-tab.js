@@ -13,6 +13,10 @@
  *   source needs the user's own key. A key is never sent back to a browser:
  *   the page only knows that one is stored.
  * - Cache: the size cap and what is used; Clear all.
+ * - Your own layers: off until an administrator allows them. A layer the user
+ *   adds is fetched by the integration like a built-in one, under more guards
+ *   (weather_layers/policy.py); the form's draft is turned into a catalogue
+ *   entry by weather-user-layer-form.js.
  * - Credits: the full credit of every enabled source, which the source tags on
  *   a card point to.
  *
@@ -28,6 +32,7 @@ import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
+import { emptyDraft, draftFromLayer, draftProblems, layerFromDraft, userLayerId, STEP_CHOICES, HISTORY_CHOICES as USER_HISTORY, MIN_REFRESH_MINUTES } from './weather-user-layer-form.js';
 
 /** How much history a layer may keep (the catalogue's own value is offered first) */
 const HISTORY_CHOICES = [['PT3H', '3 hours'], ['PT12H', '12 hours'], ['P1D', '1 day'], ['P3D', '3 days'], ['P7D', '7 days']];
@@ -62,7 +67,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _loaded: { type: Boolean, state: true },
             _error: { type: String, state: true },
             _busy: { type: String, state: true },
-            _keyDraft: { type: Object, state: true }
+            _keyDraft: { type: Object, state: true },
+            _draft: { type: Object, state: true },
+            _tried: { type: Boolean, state: true }
         };
     }
 
@@ -81,6 +88,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._busy = '';
         /** @type {Record<string, string>} */
         this._keyDraft = {};
+        /** The user layer being added or changed, null when the form is closed @type {import('./weather-user-layer-form.js').UserLayerDraft | null} */
+        this._draft = null;
+        /** Save was pressed: the form shows what is missing */
+        this._tried = false;
         /** @type {(() => void) | null} */
         this._stop = null;
         this._reading = false;
@@ -145,13 +156,40 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     async _set(changes, busy = '') {
         this._busy = busy;
         this._error = '';
+        let ok = true;
         try {
             this._settings = await this._send({ type: 'lcards/weather/settings/set', changes });
         } catch (error) {
+            ok = false;
             this._error = `That could not be saved: ${/** @type {any} */ (error)?.message ?? error}`;
         }
         this._busy = '';
         await this._read();
+        return ok;
+    }
+
+    /** @param {Partial<import('./weather-user-layer-form.js').UserLayerDraft>} patch */
+    _edit(patch) {
+        if (this._draft) this._draft = { ...this._draft, ...patch };
+    }
+
+    async _saveDraft() {
+        if (!this._draft) return;
+        this._tried = true;
+        const taken = Object.keys(this._settings?.user?.layers ?? {});
+        if (Object.keys(draftProblems(this._draft, { taken, allowLocal: !!this._settings?.allow_local_sources })).length) return;
+        const { id, entry } = layerFromDraft(this._draft);
+        if (await this._set({ user_layers: { [id]: entry } }, 'user:save')) { this._draft = null; this._tried = false; }
+    }
+
+    /** @param {string} id @param {string} name */
+    async _removeUserLayer(id, name) {
+        const ok = await showConfirmDeleteDialog({
+            title: `Remove ${name}?`,
+            message: 'The layer, its key and its cached pictures are removed. A dashboard that shows it shows nothing there until the layer is added again.',
+            confirmText: 'Remove'
+        });
+        if (ok) this._set({ user_layers: { [id]: null } }, `user:remove:${id}`);
     }
 
     /** @param {string} type @param {string | null} layer */
@@ -193,6 +231,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 ${anyEnabled ? nothing : html`<lcards-message type="info" message="No weather layer is enabled yet. Switch on the layers your dashboards use; nothing is fetched for a layer that is off."></lcards-message>`}
                 ${this._renderLayers(layers, admin)}
                 ${this._renderSources(admin)}
+                ${this._renderUserLayers(layers, admin)}
                 ${this._renderCache(admin)}
                 ${this._renderCredits(layers)}
             </div></div>
@@ -238,7 +277,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     <span class="name">${layer.name}</span>
                 </ha-switch>
                 <div class="facts"><code>${id}</code> · ${facts.join(' · ')}</div>
-                ${layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Sources below.`}></lcards-message>`}
+                ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Your own layers below.`}></lcards-message>`
+                    : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Sources below.`}></lcards-message>`}
                 ${status.error ? html`<lcards-message type="warning" .message=${`Last fetch failed (${whenText(status.error_at)}): ${status.error}`}></lcards-message>` : nothing}
                 ${layer.enabled || sources.length > 1 ? html`
                     <div class="controls">
@@ -301,6 +341,107 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     @input=${(/** @type {any} */ e) => { this._keyDraft = { ...this._keyDraft, [id]: e.target.value }; }}></ha-input>
                 <ha-button variant="brand" ?disabled=${!(draft ?? '').trim()} @click=${save}>Save key</ha-button>
             </div>`;
+    }
+
+    /**
+     * The user's own layers: the two switches, the list, and the form.
+     * @param {[string, any][]} layers - the catalogue's @param {boolean} admin
+     */
+    _renderUserLayers(layers, admin) {
+        if (!admin) return nothing;
+        const allowed = !!this._settings?.allow_user_layers;
+        const local = !!this._settings?.allow_local_sources;
+        const own = /** @type {[string, any][]} */ (Object.entries(this._settings?.user?.layers ?? {}));
+        const paused = this._settings?.paused ?? {};
+        const builtIn = layers.filter(([, l]) => !l.user);
+        return html`
+            <lcards-form-section header="Your own layers" icon="mdi:layers-plus"
+                description="Add a weather layer from a source of your own: map tiles, a WMS or a single picture. Your Home Assistant server fetches it like a built-in layer. You are responsible for what you point it at."
+                ?expanded=${allowed} ?outlined=${true}>
+                <ha-selector .hass=${this.hass} .label=${'Allow your own layers'} .value=${allowed} data-setting="allow_user_layers"
+                    .helper=${'Off, none of your own layers is fetched or offered to dashboards.'}
+                    .selector=${{ boolean: {} }} ?disabled=${this._busy === 'user:allow'}
+                    @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== allowed) this._set({ allow_user_layers: !!e.detail.value }, 'user:allow'); }}>
+                </ha-selector>
+                ${allowed ? html`
+                    <ha-selector .hass=${this.hass} .label=${'Allow local sources'} .value=${local} data-setting="allow_local_sources"
+                        .helper=${'For a tile or map server you run yourself. On, a layer may use plain http and an address on your own network. Leave it off otherwise.'}
+                        .selector=${{ boolean: {} }}
+                        @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== local) this._set({ allow_local_sources: !!e.detail.value }, 'user:local'); }}>
+                    </ha-selector>
+                    <div class="layers">
+                        ${own.map(([id, layer]) => html`
+                            <div class="layer" data-user-layer=${id}>
+                                <span class="name">${layer.name}</span>
+                                <div class="facts"><code>${id}</code> · ${{ xyz: 'Map tiles', wms: 'WMS', image: 'Single picture' }[/** @type {string} */ (layer.fetch?.type)] ?? layer.fetch?.type}
+                                    · checked every ${durationText(`PT${Math.round((layer.refresh ?? 600) / 60)}M`)}${layer.replaces ? ` · used for ${builtIn.find(([b]) => b === layer.replaces)?.[1]?.name ?? layer.replaces}` : ''}</div>
+                                ${paused[id] ? html`<lcards-message type="warning" .message=${`This layer failed for a day and was paused (${whenText(paused[id])}). Check its address, then resume it.`}></lcards-message>` : nothing}
+                                <div class="controls">
+                                    <div class="actions">
+                                        ${paused[id] ? html`<ha-button appearance="plain" variant="brand" @click=${() => this._set({ resume: [id] }, `user:resume:${id}`)}>Resume</ha-button>` : nothing}
+                                        <ha-button appearance="plain" @click=${() => { this._tried = false; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
+                                        <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Remove</ha-button>
+                                    </div>
+                                </div>
+                            </div>`)}
+                    </div>
+                    ${this._draft ? this._renderUserForm(builtIn, local, own.map(([id]) => id))
+                        : html`<div class="actions start"><ha-button variant="brand" data-action="add-layer" @click=${() => { this._tried = false; this._draft = emptyDraft(); }}>Add layer</ha-button></div>`}
+                ` : nothing}
+            </lcards-form-section>
+        `;
+    }
+
+    /**
+     * The form of the layer being added or changed.
+     * @param {[string, any][]} builtIn @param {boolean} local @param {string[]} taken
+     */
+    _renderUserForm(builtIn, local, taken) {
+        const d = /** @type {import('./weather-user-layer-form.js').UserLayerDraft} */ (this._draft);
+        const problems = this._tried ? draftProblems(d, { taken, allowLocal: local }) : {};
+        /** One field: a Home Assistant selector on a key of the draft, with what it lacks under it */
+        const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper = '') => html`
+            <ha-selector .hass=${this.hass} .label=${label} .value=${/** @type {any} */ (d)[key] ?? undefined} .helper=${helper} .selector=${selector} data-field=${key}
+                @value-changed=${(/** @type {CustomEvent} */ e) => this._edit({ [key]: e.detail.value ?? (selector.number ? null : '') })}>
+            </ha-selector>
+            ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
+        const pick = (/** @type {(string[])[]} */ options) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
+        const degrees = (/** @type {number} */ limit) => ({ number: { min: -limit, max: limit, step: 'any', mode: 'box', unit_of_measurement: '°' } });
+        const address = d.type === 'xyz' ? 'https://tiles.example.org/{z}/{x}/{y}.png' : d.type === 'wms' ? 'https://maps.example.org/wms' : 'https://example.org/latest.png';
+        return html`
+            <lcards-form-section header=${d.id ? `Edit ${d.name || d.id}` : 'New layer'} icon="mdi:layers-edit" ?expanded=${true} ?outlined=${true} class="user-form">
+                ${field('name', 'Name', { text: {} }, d.id ? `Id: ${d.id}` : `Dashboards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
+                ${field('kind', 'Kind', pick([['overlay', 'Overlay (mostly see-through: clouds, rain, radar)'], ['field', 'Field (covers the planet: temperature, pressure)']]))}
+                ${field('type', 'Source type', pick([['xyz', 'Map tiles (XYZ)'], ['wms', 'WMS'], ['image', 'A single picture']]))}
+                ${field('url', 'Address', { text: {} }, `Such as ${address}${d.mode === 'dated' && d.type !== 'wms' ? ' with {time} or {date} where the time goes' : ''}. Never put a key in the address.`)}
+                ${d.type === 'wms' ? html`
+                    ${field('wmsLayers', 'WMS layer name', { text: {} }, 'The LAYERS value of the request.')}
+                    ${field('version', 'WMS version', pick([['1.3.0', '1.3.0'], ['1.1.1', '1.1.1']]))}` : nothing}
+                ${d.type === 'xyz' ? nothing : field('projection', 'Projection of the picture', pick([['equirectangular', 'Latitude and longitude (equirectangular, EPSG:4326)'], ['web_mercator', 'Web Mercator (EPSG:3857)']]))}
+                ${field('box', 'Covers a region, not the whole globe', { boolean: {} })}
+                ${d.box ? html`
+                    <div class="box">
+                        ${field('west', 'West', degrees(180))}${field('south', 'South', degrees(90))}${field('east', 'East', degrees(180))}${field('north', 'North', degrees(90))}
+                    </div>
+                    ${problems.box ? html`<lcards-message type="error" .message=${problems.box}></lcards-message>` : nothing}` : nothing}
+                ${field('mode', 'Time', pick([['latest', 'Only the newest picture'], ['dated', 'A picture for each time']]))}
+                ${field('step', d.mode === 'dated' ? 'A new picture every' : 'The source changes about every', pick(STEP_CHOICES))}
+                ${field('history', 'History kept', pick(USER_HISTORY), 'How far back pictures are kept for a timeline.')}
+                ${field('refresh', 'Check for a new picture every', { number: { min: MIN_REFRESH_MINUTES, max: 1440, step: 1, mode: 'box', unit_of_measurement: 'min' } }, `At least ${MIN_REFRESH_MINUTES} minutes. A layer is only checked while a display shows it.`)}
+                ${field('replaces', 'Use it for', pick([['', '(A layer of its own)'], ...builtIn.map(([id, l]) => [id, `${l.name} (in place of its built-in source)`])]), 'A layer of its own appears in layer lists under its id. In place of a built-in layer, dashboards that show that layer show yours without a change.')}
+                ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show. The source tag on a card shows them.')}
+                ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
+                ${field('needsKey', 'The source needs a key', { boolean: {} }, 'Save the layer, then enter the key under Sources. It is sent only to this source.')}
+                ${d.needsKey ? html`
+                    ${field('keyIn', 'The key is sent', pick([['query', 'In the address, as a parameter'], ['header', 'As a request header']]))}
+                    ${field('keyName', d.keyIn === 'header' ? 'Header name' : 'Parameter name', { text: {} }, d.keyIn === 'header' ? 'Such as X-API-Key.' : 'Such as apikey or appid.')}` : nothing}
+                ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms: many allow personal use and ask for a credit.')}
+                <div class="actions start">
+                    <ha-button variant="brand" data-action="save-layer" ?loading=${this._busy === 'user:save'} @click=${this._saveDraft}>${d.id ? 'Save' : 'Add layer'}</ha-button>
+                    <ha-button appearance="plain" @click=${() => { this._draft = null; this._tried = false; }}>Cancel</ha-button>
+                </div>
+            </lcards-form-section>
+        `;
     }
 
     /** @param {boolean} admin */
@@ -368,6 +509,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .controls { display: flex; gap: var(--ha-space-3); align-items: center; flex-wrap: wrap; }
         .controls ha-selector { flex: 1 1 220px; max-width: 320px; }
         .actions { display: flex; gap: var(--ha-space-2); margin-inline-start: auto; }
+        .actions.start { margin-inline-start: 0; }
+        .user-form ha-selector { display: block; max-width: 560px; }
+        .user-form ha-selector + ha-selector, .user-form lcards-message + ha-selector { margin-top: var(--ha-space-3); }
+        .box { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--ha-space-3); max-width: 560px; margin-top: var(--ha-space-3); }
         .key-row { display: flex; gap: var(--ha-space-2); align-items: center; flex-wrap: wrap; }
         .key-row ha-input { flex: 1 1 240px; max-width: 360px; }
         /* The browser's link blue is unreadable on dark themes (HA-LCARS): links take the theme's primary colour, as in Home Assistant. */

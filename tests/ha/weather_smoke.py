@@ -96,6 +96,31 @@ class Source:
         self.requests.append(("legend", dict(request.query), dict(request.headers)))
         return web.Response(body=png((10, 200, 10, 255), (120, 20)), content_type="image/png")
 
+    async def tile(self, request):
+        """Map tiles: the north half of the world red, the south blue."""
+        z, x, y = (int(request.match_info[k]) for k in ("z", "x", "y"))
+        self.requests.append(("tile", {"z": str(z), "x": str(x), "y": str(y), **request.query}, dict(request.headers)))
+        if self.fail:
+            return web.Response(status=500, text="down")
+        north = (y + 0.5) / 2 ** z < 0.5
+        return web.Response(body=png((255, 0, 0, 255) if north else (0, 0, 255, 255), (256, 256)), content_type="image/png")
+
+    async def mercator(self, request):
+        """A WMS in Web Mercator: the picture it is asked for, the north half green."""
+        q = {k.lower(): v for k, v in request.query.items()}
+        self.requests.append(("mercator", dict(request.query), dict(request.headers)))
+        width, height = int(q.get("width", 64)), int(q.get("height", 64))
+        img = Image.new("RGBA", (width, height), (0, 0, 255, 255))
+        img.paste((0, 255, 0, 255), (0, 0, width, height // 2))
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        return web.Response(body=out.getvalue(), content_type="image/png")
+
+    async def away(self, request):
+        """A redirect to somewhere a user layer may not go."""
+        self.requests.append(("away", dict(request.query), dict(request.headers)))
+        raise web.HTTPFound("ftp://127.0.0.1/secret")
+
     def count(self, kind, **match):
         n = 0
         for k, query, _ in self.requests:
@@ -155,6 +180,9 @@ async def main():
     app.router.add_get("/wms", source.wms)
     app.router.add_get("/clouds.png", source.clouds)
     app.router.add_get("/legend.png", source.legend)
+    app.router.add_get("/tiles/{z}/{x}/{y}.png", source.tile)
+    app.router.add_get("/mercator", source.mercator)
+    app.router.add_get("/away/{z}/{x}/{y}.png", source.away)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -345,6 +373,120 @@ async def main():
         started = manager.refresh("test_clouds")
         await settle(manager)
         check("refresh fetches one layer now", started == ["test_clouds"])
+        # ── User layers ──────────────────────────────────────────────────────
+        async def go(layer):
+            # (this script has asked its one host for more in a minute than a host's budget allows)
+            manager._budget.clear()  # noqa: SLF001
+            await cycle(manager, layer)
+
+        def pixels(data):
+            return Image.open(io.BytesIO(data)).convert("RGBA")
+
+        own_source = {"name": "Own", "url": "https://example.org/terms", "credit": "Own credit", "requires_key": False}
+
+        def own(fetch, **more):
+            layer = {"name": "Own tiles", "kind": "overlay", "fetch": fetch, "time": {"mode": "latest", "basis": "fetched", "from": "fetched", "step": "PT10M"},
+                     "refresh": 300, "history": "PT1H", "size": [64, 32], "coverage": "global", **more}
+            return {"layer": layer, "source": own_source, "confirm_rights": True}
+
+        tiles = {"type": "xyz", "url": f"{base}/tiles/{{z}}/{{x}}/{{y}}.png", "projection": "web_mercator", "zoom": 1}
+        error = await manager.async_set({"user_layers": {"user_tiles": own(tiles)}})
+        check("a user layer is refused while user layers are off", isinstance(error, str) and "Allow user layers" in error, str(error))
+        await manager.async_set({"allow_user_layers": True})
+        error = await manager.async_set({"user_layers": {"user_tiles": own(tiles)}})
+        check("a local address is refused without Allow local sources", isinstance(error, str) and "https" in error, str(error))
+        await manager.async_set({"allow_local_sources": True})
+        asked = len(source.requests)
+        error = await manager.async_set({"user_layers": {"user_tiles": own(tiles)}})
+        check("an administrator adds a layer of their own", error is None and manager.settings["layers"].get("user_tiles") == {"enabled": True}, str(error))
+        check("it is in the catalogue, marked as the user's", manager.catalogue["layers"]["user_tiles"].get("user") is True and manager.feed("user_tiles").get("user") is True)
+        check("the built-in catalogue is not changed", "user_tiles" not in manager.base["layers"])
+        check("adding it fetches nothing", len(source.requests) == asked)
+        release_own = manager.hold(["user_tiles"])
+        await go("user_tiles")
+        got = await manager.async_frame("user_tiles", None)
+        check("a frame of tiles is fetched as its four tiles", got[0] == "frame" and source.count("tile") == 4, f"{got[0]} {source.count('tile')} {manager.status()['layers']['user_tiles']['error']}")
+        if got[0] == "frame":
+            img = pixels(got[2])
+            check("the tiles are one equirectangular picture of the layer's size", img.size == (64, 32) and got[1]["ext"] == "png", str(img.size))
+            check("north of the equator is the north tiles, south the south", img.getpixel((20, 14)) == (255, 0, 0, 255) and img.getpixel((20, 17)) == (0, 0, 255, 255), f"{img.getpixel((20, 14))} {img.getpixel((20, 17))}")
+            check("beyond where Mercator ends the picture is clear", img.getpixel((20, 0))[3] == 0 and img.getpixel((20, 31))[3] == 0)
+        tile_ua = [r[2].get("User-Agent", "") for r in source.requests if r[0] == "tile"]
+        check("tiles are asked for as LCARdS", all(ua.startswith("LCARdS/") for ua in tile_ua))
+        host = policy.host_of(base)
+        check("the user layers' own budget counts the frame and its tiles", len(manager._user_budget[host]["frames"]) == 1 and len(manager._user_budget[host]["requests"]) == 4)  # noqa: SLF001
+
+        # A layer of a box: the frame says what it covers.
+        box = [-10.0, 30.0, 10.0, 60.0]
+        error = await manager.async_set({"user_layers": {"user_box": own({**tiles, "zoom": 3}, name="Own box", coverage=box, extent="coverage", size=[32, 48])}})
+        manager.hold(["user_box"])
+        await go("user_box")
+        got = await manager.async_frame("user_box", None)
+        check("a layer of a box is a picture of its box", error is None and got[0] == "frame" and got[1].get("extent") == box and pixels(got[2]).size == (32, 48), f"{error} {got[0]}")
+        check("and every pixel of it is in the box", got[0] == "frame" and pixels(got[2]).getpixel((1, 1)) == (255, 0, 0, 255) and pixels(got[2]).getpixel((30, 46)) == (255, 0, 0, 255))
+
+        # A Web Mercator WMS is asked in EPSG:3857 and re-projected.
+        merc = {"type": "wms", "version": "1.3.0", "url": f"{base}/mercator", "params": {"LAYERS": "m"}, "projection": "web_mercator"}
+        error = await manager.async_set({"user_layers": {"user_merc": own(merc, name="Own mercator")}})
+        manager.hold(["user_merc"])
+        await go("user_merc")
+        got = await manager.async_frame("user_merc", None)
+        asked_merc = [r[1] for r in source.requests if r[0] == "mercator"]
+        check("a Web Mercator WMS is asked for the Mercator square", error is None and asked_merc and asked_merc[-1].get("CRS") == "EPSG:3857" and asked_merc[-1].get("WIDTH") == asked_merc[-1].get("HEIGHT"), f"{error} {asked_merc[-1:]}")
+        if got[0] == "frame":
+            img = pixels(got[2])
+            check("its picture is moved to latitude and longitude", img.size == (64, 32) and img.getpixel((10, 12)) == (0, 255, 0, 255) and img.getpixel((10, 20)) == (0, 0, 255, 255) and img.getpixel((10, 0))[3] == 0, f"{img.size} {img.getpixel((10, 12))}")
+        else:
+            check("its picture is moved to latitude and longitude", False, f"{got[0]} {manager.status()['layers']['user_merc']['error']}")
+
+        # A redirect to an address a user layer may not reach is refused, whatever the switch says.
+        error = await manager.async_set({"user_layers": {"user_away": own({**tiles, "url": f"{base}/away/{{z}}/{{x}}/{{y}}.png"}, name="Own away")}})
+        manager.hold(["user_away"])
+        await go("user_away")
+        status = manager.status()["layers"]["user_away"]
+        check("a redirect to a refused address fails the layer", error is None and "refused" in str(status["error"]) and not manager.frames("user_away")["frames"], str(status["error"]))
+
+        # In place of a built-in layer.
+        error = await manager.async_set({"user_layers": {"user_swap": own(tiles, name="Own swap", replaces="test_clouds")}})
+        check("a replacing layer is the source in use of the layer it replaces", error is None and manager.feed("test_clouds")["source"] == "user_swap" and "user_swap" not in manager.catalogue["layers"], str(error))
+        await go("test_clouds")
+        got = await manager.async_frame("test_clouds", None)
+        check("that layer is then served from the user's source", got[0] == "frame" and got[3] == "user_swap", str(got[0]))
+
+        # A day of failures pauses a user layer; resuming tries again.
+        source.fail = True
+        manager._st("user_tiles")["failing_since"] = time.time() - policy.PAUSE_AFTER - 10  # noqa: SLF001
+        await go("user_tiles")
+        status = manager.status()["layers"]["user_tiles"]
+        check("a user layer that failed for a day is paused", "user_tiles" in manager.settings["paused"] and status.get("paused") is True and status["available"] is False, json.dumps(status))
+        check("a paused layer is not asked for again", (await manager.async_frame("user_tiles", None))[0] == "disabled")
+        manager._st("test_clouds")["failing_since"] = time.time() - policy.PAUSE_AFTER - 10  # noqa: SLF001
+        await go("test_clouds")
+        check("a paused replacement steps aside for the built-in source", "user_swap" in manager.settings["paused"] and manager.feed("test_clouds")["source"] == "test_source")
+        source.fail = False
+        error = await manager.async_set({"resume": ["user_tiles", "user_swap"]})
+        check("resume takes the pause off", error is None and not manager.settings["paused"] and manager.status()["layers"]["user_tiles"]["available"] is True, str(error))
+
+        # Removing a layer takes its pictures; switching user layers off takes them out of the catalogue.
+        folder = cache.feed_dir(manager.root, "user_box", "user_box")
+        had = [n for n in os.listdir(folder) if policy.parse_frame_file(n)]
+        error = await manager.async_set({"user_layers": {"user_box": None, "user_away": None}})
+        left = [n for n in os.listdir(folder) if policy.parse_frame_file(n)] if os.path.isdir(folder) else []
+        check("removing a user layer deletes its pictures", error is None and had and not left and "user_box" not in manager.catalogue["layers"], f"{error} {had} {left}")
+        error = await manager.async_set({"allow_local_sources": False})
+        check("local sources cannot be switched off under a layer that needs them", isinstance(error, str) and "fetch.url" in error, str(error))
+        await manager.async_set({"allow_user_layers": False})
+        check("switched off, user layers leave the catalogue and their layer its own source", "user_tiles" not in manager.catalogue["layers"] and manager.feed("test_clouds")["source"] == "test_source")
+        check("and their settings are kept for when they are allowed again", "user_tiles" in manager.settings["user"]["layers"])
+        # The guard itself, with the switch off: the address is refused before anything is sent.
+        manager.settings["allow_local_sources"] = False
+        try:
+            await manager._send({"user": True, "source": "user_tiles"}, {"url": f"{base}/clouds.png", "params": {}, "headers": {}})  # noqa: SLF001
+            check("the guarded session refuses a local address", False, "it answered")
+        except Exception as err:  # noqa: BLE001
+            check("the guarded session refuses a local address", type(err).__name__ == "FetchError" and "https" in str(err), f"{type(err).__name__}: {err}")
+        release_own()
+
         release()
         await async_unload_weather_layers(hass)
         check("the manager stops", manager_of(hass) is None)

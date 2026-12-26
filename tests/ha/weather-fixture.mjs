@@ -106,11 +106,13 @@ function bands(seed) {
 /**
  * Start the provider. Returns its state, which a spec may change between steps:
  * `requests` (every request seen), `cloudVersion`, `radarTimes`, `newestRun`,
- * `fail` (answer 500), and `count(kind, match)`.
+ * `fail` (answer 500), `missingTile`, and `count(kind, match)`.
  */
 export async function startWeatherFixture({ port = FIXTURE_PORT, now = () => Date.now() / 1000 } = {}) {
     const state = {
         requests: [], cloudVersion: 1, fail: false, port,
+        /** A tile to answer 404 for, as [z, x, y] @type {number[] | null} */
+        missingTile: null,
         /** Radar: the last hour, every six minutes, three minutes behind. */
         radarTimes() { const newest = Math.floor((now() - 180) / 360) * 360; return Array.from({ length: 11 }, (_, i) => newest - (10 - i) * 360); },
         /** The forecast's newest run: published about three hours after its time. */
@@ -157,6 +159,17 @@ export async function startWeatherFixture({ port = FIXTURE_PORT, now = () => Dat
             if (when === null) return send(200, 'text/xml', '<ServiceExceptionReport><ServiceException>bad time</ServiceException></ServiceExceptionReport>');
             const colour = query.layers === 'radar' ? [80, 255, 120] : [60, 140, 255];
             return send(200, 'image/png', png(blobs((when / 360) % 100, colour), size));
+        }
+        // Map tiles for a user layer (weather-user-layers.spec.js): the north half of the world red, the south blue;
+        // a tile east of the date line's west half is missing, as a tile with nothing in it often is.
+        const tile = /^\/tiles\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(url.pathname);
+        if (tile) {
+            const [z, x, y] = tile.slice(1).map(Number);
+            state.requests.push({ kind: 'tile', query: { ...query, z: String(z), x: String(x), y: String(y) }, headers: req.headers });
+            if (state.fail) return send(500, 'text/plain', 'down');
+            if (state.missingTile && state.missingTile.join() === [z, x, y].join()) return send(404, 'text/plain', 'no tile');
+            const north = (y + 0.5) / 2 ** z < 0.5;
+            return send(200, 'image/png', png(() => (north ? [255, 0, 0, 255] : [0, 0, 255, 255]), [256, 256]));
         }
         return send(404, 'text/plain', 'not found');
     });

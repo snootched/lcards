@@ -1,0 +1,258 @@
+/**
+ * A user's own weather layers against the dev Home Assistant: off until an administrator
+ * allows them, the guards on where an address may point, a map tile source fetched,
+ * stitched and moved from Web Mercator to the equirectangular picture the cache keeps, a
+ * layer of a box served as its box, a layer used in place of a built-in one, and the
+ * Weather sources page's own form used the way a person uses it.
+ *
+ * No test here contacts a real provider: the layers point at the fixture provider this
+ * spec starts on the laptop (tests/ha/weather-fixture.mjs), which the Home Assistant
+ * container reaches at a private address, so "Allow local sources" is on while they run.
+ * The spec skips until Home Assistant has been restarted with the user layers code.
+ *
+ * Leaves user layers switched off, as it found them, with none of its own behind.
+ */
+import { test, expect } from '@playwright/test';
+import zlib from 'node:zlib';
+import { HAClient, HA_URL, readToken } from './ha-client.mjs';
+import { startWeatherFixture, FIXTURE_HOST, FIXTURE_PORT } from './weather-fixture.mjs';
+
+const TOKEN = readToken();
+const API = `${HA_URL}/api/lcards/weather`;
+const BASE = `http://${FIXTURE_HOST}:${FIXTURE_PORT}`;
+const OWN = ['user_test_tiles', 'user_test_box', 'user_test_swap', 'user_test_page_layer'];
+
+test.skip(!TOKEN, 'HA_TOKEN (or .ha-token) not set: skipping real-HA tests');
+
+/** @type {HAClient} */
+let admin;
+/** @type {Awaited<ReturnType<typeof startWeatherFixture>>} */
+let provider;
+/** @type {any} */
+let before;
+/** @type {(() => void)[]} */
+const held = [];
+
+const get = (path) => fetch(`${API}/${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+const settings = (changes) => admin.call({ type: 'lcards/weather/settings/set', changes });
+const refused = async (changes) => { try { await settings(changes); return null; } catch (error) { return String(error?.message ?? error); } };
+const frames = async (layer) => (await admin.call({ type: 'lcards/weather/frames', layer })).frames;
+async function hold(layers) {
+    held.push(await admin.subscribe({ type: 'lcards/weather/subscribe', layers }, () => {}));
+}
+const source = { name: 'LCARdS test tiles', url: 'https://lcards.unimatrix01.ca', credit: 'Test tiles made by the LCARdS test suite.', requires_key: false };
+/** A user layer of map tiles at zoom 1 (four tiles), newest only. */
+const tiles = (over = {}) => ({
+    layer: {
+        name: 'Test tiles', kind: 'overlay', fetch: { type: 'xyz', url: `${BASE}/tiles/{z}/{x}/{y}.png`, projection: 'web_mercator', zoom: 1 },
+        time: { mode: 'latest', basis: 'fetched', from: 'fetched', step: 'PT10M' }, refresh: 300, history: 'PT1H', size: [512, 256], coverage: 'global', ...over,
+    },
+    source, confirm_rights: true,
+});
+
+/** Decode an 8-bit RGBA PNG that is not interlaced (what Pillow writes): `{ width, height, at(x, y) }`. */
+function decode(bytes) {
+    const buf = Buffer.from(bytes);
+    let at = 8, width = 0, height = 0;
+    const data = [];
+    while (at < buf.length) {
+        const length = buf.readUInt32BE(at), type = buf.toString('ascii', at + 4, at + 8), body = buf.subarray(at + 8, at + 8 + length);
+        if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); expect([body[8], body[9], body[12]]).toEqual([8, 6, 0]); }
+        if (type === 'IDAT') data.push(body);
+        at += 12 + length;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(data)), stride = width * 4, out = Buffer.alloc(stride * height);
+    for (let y = 0; y < height; y++) {
+        const filter = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+        for (let i = 0; i < stride; i++) {
+            const a = i >= 4 ? out[y * stride + i - 4] : 0, b = y ? out[(y - 1) * stride + i] : 0, c = y && i >= 4 ? out[(y - 1) * stride + i - 4] : 0;
+            const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+            const predict = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter];
+            out[y * stride + i] = (row[i] + predict) & 0xff;
+        }
+    }
+    return { width, height, at: (x, y) => [...out.subarray(y * stride + x * 4, y * stride + x * 4 + 4)] };
+}
+
+async function reset() {
+    await settings({ allow_user_layers: true }).catch(() => {});
+    await settings({ user_layers: Object.fromEntries(OWN.map((id) => [id, null])) }).catch(() => {});
+    await settings({ layers: { test_rain: { enabled: false, source: null } } }).catch(() => {});
+    await settings({ allow_local_sources: false }).catch(() => {});
+    await settings({ allow_user_layers: false }).catch(() => {});
+}
+
+test.beforeAll(async () => {
+    admin = await HAClient.connect(TOKEN);
+    const info = await admin.call({ type: 'lcards/info' });
+    test.skip(!info.capabilities.includes('weather_layers'), 'this Home Assistant has not loaded weather_layers yet: restart it');
+    before = await admin.call({ type: 'lcards/weather/settings/get' });
+    test.skip(!('allow_user_layers' in before), 'this Home Assistant runs the integration from before user layers: restart it');
+    test.skip(Object.keys(before.user?.layers ?? {}).some((id) => !OWN.includes(id)), 'this Home Assistant has user layers of its own: the spec leaves them alone and does not run');
+    provider = await startWeatherFixture();
+    await reset();
+});
+
+test.afterAll(async () => {
+    for (const release of held.splice(0)) await Promise.resolve(release()).catch(() => {});
+    if (admin && before && 'allow_user_layers' in before) {
+        await reset();
+        await settings({ allow_user_layers: !!before.allow_user_layers }).catch(() => {});
+        if (before.allow_user_layers) await settings({ allow_local_sources: !!before.allow_local_sources }).catch(() => {});
+    }
+    admin?.close();
+    await provider?.close();
+});
+
+test('off until allowed; then an address must be https and public unless local sources are allowed', async () => {
+    expect(await refused({ user_layers: { user_test_tiles: tiles() } })).toMatch(/turn on Allow user layers first/);
+    await settings({ allow_user_layers: true });
+    expect(await refused({ user_layers: { user_test_tiles: tiles() } })).toMatch(/fetch\.url: the address must start with https/);
+    const at = (url) => tiles({ fetch: { type: 'xyz', url, projection: 'web_mercator', zoom: 1 } });
+    expect(await refused({ user_layers: { user_test_tiles: at('https://192.168.1.10/{z}/{x}/{y}.png') } })).toMatch(/local network/);
+    expect(await refused({ user_layers: { user_test_tiles: at('https://supervisor/{z}/{x}/{y}.png') } })).toMatch(/local network/);
+    expect(await refused({ user_layers: { user_test_tiles: { ...tiles(), confirm_rights: false } } })).toMatch(/confirm/);
+    expect(await refused({ user_layers: { clouds: tiles() } })).toMatch(/starts with user_/);
+    expect(await refused({ user_layers: { user_test_tiles: tiles({ refresh: 60 }) } })).toMatch(/at least 300 seconds/);
+    // nothing was stored, and nothing was asked of anyone
+    expect((await admin.call({ type: 'lcards/weather/settings/get' })).user.layers).toEqual({});
+    expect(provider.requests).toEqual([]);
+});
+
+test('a map tile source: four tiles become one equirectangular picture, with the poles clear and a missing tile left clear', async () => {
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    provider.missingTile = [1, 1, 1];
+    const saved = await settings({ user_layers: { user_test_tiles: tiles() } });
+    // a new layer of its own is switched on, and every display's catalogue has it
+    expect(saved.layers.user_test_tiles).toEqual({ enabled: true });
+    const catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.user_test_tiles).toMatchObject({ name: 'Test tiles', enabled: true, available: true, source: 'user_test_tiles', user: true });
+    expect(catalogue.sources.user_test_tiles).toMatchObject({ credit: 'Test tiles made by the LCARdS test suite.', credit_short: 'Test tiles made by the LCARdS test suite.' });
+
+    await hold(['user_test_tiles']);
+    await expect.poll(async () => (await frames('user_test_tiles')).length, { timeout: 40_000 }).toBeGreaterThan(0);
+    // one request a tile, each with the integration's own User-Agent
+    const asked = provider.requests.filter((r) => r.kind === 'tile');
+    expect(asked.map((r) => `${r.query.z}/${r.query.x}/${r.query.y}`).sort()).toEqual(['1/0/0', '1/0/1', '1/1/0', '1/1/1']);
+    for (const r of asked) expect(r.headers['user-agent']).toMatch(/^LCARdS\//);
+
+    const reply = await get('user_test_tiles/latest');
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('content-type')).toBe('image/png');
+    expect(reply.headers.get('x-lcards-source')).toBe('user_test_tiles');
+    expect(reply.headers.get('x-lcards-time-basis')).toBe('fetched');
+    expect(reply.headers.get('x-lcards-extent')).toBeNull();
+    const picture = decode(await reply.arrayBuffer());
+    expect([picture.width, picture.height]).toEqual([512, 256]);
+    expect(picture.at(100, 0)[3]).toBe(0);                   // beyond 85 degrees north: Mercator has nothing
+    expect(picture.at(100, 255)[3]).toBe(0);
+    expect(picture.at(100, 60)).toEqual([255, 0, 0, 255]);   // about 48 north
+    expect(picture.at(100, 125)).toEqual([255, 0, 0, 255]);  // just north of the equator
+    expect(picture.at(100, 131)).toEqual([0, 0, 255, 255]);  // just south of it
+    expect(picture.at(400, 200)[3]).toBe(0);                 // the tile that was not there
+    // (a Mercator row is stretched toward the poles: 60 north is a third of the way down the north tile, not two thirds)
+    expect(picture.at(100, 12)).toEqual([255, 0, 0, 255]);
+});
+
+test('a layer of a box is a picture of its box, and says so', async () => {
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    provider.missingTile = null;
+    const box = [-10, 30, 10, 60];
+    await settings({ user_layers: { user_test_box: tiles({ name: 'Test box', coverage: box, extent: 'coverage', size: [256, 384], fetch: { type: 'xyz', url: `${BASE}/tiles/{z}/{x}/{y}.png`, projection: 'web_mercator' } }) } });
+    await hold(['user_test_box']);
+    await expect.poll(async () => (await frames('user_test_box')).length, { timeout: 40_000 }).toBeGreaterThan(0);
+    expect((await frames('user_test_box')).at(-1).extent).toEqual(box);
+    const reply = await get('user_test_box/latest');
+    expect(reply.headers.get('x-lcards-extent')).toBe('-10,30,10,60');
+    const picture = decode(await reply.arrayBuffer());
+    expect([picture.width, picture.height]).toEqual([256, 384]);
+    // the whole box is north of the equator: every corner is the north colour
+    for (const [x, y] of [[2, 2], [253, 2], [2, 381], [253, 381], [128, 192]]) expect(picture.at(x, y)).toEqual([255, 0, 0, 255]);
+    // at most 64 tiles, whatever the zoom the box allows
+    const asked = provider.requests.filter((r) => r.kind === 'tile' && r.query.z !== '1');
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.length).toBeLessThanOrEqual(64);
+    expect(new Set(asked.map((r) => r.query.z)).size).toBe(1);
+});
+
+test('in place of a built-in layer: dashboards that name that layer get the user\'s source, until it is removed', async () => {
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    const saved = await settings({ user_layers: { user_test_swap: tiles({ name: 'Test swap', replaces: 'test_rain' }) } });
+    expect(saved.layers.user_test_swap).toBeUndefined();
+    let catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.user_test_swap).toBeUndefined();
+    expect(catalogue.layers.test_rain.source).toBe('user_test_swap');
+    expect(catalogue.layers.test_rain.sources.map((f) => f.source)).toEqual(['test_source', 'user_test_swap']);
+    await settings({ layers: { test_rain: { enabled: true } } });
+    await hold(['test_rain']);
+    await expect.poll(async () => (await get('test_rain/latest')).headers.get('x-lcards-source'), { timeout: 40_000 }).toBe('user_test_swap');
+    // removed: the layer is back on its own source, and the user's pictures are gone
+    await settings({ user_layers: { user_test_swap: null } });
+    catalogue = await admin.call({ type: 'lcards/weather/catalogue' });
+    expect(catalogue.layers.test_rain.source).toBe('test_source');
+    expect(catalogue.layers.test_rain.sources.map((f) => f.source)).toEqual(['test_source']);
+    await settings({ layers: { test_rain: { enabled: false } } });
+});
+
+test('switched off, a user layer is not in the catalogue and is refused', async () => {
+    await settings({ allow_user_layers: true });
+    await settings({ allow_local_sources: true });
+    await settings({ user_layers: { user_test_tiles: tiles() } });
+    expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.user_test_tiles).toBeTruthy();
+    // local sources cannot be switched off under a layer that needs them
+    expect(await refused({ allow_local_sources: false })).toMatch(/user_layers\.user_test_tiles: fetch\.url/);
+    await settings({ allow_user_layers: false });
+    expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.user_test_tiles).toBeUndefined();
+    expect((await get('user_test_tiles/latest')).status).toBe(404);
+    // the layer itself is kept for when they are allowed again
+    expect((await admin.call({ type: 'lcards/weather/settings/get' })).user.layers.user_test_tiles).toBeTruthy();
+    await settings({ allow_user_layers: true });
+    await settings({ user_layers: { user_test_tiles: null } });
+});
+
+test('the Weather sources page: allow your own layers, fill in the form, and the layer is stored and listed', async ({ page }) => {
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await page.goto('/lcards-config?tab=weather');
+    const tab = page.locator('lcards-weather-sources-tab');
+    const section = tab.locator('lcards-form-section[header="Your own layers"]');
+    await expect(section).toBeVisible({ timeout: 30_000 });
+    // closed while they are not allowed: open it and allow them
+    await section.locator('.header, [role="button"]').first().click();
+    const allow = section.locator('ha-selector[data-setting="allow_user_layers"] ha-switch');
+    await expect(allow).toBeVisible();
+    await allow.click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).allow_user_layers, { timeout: 10_000 }).toBe(true);
+    const add = section.locator('ha-button[data-action="add-layer"]');
+    await expect(add).toBeVisible();
+    await add.click();
+    const form = section.locator('lcards-form-section.user-form');
+    await expect(form).toBeVisible();
+    // Save with nothing filled in says what is missing and sends nothing
+    await form.locator('ha-button[data-action="save-layer"]').click();
+    await expect(form.locator('lcards-message', { hasText: 'Give the layer a name.' })).toBeVisible();
+    await expect(form.locator('lcards-message', { hasText: 'Confirm that you may use this source.' })).toBeVisible();
+    const type = async (field, text) => { await form.locator(`ha-selector[data-field="${field}"] input`).first().click(); await page.keyboard.type(text); };
+    await type('name', 'Test page layer');
+    await type('url', 'https://tiles.example.org/{z}/{x}/{y}.png');
+    await type('credit', 'Tiles: Example');
+    await type('creditUrl', 'https://example.org/terms');
+    await form.locator('ha-selector[data-field="rights"] ha-switch').click();
+    await page.screenshot({ path: 'test-results/weather-user-layer-form.png', fullPage: true });
+    await form.locator('ha-button[data-action="save-layer"]').click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).user.layers.user_test_page_layer?.fetch, { timeout: 10_000 }).toEqual({ type: 'xyz', url: 'https://tiles.example.org/{z}/{x}/{y}.png', projection: 'web_mercator' });
+    await expect(form).toBeHidden();
+    await expect(section.locator('[data-user-layer="user_test_page_layer"] .name')).toHaveText('Test page layer');
+    // it is listed with the built-in layers, switched on
+    await expect(tab.locator('.layer[data-layer="user_test_page_layer"] ha-switch')).toBeVisible();
+    await page.screenshot({ path: 'test-results/weather-user-layers.png', fullPage: true });
+    // nothing was ever asked of the example host: no display shows the layer
+    await settings({ user_layers: { user_test_page_layer: null } });
+});

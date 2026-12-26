@@ -1041,7 +1041,7 @@ def url_problem(url, allow_local: bool = False) -> str | None:
     except ValueError:
         return "the address is not valid"
     if parts.scheme not in (("https", "http") if allow_local else ("https",)):
-        return "the address must start with https://"
+        return "the address must start with https:// or http://" if allow_local else "the address must start with https://"
     if not host:
         return "the address has no host"
     if parts.username is not None or parts.password is not None:

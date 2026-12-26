@@ -1,5 +1,5 @@
 ---
-description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, how much history is kept, the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
+description: "Weather sources in LCARdS: enabling the weather layers your dashboards show, choosing a source, adding a layer of your own from map tiles or a WMS, how much history is kept, the cache, and the credit each provider asks for. In LCARdS Config > Weather sources."
 ---
 
 # Weather Sources
@@ -51,6 +51,60 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 - On a card, each visible layer shows its provider's short credit line as a [source tag](../cards/astrometrics/layers#source-tags). A tap on the tags opens the full text on the card.
 - If you hide the tags on a card, show the credits somewhere else on that dashboard.
 - A source that needs a key of your own has a key field here. The key is stored on the server and never shown again, to anyone.
+
+## Your Own Layers
+
+**The Your own layers section adds a weather layer from a source of your own: map tiles, a WMS or a single picture.** Use it for a radar of your country, a local model or your own map server. Your Home Assistant server fetches it like a built-in layer, and a dashboard names it like one.
+
+- Your own layers are off until an administrator switches on **Allow your own layers**. Only administrators see the section.
+- **Add layer** opens a form: a name, the address, what the layer covers, how often it changes and the credit its source asks for.
+- You are responsible for what you point LCARdS at. The form asks you to confirm that you may use the source; many sources allow personal use and ask for a credit.
+- A layer of your own gets an id that starts with `user_`, made from its name. Use that id wherever a layer is named: `layer: user_my_radar`.
+
+```yaml
+# A sphere layer that shows a layer of your own
+type: custom:lcards-astrometrics-card
+objects:
+  - type: sphere
+    image: builtin:earth_blue_marble
+    layers:
+      - layer: user_my_radar
+```
+
+| In the form | What to enter |
+|---|---|
+| Name | What the layer is called. Its id comes from it: "My radar" becomes `user_my_radar` |
+| Kind | Overlay for a mostly see-through layer (clouds, rain, radar); Field for one that covers the planet (temperature) |
+| Source type | Map tiles (XYZ), WMS or A single picture |
+| Address | For tiles, an address with `{z}`, `{x}` and `{y}`. For a WMS, the service address without a query. With a picture for each time, `{time}` or `{date}` where the time goes |
+| WMS layer name, WMS version | WMS only: the `LAYERS` value, and 1.3.0 or 1.1.1 |
+| Projection of the picture | WMS and single pictures: latitude and longitude, or Web Mercator. Map tiles are always Web Mercator |
+| Covers a region | Switch it on for a layer of one country or region and enter the box's west, south, east and north edges in degrees |
+| Time | Only the newest picture, or A picture for each time |
+| A new picture every | How often the source publishes |
+| History kept | How far back pictures are kept for a timeline |
+| Check for a new picture every | Minutes, at least 5. A layer is only checked while a display shows it |
+| Use it for | A layer of its own, or in place of a built-in layer's source |
+| Credit text, Credit link | The words the source asks you to show, and its page or terms. Both are required: the source tag on a card shows the text |
+| The source needs a key | Where the key is sent (a parameter or a header) and under which name. Enter the key itself under Sources after saving |
+
+::: details More about your own layers
+- **In place of a built-in layer:** with "Use it for" set to a built-in layer, dashboards that show that layer show your source without a change. The layer's own Source picker still offers the built-in source, and removing your layer brings it back.
+- **A region is sharper:** a layer that covers a box is kept as a picture of that box alone, so it has far more detail on a regional map than a picture of the whole globe.
+- **Map tiles** are fetched at the deepest zoom that needs at most 64 tiles for the area, then joined into one picture. LCARdS turns Web Mercator into the latitude and longitude picture a globe needs; beyond 85 degrees north and south, where Web Mercator ends, the layer is clear.
+- **Pictures** must be PNG, JPEG or WebP, at most 20 MB.
+- **Keys:** a key is never part of the address. It is stored on the server, sent only to that source and never shown again.
+- **A layer that keeps failing** is tried again with longer waits, up to an hour. After a day of failures it is paused and says so; press **Resume** once the source works again.
+- **Removing a layer** deletes its key and its pictures.
+:::
+
+::: details What LCARdS will not fetch
+Because the server fetches these addresses on a schedule, it holds them to a few rules that a built-in layer does not need.
+
+- **Only https addresses on the internet.** An address on your own network, on the Home Assistant machine itself or without a host name is refused, also when a public address redirects to one.
+- **Allow local sources** lifts that rule, for a tile or map server you run yourself: plain http and addresses on your own network are then accepted. Leave it off otherwise. It cannot be switched off while a layer still needs it.
+- **Not too often:** a layer is checked at most every 5 minutes, and all your own layers together ask one host for at most 60 pictures and 1,000 requests an hour.
+:::
 
 ## Cache
 
