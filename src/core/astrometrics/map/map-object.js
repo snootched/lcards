@@ -25,7 +25,7 @@ import { BufferGeometry, CanvasTexture, Color, Matrix4, Vector3, Float32BufferAt
 import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
-import { TOKEN_HEADER, MAP_TILES_PATH } from './map-tiles.js';
+import { TOKEN_HEADER, MAP_TILES_PATH, MAP_TAG, retryDelay } from './map-tiles.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
 import { mapFrame, lonLatOnPlane, planeToLonLat, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
@@ -190,8 +190,20 @@ export function buildMap(cfg, ctx) {
      * @type {Map<string, { tile: any, group: Group, places: { name: string, kind: string, population: number, x: number, z: number }[], pieces: number, triangles: number }>}
      */
     const shown = new Map();
-    /** Wanted tiles that could not be had */
-    const failed = new Set();
+    /**
+     * Wanted tiles that could not be had, each with how often it failed and when it is asked for
+     * again (`retryDelay`): a display on a wall never moves its view, so nothing else would.
+     * @type {Map<string, { tile: any, tries: number, at: number }>}
+     */
+    const failed = new Map();
+    /** Failed tiles being asked for again right now */
+    const retrying = new Set();
+    const fail = (/** @type {string} */ key, /** @type {any} */ tile) => {
+        const f = failed.get(key) ?? { tile, tries: 0, at: 0 };
+        f.tries++;
+        f.at = Date.now() + retryDelay(f.tries);
+        failed.set(key, f);
+    };
     /** @type {Map<string, any>} the tiles the view wants, by the same key */
     let want = new Map();
     /** The zoom the view wants, and the zoom on show (they differ while a new one comes in) */
@@ -338,14 +350,16 @@ export function buildMap(cfg, ctx) {
         while (loadingNow < MAX_LOADING && queue.length) {
             const tile = queue.shift();
             const key = drawKey(tile);
-            if (!want.has(key) || shown.has(key)) continue;
+            if (!want.has(key) || shown.has(key)) { retrying.delete(key); continue; }
             loadingNow++;
             loadTile(adapter, tile).then((layers) => {
                 loadingNow--;
+                retrying.delete(key);
                 if (gone) return;
                 if (want.has(key) && !shown.has(key)) {
-                    if (layers) addTile(tile, layers, tile.z === level || level < 0); else failed.add(key);
+                    if (layers) { failed.delete(key); addTile(tile, layers, tile.z === level || level < 0); } else fail(key, tile);
                     settle();
+                    // (a frame is drawn either way: it shows the tile, or sets the timer for the next try)
                     ctx.requestFrame();
                 }
                 pump();
@@ -358,7 +372,7 @@ export function buildMap(cfg, ctx) {
         want = new Map(tiles.map((t) => [drawKey(t), t]));
         wantZ = z;
         if (level < 0) level = z;
-        for (const key of failed) if (!want.has(key)) failed.delete(key);
+        for (const key of [...failed.keys()]) if (!want.has(key)) { failed.delete(key); retrying.delete(key); }
         // gone from the view; the zoom on show stays whole while another comes in
         for (const [key, entry] of shown) if (!want.has(key) && (wantZ === level || entry.tile.z !== level)) removeTile(key);
         const have = adapter?.available?.();
@@ -368,11 +382,26 @@ export function buildMap(cfg, ctx) {
             if (shown.has(key) || failed.has(key)) continue;
             if (decoded.has(tileKey(tile))) addTile(tile, recent(tileKey(tile)), z === level);
             else if (have) queue.push(tile);
-            else failed.add(key);
+            else fail(key, tile);
         }
         if (!have && failed.size) lcardsLog.debug('[Astrometrics] map: Home Assistant\'s map tiles integration is not there; the map stays empty');
         pump();
         settle();
+    };
+
+    /** Ask again for the failed tiles whose time has come (before a render: the scene's wake timer brings one) */
+    const retryDue = () => {
+        const now = Date.now(), have = adapter?.available?.();
+        let any = false;
+        for (const [key, f] of failed) {
+            if (f.at > now || retrying.has(key) || !want.has(key)) continue;
+            // (no map tiles integration: nothing to ask, the wait only grows)
+            if (!have) { fail(key, f.tile); continue; }
+            retrying.add(key);
+            queue.push(f.tile);
+            any = true;
+        }
+        if (any) pump();
     };
 
     // Before the first render: the whole plane, at the zoom its span asks for
@@ -384,6 +413,8 @@ export function buildMap(cfg, ctx) {
     /** @type {any} */ let streetChunk = null;
     /** @type {any} */ let street = null;
     let streetAsked = false, streetBusy = false, streetWas = '';
+    /** A street map that did not start is started again: how often it failed, and when */
+    let streetTries = 0, streetRetryAt = 0;
     /** @type {string | null} */ let tokenNow = null;
     /** @type {{ x0: number, z0: number, side: number } | null} the square of the plane the canvas shows once it has drawn */
     let square = null;
@@ -466,6 +497,7 @@ export function buildMap(cfg, ctx) {
                 return;
             }
             streetBusy = false;
+            streetTries = 0;
             streetTexture = new CanvasTexture(street.canvas);
             streetTexture.colorSpace = SRGBColorSpace;
             streetTexture.generateMipmaps = false;
@@ -474,6 +506,8 @@ export function buildMap(cfg, ctx) {
         } catch (/** @type {any} */ err) {
             lcardsLog.warn(`[Astrometrics] map: the street map did not start: ${err?.message ?? err}`);
             streetWas = 'failed'; namesDue = true;
+            streetTries++;
+            streetRetryAt = Date.now() + retryDelay(streetTries);
             ctx.requestFrame();
         }
     };
@@ -541,11 +575,14 @@ export function buildMap(cfg, ctx) {
     const hidden = () => { for (let n = /** @type {any} */ (node); n; n = n.parent) if (n.visible === false) return true; return false; };
 
     out.lod = ({ camera }) => {
+        if (creditWas === null && !gone) { creditWas = credited(); ctx.layersChanged?.(); }
         if (gone || !known || hidden()) return;
         drawRings();
         if (streets) {
             // a street map that does not show yet (a level not reached) starts nothing
             if (!street && !((ctx.objectAlpha?.(String(cfg.id ?? '')) ?? 1) > 0)) return;
+            // one that did not start is tried again, later each time
+            if (!street && streetWas === 'failed' && Date.now() >= streetRetryAt) { streetAsked = false; startStreet(); }
             // an alert mode or a theme: the same map in the new colours (looked at about once a second)
             if (street && streetChunk && ++styleChecked % 60 === 0) { const now = streetStyleNow(); street.setStyle(now.style(), now.key); }
         }
@@ -572,7 +609,24 @@ export function buildMap(cfg, ctx) {
                 }
             }
         }
+        if (!streets && failed.size) retryDue();
+        // the map's credit shows with the map, and goes when nothing of it is drawn
+        if (credited() !== creditWas) { creditWas = credited(); ctx.layersChanged?.(); }
         if (namesDue) publishNames();
+    };
+
+    /** Whether anything of OpenStreetMap's is on show: a tile's lines, or the street map's picture */
+    const credited = () => { if (streets) return streetMesh.visible; for (const entry of shown.values()) if (entry.group.visible) return true; return false; };
+    // (not yet told: a map built again in place of one that showed tells the card once, whatever it draws)
+    /** @type {boolean | null} */ let creditWas = null;
+    /** The map's source tag: OpenStreetMap's credit, with its link in the credits panel */
+    out.sourceTags = () => (credited() ? [MAP_TAG] : []);
+    /** What a scene that stands still is woken for: the next try of a tile, or of a street map, that failed */
+    out.nextChange = () => {
+        let at = Infinity;
+        for (const [key, f] of failed) if (want.has(key) && !retrying.has(key)) at = Math.min(at, f.at);
+        if (streets && !street && streetWas === 'failed') at = Math.min(at, streetRetryAt);
+        return at < Infinity ? { at } : null;
     };
 
     // a point given as latitude and longitude stands on the map (`latlon` with `object`); off a map's edge it is not shown
@@ -613,7 +667,7 @@ export function buildMap(cfg, ctx) {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
     out.dispose = () => { gone = true; layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
     return out;

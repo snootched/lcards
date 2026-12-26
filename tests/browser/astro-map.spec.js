@@ -323,3 +323,69 @@ test('a picture of a box lies on its box: radar of North America covers the west
     await page.screenshot({ path: 'test-results/astro-map-radar.png' });
     await expectNoErrors(page);
 });
+
+const tags = (page) => page.evaluate(() => (/** @type {any} */ (document.querySelector('#mount > *'))._layerTags ?? []).map((t) => t.line));
+
+test('a map credits OpenStreetMap: a source tag while it draws, a link in the credits panel, nothing while it is empty', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(async () => (await info(page))?.drawn, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(() => tags(page), { timeout: 10_000 }).toEqual(['© OPENSTREETMAP CONTRIBUTORS · MAP']);
+    const card = page.locator('#mount > *');
+    await expect(card.locator('.astro-tags')).toContainText('© OPENSTREETMAP CONTRIBUTORS');
+    await card.locator('button.astro-tags').click();
+    const panel = card.locator('.astro-credits');
+    await expect(panel).toContainText('OpenStreetMap');
+    await expect(panel).toContainText('© OpenStreetMap contributors');
+    await expect(panel.locator('a[href="https://www.openstreetmap.org/copyright"]')).toBeVisible();
+    await panel.locator('button').click();
+    // a weather layer over the map: the map's credit stays the first tag, so a short list cannot leave it out
+    await reconfigure(page, { layers: [{ id: 'radar', layer: 'radar_north_america' }, { id: 'clouds', layer: 'clouds' }] });
+    await expect.poll(async () => (await tags(page)).length, { timeout: 30_000 }).toBe(3);
+    expect((await tags(page))[0]).toBe('© OPENSTREETMAP CONTRIBUTORS · MAP');
+    await page.evaluate(() => { const w = /** @type {any} */ (window); w.__reconfigure({ ...JSON.parse(JSON.stringify(w.__card._rawConfig)), source_tags: { max: 2 } }); });
+    await expect.poll(async () => (await card.locator('.astro-tags span').allTextContents()).map((t) => t.trim()), { timeout: 30_000 }).toEqual(['© OPENSTREETMAP CONTRIBUTORS · MAP', '+ 2 MORE']);
+    // a map none of whose tiles could be had draws nothing of OpenStreetMap's, and says nothing
+    await reconfigure(page, { span: 200000, latlon: [0, 0], layers: [] });
+    await expect.poll(async () => { const i = await info(page); return i && i.zoom === 0 && i.missing === i.tiles; }, { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => tags(page), { timeout: 10_000 }).toEqual([]);
+    await expectNoErrors(page);
+});
+
+test('a tile that fails is asked for again, later each time, and the scene stands still in between', async ({ page }) => {
+    // one tile of the view fails twice (the connection drops), then answers
+    let target = null, failures = 0;
+    const asked = [];
+    await page.route('**/api/map_tiles/vector/**', (route) => {
+        const url = route.request().url();
+        target ??= url;
+        if (url === target) { asked.push(Date.now()); if (failures < 2) { failures++; return route.abort('connectionfailed'); } }
+        return route.continue();
+    });
+    await mountCase(page, 'astro-map');
+    await expect.poll(async () => { const i = await info(page); return i && i.tiles > 0 && i.drawn + i.missing === i.tiles; }, { timeout: 30_000 }).toBe(true);
+    const first = await info(page);
+    expect(first.missing).toBe(1);
+    expect(first.drawn).toBe(first.tiles - 1);
+    // nothing is drawn while it waits: no timer that ticks
+    await page.waitForTimeout(1500);
+    const frames = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().frames);
+    const still = await frames();
+    await page.waitForTimeout(2000);
+    expect(await frames()).toBe(still);
+    // about 5 seconds after the first failure it is asked for again, fails again, and about 15 seconds after that it is drawn
+    await expect.poll(() => asked.length, { timeout: 15_000 }).toBe(2);
+    expect(asked[1] - asked[0]).toBeGreaterThan(4000);
+    expect((await info(page)).retries).toBe(2);
+    await expect.poll(async () => (await info(page)).missing, { timeout: 30_000 }).toBe(0);
+    expect(asked.length).toBe(3);
+    expect(asked[2] - asked[1]).toBeGreaterThan(13_000);
+    const last = await info(page);
+    expect(last.drawn).toBe(last.tiles);
+    expect(last.retries).toBe(0);
+    // and then it stands still again
+    await page.waitForTimeout(1500);
+    const done = await frames();
+    await page.waitForTimeout(1500);
+    expect(await frames()).toBe(done);
+    await expectNoErrors(page);
+});

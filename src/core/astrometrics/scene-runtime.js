@@ -2769,12 +2769,14 @@ export function createAstroScene(host, config, options = {}) {
     patch,
     setZoneRadii,
     refreshCentres,
-    /** A source tag for every feed and catalogue layer that shows: area feeds first (once each, and never the ones a short list leaves out), then layers in object and list order */
+    /** A source tag for every map, feed and catalogue layer that shows: the map's credit, area feeds (once each, and never the ones a short list leaves out), then layers in object and list order */
     layerTags() {
       // (an object that does not show has no tag: a globe faded out for the map that took its place carries the same layers)
       const seen = (world?.list ?? []).filter(shows);
       const feeds = new Map(seen.flatMap((b) => b.sourceTags?.() ?? []).map((t) => [t.layer, t]));
-      return [...feeds.values(), ...seen.flatMap((b) => b.layers?.tags() ?? [])];
+      // (a tag marked `first` leads: the map's credit, which a short list must never leave out)
+      const own = [...feeds.values()].sort((x, y) => Number(!!y.first) - Number(!!x.first));
+      return [...own, ...seen.flatMap((b) => b.layers?.tags() ?? [])];
     },
     sky: () => sky,
     recolor() {

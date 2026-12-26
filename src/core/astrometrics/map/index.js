@@ -6,4 +6,4 @@
  * @module core/astrometrics/map
  */
 export { buildMap, clearMapTiles } from './map-object.js';
-export { createMapTiles, MAP_CREDIT } from './map-tiles.js';
+export { createMapTiles, MAP_CREDIT, MAP_CREDIT_URL, MAP_TAG } from './map-tiles.js';

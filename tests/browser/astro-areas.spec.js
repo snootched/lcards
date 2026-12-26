@@ -167,21 +167,22 @@ test('the feed has a source tag: who, when it was received, and that it fails or
     await mountCase(page, 'astro-areas', { weather: '1' });
     await expect.poll(async () => (await info(page, 'alerts'))?.shown?.length, { timeout: 30_000 }).toBe(3);
     // two objects draw the feed: one tag
-    await expect.poll(() => tags(page), { timeout: 5000 }).toEqual([expect.stringMatching(/^SAMPLE ALERTS · WEATHER ALERTS, CANADA · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/)]);
+    // (and the map they stand on credits OpenStreetMap first)
+    await expect.poll(() => tags(page), { timeout: 5000 }).toEqual(['© OPENSTREETMAP CONTRIBUTORS · MAP', expect.stringMatching(/^SAMPLE ALERTS · WEATHER ALERTS, CANADA · RECEIVED \d+ [A-Z]{3} \d\d:\d\d$/)]);
     const feed = (state) => page.evaluate((s) => /** @type {any} */ (window).__weather.setAreaFeed('alerts_canada', s), state);
     // the last areas stay up, and the tag says they are no longer updated
     await feed({ error: 'status 500' });
-    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · RECEIVED .* · UPDATE FAILED$/);
+    await expect.poll(async () => (await tags(page))[1], { timeout: 5000 }).toMatch(/ · RECEIVED .* · UPDATE FAILED$/);
     expect((await info(page, 'alerts')).shown).toHaveLength(3);
     await feed(null);
-    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · RECEIVED [^·]*$/);
+    await expect.poll(async () => (await tags(page))[1], { timeout: 5000 }).toMatch(/ · RECEIVED [^·]*$/);
     // it goes out of date by itself, on a scene that stands still (two and a half checks of 10 minutes)
     const received = await page.evaluate(() => new Date(Date.now() - 1500e3 + 2500).toISOString());
     await feed({ fetched: received });
-    await expect.poll(async () => (await tags(page))[0], { timeout: 1500 }).toMatch(/ · RECEIVED [^·]*$/);
-    await expect.poll(async () => (await tags(page))[0], { timeout: 6000 }).toMatch(/ · STALE$/);
+    await expect.poll(async () => (await tags(page))[1], { timeout: 1500 }).toMatch(/ · RECEIVED [^·]*$/);
+    await expect.poll(async () => (await tags(page))[1], { timeout: 6000 }).toMatch(/ · STALE$/);
     await feed({ status: 'disabled' });
-    await expect.poll(async () => (await tags(page))[0], { timeout: 5000 }).toMatch(/ · NOT ENABLED$/);
+    await expect.poll(async () => (await tags(page))[1], { timeout: 5000 }).toMatch(/ · NOT ENABLED$/);
     await feed(null);
     // the credits panel names the source
     const root = page.locator('#mount > *');

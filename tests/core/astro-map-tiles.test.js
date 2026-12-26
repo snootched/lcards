@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lonLatToWorld, worldToLonLat, tileWidthKm, zoomForTileWidth, tilesForView, tileKey, MAX_LATITUDE } from '../../src/core/astrometrics/map/tile-math.js';
-import { createMapTiles, TOKEN_REFRESH_MS, MAP_CREDIT } from '../../src/core/astrometrics/map/map-tiles.js';
+import { createMapTiles, TOKEN_REFRESH_MS, MAP_CREDIT, MAP_CREDIT_URL, MAP_TAG, retryDelay } from '../../src/core/astrometrics/map/map-tiles.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 
@@ -121,6 +121,16 @@ test('a refused tile is tried once more with a new token; another failure gives 
 
 test('the credit is OpenStreetMap\'s', () => {
     assert.equal(MAP_CREDIT, '© OpenStreetMap contributors');
+    // the tag a map shows, and what the credits panel links: OpenStreetMap's copyright page
+    assert.equal(MAP_CREDIT_URL, 'https://www.openstreetmap.org/copyright');
+    assert.equal(MAP_TAG.line, '© OPENSTREETMAP CONTRIBUTORS · MAP');
+    assert.deepEqual(MAP_TAG.source, { name: 'OpenStreetMap', credit: MAP_CREDIT, url: MAP_CREDIT_URL });
+    assert.equal(MAP_TAG.first, true, 'it leads the tags, so a short list never leaves it out');
+});
+
+test('a failed tile is asked for again after 5 seconds, then three times as long each time, ten minutes at most', () => {
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 50].map(retryDelay), [5000, 15000, 45000, 135000, 405000, 600000, 600000, 600000]);
+    assert.equal(retryDelay(0), 5000);
 });
 
 test('the tile address for a map library keeps its {z}, {x} and {y}, on this Home Assistant', () => {

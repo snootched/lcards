@@ -988,7 +988,8 @@ objects:
 - `layers` puts pictures over the map, with the same keys as a sphere's layers: weather from the catalogue (`layer: clouds`) or files of your own. They sit over the water and under the lines and names.
 - `zone_radius: true` on such a point draws its zone's radius as a ring on the ground, from the `radius` of the point's entity.
 - The tiles come through Home Assistant's Map tiles integration, which is part of a default installation. LCARdS contacts no map server. Without the integration the map stays empty.
-- The map data is OpenStreetMap's: credit it as "© OpenStreetMap contributors" where you show the map.
+- The map data is OpenStreetMap's. The card credits it itself: while a map shows, the first [source tag](../layers#source-tags) reads "© OpenStreetMap contributors", and a tap opens the credits panel with a link to OpenStreetMap's copyright page. A street map has the same tag.
+- A tile that cannot be fetched is asked for again by itself: after 5 seconds, then three times as long each time, every ten minutes at most. A street map that does not start is started again the same way.
 
 This site has no Home Assistant behind it, so the example is YAML only.
 

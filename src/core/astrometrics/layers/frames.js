@@ -201,6 +201,7 @@ export function tagRun(iso) {
  * @property {string} [kind] - `field` or `overlay`
  * @property {string} [unit] - a field's unit
  * @property {boolean} [legend] - the layer has a legend picture
+ * @property {boolean} [first] - it leads the tags, so a short list never leaves it out (a map's credit)
  */
 
 /**

@@ -197,8 +197,9 @@ objects:
 ```
 
 ::: details More about source tags
-- **Hiding them:** `source_tags: false` hides the tags but not the duty: show the providers' credit somewhere on the dashboard instead. The Weather sources page lists every credit.
+- **Hiding them:** `source_tags: false` hides the tags but not the duty: show the providers' credit somewhere on the dashboard instead. The Weather sources page lists every credit. For a map that is "© OpenStreetMap contributors", linked to https://www.openstreetmap.org/copyright.
 - **Many layers:** with more lines than `max`, the last line counts the rest (`+ 2 MORE`); the panel still lists every source.
+- **A map's credit** ("© OpenStreetMap contributors") is always the first line, so it shows however short the list is.
 - **Pictures of your own** (`src`, `frames`) show no tag.
 :::
 

@@ -79,3 +79,36 @@ test('a street map that does not show starts nothing; zooming in moves the same 
     await expect.poll(async () => (await info(page)).street.want.zoom, { timeout: 15_000 }).toBeGreaterThan(far + 1.5);
     await expectNoErrors(page);
 });
+
+test('a street map credits OpenStreetMap while its picture shows', async ({ page }) => {
+    await mountCase(page, 'astro-map-streets');
+    await expect.poll(async () => (await info(page))?.street?.shown, { timeout: 60_000 }).toBe(true);
+    const tags = () => page.evaluate(() => (/** @type {any} */ (document.querySelector('#mount > *'))._layerTags ?? []).map((t) => t.line));
+    await expect.poll(tags, { timeout: 10_000 }).toEqual(['© OPENSTREETMAP CONTRIBUTORS · MAP']);
+    const card = page.locator('#mount > *');
+    await card.locator('button.astro-tags').click();
+    await expect(card.locator('.astro-credits a[href="https://www.openstreetmap.org/copyright"]')).toBeVisible();
+    await reconfigure(page, { opacity: 0 });
+    await expect.poll(tags, { timeout: 15_000 }).toEqual([]);
+    await expectNoErrors(page);
+});
+
+test('a street map that fails to start is started again by itself', async ({ page }) => {
+    await mountCase(page, 'astro-map-streets');
+    await expect.poll(async () => (await info(page))?.street?.shown, { timeout: 60_000 }).toBe(true);
+    // hidden, the map is let go; then Home Assistant's map tiles integration is gone for a while (a restart)
+    await reconfigure(page, { opacity: 0 });
+    await expect.poll(async () => (await info(page)).street.shown, { timeout: 15_000 }).toBe(false);
+    const components = (list) => page.evaluate((list) => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        card.hass = { ...card.hass, config: { ...card.hass.config, components: list } };
+    }, list);
+    await components([]);
+    await reconfigure(page, { opacity: 1 });
+    await expect.poll(async () => (await info(page)).street.state, { timeout: 30_000 }).toBe('failed');
+    expect((await info(page)).retries).toBe(1);
+    await components(['map_tiles']);
+    // no view moves and nothing is touched: it starts again about 5 seconds after it failed
+    await expect.poll(async () => (await info(page)).street.shown, { timeout: 60_000 }).toBe(true);
+    expect((await info(page)).retries).toBe(0);
+});

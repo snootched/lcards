@@ -25,6 +25,28 @@ export const TOKEN_HEADER = 'X-Map-Tiles-Token';
 export const TOKEN_REFRESH_MS = 20 * 60 * 1000;
 /** What the map's source tag says, as OpenStreetMap asks */
 export const MAP_CREDIT = '© OpenStreetMap contributors';
+/** Where the credit links to: OpenStreetMap's copyright and licence page */
+export const MAP_CREDIT_URL = 'https://www.openstreetmap.org/copyright';
+/**
+ * The map's source tag, shown whenever a map draws OpenStreetMap's data (regional or street).
+ * One for a card, however many maps it has (`layer` is what tags are told apart by), and the
+ * first of the tags, so a short list never leaves it out.
+ */
+export const MAP_TAG = Object.freeze({
+    id: 'map', layer: 'openstreetmap', name: 'Map', credit: MAP_CREDIT, state: 'ok', dataTime: null, basis: null, run: null, stale: false, first: true,
+    source: Object.freeze({ name: 'OpenStreetMap', credit: MAP_CREDIT, url: MAP_CREDIT_URL }),
+    line: `${MAP_CREDIT} · MAP`.toUpperCase()
+});
+
+/**
+ * How long to wait before asking again for a tile (or a street map) that could not be had:
+ * 5 seconds, then three times as long each time, ten minutes at most.
+ * @param {number} tries - failures so far, 1 for the first
+ * @returns {number} ms
+ */
+export function retryDelay(tries) {
+    return Math.min(600_000, 5000 * 3 ** Math.max(0, Math.min(8, tries - 1)));
+}
 
 /**
  * @param {{ hass: () => any, fetch?: typeof fetch, now?: () => number }} deps - `hass`: the current
