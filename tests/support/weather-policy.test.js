@@ -471,6 +471,32 @@ out = {"exact": pick(noon + 1800, 3600), "between": pick(noon + 2000, 3600), "em
     assert.equal(out.stale, 2 * 1800 + 8 * 3600);
 });
 
+test('a restart loses nothing of a frame: every field stored is read back, its box included', { skip }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'lcards-weather-'));
+    try {
+        const out = py(`
+folder = cache.feed_dir(data["root"], "radar_north_america", "eccc")
+index = cache.empty_index()
+box = [-170.32, 16.93, -50.0, 67.19]
+png = bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+t = policy.parse_time("2026-12-26T12:00:00Z")
+cache.store_frame(folder, index, policy.frame_record(t, t - 43200, "observed", 5.0, len(png), "png", False, '"tag"', box), png)
+cache.store_frame(folder, index, policy.frame_record(t + 360, None, "observed", 6.0, len(png), "png"), png)
+again = cache.read_all(data["root"])[("radar_north_america", "eccc")]
+# (a box that is not one, in a damaged index, is left out)
+raw = json.load(open(folder + "/index.json"))
+raw["frames"][0]["extent"] = [1, "x", 3]
+json.dump(raw, open(folder + "/index.json", "w"))
+out = {"stored": index["frames"], "read": again["frames"], "bad": cache.read_index(folder)["frames"][0].get("extent"), "header": policy.extent_text(again["frames"][0].get("extent"))}`, { root });
+        // the whole record: the next field added to a frame cannot be lost the same way
+        assert.deepEqual(out.read, out.stored);
+        assert.equal(out.header, '-170.32,16.93,-50,67.19');
+        assert.equal(out.bad, null);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('a newest-only picture takes its time as the catalogue says', { skip }, () => {
     const out = py(`${CAT}
 now = policy.parse_time("2026-12-24T12:00:30Z")

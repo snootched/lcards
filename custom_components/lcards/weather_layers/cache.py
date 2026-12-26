@@ -89,6 +89,8 @@ def read_index(folder: str) -> dict:
                 float(f["time"]), f.get("run") if isinstance(f.get("run"), (int, float)) else None,
                 str(f.get("basis") or "observed"), f.get("fetched") or 0, int(f.get("bytes") or 0), f["ext"],
                 bool(f.get("empty")), f.get("etag") if isinstance(f.get("etag"), str) else None,
+                # (the box it covers: without it a regional picture would be drawn over the whole globe)
+                policy.extent_of({"extent": "coverage", "coverage": f.get("extent")}),
             ))
     index["frames"].sort(key=lambda f: f["time"])
     for key in ("last_used", "etag", "modified"):
