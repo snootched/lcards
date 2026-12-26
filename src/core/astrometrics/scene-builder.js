@@ -106,7 +106,7 @@ export function disposeBuilt(b) {
 
 /** Builders of the objects points can stand on; line objects read points, so they come second */
 /** Object types that count toward the scene's bounds besides FIRST's */
-const BOUNDS_TOO = new Set(['nebula', 'model', 'cube', 'ring', 'path']);
+const BOUNDS_TOO = new Set(['nebula', 'model', 'cube', 'ring', 'path', 'map']);
 const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image: buildImage, glow: buildGlow, belt: buildBelt, asteroid: buildAsteroid, comet: buildComet, galaxy: buildGalaxy, lightning: buildLightning, crystalline: buildCrystalline };
 
 /**
@@ -282,6 +282,10 @@ export function buildScene(config, ctx, { cssColor = (v, f) => String(v ?? f) } 
       const effects = ctx.effects;
       if (effects) add(cfg, (c, x = ctx) => effects.buildCube(c, x));
       else lcardsLog.warn('[Astrometrics] cube skipped: the effects chunk is not loaded');
+    } else if (cfg.type === 'map') {
+      const maps = /** @type {any} */ (ctx).maps;
+      if (maps) add(cfg, (c, x = ctx) => maps.buildMap(c, x));
+      else lcardsLog.warn('[Astrometrics] map skipped: the map chunk is not loaded');
     } else if (cfg.type === 'model') {
       const models = ctx.models;
       if (models) add(cfg, (c, x = ctx) => models.buildModel(c, x));

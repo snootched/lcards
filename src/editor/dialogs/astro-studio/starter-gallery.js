@@ -45,7 +45,7 @@ export function shapePicture(type, shape) {
  * types in each (every type in one; Studio only, so not in the main chunk).
  */
 export const TYPE_GROUPS = /** @type {const} */ ([
-  { id: 'maps', header: 'Maps and grids', icon: 'mdi:grid', types: ['grid', 'volume', 'image'] },
+  { id: 'maps', header: 'Maps and grids', icon: 'mdi:grid', types: ['grid', 'volume', 'image', 'map'] },
   { id: 'bodies', header: 'Bodies', icon: 'mdi:earth', types: ['sphere', 'satellites', 'belt', 'asteroid', 'comet'] },
   { id: 'routes', header: 'Routes and motion', icon: 'mdi:vector-polyline', types: ['ring', 'path', 'beam', 'trail'] },
   { id: 'light', header: 'Light and clouds', icon: 'mdi:white-balance-sunny', types: ['glow', 'nebula', 'galaxy', 'lightning'] },

@@ -1250,6 +1250,52 @@ const imageObject = {
     }
 };
 
+const mapPart = (/** @type {string} */ what, /** @type {Record<string, any>} */ extra = {}) => part(`${what} true (as the detail level has it), false (hidden), or { color }.`, {
+    color: objectColor(`Colour of ${what.split(':')[0].toLowerCase()}. Default from the theme.`),
+    ...extra
+}, { toggle: true });
+
+const mapObject = {
+    type: 'object',
+    title: 'map',
+    required: ['type'],
+    allOf: [objectCommonSchema],
+    description: 'A flat map of a region, drawn in theme colours from the map tiles Home Assistant serves (its Map tiles integration, OpenStreetMap data): sea and lakes, borders, rivers, roads and place names. Without that integration the map stays empty.',
+    properties: {
+        type: { type: 'string', const: 'map', description: 'map: a flat map of a region.' },
+        latlon: tuple(2, 'The map\'s centre: latitude and longitude [lat, lon] in degrees.'),
+        span: { type: 'number', exclusiveMinimum: 0, default: 1000, description: 'How much ground the map\'s width covers, km. Default 1000.' },
+        size: settingOrPair('Width and depth [w, d] of the map on the scene plane, scene units (one number for a square). Default 60.'),
+        detail: {
+            description: 'How much of what the map tiles hold is drawn: low, medium (default) or high, or { level, water, thin, roads, names } to set single choices over a level.',
+            oneOf: [
+                { type: 'string', enum: ['low', 'medium', 'high'], enumDescriptions: { low: 'Coast, large lakes, country borders and ten names', medium: 'Also state and province borders, rivers, motorways and 22 names', high: 'Smaller lakes, finer lines, trunk roads and 40 names' } },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        level: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium', description: 'The level the other keys are set over.' },
+                        water: { type: 'number', minimum: 0, maximum: 1, description: 'The smallest sea or lake drawn, as a part of a map tile\'s width (a tile is about a third of the map across): 0.014 leaves out water under about 6 km on a 1300 km map. 0 draws all.' },
+                        thin: { type: 'number', minimum: 0, maximum: 1, description: 'How far lines are thinned: a point nearer than this to the last one kept is left out, as a part of a map tile\'s width. 0 keeps every point.' },
+                        roads: { type: 'array', items: { type: 'string', enum: ['motorway', 'trunk', 'primary', 'secondary'] }, description: 'The road classes drawn. An empty list draws none.' },
+                        names: { type: 'integer', minimum: 0, maximum: 200, description: 'How many place names, the largest places first.' }
+                    }
+                }
+            ]
+        },
+        color: objectColor('Colour of the coastline, lake shores and rivers. Default the theme\'s primary colour.'),
+        water: mapPart('Sea and lakes:', { fill: { description: 'The fill of sea and lakes: a colour, or false for outlines only. Default a dark shade of the theme\'s primary colour.', anyOf: [{ type: 'boolean' }, colorText] } }),
+        rivers: mapPart('Rivers:'),
+        borders: mapPart('Country borders:'),
+        states: mapPart('State and province borders:'),
+        roads: mapPart('Roads:'),
+        names: part('Place names: true (as the detail level has it), false (none), or { style, color }.', {
+            style: styleNameSchema('Label style of the names: a built-in (title, major, minor, tiny) or one of yours in labels.styles. Default minor for the largest places, tiny for the rest.'),
+            color: objectColor('Colour of the names. Default the theme\'s secondary colour.')
+        }, { toggle: true })
+    }
+};
+
 const glowObject = {
     type: 'object',
     title: 'glow',
@@ -1646,7 +1692,7 @@ const satellitesObject = {
     }
 };
 
-const OBJECT_SCHEMAS = { lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject };
+const OBJECT_SCHEMAS = { map: mapObject, lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject };
 
 /** Object types a system can hold: every type but another system (one level) */
 const DRAWN_TYPES = OBJECT_TYPES.filter((t) => t !== 'system');

@@ -124,6 +124,15 @@
       "purpose": "Editor change events to Home Assistant (fireEvent)",
       "load": "lazy",
       "packages": ["custom-card-helpers"]
+    },
+    {
+      "id": "vector-tile",
+      "name": "vector-tile and pbf",
+      "url": "https://github.com/mapbox/vector-tile-js",
+      "purpose": "Reads the vector map tiles Home Assistant serves, for the astrometrics card's regional map",
+      "load": "lazy",
+      "packages": ["@mapbox/vector-tile", "pbf"],
+      "family": ["@mapbox/point-geometry"]
     }
   ],
   "docs": [

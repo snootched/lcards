@@ -47,7 +47,7 @@ import { easeStep } from './bindings.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
-import { usesEffects, usesModels, usesLayers, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
+import { usesEffects, usesModels, usesLayers, usesMap, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
 import { parseLook, lookTargets, stepLook, lookAlpha, partWeights, switchesParts, PART_KINDS } from './looks.js';
 
 const DEG = Math.PI / 180;
@@ -136,6 +136,7 @@ const KEY_COMMANDS = {
  *   action), or whether any model is at its real size did: the button's state, and whether it shows
  * @property {(clock: AstroClockState) => void} [onClock] - the scene date moved or its rate changed (every frame while it runs): the time slider's readout
  * @property {any} [weather] - the weather layer service, for spheres that show catalogue layers
+ * @property {any} [mapTiles] - Home Assistant's map tiles for a map object (tests and the docs give their own; default: made with the map chunk)
  * @property {() => void} [onLayers] - a catalogue layer's source tag changed: read `layerTags()` again
  * @property {(card: Record<string, any>) => HTMLElement | null} [mountCard] - build the element for a point's Lovelace card (`card.card`); without it points show no cards
  * @property {(el: HTMLElement, hass: any) => void} [setCardHass] - give a mounted card hass
@@ -456,6 +457,10 @@ export function createAstroScene(host, config, options = {}) {
     // catalogue layers on a sphere: the weather layer service, and a word to the card when their source tags change
     weather: options.weather ?? null,
     layersChanged: () => options.onLayers?.(),
+    // a map object: Home Assistant's map tiles (made with the map chunk), and its place names,
+    // which arrive after the build
+    mapTiles: options.mapTiles ?? null,
+    objectPoints: (objectId, defs) => setObjectPoints(objectId, defs),
     // (a context that is gone uploads nothing: the scene is rebuilt when it returns)
     uploadTexture: (t) => { try { renderer?.initTexture(t); } catch { /* at its first draw */ } },
     loadModel: (src) => {
@@ -920,7 +925,7 @@ export function createAstroScene(host, config, options = {}) {
     rig.limits = limitsNow(baseLimits);
   }
 
-  /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void> }} the lazy chunks loading */
+  /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void>, maps?: Promise<void> }} the lazy chunks loading */
   const chunkLoads = {};
   /** Bumped per waiting build, so only the last one builds when the chunks arrive */
   let chunkWait = 0;
@@ -930,6 +935,42 @@ export function createAstroScene(host, config, options = {}) {
    * leaves null: the scene builds without them).
    * @returns {Promise<void>[]}
    */
+  /** @type {Map<string, string[]>} the points an object added after the build (a map's place names), by object id */
+  const objectPointIds = new Map();
+
+  /**
+   * Points an object adds after the world is built (a map's place names, once its
+   * tiles are in): they replace the ones it added before, without a rebuild.
+   * @param {string} objectId
+   * @param {any[]} defs - point configs, as a builder's `points`
+   */
+  function setObjectPoints(objectId, defs) {
+    if (!world) return;
+    const w = world;
+    for (const id of objectPointIds.get(objectId) ?? []) {
+      w.places.defs.delete(id);
+      w.places.configs.delete(id);
+      labels.removeItem(id);
+      const i = w.labels.findIndex((l) => l.id === id);
+      if (i >= 0) w.labels.splice(i, 1);
+    }
+    const ids = [];
+    for (const given of defs) {
+      const def = { ...given, id: String(given.id) };
+      w.places.replaceDef(def.id, def);
+      const item = makeLabelItem(def, cfg.labels, cssColor);
+      if (!item) continue;
+      ids.push(def.id);
+      labels.upsertItem(item);
+      if (item.marker !== 'none') labels.style(def.id, { svg: markerSvg(item.marker, sky?.moon) });
+      // (the label layer may hold the world's own list: only add what is not there)
+      if (!w.labels.some((l) => l.id === def.id)) w.labels.push(item);
+    }
+    objectPointIds.set(objectId, ids);
+    w.places.invalidate();
+    requestFrame();
+  }
+
   function missingChunks() {
     const want = [];
     if (usesEffects(cfg) && ctx.effects === undefined) {
@@ -942,6 +983,16 @@ export function createAstroScene(host, config, options = {}) {
       want.push(chunkLoads.models ??= import('./model/index.js').then((m) => { ctx.models = m; }, (error) => {
         lcardsLog.warn('[Astrometrics] could not load the model loader:', error);
         ctx.models = null;
+      }));
+    }
+    if (usesMap(cfg) && ctx.maps === undefined) {
+      want.push(chunkLoads.maps ??= import('./map/index.js').then((m) => {
+        ctx.maps = m;
+        // the one adapter for this scene (a test or the docs give their own)
+        ctx.mapTiles ??= m.createMapTiles({ hass: () => hass });
+      }, (error) => {
+        lcardsLog.warn('[Astrometrics] could not load the map:', error);
+        ctx.maps = null;
       }));
     }
     if (usesLayers(cfg) && ctx.layers === undefined) {
@@ -982,6 +1033,7 @@ export function createAstroScene(host, config, options = {}) {
     // a look in the config (the card sends one that follows an entity)
     const named = parseLook(cfg.look);
     if (named) showLook(named);
+    objectPointIds.clear();
     world = buildScene(cfg, ctx, { cssColor });
     builds++;
     // a followed point is read afresh in the new world (no jump from the old one)
@@ -2588,6 +2640,8 @@ export function createAstroScene(host, config, options = {}) {
         config: cfg,
         rig,
         labelItems: labels.items,
+        // what an object says about itself (a map: its tiles, pieces and names)
+        objectInfo: (/** @type {string} */ id) => /** @type {any} */ (world?.objects.get(id))?.mapInfo?.() ?? null,
         labelLayer: labels,
         cardLayer: cards,
         depth,

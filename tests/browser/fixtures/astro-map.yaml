@@ -1,0 +1,18 @@
+# A regional map (astro-map.spec.js): drawn from the harness's made-up map tiles
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  view: over
+  controls: false
+  views:
+    over:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 55
+      distance: 95
+objects:
+  - type: map
+    id: region
+    latlon: [43.65, -79.38]
+    span: 1300
+    size: 60

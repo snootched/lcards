@@ -50,6 +50,9 @@ export const DEFAULT_COLORS = {
  * @property {(src: string) => Promise<string>} [fileUrl] - where a picture is (builtin:, media-source://, a path)
  * @property {(texture: import('three').Texture) => void} [uploadTexture] - put a texture on the GPU now, not at its first draw
  * @property {any} [weather] - the weather layer service (catalogue layers on a sphere), or null
+ * @property {any} [maps] - the map chunk, when the config has a map object (`usesMap`)
+ * @property {any} [mapTiles] - Home Assistant's map tiles (map/map-tiles.js), made with the map chunk
+ * @property {(objectId: string, defs: any[]) => void} [objectPoints] - points an object adds after the build (a map's place names): they replace the ones it added before
  * @property {() => void} [layersChanged] - a catalogue layer's source tag changed (the card draws the tags)
  * @property {(src: string) => (Promise<import('three/examples/jsm/loaders/GLTFLoader.js').GLTF> | null)} [loadModel] - a model file, parsed (once per src)
  * @property {() => Map<string, BuiltObject>} [objects] - the scene's objects by id, live (set by buildScene)

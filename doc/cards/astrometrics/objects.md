@@ -38,6 +38,7 @@ description: "Astrometrics card objects: which object type to use for a planet, 
 | A comet (a nucleus, a glowing coma and tails pointing away from its star) | [`comet`](./objects/space#comet) |
 | A spiral galaxy (stars, arms, a bar and dust; the Milky Way by default) | [`galaxy`](./objects/space#galaxy) |
 | Your own picture on the plane | [`image`](./objects/surfaces#image) |
+| A flat map of a region, drawn in theme colours from Home Assistant's map tiles (coast, lakes, borders, roads, place names) | [`map`](./objects/surfaces#map) |
 | A ship, a station, any 3D model | [`model`](./objects/ships#model) |
 | A Borg cube (or a plain shaded box) | [`cube`](./objects/ships#cube) |
 | The Crystalline Entity (a glowing crystal spine and branches round a starburst core) | [`crystalline`](./objects/space#crystalline) |

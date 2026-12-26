@@ -144,7 +144,8 @@ export function createFakeHass({ states = {}, replies, onSubscribe, darkMode = t
         locale: { language: 'en', number_format: 'language', time_format: 'language' },
         themes: { darkMode, theme: 'default', themes: {} },
         user: user ?? { id: 'test-user', name: 'Test', is_admin: true },
-        config: { unit_system: { temperature: '°C', length: 'km' }, time_zone: 'UTC' },
+        // (map_tiles: the astrometrics map object asks Home Assistant's map tiles integration; the harness's server answers)
+        config: { unit_system: { temperature: '°C', length: 'km' }, time_zone: 'UTC', components: ['map_tiles'] },
         entities: registries.entities ?? {},
         devices: registries.devices ?? {},
         areas: registries.areas ?? {},

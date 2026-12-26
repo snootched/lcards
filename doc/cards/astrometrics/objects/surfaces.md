@@ -971,3 +971,67 @@ objects:
 | `alt` | number | `-0.01` | Height above the plane, scene units |
 | `blend` | string | `normal` | `add`: black in the picture becomes see-through |
 | `opacity` | number | `1` | Opacity, `0` to `1` |
+
+## map
+
+**A flat map of a region, drawn in the theme's colours: sea and lakes, borders, rivers, roads and place names.** LCARdS draws it itself from the map tiles Home Assistant already serves for its own map, so it recolours with an alert mode and you choose what it shows.
+
+- `latlon` is the map's centre and `span` how much ground its width covers, in kilometres. `size` is how big it lies on the scene plane.
+- `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
+- Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
+- Place names are the card's own labels, so they keep clear of each other like any others.
+- The tiles come through Home Assistant's Map tiles integration, which is part of a default installation. LCARdS contacts no map server. Without the integration the map stays empty.
+- The map data is OpenStreetMap's: credit it as "© OpenStreetMap contributors" where you show the map.
+
+This site has no Home Assistant behind it, so the example is YAML only.
+
+```yaml
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  views:
+    over:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 55
+      distance: 95
+objects:
+  # about 1300 km round Toronto
+  - type: map
+    id: region
+    latlon: [43.65, -79.38]
+    span: 1300
+    size: 60
+    detail: medium
+    borders:
+      color: var(--lcars-orange)
+    roads: false
+```
+
+::: details More about the map
+- **Single choices over a level:** `detail: { level: medium, names: 8, roads: [motorway, trunk] }` keeps the level and changes only what you name. `water` is the smallest sea or lake drawn and `thin` how far lines are thinned, both as a part of one map tile's width (a tile is about a third of the map across); `0` draws everything.
+- **How much it loads:** the map asks Home Assistant for the few tiles that cover it (about nine) and keeps them, so changing `detail` or a colour draws again without asking.
+- **Water:** `water: { fill: false }` draws outlines only.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `latlon` | `[lat, lon]` | `[0, 0]` | The map's centre, degrees |
+| `span` | number | `1000` | How much ground the map's width covers, km |
+| `size` | number / `[w, d]` | `60` | Width and depth on the scene plane, scene units |
+| `detail` | string / object | `medium` | `low`, `medium`, `high`, or `{ level, water, thin, roads, names }` |
+| `detail.level` | string | `medium` | The level the other keys are set over |
+| `detail.water` | number | by level | The smallest sea or lake drawn, as a part of a tile's width |
+| `detail.thin` | number | by level | How far lines are thinned, as a part of a tile's width |
+| `detail.roads` | list | by level | Road classes drawn: `motorway`, `trunk`, `primary`, `secondary` |
+| `detail.names` | number | by level | How many place names, the largest places first |
+| `color` | colour | theme primary | Coastline, lake shores and rivers |
+| `water` | boolean / object | `true` | Sea and lakes: `false` hides them, or `{ color, fill }` |
+| `water.fill` | colour / boolean | a dark shade of the primary colour | The fill of sea and lakes; `false` for outlines only |
+| `rivers` | boolean / object | by level | Rivers: `false`, `true` or `{ color }` |
+| `borders` | boolean / object | `true` | Country borders: `false` or `{ color }` |
+| `states` | boolean / object | by level | State and province borders: `false`, `true` or `{ color }` |
+| `roads` | boolean / object | by level | Roads: `false` or `{ color }` |
+| `names` | boolean / object | `true` | Place names: `false` or `{ style, color }` |
+| `opacity` | number | `1` | Opacity of the whole map, `0` to `1` |
+

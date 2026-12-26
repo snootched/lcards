@@ -1,0 +1,80 @@
+# The regional map (weather console, phase 6): a flat map drawn by LCARdS from the
+# vector map tiles Home Assistant serves (its Map tiles integration), in theme colours.
+# The same region at the three detail levels, and one with parts switched and coloured.
+title: Regional map
+path: astro-map
+type: sections
+max_columns: 4
+sections:
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 }
+        objects:
+          - type: map
+            id: region
+            latlon: [43.65, -79.38]
+            span: 1300
+            size: 60
+            detail: medium
+        grid_options: { columns: full, rows: 12 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 }
+        objects:
+          - type: map
+            id: region
+            latlon: [43.65, -79.38]
+            span: 1300
+            size: 60
+            detail: low
+        grid_options: { columns: full, rows: 12 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 }
+        objects:
+          - type: map
+            id: region
+            latlon: [43.65, -79.38]
+            span: 1300
+            size: 60
+            detail: high
+        grid_options: { columns: full, rows: 12 }
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 }
+        objects:
+          # another place and span, with its own choices: no roads, eight names, orange borders
+          - type: map
+            id: region
+            latlon: [51.5, -0.12]
+            span: 700
+            size: 60
+            detail: { level: medium, names: 8 }
+            roads: false
+            borders: { color: var(--lcars-orange) }
+            states: false
+        grid_options: { columns: full, rows: 12 }

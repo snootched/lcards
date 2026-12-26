@@ -13,7 +13,7 @@
  * they build second. `system` draws nothing itself: it holds points and
  * objects in units of their own (a star system in km inside a galaxy in ly).
  */
-export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'system']);
+export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'map', 'system']);
 
 /**
  * Which type for what: the objects docs page's table (doc/cards/astrometrics/objects.md,
@@ -36,6 +36,7 @@ export const TYPE_GUIDE = [
   { type: 'comet', use: 'A comet (a nucleus, a glowing coma and tails pointing away from its star)', icon: 'mdi:star-shooting' },
   { type: 'galaxy', use: 'A spiral galaxy (stars, arms, a bar and dust; the Milky Way by default)', icon: 'mdi:weather-hurricane' },
   { type: 'image', use: 'Your own picture on the plane', icon: 'mdi:image' },
+  { type: 'map', use: 'A flat map of a region, drawn in theme colours from Home Assistant\'s map tiles (coast, lakes, borders, roads, place names)', icon: 'mdi:map-outline' },
   { type: 'model', use: 'A ship, a station, any 3D model', icon: 'mdi:rocket' },
   { type: 'cube', use: 'A Borg cube (or a plain shaded box)', icon: 'mdi:cube' },
   { type: 'crystalline', use: 'The Crystalline Entity (a glowing crystal spine and branches round a starburst core)', icon: 'mdi:snowflake' },
@@ -423,6 +424,15 @@ export function usesPlanetLook(o) {
 export function usesLayers(config) {
   const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
   return objects.some((o) => o && o.type === 'sphere' && ((Array.isArray(o.layers) && o.layers.length > 0) || usesPlanetLook(o)));
+}
+
+/**
+ * Whether a config needs the map chunk (the regional map, its tile decoder): a `map` object.
+ * @param {any} config
+ */
+export function usesMap(config) {
+  const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
+  return objects.some((o) => o && o.type === 'map');
 }
 
 /**

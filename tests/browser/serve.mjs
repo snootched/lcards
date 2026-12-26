@@ -15,6 +15,7 @@
  * Usage: node tests/browser/serve.mjs [port]   (default 4870, or $LCARDS_TEST_PORT)
  */
 import { createServer } from 'node:http';
+import { sampleMapTile } from '../helpers/sample-map-tile.js';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +68,16 @@ function resolvePath(urlPath) {
 
 const server = createServer((req, res) => {
     const urlPath = new URL(req.url, 'http://localhost').pathname;
+    // Home Assistant's map tiles (the astrometrics map object): a made-up tile, the same small
+    // country everywhere (tests/helpers/sample-map-tile.js). 404 for zoom 0, so a test can
+    // ask for a tile that is not there.
+    const tile = /^\/api\/map_tiles\/vector\/(\d+)\/(\d+)\/(\d+)\.mvt$/.exec(urlPath);
+    if (tile) {
+        if (tile[1] === '0' || req.headers['x-map-tiles-token'] !== 'harness-token') { res.writeHead(tile[1] === '0' ? 404 : 403).end(); return; }
+        res.writeHead(200, { 'content-type': 'application/vnd.mapbox-vector-tile', 'cache-control': 'no-store' });
+        res.end(sampleMapTile(Number(tile[1]), Number(tile[2]), Number(tile[3])));
+        return;
+    }
     const file = resolvePath(urlPath);
     if (!file || !existsSync(file) || !statSync(file).isFile()) {
         res.writeHead(404, { 'content-type': 'text/plain' });

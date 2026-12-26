@@ -50,6 +50,7 @@ graph LR
     Three["shared three.js chunk<br/>(also used by WebGL backgrounds)"]
     Effects["effects chunk<br/>nebula, cube, fills"]
     Model["model chunk<br/>GLTFLoader, meshopt"]
+    Map["map chunk<br/>the map object, tile decoder,<br/>Home Assistant map tiles"]
     Edit["edit-tools chunk"]
     Tribute["tribute chunk"]
     Editor["editor chunk<br/>editor, Studio, starters"]
@@ -59,6 +60,7 @@ graph LR
     Runtime --> Three
     Runtime -->|"usesEffects(config)"| Effects
     Runtime -->|"usesModels(config)"| Model
+    Runtime -->|"usesMap(config)"| Map
     Runtime -->|"setEditMode(hooks)"| Edit
     Main -->|"four taps on reset"| Tribute
     Main -->|"getConfigElement()"| Editor
@@ -70,6 +72,7 @@ There is no `manualChunks` setting in `vite.config.js`: every chunk boundary is 
 - **Runtime.** `loadRuntime()` in `lcards-astrometrics-card.js` imports `../core/astrometrics/index.js` once per page (`runtimePromise`); a failed load is not cached, so a later render retries. `index.js` re-exports only what the card needs (`createAstroScene`, `labelSources`, `bindingValue`, `collectBindings`, `settingConfig`, `tourStop`, ...).
 - **Schema.** `ensureAstrometricsSchema()` imports the schema and calls `configManager.registerCardSchema('astrometrics', ...)`. The card's static `registerSchema()` (called by `lcards-main.js` after core init) only registers the defaults (`{ height: 400 }`). `setConfig()` starts the schema load on the first config of the page; every card whose config arrives before the schema is registered (not only the first) waits for it once and re-processes its latest config then, so it is validated (`schemaReady`, `_awaitingSchema`; `tests/core/astro-card-wiring.test.js`). The editor also calls `ensureAstrometricsSchema()` (its YAML completion needs it).
 - **Effects, models and layers.** `missingChunks()` in `scene-runtime.js` checks `usesEffects(cfg)` / `usesModels(cfg)` / `usesLayers(cfg)` (`names.js`) before each `build()` (the layers chunk lands in `ctx.layers`, as the others do). When a chunk is missing, the build waits for it (`chunkWait` generation) and runs again; a failed chunk leaves `ctx.effects` / `ctx.models` null and those objects are skipped with a warning.
+- **The map.** A `map` object (`usesMap(cfg)`) loads `core/astrometrics/map/index.js` into `ctx.maps`: the builder (`map-object.js`), the vector tile decoder (`map-decode.js`: `@mapbox/vector-tile` and `pbf`), and the adapter for Home Assistant's `map_tiles` integration (`map-tiles.js`: the access token over the WebSocket, a tile with the token in a header), made once a scene as `ctx.mapTiles`. The pure parts are tested in node: tile arithmetic (`tile-math.js`), what a detail level draws from a tile (`map-features.js`), and the plane and its clipping (`map-geometry.js`). Tiles arrive after the build: each is added to the object's node as it comes, and the place names go to the label layer through `ctx.objectPoints(id, defs)`, which replaces the points an object added before without a rebuild. A decoded tile is kept (the newest 40), so a rebuild for another colour or detail draws at once. About 23 KB raw, 8 KB brotli.
 - **Budgets.** `tests/browser/bundle.spec.js` holds the runtime chunk under 210 KB raw / 68 KB brotli, keeps the runtime and schema out of the main chunk, and checks that `edit-tools` is a chunk of its own.
 
 ---

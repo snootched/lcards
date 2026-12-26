@@ -297,6 +297,8 @@ export function createDemoEnv({ sample, now = Date.now(), simulateServices = fal
                     return { url: `${folder}${m[1]}`, mime_type: m[1].endsWith('.glb') ? 'model/gltf-binary' : 'application/octet-stream' };
                 }
                 case 'render_template': return { result: '' };
+                // Home Assistant's map tiles integration (the astrometrics map object)
+                case 'map_tiles/access_token': return { token: 'harness-token' };
                 case 'recorder/statistics_during_period': {
                     const start = Date.parse(msg.start_time);
                     const end = Date.parse(msg.end_time);

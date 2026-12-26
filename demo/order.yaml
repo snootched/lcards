@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -97,6 +97,15 @@ topics:
 releases:
   - version: "2026.12.3"
     views:
+      - file: astro-map
+        summary: "The regional map: a flat map drawn in theme colours from Home Assistant's own map tiles, at three detail levels"
+        description:
+          - "Each card is one map object: about 1300 km round Toronto, drawn by LCARdS from the vector map tiles Home Assistant serves. No map server is contacted."
+          - "First medium detail (the default), then low and high: the level sets the smallest lake drawn, how finely lines follow the coast, the roads and the number of names."
+          - "Last: 700 km round London with roads and state borders off, eight names and orange borders. Every part can be switched and coloured."
+          - "Switch the alert mode: the maps recolour with it."
+        session: "Weather console phase 6"
+        public: false
       - file: entity-key
         summary: "An entity from a console key: tap a button and the panel's cards show and control that entity"
         description:

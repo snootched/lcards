@@ -30,6 +30,8 @@ export const TYPE_SAMPLES = {
   sphere: { objects: [{ type: 'sphere', id: 'globe', radius: 22, image: 'builtin:mars_viking', line_spacing_deg: 30 }], camera: { target: [0, 0, 0], yaw: 0, tilt: 15, distance: 80 } },
   image: { objects: [{ type: 'image', id: 'picture', src: 'builtin:nebula_orange_red', size: 100, blend: 'add' }, { ...FLOOR, opacity: 0.25 }], camera: VIEW },
   glow: { objects: [FLOOR, { type: 'glow', id: 'light', at: [0, 5, 0], size: 50 }], camera: VIEW },
+  // (its tiles come from Home Assistant; the pictures are drawn on the test harness's made-up ones)
+  map: { objects: [{ type: 'map', id: 'region', latlon: [43.65, -79.38], span: 1300, size: 100 }], camera: { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 150 } },
   nebula: {
     objects: [
       { type: 'nebula', id: 'clouds', radius: 45, count: 10, seed: 7 },
