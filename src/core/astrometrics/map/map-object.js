@@ -6,23 +6,34 @@
  * (map-features.js).
  *
  * The map lies on the object's own plane: `latlon` is its centre, `span` its width on
- * the ground in kilometres, `size` its width and depth in scene units. Tiles arrive
- * after the build; each is added as it comes, and the names once all are in. A tile
- * that was decoded before is drawn at once, so a rebuild (a colour change, another
- * detail) does not wait.
+ * the ground in kilometres, `size` its width and depth in scene units. That scale is
+ * fixed; what is drawn follows the camera (`lod`, before each render):
+ *
+ * - The tile zoom is the one whose tiles are about a third of the ground in view, so
+ *   zooming in brings finer tiles. A new zoom is drawn hidden and shown when all of it
+ *   is in, then the old one goes: no gap, no doubled lines.
+ * - The tiles are the ones under the view, on the plane (`size` is the map's edge) or,
+ *   with `endless`, wherever the camera looks. Tiles left behind are removed.
+ * - The names are chosen again for the view.
+ *
+ * A tile that was decoded before is drawn at once, so a rebuild (a colour change,
+ * another detail) does not wait.
  *
  * @module core/astrometrics/map/map-object
  */
-import { BufferGeometry, Color, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
+import { BufferGeometry, Color, Matrix4, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, Vector2, DoubleSide, SRGBColorSpace } from 'three';
 import { built, num, pair } from '../objects/common.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
-import { tilesForView, zoomForTileWidth, tileKey } from './tile-math.js';
+import { tileKey } from './tile-math.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
-import { mapFrame, tileOnPlane, clipPieces, clipRing } from './map-geometry.js';
+import { mapFrame, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
 /** Decoded tiles, by name: the newest MAX_TILES are kept (a map of nine tiles and its neighbours) */
-const MAX_TILES = 40;
+const MAX_TILES = 64;
+/** Tiles a map draws at once, and fetches at once */
+const MAX_SHOWN = 25;
+const MAX_LOADING = 6;
 /** @type {Map<string, any>} */
 const decoded = new Map();
 /** @type {Map<string, Promise<any>>} tiles being fetched */
@@ -34,6 +45,14 @@ export function clearMapTiles() {
     loading.clear();
 }
 
+/** A decoded tile, marked as just used (the least recently used go first) @param {string} key */
+function recent(key) {
+    const layers = decoded.get(key);
+    decoded.delete(key);
+    decoded.set(key, layers);
+    return layers;
+}
+
 /**
  * A tile, decoded: from memory, else fetched through the adapter (once, however many
  * maps ask). null when it cannot be had.
@@ -43,7 +62,7 @@ export function clearMapTiles() {
  */
 function loadTile(adapter, tile) {
     const key = tileKey(tile);
-    if (decoded.has(key)) return Promise.resolve(decoded.get(key));
+    if (decoded.has(key)) return Promise.resolve(recent(key));
     let pending = loading.get(key);
     if (!pending) {
         pending = Promise.resolve(adapter?.vectorTile?.(tile)).then((bytes) => {
@@ -51,7 +70,7 @@ function loadTile(adapter, tile) {
             if (!bytes) return null;
             const layers = decodeTile(bytes);
             decoded.set(key, layers);
-            // the oldest go first (a Map keeps the order things were added in)
+            // the longest unused go first (a Map keeps the order things were added in)
             while (decoded.size > MAX_TILES) decoded.delete(decoded.keys().next().value);
             return layers;
         }).catch((/** @type {any} */ err) => {
@@ -104,9 +123,11 @@ export function buildMap(cfg, ctx) {
     if (cfg.states !== undefined) detail.states = cfg.states !== false;
     const opacity = num(cfg.opacity, 1);
     const frame = mapFrame({ lon, lat, spanKm, width, depth });
-    // about three tiles across the view: enough detail for the span, few enough to hold
-    const z = zoomForTileWidth(spanKm / 3, lat);
-    const tiles = tilesForView({ lon, lat, spanKm, aspect: width / Math.max(depth, 0.001), z, ring: 0, limit: 25 });
+    const endless = cfg.endless === true;
+    /** The map's edge: the plane, or none */
+    const edge = endless ? null : { x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD };
+    const clipW = endless ? Infinity : frame.halfW, clipD = endless ? Infinity : frame.halfD;
+    const plane = { x0: -frame.halfW, z0: -frame.halfD, x1: frame.halfW, z1: frame.halfD };
 
     // Every colour is asked for now (the build records them, so a theme change can fade
     // from one to the other); the materials are shared by every tile.
@@ -129,18 +150,37 @@ export function buildMap(cfg, ctx) {
     out.pickMeshes.push(ground);
 
     let gone = false;
-    /** @type {{ name: string, kind: string, population: number, x: number, z: number }[]} */
-    const places = [];
-    const stats = { tiles: tiles.length, drawn: 0, pieces: 0, triangles: 0, names: 0, zoom: z, missing: 0 };
+    /**
+     * The tiles drawn, by tile and world copy. `group.visible` is false for a zoom that
+     * is still coming in.
+     * @type {Map<string, { tile: any, group: Group, places: { name: string, kind: string, population: number, x: number, z: number }[], pieces: number, triangles: number }>}
+     */
+    const shown = new Map();
+    /** Wanted tiles that could not be had */
+    const failed = new Set();
+    /** @type {Map<string, any>} the tiles the view wants, by the same key */
+    let want = new Map();
+    /** The zoom the view wants, and the zoom on show (they differ while a new one comes in) */
+    let wantZ = 0, level = -1;
+    /** @type {any[]} wanted tiles still to fetch, nearest the view's middle first */
+    let queue = [];
+    let loadingNow = 0;
+    /** The part of the plane the names are chosen from */
+    let nameRect = plane;
+    let namesShown = '', namesCount = 0, namesDue = false;
+    const drawKey = (/** @type {any} */ t) => `${tileKey(t)}@${t.wrap ?? 0}`;
 
-    /** One tile's lines and fills, cut to the plane */
-    const addTile = (/** @type {any} */ tile, /** @type {any} */ layers) => {
+    /** One tile's lines and fills, cut to the map's edge */
+    const addTile = (/** @type {any} */ tile, /** @type {any} */ layers, /** @type {boolean} */ visible) => {
         const drawn = tileFeatures(layers, detail);
         const at = tileOnPlane(frame, tile);
+        const group = new Group();
+        group.visible = visible;
+        const entry = { tile, group, places: /** @type {any[]} */ ([]), pieces: 0, triangles: 0 };
         const onPlane = (/** @type {ArrayLike<number>} */ flat) => { const o = new Array(flat.length); for (let i = 0; i < flat.length; i += 2) { const [x, zz] = at(flat[i], flat[i + 1]); o[i] = x; o[i + 1] = zz; } return o; };
         for (const [key] of LINES) {
             const material = lineMaterials[key];
-            const pieces = material ? clipPieces(onPlane(drawn.lines[key]), frame.halfW, frame.halfD) : [];
+            const pieces = material ? clipPieces(onPlane(drawn.lines[key]), clipW, clipD) : [];
             if (!material || !pieces.length) continue;
             const positions = new Float32Array((pieces.length / 2) * 3);
             for (let i = 0, p = 0; i < pieces.length; i += 2, p += 3) { positions[p] = pieces[i]; positions[p + 1] = 0; positions[p + 2] = pieces[i + 1]; }
@@ -148,15 +188,15 @@ export function buildMap(cfg, ctx) {
             geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
             const lines = new LineSegments(geometry, material);
             lines.renderOrder = 2;
-            node.add(lines);
-            stats.pieces += pieces.length / 4;
+            group.add(lines);
+            entry.pieces += pieces.length / 4;
         }
         if (fillMaterial) {
             const positions = [];
             for (const body of drawn.water) {
-                const outer = clipRing(onPlane(body.outer), frame.halfW, frame.halfD);
+                const outer = clipRing(onPlane(body.outer), clipW, clipD);
                 if (!outer.length) continue;
-                const holes = body.holes.map((h) => clipRing(onPlane(h), frame.halfW, frame.halfD)).filter((h) => h.length);
+                const holes = body.holes.map((h) => clipRing(onPlane(h), clipW, clipD)).filter((h) => h.length);
                 const contour = toVectors(outer), holeVectors = holes.map(toVectors);
                 const all = [contour, ...holeVectors].flat();
                 for (const face of ShapeUtils.triangulateShape(contour, holeVectors)) for (const i of face) positions.push(all[i].x, 0, all[i].y);
@@ -167,56 +207,162 @@ export function buildMap(cfg, ctx) {
                 const mesh = new Mesh(geometry, fillMaterial);
                 mesh.position.y = -0.01;
                 mesh.renderOrder = 1;
-                node.add(mesh);
-                stats.triangles += positions.length / 9;
+                group.add(mesh);
+                entry.triangles += positions.length / 9;
             }
         }
         for (const p of drawn.places) {
             const [x, zz] = at(p.x, p.y);
-            if (Math.abs(x) <= frame.halfW && Math.abs(zz) <= frame.halfD) places.push({ name: p.name, kind: p.kind, population: p.population, x, z: zz });
+            if (Math.abs(x) <= clipW && Math.abs(zz) <= clipD) entry.places.push({ name: p.name, kind: p.kind, population: p.population, x, z: zz });
         }
-        stats.drawn++;
+        node.add(group);
+        shown.set(drawKey(tile), entry);
     };
 
-    /** The place names as points of this object: the card's label layer draws and spaces them */
+    const removeTile = (/** @type {string} */ key) => {
+        const entry = shown.get(key);
+        if (!entry) return;
+        node.remove(entry.group);
+        // the materials are the map's own and stay
+        for (const child of entry.group.children) /** @type {any} */ (child).geometry?.dispose();
+        shown.delete(key);
+    };
+
+    /** The place names in view, as points of this object: the card's label layer draws and spaces them */
     const namePoints = () => {
         if (parts.names.show === false || !detail.names) return [];
         const id = String(cfg.id ?? 'map');
-        const shown = mapNames(places, detail.names);
-        stats.names = shown.length;
-        return shown.map((p, i) => ({
-            id: `${id}.name.${i}`, object: cfg.id, xyz: [p.x, 0, p.z], label: p.name.toUpperCase(),
-            style: parts.names.style ?? (p.population >= 1_000_000 ? 'minor' : 'tiny'), color: parts.names.color ?? COLORS.names,
-            marker: 'dot', priority: 20 + Math.min(19, Math.round(Math.log10(Math.max(p.population, 1)) * 2)), tap_action: { action: 'none' }
-        }));
+        const places = [];
+        for (const entry of shown.values()) {
+            if (!entry.group.visible) continue;
+            for (const p of entry.places) if (p.x >= nameRect.x0 && p.x <= nameRect.x1 && p.z >= nameRect.z0 && p.z <= nameRect.z1) places.push(p);
+        }
+        // a name keeps its point as the view moves, so its label is moved, not made again
+        const used = new Set();
+        return mapNames(places, detail.names).map((p) => {
+            let slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || '_';
+            while (used.has(slug)) slug += '_';
+            used.add(slug);
+            return {
+                id: `${id}.name.${slug}`, object: cfg.id, xyz: [p.x, 0, p.z], label: p.name.toUpperCase(),
+                style: parts.names.style ?? (p.population >= 1_000_000 ? 'minor' : 'tiny'), color: parts.names.color ?? COLORS.names,
+                marker: 'dot', priority: 20 + Math.min(19, Math.round(Math.log10(Math.max(p.population, 1)) * 2)), tap_action: { action: 'none' }
+            };
+        });
+    };
+
+    /** Hand the names to the card when they changed (the scene takes points once it is built: `lod` calls this) */
+    const publishNames = () => {
+        namesDue = false;
+        const points = namePoints();
+        const sig = points.map((p) => `${p.id}@${p.xyz[0].toFixed(3)},${p.xyz[2].toFixed(3)}`).join('|');
+        namesCount = points.length;
+        if (sig === namesShown) return;
+        namesShown = sig;
+        ctx.objectPoints?.(String(cfg.id ?? 'map'), points);
+    };
+
+    /** Every wanted tile is drawn or cannot be had: show a new zoom, drop the old, choose the names */
+    const settle = () => {
+        for (const key of want.keys()) if (!shown.has(key) && !failed.has(key)) return;
+        // a zoom none of whose tiles could be had does not replace the one on show
+        if (wantZ !== level && [...want.keys()].some((key) => shown.has(key))) {
+            for (const [key, entry] of shown) if (entry.tile.z !== wantZ) removeTile(key);
+            level = wantZ;
+        }
+        if (level === wantZ) for (const entry of shown.values()) entry.group.visible = true;
+        namesDue = true;
     };
 
     const adapter = ctx.mapTiles ?? null;
-    const waiting = [];
-    for (const tile of tiles) {
-        const key = tileKey(tile);
-        if (decoded.has(key)) addTile(tile, decoded.get(key));
-        else waiting.push(tile);
-    }
-    if (!waiting.length) out.points.push(...namePoints());
-    else if (!adapter?.available?.()) {
-        stats.missing = waiting.length;
-        lcardsLog.debug('[Astrometrics] map: Home Assistant\'s map tiles integration is not there; the map stays empty');
-    } else {
-        // the tiles that are still to come: each is drawn as it arrives, the names when all are in
-        Promise.all(waiting.map((tile) => loadTile(adapter, tile).then((layers) => {
-            if (gone) return;
-            if (layers) addTile(tile, layers); else stats.missing++;
-            ctx.requestFrame();
-        }))).then(() => {
-            if (gone) return;
-            ctx.objectPoints?.(String(cfg.id ?? 'map'), namePoints());
-            ctx.requestFrame();
-        });
-    }
+    const pump = () => {
+        while (loadingNow < MAX_LOADING && queue.length) {
+            const tile = queue.shift();
+            const key = drawKey(tile);
+            if (!want.has(key) || shown.has(key)) continue;
+            loadingNow++;
+            loadTile(adapter, tile).then((layers) => {
+                loadingNow--;
+                if (gone) return;
+                if (want.has(key) && !shown.has(key)) {
+                    if (layers) addTile(tile, layers, tile.z === level || level < 0); else failed.add(key);
+                    settle();
+                    ctx.requestFrame();
+                }
+                pump();
+            });
+        }
+    };
+
+    /** Draw these tiles: the ones in memory now, the rest as they arrive; remove what the view left */
+    const show = (/** @type {any[]} */ tiles, /** @type {number} */ z) => {
+        want = new Map(tiles.map((t) => [drawKey(t), t]));
+        wantZ = z;
+        if (level < 0) level = z;
+        for (const key of failed) if (!want.has(key)) failed.delete(key);
+        // gone from the view; the zoom on show stays whole while another comes in
+        for (const [key, entry] of shown) if (!want.has(key) && (wantZ === level || entry.tile.z !== level)) removeTile(key);
+        const have = adapter?.available?.();
+        queue = [];
+        for (const tile of tiles) {
+            const key = drawKey(tile);
+            if (shown.has(key) || failed.has(key)) continue;
+            if (decoded.has(tileKey(tile))) addTile(tile, recent(tileKey(tile)), z === level);
+            else if (have) queue.push(tile);
+            else failed.add(key);
+        }
+        if (!have && failed.size) lcardsLog.debug('[Astrometrics] map: Home Assistant\'s map tiles integration is not there; the map stays empty');
+        pump();
+        settle();
+    };
+
+    // Before the first render: the whole plane, at the zoom its span asks for
+    show(tilesForRect(frame, plane, zoomForView(frame, width), { limit: MAX_SHOWN }), zoomForView(frame, width));
+
+    // What the camera sees of the plane, before each render
+    const toLocal = new Matrix4(), near = new Vector3(), far = new Vector3();
+    /** Where a screen point (-1 to 1 each way) meets the plane, or null @param {any} camera @param {number} x @param {number} y @returns {[number, number] | null} */
+    const meet = (camera, x, y) => {
+        near.set(x, y, -1).unproject(camera).applyMatrix4(toLocal);
+        far.set(x, y, 1).unproject(camera).applyMatrix4(toLocal);
+        const t = near.y / (near.y - far.y);
+        return Number.isFinite(t) && t > 0 && t <= 1 ? [near.x + (far.x - near.x) * t, near.z + (far.z - near.z) * t] : null;
+    };
+    /** @type {{ x: number, z: number, w: number } | null} the view the tiles were last chosen for */
+    let seen = null;
+    out.lod = ({ camera }) => {
+        if (gone) return;
+        camera.updateMatrixWorld();
+        node.updateWorldMatrix(true, false);
+        toLocal.copy(node.matrixWorld).invert();
+        const centre = meet(camera, 0, 0);
+        const left = centre && meet(camera, -1, 0), right = centre && meet(camera, 1, 0);
+        // looking away from the plane: what is drawn stays
+        if (centre && left && right) {
+            const w = Math.hypot(right[0] - left[0], right[1] - left[1]);
+            // a small move changes nothing: the tiles and names are chosen again once the view has moved a tenth of its width, or zoomed that much
+            if (!seen || Math.hypot(centre[0] - seen.x, centre[1] - seen.z) > w * 0.1 || Math.abs(Math.log2(w / seen.w)) > 0.12) {
+                seen = { x: centre[0], z: centre[1], w };
+                const all = viewRect([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => meet(camera, x, y)), centre, w);
+                const rect = edge ? rectMeet(all, edge) : all;
+                if (rect) {
+                    // on a plane, a camera far enough to see all of it draws what the span asks for, no less
+                    const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
+                    nameRect = rect;
+                    show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
+                }
+            }
+        }
+        if (namesDue) publishNames();
+    };
 
     /** What the map holds now (tests and the debug API) */
-    /** @type {any} */ (out).mapInfo = () => ({ ...stats, span: spanKm, centre: [lat, lon] });
+    /** @type {any} */ (out).mapInfo = () => {
+        let drawn = 0, missing = 0, pieces = 0, triangles = 0;
+        for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
+        for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
+        return { tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+    };
     out.dispose = () => { gone = true; };
     return out;
 }

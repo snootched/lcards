@@ -1,11 +1,33 @@
 # The regional map (weather console, phase 6): a flat map drawn by LCARdS from the
 # vector map tiles Home Assistant serves (its Map tiles integration), in theme colours.
-# The same region at the three detail levels, and one with parts switched and coloured.
+# First an endless map to drag and zoom; then the same region at the three detail levels,
+# and one with parts switched and coloured.
 title: Regional map
 path: astro-map
 type: sections
 max_columns: 4
 sections:
+  # An endless map: drag to move across it, wheel or pinch to zoom. Finer tiles come in
+  # as you close in, and the names are chosen for what is in view.
+  - type: grid
+    column_span: 4
+    cards:
+      - type: custom:lcards-astrometrics-card
+        height: 640
+        camera:
+          view: over
+          drag: pan
+          views:
+            over: { target: [0, 0, 0], yaw: 0, tilt: 70, distance: 80 }
+        objects:
+          - type: map
+            id: region
+            latlon: [43.65, -79.38]
+            span: 1300
+            size: 60
+            endless: true
+            detail: medium
+        grid_options: { columns: full, rows: 12 }
   - type: grid
     column_span: 4
     cards:

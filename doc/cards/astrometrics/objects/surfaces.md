@@ -977,6 +977,8 @@ objects:
 **A flat map of a region, drawn in the theme's colours: sea and lakes, borders, rivers, roads and place names.** LCARdS draws it itself from the map tiles Home Assistant already serves for its own map, so it recolours with an alert mode and you choose what it shows.
 
 - `latlon` is the map's centre and `span` how much ground its width covers, in kilometres. `size` is how big it lies on the scene plane.
+- Zooming the camera in brings finer map tiles, so the coast gains detail as you close in, and the names are chosen again for what is in view.
+- `endless: true` takes the map's edge away: it is drawn wherever the camera looks, so a drag moves across it. Without it the map ends at its `size`.
 - `detail` sets how much is drawn: `low`, `medium` or `high`. Each level sets the smallest lake drawn, how finely lines follow the coast, which roads show and how many place names.
 - Each part can be switched off (`roads: false`) or given its own colour (`borders: { color: ... }`). A part you set shows whatever the detail level says.
 - Place names are the card's own labels, so they keep clear of each other like any others.
@@ -1010,7 +1012,9 @@ objects:
 
 ::: details More about the map
 - **Single choices over a level:** `detail: { level: medium, names: 8, roads: [motorway, trunk] }` keeps the level and changes only what you name. `water` is the smallest sea or lake drawn and `thin` how far lines are thinned, both as a part of one map tile's width (a tile is about a third of the map across); `0` draws everything.
-- **How much it loads:** the map asks Home Assistant for the few tiles that cover it (about nine) and keeps them, so changing `detail` or a colour draws again without asking.
+- **How much it loads:** the map asks Home Assistant for the tiles under the view (about nine to start with, never more than 25 at once) and keeps the ones it has decoded, so changing `detail` or a colour draws again without asking. Tiles the view has left are removed.
+- **Zooming:** a finer set of tiles is shown once all of it has arrived, so the map never has a gap while it loads. The tiles go down to street level, but a regional map is for regions: `detail.roads` decides which roads show.
+- **An endless map and the camera:** the camera's target is normally held near the scene so it cannot be dragged out of sight. With an endless map that limit is lifted; set `camera.limits.target` to bring one back. A drag turns the camera by default: `camera.drag: pan` makes it move the map.
 - **Water:** `water: { fill: false }` draws outlines only.
 :::
 
@@ -1019,6 +1023,7 @@ objects:
 | `latlon` | `[lat, lon]` | `[0, 0]` | The map's centre, degrees |
 | `span` | number | `1000` | How much ground the map's width covers, km |
 | `size` | number / `[w, d]` | `60` | Width and depth on the scene plane, scene units |
+| `endless` | boolean | `false` | No edge: the map is drawn wherever the camera looks |
 | `detail` | string / object | `medium` | `low`, `medium`, `high`, or `{ level, water, thin, roads, names }` |
 | `detail.level` | string | `medium` | The level the other keys are set over |
 | `detail.water` | number | by level | The smallest sea or lake drawn, as a part of a tile's width |

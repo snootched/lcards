@@ -921,7 +921,9 @@ export function createAstroScene(host, config, options = {}) {
     if (ts !== timeScaleCfg) timeScale = timeScaleCfg = ts;
     if (cam.follow === false) letGo();
     // measured in the scene's own frame (a new world is built in it), used in the current one
-    baseLimits = parseLimits(cam.limits, sceneSphere());
+    // a map with no edge is there wherever the camera goes: the target is not held near the scene, unless the config says where
+    const roam = cam.limits?.target === undefined && (world?.list ?? []).some((b) => b.type === 'map' && b.config?.endless === true);
+    baseLimits = parseLimits(roam ? { ...cam.limits, target: false } : cam.limits, sceneSphere());
     rig.limits = limitsNow(baseLimits);
   }
 
@@ -947,7 +949,10 @@ export function createAstroScene(host, config, options = {}) {
   function setObjectPoints(objectId, defs) {
     if (!world) return;
     const w = world;
+    // a point that stays (a name still in view) keeps its label: only its place is replaced
+    const staying = new Set(defs.map((d) => String(d.id)));
     for (const id of objectPointIds.get(objectId) ?? []) {
+      if (staying.has(id)) continue;
       w.places.defs.delete(id);
       w.places.configs.delete(id);
       labels.removeItem(id);

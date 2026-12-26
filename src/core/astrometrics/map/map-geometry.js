@@ -117,3 +117,90 @@ export function clipRing(ring, halfW, halfD) {
     }
     return points.length >= 6 ? points : [];
 }
+
+/**
+ * The tile zoom for a view: the one whose tiles are nearest a third of the view's width.
+ * A zoom in use is kept until the view is well past the half-way point to the next, so a
+ * small pinch back and forth does not swap levels.
+ * @param {MapFrame} frame
+ * @param {number} viewWidth - the ground the view shows across, plane units
+ * @param {number | null} [current] - the zoom in use
+ * @param {{ min?: number, max?: number, across?: number, hold?: number }} [opts] - the zooms the source has
+ *   (vector tiles: 0 to 14); `across`: tiles across the view; `hold`: how far (in zooms) the view may be from `current` before it changes
+ * @returns {number}
+ */
+export function zoomForView(frame, viewWidth, current = null, { min = 0, max = 14, across = 3, hold = 0.75 } = {}) {
+    const exact = Math.log2((across * frame.k) / Math.max(viewWidth, 1e-9));
+    const held = current !== null && Math.abs(exact - current) < hold ? current : Math.round(exact);
+    return Math.max(min, Math.min(max, held));
+}
+
+/**
+ * @typedef {Object} PlaneRect
+ * @property {number} x0 @property {number} z0 @property {number} x1 @property {number} z1 - west, north, east, south (plane units)
+ */
+
+/**
+ * The tiles of a zoom that touch a rectangle of the plane, nearest a point first. East
+ * and west wrap round the antimeridian (at most one world's worth); north and south
+ * stop at the map's edge.
+ * @param {MapFrame} frame
+ * @param {PlaneRect} rect
+ * @param {number} z
+ * @param {{ limit?: number, centre?: [number, number] }} [opts] - at most `limit` tiles (default 25), nearest `centre` (default the rectangle's middle)
+ * @returns {{ z: number, x: number, y: number, wrap: number }[]}
+ */
+export function tilesForRect(frame, rect, z, { limit = 25, centre } = {}) {
+    const n = 2 ** z;
+    const tx = (/** @type {number} */ x) => (frame.cx + x / frame.k) * n;
+    const ty = (/** @type {number} */ zz) => (frame.cy + zz / frame.k) * n;
+    // a rectangle that ends on a tile's edge does not take the tile beyond it
+    const eps = 1e-9;
+    const x0 = Math.floor(tx(rect.x0) + eps);
+    const x1 = Math.min(Math.ceil(tx(rect.x1) - eps) - 1, x0 + n - 1);
+    const y0 = Math.max(0, Math.floor(ty(rect.z0) + eps)), y1 = Math.min(n - 1, Math.ceil(ty(rect.z1) - eps) - 1);
+    const mx = tx(centre ? centre[0] : (rect.x0 + rect.x1) / 2), my = ty(centre ? centre[1] : (rect.z0 + rect.z1) / 2);
+    const out = [];
+    for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+            const wrap = Math.floor(x / n);
+            out.push({ z, x: x - wrap * n, y, wrap, d: (x + 0.5 - mx) ** 2 + (y + 0.5 - my) ** 2 });
+        }
+    }
+    out.sort((a, b) => a.d - b.d);
+    return out.slice(0, Math.max(0, limit)).map(({ d: _d, ...tile }) => tile);
+}
+
+/**
+ * The part of the plane a view shows, as a rectangle: the box round where the screen's
+ * corners meet the plane, held to `reach` view widths round the middle (a tilted camera
+ * sees to the horizon; the map does not follow it there).
+ * @param {([number, number] | null)[]} hits - where screen points meet the plane ([x, z]); null for one that misses it
+ * @param {[number, number]} centre - where the screen's middle meets it
+ * @param {number} width - the ground the view shows across at its middle
+ * @param {number} [reach]
+ * @returns {PlaneRect}
+ */
+export function viewRect(hits, centre, width, reach = 1.5) {
+    const r = Math.max(width, 0) * reach;
+    const lim = { x0: centre[0] - r, z0: centre[1] - r, x1: centre[0] + r, z1: centre[1] + r };
+    // a corner that misses the plane looks past the horizon: the view reaches as far as it may
+    if (hits.some((h) => !h)) return lim;
+    const rect = { x0: centre[0], z0: centre[1], x1: centre[0], z1: centre[1] };
+    for (const h of hits) {
+        if (!h) continue;
+        rect.x0 = Math.min(rect.x0, h[0]); rect.x1 = Math.max(rect.x1, h[0]);
+        rect.z0 = Math.min(rect.z0, h[1]); rect.z1 = Math.max(rect.z1, h[1]);
+    }
+    return { x0: Math.max(rect.x0, lim.x0), z0: Math.max(rect.z0, lim.z0), x1: Math.min(rect.x1, lim.x1), z1: Math.min(rect.z1, lim.z1) };
+}
+
+/**
+ * Two rectangles' common part, or null when they do not meet.
+ * @param {PlaneRect} a @param {PlaneRect} b
+ * @returns {PlaneRect | null}
+ */
+export function rectMeet(a, b) {
+    const r = { x0: Math.max(a.x0, b.x0), z0: Math.max(a.z0, b.z0), x1: Math.min(a.x1, b.x1), z1: Math.min(a.z1, b.z1) };
+    return r.x1 > r.x0 && r.z1 > r.z0 ? r : null;
+}

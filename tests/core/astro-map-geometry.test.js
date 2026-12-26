@@ -4,8 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing } from '../../src/core/astrometrics/map/map-geometry.js';
-import { tileWidthKm } from '../../src/core/astrometrics/map/tile-math.js';
+import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet } from '../../src/core/astrometrics/map/map-geometry.js';
+import { tileWidthKm, zoomForTileWidth, tilesForView } from '../../src/core/astrometrics/map/tile-math.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 
@@ -59,4 +59,71 @@ test('a ring is cut to the plane, running along its edge where it left', () => {
     // outside
     assert.deepEqual(clipRing([20, 20, 30, 20, 30, 30], 10, 5), []);
     assert.deepEqual(clipRing([0, 0, 1, 1], 10, 5), []);
+});
+
+test('the zoom follows the view: a third of it a tile, held against small changes', () => {
+    const frame = mapFrame({ lon: -79.38, lat: 43.65, spanKm: 1300, width: 60, depth: 60 });
+    // the whole plane in view: the zoom its span asks for
+    assert.equal(zoomForView(frame, 60), zoomForTileWidth(1300 / 3, 43.65));
+    assert.equal(zoomForView(frame, 60), 6);
+    // half the ground in view: one zoom finer; a quarter: two
+    assert.equal(zoomForView(frame, 30), 7);
+    assert.equal(zoomForView(frame, 15), 8);
+    assert.equal(zoomForView(frame, 240), 4);
+    // a zoom in use stays until the view is well past the half-way point
+    const exactHalf = 60 / 2 ** 0.6;
+    assert.equal(zoomForView(frame, exactHalf), 7);
+    assert.equal(zoomForView(frame, exactHalf, 6), 6);
+    assert.equal(zoomForView(frame, 60 / 2 ** 0.8, 6), 7);
+    // the source's zooms are the limit
+    assert.equal(zoomForView(frame, 0.0001), 14);
+    assert.equal(zoomForView(frame, 1e9), 0);
+});
+
+test('the tiles under a rectangle of the plane, nearest its middle first', () => {
+    const view = { lon: -79.38, lat: 43.65, spanKm: 1300, width: 60, depth: 60 };
+    const frame = mapFrame(view);
+    const plane = { x0: -30, z0: -30, x1: 30, z1: 30 };
+    const names = (tiles) => tiles.map((t) => `${t.z}/${t.x}/${t.y}`).sort();
+    // the whole plane: what a centre and a span gave before
+    assert.deepEqual(names(tilesForRect(frame, plane, 6)), names(tilesForView({ ...view, aspect: 1, z: 6, ring: 0 })));
+    // a small rectangle inside one tile: that tile, at any zoom
+    for (const z of [5, 6, 7, 9]) {
+        const one = tilesForRect(frame, { x0: -0.01, z0: -0.01, x1: 0.01, z1: 0.01 }, z);
+        assert.equal(one.length, 1);
+        const n = 2 ** z;
+        assert.equal(one[0].x, Math.floor(frame.cx * n));
+        assert.equal(one[0].y, Math.floor(frame.cy * n));
+    }
+    // moved east by the plane's width: other tiles, none shared with a view moved west
+    const east = names(tilesForRect(frame, { x0: 60, z0: -30, x1: 120, z1: 30 }, 6));
+    const west = names(tilesForRect(frame, { x0: -120, z0: -30, x1: -60, z1: 30 }, 6));
+    assert.ok(east.length > 0 && west.length > 0);
+    assert.equal(east.filter((k) => west.includes(k)).length, 0);
+    // the limit keeps the nearest: the first is the tile under the middle
+    const few = tilesForRect(frame, { x0: -300, z0: -300, x1: 300, z1: 300 }, 6, { limit: 5 });
+    assert.equal(few.length, 5);
+    assert.deepEqual([few[0].x, few[0].y], [Math.floor(frame.cx * 64), Math.floor(frame.cy * 64)]);
+    // a rectangle that ends on a tile's edge does not take the next tile
+    const edge = (17 / 64 - frame.cx) * frame.k;
+    assert.ok(tilesForRect(frame, { x0: edge - 1, z0: -1, x1: edge, z1: 1 }, 6).every((t) => t.x === 16));
+    // across the antimeridian: copies of the world east and west, never more than one world wide
+    const fiji = mapFrame({ lon: 179.5, lat: -17, spanKm: 1000, width: 60, depth: 60 });
+    const wrapped = tilesForRect(fiji, { x0: -30, z0: -5, x1: 30, z1: 5 }, 6);
+    assert.ok(wrapped.some((t) => t.wrap === 1) && wrapped.some((t) => t.wrap === 0));
+    assert.ok(wrapped.every((t) => t.x >= 0 && t.x < 64));
+    assert.ok(tilesForRect(frame, { x0: -1e6, z0: -1, x1: 1e6, z1: 1 }, 2, { limit: 100 }).length <= 4);
+});
+
+test('the view on the plane: the box round the screen corners, held near its middle', () => {
+    // every corner on the plane: their box
+    assert.deepEqual(viewRect([[-10, -6], [10, -6], [-14, 8], [14, 8]], [0, 0], 22), { x0: -14, z0: -6, x1: 14, z1: 8 });
+    // a far corner of a tilted view: held to one and a half widths round the middle
+    assert.deepEqual(viewRect([[-900, -700], [900, -700], [-12, 6], [12, 6]], [5, 0], 20), { x0: -25, z0: -30, x1: 35, z1: 6 });
+    // a corner that looks past the horizon: as far as the view may reach
+    assert.deepEqual(viewRect([null, [9, -9], [-9, 9], [9, 9]], [0, 0], 10), { x0: -15, z0: -15, x1: 15, z1: 15 });
+    // a map with an edge shows what is on it; a view off the map shows nothing of it
+    const plane = { x0: -30, z0: -30, x1: 30, z1: 30 };
+    assert.deepEqual(rectMeet({ x0: 20, z0: -5, x1: 50, z1: 5 }, plane), { x0: 20, z0: -5, x1: 30, z1: 5 });
+    assert.equal(rectMeet({ x0: 40, z0: -5, x1: 50, z1: 5 }, plane), null);
 });

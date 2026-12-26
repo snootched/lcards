@@ -39,7 +39,7 @@ test('the map draws its tiles: lines, water and names, cut to its plane', async 
     expect(shown.filter((n) => n === 'EVERYWHERE')).toHaveLength(1);
     expect(shown.some((n) => n.startsWith('CAPITAL '))).toBe(true);
     expect(shown.some((n) => n.startsWith('TOWN '))).toBe(false);
-    expect(shown.length).toBe(map.names);
+    expect(shown.length).toBe((await info(page)).names);
     await page.screenshot({ path: 'test-results/astro-map.png' });
     await expectNoErrors(page);
 });
@@ -76,5 +76,62 @@ test('names off, and a map whose tiles are not there stays empty without an erro
     await reconfigure(page, { span: 200000, latlon: [0, 0], names: true });
     await expect.poll(async () => { const i = await info(page); return i && i.zoom === 0 && i.missing === i.tiles; }, { timeout: 15_000 }).toBe(true);
     expect((await info(page)).pieces).toBe(0);
+    await expectNoErrors(page);
+});
+
+const fly = (page, keys) => page.evaluate((keys) => /** @type {any} */ (document.querySelector('#mount > *'))._scene.flyTo(keys, { duration: 0 }), keys);
+const settled = async (page) => { const i = await info(page); return !!i && i.tiles > 0 && i.drawn + i.missing === i.tiles && i.level === i.zoom && i.held === i.drawn; };
+
+test('zooming in brings finer tiles, and zooming out the coarse ones back', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const far = await info(page);
+    expect(far.level).toBe(6);
+    // a quarter of the distance: a quarter of the ground in view, two zooms finer
+    await fly(page, { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 / 4 });
+    await expect.poll(async () => (await info(page))?.level, { timeout: 30_000 }).toBe(8);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const close = await info(page);
+    // only the new zoom is held, and only what the view needs of it
+    expect(close.keys.every((k) => k.startsWith('8/'))).toBe(true);
+    expect(close.held).toBeLessThanOrEqual(25);
+    expect(close.pieces).toBeGreaterThan(0);
+    // names are chosen for the view: the made-up tile's places are there at this zoom too
+    await expect.poll(() => names(page).then((n) => n.length), { timeout: 10_000 }).toBeGreaterThan(0);
+    await fly(page, { target: [0, 0, 0], yaw: 0, tilt: 55, distance: 95 });
+    await expect.poll(async () => (await info(page))?.level, { timeout: 30_000 }).toBe(6);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    expect((await info(page)).keys.slice().sort()).toEqual(far.keys.slice().sort());
+    await expectNoErrors(page);
+});
+
+test('a map with an edge stays on its plane; an endless one follows the camera', async ({ page }) => {
+    await mountCase(page, 'astro-map');
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const home = await info(page);
+    // two plane widths east: only the map's east side is still in view, and nothing past its edge is asked for
+    await fly(page, { target: [120, 0, 0], yaw: 0, tilt: 55, distance: 95 });
+    await expect.poll(async () => (await info(page)).tiles, { timeout: 10_000 }).toBeLessThan(home.tiles);
+    const side = await info(page);
+    expect(side.keys.every((k) => home.keys.includes(k))).toBe(true);
+    // far off the map: what is drawn stays
+    await fly(page, { target: [5000, 0, 0], yaw: 0, tilt: 55, distance: 95 });
+    await page.waitForTimeout(500);
+    expect((await info(page)).keys.slice().sort()).toEqual(side.keys.slice().sort());
+    await reconfigure(page, { endless: true });
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    await fly(page, { target: [400, 0, 0], yaw: 0, tilt: 55, distance: 95 });
+    await expect.poll(async () => { const i = await info(page); return !!i && i.keys.every((k) => !home.keys.includes(k)); }, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const east = await info(page);
+    expect(east.level).toBe(6);
+    expect(east.pieces).toBeGreaterThan(20);
+    expect(east.held).toBeLessThanOrEqual(25);
+    // the camera went where it was sent: an endless map lifts the limit that holds the target near the scene
+    expect(await scene(page, (card) => card._scene.debug().limits.target)).toBe(null);
+    // every tile is east of the first view's
+    const xs = (keys) => keys.map((k) => Number(k.split('/')[1]));
+    expect(Math.min(...xs(east.keys))).toBeGreaterThan(Math.max(...xs(home.keys)));
+    await page.screenshot({ path: 'test-results/astro-map-endless.png' });
     await expectNoErrors(page);
 });

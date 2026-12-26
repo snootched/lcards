@@ -1264,8 +1264,9 @@ const mapObject = {
     properties: {
         type: { type: 'string', const: 'map', description: 'map: a flat map of a region.' },
         latlon: tuple(2, 'The map\'s centre: latitude and longitude [lat, lon] in degrees.'),
-        span: { type: 'number', exclusiveMinimum: 0, default: 1000, description: 'How much ground the map\'s width covers, km. Default 1000.' },
+        span: { type: 'number', exclusiveMinimum: 0, default: 1000, description: 'How much ground the map\'s width covers, km: the map\'s scale. Zooming the camera in brings finer map tiles. Default 1000.' },
         size: settingOrPair('Width and depth [w, d] of the map on the scene plane, scene units (one number for a square). Default 60.'),
+        endless: { type: 'boolean', default: false, description: 'The map has no edge: it is drawn wherever the camera looks, so a drag can move across it. Default false: the map ends at its size.' },
         detail: {
             description: 'How much of what the map tiles hold is drawn: low, medium (default) or high, or { level, water, thin, roads, names } to set single choices over a level.',
             oneOf: [
