@@ -416,13 +416,15 @@ test('astrometrics areas: a feed on a sphere or a map, with the keys it takes', 
     const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
     const map = { type: 'map', id: 'region', latlon: [45, -84] };
     assert.deepEqual(messages(check(astro({ objects: [map, { type: 'sphere', id: 'earth', radius: 30 },
-        { type: 'areas', object: 'region', feed: 'alerts_canada', kinds: ['warning', 'statement'], min_severity: 1, fill: 0.3, label: true, labels: 4, colors: { severe: 'var(--lcars-orange)' } },
+        { type: 'areas', object: 'region', feed: 'alerts_canada', kinds: ['warning', 'statement'], min_severity: 1, fill: 0.3, label: true, labels: 4, colors: { yellow: 'var(--lcars-yellow)', orange: 'var(--lcars-orange)', red: 'var(--lcars-red)' } },
         { type: 'areas', object: 'earth', feed: 'user_my_alerts', color: 'var(--lcars-blue)' }] }))), []);
     const out = messages(check(astro({ objects: [map, { type: 'grid' },
         { type: 'areas', object: 'region' },
         { type: 'areas', object: 'grid#1', feed: 'alerts_canada' },
         { type: 'areas', object: 'region', feed: 'alerts_canada', kinds: ['storm'] },
-        { type: 'areas', object: 'region', feed: 'Alerts Canada' }] })));
+        { type: 'areas', object: 'region', feed: 'Alerts Canada' },
+        { type: 'areas', object: 'region', feed: 'alerts_canada', colors: { severe: 'var(--lcars-orange)' } }] })));
+    assert.ok(out.some((m) => m.includes('objects[6].colors') && m.includes('severe')), out.join('\n'));
     assert.ok(out.some((m) => m.startsWith('error objects[2]') && m.includes('feed')), out.join('\n'));
     assert.ok(out.some((m) => m.startsWith('warning objects[3].object: areas are drawn on a sphere or a map; "grid#1" is a grid')), out.join('\n'));
     assert.ok(out.some((m) => m.startsWith('error objects[4].kinds')), out.join('\n'));

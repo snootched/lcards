@@ -1178,12 +1178,12 @@ objects:
 | `object` | string | required | The map or sphere the areas are drawn on (an object id) |
 | `feed` | string | required | The area feed, by its id on the Weather sources page: `alerts_canada`, or a feed of your own (`user_...`) |
 | `kinds` | list | `[warning, watch, advisory]` | The kinds of area drawn: `warning`, `watch`, `advisory`, `statement` |
-| `min_severity` | number | `0` | Draw only areas of at least this severity: `1` moderate, `2` severe, `3` extreme |
+| `min_severity` | number | `0` | Draw only areas of at least this severity: `1` yellow, `2` orange, `3` red |
 | `color` | colour | theme secondary | The colour of an area without a severity. With no `colors`, it paints every area |
 | `colors` | object | theme yellow, orange, red | The colour of each severity step |
-| `colors.moderate` | colour | theme yellow | Severity 1 |
-| `colors.severe` | colour | theme orange | Severity 2 |
-| `colors.extreme` | colour | theme red | Severity 3 |
+| `colors.yellow` | colour | theme yellow | Severity 1: a yellow alert, or "moderate" in a feed that uses words |
+| `colors.orange` | colour | theme orange | Severity 2: an orange alert, or "severe" |
+| `colors.red` | colour | theme red | Severity 3: a red alert, or "extreme" |
 | `fill` | number | `0.15` | How strong the inside is on a map, `0` to `1`; `0` for outlines only |
 | `select_key` | string | - | Makes areas tappable: the tapped area's details are written to console keys under this name |
 | `console` | string | the card's `console` | With `select_key`: the console the keys belong to |

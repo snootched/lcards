@@ -14,6 +14,7 @@
 import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, Color, SRGBColorSpace, DoubleSide, Matrix4, Vector3 } from 'three';
 import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
+import { AREA_SEVERITIES } from '../names.js';
 import { tagLine } from '../layers/frames.js';
 import { lcardsLog } from '../../../utils/lcards-logging.js';
 
@@ -120,7 +121,7 @@ export function buildAreas(cfg, ctx) {
   const opacity = num(cfg.opacity, 1);
 
   // one colour per severity: `color` for an area without one, `colors` for the three steps
-  const written = [cfg.color, cfg.colors?.moderate, cfg.colors?.severe, cfg.colors?.extreme];
+  const written = [cfg.color, ...AREA_SEVERITIES.map((step) => cfg.colors?.[step])];
   const colours = DEFAULT_COLORS.map((fallback, i) => ctx.color(written[i] ?? (i > 0 && cfg.color !== undefined && cfg.colors === undefined ? cfg.color : undefined), fallback));
   const lineMaterials = colours.map((c) => new LineBasicMaterial({ color: new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace), transparent: true, opacity: opacity * (c[3] ?? 1), depthWrite: false }));
   const fillMaterials = colours.map((c) => new MeshBasicMaterial({ color: new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace), transparent: true, opacity: opacity * fillAlpha * (c[3] ?? 1), depthWrite: false, side: DoubleSide }));

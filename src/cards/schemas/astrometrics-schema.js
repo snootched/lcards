@@ -1765,15 +1765,15 @@ const areasObject = {
             type: 'array', items: { type: 'string', enum: [...AREA_KINDS] }, uniqueItems: true, default: ['warning', 'watch', 'advisory'],
             description: 'Which kinds of area to draw: warning, watch, advisory, statement. Default the first three: statements cover large regions. An area of a feed that has no kinds is always drawn.'
         },
-        min_severity: { type: 'integer', minimum: 0, maximum: 3, default: 0, description: 'Draw only areas of at least this severity: 0 all, 1 moderate (yellow), 2 severe (orange), 3 extreme (red).' },
+        min_severity: { type: 'integer', minimum: 0, maximum: 3, default: 0, description: 'Draw only areas of at least this severity: 0 all, 1 yellow, 2 orange, 3 red.' },
         color: color('The colour of an area without a severity. With no colors it paints every area. Default the theme\'s secondary colour.'),
         colors: {
             type: 'object', additionalProperties: false,
-            description: 'The colour of each severity step, from the theme: moderate, severe, extreme (yellow, orange and red in the Canadian scheme). Defaults: the theme\'s yellow, orange and red.',
+            description: 'The colour of each severity step, by the colour a weather service names it with: yellow (severity 1), orange (2) and red (3). A feed that uses words has moderate as yellow, severe as orange and extreme as red. Defaults: the theme\'s yellow, orange and red.',
             properties: {
-                moderate: color('Severity 1. Default the theme\'s yellow.'),
-                severe: color('Severity 2. Default the theme\'s orange.'),
-                extreme: color('Severity 3. Default the theme\'s red.')
+                yellow: color('Severity 1. Default the theme\'s yellow.'),
+                orange: color('Severity 2. Default the theme\'s orange.'),
+                red: color('Severity 3. Default the theme\'s red.')
             }
         },
         select_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['alert'], description: 'Makes areas tappable: a tap selects the area under it (it brightens, the others dim) and writes its details to console keys under this name, so other cards can show them: <key>.title, <key>.area, <key>.kind, <key>.severity, <key>.text, <key>.until (in words), <key>.until_time and <key>.id. A tap on no area clears them. Where areas overlap the most severe is taken first, the next on a second tap.' },

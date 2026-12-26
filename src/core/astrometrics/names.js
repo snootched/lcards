@@ -316,9 +316,9 @@ export const MARKERS = /** @type {const} */ (['dot', 'triangle', 'diamond', 'squ
 /** Label styles, largest first */
 export const LABEL_STYLE_NAMES = /** @type {const} */ (['title', 'major', 'minor', 'tiny']);
 
-/** `areas`: the kinds an area can be, and the names of its three severity steps (1 to 3) */
+/** `areas`: the kinds an area can be, and the colour that names each of its three severity steps (1 to 3) */
 export const AREA_KINDS = /** @type {const} */ (['warning', 'watch', 'advisory', 'statement']);
-export const AREA_SEVERITIES = /** @type {const} */ (['moderate', 'severe', 'extreme']);
+export const AREA_SEVERITIES = /** @type {const} */ (['yellow', 'orange', 'red']);
 
 /** Sky bodies a point or path can follow */
 export const SKY_BODIES = /** @type {const} */ (['sun', 'moon']);
