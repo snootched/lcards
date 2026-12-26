@@ -122,6 +122,31 @@ class Source:
         self.requests.append(("away", dict(request.query), dict(request.headers)))
         raise web.HTTPFound("ftp://127.0.0.1/secret")
 
+    async def alerts(self, request):
+        """Area feeds: three alerts as the Canadian service writes them (one ended), or plain GeoJSON with ?plain=1."""
+        self.requests.append(("alerts", dict(request.query), dict(request.headers)))
+        if self.fail:
+            return web.Response(status=500, text="down")
+        now = time.time()
+        def when(offset):
+            return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(now + offset))
+        # a square with 200 points along each side: thinning leaves its corners
+        side = [i / 200 for i in range(200)]
+        ring = [[-80 + t, 43] for t in side] + [[-79, 43 + t] for t in side] + [[-79 - t, 44] for t in side] + [[-80, 44 - t] for t in side] + [[-80, 43]]
+        def alert(code, kind, colour, status, name):
+            return {"type": "Feature", "id": f"{code}-1", "geometry": {"type": "Polygon", "coordinates": [ring]}, "properties": {
+                "alert_code": code, "alert_type": kind, "alert_name_en": f"{name} {kind}", "alert_name_fr": f"{kind} de {name}", "alert_short_name_en": name.title(), "alert_short_name_fr": name.title(),
+                "alert_text_en": "Take care.", "alert_text_fr": "Soyez prudents.", "risk_colour_en": colour, "feature_name_en": "Test County", "feature_name_fr": "Comte de test",
+                "validity_datetime": when(-3600), "event_end_datetime": when(7200), "status_en": status, "feature_id": f"fea-{code}"}}
+        if request.query.get("plain"):
+            body = {"type": "FeatureCollection", "features": [
+                {"type": "Feature", "id": "own-1", "geometry": {"type": "MultiPolygon", "coordinates": [[ring]]}, "properties": {"headline": "Flood Warning for Test County", "severity": "Severe", "description": "Water is rising.", "areaDesc": "Test County", "expires": when(3600)}},
+                {"type": "Feature", "id": "own-2", "geometry": None, "properties": {"headline": "No shape"}},
+            ]}
+        else:
+            body = {"type": "FeatureCollection", "features": [alert("WDW", "warning", "orange", "issued", "wind"), alert("SSV", "watch", "yellow", "continued", "snow squall"), alert("BZW", "warning", "yellow", "ended", "blizzard")]}
+        return web.json_response(body)
+
     def count(self, kind, **match):
         n = 0
         for k, query, _ in self.requests:
@@ -134,6 +159,7 @@ class Source:
 def dev_catalogue(base):
     wms = {"type": "wms", "url": f"{base}/wms", "projection": "equirectangular"}
     return {
+        "areas": {"test_alerts": {"name": "Test alerts", "source": "test_source", "url": f"{base}/alerts", "params": {"f": "json"}, "reader": "eccc_alerts", "languages": ["en", "fr"], "refresh": 300, "coverage": [-81, 42, -78, 45]}},
         "sources": {"test_source": {"name": "Test source", "url": base, "credit": "Test credit", "credit_short": "Test", "requires_key": False}},
         "layers": {
             "test_clouds": {"name": "Test clouds", "kind": "overlay", "source": "test_source",
@@ -184,6 +210,7 @@ async def main():
     app.router.add_get("/tiles/{z}/{x}/{y}.png", source.tile)
     app.router.add_get("/mercator", source.mercator)
     app.router.add_get("/away/{z}/{x}/{y}.png", source.away)
+    app.router.add_get("/alerts", source.alerts)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -499,6 +526,70 @@ async def main():
         except Exception as err:  # noqa: BLE001
             check("the guarded session refuses a local address", type(err).__name__ == "FetchError" and "https" in str(err), f"{type(err).__name__}: {err}")
         release_own()
+
+        # ── Area feeds ───────────────────────────────────────────────────────
+        # (the user layers above are done with: a clean slate, with both switches off)
+        manager.settings["allow_local_sources"] = True
+        await manager.async_set({"user_layers": {lid: None for lid in list(manager.settings["user"]["layers"])}})
+        await manager.async_set({"allow_local_sources": False})
+        async def look():
+            manager._budget.clear()  # noqa: SLF001
+            manager._tick()  # noqa: SLF001
+            await settle(manager)
+
+        check("an area feed starts off, and is refused", manager.area_answer("test_alerts", "en")[0] == "disabled" and manager.area_answer("nope", "en")[0] == "unknown" and manager.area_list()["test_alerts"]["enabled"] is False)
+        release_areas = manager.hold(["test_alerts"])
+        await look()
+        check("a feed that is off is not asked for, even while held", source.count("alerts") == 0)
+        error = await manager.async_set({"areas": {"test_alerts": {"enabled": True}}})
+        await look()
+        state, got, tag = manager.area_answer("test_alerts", "en")
+        check("an enabled feed in use is fetched once, with its parameters and the integration's User-Agent", error is None and source.count("alerts", f="json") == 1 and [r[2].get("User-Agent", "") for r in source.requests if r[0] == "alerts"][0].startswith("LCARdS/"), str(error))
+        ids = sorted(a["id"] for a in got["areas"]) if got else []
+        check("its areas are read into the common shape; an ended one is left out", state == "ok" and ids == ["fea-SSV.SSV", "fea-WDW.WDW"], str(ids))
+        first = got["areas"][0]
+        check("the most severe comes first, with its kind, severity and times", first["id"] == "fea-WDW.WDW" and first["kind"] == "warning" and first["severity"] == 2 and first["title"] == "wind warning" and first["area"] == "Test County" and first["until"].endswith("Z"), json.dumps({k: v for k, v in first.items() if k != "shape"}))
+        check("a shape is thinned: 801 points of a square become its corners", len(first["shape"]) == 1 and len(first["shape"][0][0]) <= 6, str(len(first["shape"][0][0])))
+        check("a text is sent once and an area holds its place", got["texts"] == ["Take care."] and first["text"] == 0, json.dumps(got["texts"]))
+        french = manager.area_answer("test_alerts", "fr-CA")[1]
+        check("the page's language chooses the text", french["language"] == "fr" and french["texts"] == ["Soyez prudents."] and french["areas"][0]["title"] == "warning de wind")
+        check("the same areas give the same tag, another language another", manager.area_answer("test_alerts", "en")[2] == tag and manager.area_answer("test_alerts", "fr")[2] != tag)
+        await manager.async_set({"areas": {"test_alerts": {"language": "fr"}}})
+        check("the feed's own language setting wins over the page's", manager.area_answer("test_alerts", "en")[1]["language"] == "fr")
+        await manager.async_set({"areas": {"test_alerts": {"language": "auto"}}})
+        await look()
+        check("it is not asked for again before its refresh", source.count("alerts") == 1)
+        kept = os.path.join(manager.root, "areas", "test_alerts.json")
+        check("the areas are kept for the next start", os.path.exists(kept))
+        source.fail = True
+        manager._ast("test_alerts")["next"] = 0.0  # noqa: SLF001
+        await look()
+        failed = manager.area_answer("test_alerts", "en")[1]
+        check("a failed fetch keeps the last areas and says why", len(failed["areas"]) == 2 and "500" in str(failed.get("error")) and manager.area_list()["test_alerts"]["error"], json.dumps(failed.get("error")))
+        source.fail = False
+        # a feed of the user's own: plain GeoJSON, through the guarded session
+        own_feed = {"name": "Own alerts", "url": f"{base}/alerts?plain=1", "credit": "Own credit", "credit_url": "https://example.org/terms", "confirm_rights": True}
+        await manager.async_set({"allow_user_layers": False})
+        error = await manager.async_set({"user_areas": {"user_own_alerts": own_feed}})
+        check("a feed of your own is refused while user layers are off", isinstance(error, str) and "Allow user layers" in error, str(error))
+        await manager.async_set({"allow_user_layers": True})
+        error = await manager.async_set({"user_areas": {"user_own_alerts": own_feed}})
+        check("and a local address without Allow local sources", isinstance(error, str) and "url" in error, str(error))
+        await manager.async_set({"allow_local_sources": True})
+        error = await manager.async_set({"user_areas": {"user_own_alerts": own_feed}})
+        release_own_areas = manager.hold(["user_own_alerts"])
+        await look()
+        own_state, own_got, _ = manager.area_answer("user_own_alerts", "en")
+        one = own_got["areas"][0] if own_got and own_got["areas"] else {}
+        check("a feed of your own is read as GeoJSON: title, severity, kind from its words; a feature with no shape is left out", error is None and own_state == "ok" and len(own_got["areas"]) == 1 and one.get("title") == "Flood Warning for Test County" and one.get("severity") == 2 and one.get("kind") == "warning" and one.get("area") == "Test County", f"{error} {json.dumps({k: v for k, v in one.items() if k != 'shape'})}")
+        listed = manager.area_list()
+        check("it is listed with its own credit", listed["user_own_alerts"]["user"] is True and listed["user_own_alerts"]["credit"]["credit"] == "Own credit" and listed["user_own_alerts"]["enabled"] is True)
+        error = await manager.async_set({"user_areas": {"user_own_alerts": None}})
+        check("removing it takes it out of the list and its file with it", error is None and "user_own_alerts" not in manager.area_list() and not os.path.exists(os.path.join(manager.root, "areas", "user_own_alerts.json")), str(error))
+        await manager.async_set({"areas": {"test_alerts": {"enabled": False}}})
+        check("a feed switched off keeps nothing", manager.area_answer("test_alerts", "en")[0] == "disabled" and not os.path.exists(kept))
+        release_own_areas()
+        release_areas()
 
         release()
         await async_unload_weather_layers(hass)

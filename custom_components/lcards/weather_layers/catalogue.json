@@ -481,5 +481,17 @@
       "size": [2048, 1024],
       "coverage": "global"
     }
+  },
+  "areas": {
+    "alerts_canada": {
+      "name": "Weather alerts, Canada",
+      "source": "eccc",
+      "url": "https://api.weather.gc.ca/collections/weather-alerts/items",
+      "params": { "f": "json", "limit": "1000" },
+      "reader": "eccc_alerts",
+      "languages": ["en", "fr"],
+      "refresh": 300,
+      "coverage": [-145.27, 37.3, -48.11, 87.61]
+    }
   }
 }

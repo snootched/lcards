@@ -43,7 +43,8 @@ def load(config_dir: str | None = None) -> dict:
         if os.path.exists(dev):
             try:
                 extra = _read(dev)
-                doc = {**doc, "sources": {**doc.get("sources", {}), **extra.get("sources", {})}, "layers": {**doc.get("layers", {}), **extra.get("layers", {})}}
+                doc = {**doc, "sources": {**doc.get("sources", {}), **extra.get("sources", {})}, "layers": {**doc.get("layers", {}), **extra.get("layers", {})},
+                       "areas": {**doc.get("areas", {}), **extra.get("areas", {})}}
                 _LOGGER.warning("LCARdS: weather layers from %s are loaded (a development catalogue)", DEV_FILE)
             except (OSError, ValueError, AttributeError) as err:
                 _LOGGER.warning("LCARdS: %s could not be read (%s)", DEV_FILE, err)

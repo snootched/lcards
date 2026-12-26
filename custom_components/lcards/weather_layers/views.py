@@ -1,11 +1,12 @@
 """Weather layers: the layer endpoint (contract: doc/development/weather-contract.md).
 
-Four views, all behind a login, registered once at start (a view cannot be
+Six views, all behind a login, registered once at start (a view cannot be
 registered twice, and ``async_setup_entry`` runs again on every options
 change). Each looks the manager up per request, so they answer 503 while the
 integration is not set up.
 
 ``GET /api/lcards/weather/catalogue``         the catalogue with enabled and available
+``GET /api/lcards/weather/areas/{feed}``      an area feed's outlines (areas.py), thinned, in one language
 ``GET /api/lcards/weather/{layer}/frames``    what the source offers and what the cache holds
 ``GET /api/lcards/weather/{layer}/latest``    the newest cached frame
 ``GET /api/lcards/weather/{layer}/legend``    a field layer's legend picture
@@ -161,9 +162,35 @@ class WeatherFrameView(HomeAssistantView):
         return await _serve(self.hass, request, layer, when)
 
 
+class WeatherAreasView(HomeAssistantView):
+    """``GET /api/lcards/weather/areas/{feed}?lang=en``: a feed's areas, thinned, in one language."""
+
+    url = f"{BASE}/areas/{{feed}}"
+    name = "api:lcards:weather:areas"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request: web.Request, feed: str) -> web.Response:
+        manager = manager_of(self.hass)
+        if manager is None:
+            return _unavailable()
+        state, payload, tag = manager.area_answer(feed, request.query.get("lang"))
+        if state == "unknown":
+            return _message("Unknown area feed.", HTTPStatus.NOT_FOUND)
+        if state == "disabled":
+            return _message("This area feed is switched off.", HTTPStatus.NOT_FOUND, {"X-LCARdS-Reason": "disabled"})
+        headers = {"ETag": tag, "Cache-Control": "private, no-cache"}
+        if request.headers.get("If-None-Match") == tag:
+            return web.Response(status=HTTPStatus.NOT_MODIFIED, headers=headers)
+        return web.json_response(payload, headers=headers)
+
+
 def async_register_weather_views(hass: HomeAssistant) -> None:
     """The fixed routes go first, so ``frames`` and ``latest`` are never read as a time."""
     hass.http.register_view(WeatherCatalogueView(hass))
+    hass.http.register_view(WeatherAreasView(hass))
     hass.http.register_view(WeatherFramesView(hass))
     hass.http.register_view(WeatherLatestView(hass))
     hass.http.register_view(WeatherLegendView(hass))

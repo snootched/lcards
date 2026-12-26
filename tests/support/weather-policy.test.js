@@ -116,7 +116,7 @@ out = {"empty": policy.read_settings(None, cat), "steps": steps, "settings": s, 
             { other: 1 },
         ],
     });
-    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 500, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {} });
+    assert.deepEqual(out.empty, { layers: {}, keys: {}, cache_max_mb: 500, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {}, areas: { feeds: {}, user: { feeds: {}, sources: {} } } });
     assert.deepEqual(out.steps.slice(0, 3), [null, null, null]);
     for (const error of out.steps.slice(3)) assert.equal(typeof error, 'string');
     assert.deepEqual(out.settings.layers, { precipitation: { enabled: true, history: 'P2D' }, clouds: { enabled: false, source: 'cloudy_marble' } });
@@ -127,7 +127,7 @@ out = {"empty": policy.read_settings(None, cat), "steps": steps, "settings": s, 
     assert.equal(out.no_key.available, false, 'a source that needs a key and has none is not available');
     assert.equal(out.public, true);
     assert.equal(out.redact, 'status 403 for ?appid=***&x=1');
-    assert.deepEqual(out.reread, { layers: { precipitation: { enabled: true } }, keys: { eccc: 'k' }, cache_max_mb: 10, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {} });
+    assert.deepEqual(out.reread, { layers: { precipitation: { enabled: true } }, keys: { eccc: 'k' }, cache_max_mb: 10, allow_user_layers: false, allow_local_sources: false, user: { sources: {}, layers: {} }, paused: {}, areas: { feeds: {}, user: { feeds: {}, sources: {} } } });
 });
 
 const RADAR_CAPS = '<Layer><Dimension name="time" units="ISO8601" default="2026-12-24T17:36:00Z" nearestValue="0">2026-12-24T14:36:00Z/2026-12-24T17:36:00Z/PT6M</Dimension></Layer>';

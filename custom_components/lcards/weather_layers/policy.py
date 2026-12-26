@@ -22,8 +22,10 @@ from calendar import timegm
 from time import gmtime, strftime
 from urllib.parse import urljoin, urlsplit
 
+from . import areas
+
 CONTRACT = 1
-ROUTE_WORDS = ("frames", "latest", "catalogue", "legend")
+ROUTE_WORDS = ("frames", "latest", "catalogue", "legend", "areas")
 # A legend picture is asked for again this long after it was fetched
 LEGEND_MAX_AGE = 30 * 86400.0
 SIZES = (256, 512, 1024, 2048)
@@ -211,7 +213,7 @@ def read_catalogue(doc) -> tuple[dict, list]:
 
     A bad entry is skipped, never fatal: the rest of the catalogue still loads.
     """
-    out = {"contract": CONTRACT, "sources": {}, "layers": {}, "aliases": {}}
+    out = {"contract": CONTRACT, "sources": {}, "layers": {}, "aliases": {}, "areas": {}}
     problems: list = []
     if not isinstance(doc, dict):
         return out, ["the catalogue is not an object"]
@@ -245,6 +247,9 @@ def read_catalogue(doc) -> tuple[dict, list]:
         for alias in layer["aliases"]:
             if alias not in out["layers"] and alias not in ROUTE_WORDS:
                 out["aliases"].setdefault(alias, lid)
+    # area feeds (outlines on a map): their own section, read by areas.py
+    out["areas"], area_problems = areas.read_catalogue(doc, out["sources"])
+    problems.extend(area_problems)
     return out, problems
 
 
@@ -308,6 +313,8 @@ def empty_settings() -> dict:
         "layers": {}, "keys": {}, "cache_max_mb": DEFAULT_CACHE_MB,
         "allow_user_layers": False, "allow_local_sources": False,
         "user": {"sources": {}, "layers": {}}, "paused": {},
+        # area feeds (areas.py): which are on, their language, and the user's own
+        "areas": areas.empty_settings(),
     }
 
 
@@ -350,6 +357,7 @@ def read_settings(raw, base: dict) -> dict:
     cap = raw.get("cache_max_mb")
     if isinstance(cap, (int, float)) and not isinstance(cap, bool):
         out["cache_max_mb"] = int(min(MAX_CACHE_MB, max(MIN_CACHE_MB, cap)))
+    out["areas"] = areas.read_settings(raw.get("areas"), base.get("areas") or {}, url_problem, out["allow_user_layers"], out["allow_local_sources"])
     return out
 
 
@@ -368,7 +376,7 @@ def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, st
     if not isinstance(changes, dict):
         return None, "changes must be an object"
     for name in changes:
-        if name not in ("layers", "keys", "cache_max_mb", "allow_user_layers", "allow_local_sources", "user_layers", "resume"):
+        if name not in ("layers", "keys", "cache_max_mb", "allow_user_layers", "allow_local_sources", "user_layers", "resume", "areas", "user_areas"):
             return None, f"{name}: unknown setting"
     out = {
         "layers": {k: dict(v) for k, v in settings["layers"].items()}, "keys": dict(settings["keys"]), "cache_max_mb": settings["cache_max_mb"],
@@ -381,6 +389,9 @@ def merge_settings(settings: dict, changes, base: dict) -> tuple[dict | None, st
             if not isinstance(changes[name], bool):
                 return None, f"{name}: true or false"
             out[name] = changes[name]
+    out["areas"], problem = areas.merge_settings(settings.get("areas") or areas.empty_settings(), changes, base.get("areas") or {}, url_problem, out["allow_user_layers"], out["allow_local_sources"])
+    if problem:
+        return None, problem
     if "user_layers" in changes:
         if not isinstance(changes["user_layers"], dict):
             return None, "user_layers: must be an object"
@@ -482,6 +493,7 @@ def masked_settings(settings: dict) -> dict:
         "allow_local_sources": bool(settings.get("allow_local_sources")),
         "user": {"sources": {k: dict(v) for k, v in (user.get("sources") or {}).items()}, "layers": {k: dict(v) for k, v in (user.get("layers") or {}).items()}},
         "paused": {lid: iso(since) for lid, since in (settings.get("paused") or {}).items()},
+        "areas": settings.get("areas") or areas.empty_settings(),
     }
 
 
@@ -1203,10 +1215,18 @@ def effective_catalogue(base: dict, settings: dict) -> dict:
     a built-in layer. Its feed is marked ``user`` so the fetcher guards it.
     """
     user = settings.get("user") or {}
-    if not settings.get("allow_user_layers") or not user.get("layers"):
+    area_settings = settings.get("areas") or {}
+    own_areas = (area_settings.get("user") or {}).get("feeds") or {}
+    allowed = bool(settings.get("allow_user_layers"))
+    if not allowed or not (user.get("layers") or own_areas):
         return base
-    out = {"contract": base["contract"], "sources": dict(base["sources"]), "layers": {k: dict(v) for k, v in base["layers"].items()}, "aliases": dict(base["aliases"])}
-    for lid, layer in user["layers"].items():
+    out = {"contract": base["contract"], "sources": dict(base["sources"]), "layers": {k: dict(v) for k, v in base["layers"].items()}, "aliases": dict(base["aliases"]),
+           "areas": areas.effective(base.get("areas") or {}, area_settings, allowed)}
+    for fid in own_areas:
+        source = (area_settings["user"].get("sources") or {}).get(fid)
+        if fid not in base["sources"] and fid not in base["layers"] and isinstance(source, dict):
+            out["sources"][fid] = source
+    for lid, layer in (user.get("layers") or {}).items():
         source = (user.get("sources") or {}).get(lid)
         if lid in base["layers"] or lid in base["sources"] or not isinstance(source, dict):
             continue

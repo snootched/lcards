@@ -1,6 +1,6 @@
 """Weather layers: the ``lcards/weather/*`` websocket commands.
 
-Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe`` (the
+Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe``, ``areas`` (the
 contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
 ``refresh``, ``user_layer/test``. A provider key never leaves the server: ``settings/get`` reports
 only that one is stored.
@@ -159,6 +159,15 @@ async def ws_weather_refresh(hass: HomeAssistant, connection, msg: dict) -> None
         connection.send_result(msg["id"], {"layers": manager.refresh(lid)})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/areas"})
+@websocket_api.async_response
+async def ws_weather_areas(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/areas: the area feeds, each with enabled, its credit and how its last fetch went."""
+    manager = _manager(hass, connection, msg)
+    if manager is not None:
+        connection.send_result(msg["id"], {"contract": policy.CONTRACT, "feeds": manager.area_list()})
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/user_layer/test", vol.Required("layer"): _LAYER, vol.Required("entry"): dict})
 @websocket_api.async_response
 async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -170,5 +179,5 @@ async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict)
 
 COMMANDS = (
     ws_weather_catalogue, ws_weather_frames, ws_weather_request, ws_weather_status, ws_weather_subscribe,
-    ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh, ws_weather_user_layer_test,
+    ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh, ws_weather_user_layer_test, ws_weather_areas,
 )

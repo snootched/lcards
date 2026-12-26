@@ -24,7 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
 from ..const import DOMAIN, DOMAIN_VERSION
-from . import cache, policy, reproject
+from . import areas, cache, policy, reproject
 from .fetcher import FetchError, async_get, async_get_guarded, guarded_session
 from .store import WeatherStore
 
@@ -38,6 +38,55 @@ USE_WRITE_EVERY = 600.0
 RETRY_AFTER = 10
 # The layer name a test of a user layer runs under: nothing of it is stored.
 TRIAL = "user__trial"
+# An area feed counts as in use this long after the last page asked for it (a page that
+# cannot hold a subscription open still keeps it fresh)
+AREA_USE = 900.0
+
+
+def _areas_file(root: str, fid: str) -> str | None:
+    import os  # noqa: PLC0415
+
+    # (the id becomes a file name: only one that is a feed id)
+    return os.path.join(root, "areas", f"{fid}.json") if areas.valid_id(fid) else None
+
+
+def _write_areas(root: str, fid: str, held: dict | None) -> None:
+    """Keep a feed's areas for the next start, or remove them (blocking)."""
+    import os  # noqa: PLC0415
+
+    path = _areas_file(root, fid)
+    if path is None:
+        return
+    try:
+        if held is None:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(held, handle, separators=(",", ":"))
+        os.replace(path + ".tmp", path)
+    except OSError:
+        _LOGGER.debug("LCARdS weather: could not write the areas of %s", fid, exc_info=True)
+
+
+def _read_areas(root: str, fids: list) -> dict:
+    """The areas kept for each feed (blocking); a file that does not read is skipped."""
+    import os  # noqa: PLC0415
+
+    out = {}
+    for fid in fids:
+        path = _areas_file(root, fid)
+        if path is None or not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                held = json.load(handle)
+            if isinstance(held.get("areas"), list) and isinstance(held.get("fetched"), (int, float)):
+                out[fid] = {"areas": held["areas"], "fetched": float(held["fetched"]), "dropped": int(held.get("dropped") or 0)}
+        except (OSError, ValueError, AttributeError):
+            continue
+    return out
 
 
 class WeatherManager:
@@ -51,6 +100,10 @@ class WeatherManager:
         self.root = root
         self._guarded = None           # the session user layers are fetched with
         self._trial: dict | None = None  # a test of a user layer in progress: its scratch index, state and result
+        self._area_state: dict = {}    # area feed -> {"next", "failures", "error", "fetched", "areas", "dropped"}
+        self._area_subs: dict = {}     # area feed -> open subscriptions naming it
+        self._area_used: dict = {}     # area feed -> when a page last asked for it
+        self._area_busy: set = set()
         self._user_budget: dict = {}   # host -> {"frames", "requests"} of user layers
         self.store = WeatherStore(hass, catalogue)
         self.indexes: dict = {}
@@ -84,6 +137,10 @@ class WeatherManager:
             for frame in index["frames"]:
                 if frame.pop("rebuilt", False) and extent:
                     frame["extent"] = extent
+        # the areas fetched before the restart show at once
+        held = await self.hass.async_add_executor_job(_read_areas, self.root, list(self.feeds))
+        for fid, kept in held.items():
+            self._ast(fid).update(kept)
         self._unsub = async_track_time_interval(self.hass, self._tick, TICK)
 
     async def async_stop(self) -> None:
@@ -142,7 +199,12 @@ class WeatherManager:
     def hold(self, layers: list):
         """Keep layers in use while a subscription is open; returns the release."""
         held = [lid for lid in {self.layer_id(x) for x in layers} if lid]
+        feeds = [fid for fid in {str(x) for x in layers} if fid in self.feeds]
         now = time.time()
+        for fid in feeds:
+            if not self._area_subs.get(fid):
+                self._ast(fid)["next"] = min(self._ast(fid)["next"], now)
+            self._area_subs[fid] = self._area_subs.get(fid, 0) + 1
         for lid in held:
             # Only a layer that comes into use is looked at now: one that already was keeps its
             # schedule, however often pages subscribe again (a card showing and hiding a layer).
@@ -158,6 +220,10 @@ class WeatherManager:
                 self._subs[lid] = max(0, self._subs.get(lid, 0) - 1)
                 if not self._subs[lid]:
                     self._released[lid] = now
+            for fid in feeds:
+                self._area_subs[fid] = max(0, self._area_subs.get(fid, 0) - 1)
+                if not self._area_subs[fid]:
+                    self._area_used[fid] = now
 
         return _release
 
@@ -172,6 +238,87 @@ class WeatherManager:
             if folder:
                 self.hass.async_add_executor_job(_write_index_quietly, folder, dict(index, frames=list(index["frames"])))
 
+    # ── Area feeds (outlines on a map: areas.py) ─────────────────────────────
+
+    @property
+    def feeds(self) -> dict:
+        return self.catalogue.get("areas") or {}
+
+    def _ast(self, fid: str) -> dict:
+        return self._area_state.setdefault(fid, {"next": 0.0, "failures": 0, "error": None, "fetched": None, "areas": [], "dropped": 0})
+
+    def area_enabled(self, fid: str) -> bool:
+        return bool(((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("enabled"))
+
+    def area_list(self) -> dict:
+        return areas.public_feeds(self.feeds, self.settings["areas"], self.catalogue["sources"], self._area_state)
+
+    def area_answer(self, fid: str, asked_language) -> tuple[str, dict | None, str | None]:
+        """("unknown" | "disabled" | "ok", the page's answer, its tag). Asking counts as use."""
+        feed = self.feeds.get(fid)
+        if feed is None:
+            return "unknown", None, None
+        if not self.area_enabled(fid):
+            return "disabled", None, None
+        now = time.time()
+        state = self._ast(fid)
+        if not self._area_subs.get(fid) and now - self._area_used.get(fid, 0.0) > AREA_USE:
+            state["next"] = min(state["next"], now)  # it comes into use: looked at on the next tick
+        self._area_used[fid] = now
+        setting = ((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("language", "auto")
+        lang = areas.language(setting, asked_language, tuple(feed.get("languages") or ("en",)))
+        # (what has ended since the fetch is left out without asking again)
+        current = [a for a in state["areas"] if a.get("until") is None or a["until"] > now]
+        payload = areas.public(fid, current, lang, state["fetched"], state["dropped"])
+        payload["contract"] = policy.CONTRACT
+        if state["error"]:
+            payload["error"] = state["error"]
+        return "ok", payload, areas.etag(payload)
+
+    async def _check_areas(self, fid: str, feed: dict) -> None:
+        """One scheduled fetch of an area feed: read, thinned, kept, and announced when the set changed."""
+        state = self._ast(fid)
+        now = time.time()
+        outcome = None
+        try:
+            request = {"url": feed["url"], "params": dict(feed.get("params") or {}), "headers": {"User-Agent": policy.user_agent(DOMAIN_VERSION)}}
+            if not self._spend(request["url"], now) or (feed.get("user") and not self._spend_user(request["url"], now)):
+                outcome = "wait"
+            else:
+                async with self._slots:
+                    status, _headers, body = await self._send({"user": bool(feed.get("user")), "source": feed["source"]}, request, areas.MAX_BYTES + 1)
+                if status != 200:
+                    outcome = f"status {status}"
+                else:
+                    read, dropped, problem = await self.hass.async_add_executor_job(areas.digest, body, feed["reader"], now)
+                    if problem:
+                        outcome = problem
+                    else:
+                        before = json.dumps(state["areas"], sort_keys=True)
+                        state.update(areas=read, dropped=dropped, fetched=now)
+                        await self.hass.async_add_executor_job(_write_areas, self.root, fid, {"fetched": now, "areas": read, "dropped": dropped})
+                        if json.dumps(read, sort_keys=True) != before:
+                            self.hass.bus.async_fire(EVENT, {"action": "weather_areas", "feed": fid})
+        except FetchError as err:
+            outcome = policy.redact(err, self._keys())
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - one feed's trouble must not stop the schedule
+            _LOGGER.exception("LCARdS: weather areas %s", fid)
+            outcome = f"{type(err).__name__}: {err}"
+        finally:
+            self._area_busy.discard(fid)
+        now = time.time()
+        if outcome is None:
+            state.update(failures=0, error=None, next=policy.next_check(now, feed["refresh"], random.random()))
+        elif outcome == "wait":
+            state["next"] = policy.next_check(now, feed["refresh"], random.random())
+        else:
+            state["failures"] += 1
+            if state["failures"] == 1:
+                _LOGGER.warning("LCARdS: weather areas %s could not be fetched: %s", fid, outcome)
+            state.update(error=outcome, next=now + policy.retry_delay(state["failures"]))
+
     # ── Schedule ─────────────────────────────────────────────────────────────
 
     @callback
@@ -185,6 +332,14 @@ class WeatherManager:
                 continue
             self._busy.add(layer)
             self._spawn(self._check(layer, feed))
+        for fid, feed in self.feeds.items():
+            state = self._ast(fid)
+            if fid in self._area_busy or not self.area_enabled(fid) or state["next"] > now:
+                continue
+            if not self._area_subs.get(fid) and now - self._area_used.get(fid, 0.0) > AREA_USE:
+                continue
+            self._area_busy.add(fid)
+            self._spawn(self._check_areas(fid, feed))
 
     async def _check(self, layer: str, feed: dict, force: bool = False) -> None:
         """One scheduled look at a layer: the newest frame first, else one older frame."""
@@ -698,6 +853,7 @@ class WeatherManager:
         """Merge settings; a layer switched off loses its frames, and the schedule looks again."""
         before = {lid: e.get("enabled") for lid, e in self.settings["layers"].items()}
         local = self.settings["allow_local_sources"]
+        areas_on = {fid for fid in self.feeds if self.area_enabled(fid)}
         had = {key: json.dumps((self.settings["user"]["layers"].get(key[1]) or {}).get("fetch"), sort_keys=True) for key in self.indexes if key[1].startswith(policy.USER_PREFIX)}
         error = await self.store.async_merge(changes)
         if error:
@@ -719,6 +875,14 @@ class WeatherManager:
             if before.get(lid) and not entry.get("enabled"):
                 await self.async_clear(lid)
             self._st(lid)["next"] = 0.0
+        # An area feed that is gone or switched off keeps nothing; one switched on is looked at now.
+        for fid in list(self._area_state):
+            if fid not in self.feeds or not self.area_enabled(fid):
+                self._area_state.pop(fid, None)
+                await self.hass.async_add_executor_job(_write_areas, self.root, fid, None)
+        for fid in self.feeds:
+            if self.area_enabled(fid) and fid not in areas_on:
+                self._ast(fid)["next"] = min(self._ast(fid)["next"], time.time())
         await self._evict()
         # Open pages read the catalogue again: what is enabled, and from which source, may have changed.
         self.hass.bus.async_fire(EVENT, {"action": "weather_settings"})
