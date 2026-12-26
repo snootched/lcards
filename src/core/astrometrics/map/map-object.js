@@ -265,8 +265,28 @@ export function buildMap(cfg, ctx) {
     /** The place names in view, as points of this object: the card's label layer draws and spaces them */
     const namePoints = () => {
         if (streets) {
+            const id = String(cfg.id ?? 'map');
             const word = { loading: 'LOADING STREET MAP', busy: 'STREET MAP IN USE ON ANOTHER CARD', failed: 'NO STREET MAP', lost: 'NO STREET MAP' }[streetWas];
-            return word ? [{ id: `${String(cfg.id ?? 'map')}.state`, object: cfg.id, xyz: [0, 0, 0], label: word, style: 'minor', color: COLORS.names, marker: 'none', priority: 90, tap_action: { action: 'none' } }] : [];
+            if (word) return [{ id: `${id}.state`, object: cfg.id, xyz: [0, 0, 0], label: word, style: 'minor', color: COLORS.names, marker: 'none', priority: 90, tap_action: { action: 'none' } }];
+            if (parts.names.show === false || !street || !streetChunk || !streetWant) return [];
+            // The names of places are the card's own labels: level and readable however the map is
+            // turned (street names are in the map's picture and turn with their streets)
+            const inView = [];
+            for (const p of street.places()) {
+                const [x, zz] = lonLatOnPlane(frame, p.lon, p.lat);
+                if (x >= nameRect.x0 && x <= nameRect.x1 && zz >= nameRect.z0 && zz <= nameRect.z1 && Math.abs(x) <= clipW && Math.abs(zz) <= clipD) inView.push({ ...p, x, z: zz });
+            }
+            const used = new Set();
+            return streetChunk.streetPlaces(inView, streetWant.zoom).map((/** @type {any} */ p) => {
+                let slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || '_';
+                while (used.has(slug)) slug += '_';
+                used.add(slug);
+                return {
+                    id: `${id}.name.${slug}`, object: cfg.id, xyz: [p.x, 0, p.z], label: p.name.toUpperCase(),
+                    style: parts.names.style ?? (p.rank === 0 ? 'major' : p.rank === 1 ? 'minor' : 'tiny'), color: parts.names.color ?? COLORS.names,
+                    marker: 'none', priority: 40 - p.rank * 6, tap_action: { action: 'none' }
+                };
+            });
         }
         if (parts.names.show === false || !detail.names) return [];
         const id = String(cfg.id ?? 'map');
@@ -435,7 +455,7 @@ export function buildMap(cfg, ctx) {
             await Promise.all(now.font.map((family) => globalThis.document?.fonts?.load?.(`16px "${family}"`).catch(() => {})));
             if (gone || !streetWant) { streetAsked = false; return; }
             street = streetChunk.acquireStreetMap(out, {
-                style: now.style(), styleKey: now.key, view: streetWant, onRender: streetDrawn,
+                style: now.style(), styleKey: now.key, view: streetWant, onRender: streetDrawn, onIdle: () => { if (!gone) { namesDue = true; ctx.requestFrame(); } },
                 request: (/** @type {string} */ url) => (tokenNow && url.includes(`${MAP_TILES_PATH}/`) ? { url, headers: { [TOKEN_HEADER]: tokenNow } } : { url })
             });
             if (!street) {

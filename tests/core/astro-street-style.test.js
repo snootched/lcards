@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { streetStyle, streetView, ROAD_CLASSES, STREET_MAX_ZOOM } from '../../src/core/astrometrics/map/street/street-style.js';
+import { streetStyle, streetView, streetPlaces, ROAD_CLASSES, STREET_MAX_ZOOM } from '../../src/core/astrometrics/map/street/street-style.js';
 import { lonLatToWorld } from '../../src/core/astrometrics/map/tile-math.js';
 
 const colors = { ground: '#000', water: '#012', shore: '#9cf', rivers: '#9cf', borders: '#f90', states: '#c9c', roads: '#fc9', names: '#fff' };
@@ -21,7 +21,8 @@ test('the style: one source on Home Assistant, no glyph address, every text in t
     assert.equal(style.sprite, undefined);
     assert.ok(!JSON.stringify(style).includes('https://'));
     const symbols = style.layers.filter((l) => l.type === 'symbol');
-    assert.ok(symbols.length >= 4);
+    // street names only: the names of places are the card's own labels (streetPlaces)
+    assert.deepEqual(symbols.map((l) => l.id), ['street-names']);
     for (const l of symbols) {
         assert.deepEqual(l.layout['text-font'], ['Antonio']);
         assert.equal(l.layout['text-transform'], 'uppercase');
@@ -51,7 +52,6 @@ test('the style: roads by class, a motorway over the street it crosses, borders 
 test('the style: a part set false is left out', () => {
     const ids = (show) => streetStyle({ tiles, colors, show }).layers.map((l) => l.id);
     assert.ok(!ids({ roads: false }).some((id) => id.startsWith('road-') || id === 'buildings' || id === 'rail' || id === 'street-names'));
-    assert.ok(ids({ roads: false }).includes('names-cities'));
     assert.ok(!ids({ names: false }).some((id) => id.startsWith('names-') || id === 'street-names'));
     assert.ok(!ids({ water: false }).some((id) => id === 'sea' || id === 'lakes'));
     assert.ok(!ids({ rivers: false }).includes('rivers'));
@@ -75,4 +75,23 @@ test('the view: a square of the map on the canvas', () => {
 test('the style: several fonts are a list, the first the page has is used', () => {
     const style = streetStyle({ tiles, colors, font: ['Tungsten', 'Antonio'] });
     for (const l of style.layers.filter((x) => x.type === 'symbol')) assert.deepEqual(l.layout['text-font'], ['Tungsten', 'Antonio']);
+});
+
+test('the places a street map names: by kind as the view closes in, cities first, one label a name', () => {
+    const places = [
+        { name: 'Smallville', kind: 'village', population: 900 },
+        { name: 'Toronto', kind: 'city', population: 2_800_000 },
+        { name: 'Downtown', kind: 'suburb', population: 0 },
+        { name: 'Oakville', kind: 'town', population: 210_000 },
+        { name: 'Toronto', kind: 'city', population: 2_800_000 },
+        { name: 'Milton', kind: 'town', population: 130_000 },
+        { name: 'A farm', kind: 'farm', population: 0 }
+    ];
+    const names = (zoom, count) => streetPlaces(places, zoom, count).map((p) => p.name);
+    assert.deepEqual(names(5), ['Toronto']);
+    assert.deepEqual(names(8), ['Toronto', 'Oakville', 'Milton']);
+    assert.deepEqual(names(10.5), ['Toronto', 'Oakville', 'Milton', 'Smallville']);
+    assert.deepEqual(names(13), ['Toronto', 'Oakville', 'Milton', 'Smallville', 'Downtown']);
+    assert.deepEqual(names(13, 2), ['Toronto', 'Oakville']);
+    assert.deepEqual(streetPlaces(places, 13).map((p) => p.rank), [0, 1, 1, 2, 3]);
 });

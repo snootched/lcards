@@ -46,6 +46,10 @@ test('a street map starts, draws its picture on the plane, and asks only Home As
         return n;
     });
     await expect.poll(lit, { timeout: 30_000 }).toBeGreaterThan(40);
+    // the names of places are the card's own labels (level, whatever the map's tilt), read from the tiles MapLibre holds
+    const names = () => page.evaluate(() => /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().labelItems.filter((l) => l.id.startsWith('town.name.')).map((l) => l.fields?.[0]?.text ?? ''));
+    await expect.poll(async () => (await names()).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    expect((await names()).some((n) => n.startsWith('CAPITAL ') || n === 'EVERYWHERE')).toBe(true);
     // a point by latitude and longitude stands on a street map too
     const centre = await page.evaluate(() => { const p = /** @type {any} */ (document.querySelector('#mount > *'))._scene.debug().world.places.get('centre'); return p ? Math.hypot(p.x, p.z) : null; });
     expect(centre).toBeLessThan(0.01);

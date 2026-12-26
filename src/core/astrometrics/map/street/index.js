@@ -7,4 +7,4 @@
  * @module core/astrometrics/map/street
  */
 export { acquireStreetMap, streetMapHeld, clearStreetMap, STREET_PIXELS } from './street-map.js';
-export { streetStyle, streetView, ROAD_CLASSES, STREET_MAX_ZOOM } from './street-style.js';
+export { streetStyle, streetView, streetPlaces, ROAD_CLASSES, PLACE_KINDS, STREET_MAX_ZOOM } from './street-style.js';

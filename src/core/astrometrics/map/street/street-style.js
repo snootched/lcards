@@ -2,7 +2,7 @@
  * @fileoverview The street map's style document: what MapLibre draws from Home
  * Assistant's vector map tiles (the Shortbread layers), in the colours it is given.
  * Black ground, water a dark fill with a shore line, roads and borders as lines that
- * widen as the view closes in, buildings a faint fill, names in the card's own font.
+ * widen as the view closes in, buildings a faint fill, street names in the card's own font.
  *
  * The style names no glyph address, so MapLibre draws every letter with a font of the
  * page (`font`, a CSS family): the map's names are in the LCARS font, and no font file
@@ -36,6 +36,39 @@ export const ROAD_CLASSES = /** @type {const} */ ([
     { id: 'minor', kinds: ['residential', 'unclassified', 'living_street', 'pedestrian', 'busway'], minzoom: 12, opacity: 0.45, width: [12, 0.4, 14, 1.2, 18, 10] },
     { id: 'service', kinds: ['service', 'track', 'footway', 'path', 'cycleway', 'steps'], minzoom: 14, opacity: 0.3, width: [14, 0.4, 18, 4] }
 ]);
+
+/**
+ * The kinds of place that are named, with the zoom each appears at, the most important
+ * first. Place names are not in the style: the card draws them as its own labels, so
+ * they stay level and readable while the map turns and tilts under them (street names
+ * are part of the map and turn with their streets).
+ */
+export const PLACE_KINDS = /** @type {const} */ ([
+    { kinds: ['capital', 'state_capital', 'city'], minzoom: 3 },
+    { kinds: ['town'], minzoom: 7 },
+    { kinds: ['village', 'hamlet'], minzoom: 10 },
+    { kinds: ['suburb', 'quarter', 'neighbourhood'], minzoom: 11 }
+]);
+
+/**
+ * The places a street map names at a zoom: the kinds that show there, the most important
+ * kind first and the largest place first within a kind, one label a name.
+ * @template {{ name: string, kind: string, population: number }} P
+ * @param {P[]} places
+ * @param {number} zoom
+ * @param {number} [count]
+ * @returns {(P & { rank: number })[]} `rank`: 0 for a city, rising for smaller kinds
+ */
+export function streetPlaces(places, zoom, count = 24) {
+    const rankOf = (/** @type {string} */ kind) => PLACE_KINDS.findIndex((k) => zoom >= k.minzoom && /** @type {readonly string[]} */ (k.kinds).includes(kind));
+    const seen = new Set();
+    return places
+        .map((p) => ({ ...p, rank: rankOf(p.kind) }))
+        .filter((p) => p.rank >= 0 && p.name)
+        .sort((a, b) => a.rank - b.rank || b.population - a.population || a.name.localeCompare(b.name))
+        .filter((p) => !seen.has(p.name) && seen.add(p.name))
+        .slice(0, Math.max(0, count));
+}
 
 /**
  * @param {Object} o
@@ -105,20 +138,6 @@ export function streetStyle({ tiles, colors, font = 'sans-serif', show = {}, att
                 minzoom: 13,
                 layout: { ...lettering, 'symbol-placement': 'line', 'text-field': name, 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 18, 15] },
                 paint: { ...text, 'text-opacity': 0.75 }
-            }));
-        }
-        /** @type {[string, string[], number, number, number][]} id, kinds, the zoom it appears at, and its size there and at zoom 16 */
-        const places = [
-            ['districts', ['suburb', 'quarter', 'neighbourhood'], 11, 10, 15],
-            ['villages', ['village', 'hamlet'], 10, 10, 15],
-            ['towns', ['town'], 7, 11, 20],
-            ['cities', ['city', 'capital', 'state_capital'], 3, 12, 28]
-        ];
-        for (const [id, kinds, minzoom, small, large] of places) {
-            layers.push(layer(`names-${id}`, 'symbol', 'place_labels', {
-                minzoom, filter: kindIn(kinds),
-                layout: { ...lettering, 'text-field': name, 'text-size': ['interpolate', ['linear'], ['zoom'], minzoom, small, 16, large], 'text-max-width': 9 },
-                paint: text
             }));
         }
     }
