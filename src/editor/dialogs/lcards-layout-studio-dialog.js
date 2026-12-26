@@ -112,6 +112,7 @@ export class LCARdSLayoutStudioDialog extends LitElement {
             _starterMessage: { state: true },
             _trying:        { state: true },
             _catalogue:     { state: true },
+            _areaFeeds:     { state: true },
         };
     }
 
@@ -144,6 +145,8 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         this._trying = null;
         /** @type {any} the weather catalogue, null until read (or without the integration) */
         this._catalogue = null;
+        /** The area feeds the integration lists (`lcards/weather/areas`), or null @type {Record<string, any> | null} */
+        this._areaFeeds = null;
         /** @type {Map<string, any>} declarations of the consoles the starters built, sent on Save */
         this._declarations = new Map();
         /** @type {any} */
@@ -159,6 +162,10 @@ export class LCARdSLayoutStudioDialog extends LitElement {
         Promise.resolve(window.lcards?.core?.weatherLayerService?.catalogue?.(true)).then((catalogue) => {
             if (catalogue?.layers) this._catalogue = catalogue;
         }, () => { /* no integration: the starter takes the ids as written */ });
+        // the area feeds (weather alert areas): what a console starter's alert question offers
+        Promise.resolve(this.hass?.connection?.sendMessagePromise?.({ type: 'lcards/weather/areas' })).then((/** @type {any} */ reply) => {
+            if (reply?.feeds) this._areaFeeds = reply.feeds;
+        }, () => { /* no integration, or one from before area feeds: the feed's id is typed */ });
     }
 
     disconnectedCallback() {

@@ -11,7 +11,7 @@ import { getSchemaEntries, BUILTIN_OPTIONS } from '../../scripts/lib/card-schema
 import { buildRegistries } from '../../scripts/lib/registries.js';
 import { createConfigValidator } from '../../scripts/lib/config-validator.js';
 import { LAYOUT_STARTERS, LAYOUT_STARTER_KINDS, layoutStarterById, layoutStarterParams, applyLayoutStarter } from '../../src/core/layout-starters/index.js';
-import { consoleLayers, consoleDeclaration, consolePlaces, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
+import { consoleLayers, consoleDeclaration, consolePlaces, consoleFeed, consoleSources, feedCovering, NO_WEATHER } from '../../src/core/layout-starters/console-weather.js';
 
 const checker = createConfigValidator({ entries: getSchemaEntries(BUILTIN_OPTIONS), registries: await buildRegistries() });
 const issues = (config) => checker.validateConfig(config).filter((i) => i.severity !== 'info').map((i) => `${i.severity} ${i.path}: ${i.message}`);
@@ -28,7 +28,7 @@ test('the registry: every starter has what a gallery shows and a builder', () =>
     for (const s of LAYOUT_STARTERS) {
         assert.match(s.id, /^[a-z0-9_]+$/);
         assert.ok(LAYOUT_STARTER_KINDS.some((k) => k.kind === s.kind), `${s.id}: a kind the gallery has a group for`);
-        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'layers', 'places'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
+        for (const p of s.params) assert.ok(['text', 'number', 'entity', 'layers', 'places', 'area_feed'].includes(p.type), `${s.id}.${p.key}: a type the Studio has a field for`);
         for (const k of ['title', 'summary', 'description', 'icon']) assert.equal(typeof s[k], 'string', `${s.id}.${k}`);
         assert.ok(!/\u2014/.test(JSON.stringify(s)), 'no em dashes in what a user reads');
         assert.equal(typeof s.build, 'function');
@@ -325,4 +325,89 @@ test('controls and the globe meet on the same keys, with the declared defaults i
     assert.deepEqual(flat(bare.view.cards).filter((c) => c.entity_key), []);
     assert.deepEqual(issues({ views: [bare.view] }), []);
     assert.equal(flat(bare.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects[0].layers.length, 0);
+});
+
+test('alert areas and lightning: a toggle each, the feed on the globe and on the regional map as one selection, a panel on the tapped alert', () => {
+    const out = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'Blitzortung, usgs_earthquakes_feed, blitzortung' });
+    const cards = flat(out.view.cards);
+    const globe = cards.find((c) => c.type === 'custom:lcards-astrometrics-card');
+    // both toggles start on, and are declared (what is tapped is not: it belongs to the display)
+    assert.deepEqual(out.declaration.keys['alerts.on'], { type: 'boolean', default: true });
+    assert.deepEqual(out.declaration.keys['lightning.on'], { type: 'boolean', default: true });
+    assert.ok(!Object.keys(out.declaration.keys).some((k) => k.startsWith('alert.')));
+    const column = cards.find((c) => c.id === 'wx_layers');
+    assert.deepEqual(column.cards.slice(-2).map((c) => [c.id, c.text.label.content, c.tap_action]), [
+        ['wx_alerts', 'ALERTS', { action: 'set-state', key: 'alerts.on', toggle: true, default: true }],
+        ['wx_lightning', 'LIGHTNING', { action: 'set-state', key: 'lightning.on', toggle: true, default: true }],
+    ]);
+    assert.equal(column.layout['grid-template-rows'].split(' ').length, column.cards.length + 2, 'a row for each card, and the rest');
+    // the feed is drawn on the globe and on the regional map; a tap on either writes the same keys
+    const areas = globe.objects.filter((o) => o.type === 'areas');
+    assert.deepEqual(areas.map((o) => [o.id, o.object, o.feed, o.select_key]), [['wx_alerts_earth', 'wx_earth', 'alerts_canada', 'alert'], ['wx_alerts_region', 'wx_region', 'alerts_canada', 'alert']]);
+    for (const o of areas) assert.deepEqual(o.visible, { when: { key: 'alerts.on', state: true, default: true } });
+    // each shows with what it stands on: the same opacity on the level as the globe and the map have
+    const [earth] = globe.objects, region = globe.objects.find((o) => o.id === 'wx_region');
+    assert.deepEqual(areas[0].opacity, earth.opacity);
+    assert.deepEqual(areas[1].opacity, region.opacity);
+    // lightning: one set of dots on each, from the sources named (once each, lowercase)
+    const dots = globe.objects.filter((o) => o.type === 'geo_locations');
+    assert.deepEqual(dots.map((o) => [o.id, o.object, o.source]), [['wx_lightning_earth', 'wx_earth', ['blitzortung', 'usgs_earthquakes_feed']], ['wx_lightning_region', 'wx_region', ['blitzortung', 'usgs_earthquakes_feed']]]);
+    for (const o of dots) assert.deepEqual(o.visible, { when: { key: 'lightning.on', state: true, default: true } });
+    // each stands after what it is drawn on
+    const order = globe.objects.map((o) => o.id);
+    assert.ok(order.indexOf('wx_alerts_earth') > order.indexOf('wx_earth') && order.indexOf('wx_alerts_region') > order.indexOf('wx_region'));
+    // the panel: the tapped alert's title, area and end, from the keys the tap writes; a line while nothing is tapped
+    const panel = cards.filter((c) => String(c.id).startsWith('wx_alert_'));
+    assert.deepEqual(panel.map((c) => [c.id, c.text.label.content, c.text.value.content]), [
+        ['wx_alert_title', 'ALERT', '{console:alert.title}'], ['wx_alert_area', 'AREA', '{console:alert.area}'], ['wx_alert_until', 'UNTIL', '{console:alert.until}'],
+    ]);
+    assert.deepEqual(panel[0].text.none.show, { when: { key: 'alert.id', state: '', default: true } });
+    for (const c of panel) assert.equal(c.console, 'wx');
+    const local = cards.find((c) => c.id === 'wx_local');
+    assert.equal(local.layout['grid-template-rows'], '56px 28px repeat(4, 56px) minmax(0, 1fr) 56px 40px 40px');
+    // every other key a control writes or a display follows is declared
+    const followed = JSON.stringify(out.view).match(/"key":"([^"]+)"/g).map((m) => m.slice(7, -1));
+    for (const key of new Set(followed)) assert.ok(key in out.declaration.keys || key === 'time.offset_h.playing' || key.startsWith('alert.'), `${key} is declared`);
+    // clean in the config checker, in every arrangement and with the globe alone
+    for (const arrangement of ['tablet', 'desktop', 'phone']) assert.deepEqual(issues({ views: [build({ places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', arrangement }).view] }), [], arrangement);
+    const orbit = build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', lightning: 'blitzortung', zoom: 'none' });
+    assert.deepEqual(issues({ views: [orbit.view] }), []);
+    const alone = flat(orbit.view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card').objects;
+    assert.deepEqual(alone.map((o) => [o.type, o.opacity]), [['sphere', undefined], ['areas', undefined], ['geo_locations', undefined]], 'with no map there is one of each, always shown');
+    // no place has weather: the panel stands right under the place's two lines, and the room left is under it
+    const dry = build({ console_id: 'wx', places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto' }], alerts: 'alerts_canada' });
+    const dryLocal = flat(dry.view.cards).find((c) => c.id === 'wx_local');
+    assert.equal(dryLocal.layout['grid-template-rows'], '56px 28px 56px 40px 40px minmax(0, 1fr)');
+    assert.equal(dryLocal.layout['grid-template-rows'].replace('minmax(0, 1fr)', 'rest').split(' ').length, dryLocal.cards.length + 1, 'a row for each card, and the rest');
+    // with no place there is still a panel for the tapped alert
+    const bare = build({ console_id: 'wx', places: [], alerts: 'alerts_canada' });
+    assert.deepEqual(flat(bare.view.cards).find((c) => c.id === 'wx_local').cards.map((c) => c.id), ['wx_alert_title', 'wx_alert_area', 'wx_alert_until']);
+    assert.deepEqual(issues({ views: [bare.view] }), []);
+});
+
+test('alert areas and lightning are asked for: none unless a feed covers home, or this Home Assistant has lightning', () => {
+    // nothing asked, nothing built
+    const plain = build({ console_id: 'wx', places: PLACES });
+    assert.ok(!flat(plain.view.cards).some((c) => /alert|lightning/.test(String(c.id))));
+    assert.ok(!('alerts.on' in plain.declaration.keys) && !('lightning.on' in plain.declaration.keys));
+    assert.deepEqual([consoleFeed('alerts_canada'), consoleFeed('user_my_alerts'), consoleFeed('none'), consoleFeed(''), consoleFeed('Not A Feed'), consoleFeed(null)], ['alerts_canada', 'user_my_alerts', '', '', '', '']);
+    assert.deepEqual(consoleSources(' blitzortung,  USGS_earthquakes_feed\nblitzortung, bad name! '), ['blitzortung', 'usgs_earthquakes_feed']);
+    assert.deepEqual(consoleSources(['gdacs']), ['gdacs']);
+    assert.deepEqual(consoleSources(''), []);
+    // a feed is the answer where its coverage holds home
+    const feeds = { alerts_canada: { name: 'Weather alerts, Canada', coverage: [-145.27, 37.3, -48.11, 87.61] }, user_no_box: { name: 'Mine', coverage: null } };
+    assert.equal(feedCovering(feeds, 43.65, -79.38), 'alerts_canada');
+    assert.equal(feedCovering(feeds, 51.5, -0.12), '', 'London is not covered');
+    assert.equal(feedCovering(feeds, 0, 0), '', 'a Home Assistant with no home set is nowhere');
+    assert.equal(feedCovering(null, 43.65, -79.38), '');
+    const home = (lat, lon, more = {}) => ({ config: { latitude: lat, longitude: lon, components: ['map_tiles'] }, states: { 'zone.home': { attributes: { latitude: lat, longitude: lon, friendly_name: 'Home' } }, ...more } });
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue, areas: feeds }).alerts, 'alerts_canada');
+    assert.equal(starter.defaults({ hass: home(51.5, -0.12), catalogue, areas: feeds }).alerts, undefined);
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue }).alerts, undefined, 'an integration without area feeds');
+    // lightning where this Home Assistant has such entities; other geo_location sources are for the user to name
+    const strikes = { 'geo_location.lightning_strike_1': { attributes: { source: 'blitzortung' } }, 'geo_location.quake': { attributes: { source: 'usgs_earthquakes_feed' } } };
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38, strikes), catalogue }).lightning, 'blitzortung');
+    assert.equal(starter.defaults({ hass: home(43.65, -79.38), catalogue }).lightning, undefined);
+    // the questions are there, with None first for the feed
+    assert.deepEqual(starter.params.filter((p) => ['alerts', 'lightning'].includes(p.key)).map((p) => [p.key, p.type, p.default]), [['alerts', 'area_feed', ''], ['lightning', 'text', '']]);
 });

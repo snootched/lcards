@@ -1,6 +1,9 @@
 /**
  * The weather console: a globe with live weather layers, a column of layer
- * controls, local readouts and a timeline, as one layout of ordinary cards.
+ * controls, local readouts and a timeline, as one layout of ordinary cards. With an area
+ * feed it also draws alert areas on the globe and the regional map, with an ALERTS button
+ * and a panel for the tapped one (`alert.*`, kept on the display); with geo_location
+ * sources, lightning or other events as dots, with a LIGHTNING button.
  *
  * Everything it emits is plain config the user owns afterwards. Controls and
  * the globe meet through a console (`console: <id>`): a field button writes
@@ -114,15 +117,46 @@ export function consolePlaces(list) {
   return out;
 }
 
+/** An area feed's id as written (`alerts_canada`, `user_my_alerts`), or '' @param {any} v @returns {string} */
+export const consoleFeed = (v) => (typeof v === 'string' && /^[a-z0-9]+(_[a-z0-9]+)*$/.test(v.trim()) && v.trim() !== 'none' ? v.trim() : '');
+
+/**
+ * The sources of a `geo_locations` object, from a list or a comma list as text
+ * (`blitzortung`, `usgs_earthquakes_feed`): lowercase, none twice.
+ * @param {any} v @returns {string[]}
+ */
+export function consoleSources(v) {
+  const list = (Array.isArray(v) ? v : String(v ?? '').split(/[,\n]+/)).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z0-9_]{1,64}$/.test(x));
+  return [...new Set(list)];
+}
+
+/**
+ * The area feed that covers a place, of the feeds the integration lists: the first whose
+ * coverage box holds it. '' when none does, or the place is not known.
+ * @param {Record<string, any> | null | undefined} feeds - `lcards/weather/areas` feeds, each with `coverage: [west, south, east, north]`
+ * @param {any} latitude @param {any} longitude
+ * @returns {string}
+ */
+export function feedCovering(feeds, latitude, longitude) {
+  const lat = Number(latitude), lon = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return '';
+  for (const [id, feed] of Object.entries(feeds ?? {})) {
+    const box = /** @type {any} */ (feed)?.coverage;
+    if (Array.isArray(box) && box.length === 4 && lon >= box[0] && lat >= box[1] && lon <= box[2] && lat <= box[3]) return id;
+  }
+  return '';
+}
+
 /**
  * The console's declaration: every key with its type, default and whether it is saved.
  * @param {ReturnType<typeof consoleLayers>} layers
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key, and the point the maps centre on
+ * @param {{ alerts?: boolean, lightning?: boolean }} [extras] - an ALERTS and a LIGHTNING toggle (both start on)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
-export function consoleDeclaration(layers, scope, places = [], zoom = null) {
+export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
   /** @type {Record<string, { type: string, default: any, saved?: boolean }>} */
   const keys = { field: { type: 'string', default: null } };
   if (zoom) {
@@ -139,6 +173,9 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null) {
     if (l.kind === 'overlay') keys[`layer.${l.id}.on`] = { type: 'boolean', default: l.id === 'clouds' };
     keys[`layer.${l.id}.opacity`] = { type: 'number', default: l.opacity };
   }
+  // (what is tapped on an alert area, `alert.*`, is not declared: it belongs to the display it was tapped on)
+  if (extras.alerts) keys['alerts.on'] = { type: 'boolean', default: true };
+  if (extras.lightning) keys['lightning.on'] = { type: 'boolean', default: true };
   // the time offset is never saved: a display left in the past starts at now again
   keys['time.offset_h'] = { type: 'number', default: 0, saved: false };
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
@@ -190,15 +227,17 @@ export default {
     { key: 'places', label: 'Places', type: 'places', default: [{ entity: 'zone.home', name: 'Home', weather: '' }], helper: 'Each place gets a reticle on the globe. Tap one and the readouts on the right show that place\'s weather. The first place is the one selected to begin with' },
     { key: 'zoom', label: 'Zoom levels', type: 'text', default: 'local', options: [{ value: 'local', label: 'Orbit, region and local: a regional map and a street map of the selected place' }, { value: 'region', label: 'Orbit and region: a regional map of the selected place' }, { value: 'none', label: 'Orbit only: the globe' }], helper: 'The maps are drawn from Home Assistant\'s own map tiles (its Map tiles integration, part of a default installation). Without it, choose the globe only' },
     { key: 'detail', label: 'Regional map detail', type: 'text', default: 'medium', options: [{ value: 'low', label: 'Low: coast, large lakes, borders, a few names' }, { value: 'medium', label: 'Medium: also rivers, state borders, motorways' }, { value: 'high', label: 'High: smaller lakes, finer lines, trunk roads, more names' }] },
+    { key: 'alerts', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a panel for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
+    { key: 'lightning', label: 'Lightning and other events', type: 'text', default: '', helper: 'Dots for the geo_location entities of these sources, such as blitzortung (lightning) or usgs_earthquakes_feed: the source names of the integrations you have, comma separated. Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
     { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'tablet', options: [{ value: 'tablet', label: 'Tablet: controls left, readouts right' }, { value: 'desktop', label: 'Desktop: wider side columns' }, { value: 'phone', label: 'Phone: one column' }] }
   ],
   /**
    * Answers the installation gives: the home's longitude, home with the first weather entity as the one place, the enabled layers.
-   * @param {{ hass?: any, catalogue?: any }} context
+   * @param {{ hass?: any, catalogue?: any, areas?: Record<string, any> | null }} context - `areas`: the area feeds the integration lists
    * @returns {Record<string, any>}
    */
-  defaults({ hass, catalogue } = {}) {
+  defaults({ hass, catalogue, areas } = {}) {
     /** @type {Record<string, any>} */
     const out = {};
     const lon = Number(hass?.config?.longitude);
@@ -209,6 +248,12 @@ export default {
     // the maps come from Home Assistant's map tiles: without the integration, the globe alone
     if (Array.isArray(hass?.config?.components) && !hass.config.components.includes('map_tiles')) out.zoom = 'none';
     if (catalogue?.layers) out.layers = Object.entries(catalogue.layers).filter(([, l]) => /** @type {any} */ (l).enabled).map(([id]) => id);
+    // alert areas: on where a feed covers home
+    const covering = feedCovering(areas, home?.attributes?.latitude ?? hass?.config?.latitude, home?.attributes?.longitude ?? hass?.config?.longitude);
+    if (covering) out.alerts = covering;
+    // lightning: the sources of the geo_location entities this Home Assistant has that are lightning (an editor's look, once)
+    const sources = [...new Set(Object.entries(hass?.states ?? {}).filter(([id]) => id.startsWith('geo_location.')).map(([, st]) => String(/** @type {any} */ (st)?.attributes?.source ?? '')).filter((src) => /lightning|blitz/.test(src)))];
+    if (sources.length) out.lightning = sources.join(', ');
     return out;
   },
   /**
@@ -224,7 +269,9 @@ export default {
     const detail = ['low', 'medium', 'high'].includes(params.detail) ? params.detail : 'medium';
     /** The point the maps centre on for a place: its reticle on the globe (a point keeps its latitude and longitude wherever it stands) */
     const pointOf = (/** @type {any} */ p) => `${id}_place_${p.id}`;
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null);
+    const feed = consoleFeed(params.alerts);
+    const sources = consoleSources(params.lightning);
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0 });
     const arrangement = /** @type {keyof typeof GRIDS} */ (Object.prototype.hasOwnProperty.call(GRIDS, params.arrangement) ? params.arrangement : 'tablet');
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
@@ -257,15 +304,36 @@ export default {
     });
     const fields = layers.filter((l) => l.kind === 'field');
     const none = fields.length ? [button('field_none', 'No field', { key: 'field', ...Object.fromEntries(fields.map((l) => [l.id, OFF])), default: ON }, { key: 'field', value: null })] : [];
+    // what is drawn over the layers and has no opacity of its own: alert areas, lightning
+    const extras = [
+      ...(feed ? [button('alerts', 'Alerts', { key: 'alerts.on', active: ON, inactive: OFF, default: ON }, { key: 'alerts.on', toggle: true, default: true })] : []),
+      ...(sources.length ? [button('lightning', 'Lightning', { key: 'lightning.on', active: ON, inactive: OFF, default: ON }, { key: 'lightning.on', toggle: true, default: true })] : [])
+    ];
     const layerColumn = {
       type: 'custom:lcards-layout-card', id: `${id}_layers`, ...place('layers'),
       layout: {
         'grid-gap': '6px',
         'grid-template-columns': 'minmax(0, 1fr)',
-        'grid-template-rows': `${[...rows, ...none].map((_, i) => (i < rows.length && i % 2 ? '18px' : '36px')).join(' ')} minmax(0, 1fr)`
+        'grid-template-rows': `${[...rows, ...none, ...extras].map((_, i) => (i < rows.length && i % 2 ? '18px' : '36px')).join(' ')} minmax(0, 1fr)`
       },
-      cards: [...rows, ...none]
+      cards: [...rows, ...none, ...extras]
     };
+    // An object that stands on the globe or on the regional map shows with it: the same opacity on the level
+    const onGlobe = levels ? { opacity: { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } } } : {};
+    const onRegion = { opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } } };
+    const hasRegion = !!levels && places.length > 0;
+    // Alert areas: the same feed on the globe and on the map, sharing one selection (a tap on either
+    // writes `alert.*`, on this display only), shown while ALERTS is on
+    const areasOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
+      type: 'areas', id: `${id}_alerts_${host}`, object: `${id}_${host}`, feed, select_key: 'alert', ...shows,
+      visible: { when: { key: 'alerts.on', state: true, default: true } }
+    });
+    const dotsOn = (/** @type {string} */ host, /** @type {Record<string, any>} */ shows) => ({
+      type: 'geo_locations', id: `${id}_lightning_${host}`, object: `${id}_${host}`, source: sources, ...shows,
+      visible: { when: { key: 'lightning.on', state: true, default: true } }
+    });
+    const overEarth = [...(feed ? [areasOn('earth', onGlobe)] : []), ...(sources.length ? [dotsOn('earth', onGlobe)] : [])];
+    const overRegion = hasRegion ? [...(feed ? [areasOn('region', onRegion)] : []), ...(sources.length ? [dotsOn('region', onRegion)] : [])] : [];
 
     /** The weather layers as an object takes them, on the console's keys: fields first (they cover the ground), overlays over them, clouds on top @param {boolean} lit - clouds darken with the night side (a globe) */
     const weatherLayers = (lit) => [...fields, ...layers.filter((l) => l.kind === 'overlay' && l.id !== 'clouds'), ...layers.filter((l) => l.id === 'clouds')].map((l) => ({
@@ -329,6 +397,7 @@ export default {
         // fields first (they cover the planet), overlays over them, clouds on top
         layers: weatherLayers(true)
       },
+      ...overEarth,
       // REGION: a map of the selected place where the globe was, with the same weather layers on
       // the same keys. It fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
@@ -336,6 +405,7 @@ export default {
         opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
+      ...overRegion,
       // LOCAL: a street map of a few kilometres round it. It starts the first time it shows.
       ...(levels > 1 && places.length ? [{
         type: 'map', id: `${id}_streets`, render: 'streets', latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: 8, size: R * 3, endless: true,
@@ -388,11 +458,32 @@ export default {
       chart_type: 'line', graph_span: '48h', span: { start: 'hour' },
       sources: [{ entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Temperature' }]
     };
+    // The alert panel: the alert that was tapped, from the keys the areas objects write on this
+    // display (`alert.*`). Plain lines; where the alert's full text shows is not settled yet.
+    const alertLine = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ key) => ({
+      type: 'custom:lcards-button', id: `${id}_alert_${name}`, console: id, preset: 'text-only', min_height: 0,
+      text: { label: { content: text, show: true, position: 'top-left' }, value: { content: `{console:${key}}`, show: true, position: 'bottom-right' } }
+    });
+    const alertPanel = feed ? [
+      {
+        type: 'custom:lcards-button', id: `${id}_alert_title`, console: id, preset: 'text-only', min_height: 0,
+        text: {
+          label: { content: 'ALERT', show: true, position: 'top-left' },
+          value: { content: '{console:alert.title}', show: true, position: 'bottom-right' },
+          // (nothing tapped: `alert.id` has no value, so the line shows)
+          none: { content: 'TAP AN ALERT AREA', position: 'bottom-right', show: { when: { key: 'alert.id', state: '', default: true } } }
+        }
+      },
+      alertLine('area', 'AREA', 'alert.area'),
+      alertLine('until', 'UNTIL', 'alert.until')
+    ] : [];
+    const alertRows = alertPanel.length ? ' 56px 40px 40px' : '';
+    // (the chart takes the room that is left; with no readouts the panel stands under the place's lines and the rest is empty)
     // (an attribute in a template comes formatted, with its unit)
     const local = {
       type: 'custom:lcards-layout-card', id: `${id}_local`, ...place('local'),
-      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': !places.length ? 'minmax(0, 1fr)' : anyWeather ? '56px 28px repeat(4, 56px) minmax(0, 1fr)' : '56px 28px minmax(0, 1fr)' },
-      cards: !places.length ? [] : [
+      layout: { 'grid-gap': '6px', 'grid-template-columns': 'minmax(0, 1fr)', 'grid-template-rows': !places.length ? `${alertRows.trim() ? `${alertRows.trim()} ` : ''}minmax(0, 1fr)` : anyWeather ? `56px 28px repeat(4, 56px) minmax(0, 1fr)${alertRows}` : `56px 28px${alertRows} minmax(0, 1fr)` },
+      cards: !places.length ? alertPanel : [
         title,
         status,
         ...(anyWeather ? [
@@ -401,7 +492,8 @@ export default {
           reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
           reading('wind', 'WIND', '{entity.attributes.wind_speed}'),
           chart
-        ] : [])
+        ] : []),
+        ...alertPanel
       ]
     };
     const time = {

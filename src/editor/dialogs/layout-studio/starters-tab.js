@@ -43,7 +43,7 @@ const enabledLayers = (catalogue) => (catalogue?.layers
  * @returns {{ config: Record<string, any>, built: any }}
  */
 export function buildStarter(studio, starter) {
-    const context = { hass: studio.hass, catalogue: studio._catalogue };
+    const context = { hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds };
     const built = starter.build(layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context), context);
     return { built, config: applyLayoutStarter(studio.config, built, studio.target) };
 }
@@ -105,6 +105,12 @@ function renderField(studio, starter, p, values) {
     if (p.options) selector = { select: { mode: 'dropdown', options: p.options } };
     else if (p.type === 'number') selector = { number: { mode: 'box', step: 'any' } };
     else if (p.type === 'entity') selector = { entity: p.domain ? { domain: p.domain } : {} };
+    else if (p.type === 'area_feed') {
+        // the area feeds the integration lists (an id of your own can be typed); none: no alert areas
+        const feeds = Object.entries(studio._areaFeeds ?? {});
+        selector = { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'none', label: '(None)' }, ...feeds.map(([id, feed]) => ({ value: id, label: `${/** @type {any} */ (feed).name ?? id}${/** @type {any} */ (feed).enabled ? '' : ' (not enabled yet)'}` }))] } };
+        value = value || 'none';
+    }
     else if (p.type === 'layers' && enabled) {
         // only what an administrator enabled is offered; with no service the ids are typed
         selector = { select: { multiple: true, mode: 'list', options: enabled.map((id) => ({ value: id, label: String(studio._catalogue.layers[id]?.name ?? id) })) } };
@@ -193,7 +199,7 @@ function setAnswer(studio, starter, key, value) {
  * @param {any} starter
  */
 function renderDetail(studio, starter) {
-    const context = { hass: studio.hass, catalogue: studio._catalogue };
+    const context = { hass: studio.hass, catalogue: studio._catalogue, areas: studio._areaFeeds };
     const values = layoutStarterParams(starter, studio._starterAnswers[starter.id] ?? {}, context);
     const trying = studio._trying?.id === starter.id;
     const enabled = enabledLayers(studio._catalogue);
