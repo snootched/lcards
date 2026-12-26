@@ -47,8 +47,7 @@ import { easeStep } from './bindings.js';
 import { warpTails, cruiseTails } from './star-field.js';
 import { STAR_SHELL } from './objects/stars.js';
 import { num, stepObjects } from './objects/common.js';
-import { createGeoFeed } from './geo-feed.js';
-import { usesEffects, usesModels, usesLayers, usesMap, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
+import { usesEffects, usesModels, usesLayers, usesMap, usesOverlays, catalogueLayers, flattenSystems, withObjectPatches } from './names.js';
 import { parseLook, lookTargets, stepLook, lookAlpha, partWeights, switchesParts, PART_KINDS } from './looks.js';
 
 const DEG = Math.PI / 180;
@@ -129,6 +128,7 @@ const KEY_COMMANDS = {
  * @typedef {Object} AstroSceneOptions
  * @property {any} [hass]
  * @property {(value: any, opts?: any) => any} [resolveColor] - resolveColor() (`concrete` for WebGL, CSS for labels)
+ * @property {(tap: { object: string, config: any, area: any | null }) => void} [onArea] - an areas object with select_key was tapped: the area under the tap, or null for none
  * @property {(hit: AstroTapHit) => boolean | void} [onTap] - return true when handled (else a point flies to itself)
  * @property {(hit: AstroTapHit) => void} [onHold] - a press held HOLD_MS within the tap distance, on a point or an object with a `hold_action`
  * @property {(reason: string) => void} [onFail] - no WebGL, or the context was lost
@@ -138,7 +138,7 @@ const KEY_COMMANDS = {
  * @property {(clock: AstroClockState) => void} [onClock] - the scene date moved or its rate changed (every frame while it runs): the time slider's readout
  * @property {any} [weather] - the weather layer service, for spheres that show catalogue layers
  * @property {(key: string, console?: string) => any} [consoleValue] - a console key's value now (the card's console when none is named): a map whose centre follows a point named by a key
- * @property {import('./geo-feed.js').GeoFeed} [geo] - the geo_location entities for a geo_locations object (default: Home Assistant's, by a template subscription)
+ * @property {import('./overlays/geo-feed.js').GeoFeed} [geo] - the geo_location entities for a geo_locations object (default: Home Assistant's, by a template subscription)
  * @property {any} [mapTiles] - Home Assistant's map tiles for a map object (tests and the docs give their own; default: made with the map chunk)
  * @property {() => void} [onLayers] - a catalogue layer's source tag changed: read `layerTags()` again
  * @property {(card: Record<string, any>) => HTMLElement | null} [mountCard] - build the element for a point's Lovelace card (`card.card`); without it points show no cards
@@ -464,7 +464,7 @@ export function createAstroScene(host, config, options = {}) {
     // catalogue layers on a sphere: the weather layer service, and a word to the card when their source tags change
     weather: options.weather ?? null,
     // a geo_locations object: the entities of its sources, from Home Assistant (tests and the docs give a list of their own)
-    geo: options.geo ?? createGeoFeed(() => hass),
+    geo: options.geo ?? null,
     layersChanged: () => options.onLayers?.(),
     // a map object: Home Assistant's map tiles (made with the map chunk), and its place names,
     // which arrive after the build
@@ -941,7 +941,7 @@ export function createAstroScene(host, config, options = {}) {
     rig.limits = limitsNow(baseLimits);
   }
 
-  /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void>, maps?: Promise<void> }} the lazy chunks loading */
+  /** @type {{ effects?: Promise<void>, models?: Promise<void>, layers?: Promise<void>, maps?: Promise<void>, overlays?: Promise<void> }} the lazy chunks loading */
   const chunkLoads = {};
   /** Bumped per waiting build, so only the last one builds when the chunks arrive */
   let chunkWait = 0;
@@ -1086,6 +1086,16 @@ export function createAstroScene(host, config, options = {}) {
       }, (error) => {
         lcardsLog.warn('[Astrometrics] could not load the map:', error);
         ctx.maps = null;
+      }));
+    }
+    if (usesOverlays(cfg) && /** @type {any} */ (ctx).overlays === undefined) {
+      want.push(chunkLoads.overlays ??= import('./overlays/index.js').then((m) => {
+        /** @type {any} */ (ctx).overlays = m;
+        // the one entity feed for this scene (a test or the docs give their own)
+        ctx.geo ??= m.createGeoFeed(() => hass);
+      }, (error) => {
+        lcardsLog.warn('[Astrometrics] could not load the overlays:', error);
+        /** @type {any} */ (ctx).overlays = null;
       }));
     }
     if (usesLayers(cfg) && ctx.layers === undefined) {
@@ -1860,6 +1870,25 @@ export function createAstroScene(host, config, options = {}) {
    * @param {number} y
    * @param {boolean} [shift]
    */
+  /**
+   * The area under a tap, for every areas object that selects (`select_key`): it is marked and
+   * the card is told (it writes the area's details to the console), or told of none.
+   * @param {number} x @param {number} y - CSS px in the scene
+   * @returns {boolean} true when an area was under the tap
+   */
+  function tapArea(x, y) {
+    let found = false;
+    for (const b of world?.list ?? []) {
+      const o = /** @type {any} */ (b);
+      if (!o.areaUnder || typeof b.config?.select_key !== 'string') continue;
+      const area = found ? null : o.areaUnder(rig.camera, (x / cssW) * 2 - 1, -((y / cssH) * 2 - 1));
+      o.selectArea(area?.id ?? null);
+      options.onArea?.({ object: b.id, config: b.config, area });
+      if (area) found = true;
+    }
+    return found;
+  }
+
   function tap(x, y, shift = false) {
     if (pickHandler) {
       pickHandler(x, y);
@@ -1870,6 +1899,9 @@ export function createAstroScene(host, config, options = {}) {
       return;
     }
     const hit = pickAt(x, y, 'tap_action');
+    // An areas object with select_key: the area under the tap is selected (a label or marker on top of it wins)
+    // (a label whose tap does nothing, such as an area's own name, does not stand in the way)
+    if (!(hit?.kind === 'point' && hit.config?.tap_action?.action !== 'none') && tapArea(x, y)) return;
     // A tap anywhere but on the open card's point closes it
     if (cards.openId && cards.openId !== hit?.id) {
       if (selected === cards.openId) select(null);
@@ -2757,7 +2789,7 @@ export function createAstroScene(host, config, options = {}) {
         rig,
         labelItems: labels.items,
         // what an object says about itself (a map: its tiles, pieces and names; geo_locations: how many it lists and draws)
-        objectInfo: (/** @type {string} */ id) => /** @type {any} */ (world?.objects.get(id))?.mapInfo?.() ?? /** @type {any} */ (world?.objects.get(id))?.geoInfo?.() ?? null,
+        objectInfo: (/** @type {string} */ id) => /** @type {any} */ (world?.objects.get(id))?.mapInfo?.() ?? /** @type {any} */ (world?.objects.get(id))?.geoInfo?.() ?? /** @type {any} */ (world?.objects.get(id))?.areasInfo?.() ?? null,
         labelLayer: labels,
         cardLayer: cards,
         depth,

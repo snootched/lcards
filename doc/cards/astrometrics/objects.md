@@ -45,6 +45,7 @@ description: "Astrometrics card objects: which object type to use for a planet, 
 | Lightning: bolts that flash and go, or held flickering columns (lights the gas of a volume nebula it strikes in) | [`lightning`](./objects/lines#lightning) |
 | Real Earth satellites round an Earth sphere: GPS, Galileo, the geostationary weather satellites, the space stations (a dot each, orbits too) | [`satellites`](./scale#the-satellites-object) |
 | Lightning strikes, earthquakes and other events from Home Assistant (a dot for every geo_location entity of a source, on a globe or a map) | [`geo_locations`](./objects/surfaces#geo-locations) |
+| Outlined areas from a feed, such as weather alert areas (drawn on a map or a globe in theme colours by severity) | [`areas`](./objects/surfaces#areas) |
 | A star system at true scale inside a larger scene (its own points and objects, in units of its own) | [`system`](./scale#the-system-object) |
 
 ## Keys every object takes

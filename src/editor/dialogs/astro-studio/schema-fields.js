@@ -202,6 +202,8 @@ export function fieldKind(s, key) {
     // items that can be words too (satellites: names or NORAD ids) are a list of words
     if (isNumberArray(s) && !hasType(s.items, 'string')) return 'numbers';
     if (hasType(s.items, 'string') && !s.items.enum) return 'strings';
+    // a short list of known words (an areas object's kinds): typed as words too; the schema names them in the helper
+    if (hasType(s.items, 'string') && Array.isArray(s.items.enum) && s.uniqueItems === true) return 'strings';
     if (isPointRef(s.items)) return 'pointList';
     if (isObj(s.items?.properties)) return 'objectList';
     return 'yaml';
@@ -559,7 +561,7 @@ const SIZES = {
 };
 
 /** Types placed by their ends or a point, not by `at` */
-const UNPLACED = new Set(['path', 'beam', 'trail', 'satellites', 'geo_locations']);
+const UNPLACED = new Set(['path', 'beam', 'trail', 'satellites', 'geo_locations', 'areas']);
 
 /**
  * How much larger than the builders' defaults a new object should be to fill
@@ -618,6 +620,10 @@ export function newObject(type, objectIds, pointIds, place = {}) {
     case 'galaxy': obj.radius = round(100 * k); break;
     case 'geo_locations':
       obj.object = place.sphere ?? 'earth';
+      break;
+    case 'areas':
+      obj.object = place.sphere ?? 'earth';
+      obj.feed = 'alerts_canada';
       break;
     case 'satellites':
       obj.object = place.sphere ?? 'earth';

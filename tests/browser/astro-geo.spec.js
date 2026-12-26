@@ -1,5 +1,5 @@
 /**
- * `type: geo_locations` (src/core/astrometrics/objects/geo-locations.js): a dot for every
+ * `type: geo_locations` (src/core/astrometrics/overlays/geo-locations.js): a dot for every
  * geo_location entity of a source, on a globe and on a map. The harness's fake Home
  * Assistant holds sample strikes and earthquakes and answers the card's one template
  * subscription for them (tests/helpers/sample-geo.js); no provider is asked.

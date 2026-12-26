@@ -922,6 +922,7 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             resolveColor,
             onTap: (hit) => this._onSceneAction(hit, 'tap_action'),
             onHold: (hit) => { this._onSceneAction(hit, 'hold_action'); },
+            onArea: (tap) => this._onAreaTap(tap),
             onFail: (reason) => this._onSceneFail(reason),
             onSky: () => { this._refreshLabels({ sky: true }); },
             onClock: (c) => this._onClock(c),
@@ -1719,6 +1720,33 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         const b = this._settings.find((x) => x.scope === 'object' && x.id === id && x.liveKey === liveKey);
         const value = b && this._runtime ? this._settingValues.get(this._runtime.bindingKey(b)) : null;
         return typeof value === 'boolean' ? (value ? 1 : 0) : typeof value === 'number' ? value : null;
+    }
+
+    /**
+     * An areas object was tapped (`select_key`): the area under the tap goes to the console as
+     * `<key>.id`, `.title`, `.area`, `.kind`, `.severity`, `.text`, `.until` (in words) and
+     * `.until_time` (ISO 8601), so any card can show it; a tap on none clears them.
+     * @param {{ object: string, config: any, area: any | null }} tap
+     */
+    _onAreaTap(tap) {
+        const consoleId = typeof tap.config?.console === 'string' ? tap.config.console : typeof this.config?.console === 'string' ? this.config.console : null;
+        const key = tap.config?.select_key;
+        const consoles = window.lcards?.core?.consoleStateService;
+        if (!consoleId || typeof key !== 'string' || !consoles) return;
+        const a = tap.area;
+        const language = this.hass?.locale?.language ?? this.hass?.language ?? 'en';
+        const until = a?.until ? new Date(a.until) : null;
+        if (a) this._playSound('card_tap');
+        consoles.set(consoleId, {
+            [`${key}.id`]: a ? String(a.id) : null,
+            [`${key}.title`]: a?.title ?? a?.short ?? null,
+            [`${key}.area`]: a?.area ?? null,
+            [`${key}.kind`]: a?.kind ?? null,
+            [`${key}.severity`]: a ? Number(a.severity ?? 0) : null,
+            [`${key}.text`]: a?.text || null,
+            [`${key}.until`]: until && !Number.isNaN(until.getTime()) ? until.toLocaleString(language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : null,
+            [`${key}.until_time`]: a?.until ?? null,
+        });
     }
 
     /**

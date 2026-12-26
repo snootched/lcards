@@ -1,5 +1,5 @@
 ---
-description: "Astrometrics card surfaces: grids (plane, disc, dome, sphere, cylinder, wells and wormholes, deformed grids, sector maps), planets with built-in maps, territory volumes, rings, pictures (image), maps and live events from Home Assistant (geo_locations)."
+description: "Astrometrics card surfaces: grids (plane, disc, dome, sphere, cylinder, wells and wormholes, deformed grids, sector maps), planets with built-in maps, territory volumes, rings, pictures (image), maps, live events from Home Assistant (geo_locations) and outlined areas such as weather alerts (areas)."
 ---
 
 # Grids, Spheres and Volumes
@@ -1127,3 +1127,62 @@ objects:
 | `labels` | number | `12` | With `label`: how many of the newest get a label (`0` to `50`) |
 | `style` | string | `tiny` | With `label`: the label style |
 | `opacity` | number | `1` | Opacity of the dots, `0` to `1` |
+
+## areas
+
+**`type: areas` draws the outlines of an area feed on a map or a globe: weather alert areas, coloured by how severe each alert is.**
+
+- **Where the areas come from:** the LCARdS integration fetches the feed on your Home Assistant server, as it does weather layers. Switch the feed on in **LCARdS Config > Weather sources**; nothing is fetched for a feed that is off.
+- **On a map** each area is an outline with a lightly filled inside, cut to the map's edge. **On a sphere** it is the outline only.
+- **Colours come from your theme**, by severity: yellow, orange and red for the three steps, and the theme's secondary colour for an area without one.
+- **What shows:** warnings, watches and advisories by default. `kinds` adds statements, which cover large regions; `min_severity` leaves out the lesser ones.
+- **On a timeline** an area shows while it is in force at the scene clock's time, so moving ahead shows which alerts still stand then.
+
+```yaml live
+type: custom:lcards-astrometrics-card
+height: 420
+camera:
+  buttons: true
+  views:
+    v:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 70
+      distance: 80
+objects:
+  - type: map
+    id: region
+    latlon: [45, -84]
+    span: 1600
+    size: 60
+  - type: areas
+    object: region
+    feed: alerts_canada
+    label: true
+```
+
+::: details More about areas
+- **The alerts on this page are samples.** With your own Home Assistant, `alerts_canada` is the weather alerts of Environment and Climate Change Canada. A feed of your own (a GeoJSON address, added on the Weather sources page) has an id that starts with `user_`.
+- **For display only.** An alert is shown as received and can be late or missing. Follow your official weather service.
+- **Outlines are thinned** on the server so a tablet draws them easily: a point is left out when it moves the line by less than about 500 m.
+- **Language:** a feed with more than one language follows Home Assistant's, or the choice made for the feed on the Weather sources page.
+- **A feed without alerts** works too: any GeoJSON polygons are drawn in `color`.
+- `at`, `rotation`, `spin` and `face` do not apply: the areas lie on their object and turn with it.
+:::
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `object` | string | required | The map or sphere the areas are drawn on (an object id) |
+| `feed` | string | required | The area feed, by its id on the Weather sources page: `alerts_canada`, or a feed of your own (`user_...`) |
+| `kinds` | list | `[warning, watch, advisory]` | The kinds of area drawn: `warning`, `watch`, `advisory`, `statement` |
+| `min_severity` | number | `0` | Draw only areas of at least this severity: `1` moderate, `2` severe, `3` extreme |
+| `color` | colour | theme secondary | The colour of an area without a severity. With no `colors`, it paints every area |
+| `colors` | object | theme yellow, orange, red | The colour of each severity step |
+| `colors.moderate` | colour | theme yellow | Severity 1 |
+| `colors.severe` | colour | theme orange | Severity 2 |
+| `colors.extreme` | colour | theme red | Severity 3 |
+| `fill` | number | `0.15` | How strong the inside is on a map, `0` to `1`; `0` for outlines only |
+| `label` | boolean | `false` | `true` names the most severe areas with their short name |
+| `labels` | number | `8` | With `label`: how many areas get a name (`0` to `30`) |
+| `style` | string | `tiny` | With `label`: the label style |
+| `opacity` | number | `1` | Opacity of the whole object, `0` to `1` |

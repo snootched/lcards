@@ -1,5 +1,5 @@
 /**
- * geo_locations (src/core/astrometrics/geo-feed.js, objects/geo-locations.js): the list
+ * geo_locations (src/core/astrometrics/overlays/geo-feed.js, geo-locations.js): the list
  * Home Assistant sends for the card's template, which entities are drawn, and the feed
  * over a connection. The template itself was run on a real Home Assistant
  * (tests/ha/astro-geo.spec.js does it on every Layer C run); here the fake one answers
@@ -7,8 +7,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GEO_TEMPLATE, GEO_MOST, readGeo, geoSources, createGeoFeed } from '../../src/core/astrometrics/geo-feed.js';
-import { chooseGeo } from '../../src/core/astrometrics/objects/geo-locations.js';
+import { GEO_TEMPLATE, GEO_MOST, readGeo, geoSources, createGeoFeed } from '../../src/core/astrometrics/overlays/geo-feed.js';
+import { chooseGeo } from '../../src/core/astrometrics/overlays/geo-locations.js';
 import { sampleGeoStates, geoRows, isGeoTemplate } from '../helpers/sample-geo.js';
 import { makeStates } from '../helpers/fake-hass.js';
 

@@ -13,7 +13,7 @@
  * they build second. `system` draws nothing itself: it holds points and
  * objects in units of their own (a star system in km inside a galaxy in ly).
  */
-export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'geo_locations', 'map', 'system']);
+export const OBJECT_TYPES = /** @type {const} */ (['grid', 'volume', 'sphere', 'image', 'glow', 'nebula', 'model', 'ring', 'path', 'beam', 'belt', 'asteroid', 'comet', 'galaxy', 'trail', 'cube', 'lightning', 'crystalline', 'satellites', 'geo_locations', 'areas', 'map', 'system']);
 
 /**
  * Which type for what: the objects docs page's table (doc/cards/astrometrics/objects.md,
@@ -43,6 +43,7 @@ export const TYPE_GUIDE = [
   { type: 'lightning', use: 'Lightning: bolts that flash and go, or held flickering columns (lights the gas of a volume nebula it strikes in)', icon: 'mdi:lightning-bolt' },
   { type: 'satellites', use: 'Real Earth satellites round an Earth sphere: GPS, Galileo, the geostationary weather satellites, the space stations (a dot each, orbits too)', icon: 'mdi:satellite-variant' },
   { type: 'geo_locations', use: 'Lightning strikes, earthquakes and other events from Home Assistant (a dot for every geo_location entity of a source, on a globe or a map)', icon: 'mdi:map-marker-multiple' },
+  { type: 'areas', use: 'Outlined areas from a feed, such as weather alert areas (drawn on a map or a globe in theme colours by severity)', icon: 'mdi:vector-polygon' },
   { type: 'system', use: 'A star system at true scale inside a larger scene (its own points and objects, in units of its own)', icon: 'mdi:white-balance-sunny' }
 ];
 
@@ -315,6 +316,10 @@ export const MARKERS = /** @type {const} */ (['dot', 'triangle', 'diamond', 'squ
 /** Label styles, largest first */
 export const LABEL_STYLE_NAMES = /** @type {const} */ (['title', 'major', 'minor', 'tiny']);
 
+/** `areas`: the kinds an area can be, and the names of its three severity steps (1 to 3) */
+export const AREA_KINDS = /** @type {const} */ (['warning', 'watch', 'advisory', 'statement']);
+export const AREA_SEVERITIES = /** @type {const} */ (['moderate', 'severe', 'extreme']);
+
 /** Sky bodies a point or path can follow */
 export const SKY_BODIES = /** @type {const} */ (['sun', 'moon']);
 
@@ -435,6 +440,18 @@ export function usesLayers(config) {
 export function usesMap(config) {
   const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
   return objects.some((o) => o && o.type === 'map');
+}
+
+/** Object types built from the overlays chunk (`core/astrometrics/overlays`) */
+export const OVERLAY_TYPES = /** @type {const} */ (['geo_locations', 'areas']);
+
+/**
+ * Whether a config needs the overlays chunk: a `geo_locations` or an `areas` object.
+ * @param {any} config
+ */
+export function usesOverlays(config) {
+  const objects = Array.isArray(config?.objects) ? flattenSystems(config).objects : [];
+  return objects.some((o) => o && /** @type {readonly string[]} */ (OVERLAY_TYPES).includes(o.type));
 }
 
 /**

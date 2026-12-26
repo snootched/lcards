@@ -38,8 +38,29 @@ const LAYERS = {
 /**
  * @param {{ now?: () => number, fetchDelay?: number, size?: number[] }} [opts] - `fetchDelay`: ms before a frame asked for on demand arrives
  */
+/**
+ * Made-up alert areas in the shape the integration serves (areas.py `public`): a warning
+ * over southern Ontario, a watch over Lake Michigan's west shore, an orange warning north
+ * of Lake Superior and a statement over Quebec, in force from an hour ago to six hours on.
+ * @param {number} now - ms
+ */
+export function sampleAreas(now = Date.now()) {
+    const from = new Date(now - HOUR * 1000).toISOString().replace(/\.\d+Z$/, 'Z'), until = new Date(now + 6 * HOUR * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const box = (w, s, e, n) => [[[[w, s], [e, s], [e, n], [w, n], [w, s]]]];
+    return [
+        { id: 'ont.WDW', kind: 'warning', severity: 2, title: 'wind warning', short: 'Wind', area: 'Northern Lake Superior', text: 'Strong winds that may cause damage are expected.', from, until, shape: box(-90, 48, -85, 50) },
+        { id: 'tor.SSV', kind: 'warning', severity: 1, title: 'snow squall warning', short: 'Snow squall', area: 'Southern Ontario', text: 'Snow squalls are expected. Visibility may be suddenly reduced.', from, until, shape: box(-82, 42.5, -78, 45) },
+        { id: 'wis.BZW', kind: 'watch', severity: 1, title: 'blizzard watch', short: 'Blizzard', area: 'West shore of Lake Michigan', text: 'Blizzard conditions are possible.', from, until, shape: box(-90, 42, -87.5, 45) },
+        { id: 'que.SPS', kind: 'statement', severity: 0, title: 'special weather statement', short: 'Special weather', area: 'Southern Quebec', text: 'A change in the weather is on the way.', from, until, shape: box(-77, 45, -70, 48) },
+    ];
+}
+
 export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600, size = [512, 256] } = {}) {
     const t0 = now();
+    /** @type {Record<string, any[]>} */
+    const areaSets = { alerts_canada: sampleAreas(t0) };
+    /** @type {Map<string, Set<() => void>>} */
+    const areaWatchers = new Map();
     /** @type {Record<string, { time: string, run: string | null, basis: string }[]>} */
     const frames = {};
     /** @type {Record<string, { from: string | null, to: string | null, step: string }>} */
@@ -107,6 +128,21 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             return () => { watchers.get(id)?.delete(callback); if (!watchers.get(id)?.size) watchers.delete(id); };
         },
         listen: () => () => {},
+        /** An area feed (alert areas): three made-up alerts round the Great Lakes for `alerts_canada`; `setAreas()` replaces them */
+        watchAreas(feed, callback) {
+            if (!areaWatchers.has(feed)) areaWatchers.set(feed, new Set());
+            areaWatchers.get(feed).add(callback);
+            queueMicrotask(() => { if (areaWatchers.get(feed)?.has(callback)) callback(); });
+            return () => { areaWatchers.get(feed)?.delete(callback); if (!areaWatchers.get(feed)?.size) areaWatchers.delete(feed); };
+        },
+        areas(feed) {
+            return areaSets[feed] ? { status: 'ok', areas: areaSets[feed], tag: null, fetched: iso(now()), error: null, language: 'en' } : { status: 'unknown', areas: [], tag: null };
+        },
+        setAreas(feed, list) {
+            areaSets[feed] = list;
+            for (const callback of [...areaWatchers.get(feed) ?? []]) callback();
+        },
+        areasWatched: () => [...areaWatchers.keys()].sort(),
         /** A drawn colour bar for a field layer that has a unit, as an object URL */
         async loadLegend(written) {
             const id = resolve(written);

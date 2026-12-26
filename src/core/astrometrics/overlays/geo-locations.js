@@ -7,12 +7,12 @@
  * fades as it ages and goes when it is that old. With `label`, the newest few
  * are also points of the card (a name each), as a map's place names are.
  *
- * @module core/astrometrics/objects/geo-locations
+ * @module core/astrometrics/overlays/geo-locations
  */
 import { Group, Points, BufferGeometry, BufferAttribute, ShaderMaterial, Color, SRGBColorSpace, Matrix4, Vector3, NormalBlending, AdditiveBlending } from 'three';
-import { built, num } from './common.js';
+import { built, num } from '../objects/common.js';
 import { latlonToLocal } from '../placements.js';
-import { geoSources, GEO_MOST } from '../geo-feed.js';
+import { geoSources, GEO_MOST } from './geo-feed.js';
 import { prefersReducedMotion } from '../../../utils/reduced-motion.js';
 
 /** How long a new dot flashes, seconds */
@@ -52,7 +52,7 @@ void main() {
 /**
  * Which entities to draw, and which of them to name: the newest `max`, none
  * older than `maxAge` seconds; the newest `labels` of those get a label.
- * @param {import('../geo-feed.js').GeoLocation[]} list @param {{ max: number, maxAge: number, labels: number, now: number }} o
+ * @param {import('./geo-feed.js').GeoLocation[]} list @param {{ max: number, maxAge: number, labels: number, now: number }} o
  */
 export function chooseGeo(list, { max, maxAge, labels, now }) {
   const fresh = (maxAge > 0 ? list.filter((g) => now - g.time <= maxAge) : [...list]).sort((a, b) => b.time - a.time || (a.id < b.id ? -1 : 1));
@@ -62,8 +62,8 @@ export function chooseGeo(list, { max, maxAge, labels, now }) {
 
 /**
  * @param {any} cfg
- * @param {import('./common.js').BuildContext} ctx
- * @returns {import('./common.js').BuiltObject}
+ * @param {import('../objects/common.js').BuildContext} ctx
+ * @returns {import('../objects/common.js').BuiltObject}
  */
 export function buildGeoLocations(cfg, ctx) {
   const id = String(cfg.id ?? 'geo_locations');
@@ -99,7 +99,7 @@ export function buildGeoLocations(cfg, ctx) {
 
   // Times are kept from when this was built, so a float holds them to the tenth of a second
   const t0 = Date.now() / 1000;
-  /** @type {import('../geo-feed.js').GeoLocation[]} */
+  /** @type {import('./geo-feed.js').GeoLocation[]} */
   let list = [];
   /** @type {Map<string, number>} when each entity was first seen here: only one that arrives flashes */
   const seenAt = new Map();
@@ -145,7 +145,7 @@ export function buildGeoLocations(cfg, ctx) {
     }
   };
 
-  const stop = ctx.geo?.watch({ sources: geoSources(cfg.source), max }, (/** @type {import('../geo-feed.js').GeoLocation[]} */ next) => {
+  const stop = ctx.geo?.watch({ sources: geoSources(cfg.source), max }, (/** @type {import('./geo-feed.js').GeoLocation[]} */ next) => {
     const now = Date.now() / 1000;
     const ids = new Set(next.map((g) => g.id));
     for (const g of next) {

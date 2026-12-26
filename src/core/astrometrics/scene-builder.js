@@ -42,7 +42,6 @@ import { buildCrystalline } from './objects/crystalline.js';
 import { buildComet } from './objects/comet.js';
 import { buildGalaxy } from './objects/galaxy.js';
 import { buildLightning } from './objects/lightning.js';
-import { buildGeoLocations } from './objects/geo-locations.js';
 import { applyRotation, disposeNode, num } from './objects/common.js';
 import { colorBase } from './recolor.js';
 import { localBounds } from './distance-fade.js';
@@ -108,7 +107,7 @@ export function disposeBuilt(b) {
 /** Builders of the objects points can stand on; line objects read points, so they come second */
 /** Object types that count toward the scene's bounds besides FIRST's */
 const BOUNDS_TOO = new Set(['nebula', 'model', 'cube', 'ring', 'path', 'map']);
-const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image: buildImage, glow: buildGlow, belt: buildBelt, asteroid: buildAsteroid, comet: buildComet, galaxy: buildGalaxy, lightning: buildLightning, crystalline: buildCrystalline, geo_locations: buildGeoLocations };
+const FIRST = { grid: buildGrid, volume: buildVolume, sphere: buildSphere, image: buildImage, glow: buildGlow, belt: buildBelt, asteroid: buildAsteroid, comet: buildComet, galaxy: buildGalaxy, lightning: buildLightning, crystalline: buildCrystalline };
 
 /**
  * @typedef {Object} AstroScene
@@ -287,6 +286,10 @@ export function buildScene(config, ctx, { cssColor = (v, f) => String(v ?? f) } 
       const maps = /** @type {any} */ (ctx).maps;
       if (maps) add(cfg, (c, x = ctx) => maps.buildMap(c, x));
       else lcardsLog.warn('[Astrometrics] map skipped: the map chunk is not loaded');
+    } else if (cfg.type === 'geo_locations' || cfg.type === 'areas') {
+      const overlays = /** @type {any} */ (ctx).overlays;
+      if (overlays) add(cfg, (c, x = ctx) => (cfg.type === 'areas' ? overlays.buildAreas(c, x) : overlays.buildGeoLocations(c, x)));
+      else lcardsLog.warn(`[Astrometrics] ${cfg.type} skipped: the overlays chunk is not loaded`);
     } else if (cfg.type === 'model') {
       const models = ctx.models;
       if (models) add(cfg, (c, x = ctx) => models.buildModel(c, x));

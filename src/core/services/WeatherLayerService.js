@@ -59,6 +59,20 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  */
 
 /**
+ * @typedef {Object} WeatherArea
+ * @property {string} id @property {number} severity - 0 (none) to 3
+ * @property {string} [kind] - warning, watch, advisory, statement
+ * @property {string} [title] @property {string} [short] @property {string} [area] @property {string} text
+ * @property {string} [from] @property {string} [until] - ISO 8601
+ * @property {number[][][][]} shape - polygons, each a list of rings (the first the outline), each ring [lon, lat] pairs
+ *
+ * @typedef {Object} WeatherAreas
+ * @property {'loading' | 'ok' | 'disabled' | 'unknown' | 'error'} status
+ * @property {WeatherArea[]} areas @property {string | null} tag
+ * @property {string | null} [fetched] @property {string | null} [error] @property {string} [language]
+ */
+
+/**
  * @typedef {Object} WeatherFrameResult
  * @property {'ok' | 'fetching' | 'none' | 'disabled' | 'error'} status
  * @property {Blob} [blob] - the picture (ok)
@@ -108,6 +122,10 @@ export class WeatherLayerService extends BaseService {
         this._legends = new Map();
         /** @type {Record<string, string> | null} */
         this._aliases = null;
+        /** @type {Map<string, Set<() => void>>} watchers of area feeds, by feed id */
+        this._areaWatchers = new Map();
+        /** @type {Map<string, WeatherAreas>} a feed's areas as last read */
+        this._areas = new Map();
     }
 
     /** @param {any} hass @override */
@@ -118,6 +136,8 @@ export class WeatherLayerService extends BaseService {
             this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
             this._sync();
         }
+        // area feeds asked for before Home Assistant was there
+        if (hass && this.available) for (const feed of this._areaWatchers.keys()) if (!this._areas.has(feed)) { this._loadAreas(feed); this._sync(); }
     }
 
     /** Whether the integration serves weather layers */
@@ -229,6 +249,80 @@ export class WeatherLayerService extends BaseService {
     }
 
     /**
+     * Show an area feed (outlines on a map: alert areas and other shapes): keeps it in use,
+     * loads its areas and calls back when they change.
+     * @param {string} feed - a feed id
+     * @param {() => void} callback
+     * @returns {() => void} stop
+     */
+    watchAreas(feed, callback) {
+        const key = cleanLayerId(feed);
+        let set = this._areaWatchers.get(key);
+        if (!set) { set = new Set(); this._areaWatchers.set(key, set); }
+        set.add(callback);
+        this._loadAreas(key);
+        this._sync();
+        return () => {
+            set.delete(callback);
+            if (!set.size && this._areaWatchers.get(key) === set) { this._areaWatchers.delete(key); this._areas.delete(key); }
+            this._sync();
+        };
+    }
+
+    /**
+     * A feed's areas as last read: `status` is `loading` until the first answer.
+     * @param {string} feed
+     * @returns {WeatherAreas}
+     */
+    areas(feed) {
+        return this._areas.get(cleanLayerId(feed)) ?? { status: 'loading', areas: [], tag: null };
+    }
+
+    /** @private @param {string} feed */
+    async _loadAreas(feed) {
+        const hass = this._getHass();
+        if (!hass?.fetchWithAuth || !this.available || !this._areaWatchers.has(feed)) return;
+        const held = this._areas.get(feed);
+        /** @type {WeatherAreas} */
+        let next;
+        try {
+            const language = encodeURIComponent(hass.locale?.language ?? hass.language ?? 'en');
+            const reply = await hass.fetchWithAuth(`${BASE}/areas/${encodeURIComponent(feed)}?lang=${language}`, held?.tag ? { headers: { 'If-None-Match': held.tag } } : undefined);
+            if (reply.status === 304 && held) return;
+            if (reply.status === 404) next = { status: reply.headers.get('X-LCARdS-Reason') === 'disabled' ? 'disabled' : 'unknown', areas: [], tag: null };
+            else if (!reply.ok) next = { status: 'error', areas: held?.areas ?? [], tag: null };
+            else {
+                const body = await reply.json();
+                const texts = Array.isArray(body.texts) ? body.texts : [];
+                // (a text is sent once: each area gets its own words back here)
+                const areas = (Array.isArray(body.areas) ? body.areas : []).map((/** @type {any} */ a) => ({ ...a, text: typeof a.text === 'number' ? texts[a.text] ?? '' : a.text ?? '' }));
+                next = { status: 'ok', areas, tag: reply.headers.get('ETag'), fetched: body.fetched ?? null, error: body.error ?? null, language: body.language };
+            }
+        } catch (error) {
+            lcardsLog.debug(`[WeatherLayerService] no areas for ${feed}`, /** @type {any} */ (error)?.message ?? error);
+            next = { status: 'error', areas: held?.areas ?? [], tag: null };
+        }
+        if (!this._areaWatchers.has(feed)) return;
+        this._areas.set(feed, next);
+        for (const callback of [...this._areaWatchers.get(feed) ?? []]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] an area watcher threw', error); } }
+    }
+
+    /**
+     * The area feeds the integration has: `{ id: { name, enabled, credit, language, count, ... } }`.
+     * @returns {Promise<Record<string, any>>} empty without the integration
+     */
+    async areaFeeds() {
+        const connection = this._getHass()?.connection;
+        if (!connection || !this.available) return {};
+        try {
+            return (await connection.sendMessagePromise({ type: 'lcards/weather/areas' }))?.feeds ?? {};
+        } catch {
+            // (an integration from before area feeds does not know the command)
+            return {};
+        }
+    }
+
+    /**
      * Hear of any change: the catalogue, a frame list, a stored frame.
      * @param {() => void} callback
      * @returns {() => void} stop
@@ -268,7 +362,8 @@ export class WeatherLayerService extends BaseService {
         this._syncQueued = true;
         queueMicrotask(() => {
             this._syncQueued = false;
-            const layers = [...this._watchers.keys()].sort();
+            // (an area feed is held in use by the same subscription, by its id)
+            const layers = [...this._watchers.keys(), ...this._areaWatchers.keys()].sort();
             const wanted = layers.join(',');
             const connection = this._getHass()?.connection;
             if (wanted === this._subscribed || !connection || !this.available) return;
@@ -295,7 +390,12 @@ export class WeatherLayerService extends BaseService {
      * @param {any} payload
      */
     handleEvent(payload) {
+        if (payload?.action === 'weather_areas' && typeof payload.feed === 'string') {
+            this._loadAreas(payload.feed);
+            return;
+        }
         if (payload?.action === 'weather_settings') {
+            for (const feed of this._areaWatchers.keys()) this._loadAreas(feed);
             this._catalogueLoad = null;
             this._loadCatalogue().then(() => { for (const key of this._watchers.keys()) this._loadFrames(key); });
         } else if (payload?.action === 'weather_frame' && typeof payload.layer === 'string') {

@@ -25,7 +25,7 @@ import {
     cardLevelProperties,
 } from './common-schemas.js';
 import {
-    SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
+    SATELLITE_NAMES, SATELLITE_GROUPS, SATELLITE_HEIGHTS, AREA_KINDS, OBJECT_TYPES, GRID_SHAPES, GRID_PATTERNS, VOLUME_SHAPES, NEBULA_SHAPES, NEBULA_PRESETS, COLUMN_KINDS, LIGHTNING_MODES, IMAGE_SHAPES, MARKERS, LABEL_STYLE_NAMES, SKY_BODIES, BODY_NAMES, FILL_EFFECTS, FILL_PRESETS, FILL_PRESET_TYPES, MODEL_MATERIALS,
     WELL_SHAPE_NAMES, DEFORM_TYPES, BEND_MOTIONS, DEFORM_ANCHORS, UNIT_NAMES, FILE_UNIT_NAMES, COMET_ACTIVITY, CUBE_SHAPES,
     LAYER_BLENDS,
     SPHERE_LIGHTING
@@ -1746,7 +1746,46 @@ const geoLocationsObject = {
     }
 };
 
-const OBJECT_SCHEMAS = { map: mapObject, lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject, geo_locations: geoLocationsObject };
+const areasObject = {
+    type: 'object',
+    title: 'areas',
+    required: ['type', 'object', 'feed'],
+    allOf: [objectCommonSchema],
+    description: 'Outlined areas from a feed on a map or a globe, such as weather alert areas: the LCARdS integration fetches the feed (LCARdS Config > Weather sources switches it on) and the card draws each area\'s outline, and on a map its inside, in theme colours by severity. Areas come and go with the feed and with the scene clock (an area shows while it is in force). For display only: follow your official weather service. at, rotation, spin and face do not apply.',
+    properties: {
+        // they stand on their object: the object keys that place or turn it do not apply
+        at: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.at),
+        rotation: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.rotation),
+        spin: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.spin),
+        face: scoped({ key: 'type', not_in: ['areas'] }, objectCommon.face),
+        type: { type: 'string', const: 'areas', description: 'areas: the outlines of an area feed.' },
+        object: { type: 'string', description: 'The map or sphere the areas are drawn on (an object id). On a map they are cut to its edge and can have a filled inside; on a sphere the outlines only.' },
+        feed: { type: 'string', pattern: '^[a-z0-9]+(_[a-z0-9]+)*$', examples: ['alerts_canada'], description: 'The area feed to draw, by its id on LCARdS Config > Weather sources: alerts_canada (weather alerts from Environment and Climate Change Canada), or a feed of your own (user_...). The feed must be switched on there.' },
+        kinds: {
+            type: 'array', items: { type: 'string', enum: [...AREA_KINDS] }, uniqueItems: true, default: ['warning', 'watch', 'advisory'],
+            description: 'Which kinds of area to draw: warning, watch, advisory, statement. Default the first three: statements cover large regions. An area of a feed that has no kinds is always drawn.'
+        },
+        min_severity: { type: 'integer', minimum: 0, maximum: 3, default: 0, description: 'Draw only areas of at least this severity: 0 all, 1 moderate (yellow), 2 severe (orange), 3 extreme (red).' },
+        color: color('The colour of an area without a severity. With no colors it paints every area. Default the theme\'s secondary colour.'),
+        colors: {
+            type: 'object', additionalProperties: false,
+            description: 'The colour of each severity step, from the theme: moderate, severe, extreme (yellow, orange and red in the Canadian scheme). Defaults: the theme\'s yellow, orange and red.',
+            properties: {
+                moderate: color('Severity 1. Default the theme\'s yellow.'),
+                severe: color('Severity 2. Default the theme\'s orange.'),
+                extreme: color('Severity 3. Default the theme\'s red.')
+            }
+        },
+        select_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['alert'], description: 'Makes areas tappable: a tap selects the area under it (it brightens, the others dim) and writes its details to console keys under this name, so other cards can show them: <key>.title, <key>.area, <key>.kind, <key>.severity, <key>.text, <key>.until (in words), <key>.until_time and <key>.id. A tap on no area clears them. Where areas overlap the most severe is taken first, the next on a second tap.' },
+        console: scoped({ key: 'select_key', set: true }, { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With select_key: the console the keys belong to. Default: the card\'s own console.' }),
+        fill: { type: 'number', minimum: 0, maximum: 1, default: 0.15, description: 'How strong the inside of an area is on a map, 0 to 1; 0 draws outlines only. Default 0.15. A sphere draws outlines only.' },
+        label: { type: 'boolean', default: false, description: 'true names the most severe areas with their short name (Wind, Blizzard). How many: labels.' },
+        labels: scoped({ key: 'label', equals: true }, { type: 'integer', minimum: 0, maximum: 30, default: 8, description: 'With label: how many areas get a name, the most severe first. Default 8.' }),
+        style: scoped({ key: 'label', equals: true }, styleNameSchema('With label: the label style (a built-in or one of yours in labels.styles). Default tiny.'))
+    }
+};
+
+const OBJECT_SCHEMAS = { map: mapObject, lightning: lightningObject, model: modelObject, grid: gridObject, volume: volumeObject, sphere: sphereObject, ring: ringObject, path: pathObject, beam: beamObject, image: imageObject, glow: glowObject, nebula: nebulaObject, belt: beltObject, asteroid: asteroidObject, comet: cometObject, galaxy: galaxyObject, crystalline: crystallineObject, trail: trailObject, cube: cubeObject, satellites: satellitesObject, geo_locations: geoLocationsObject, areas: areasObject };
 
 /** Object types a system can hold: every type but another system (one level) */
 const DRAWN_TYPES = OBJECT_TYPES.filter((t) => t !== 'system');

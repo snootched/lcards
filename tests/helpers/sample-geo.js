@@ -2,7 +2,7 @@
  * @fileoverview geo_location entities for tests, docs demos and pictures: a storm's
  * lightning strikes and a few earthquakes, as integrations such as Blitzortung and the
  * USGS feed hold them, and the fake Home Assistant's answer to the astrometrics card's
- * list of them (src/core/astrometrics/geo-feed.js GEO_TEMPLATE). Made up: nothing here
+ * list of them (src/core/astrometrics/overlays/geo-feed.js GEO_TEMPLATE). Made up: nothing here
  * contacts a provider.
  */
 

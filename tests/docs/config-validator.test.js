@@ -412,6 +412,23 @@ test('astrometrics geo_locations: on a sphere or a map that exists, with the key
     assert.ok(out.some((m) => m.startsWith('error objects[5]') && m.includes('object')), out.join('\n'));
 });
 
+test('astrometrics areas: a feed on a sphere or a map, with the keys it takes', () => {
+    const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
+    const map = { type: 'map', id: 'region', latlon: [45, -84] };
+    assert.deepEqual(messages(check(astro({ objects: [map, { type: 'sphere', id: 'earth', radius: 30 },
+        { type: 'areas', object: 'region', feed: 'alerts_canada', kinds: ['warning', 'statement'], min_severity: 1, fill: 0.3, label: true, labels: 4, colors: { severe: 'var(--lcars-orange)' } },
+        { type: 'areas', object: 'earth', feed: 'user_my_alerts', color: 'var(--lcars-blue)' }] }))), []);
+    const out = messages(check(astro({ objects: [map, { type: 'grid' },
+        { type: 'areas', object: 'region' },
+        { type: 'areas', object: 'grid#1', feed: 'alerts_canada' },
+        { type: 'areas', object: 'region', feed: 'alerts_canada', kinds: ['storm'] },
+        { type: 'areas', object: 'region', feed: 'Alerts Canada' }] })));
+    assert.ok(out.some((m) => m.startsWith('error objects[2]') && m.includes('feed')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('warning objects[3].object: areas are drawn on a sphere or a map; "grid#1" is a grid')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('error objects[4].kinds')), out.join('\n'));
+    assert.ok(out.some((m) => m.startsWith('error objects[5].feed')), out.join('\n'));
+});
+
 test('astrometrics nebula: shapes and dust only with render: volume (NB1)', () => {
     const astro = (extra) => ({ type: 'custom:lcards-astrometrics-card', ...extra });
     const neb = { type: 'nebula', shape: 'shell', stretch: 0.5, dust: { count: 2 }, core: { color: 'var(--lcars-ice)' }, clouds: [{ xyz: [0, 0, 0], size: [40, 10, 20], rotation: [0, 30, 0] }, { radius: 5, dust: true }] };

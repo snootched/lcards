@@ -12,10 +12,10 @@
  *
  * LCARdS contacts no provider: it draws what the user's integrations hold.
  *
- * @module core/astrometrics/geo-feed
+ * @module core/astrometrics/overlays/geo-feed
  */
-import { createTemplateOwner, renderLive } from '../templates/live-templates.js';
-import { lcardsLog } from '../../utils/lcards-logging.js';
+import { createTemplateOwner, renderLive } from '../../templates/live-templates.js';
+import { lcardsLog } from '../../../utils/lcards-logging.js';
 
 /** Most entities one object draws (its `max` is clamped to this) */
 export const GEO_MOST = 1000;

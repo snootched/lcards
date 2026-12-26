@@ -27,7 +27,7 @@ import { lcardsLog } from '../../../utils/lcards-logging.js';
 import { tileKey } from './tile-math.js';
 import { TOKEN_HEADER, MAP_TILES_PATH } from './map-tiles.js';
 import { mapDetail, tileFeatures, mapNames } from './map-features.js';
-import { mapFrame, lonLatOnPlane, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
+import { mapFrame, lonLatOnPlane, planeToLonLat, tileOnPlane, clipPieces, clipRing, zoomForView, tilesForRect, viewRect, rectMeet, pictureSurface } from './map-geometry.js';
 import { decodeTile } from './map-decode.js';
 
 /** Decoded tiles, by name: the newest MAX_TILES are kept (a map of nine tiles and its neighbours) */
@@ -581,6 +581,32 @@ export function buildMap(cfg, ctx) {
         const [x, zz] = lonLatOnPlane(frame, pLon, pLat);
         return Math.abs(x) <= clipW && Math.abs(zz) <= clipD ? new Vector3(x, alt, zz) : null;
     };
+
+    // An areas object standing on the map: its outlines and insides on the plane, cut to the map's edge
+    // (polygons: lists of rings of [lon, lat]; the first ring of each is the outline, the rest holes)
+    /** @type {any} */ (out).shapeOnPlane = (/** @type {number[][][][]} */ polygons) => {
+        /** @type {number[]} */ const lines = [];
+        /** @type {number[]} */ const fill = [];
+        if (!known) return { lines, fill };
+        const flat = (/** @type {number[][]} */ ring) => { const o = new Array(ring.length * 2); for (let i = 0; i < ring.length; i++) { const [x, zz] = lonLatOnPlane(frame, ring[i][0], ring[i][1]); o[i * 2] = x; o[i * 2 + 1] = zz; } return o; };
+        for (const polygon of polygons) {
+            const rings = polygon.map(flat);
+            for (const ring of rings) {
+                const pieces = [];
+                for (let i = 0; i + 3 < ring.length; i += 2) pieces.push(ring[i], ring[i + 1], ring[i + 2], ring[i + 3]);
+                for (const n of clipPieces(pieces, clipW, clipD)) lines.push(n);
+            }
+            const outer = clipRing(rings[0] ?? [], clipW, clipD);
+            if (outer.length < 6) continue;
+            const holes = rings.slice(1).map((h) => clipRing(h, clipW, clipD)).filter((h) => h.length >= 6);
+            const contour = toVectors(outer), holeVectors = holes.map(toVectors);
+            const all = [contour, ...holeVectors].flat();
+            for (const face of ShapeUtils.triangulateShape(contour, holeVectors)) for (const i of face) fill.push(all[i].x, all[i].y);
+        }
+        return { lines, fill };
+    };
+    /** The place under a point of the map's plane (a tap on an areas object), or null off its edge */
+    /** @type {any} */ (out).lonLatAt = (/** @type {number} */ x, /** @type {number} */ zz) => (known && Math.abs(x) <= clipW && Math.abs(zz) <= clipD ? planeToLonLat(frame, x, zz) : null);
 
     /** What the map holds now (tests and the debug API) */
     /** @type {any} */ (out).mapInfo = () => {

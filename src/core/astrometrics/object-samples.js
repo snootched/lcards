@@ -78,6 +78,14 @@ export const TYPE_SAMPLES = {
     ],
     camera: { target: [0, 0, 0], yaw: -92, tilt: 38, distance: 62 }
   },
+  // (the areas are a feed of the weather integration: the pictures and tests have made-up alerts round the Great Lakes)
+  areas: {
+    objects: [
+      { type: 'sphere', id: 'earth', radius: 30, image: 'builtin:earth_blue_marble' },
+      { type: 'areas', id: 'alerts', object: 'earth', feed: 'alerts_canada', kinds: ['warning', 'watch', 'advisory', 'statement'], label: true }
+    ],
+    camera: { target: [0, 0, 0], yaw: -86, tilt: 46, distance: 48 }
+  },
   system: {
     objects: [
       { type: 'grid', id: 'map', shape: 'disc', radius: 55, pattern: 'polar', line_spacing: 10, opacity: 0.4 },

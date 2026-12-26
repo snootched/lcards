@@ -585,6 +585,7 @@ export class IntegrationService extends BaseService {
 
         switch (payload.action) {
             case 'weather_frame':
+            case 'weather_areas':
             case 'weather_settings':
                 // a weather layer has a new frame, or its settings changed (WeatherLayerService)
                 window.lcards?.core?.weatherLayerService?.handleEvent(payload);

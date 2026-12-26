@@ -44,6 +44,17 @@ export function lonLatOnPlane(frame, lon, lat) {
 }
 
 /**
+ * The place under a point of the plane: [lon, lat] (the other way round from `lonLatOnPlane`).
+ * @param {MapFrame} frame @param {number} x @param {number} z
+ * @returns {[number, number]}
+ */
+export function planeToLonLat(frame, x, z) {
+    const wx = frame.cx + x / frame.k, wy = Math.min(1, Math.max(0, frame.cy + z / frame.k));
+    const [lon, lat] = worldToLonLat(((wx % 1) + 1) % 1, wy);
+    return [lon, lat];
+}
+
+/**
  * The function that puts a tile's coordinates (MAP_EXTENT across) on the plane.
  * @param {MapFrame} frame
  * @param {{ z: number, x: number, y: number, wrap?: number }} tile

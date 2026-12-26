@@ -1,0 +1,224 @@
+/**
+ * `type: areas`: the outlines of an area feed (weather alert areas, or any other
+ * shapes a feed holds) on the map or sphere named in `object`. The feed comes
+ * from the weather layer service (`ctx.weather.watchAreas`): the integration
+ * fetches it, thins it and serves one common shape, so nothing here knows a
+ * provider. On a map the outlines and their insides are cut to the map's edge
+ * by the map itself (`shapeOnPlane`); on a sphere the outlines only.
+ *
+ * Colours come from the theme by severity, never from the source. Nothing is
+ * built again when the set changes: the lines and fills are filled in place.
+ *
+ * @module core/astrometrics/overlays/areas
+ */
+import { Group, LineSegments, Mesh, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, Color, SRGBColorSpace, DoubleSide, Matrix4, Vector3 } from 'three';
+import { built, num } from '../objects/common.js';
+import { latlonToLocal } from '../placements.js';
+
+/** Severity colours: none, then 1 to 3 (yellow, orange and red in the Canadian scheme; minor to extreme elsewhere) */
+const DEFAULT_COLORS = ['theme:colors.ui.secondary', 'var(--lcars-yellow, var(--lcards-yellow-medium))', 'var(--lcars-orange, var(--lcards-orange-medium))', 'var(--lcars-red, var(--lcards-orange-dark))'];
+/** How far an outline stands off a sphere, in radii */
+const LIFT = 0.006;
+/** A sphere's outline is cut into pieces no longer than this, degrees, so it follows the surface */
+const MAX_STEP = 2;
+
+/**
+ * Which areas of a feed show: by kind (one without a kind always passes), by severity,
+ * and in force at `at` (ms). The most severe last, so it is drawn over the others.
+ * @param {any[]} areas @param {{ kinds: readonly string[], minSeverity: number, at: number }} o
+ */
+export function chooseAreas(areas, { kinds, minSeverity, at }) {
+  return areas.filter((a) => {
+    if (a.kind && !kinds.includes(a.kind)) return false;
+    if ((a.severity ?? 0) < minSeverity) return false;
+    const from = a.from ? Date.parse(a.from) : NaN, until = a.until ? Date.parse(a.until) : NaN;
+    return !(at < from) && !(at >= until);
+  }).sort((a, b) => (a.severity ?? 0) - (b.severity ?? 0) || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * Whether a place is inside an area (its outline, less its holes).
+ * @param {any} area @param {number} lon @param {number} lat
+ */
+export function areaHolds(area, lon, lat) {
+  const inside = (/** @type {number[][]} */ ring) => {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  return (area.shape ?? []).some((/** @type {number[][][]} */ polygon) => polygon.length && inside(polygon[0]) && !polygon.slice(1).some(inside));
+}
+
+/** The middle of an area's box: [lat, lon] (where its label stands) */
+export function areaCentre(area) {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const polygon of area.shape ?? []) for (const [lon, lat] of polygon[0] ?? []) { w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
+  return Number.isFinite(w) ? [(s + n) / 2, (w + e) / 2] : null;
+}
+
+/**
+ * @param {any} cfg
+ * @param {import('../objects/common.js').BuildContext} ctx
+ * @returns {import('../objects/common.js').BuiltObject}
+ */
+export function buildAreas(cfg, ctx) {
+  const id = String(cfg.id ?? 'areas');
+  const node = new Group();
+  node.name = `areas:${id}`;
+  node.matrixAutoUpdate = false;
+  const feed = String(cfg.feed ?? '');
+  const kinds = Array.isArray(cfg.kinds) && cfg.kinds.length ? cfg.kinds.map(String) : ['warning', 'watch', 'advisory'];
+  const minSeverity = Math.max(0, Math.min(3, Math.round(num(cfg.min_severity, 0))));
+  const fillAlpha = Math.max(0, Math.min(1, num(cfg.fill, 0.15)));
+  const labels = cfg.label === true ? Math.max(0, Math.min(30, Math.round(num(cfg.labels, 8)))) : 0;
+  const opacity = num(cfg.opacity, 1);
+
+  // one colour per severity: `color` for an area without one, `colors` for the three steps
+  const written = [cfg.color, cfg.colors?.moderate, cfg.colors?.severe, cfg.colors?.extreme];
+  const colours = DEFAULT_COLORS.map((fallback, i) => ctx.color(written[i] ?? (i > 0 && cfg.color !== undefined && cfg.colors === undefined ? cfg.color : undefined), fallback));
+  const lineMaterials = colours.map((c) => new LineBasicMaterial({ color: new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace), transparent: true, opacity: opacity * (c[3] ?? 1), depthWrite: false }));
+  const fillMaterials = colours.map((c) => new MeshBasicMaterial({ color: new Color().setRGB(c[0], c[1], c[2], SRGBColorSpace), transparent: true, opacity: opacity * fillAlpha * (c[3] ?? 1), depthWrite: false, side: DoubleSide }));
+  const lines = lineMaterials.map((m) => { const l = new LineSegments(new BufferGeometry(), m); l.frustumCulled = false; l.renderOrder = 4; node.add(l); return l; });
+  const fills = fillMaterials.map((m) => { const f = new Mesh(new BufferGeometry(), m); f.frustumCulled = false; f.renderOrder = 3; f.visible = fillAlpha > 0; node.add(f); return f; });
+
+  // the selected area (a tap, with select_key): its outline once more, bright, and the others dimmed
+  const pickedMaterial = new LineBasicMaterial({ color: new Color(1, 1, 1), transparent: true, opacity: opacity, depthWrite: false });
+  const picked = new LineSegments(new BufferGeometry(), pickedMaterial);
+  picked.frustumCulled = false;
+  picked.renderOrder = 5;
+  node.add(picked);
+  /** @type {string | null} */
+  let selected = null;
+  let lastTap = '', tapTurn = 0;
+  /** @type {any[]} */
+  let shown = [];
+  let due = true, status = 'loading', placedOn = /** @type {any} */ (null), placedKey = '', minute = -1, named = '';
+  const inverse = new Matrix4();
+  const host = () => ctx.objects?.().get(String(cfg.object ?? '')) ?? null;
+
+  /** Draw the areas that show now on the host as it is now */
+  const fill = () => {
+    due = false;
+    const h = /** @type {any} */ (host());
+    const set = ctx.weather?.areas?.(feed) ?? { status: 'unknown', areas: [] };
+    status = set.status;
+    shown = h ? chooseAreas(set.areas ?? [], { kinds, minSeverity, at: ctx.date?.() ?? Date.now() }) : [];
+    placedOn = h;
+    /** @type {number[][]} */ const linePos = [[], [], [], []];
+    /** @type {number[][]} */ const fillPos = [[], [], [], []];
+    /** @type {number[]} */ const pickedPos = [];
+    if (selected !== null && !shown.some((x) => x.id === selected)) selected = null;
+    for (const area of shown) {
+      const s = Math.max(0, Math.min(3, area.severity ?? 0));
+      const from = linePos[s].length;
+      if (h.shapeOnPlane) {
+        const on = h.shapeOnPlane(area.shape ?? []);
+        for (let i = 0; i + 1 < on.lines.length; i += 2) linePos[s].push(on.lines[i], 0.03, on.lines[i + 1]);
+        for (let i = 0; i + 1 < on.fill.length; i += 2) fillPos[s].push(on.fill[i], 0.02, on.fill[i + 1]);
+      } else if (h.radius) {
+        const R = h.radius * (1 + LIFT);
+        for (const polygon of area.shape ?? []) for (const ring of polygon) {
+          for (let i = 0; i + 1 < ring.length; i++) {
+            const [lon0, lat0] = ring[i], [lon1, lat1] = ring[i + 1];
+            // (a long edge is drawn in steps: a straight line between its ends would cut through the globe)
+            const steps = Math.max(1, Math.ceil(Math.max(Math.abs(lon1 - lon0), Math.abs(lat1 - lat0)) / MAX_STEP));
+            for (let k = 0; k < steps; k++) {
+              const a = latlonToLocal(lat0 + ((lat1 - lat0) * k) / steps, lon0 + ((lon1 - lon0) * k) / steps, R);
+              linePos[s].push(a.x, a.y, a.z);
+              const b = latlonToLocal(lat0 + ((lat1 - lat0) * (k + 1)) / steps, lon0 + ((lon1 - lon0) * (k + 1)) / steps, R);
+              linePos[s].push(b.x, b.y, b.z);
+            }
+          }
+        }
+      }
+      if (area.id === selected) for (let i = from; i < linePos[s].length; i++) pickedPos.push(linePos[s][i]);
+    }
+    picked.geometry.dispose();
+    picked.geometry = new BufferGeometry();
+    picked.geometry.setAttribute('position', new Float32BufferAttribute(pickedPos, 3));
+    for (let s = 0; s < 4; s++) {
+      lineMaterials[s].opacity = opacity * (colours[s][3] ?? 1) * (selected === null ? 1 : 0.45);
+      lines[s].geometry.dispose();
+      lines[s].geometry = new BufferGeometry();
+      lines[s].geometry.setAttribute('position', new Float32BufferAttribute(linePos[s], 3));
+      fills[s].geometry.dispose();
+      fills[s].geometry = new BufferGeometry();
+      fills[s].geometry.setAttribute('position', new Float32BufferAttribute(fillPos[s], 3));
+    }
+    if (labels) {
+      // the most severe first; an area's short name at the middle of its box
+      const defs = [...shown].reverse().slice(0, labels).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
+        id: `${id}.${String(area.id).replace(/[^A-Za-z0-9_.-]+/g, '_')}`, object: cfg.object, latlon: at, label: String(area.short ?? area.title ?? '').toUpperCase(),
+        style: cfg.style ?? 'tiny', marker: 'none', priority: 20 + (area.severity ?? 0) * 5, tap_action: { action: 'none' },
+        color: written[Math.max(0, Math.min(3, area.severity ?? 0))] ?? DEFAULT_COLORS[Math.max(0, Math.min(3, area.severity ?? 0))]
+      }));
+      const key = defs.map((d) => `${d.id}@${(d.latlon ?? []).join(',')}`).join('|');
+      if (key !== named) { named = key; ctx.objectPoints?.(id, defs); }
+    }
+  };
+
+  const stop = feed ? ctx.weather?.watchAreas?.(feed, () => { due = true; ctx.requestFrame(); }) ?? null : null;
+
+  const out = built(cfg, node, {});
+  out.lod = () => {
+    const h = /** @type {any} */ (host());
+    const on = h?.placeNode ?? h?.node;
+    if (on && node.parent) {
+      on.updateWorldMatrix(true, false);
+      node.parent.updateWorldMatrix(true, false);
+      node.matrix.copy(inverse.copy(node.parent.matrixWorld).invert()).multiply(on.matrixWorld);
+      node.matrixWorldNeedsUpdate = true;
+    }
+    const info = h?.mapInfo?.();
+    const key = info ? `${info.centre}|${info.span}|${info.known}` : '';
+    // an area comes into force or ends as the scene clock moves: looked at once a minute of it
+    const now = Math.floor((ctx.date?.() ?? Date.now()) / 60000);
+    if (due || h !== placedOn || key !== placedKey || now !== minute) { placedKey = key; minute = now; fill(); }
+    // (the scene fades an object through its materials: the insides keep their share of it)
+  };
+  /** @type {any} */ (out).areasInfo = () => ({ feed, status, selected, shown: shown.map((a) => a.id), on: placedOn?.id ?? null, lines: lines.map((l) => (l.geometry.getAttribute('position')?.count ?? 0) / 2), triangles: fills.map((f) => (f.geometry.getAttribute('position')?.count ?? 0) / 3), labels: named ? named.split('|').length : 0 });
+  const near = new Vector3(), far = new Vector3(), toHost = new Matrix4();
+  /**
+   * The area under a point of the screen (-1 to 1 each way), the most severe first; a second
+   * tap on the same spot takes the next one there. Null where there is none.
+   */
+  /** @type {any} */ (out).areaUnder = (/** @type {any} */ camera, /** @type {number} */ nx, /** @type {number} */ ny) => {
+    const h = /** @type {any} */ (host());
+    const on = h?.placeNode ?? h?.node;
+    if (!on || !shown.length) return null;
+    on.updateWorldMatrix(true, false);
+    toHost.copy(on.matrixWorld).invert();
+    near.set(nx, ny, -1).unproject(camera).applyMatrix4(toHost);
+    far.set(nx, ny, 1).unproject(camera).applyMatrix4(toHost);
+    /** @type {number[] | null} */
+    let place = null;
+    if (h.lonLatAt) {
+      const t = near.y / (near.y - far.y);
+      if (Number.isFinite(t) && t > 0 && t <= 1) place = h.lonLatAt(near.x + (far.x - near.x) * t, near.z + (far.z - near.z) * t);
+    } else if (h.radius) {
+      // the ray's first meeting with the sphere
+      const d = far.clone().sub(near).normalize();
+      const b = near.dot(d), c = near.lengthSq() - h.radius * h.radius, disc = b * b - c;
+      if (disc >= 0) {
+        const p = near.clone().addScaledVector(d, -b - Math.sqrt(disc));
+        place = [(Math.atan2(p.x, p.z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, p.y / h.radius))) * 180) / Math.PI];
+      }
+    }
+    if (!place) return null;
+    const under = [...shown].reverse().filter((a) => areaHolds(a, /** @type {number[]} */ (place)[0], /** @type {number[]} */ (place)[1]));
+    if (!under.length) { lastTap = ''; return null; }
+    const key = under.map((a) => a.id).join('|');
+    tapTurn = key === lastTap ? (tapTurn + 1) % under.length : 0;
+    lastTap = key;
+    return under[tapTurn];
+  };
+  /** Mark an area as the selected one (null: none) */
+  /** @type {any} */ (out).selectArea = (/** @type {string | null} */ areaId) => { if (areaId !== selected) { selected = areaId; due = true; ctx.requestFrame(); } };
+  /** The areas that hold a place, the most severe first (a tap) */
+  /** @type {any} */ (out).areasAt = (/** @type {number} */ lon, /** @type {number} */ lat) => [...shown].reverse().filter((a) => areaHolds(a, lon, lat));
+  out.dispose = () => { stop?.(); for (const l of lines) l.geometry.dispose(); for (const f of fills) f.geometry.dispose(); for (const m of [...lineMaterials, ...fillMaterials, pickedMaterial]) m.dispose(); picked.geometry.dispose(); };
+  return out;
+}
