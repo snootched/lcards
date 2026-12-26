@@ -430,6 +430,30 @@ out = [picture, ok, len(sent), beside, len(checks), refused, policy.alert_allows
     assert.deepEqual(out, [false, true, 2001, [true, false], 600, 400, true]);
 });
 
+test('what a feed holds when full: its history by its step, a forecast\'s time ahead too; and the limits, as the page shows them', { skip }, () => {
+    const out = py(`${CAT}
+def need(lid, entry=None):
+    return policy.frames_needed(policy.feed_of(cat, policy.empty_settings(), lid), entry)
+feeds = {lid: policy.feed_of(cat, policy.empty_settings(), lid) for lid in ("clouds", "radar_north_america", "air_temperature")}
+out = {"need": {lid: need(lid) for lid in feeds}, "longer": need("radar_north_america", {"history": "PT6H"}), "none": need("radar_north_america", {"history": "PT0S"}),
+       "steps": {lid: [f["time"].get("step"), f.get("history"), f["time"].get("future"), f.get("history_step")] for lid, f in feeds.items()},
+       "listed": policy.frames_needed(feeds["air_temperature"], None, 136),
+       "limits": policy.limits({"cache_max_mb": 250}), "default": policy.limits({})["cache_max_mb"]}`, { doc: catalogueDoc });
+    const seconds = (iso) => { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(iso ?? '') ?? []; return (Number(m[1] ?? 0) * 86400) + (Number(m[2] ?? 0) * 3600) + (Number(m[3] ?? 0) * 60); };
+    for (const [lid, [step, history, future, kept]] of Object.entries(out.steps)) {
+        // (older pictures are kept at history_step where a feed has one)
+        const expected = 1 + Math.floor(seconds(history) / Math.max(seconds(kept), seconds(step))) + (lid === 'air_temperature' ? Math.floor(seconds(future) / seconds(step)) : 0);
+        assert.equal(out.need[lid], expected, `${lid}: ${step} over ${history}${future ? ` and ${future} ahead` : ''}`);
+    }
+    assert.ok(out.need.air_temperature > out.need.clouds);
+    // a source that lists its times ahead is counted by them (hourly at first, then coarser), not by its step
+    assert.equal(out.listed, out.need.air_temperature - Math.floor(seconds(out.steps.air_temperature[2]) / seconds(out.steps.air_temperature[0])) + 136);
+    assert.equal(out.longer, out.need.radar_north_america, 'a longer history than the source keeps holds no more than the source has');
+    assert.equal(out.none, 1, 'with no history: the newest picture');
+    assert.deepEqual(out.limits, { requests_per_day: 2000, requests_per_minute: 30, alert_checks_per_day: 600, at_once: 2, user_frames_per_hour: 60, user_requests_per_hour: 1000, user_min_refresh: 300, tiles_per_frame: 64, picture_bytes: 20 * 1024 * 1024, cache_max_mb: 250 });
+    assert.equal(out.default, 500);
+});
+
 test('eviction: history first, then the oldest across layers, never the newest of a layer in use', { skip }, () => {
     const now = T('2026-12-24T12:00:00Z');
     const frames = (hours, bytes) => hours.map((h) => ({ time: now - h * 3600, run: null, bytes }));

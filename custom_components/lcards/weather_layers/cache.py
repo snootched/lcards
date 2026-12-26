@@ -17,6 +17,7 @@ import io
 import json
 import os
 import re
+import shutil
 import tempfile
 
 from . import policy
@@ -211,6 +212,79 @@ def read_all(root: str) -> dict:
             if folder and os.path.isdir(folder):
                 out[(layer, source)] = read_index(folder)
     return out
+
+
+def folder_size(folder: str) -> tuple[int, int]:
+    """(files, bytes) of everything in a folder."""
+    files = size = 0
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.is_file(follow_symlinks=False):
+                    files += 1
+                    size += entry.stat(follow_symlinks=False).st_size
+    except OSError:
+        pass
+    return files, size
+
+
+def left_over(root: str, known) -> list:
+    """Feed folders that belong to no feed any more: ``[{"layer", "source", "files", "bytes"}]``.
+
+    ``known`` holds the (layer, source) pairs of the catalogue, the user's own
+    layers counted in whether they are allowed or not. A folder is left behind
+    by a layer that was removed while Home Assistant could not delete it, or by
+    a catalogue that dropped a source.
+    """
+    out: list = []
+    try:
+        layers = sorted(os.listdir(root))
+    except OSError:
+        return out
+    for layer in layers:
+        if not _SAFE.match(layer) or layer == "areas":
+            continue
+        try:
+            sources = sorted(os.listdir(os.path.join(root, layer)))
+        except OSError:
+            continue
+        for source in sources:
+            folder = feed_dir(root, layer, source)
+            if not folder or not os.path.isdir(folder) or (layer, source) in known:
+                continue
+            files, size = folder_size(folder)
+            out.append({"layer": layer, "source": source, "files": files, "bytes": size})
+    return out
+
+
+def remove_folder(root: str, layer: str, source: str) -> bool:
+    """Delete a feed's folder and everything in it; its layer's folder too once that is empty."""
+    folder = feed_dir(root, layer, source)
+    if not folder or not os.path.isdir(folder):
+        return False
+    shutil.rmtree(folder, ignore_errors=True)
+    try:
+        os.rmdir(os.path.dirname(folder))
+    except OSError:
+        pass
+    return not os.path.isdir(folder)
+
+
+def read_stats(root: str):
+    """The counters file as written, or None."""
+    try:
+        with open(os.path.join(root, "stats.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def write_stats(root: str, text: str) -> None:
+    try:
+        os.makedirs(root, exist_ok=True)
+        _write_atomic(os.path.join(root, "stats.json"), text.encode("utf-8"))
+    except OSError:
+        pass
 
 
 def read_frame(folder: str, frame: dict, width=None) -> bytes | None:

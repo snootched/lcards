@@ -621,7 +621,7 @@ async def main():
         had = [n for n in os.listdir(folder) if policy.parse_frame_file(n)]
         error = await manager.async_set({"user_layers": {"user_box": None, "user_away": None}})
         left = [n for n in os.listdir(folder) if policy.parse_frame_file(n)] if os.path.isdir(folder) else []
-        check("removing a user layer deletes its pictures", error is None and had and not left and "user_box" not in manager.catalogue["layers"], f"{error} {had} {left}")
+        check("removing a user layer deletes its pictures, and its folder with them", error is None and had and not left and not os.path.exists(folder) and "user_box" not in manager.catalogue["layers"], f"{error} {had} {left}")
         error = await manager.async_set({"allow_local_sources": False})
         check("local sources cannot be switched off under a layer that needs them", isinstance(error, str) and "fetch.url" in error, str(error))
         await manager.async_set({"allow_user_layers": False})
@@ -749,9 +749,58 @@ async def main():
         release_own_areas()
         release_areas()
 
+        # ── Counters ─────────────────────────────────────────────────────────
+        from custom_components.lcards.weather_layers import stats as stats_module  # noqa: PLC0415
+        seen = await manager.async_stats()
+        host = policy.host_of(base)
+        asked = {kind: sum(1 for r in source.requests if r[0] == kind) for kind in ("wms", "clouds", "legend", "tile", "mercator", "away", "alerts", "keyed")}
+        counted = seen["hosts"][host]["last_day"]
+        check("every request sent is counted against its host", counted[0] == sum(asked.values()), f"{counted} {asked}")
+        check("and the alert checks among them", counted[1] == asked["alerts"], f"{counted[1]} {asked['alerts']}")
+        clouds = seen["feeds"].get("test_clouds|test_source", {}).get("last_day")
+        away = seen["feeds"].get("user_away|user_away", {}).get("last_day")
+        check("a feed has its requests, bytes, stored pictures and unchanged answers; one that fails, its failures", bool(clouds) and clouds[0] >= 3 and clouds[1] > 0 and clouds[2] >= 2 and clouds[3] >= 1 and bool(away) and away[4] >= 1 and away[2] == 0, f"{clouds} {away}")
+        tiles_feed = seen["feeds"].get("user_tiles|user_tiles", {}).get("last_day")
+        check("a frame of tiles counts each tile, and a test of a layer counts for no feed", bool(tiles_feed) and tiles_feed[0] >= 8 and "user_trial_run|user_trial_run" not in seen["feeds"] and "user__trial|user_trial_run" not in seen["feeds"], str(tiles_feed))
+        alerts_feed = seen["feeds"].get("areas|test_alerts", {}).get("last_day")
+        check("an area feed counts the same areas again as nothing new", bool(alerts_feed) and alerts_feed[2] >= 1 and alerts_feed[3] >= 1 and alerts_feed[4] >= 1, str(alerts_feed))
+        check("the limits come with the numbers", seen["limits"]["requests_per_day"] == policy.BUDGET_PER_DAY and seen["limits"]["alert_checks_per_day"] == policy.ALERTS_PER_DAY and seen["limits"]["cache_max_mb"] == manager.settings["cache_max_mb"])
+        rain = next((c for c in seen["cache"] if c["layer"] == "test_rain"), None)
+        check("each feed's cache now, and what it needs when full", rain is not None and rain["needs_frames"] == 5 and (rain["frames"] == 0 or rain["needs_bytes"] > 0), json.dumps(rain))
+        # a folder that belongs to no feed any more is found, and only such a folder can be deleted
+        stray = cache.feed_dir(manager.root, "user_long_gone", "user_long_gone")
+        os.makedirs(stray)
+        with open(os.path.join(stray, "20261201T0000Z.png"), "wb") as fh:
+            fh.write(b"x" * 1234)
+        seen = await manager.async_stats()
+        check("a folder left behind is listed with its size", {"layer": "user_long_gone", "source": "user_long_gone", "files": 1, "bytes": 1234} in seen["left_over"] and not any(f["layer"] == "test_clouds" for f in seen["left_over"]), json.dumps(seen["left_over"]))
+        check("a feed's own folder is not deleted that way", await manager.async_delete_left_over("test_clouds", "test_source") is False and os.path.isdir(cache.feed_dir(manager.root, "test_clouds", "test_source")))
+        check("a left-over folder is", await manager.async_delete_left_over("user_long_gone", "user_long_gone") is True and not os.path.exists(stray) and not (await manager.async_stats())["left_over"])
+        # one source of a layer is cleared alone
+        await manager.async_set({"layers": {"test_clouds": {"enabled": True}}})
+        hold_clouds = manager.hold(["test_clouds"])
+        manager._budget.clear()  # noqa: SLF001
+        await cycle(manager, "test_clouds")
+        had = len(manager.frames("test_clouds")["frames"])
+        await manager.async_clear("test_clouds", "nope")
+        kept_after = len(manager.frames("test_clouds")["frames"])
+        await manager.async_clear("test_clouds", "test_source")
+        check("clear takes one source of a layer", had >= 1 and kept_after == had and not manager.frames("test_clouds")["frames"], f"{had} {kept_after}")
+        hold_clouds()
+
         release()
+        sent_before = len(manager._budget.get(host, []))  # noqa: SLF001
         await async_unload_weather_layers(hass)
         check("the manager stops", manager_of(hass) is None)
+        # a restart: the counters are read again, and the day's requests are the budget's again
+        written = os.path.join(config, ".cache", "lcards", "weather", "stats.json")
+        check("the counters are written when it stops", os.path.exists(written))
+        await async_setup_weather_layers(hass)
+        again = manager_of(hass)
+        back = (await again.async_stats())["hosts"][host]["last_day"]
+        check("after a restart the counters are as they were", back[0] == len(source.requests) and again is not manager, f"{back} {len(source.requests)}")
+        check("and the budget has the day's requests again", len(again._budget.get(host, [])) == back[0] and back[0] > 0 and len(again._alert_checks.get(host, [])) == back[1], f"{len(again._budget.get(host, []))} {back} {sent_before}")  # noqa: SLF001
+        await async_unload_weather_layers(hass)
     finally:
         await session.close()
         await runner.cleanup()

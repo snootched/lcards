@@ -2,7 +2,7 @@
 
 Any signed-in user: ``catalogue``, ``frames``, ``status``, ``subscribe``, ``areas`` (the
 contract). Administrators only: ``settings/get``, ``settings/set``, ``clear``,
-``refresh``, ``user_layer/test``. A provider key never leaves the server: ``settings/get`` reports
+``refresh``, ``user_layer/test``, ``stats``, ``cache/delete_left_over``. A provider key never leaves the server: ``settings/get`` reports
 only that one is stored. Nor does the address of a layer or feed of the user's own reach anyone
 but an administrator: the catalogue leaves it out, and an error that could name its host is
 replaced for everyone else (``tests/support/weather-policy.test.js``, ``tests/ha/weather_smoke.py``).
@@ -136,17 +136,40 @@ def _one_layer(manager, connection, msg):
     return True, lid
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/clear", vol.Optional("layer"): vol.Any(None, _LAYER)})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/clear", vol.Optional("layer"): vol.Any(None, _LAYER), vol.Optional("source"): vol.Any(None, _LAYER)})
 @websocket_api.async_response
 async def ws_weather_clear(hass: HomeAssistant, connection, msg: dict) -> None:
-    """lcards/weather/clear (administrator): delete the cached frames of one layer, or of all."""
+    """lcards/weather/clear (administrator): delete the cached frames of one layer (of one of its sources, with ``source``), or of all."""
     manager = _manager(hass, connection, msg, admin=True)
     if manager is None:
         return
     ok, lid = _one_layer(manager, connection, msg)
     if ok:
-        await manager.async_clear(lid)
+        await manager.async_clear(lid, msg.get("source") if lid else None)
         connection.send_result(msg["id"], {"layer": lid})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/stats"})
+@websocket_api.async_response
+async def ws_weather_stats(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/stats (administrator): what was fetched by feed and by host, each feed's cache and what it
+    needs when full, the limits, and cache folders that belong to no feed any more."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is not None:
+        connection.send_result(msg["id"], await manager.async_stats())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/cache/delete_left_over", vol.Required("layer"): _LAYER, vol.Required("source"): _LAYER})
+@websocket_api.async_response
+async def ws_weather_delete_left_over(hass: HomeAssistant, connection, msg: dict) -> None:
+    """lcards/weather/cache/delete_left_over (administrator): delete a cache folder that belongs to no feed any more."""
+    manager = _manager(hass, connection, msg, admin=True)
+    if manager is None:
+        return
+    if not await manager.async_delete_left_over(msg["layer"], msg["source"]):
+        connection.send_error(msg["id"], _NOT_FOUND, "Not a left-over folder")
+        return
+    connection.send_result(msg["id"], {"layer": msg["layer"], "source": msg["source"]})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/weather/refresh", vol.Optional("layer"): vol.Any(None, _LAYER)})
@@ -188,4 +211,5 @@ async def ws_weather_user_layer_test(hass: HomeAssistant, connection, msg: dict)
 COMMANDS = (
     ws_weather_catalogue, ws_weather_frames, ws_weather_request, ws_weather_status, ws_weather_subscribe,
     ws_weather_settings_get, ws_weather_settings_set, ws_weather_clear, ws_weather_refresh, ws_weather_user_layer_test, ws_weather_areas,
+    ws_weather_stats, ws_weather_delete_left_over,
 )

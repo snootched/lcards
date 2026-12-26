@@ -733,6 +733,38 @@ def wanted_times(feed: dict, entry: dict | None, caps: dict | None, now: float) 
     return out
 
 
+def frames_needed(feed: dict, entry: dict | None, ahead: int | None = None) -> int:
+    """How many pictures a feed holds once its history (and a forecast's time ahead) is full.
+
+    For the Weather sources page's estimate. ``ahead`` is how many times ahead
+    of now the source lists, when that is known (a model is often hourly for a
+    few days and coarser after); without it a forecast counts its ``future``
+    by its step. A forecast's pictures ahead are only fetched as displays ask
+    for them, so this is the most it holds, when a timeline is played through.
+    """
+    mode = feed["time"]["mode"]
+    step = duration(feed["time"].get("step")) or 0.0
+    history, keep = history_of(feed, entry)
+    if mode == "dated":
+        past = duration(feed["time"].get("past"))
+        if past is not None:
+            history = min(history, past)
+    count = 1 + (int(history // keep) if keep else 0)
+    if mode == "forecast":
+        count += ahead if ahead is not None else (int((duration(feed["time"].get("future")) or 0.0) // step) if step else 0)
+    return min(MAX_TIMES, count)
+
+
+def limits(settings: dict) -> dict:
+    """The limits the integration holds itself to, for the page to show beside what was used."""
+    return {
+        "requests_per_day": BUDGET_PER_DAY, "requests_per_minute": BUDGET_PER_MINUTE, "alert_checks_per_day": ALERTS_PER_DAY,
+        "at_once": MAX_CONCURRENT, "user_frames_per_hour": USER_FRAMES_PER_HOUR, "user_requests_per_hour": USER_REQUESTS_PER_HOUR,
+        "user_min_refresh": USER_MIN_REFRESH, "tiles_per_frame": MAX_TILES, "picture_bytes": MAX_BYTES,
+        "cache_max_mb": settings.get("cache_max_mb", DEFAULT_CACHE_MB),
+    }
+
+
 def next_fetch(wanted: list, frames: list, skip=()) -> float | None:
     """The first wanted time the cache lacks: the newest first, then one older frame a cycle."""
     have = {f["time"] for f in frames}
