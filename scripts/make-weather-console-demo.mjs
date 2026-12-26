@@ -21,7 +21,9 @@ const raw = JSON.parse(readFileSync(new URL('../custom_components/lcards/weather
 const catalogue = { layers: Object.fromEntries(Object.entries(raw.layers).map(([id, l]) => [id, { ...l, sources: l.sources ?? [l], source: (l.sources ?? [l])[0].source }])) };
 
 const starter = /** @type {any} */ (layoutStarterById('weather_console'));
-const { view } = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', longitude: -100, latitude: 40, arrangement: 'tablet', alerts: 'alerts_canada', lightning: 'lcards_demo_lightning, blitzortung', places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto' }, { latitude: 49.3, longitude: -123.1, name: 'Vancouver' }, { latitude: 44.6, longitude: -63.6, name: 'Halifax' }] }), { catalogue });
+const { view } = starter.build(layoutStarterParams(starter, { console_id: 'weather_console', longitude: -100, latitude: 40, arrangement: 'tablet', alerts: 'alerts_canada', lightning: 'lcards_demo_lightning, blitzortung', // (two places have a weather entity, so the readouts and the forecast chart with its cursor show; on an
+    // instance without these entities they read as unavailable. Halifax has none: NO WEATHER FOR THIS PLACE)
+    places: [{ latitude: 43.7, longitude: -79.4, name: 'Toronto', weather: 'weather.toronto' }, { latitude: 49.3, longitude: -123.1, name: 'Vancouver', weather: 'weather.engineering_vancouver_forecast' }, { latitude: 44.6, longitude: -63.6, name: 'Halifax' }] }), { catalogue });
 // Two things the demo boards ask of a layout view (scripts/lib/demo-dashboard.js): its title area is
 // called `head` (the board puts its own header there), and the view has a least height.
 view.layout['grid-template-areas'] = view.layout['grid-template-areas'].replaceAll('header', 'head');

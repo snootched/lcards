@@ -433,8 +433,12 @@ export default {
     // (`forecast.offset` follows the timeline's key, in whole hours: no glide), so the same
     // templates show it; with no forecast for that time the entity reads as unavailable.
     const forecast = { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } };
+    // While the key has no value (a console pasted with no declaration, before a reticle is tapped) a card
+    // stays on its own entity: the first place's weather, which is also the key's declared default. A place
+    // with no weather entity writes NO_WEATHER, which is a value, so its readouts are empty.
+    const own = first?.weather ? { entity: first.weather } : {};
     const reading = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ template) => ({
-      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: { label: { content: text, show: true, position: 'top-left' }, value: { content: template, show: true, position: 'bottom-right' } }
     });
     const anyWeather = places.some((p) => p.weather);
@@ -442,21 +446,31 @@ export default {
     // nothing: no weather entity, or no forecast for the timeline's time)
     const title = {
       type: 'custom:lcards-button', id: `${id}_place`, console: id, preset: 'text-only', min_height: 0,
-      text: { label: { content: 'LOCAL', show: true, position: 'top-left' }, value: { content: `{console:place.name}`, show: true, position: 'bottom-right' } }
+      text: {
+        label: { content: 'LOCAL', show: true, position: 'top-left' },
+        value: { content: `{console:place.name}`, show: true, position: 'bottom-right' },
+        // (no place selected yet on a console with no declaration: the first place's name)
+        ...(first ? { first: { content: first.name.toUpperCase(), position: 'bottom-right', show: { when: { key: 'place', state: '', default: true } } } } : {})
+      }
     };
     const status = {
-      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
+      type: 'custom:lcards-button', id: `${id}_place_status`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'text-only', min_height: 0,
       text: {
         none: { content: 'NO WEATHER FOR THIS PLACE', position: 'center', show: { when: { key: 'place.weather', state: NO_WEATHER, default: !first?.weather } } },
         // (the card's entity is the forecast while the timeline is away from now)
         forecast: { content: "[[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR THIS TIME'; ]]]", position: 'center', show: true }
       }
     };
-    // the selected place's hourly temperature for the next two days
+    // the selected place's temperature: the last day as it was recorded, the next two days as forecast,
+    // and a line at the timeline's hour (the cursor follows the timeline's key; it moves alone)
     const chart = {
       type: 'custom:lcards-chart', id: `${id}_forecast`, console: id, height: '100%',
-      chart_type: 'line', graph_span: '48h', span: { start: 'hour' },
-      sources: [{ entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Temperature' }]
+      chart_type: 'line', graph_span: '72h', span: { start: 'hour', offset: '-24h' },
+      cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+      sources: [
+        { ...own, entity_key: 'place.weather', attribute: 'temperature', name: 'Recorded' },
+        { ...own, entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
+      ]
     };
     // The alert panel: the alert that was tapped, from the keys the areas objects write on this
     // display (`alert.*`). Plain lines; where the alert's full text shows is not settled yet.

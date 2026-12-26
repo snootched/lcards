@@ -165,15 +165,27 @@ test('a reticle for each place: a tap selects it in one write, and the panel fol
     ]);
     assert.deepEqual([out.declaration.keys.place, out.declaration.keys['place.weather'], out.declaration.keys['place.name']],
         [{ type: 'string', default: 'home' }, { type: 'string', default: 'weather.home' }, { type: 'string', default: 'HOME' }]);
-    // the panel: four readouts on the key, none with an entity of its own; the title reads the name
+    // the panel: four readouts on the key; while the key has no value (a console pasted with no declaration)
+    // each stays on the first place's weather, which is the key's declared default too
     const readouts = cards.filter((c) => c.entity_key);
-    assert.deepEqual(readouts.filter((c) => c.preset === 'text-only' && c.id !== 'wx_place_status').map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', undefined, 'wx']));
+    assert.deepEqual(readouts.filter((c) => c.preset === 'text-only' && c.id !== 'wx_place_status').map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', 'weather.home', 'wx']));
+    // and the title names the first place until one is tapped
+    assert.deepEqual(cards.find((c) => c.id === 'wx_place').text.first, { content: 'HOME', position: 'bottom-right', show: { when: { key: 'place', state: '', default: true } } });
+    // a first place with no weather entity gives the cards none (NO WEATHER FOR THIS PLACE)
+    const dryFirst = flat(build({ console_id: 'wx', places: [PLACES[2], PLACES[0]] }).view.cards).filter((c) => c.entity_key);
+    assert.ok(dryFirst.length > 0 && dryFirst.every((c) => c.entity === undefined));
     // away from now they read the forecast for the timeline's hour (whole hours, no glide)
     for (const c of readouts) assert.deepEqual(c.forecast, { offset: { map_range: { key: 'time.offset_h', default: 0, smooth: 0 } } });
     // the forecast chart follows the selected place too
     const chart = cards.find((c) => c.type === 'custom:lcards-chart');
-    assert.deepEqual(chart.sources, [{ entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Temperature' }]);
-    assert.deepEqual([chart.console, chart.graph_span, chart.span], ['wx', '48h', { start: 'hour' }]);
+    // the last day as recorded and the next two days as forecast, both from the selected place's entity
+    assert.deepEqual(chart.sources, [
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'Recorded' },
+        { entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
+    ]);
+    assert.deepEqual([chart.console, chart.graph_span, chart.span], ['wx', '72h', { start: 'hour', offset: '-24h' }]);
+    // a line at the timeline's hour: the cursor follows the key the timeline writes
+    assert.deepEqual(chart.cursor, { offset: { map_range: { key: 'time.offset_h', default: 0 } } });
     assert.equal(cards.find((c) => c.id === 'wx_place').text.value.content, '{console:place.name}');
     const status = cards.find((c) => c.id === 'wx_place_status');
     assert.deepEqual(status.text.none.show, { when: { key: 'place.weather', state: NO_WEATHER, default: false } });

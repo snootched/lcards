@@ -324,7 +324,7 @@ cards:
           action: set-state
           values:
             place: toronto
-            place.weather: none
+            place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
         visible:
@@ -349,7 +349,7 @@ cards:
           action: set-state
           values:
             place: toronto
-            place.weather: none
+            place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
         visible:
@@ -375,7 +375,7 @@ cards:
           action: set-state
           values:
             place: toronto
-            place.weather: none
+            place.weather: weather.toronto
             place.name: TORONTO
             place.point: weather_console_place_toronto
         visible:
@@ -401,7 +401,7 @@ cards:
           action: set-state
           values:
             place: vancouver
-            place.weather: none
+            place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
         visible:
@@ -426,7 +426,7 @@ cards:
           action: set-state
           values:
             place: vancouver
-            place.weather: none
+            place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
         visible:
@@ -452,7 +452,7 @@ cards:
           action: set-state
           values:
             place: vancouver
-            place.weather: none
+            place.weather: weather.engineering_vancouver_forecast
             place.name: VANCOUVER
             place.point: weather_console_place_vancouver
         visible:
@@ -856,7 +856,7 @@ cards:
     layout:
       grid-gap: 6px
       grid-template-columns: minmax(0, 1fr)
-      grid-template-rows: 56px 28px 56px 40px 40px minmax(0, 1fr)
+      grid-template-rows: 56px 28px repeat(4, 56px) minmax(0, 1fr) 56px 40px 40px
     cards:
       - type: custom:lcards-button
         id: weather_console_place
@@ -872,9 +872,18 @@ cards:
             content: '{console:place.name}'
             show: true
             position: bottom-right
+          first:
+            content: TORONTO
+            position: bottom-right
+            show:
+              when:
+                key: place
+                state: ''
+                default: true
       - type: custom:lcards-button
         id: weather_console_place_status
         console: weather_console
+        entity: weather.toronto
         entity_key: place.weather
         forecast:
           offset:
@@ -892,13 +901,126 @@ cards:
               when:
                 key: place.weather
                 state: none
-                default: true
+                default: false
           forecast:
             content: >-
               [[[ if (!entity || !config.forecast || !config.forecast.offset) return ''; return entity.attributes.forecast_time ? 'FORECAST' : 'NO FORECAST FOR
               THIS TIME'; ]]]
             position: center
             show: true
+      - type: custom:lcards-button
+        id: weather_console_temperature
+        console: weather_console
+        entity: weather.toronto
+        entity_key: place.weather
+        forecast:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+              smooth: 0
+        preset: text-only
+        min_height: 0
+        text:
+          label:
+            content: TEMPERATURE
+            show: true
+            position: top-left
+          value:
+            content: '{entity.attributes.temperature}'
+            show: true
+            position: bottom-right
+      - type: custom:lcards-button
+        id: weather_console_humidity
+        console: weather_console
+        entity: weather.toronto
+        entity_key: place.weather
+        forecast:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+              smooth: 0
+        preset: text-only
+        min_height: 0
+        text:
+          label:
+            content: HUMIDITY
+            show: true
+            position: top-left
+          value:
+            content: '{entity.attributes.humidity}'
+            show: true
+            position: bottom-right
+      - type: custom:lcards-button
+        id: weather_console_pressure
+        console: weather_console
+        entity: weather.toronto
+        entity_key: place.weather
+        forecast:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+              smooth: 0
+        preset: text-only
+        min_height: 0
+        text:
+          label:
+            content: PRESSURE
+            show: true
+            position: top-left
+          value:
+            content: '{entity.attributes.pressure}'
+            show: true
+            position: bottom-right
+      - type: custom:lcards-button
+        id: weather_console_wind
+        console: weather_console
+        entity: weather.toronto
+        entity_key: place.weather
+        forecast:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+              smooth: 0
+        preset: text-only
+        min_height: 0
+        text:
+          label:
+            content: WIND
+            show: true
+            position: top-left
+          value:
+            content: '{entity.attributes.wind_speed}'
+            show: true
+            position: bottom-right
+      - type: custom:lcards-chart
+        id: weather_console_forecast
+        console: weather_console
+        height: 100%
+        chart_type: line
+        graph_span: 72h
+        span:
+          start: hour
+          offset: '-24h'
+        cursor:
+          offset:
+            map_range:
+              key: time.offset_h
+              default: 0
+        sources:
+          - entity: weather.toronto
+            entity_key: place.weather
+            attribute: temperature
+            name: Recorded
+          - entity: weather.toronto
+            entity_key: place.weather
+            forecast:
+              type: hourly
+            attribute: temperature
+            name: Forecast
       - type: custom:lcards-button
         id: weather_console_alert_title
         console: weather_console
