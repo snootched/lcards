@@ -134,6 +134,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | `discover` | `capabilities` or `index`, optional | Where the available times are read from the source itself: a per-layer WMS capabilities request, or `fetch.index` |
 | `lag` | duration | Used when times cannot be discovered: how long after observation a frame can be expected. A `dated` or `forecast` feed has `discover`, `lag` or both |
 | `settle` | duration, optional | An empty picture for a time newer than this is "not published yet" and is asked for again; an older one is recorded as empty |
+| `renew` | duration, optional | Dated layers: a frame fetched before its period (`step`) ended is still filling in at the source (a day's picture taken during the day). It is fetched again each `refresh`, until it was fetched this long after the period ended |
 | `past`, `future` | duration, optional | How far the source reaches back and ahead |
 | `max_gap` | duration | The furthest a frame may lie before the time asked for and still be shown. Beyond it the layer has no data for that time |
 
@@ -211,7 +212,7 @@ Durations are ISO 8601, in days, hours, minutes and seconds: `PT30M`, `P3D`.
 | `GET /api/lcards/weather/{layer}/{time}` | The frame at `time` (ISO 8601, UTC, for example `2026-12-23T12:00Z`), or the nearest earlier one within the layer's `max_gap` |
 
 - **Query.** `size` returns the frame scaled to that width: 256, 512, 1024, 2048 or the native width. The picture keeps its shape.
-- **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `X-LCARdS-Extent` (`west,south,east,north` in degrees, sent only when the picture covers a box and not the globe: place the picture on that box); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
+- **Response headers.** `Content-Type` of the stored picture; `X-LCARdS-Data-Time` (the frame's own time); `X-LCARdS-Time-Basis`; `X-LCARdS-Run` (forecast layers); `X-LCARdS-Source` (the source id); `X-LCARdS-Fetched` (when the integration received this picture: a frame received again keeps its time, so a client that shows it compares this with `fetched` in the frame list and loads it again); `X-LCARdS-Extent` (`west,south,east,north` in degrees, sent only when the picture covers a box and not the globe: place the picture on that box); `ETag` (it includes the run); `Cache-Control: private, max-age=<refresh>`.
 - **A time the cache lacks.** If the source offers that time, the request starts a fetch and answers 503 with `Retry-After`. Future forecast frames and older past frames arrive this way, only when a display asks for them.
 - **Errors.** 404 for an unknown layer, and for a time with no frame within `max_gap` that the source does not offer; `X-LCARdS-Nearest` then names the nearest available time. 409 when the layer is disabled or missing its key. A wrong frame is never served silently.
 - **Authentication.** The LCARdS card loads frames with an authenticated request and decodes the reply itself. Any other consumer sends a long-lived access token in the `Authorization` header. A signed path also works: it covers one exact path and query, lasts 30 seconds unless a longer life is asked for, and stops working when Home Assistant restarts.

@@ -92,7 +92,7 @@ async function loadPicture(url, width) {
  * @property {string | null} shown - the shown frame's key (its data time) @property {string | null} next
  * @property {number} mix - how far the fade to `next` is, 0..1
  * @property {Map<string, { texture: Texture, bytes: number }>} spare - frames kept beside the shown one
- * @property {Map<string, { dataTime: string, basis: string, run: string | null }>} meta - by key
+ * @property {Map<string, { dataTime: string, basis: string, run: string | null, fetched?: string | null }>} meta - by key (fetched: when the integration received the picture)
  * @property {Map<string, string>} resolved - what the endpoint sent for a time asked: asked time -> frame key
  * @property {string | null} loading - the key being loaded
  * @property {string | null} lastPick @property {number} pickedAt
@@ -309,7 +309,7 @@ export function sphereLayers(cfg, ctx, o) {
       if (result.status !== 'ok' || !result.blob) { f.readying = null; return; }
       const got = result.dataTime ?? target;
       f.resolved.set(target, got);
-      f.meta.set(got, { dataTime: got, basis: result.basis ?? 'observed', run: result.run ?? null });
+      f.meta.set(got, { dataTime: got, basis: result.basis ?? 'observed', run: result.run ?? null, fetched: result.fetched ?? null });
       if (got === f.shown || got === f.next || f.spare.has(got)) { f.readying = null; return; }
       const url = URL.createObjectURL(result.blob);
       try {
@@ -338,9 +338,11 @@ export function sphereLayers(cfg, ctx, o) {
     const f = /** @type {FeedState} */ (l.feed);
     if (f.loading || Math.abs(f.rate) > MOVING_RATE) return;
     const list = weather.frames(l.def.layer);
-    const what = renewal(list, key, f.meta.get(key)?.run);
+    const shown = f.meta.get(key);
+    const what = renewal(list, key, shown?.run, Date.now(), shown?.fetched);
     if (!what) return;
-    const mark = `${what}|${key}|${list.frames.find((/** @type {any} */ x) => x.time === key).run}`;
+    const listed = list.frames.find((/** @type {any} */ x) => x.time === key);
+    const mark = `${what}|${key}|${listed.run}|${listed.fetched ?? ''}`;
     if (f.renewed === mark && at - f.renewedAt < RENEW_AFTER) return;
     f.renewed = mark;
     f.renewedAt = at;
@@ -351,7 +353,7 @@ export function sphereLayers(cfg, ctx, o) {
   /**
    * Load a frame and fade to it.
    * @param {LayerState} l @param {string} ask - a time, or `latest`
-   * @param {boolean} [again] - the frame shown, from a newer run: until it is here nothing changes
+   * @param {boolean} [again] - the frame shown, from a newer run or received again: until it is here nothing changes
    */
   function loadFrame(l, ask, again = false) {
     const f = /** @type {FeedState} */ (l.feed);
@@ -362,7 +364,9 @@ export function sphereLayers(cfg, ctx, o) {
     weather.loadFrame(l.def.layer, ask === 'latest' ? null : ask, size, again ? { fresh: true } : undefined).then(async (/** @type {import('../../services/WeatherLayerService.js').WeatherFrameResult} */ result) => {
       if (stale()) return;
       const current = () => f.next ?? f.shown;
-      if (again && (result.status !== 'ok' || !result.blob || (result.dataTime ?? ask) !== current() || (result.run ?? null) === (f.meta.get(ask)?.run ?? null))) {
+      // (the same picture as the one shown: from the same run and received at the same moment)
+      const same = (result.run ?? null) === (f.meta.get(ask)?.run ?? null) && (result.fetched ?? null) === (f.meta.get(ask)?.fetched ?? null);
+      if (again && (result.status !== 'ok' || !result.blob || (result.dataTime ?? ask) !== current() || same)) {
         // (not there yet, or the date has moved on: the picture shown stands, and renew() tries again)
         f.loading = null;
         return;
@@ -379,7 +383,7 @@ export function sphereLayers(cfg, ctx, o) {
       }
       const key = result.dataTime ?? ask;
       f.resolved.set(ask, key);
-      const meta = { dataTime: key, basis: result.basis ?? 'observed', run: result.run ?? null };
+      const meta = { dataTime: key, basis: result.basis ?? 'observed', run: result.run ?? null, fetched: result.fetched ?? null };
       // (the tag of a frame shown keeps its run until the newer picture is up)
       if (!again) f.meta.set(key, meta);
       if (!again && (key === f.shown || key === f.next)) { f.loading = null; setState(l, 'ok'); tagsChanged(); return; }

@@ -479,7 +479,7 @@ class WeatherManager:
             # A frame from a run that a newer one has replaced counts as missing.
             frames = [f for f in frames if f.get("run") == policy.run_for(caps, f["time"])]
         wanted = policy.wanted_times(feed, self.settings["layers"].get(layer), caps, now)
-        target = policy.next_fetch(wanted, frames, state["skip"])
+        target = policy.next_fetch(wanted, frames, state["skip"], policy.renew_rule(feed, now))
         if target is None:
             return None
         return await self._fetch_frame(layer, feed, target, caps)

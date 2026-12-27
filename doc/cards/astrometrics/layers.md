@@ -133,7 +133,7 @@ objects:
 | `cloud_forecast` | Cloud cover, a forecast | The globe | Hourly then 3-hourly, now to 6 days ahead |
 | `precipitation_forecast` | Chance of precipitation, a forecast | The globe | Hourly then 3-hourly, now to 6 days ahead |
 | `wave_height` | Height of waves and swell, a forecast | The oceans | 3-hourly, now to 10 days ahead |
-| `fires` | Heat spots: wildfires, farm burning, gas flares | The globe | Daily, a day or two behind |
+| `fires` | Heat spots: wildfires, farm burning, gas flares | The globe | A picture a day; today's fills in through the day |
 | `sea_ice` | Share of the sea covered by ice | The polar oceans | Daily, a day or two behind |
 | `snow` | Snow on the ground | The globe | The newest clear daytime view of the last 8 days |
 | `water_vapour` (also `water_vapor`) | Moisture high in the air, which shows the jet streams | The globe, to about 70 degrees north and south | The newest picture, every 3 hours |

@@ -357,10 +357,10 @@
         "type": "wms",
         "version": "1.1.1",
         "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
-        "params": { "LAYERS": "VIIRS_NOAA20_Thermal_Anomalies_375m_All", "TIME": "{date}" },
+        "params": { "LAYERS": "VIIRS_NOAA20_Thermal_Anomalies_375m_All,VIIRS_NOAA21_Thermal_Anomalies_375m_All", "TIME": "{date}" },
         "projection": "equirectangular"
       },
-      "time": { "mode": "dated", "basis": "observed", "step": "P1D", "lag": "P1D", "settle": "P3D", "past": "P30D", "max_gap": "P1D" },
+      "time": { "mode": "dated", "basis": "observed", "step": "P1D", "lag": "PT3H", "renew": "PT6H", "settle": "P3D", "past": "P30D", "max_gap": "P1D" },
       "refresh": 21600,
       "history": "P7D",
       "size": [2048, 1024],

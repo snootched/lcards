@@ -99,6 +99,7 @@ async def _serve(hass: HomeAssistant, request: web.Request, layer: str, when: fl
         "X-LCARdS-Data-Time": policy.iso(frame["time"]),
         "X-LCARdS-Time-Basis": str(frame.get("basis") or "observed"),
         "X-LCARdS-Source": source,
+        "X-LCARdS-Fetched": policy.iso(frame.get("fetched")) or "",
         "ETag": etag,
         "Cache-Control": f"private, max-age={int(feed['refresh']) if feed else 60}",
     }

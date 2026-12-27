@@ -81,6 +81,7 @@ export const cleanLayerId = (id) => (typeof id === 'string' ? id.trim().toLowerC
  * @property {Blob} [blob] - the picture (ok)
  * @property {string} [dataTime] - the frame's own time (ok)
  * @property {string} [basis] @property {string | null} [run] @property {string | null} [source]
+ * @property {string | null} [fetched] - when the integration received this picture (a day's picture is received again while the day fills in)
  * @property {number[] | null} [extent] - the box this picture covers (ok), null: the globe
  * @property {number} [retryAfter] - seconds (fetching)
  * @property {string | null} [nearest] - the nearest time there is (none)
@@ -506,6 +507,7 @@ export class WeatherLayerService extends BaseService {
                     dataTime: reply.headers.get('X-LCARdS-Data-Time') ?? time ?? undefined,
                     basis: reply.headers.get('X-LCARdS-Time-Basis') ?? 'observed',
                     run: reply.headers.get('X-LCARdS-Run'), source: reply.headers.get('X-LCARdS-Source'),
+                    fetched: reply.headers.get('X-LCARdS-Fetched') || null,
                     extent: parseExtent(reply.headers.get('X-LCARdS-Extent'))
                 };
             }

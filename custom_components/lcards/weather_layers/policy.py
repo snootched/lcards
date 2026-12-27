@@ -765,13 +765,42 @@ def limits(settings: dict) -> dict:
     }
 
 
-def next_fetch(wanted: list, frames: list, skip=()) -> float | None:
-    """The first wanted time the cache lacks: the newest first, then one older frame a cycle."""
-    have = {f["time"] for f in frames}
-    for t in wanted:
-        if t not in have and t not in skip:
-            return t
-    return None
+def renew_rule(feed: dict, now: float) -> dict | None:
+    """What ``next_fetch`` needs to renew a dated feed's unfinished frames (``time.renew``), or None.
+
+    A frame is unfinished while it was fetched before its period ended plus
+    ``renew``: a day's picture taken during the day, which the source is
+    still adding to.
+    """
+    spec = feed["time"]
+    after = duration(spec.get("renew"))
+    if spec.get("mode") != "dated" or after is None:
+        return None
+    return {"now": now, "refresh": float(feed["refresh"]), "until": (duration(spec.get("step")) or 0.0) + after}
+
+
+def next_fetch(wanted: list, frames: list, skip=(), renew: dict | None = None) -> float | None:
+    """The first wanted time the cache lacks: the newest first, then one older frame a cycle.
+
+    With ``renew`` (``renew_rule``) an unfinished frame is fetched again: once a
+    refresh has passed when nothing is missing, and once two have when an older
+    frame is missing, so renewing a day's picture and filling the history take
+    turns. A missing frame newer than the unfinished one always goes first.
+    """
+    have = {f["time"]: f for f in frames}
+    missing = next((t for t in wanted if t not in have and t not in skip), None)
+    if renew:
+        for t in wanted:
+            frame = have.get(t)
+            if frame is None or t in skip or frame.get("fetched") is None:
+                continue
+            if missing is not None and missing > t:
+                break
+            if frame["fetched"] >= t + renew["until"]:
+                continue
+            if renew["now"] - frame["fetched"] >= renew["refresh"] * (0.9 if missing is None else 1.8):
+                return t
+    return missing
 
 
 # ── In use, schedule, budget ─────────────────────────────────────────────────

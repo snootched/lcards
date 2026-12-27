@@ -317,6 +317,57 @@ out = {"newest": policy.iso(wanted[0]), "count": len(wanted), "oldest": policy.i
     assert.deepEqual(out.clouds, []);
 });
 
+test('a day\'s picture fills in: an unfinished frame is fetched again, in turns with the history, until it was taken after its day', { skip }, () => {
+    const out = py(`${CAT}
+fires = ${feedOf('fires')}
+H = 3600.0
+day = policy.parse_time("2026-12-26T00:00:00Z")
+def at(text): return policy.parse_time(text)
+def rule(now): return policy.renew_rule(fires, now)
+def have(*pairs): return [{"time": t, "fetched": f} for t, f in pairs]
+early = at("2026-12-26T02:00:00Z")
+noon = at("2026-12-26T12:10:00Z")
+wanted = policy.wanted_times(fires, None, None, noon)
+out = {
+  "request": policy.frame_request(fires, "1", day)["params"]["LAYERS"],
+  "rule": rule(noon),
+  # the newest frame asked for: yesterday until three hours into the day, then today
+  "newest": [policy.iso(policy.wanted_times(fires, None, None, early)[0]), policy.iso(wanted[0])],
+  "none": policy.iso(policy.next_fetch(wanted, [], (), rule(noon))),
+  # today was taken at 06:10; at 12:10 a refresh has passed
+  "full": policy.iso(policy.next_fetch(wanted, have(*[(t, t + 30 * H) for t in wanted[1:]], (wanted[0], at("2026-12-26T06:10:00Z"))), (), rule(noon))),
+  "fresh": policy.next_fetch(wanted, have(*[(t, t + 30 * H) for t in wanted[1:]], (wanted[0], at("2026-12-26T11:00:00Z"))), (), rule(noon)),
+  # history to fill: an older frame goes first after one refresh, today again after two
+  "turn_history": policy.iso(policy.next_fetch(wanted, have((wanted[0], at("2026-12-26T06:10:00Z"))), (), rule(noon))),
+  "turn_today": policy.iso(policy.next_fetch(wanted, have((wanted[0], at("2026-12-26T00:30:00Z"))), (), rule(noon))),
+  # yesterday, taken during its day, is renewed until it was taken six hours after its end; then it stands
+  "yesterday": policy.iso(policy.next_fetch(wanted[1:], have(*[(t, t + 30 * H) for t in wanted[2:]], (wanted[1], wanted[1] + 20 * H)), (), rule(noon))),
+  "settled": policy.next_fetch(wanted[1:], have(*[(t, t + 30 * H) for t in wanted[1:]]), (), rule(noon)),
+  # a newer frame that is missing always goes before a renewal
+  "newer_first": policy.iso(policy.next_fetch(wanted, have((wanted[1], wanted[1] + 2 * H)), (), rule(noon))),
+  # a time that is skipped (empty, not published yet) is not renewed either
+  "skipped": policy.next_fetch(wanted[:1], have((wanted[0], at("2026-12-26T00:30:00Z"))), {wanted[0]: 1}, rule(noon)),
+  # a feed without renew, and one that is not dated: no rule, and frames it has are never asked for again
+  "no_rule": [policy.renew_rule(${feedOf('precipitation')}, noon), policy.renew_rule(${feedOf('clouds')}, noon)],
+  "plain": policy.next_fetch(wanted[:1], have((wanted[0], at("2026-12-26T00:30:00Z")))),
+}`, { doc: catalogueDoc });
+    // both satellites in one request
+    assert.equal(out.request, 'VIIRS_NOAA20_Thermal_Anomalies_375m_All,VIIRS_NOAA21_Thermal_Anomalies_375m_All');
+    assert.deepEqual(out.rule, { now: T('2026-12-26T12:10:00Z'), refresh: 21600, until: 86400 + 6 * 3600 });
+    assert.deepEqual(out.newest, ['2026-12-25T00:00:00Z', '2026-12-26T00:00:00Z']);
+    assert.equal(out.none, '2026-12-26T00:00:00Z');
+    assert.equal(out.full, '2026-12-26T00:00:00Z');
+    assert.equal(out.fresh, null, 'taken less than a refresh ago: it waits');
+    assert.equal(out.turn_history, '2026-12-25T00:00:00Z');
+    assert.equal(out.turn_today, '2026-12-26T00:00:00Z');
+    assert.equal(out.yesterday, '2026-12-25T00:00:00Z');
+    assert.equal(out.settled, null);
+    assert.equal(out.newer_first, '2026-12-26T00:00:00Z');
+    assert.equal(out.skipped, null);
+    assert.deepEqual(out.no_rule, [null, null]);
+    assert.equal(out.plain, null);
+});
+
 test('in use, the schedule and the back-off', { skip }, () => {
     const out = call([
         ['in_use', true, null, null, 1000, 1800],

@@ -200,6 +200,35 @@ test('a display left on an hour ahead: a newer run is asked for, and its picture
     await expectNoErrors(page);
 });
 
+test('a frame received again at the same time (a day\'s picture that filled in) replaces the one shown', async ({ page }) => {
+    await mountCase(page, 'astro-weather', { width: '800', weather: '1' });
+    // the first picture of a time is red; one received again is green
+    await page.evaluate(() => {
+        const w = /** @type {any} */ (window).__weather;
+        w.paint = (layer, time, _run, fetched) => (layer !== 'precipitation' ? [0, 0, 0, 0] : fetched === time ? [255, 0, 0, 255] : [0, 255, 0, 255]);
+    });
+    await page.evaluate(() => /** @type {any} */ (window).__reconfigure({
+        .../** @type {any} */ (window).__card.config, id: 'astro_weather_again',
+        objects: [{ type: 'sphere', id: 'earth', radius: 20, line_width: 0, image: 'builtin:earth_blue_marble', layers: [{ id: 'rain', layer: 'precipitation', time: 'latest', opacity: 1, crossfade: 200 }] }],
+    }));
+    await expect.poll(async () => (await layers(page))?.layers.rain?.state, { timeout: 20_000 }).toBe('ok');
+    await expect.poll(async () => (await middle(page))[0], { timeout: 5000 }).toBeGreaterThan(200);
+    const shown = (await layers(page)).layers.rain.shown;
+    // the integration received that time again: the list says so
+    await page.evaluate((t) => {
+        const w = /** @type {any} */ (window).__weather;
+        w.calls.length = 0;
+        w.setFetched('precipitation', t, new Date(Date.parse(t) + 6 * 3600e3).toISOString().replace('.000Z', 'Z'));
+    }, shown);
+    // the same time is loaded again, past the browser's own copy, once, and drawn
+    await expect.poll(() => calls(page), { timeout: 5000 }).toEqual([expect.objectContaining({ layer: 'precipitation', fresh: true })]);
+    await expect.poll(async () => { const c = await middle(page); return c[1] > 200 && c[0] < 60; }, { timeout: 5000 }).toBe(true);
+    expect((await layers(page)).layers.rain).toMatchObject({ state: 'ok', shown, next: null });
+    await page.waitForTimeout(900);
+    expect(await calls(page)).toHaveLength(1);
+    await expectNoErrors(page);
+});
+
 test('source tags: the credit line, the name and the data time of each visible layer, and the credits panel', async ({ page }) => {
     await ready(page);
     await expect.poll(async () => (await tags(page)).length, { timeout: 5000 }).toBe(2);

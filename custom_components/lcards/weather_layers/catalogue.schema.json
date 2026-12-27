@@ -130,6 +130,7 @@
         "discover": { "enum": ["capabilities", "index"], "description": "Where the available times are read from the source itself." },
         "lag": { "$ref": "#/definitions/duration", "description": "Used when times cannot be discovered: how long after observation a frame can be expected." },
         "settle": { "$ref": "#/definitions/duration", "description": "An empty picture for a time newer than this is not published yet and is asked for again." },
+        "renew": { "$ref": "#/definitions/duration", "description": "dated only: a frame fetched before its period (step) ended is still filling in at the source (a day's picture taken during the day). It is fetched again each refresh, until it was fetched this long after the period ended." },
         "past": { "$ref": "#/definitions/duration", "description": "How far back the source reaches." },
         "future": { "$ref": "#/definitions/duration", "description": "How far ahead the source reaches." },
         "max_gap": { "$ref": "#/definitions/duration", "description": "The furthest a frame may lie before the time asked for and still be shown." }

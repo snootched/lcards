@@ -45,7 +45,7 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Cloud forecast | `cloud_forecast` | Environment and Climate Change Canada | The globe | A forecast: hourly then 3-hourly, now to 6 days ahead |
 | Chance of precipitation | `precipitation_forecast` | Environment and Climate Change Canada | The globe | A forecast: hourly then 3-hourly, now to 6 days ahead |
 | Wave height | `wave_height` | Environment and Climate Change Canada | The oceans | A forecast: 3-hourly, now to 10 days ahead |
-| Fires | `fires` | NASA GIBS | The globe | Daily, a day or two behind |
+| Fires | `fires` | NASA GIBS | The globe | A picture a day, from two satellites; today's fills in through the day |
 | Sea ice | `sea_ice` | NASA GIBS | The polar oceans | Daily, a day or two behind |
 | Snow cover | `snow` | Cloudy Marble | The globe | The newest clear daytime view of the last 8 days |
 | Water vapour | `water_vapour` | Cloudy Marble | The globe, to about 70 degrees north and south | The newest picture, every 3 hours |

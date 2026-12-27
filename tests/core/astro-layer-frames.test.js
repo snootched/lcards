@@ -82,6 +82,17 @@ test('a newer run: the shown frame is loaded again once the list has it, and ask
     assert.equal(renewal(null, ahead, A, now), null);
 });
 
+test('a frame received again at the same time (a day\'s picture that fills in) is loaded again', () => {
+    const now = T('2026-12-26T18:10:00Z'), day = '2026-12-26T00:00:00Z';
+    const list = (/** @type {string} */ fetched) => ({ frames: [{ time: day, run: null, fetched }] });
+    assert.equal(renewal(list('2026-12-26T06:00:05Z'), day, null, now, '2026-12-26T06:00:05Z'), null, 'the picture shown is the one the list has');
+    assert.equal(renewal(list('2026-12-26T12:00:09Z'), day, null, now, '2026-12-26T06:00:05Z'), 'load');
+    // never backwards, and nothing to compare without either time (an older integration sends none with the picture)
+    assert.equal(renewal(list('2026-12-26T06:00:05Z'), day, null, now, '2026-12-26T12:00:09Z'), null);
+    assert.equal(renewal(list('2026-12-26T12:00:09Z'), day, null, now, null), null);
+    assert.equal(renewal({ frames: [{ time: day, run: null }] }, day, null, now, '2026-12-26T06:00:05Z'), null);
+});
+
 test('pick: a newest-only source has no gap limit, and its first picture is on the way', () => {
     const clouds = { mode: 'latest', step: 'PT3H' };
     const frames = list(['2026-12-23T12:00:00Z', '2026-12-24T09:00:00Z'], { from: null, to: null });
@@ -228,7 +239,11 @@ test('the service: a frame is what the endpoint said, never a guess', async () =
     await service.catalogue();
     const reply = (status, headers = {}) => ({ status, headers: new Map(Object.entries(headers)), blob: async () => 'PICTURE' });
     state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T09:30:00Z', 'X-LCARdS-Time-Basis': 'observed', 'X-LCARdS-Source': 'nasa' });
-    assert.deepEqual(await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024), { status: 'ok', blob: 'PICTURE', dataTime: '2026-12-24T09:30:00Z', basis: 'observed', run: undefined, source: 'nasa', extent: null });
+    assert.deepEqual(await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024), { status: 'ok', blob: 'PICTURE', dataTime: '2026-12-24T09:30:00Z', basis: 'observed', run: undefined, fetched: null, source: 'nasa', extent: null });
+    // when the integration received it (a day's picture is received again while the day fills in)
+    state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T00:00:00Z', 'X-LCARdS-Fetched': '2026-12-24T12:00:09Z' });
+    assert.equal((await service.loadFrame('rain', '2026-12-24T09:45:00Z', 1024)).fetched, '2026-12-24T12:00:09Z');
+    fetched.pop();
     // a picture of a box says which box, and the card places it there
     state.reply = reply(200, { 'X-LCARdS-Data-Time': '2026-12-24T09:30:00Z', 'X-LCARdS-Extent': '-170.32,16.93,-50,67.19' });
     assert.deepEqual((await service.loadFrame('rain', '2026-12-24T09:45:00Z', 2048)).extent, [-170.32, 16.93, -50, 67.19]);

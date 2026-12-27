@@ -152,7 +152,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
         },
         frames(written) {
             const id = resolve(written);
-            return id ? { contract: 1, layer: id, source: LAYERS[id].source, offered: offered[id], ...(failing.has(id) ? { failing: true } : {}), frames: frames[id].map((f) => ({ ...f, fetched: f.time, bytes: 1000, empty: false })) } : null;
+            return id ? { contract: 1, layer: id, source: LAYERS[id].source, offered: offered[id], ...(failing.has(id) ? { failing: true } : {}), frames: frames[id].map((f) => ({ ...f, fetched: f.fetched ?? f.time, bytes: 1000, empty: false })) } : null;
         },
         /** A layer's last fetch failed (true), or went well again: its frame list says so, and its watchers hear */
         setLayerFailing(written, on) {
@@ -222,6 +222,14 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
             f.run = newRun;
             tell(id);
         },
+        /** A frame received again at the same time (a day's picture that filled in): the list says when, and so does the picture */
+        setFetched(written, time, when) {
+            const id = resolve(written);
+            const f = id ? frames[id].find((x) => x.time === time) : null;
+            if (!f) return;
+            f.fetched = when;
+            tell(id);
+        },
         setEnabled(written, enabled) {
             const id = resolve(written);
             if (!id) return;
@@ -277,7 +285,7 @@ export function sampleWeatherService({ now = () => Date.now(), fetchDelay = 600,
                 }
                 return { status: 'none', nearest: list[0]?.time ?? null };
             }
-            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint && ((l, t) => service.paint(l, t, frame.run)), shape(layer, width ? [width, width / 2] : size)), dataTime: frame.time, basis: frame.basis, run: frame.run, source: layer.source, extent: layer.extent ?? null };
+            return { status: 'ok', blob: await picture(id, layer, frame.time, service.paint && ((l, t) => service.paint(l, t, frame.run, frame.fetched ?? frame.time)), shape(layer, width ? [width, width / 2] : size)), dataTime: frame.time, basis: frame.basis, run: frame.run, fetched: frame.fetched ?? frame.time, source: layer.source, extent: layer.extent ?? null };
         },
     };
     return service;

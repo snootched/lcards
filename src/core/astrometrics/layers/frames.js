@@ -136,19 +136,24 @@ export function aheadWant(list, time, want, rate) {
 }
 
 /**
- * What a shown frame needs when the source has published a newer model run. A forecast hour
- * keeps its time from run to run, so the pick alone never notices.
- * - `load`: the frame list holds this hour from another run than the picture shown.
+ * What a shown frame needs when the integration holds a newer picture for the same time. A
+ * forecast hour keeps its time from run to run, and a day's picture is received again while the
+ * day fills in, so the pick alone never notices.
+ * - `load`: the frame list holds this time from another run than the picture shown, or received
+ *   at another moment (`fetched`).
  * - `ask`: the hour is ahead of now and other hours come from a newer run, so this one is out
  *   of date. The integration is asked for it, and the old picture stands until it is there.
  * @param {{ frames?: any[] } | null} list
  * @param {string} key - the shown frame's time @param {string | null | undefined} shownRun - the run it was loaded from
  * @param {number} [now] - the present, ms
+ * @param {string | null} [shownFetched] - when the picture shown was received
  * @returns {'load' | 'ask' | null}
  */
-export function renewal(list, key, shownRun, now = Date.now()) {
+export function renewal(list, key, shownRun, now = Date.now(), shownFetched = null) {
   const frames = list?.frames ?? [];
   const frame = frames.find((f) => f?.time === key);
+  // (received again: to the second, as both the list and the picture's header give it)
+  if (frame?.fetched && shownFetched && Date.parse(frame.fetched) > Date.parse(shownFetched)) return 'load';
   if (!frame?.run || !shownRun) return null;
   if (frame.run !== shownRun) return 'load';
   if (!(Date.parse(key) > now)) return null;
