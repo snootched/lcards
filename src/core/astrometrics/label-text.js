@@ -15,6 +15,7 @@
  * @module core/astrometrics/label-text
  */
 import { LABEL_STYLE_NAMES } from './names.js';
+import { markerOf } from './markers.js';
 
 /** Built-in label styles: the bottom layer of every label */
 export const BUILTIN_LABEL_STYLES = /** @type {Record<string, Record<string, any>>} */ ({
@@ -142,7 +143,7 @@ export function resolveLabel(point, labelsCfg) {
   const styled = mergeLayers(LABEL_BASE, ...layers);
   const pointColor = point?.color;
   const text = isObj(point?.text) ? point.text : {};
-  const hasMarker = typeof point?.marker === 'string' && point.marker !== 'none';
+  const hasMarker = markerOf(point?.marker).shape !== 'none';
 
   /** @type {Record<string, any>} */
   const own = {};

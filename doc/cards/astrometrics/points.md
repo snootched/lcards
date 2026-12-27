@@ -396,10 +396,12 @@ objects:
 
 ## Markers
 
-**`marker` draws a shape at the point: a dot, a triangle, a diamond, a square, a reticle, a starship or a starbase seen from above, or the moon's lit part.** A point with a marker can be tapped.
+**`marker` draws a shape at the point: a dot, a triangle, a diamond, a square, a reticle, corner brackets, bracket arcs, a starship or a starbase seen from above, the moon's lit part, or a picture of your own.** A point with a marker can be tapped.
 
 - `color` on the point colours the marker, and is the default for its text fields; a state map follows the point's entity. A field's own `color` colours only that text.
 - `ship` and `starbase` stand in for a model far away: see [Distance](./objects#distance).
+- Write `marker` as an object to give a built-in a size of its own, or to use a picture: `shape` and `size`, or `src` and `size`.
+- A picture is painted in the point's colour through its own shape, so state colours, the selected colour and alert modes apply to it as to a built-in. Only what is see-through in the picture matters, not its colours.
 
 ```yaml live
 type: custom:lcards-astrometrics-card
@@ -421,6 +423,14 @@ points:
     marker: starbase
     color: var(--lcars-blue)
     label: STATION
+  # a built-in at a size of its own
+  - id: target
+    xyz: [0, 0, 22]
+    marker:
+      shape: corners
+      size: 44
+    color: var(--lcars-orange)
+    label: TARGET
 objects:
   - type: grid
     shape: plane
@@ -432,9 +442,19 @@ objects:
 
 <CardGallery set="astro-label-styles" />
 
+::: details More about markers
+- **A picture of your own:** `marker: { src: /local/reticle.svg, size: 48 }`. Use an SVG or a PNG with a see-through background, the shape in the middle of a square, with lines at least a sixteenth of its width (3 px at 48 px) so they stay visible. A Home Assistant media item (`media-source://...`) works too.
+- **Its own colours:** `tint: false` shows the picture as it is, for a full-colour icon. It then no longer follows the point's colour.
+- **Sizes:** a built-in is 10 to 24 px unless `size` says otherwise; its lines grow with it. A picture is 32 px.
+:::
+
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `marker` | string | `none` | `dot`, `triangle`, `diamond`, `square`, `reticle` (a target ring), `ship`, `starbase`, `moon_phase` (the moon's lit part, from the sky) or `none` |
+| `marker` | string / object | `none` | `dot`, `triangle`, `diamond`, `square`, `reticle` (a target ring), `corners` (corner brackets round a dot), `brackets` (two arcs round a dot), `ship`, `starbase`, `moon_phase` (the moon's lit part, from the sky) or `none`; or an object with the keys below |
+| `marker.shape` | string | - | A built-in marker, by the names above |
+| `marker.src` | string | - | A picture in place of a built-in: a path or URL, a media item or `builtin:<name>` |
+| `marker.size` | number | the shape's own, `32` for a picture | Width and height, px (4 to 256) |
+| `marker.tint` | boolean | `true` | With `src`: paint the picture in the point's colour through its shape; `false` keeps its own colours |
 | `color` | colour / state map | by style | The marker's colour, and the default for the text fields. A state map by the point's entity; a `selected` key while it is selected. Built-in styles: `var(--lcards-moonlight)` for `title` and `major`, the theme's text colour for `minor` and `tiny` |
 
 ## Visibility

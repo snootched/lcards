@@ -26,7 +26,8 @@ import { labelItem } from './label-layer.js';
 import { resolveLabel, plainColor, selectedColor, fieldCss } from './label-text.js';
 import { TemplateDetector } from '../templates/TemplateDetector.js';
 import { expandSatelliteGroups } from './satellites.js';
-import { MARKERS, OBJECT_TYPES, flattenSystems, systemScale, kmPerUnit, objectIds } from './names.js';
+import { OBJECT_TYPES, flattenSystems, systemScale, kmPerUnit, objectIds } from './names.js';
+import { markerOf } from './markers.js';
 import { Frames, ROOT } from './frames.js';
 import { pointCard } from './card-layer.js';
 import { buildGrid } from './objects/grid.js';
@@ -150,7 +151,8 @@ function hostOf(b) {
  * @returns {(import('./label-layer.js').LabelItem & { color: string, selectedColor: string, def: any, spec: import('./label-text.js').LabelSpec }) | null}
  */
 export function makeLabelItem(def, labelsCfg, cssColor) {
-  const marker = MARKERS.includes(def.marker) ? def.marker : 'none';
+  const mark = markerOf(def.marker);
+  const marker = mark.shape;
   const spec = resolveLabel(def, labelsCfg);
   const card = pointCard(def);
   if (!spec.fields.length && marker === 'none' && !card) return null;
@@ -161,6 +163,9 @@ export function makeLabelItem(def, labelsCfg, cssColor) {
     overlap: spec.overlap,
     group: String(def.group ?? ''),
     marker,
+    markerSize: mark.size,
+    markerSrc: mark.src,
+    markerTint: mark.tint,
     fields: spec.fields.map((f) => ({
       name: f.name,
       position: f.position,

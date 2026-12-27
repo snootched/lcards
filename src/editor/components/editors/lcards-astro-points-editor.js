@@ -667,8 +667,13 @@ export class LCARdSAstroPointsEditor extends LitElement {
         <div class="full">${this._text('Label', point.label, (v) => this._patch(index, { label: v }), 'Templates work here; leave empty for a marker only')}</div>
         ${this._select('Style', point.style ?? '', [{ value: '', label: '(Default: minor)' }, ...[...LABEL_STYLE_NAMES, ...styles].map((s) => ({ value: s, label: s }))],
           (v) => this._patch(index, { style: v || undefined }))}
-        ${this._select('Marker', point.marker ?? '', [{ value: '', label: '(None)' }, ...MARKERS.filter((m) => m !== 'none').map((m) => ({ value: m, label: m }))],
-          (v) => this._patch(index, { marker: v || undefined }))}
+        ${point.marker && typeof point.marker === 'object' && typeof point.marker.src === 'string'
+          // (a picture of the user's, with its size and tint: set in YAML, kept as it is here)
+          ? html`<ha-selector class="full" .hass=${this.hass} .required=${false} .disabled=${true} .label=${'Marker'} .value=${point.marker.src}
+              .helper=${'A picture of your own (marker.src): edit it in YAML'} .selector=${{ text: {} }}></ha-selector>`
+          : this._select('Marker', (point.marker && typeof point.marker === 'object' ? point.marker.shape : point.marker) ?? '', [{ value: '', label: '(None)' }, ...MARKERS.filter((m) => m !== 'none').map((m) => ({ value: m, label: m }))],
+            // a marker with a size of its own ({ shape, size }) keeps the size
+            (v) => this._patch(index, { marker: point.marker && typeof point.marker === 'object' ? (v ? { ...point.marker, shape: v } : undefined) : v || undefined }))}
         <ha-selector class="full" .hass=${this.hass} .required=${false} .label=${'Entity'} .value=${point.entity ?? ''}
           .helper=${'Label templates read it; state colours and more-info follow it'}
           .selector=${{ entity: {} }}

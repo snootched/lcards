@@ -311,7 +311,7 @@ export const LIGHTNING_MODES = /** @type {const} */ (['strike', 'column']);
 export const IMAGE_SHAPES = /** @type {const} */ (['plane', 'disc']);
 
 /** Point markers (`none` draws nothing) */
-export const MARKERS = /** @type {const} */ (['dot', 'triangle', 'diamond', 'square', 'reticle', 'ship', 'starbase', 'moon_phase', 'none']);
+export const MARKERS = /** @type {const} */ (['dot', 'triangle', 'diamond', 'square', 'reticle', 'corners', 'brackets', 'ship', 'starbase', 'moon_phase', 'none']);
 
 /** Label styles, largest first */
 export const LABEL_STYLE_NAMES = /** @type {const} */ (['title', 'major', 'minor', 'tiny']);

@@ -389,6 +389,24 @@ export function createAstroScene(host, config, options = {}) {
    */
   const fileUrl = (src, kind) => resolveAssetFileUrl(src, kind);
 
+  /**
+   * Draw a label's marker: a built-in shape at its size, or a file of the user's (`marker.src`), whose
+   * address arrives a moment later (a built-in picture, a media item, a path).
+   * @param {import('./label-layer.js').LabelItem} it
+   */
+  const drawMarker = (it) => {
+    if (it.marker !== 'image') { labels.style(it.id, { svg: markerSvg(it.marker, sky?.moon, it.markerSize) }); return; }
+    const src = it.markerSrc;
+    if (!src) return;
+    fileUrl(src, 'image').then((url) => {
+      // (the point may have gone, or have another marker by now)
+      const now = labels.items.find((l) => l.id === it.id);
+      if (disposed || !now || now.marker !== 'image' || now.markerSrc !== src) return;
+      labels.style(it.id, { image: { url, size: now.markerSize ?? 32, tint: now.markerTint !== false } });
+      requestFrame();
+    }, (err) => lcardsLog.warn(`[Astrometrics] ${err.message}`));
+  };
+
   const rig = new CameraRig({ onChange: () => requestFrame() });
   /** Objects' bounding spheres, for distance fades and depth slices */
   const bounds = new ObjectBounds();
@@ -532,7 +550,7 @@ export function createAstroScene(host, config, options = {}) {
       || Math.abs(next.moon.azimuth - sky.moon.azimuth) > 1e-3 || new Date(next.time).toDateString() !== new Date(sky.time).toDateString();
     sky = next;
     if (changed) {
-      for (const it of labels.items) if (it.marker === 'moon_phase') labels.style(it.id, { svg: markerSvg('moon_phase', sky.moon) });
+      for (const it of labels.items) if (it.marker === 'moon_phase') labels.style(it.id, { svg: markerSvg('moon_phase', sky.moon, it.markerSize) });
       const t = performance.now();
       if (!sceneClock.fast || t - skyNotified >= SKY_NOTIFY_MS) {
         skyNotified = t;
@@ -1086,7 +1104,7 @@ export function createAstroScene(host, config, options = {}) {
       if (!item) continue;
       ids.push(def.id);
       labels.upsertItem(item);
-      if (item.marker !== 'none') labels.style(def.id, { svg: markerSvg(item.marker, sky?.moon) });
+      if (item.marker !== 'none') drawMarker(item);
       // (the label layer may hold the world's own list: only add what is not there)
       if (!w.labels.some((l) => l.id === def.id)) w.labels.push(item);
     }
@@ -1178,7 +1196,7 @@ export function createAstroScene(host, config, options = {}) {
     labels.snap = cfg.labels?.snap === true;
     labels.setItems(world.labels);
     syncCards();
-    for (const it of world.labels) if (it.marker !== 'none') labels.style(it.id, { svg: markerSvg(it.marker, sky?.moon) });
+    for (const it of world.labels) if (it.marker !== 'none') drawMarker(it);
     labels.select(selected);
     showBox();
     showMeasure();
@@ -2088,7 +2106,7 @@ export function createAstroScene(host, config, options = {}) {
         labelValues.delete(id);
         if (item) {
           labels.upsertItem(item);
-          if (item.marker !== 'none') labels.style(id, { svg: markerSvg(item.marker, sky?.moon) });
+          if (item.marker !== 'none') drawMarker(item);
         } else labels.removeItem(id);
         const i = w.labels.findIndex((l) => l.id === id);
         if (i >= 0 && item) w.labels[i] = item;

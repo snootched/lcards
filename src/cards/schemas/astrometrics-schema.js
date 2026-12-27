@@ -686,7 +686,23 @@ const pointSchema = {
         label: { type: ['string', 'number'], description: 'Text shown at the point: short for text.label.content. Leave out for a marker only, or for a point that only anchors other things.' },
         text: pointTextSchema,
         style: styleNameSchema('Label style: a built-in (title 34 px, major 20 px, minor 13 px, tiny 10 px; larger ones win when labels overlap) or one of yours in labels.styles. Default minor.'),
-        marker: { type: 'string', enum: [...MARKERS], default: 'none', description: 'Marker drawn at the point: dot, triangle, diamond, square, reticle (a target ring), ship (a starship from above), starbase (a station: stands in for a model far away), moon_phase (the moon\'s lit part, from the sky) or none. A point with a marker can be tapped.' },
+        marker: {
+            description: 'Marker drawn at the point: a built-in name, or { shape, size } for a built-in at a size of your own, or { src, size, tint } for a picture of yours. Built in: dot, triangle, diamond, square, reticle (a target ring), corners (corner brackets round a dot), brackets (two arcs round a dot), ship (a starship from above), starbase (a station: stands in for a model far away), moon_phase (the moon\'s lit part, from the sky) or none. A point with a marker can be tapped.',
+            default: 'none',
+            anyOf: [
+                { type: 'string', enum: [...MARKERS] },
+                {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        shape: { type: 'string', enum: [...MARKERS], description: 'The built-in marker to draw (as the plain name). Not with src.' },
+                        src: { type: 'string', assetSource: 'image', description: 'A picture of your own in place of a built-in: a path or URL (/local/reticle.svg), a Home Assistant media item (media-source://...) or a built-in picture (builtin:<name>). An SVG or PNG with a see-through background, the shape in the middle of a square.', examples: ['/local/reticle.svg'] },
+                        size: { type: 'number', minimum: 4, maximum: 256, description: 'Width and height, px. Default: the shape\'s own (10 to 24), or 32 for a picture.' },
+                        tint: { type: 'boolean', default: true, description: 'With src: true (default) paints the picture in the point\'s colour, through its own shape, so state colours, the selected colour and alert modes apply and only what is see-through matters. false keeps the picture\'s own colours.' }
+                    }
+                }
+            ]
+        },
         color: { ...stateColorSchema, description: 'The point\'s colour: the marker, and the default for its text fields. A colour or a state map by the point\'s entity (a selected key while it is selected). CSS variables stay live, so alert modes recolour. Default by style: moonlight for title and major, the theme text colour for minor and tiny.' },
         visible: { anyOf: [{ type: 'boolean' }, whenSettingSchema], default: true, description: 'false hides the label, marker and card (the point still places other things). Rules use it to hide and show points.' },
         opacity: setting('Opacity of the label and marker, 0 to 1.', { minimum: 0, maximum: 1, default: 1 }),

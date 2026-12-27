@@ -1,0 +1,41 @@
+# Point markers (astro-markers.spec.js): the bracket shapes, a marker at a size of its own, and a
+# picture of the user's painted in the point's colour
+type: custom:lcards-astrometrics-card
+height: 320
+camera:
+  controls: false
+  view: top
+  views:
+    top:
+      target: [0, 0, 0]
+      yaw: 0
+      tilt: 90
+      distance: 60
+points:
+  - id: plain
+    xyz: [-20, 0, 0]
+    marker: corners
+    label: CORNERS
+  - id: large
+    xyz: [-5, 0, 0]
+    marker:
+      shape: brackets
+      size: 48
+    label: BRACKETS
+  - id: own
+    xyz: [10, 0, 0]
+    color: var(--lcards-orange)
+    marker:
+      src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='4' fill='none' stroke='black' stroke-width='1.5'/></svg>"
+      size: 40
+    label: OWN
+  - id: asis
+    xyz: [22, 0, 0]
+    marker:
+      src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect x='1' y='1' width='8' height='8' fill='lime'/></svg>"
+      tint: false
+    label: AS IS
+objects:
+  - type: grid
+    id: floor
+    size: 60

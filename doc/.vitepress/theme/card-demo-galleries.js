@@ -232,7 +232,7 @@ export const CARD_GALLERIES = {
   'astro-markers': {
     hint: 'Drag to turn a tile; a point with a marker can be tapped.',
     minWidth: 200,
-    tiles: ['dot', 'triangle', 'diamond', 'square', 'reticle', 'moon_phase'].map(astroMarkerTile),
+    tiles: ['dot', 'triangle', 'diamond', 'square', 'reticle', 'corners', 'brackets', 'moon_phase'].map(astroMarkerTile),
   },
   'astro-label-styles': {
     minWidth: 240,
