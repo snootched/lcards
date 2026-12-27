@@ -1,0 +1,1255 @@
+# Layout areas that open and close by a console key (layout.areas.<area>.visible): the weather
+# console's cards with its side panels as drawers. A measuring view of the W8 work (the map's cell
+# changes size while a drawer moves); the rebuilt weather console starter takes its place.
+type: custom:lcards-layout-view
+title: Layout drawers
+path: layout-drawers
+console: weather_console
+layout:
+  height: calc(100dvh - var(--header-height, 56px))
+  min-height: 640px
+  padding: 8px
+  grid-gap: 8px
+  grid-template-columns: 216px minmax(0, 1fr) 104px 300px
+  grid-template-rows: 48px minmax(0, 1fr) 220px 64px
+  grid-template-areas: '"head head head head"
+
+    "layers globe rail place"
+
+    "layers deck deck place"
+
+    "time time time time"'
+  areas:
+    layers:
+      visible:
+        when:
+          key: drawer.layers
+          state: 'on'
+          default: false
+    place:
+      visible:
+        when:
+          key: drawer.place
+          state: 'on'
+          default: false
+    deck:
+      visible:
+        when:
+          key: drawer.deck
+          state: 'on'
+          default: false
+cards:
+- type: custom:lcards-button
+  id: weather_console_title
+  preset: bar-label-left
+  view_layout:
+    grid-area: head
+  text:
+    label:
+      content: WEATHER
+      show: true
+- type: custom:lcards-layout-card
+  id: weather_console_layers
+  view_layout:
+    grid-area: layers
+  layout:
+    grid-gap: 6px
+    grid-template-columns: minmax(0, 1fr)
+    grid-template-rows: 36px 18px 36px 18px 36px 18px 36px 18px 36px 36px 36px minmax(0, 1fr)
+  cards:
+  - type: custom:lcards-button
+    id: weather_console_layer_clouds
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: CLOUDS
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: layer.clouds.on
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOn
+    tap_action:
+      action: set-state
+      key: layer.clouds.on
+      toggle: true
+      default: true
+  - type: custom:lcards-slider
+    id: weather_console_opacity_clouds
+    console: weather_console
+    preset: pills-basic
+    min_height: 0
+    control:
+      key: layer.clouds.opacity
+      min: 0
+      max: 1
+      step: 0.05
+      default: 0.5
+  - type: custom:lcards-button
+    id: weather_console_layer_precipitation
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: PRECIPITATION RATE
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: layer.precipitation.on
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: layer.precipitation.on
+      toggle: true
+      default: false
+  - type: custom:lcards-slider
+    id: weather_console_opacity_precipitation
+    console: weather_console
+    preset: pills-basic
+    min_height: 0
+    control:
+      key: layer.precipitation.opacity
+      min: 0
+      max: 1
+      step: 0.05
+      default: 1
+  - type: custom:lcards-button
+    id: weather_console_layer_radar_north_america
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: RADAR
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: layer.radar_north_america.on
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: layer.radar_north_america.on
+      toggle: true
+      default: false
+  - type: custom:lcards-slider
+    id: weather_console_opacity_radar_north_america
+    console: weather_console
+    preset: pills-basic
+    min_height: 0
+    control:
+      key: layer.radar_north_america.opacity
+      min: 0
+      max: 1
+      step: 0.05
+      default: 0.9
+  - type: custom:lcards-button
+    id: weather_console_layer_air_temperature
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: AIR TEMPERATURE
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: field
+              air_temperature: theme:colors.card.buttonOn
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: field
+      value: air_temperature
+  - type: custom:lcards-slider
+    id: weather_console_opacity_air_temperature
+    console: weather_console
+    preset: pills-basic
+    min_height: 0
+    control:
+      key: layer.air_temperature.opacity
+      min: 0
+      max: 1
+      step: 0.05
+      default: 0.7
+  - type: custom:lcards-button
+    id: weather_console_field_none
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: NO FIELD
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: field
+              air_temperature: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOn
+    tap_action:
+      action: set-state
+      key: field
+      value: null
+  - type: custom:lcards-button
+    id: weather_console_alerts
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: ALERTS
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: alerts.on
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOn
+    tap_action:
+      action: set-state
+      key: alerts.on
+      toggle: true
+      default: true
+  - type: custom:lcards-button
+    id: weather_console_lightning
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: LIGHTNING
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: lightning.on
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOn
+    tap_action:
+      action: set-state
+      key: lightning.on
+      toggle: true
+      default: true
+- type: custom:lcards-astrometrics-card
+  id: weather_console_globe
+  console: weather_console
+  height: 100%
+  view_layout:
+    grid-area: globe
+  clock:
+    date: now
+    rate: live
+    offset:
+      map_range:
+        key: time.offset_h
+        default: 0
+        smooth: 250
+  camera:
+    view:
+      key: view.level
+      views:
+      - orbit
+      - region
+      - local
+    buttons:
+      time: false
+    views:
+      orbit:
+        target:
+        - 0
+        - 0
+        - 0
+        yaw: -100
+        tilt: 40
+        distance: 62
+      region:
+        target:
+        - 0
+        - 0
+        - 0
+        yaw: 0
+        tilt: 65
+        distance: 72
+      local:
+        target:
+        - 0
+        - 0
+        - 0
+        yaw: 0
+        tilt: 60
+        distance: 60
+      close:
+        target:
+        - 0
+        - 0
+        - 0
+        yaw: -100
+        tilt: 40
+        distance: 38
+  backdrop:
+    stars:
+      count: 1000
+  points:
+  - id: weather_console_place_toronto
+    latlon:
+    - 43.7
+    - -79.4
+    object: weather_console_earth
+    alt: 0.3
+    marker: reticle
+    label: TORONTO
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        toronto: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: toronto
+        place.weather: weather.toronto
+        place.name: TORONTO
+        place.point: weather_console_place_toronto
+    visible:
+      when:
+        key: view.level
+        below: 0.5
+        default: true
+  - id: weather_console_region_toronto
+    latlon:
+    - 43.7
+    - -79.4
+    object: weather_console_region
+    marker: reticle
+    label: TORONTO
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        toronto: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: toronto
+        place.weather: weather.toronto
+        place.name: TORONTO
+        place.point: weather_console_place_toronto
+    visible:
+      when:
+        key: view.level
+        above: 0.5
+        below: 1.5
+        default: false
+  - id: weather_console_street_toronto
+    latlon:
+    - 43.7
+    - -79.4
+    object: weather_console_streets
+    marker: reticle
+    label: TORONTO
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        toronto: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: toronto
+        place.weather: weather.toronto
+        place.name: TORONTO
+        place.point: weather_console_place_toronto
+    visible:
+      when:
+        key: view.level
+        above: 1.5
+        default: false
+  - id: weather_console_place_vancouver
+    latlon:
+    - 49.3
+    - -123.1
+    object: weather_console_earth
+    alt: 0.3
+    marker: reticle
+    label: VANCOUVER
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        vancouver: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: vancouver
+        place.weather: weather.engineering_vancouver_forecast
+        place.name: VANCOUVER
+        place.point: weather_console_place_vancouver
+    visible:
+      when:
+        key: view.level
+        below: 0.5
+        default: true
+  - id: weather_console_region_vancouver
+    latlon:
+    - 49.3
+    - -123.1
+    object: weather_console_region
+    marker: reticle
+    label: VANCOUVER
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        vancouver: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: vancouver
+        place.weather: weather.engineering_vancouver_forecast
+        place.name: VANCOUVER
+        place.point: weather_console_place_vancouver
+    visible:
+      when:
+        key: view.level
+        above: 0.5
+        below: 1.5
+        default: false
+  - id: weather_console_street_vancouver
+    latlon:
+    - 49.3
+    - -123.1
+    object: weather_console_streets
+    marker: reticle
+    label: VANCOUVER
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        vancouver: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: vancouver
+        place.weather: weather.engineering_vancouver_forecast
+        place.name: VANCOUVER
+        place.point: weather_console_place_vancouver
+    visible:
+      when:
+        key: view.level
+        above: 1.5
+        default: false
+  - id: weather_console_place_halifax
+    latlon:
+    - 44.6
+    - -63.6
+    object: weather_console_earth
+    alt: 0.3
+    marker: reticle
+    label: HALIFAX
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        halifax: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: halifax
+        place.weather: none
+        place.name: HALIFAX
+        place.point: weather_console_place_halifax
+    visible:
+      when:
+        key: view.level
+        below: 0.5
+        default: true
+  - id: weather_console_region_halifax
+    latlon:
+    - 44.6
+    - -63.6
+    object: weather_console_region
+    marker: reticle
+    label: HALIFAX
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        halifax: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: halifax
+        place.weather: none
+        place.name: HALIFAX
+        place.point: weather_console_place_halifax
+    visible:
+      when:
+        key: view.level
+        above: 0.5
+        below: 1.5
+        default: false
+  - id: weather_console_street_halifax
+    latlon:
+    - 44.6
+    - -63.6
+    object: weather_console_streets
+    marker: reticle
+    label: HALIFAX
+    overlap: true
+    opacity:
+      map_range:
+        key: place
+        halifax: 1
+        default: 0.45
+    tap_action:
+      action: set-state
+      values:
+        place: halifax
+        place.weather: none
+        place.name: HALIFAX
+        place.point: weather_console_place_halifax
+    visible:
+      when:
+        key: view.level
+        above: 1.5
+        default: false
+  objects:
+  - type: sphere
+    id: weather_console_earth
+    radius: 20
+    line_width: 0
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 0
+        - 1
+        output:
+        - 1
+        - 0
+        default: 1
+    body: earth
+    turn: false
+    image: builtin:earth_blue_marble
+    lighting: sun
+    night:
+      image: builtin:earth_night_lights
+    atmosphere:
+      color: theme:colors.ui.tertiary
+    layers:
+    - id: air_temperature
+      layer: air_temperature
+      opacity:
+        map_range:
+          key: layer.air_temperature.opacity
+          default: 0.7
+      visible:
+        when:
+          key: field
+          state: air_temperature
+    - id: precipitation
+      layer: precipitation
+      opacity:
+        map_range:
+          key: layer.precipitation.opacity
+          default: 1
+      visible:
+        when:
+          key: layer.precipitation.on
+          state: true
+          default: false
+    - id: radar_north_america
+      layer: radar_north_america
+      opacity:
+        map_range:
+          key: layer.radar_north_america.opacity
+          default: 0.9
+      visible:
+        when:
+          key: layer.radar_north_america.on
+          state: true
+          default: false
+    - id: clouds
+      layer: clouds
+      blend: screen
+      lit: true
+      opacity:
+        map_range:
+          key: layer.clouds.opacity
+          default: 0.5
+      visible:
+        when:
+          key: layer.clouds.on
+          state: true
+          default: true
+  - type: areas
+    id: weather_console_alerts_earth
+    object: weather_console_earth
+    feed: alerts_canada
+    select_key: alert
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 0
+        - 1
+        output:
+        - 1
+        - 0
+        default: 1
+    visible:
+      when:
+        key: alerts.on
+        state: true
+        default: true
+  - type: geo_locations
+    id: weather_console_lightning_earth
+    object: weather_console_earth
+    source:
+    - lcards_demo_lightning
+    - blitzortung
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 0
+        - 1
+        output:
+        - 1
+        - 0
+        default: 1
+    visible:
+      when:
+        key: lightning.on
+        state: true
+        default: true
+  - type: map
+    id: weather_console_region
+    latlon:
+      point_key: place.point
+      point: weather_console_place_toronto
+    span: 1500
+    size: 60
+    endless: true
+    detail: medium
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 1
+        - 2
+        output:
+        - 1
+        - 0
+        zero: 0
+        default: 0
+    layers:
+    - id: air_temperature
+      layer: air_temperature
+      opacity:
+        map_range:
+          key: layer.air_temperature.opacity
+          default: 0.7
+      visible:
+        when:
+          key: field
+          state: air_temperature
+    - id: precipitation
+      layer: precipitation
+      opacity:
+        map_range:
+          key: layer.precipitation.opacity
+          default: 1
+      visible:
+        when:
+          key: layer.precipitation.on
+          state: true
+          default: false
+    - id: radar_north_america
+      layer: radar_north_america
+      opacity:
+        map_range:
+          key: layer.radar_north_america.opacity
+          default: 0.9
+      visible:
+        when:
+          key: layer.radar_north_america.on
+          state: true
+          default: false
+    - id: clouds
+      layer: clouds
+      blend: screen
+      opacity:
+        map_range:
+          key: layer.clouds.opacity
+          default: 0.5
+      visible:
+        when:
+          key: layer.clouds.on
+          state: true
+          default: true
+  - type: areas
+    id: weather_console_alerts_region
+    object: weather_console_region
+    feed: alerts_canada
+    select_key: alert
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 1
+        - 2
+        output:
+        - 1
+        - 0
+        zero: 0
+        default: 0
+    visible:
+      when:
+        key: alerts.on
+        state: true
+        default: true
+  - type: geo_locations
+    id: weather_console_lightning_region
+    object: weather_console_region
+    source:
+    - lcards_demo_lightning
+    - blitzortung
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 1
+        - 2
+        output:
+        - 1
+        - 0
+        zero: 0
+        default: 0
+    visible:
+      when:
+        key: lightning.on
+        state: true
+        default: true
+  - type: map
+    id: weather_console_streets
+    render: streets
+    latlon:
+      point_key: place.point
+      point: weather_console_place_toronto
+    span: 8
+    size: 60
+    endless: true
+    opacity:
+      map_range:
+        key: view.level
+        input:
+        - 1
+        - 2
+        output:
+        - 0
+        - 1
+        default: 0
+- type: custom:lcards-layout-card
+  id: drawers_rail
+  view_layout:
+    grid-area: rail
+  layout:
+    grid-gap: 8px
+    grid-template-columns: minmax(0, 1fr)
+    grid-template-rows: 56px 56px 56px minmax(0, 1fr) auto
+  cards:
+  - type: custom:lcards-button
+    id: drawers_drawer_layers
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: LAYERS
+        show: true
+        position: center
+        font_size: 20
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: drawer.layers
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: drawer.layers
+      toggle: true
+      default: false
+  - type: custom:lcards-button
+    id: drawers_drawer_place
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: PLACE
+        show: true
+        position: center
+        font_size: 20
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: drawer.place
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: drawer.place
+      toggle: true
+      default: false
+  - type: custom:lcards-button
+    id: drawers_drawer_deck
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: DECK
+        show: true
+        position: center
+        font_size: 20
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: drawer.deck
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: drawer.deck
+      toggle: true
+      default: false
+  - type: custom:lcards-button
+    preset: lozenge
+    min_height: 1
+    style:
+      card:
+        color:
+          background: transparent
+  - type: custom:lcards-layout-card
+    id: weather_console_levels
+    layout:
+      grid-gap: 6px
+      grid-template-columns: minmax(0, 1fr)
+      grid-template-rows: repeat(3, minmax(0, 1fr))
+      height: 160px
+    cards:
+    - type: custom:lcards-button
+      id: weather_console_level_orbit
+      console: weather_console
+      preset: lozenge
+      min_height: 0
+      text:
+        label:
+          content: ORBIT
+          show: true
+          position: center
+      style:
+        card:
+          color:
+            background:
+              map_range:
+                key: view.level
+                zero: theme:colors.card.buttonOn
+                default: theme:colors.card.buttonOff
+      tap_action:
+        action: set-state
+        key: view.level
+        value: 0
+    - type: custom:lcards-button
+      id: weather_console_level_region
+      console: weather_console
+      preset: lozenge
+      min_height: 0
+      text:
+        label:
+          content: REGION
+          show: true
+          position: center
+      style:
+        card:
+          color:
+            background:
+              map_range:
+                '1': theme:colors.card.buttonOn
+                key: view.level
+                default: theme:colors.card.buttonOff
+      tap_action:
+        action: set-state
+        key: view.level
+        value: 1
+    - type: custom:lcards-button
+      id: weather_console_level_local
+      console: weather_console
+      preset: lozenge
+      min_height: 0
+      text:
+        label:
+          content: LOCAL
+          show: true
+          position: center
+      style:
+        card:
+          color:
+            background:
+              map_range:
+                '2': theme:colors.card.buttonOn
+                key: view.level
+                default: theme:colors.card.buttonOff
+      tap_action:
+        action: set-state
+        key: view.level
+        value: 2
+- type: custom:lcards-layout-card
+  id: weather_console_local
+  view_layout:
+    grid-area: place
+  layout:
+    grid-gap: 6px
+    grid-template-columns: minmax(0, 1fr)
+    grid-template-rows: 56px 28px repeat(4, 56px) minmax(0, 1fr) 56px 40px 40px
+  cards:
+  - type: custom:lcards-button
+    id: weather_console_place
+    console: weather_console
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: LOCAL
+        show: true
+        position: top-left
+      value:
+        content: '{console:place.name}'
+        show: true
+        position: bottom-right
+      first:
+        content: TORONTO
+        position: bottom-right
+        show:
+          when:
+            key: place
+            state: ''
+            default: true
+  - type: custom:lcards-button
+    id: weather_console_place_status
+    console: weather_console
+    entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      offset:
+        map_range:
+          key: time.offset_h
+          default: 0
+          smooth: 0
+    preset: text-only
+    min_height: 0
+    text:
+      none:
+        content: NO WEATHER FOR THIS PLACE
+        position: center
+        show:
+          when:
+            key: place.weather
+            state: none
+            default: false
+      forecast:
+        content: '[[[ if (!entity || !config.forecast || !config.forecast.offset) return ''''; return entity.attributes.forecast_time ? ''FORECAST'' : ''NO FORECAST FOR THIS TIME''; ]]]'
+        position: center
+        show: true
+  - type: custom:lcards-button
+    id: weather_console_temperature
+    console: weather_console
+    entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      offset:
+        map_range:
+          key: time.offset_h
+          default: 0
+          smooth: 0
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: TEMPERATURE
+        show: true
+        position: top-left
+      value:
+        content: '{entity.attributes.temperature}'
+        show: true
+        position: bottom-right
+  - type: custom:lcards-button
+    id: weather_console_humidity
+    console: weather_console
+    entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      offset:
+        map_range:
+          key: time.offset_h
+          default: 0
+          smooth: 0
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: HUMIDITY
+        show: true
+        position: top-left
+      value:
+        content: '{entity.attributes.humidity}'
+        show: true
+        position: bottom-right
+  - type: custom:lcards-button
+    id: weather_console_pressure
+    console: weather_console
+    entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      offset:
+        map_range:
+          key: time.offset_h
+          default: 0
+          smooth: 0
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: PRESSURE
+        show: true
+        position: top-left
+      value:
+        content: '{entity.attributes.pressure}'
+        show: true
+        position: bottom-right
+  - type: custom:lcards-button
+    id: weather_console_wind
+    console: weather_console
+    entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      offset:
+        map_range:
+          key: time.offset_h
+          default: 0
+          smooth: 0
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: WIND
+        show: true
+        position: top-left
+      value:
+        content: '{entity.attributes.wind_speed}'
+        show: true
+        position: bottom-right
+  - type: custom:lcards-button
+    id: weather_console_alert_title
+    console: weather_console
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: ALERT
+        show: true
+        position: top-left
+      value:
+        content: '{console:alert.title}'
+        show: true
+        position: bottom-right
+      none:
+        content: TAP AN ALERT AREA
+        position: bottom-right
+        show:
+          when:
+            key: alert.id
+            state: ''
+            default: true
+  - type: custom:lcards-button
+    id: weather_console_alert_area
+    console: weather_console
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: AREA
+        show: true
+        position: top-left
+      value:
+        content: '{console:alert.area}'
+        show: true
+        position: bottom-right
+  - type: custom:lcards-button
+    id: weather_console_alert_until
+    console: weather_console
+    preset: text-only
+    min_height: 0
+    text:
+      label:
+        content: UNTIL
+        show: true
+        position: top-left
+      value:
+        content: '{console:alert.until}'
+        show: true
+        position: bottom-right
+- type: custom:lcards-layout-card
+  id: weather_console_time
+  view_layout:
+    grid-area: time
+  layout:
+    grid-gap: 6px
+    grid-template-columns: 96px 96px minmax(0, 1fr)
+    grid-template-rows: minmax(0, 1fr)
+  cards:
+  - type: custom:lcards-button
+    id: weather_console_now
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: NOW
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: time.offset_h
+              zero: theme:colors.card.buttonOff
+              non_zero: theme:colors.card.buttonOn
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: time.offset_h
+      value: 0
+  - type: custom:lcards-button
+    id: weather_console_play
+    console: weather_console
+    preset: lozenge
+    min_height: 0
+    text:
+      label:
+        content: PLAY
+        show: true
+        position: center
+    style:
+      card:
+        color:
+          background:
+            map_range:
+              key: time.offset_h.playing
+              active: theme:colors.card.buttonOn
+              inactive: theme:colors.card.buttonOff
+              default: theme:colors.card.buttonOff
+    tap_action:
+      action: set-state
+      key: time.offset_h
+      play: toggle
+      step: 1
+      interval: 250
+      min: -72
+      max: 240
+      default: 0
+  - type: custom:lcards-slider
+    id: weather_console_timeline
+    console: weather_console
+    preset: timeline
+    min_height: 0
+    control:
+      key: time.offset_h
+      min: -72
+      max: 240
+      step: 1
+      default: 0
+      detent: 0
+      reset_after: 300
+- type: custom:lcards-chart
+  id: weather_console_forecast
+  console: weather_console
+  height: 100%
+  chart_type: line
+  graph_span: 72h
+  span:
+    start: hour
+    offset: -24h
+  cursor:
+    offset:
+      map_range:
+        key: time.offset_h
+        default: 0
+  sources:
+  - entity: weather.toronto
+    entity_key: place.weather
+    attribute: temperature
+    name: Recorded
+  - entity: weather.toronto
+    entity_key: place.weather
+    forecast:
+      type: hourly
+    attribute: temperature
+    name: Forecast
+  view_layout:
+    grid-area: deck

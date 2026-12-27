@@ -426,6 +426,7 @@ cards:
 | `layout.areas.<area>.z-index` | number | - | Stacking order of the area's backing |
 | `layout.areas.<area>.id` | string | - | Names the area for [rules](#areas-as-rule-targets) |
 | `layout.areas.<area>.tags` | list | - | Tags for [rules](#areas-as-rule-targets) |
+| `layout.areas.<area>.visible` | boolean or `when` | `true` | [Opens and closes the area](#areas-that-open-and-close) by a console key or an entity |
 
 ## Areas as rule targets
 
@@ -489,6 +490,90 @@ cards:
 - **Ids:** letters, digits, `_` and `-`, like a card's `id`. Use an id no card or other area on the page uses.
 - **The layout card** takes the same `layout.areas.<area>.id` and `tags`.
 :::
+
+## Areas that open and close
+
+**An area's `visible` opens and closes it by a [console key](../../core/console-state) or an entity: a drawer of controls beside a map, a panel that shows only at one zoom level.** While it is off the area's cards and its background are not drawn, its row or column closes and the others take the space.
+
+- The value is `true`, `false` or `when`, the form every on/off setting takes: `when` with a `key` reads the layout's `console`, with an `entity` it reads that entity.
+- A row or column closes under the same rule as for [hidden cards](#collapsing-rows-and-columns): it closes when every card that sits in it alone is hidden, so a drawer is an area one column wide or one row high.
+- The rows and columns glide to their new sizes. The cards in the area keep their size and are uncovered by the moving edge, so text and charts are not squeezed on the way.
+- While you edit the layout every area is open.
+
+```yaml live
+# LAYERS writes the key drawer.layers; the area named layers follows it
+type: custom:lcards-layout-card
+console: docs_drawers
+layout:
+  height: 200px
+  grid-template-columns: 150px minmax(0, 1fr)
+  grid-template-rows: 56px minmax(0, 1fr)
+  grid-template-areas: |
+    "layers bar"
+    "layers main"
+  grid-gap: 8px
+  areas:
+    layers:
+      background: var(--lcards-blue-darkest)
+      visible:
+        when:
+          key: drawer.layers
+          state: "on"
+          default: false
+cards:
+  - type: custom:lcards-button
+    preset: lozenge
+    console: docs_drawers
+    text:
+      name:
+        content: LAYERS
+        show: true
+    tap_action:
+      action: set-state
+      key: drawer.layers
+      toggle: true
+      default: false
+    view_layout:
+      grid-area: bar
+  - type: custom:lcards-button
+    preset: bar-label-left
+    text:
+      label:
+        content: MAIN VIEWER
+    view_layout:
+      grid-area: main
+  - type: custom:lcards-button
+    preset: lozenge
+    height: 56
+    text:
+      name:
+        content: CLOUDS
+        show: true
+    view_layout:
+      grid-area: layers
+      margin: 8px
+```
+
+::: details More about areas that open and close
+- **A key with no value:** it counts as off, so the area starts closed; give `when` a `default: true` for an area that starts open.
+- **Numbers:** `when` compares numbers too (`above`, `below`, `at_least`, `at_most`), so an area can show only at one step of a key that a slider writes.
+- **Reduced motion:** the rows and columns change at once.
+- **Closed cards keep working:** a card in a closed area stays loaded and up to date, so the area opens at once.
+- **The layout card** takes the same `console` and `layout.areas.<area>.visible`.
+:::
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `console` | string | - | The console whose keys the layout's own settings read. The cards in the layout name their console themselves |
+| `layout.areas.<area>.visible` | boolean or `when` | `true` | `false` closes the area. `when` opens it while a console key or an entity meets every comparison given |
+| `layout.areas.<area>.visible.when.key` | string | - | The console key to compare; `true` and `false` read as `on` and `off` |
+| `layout.areas.<area>.visible.when.console` | string | the layout's `console` | The console the key belongs to |
+| `layout.areas.<area>.visible.when.entity` | string | - | An entity to compare in place of a key |
+| `layout.areas.<area>.visible.when.attribute` | string | - | Compare this attribute of the entity instead of its state |
+| `layout.areas.<area>.visible.when.state` | string | - | Open while the value is this text |
+| `layout.areas.<area>.visible.when.not_state` | string | - | Open while the value is not this text |
+| `layout.areas.<area>.visible.when.above` | number | - | Open while the number is above this; `below`, `at_least` and `at_most` work the same way |
+| `layout.areas.<area>.visible.when.default` | boolean | `false` for a key, `true` for an entity | Open or closed while there is nothing to compare |
 
 ## Entrance
 

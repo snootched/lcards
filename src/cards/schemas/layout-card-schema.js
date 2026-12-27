@@ -14,6 +14,8 @@
  * @see src/views/lcards-layout-view.js
  */
 
+import { whenSettingSchema } from './dynamic-values-schema.js';
+
 const trackString = { type: 'string' };
 // Written straight into CSS (layout-render.js): a CSS length string, or 0 (the one
 // bare number CSS accepts; the shell strategy generates `padding: 0`).
@@ -88,6 +90,11 @@ const areaSettingsSchema = {
         'overflow':            { type: 'string' },
         'z-index':             { type: ['string', 'number'] },
         entrance:              cellEntranceSchema,
+        visible: {
+            anyOf: [{ type: 'boolean' }, whenSettingSchema],
+            default: true,
+            description: 'Whether the area is open: true, false, or { when: { ... } } on a console key (key, with the layout\'s console) or an entity. While it is off the area is closed: its cards and its surface are not drawn, and its row or column collapses when no card in another open area sits in that track alone, so the other tracks take the space; the tracks glide to their new sizes. A drawer is a side area that follows a key a button writes. Every area is open while editing.',
+        },
         id: {
             type: 'string',
             pattern: '^[a-zA-Z0-9_-]+$',
@@ -171,6 +178,7 @@ export const layoutCardSchema = {
             'x-ui-hints': { hidden: true },
         },
         layout: layoutSchema,
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'The console whose keys the layout\'s own settings read (an area\'s visible). The cards in the layout name their console themselves.' },
         // The card itself may carry view_layout when placed inside a layout view.
         view_layout: viewLayoutSchema,
         cards: childCardsSchema,
@@ -194,6 +202,7 @@ export const layoutViewSchema = {
             const: 'custom:lcards-layout-view',
         },
         layout: layoutSchema,
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'The console whose keys the layout\'s own settings read (an area\'s visible). The cards in the layout name their console themselves.' },
         cards: childCardsSchema,
     },
 };

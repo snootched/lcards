@@ -72,6 +72,7 @@ import {
 } from './layout-render.js';
 import { LayoutEntrance } from './layout-entrance.js';
 import { LayoutAreaTargets } from './layout-area-targets.js';
+import { LayoutAreaVisible, areaVisibleStyles } from './layout-area-visible.js';
 import {
     ICON,
     editBarStyles,
@@ -166,6 +167,8 @@ export class LCARdSLayoutView extends LitElement {
         this._boundCardVisibilityChanged = () => this._scheduleTrackUpdate();
         this._entrance = new LayoutEntrance(this);
         this._areaTargets = new LayoutAreaTargets();
+        // Areas that open and close by a console key or an entity (layout.areas.<area>.visible)
+        this._areaVisible = new LayoutAreaVisible(() => this._scheduleTrackUpdate());
     }
 
     connectedCallback() {
@@ -177,6 +180,7 @@ export class LCARdSLayoutView extends LitElement {
             if (this.hasUpdated) this._runEntrance();
         }
         if (this.hasUpdated) this._syncAreaTargets();
+        if (this.hasUpdated) this._syncAreaVisible();
         // The edit dock's width on this device (resizable by its edge)
         this._dockWidthUnsub?.();
         this._dockWidthUnsub = followDockWidth(this);
@@ -229,6 +233,7 @@ export class LCARdSLayoutView extends LitElement {
     set hass(hass) {
         // hui-view already sets hass on every card element before the view itself.
         this._hass = hass;
+        this._areaVisible.setHass(hass);
         if (this._editOverlayEl) this._editOverlayEl.hass = hass;
         if (this._studioEl) this._studioEl.hass = hass;
         if (this._editMode) this._subscribeSaveEvents();
@@ -331,6 +336,7 @@ export class LCARdSLayoutView extends LitElement {
         super.disconnectedCallback();
         this._entrance.cancel();
         this._areaTargets.clear();
+        this._areaVisible.clear();
         this._dockWidthUnsub?.();
         this._dockWidthUnsub = null;
         this._teardownMediaQueries();
@@ -441,7 +447,7 @@ export class LCARdSLayoutView extends LitElement {
     // Rendering
     // ─────────────────────────────────────────────────────────────────────────
 
-    static styles = [editBarStyles, editPanelStyles, editDockStyles, css`
+    static styles = [editBarStyles, editPanelStyles, editDockStyles, areaVisibleStyles, css`
         :host {
             display: block;
             position: relative;
@@ -760,6 +766,11 @@ export class LCARdSLayoutView extends LitElement {
             () => (this._cardElements ?? []).map((el) => ({ el, area: el.config?.view_layout?.['grid-area'] ?? null })));
     }
 
+    /** Follow what the areas' `visible` reads; every area is open while editing. */
+    _syncAreaVisible() {
+        this._areaVisible.sync(this._config?.layout, this._config?.console, this.isConnected && !this._editMode);
+    }
+
     /**
      * Place HA-provided card elements into the grid.
      * Applies view_layout CSS properties directly to each card element.
@@ -883,6 +894,7 @@ export class LCARdSLayoutView extends LitElement {
         }
 
         this._collectVisibilityCards();
+        this._syncAreaVisible();
         this._applyVisibilityTracks();
     }
 
@@ -1025,9 +1037,14 @@ export class LCARdSLayoutView extends LitElement {
         const grid = this._qh('#grid-root');
         if (!grid) return;
         const active = this._activeTracks();
+        // a card in a closed area (layout.areas.<area>.visible) counts as one its Visibility conditions hide
+        const closed = this._areaVisible.closed();
         const { rows, columns } = resolveVisibilityTracks(active,
-            (this._visibilityCards ?? []).map(({ area, cardEl, conditional, targetHeight }) => ({ area, conditional, hidden: conditional && !!cardEl.hidden, targetHeight })),
+            (this._visibilityCards ?? []).map(({ area, cardEl, conditional, targetHeight }) => (closed.has(area)
+                ? { area, conditional: true, hidden: true, targetHeight: null }
+                : { area, conditional, hidden: conditional && !!cardEl.hidden, targetHeight })),
             this._editMode);
+        this._areaVisible.apply(grid, (this._visibilityCards ?? []).map(({ area, cardEl }) => ({ el: cardEl, area })), closed, { rows, columns, areas: active.areas });
         grid.style.gridTemplateColumns = columns.join(' ');
         grid.style.gridTemplateRows    = rows.join(' ');
         if (getAreaNames(active.areas).length) grid.style.gridTemplateAreas = active.areas.map(r => `"${r.join(' ')}"`).join(' ');

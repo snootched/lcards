@@ -52,7 +52,7 @@ topics:
       - title: Looks and colours
         views: [astro-diagram-forms, astro-recolor]
       - title: Live data
-        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo, astro-areas]
+        views: [astro-points-data, astro-bindings, astro-colours, astro-layers, astro-weather, astro-planet, weather-console, astro-map, astro-geo, astro-areas, layout-drawers]
       - title: Studio
         views: [astro-studio-starters, astro-studio-objects, astro-studio-forms, astro-studio-move, astro-prism-outline]
   - id: backgrounds
@@ -172,6 +172,14 @@ releases:
           - "ATMOSPHERE sets how bright the rim of air is, in place. Orbit round to the dark side: the rim stays as a thin ring."
           - "Clouds darken with the planet (lit: true) once the Clouds layer is enabled in LCARdS Config > Weather sources."
         session: "Weather console phase 4"
+        public: false
+      - file: layout-drawers
+        summary: "Layout areas that open and close by a console key: the weather console with its side panels as drawers"
+        description:
+          - "LAYERS, PLACE and DECK each write a console key, and an area of the layout follows it (layout.areas.<area>.visible). A closed area's cards are not drawn and its column or row is gone: the map takes the space."
+          - "The tracks glide to their new sizes; under reduced motion they change at once. Every area is open while the view is being edited."
+          - "A measuring view of the weather console's UX work: the rebuilt console starter takes its place."
+        session: "Weather console W8: layout by key"
         public: false
       - file: weather-console
         summary: "The weather console as its layout starter generates it: globe, layer controls and a timeline in one layout"

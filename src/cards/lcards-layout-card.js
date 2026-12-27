@@ -49,6 +49,7 @@ import {
 import { layoutCardSchema } from './schemas/layout-card-schema.js';
 import { LayoutEntrance } from '../views/layout-entrance.js';
 import { LayoutAreaTargets } from '../views/layout-area-targets.js';
+import { LayoutAreaVisible, areaVisibleStyles } from '../views/layout-area-visible.js';
 
 export class LCARdSLayoutCard extends LitElement {
 
@@ -87,6 +88,8 @@ export class LCARdSLayoutCard extends LitElement {
         };
         this._entrance = new LayoutEntrance(this);
         this._areaTargets = new LayoutAreaTargets();
+        // Areas that open and close by a console key or an entity (layout.areas.<area>.visible)
+        this._areaVisible = new LayoutAreaVisible(() => this._onCardVisibilityChanged());
     }
 
     connectedCallback() {
@@ -104,6 +107,7 @@ export class LCARdSLayoutCard extends LitElement {
             if (this.hasUpdated) this._runEntrance();
         }
         if (this.hasUpdated) this._syncAreaTargets();
+        if (this.hasUpdated) this._syncAreaVisible();
     }
 
     disconnectedCallback() {
@@ -113,6 +117,13 @@ export class LCARdSLayoutCard extends LitElement {
         cancelAnimationFrame(this._visibilityRaf);
         this._entrance.cancel();
         this._areaTargets.clear();
+        this._areaVisible.clear();
+    }
+
+    /** Follow what the areas' `visible` reads; every area is open in the picker, a preview and the Layout Studio. */
+    _syncAreaVisible() {
+        this._areaVisible.sync(this._config?.layout, this._config?.console,
+            this.isConnected && !this._inPicker && !this.preview && !this.editing);
     }
 
     /**
@@ -165,15 +176,20 @@ export class LCARdSLayoutCard extends LitElement {
     _applyVisibilityTracks() {
         const grid = /** @type {HTMLElement | null} */ (this.renderRoot?.querySelector('#grid-root'));
         if (!grid) return;
+        const closed = this._areaVisible.closed();
         const cards = (this._config?.cards ?? []).flatMap((cfg, i) => {
             const area = cfg?.view_layout?.['grid-area'];
             if (!area) return [];
             const conditional = !!cfg?.visibility?.length;
             const h = cfg.layout?.height;
+            // a card in a closed area counts as one its Visibility conditions hide
+            if (closed.has(area)) return [{ area, conditional: true, hidden: true, targetHeight: null }];
             return [{ area, conditional, hidden: conditional && !!this._cardElements?.[i]?.hidden, targetHeight: h && h !== 'auto' && h !== '100%' ? h : null }];
         });
-        if (!cards.some((c) => c.conditional)) return;
-        const { rows, columns } = resolveVisibilityTracks(this._activeGrid(), cards, !!(this.preview || this.editing));
+        if (!cards.some((c) => c.conditional) && !this._areaVisible.active && !this._areaVisible.pending) return;
+        const active = this._activeGrid();
+        const { rows, columns } = resolveVisibilityTracks(active, cards, !!(this.preview || this.editing));
+        this._areaVisible.apply(grid, (this._cardElements ?? []).map((el, i) => ({ el, area: this._config?.cards?.[i]?.view_layout?.['grid-area'] })), closed, { rows, columns, areas: active.areas });
         grid.style.gridTemplateRows = rows.join(' ');
         grid.style.gridTemplateColumns = columns.join(' ');
     }
@@ -272,6 +288,7 @@ export class LCARdSLayoutCard extends LitElement {
 
     set hass(hass) {
         this._hass = hass;
+        this._areaVisible.setHass(hass);
         this._propagateHass();
     }
     get hass() { return this._hass; }
@@ -386,6 +403,7 @@ export class LCARdSLayoutCard extends LitElement {
             for (const el of this._cardElements ?? []) el.preview = this.preview;
         }
         if (changed.has('preview') || changed.has('editing')) this._applyFallbackVisibility();
+        if (changed.has('_config') || changed.has('preview') || changed.has('editing')) this._syncAreaVisible();
 
         // The parent grid's fitted-cell mark (inFittedCell) changed since the last
         // placement: applyCardPlacement asked for this update.
@@ -451,7 +469,7 @@ export class LCARdSLayoutCard extends LitElement {
         this._syncAreaTargets();
     }
 
-    static styles = [uixThemeOptOut, css`
+    static styles = [uixThemeOptOut, areaVisibleStyles, css`
         :host {
             display: block;
             position: relative;

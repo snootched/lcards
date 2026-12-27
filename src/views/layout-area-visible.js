@@ -1,0 +1,302 @@
+/**
+ * Layout areas that open and close. An area's `visible` (`layout.areas.<area>.visible`)
+ * is `true`, `false` or `{ when: { ... } }` on a console key or an entity, the shape
+ * every on/off setting takes. While it is off the area is closed: its cards and its
+ * surface are not drawn, and its row or column collapses under the rule Home
+ * Assistant's Visibility conditions already follow (resolveVisibilityTracks), so the
+ * other tracks take the space. A console of drawers is a layout whose side areas
+ * follow keys that buttons write.
+ *
+ * The tracks glide to their new sizes (not under reduced motion, and not for the
+ * state the page opens in). A closing area's cards stay drawn until its track has
+ * closed; an opening area's cards are drawn from the start. While its track moves an
+ * area's cards keep their open size and are uncovered or covered by the moving edge
+ * (areaWipe): text and charts in a drawer are not squeezed on the way.
+ *
+ * Shared by the layout view and the layout card. Every area is open while editing.
+ */
+import { css } from 'lit';
+import { isWhenValue, resolveWhen } from '../core/bindings/dynamic-values.js';
+import { followsKey, consoleEntity } from '../core/bindings/follow-value.js';
+import { prefersReducedMotion } from '../utils/reduced-motion.js';
+import { getAreaBounds } from './layout-grid-utils.js';
+
+/** On a card or surface of a closed area */
+const CLOSED = 'data-lcards-area-closed';
+/** On the grid while its tracks glide */
+const MOVING = 'data-lcards-areas-moving';
+
+/** The rules both layouts add to their styles (the grid is `#grid-root` in each). */
+export const areaVisibleStyles = css`
+    #grid-root > [data-lcards-area-closed] {
+        display: none !important;
+    }
+    #grid-root[data-lcards-areas-moving] {
+        transition: grid-template-columns var(--ha-animation-duration-slow, 0.3s) ease-in-out,
+            grid-template-rows var(--ha-animation-duration-slow, 0.3s) ease-in-out;
+    }
+`;
+
+/**
+ * The areas of a layout with a `visible` that can close them.
+ * @param {any} layout - the view's or card's `layout`
+ * @param {string | null | undefined} consoleId - the layout's own console
+ * @returns {{ area: string, off: boolean, when: Record<string, any> | null, console: string | null }[]}
+ */
+export function areaVisibleSpecs(layout, consoleId) {
+    const areas = layout?.areas;
+    if (!areas || typeof areas !== 'object') return [];
+    const out = [];
+    for (const [area, s] of Object.entries(areas)) {
+        const v = s && typeof s === 'object' ? /** @type {any} */ (s).visible : undefined;
+        if (v === false) out.push({ area, off: true, when: null, console: null });
+        else if (isWhenValue(v)) {
+            const own = typeof v.when.console === 'string' && v.when.console ? v.when.console : null;
+            out.push({ area, off: false, when: v.when, console: followsKey(v.when) ? own ?? (typeof consoleId === 'string' && consoleId ? consoleId : null) : null });
+        }
+    }
+    return out;
+}
+
+/**
+ * The areas that are closed now.
+ * @param {ReturnType<typeof areaVisibleSpecs>} specs
+ * @param {{ keyValue?: (console: string, key: string) => any, stateOf?: (entityId: string) => any }} read
+ * @returns {Set<string>}
+ */
+export function closedAreas(specs, { keyValue, stateOf } = {}) {
+    /** @type {Set<string>} */
+    const out = new Set();
+    for (const { area, off, when, console: id } of specs) {
+        if (off) { out.add(area); continue; }
+        if (!when) continue;
+        const entity = followsKey(when)
+            ? consoleEntity(id ? keyValue?.(id, when.key) : undefined)
+            : typeof when.entity === 'string' ? stateOf?.(when.entity) : undefined;
+        // nothing to compare and no default: an entity leaves the area open, a console key closes it
+        if (resolveWhen(when, entity) === false) out.add(area);
+    }
+    return out;
+}
+
+/**
+ * How an area's cards hold still while its one row or column opens or closes: the axis
+ * that moves, the edge they stay on (the grid's outer edge for a first or last track),
+ * and their open size when the track says it in px.
+ * @param {string} area
+ * @param {string[][]} areas - the area matrix
+ * @param {{ rows: string[], columns: string[] }} before - the tracks as they were
+ * @param {{ rows: string[], columns: string[] }} after - the tracks they glide to
+ * @returns {{ axis: 'x' | 'y', anchor: 'start' | 'end', opening: boolean, size: number | null } | null} null
+ *   when no single track of the area opens or closes
+ */
+export function areaWipe(area, areas, before, after) {
+    const b = getAreaBounds(areas ?? [], area);
+    if (!b) return null;
+    const moves = (/** @type {string[]} */ was, /** @type {string[]} */ now, /** @type {number} */ i) =>
+        was?.length === now?.length && i < now.length && (was[i] === '0px') !== (now[i] === '0px');
+    const x = b.c2 - b.c1 === 1 && moves(before.columns, after.columns, b.c1);
+    const y = b.r2 - b.r1 === 1 && moves(before.rows, after.rows, b.r1);
+    if (x === y) return null;
+    const [was, now, i] = x ? [before.columns, after.columns, b.c1] : [before.rows, after.rows, b.r1];
+    const opening = was[i] === '0px';
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(now[i].trim());
+    return { axis: x ? 'x' : 'y', anchor: i === now.length - 1 && i > 0 ? 'end' : 'start', opening, size: opening && px ? Number(px[1]) : null };
+}
+
+export class LayoutAreaVisible {
+    /** @param {() => void} onChange - an area opened or closed: the host writes its tracks again */
+    constructor(onChange) {
+        this._onChange = onChange;
+        /** @type {ReturnType<typeof areaVisibleSpecs>} */
+        this._specs = [];
+        this._signature = '';
+        /** @type {(() => void)[]} */
+        this._offs = [];
+        /** @type {any} */
+        this._hass = null;
+        /** @type {string[]} the states the `when`s on entities read, to tell a change */
+        this._entityStates = [];
+        /** @type {Set<string> | null} what the grid was last given */
+        this._applied = null;
+        /** every console read had its saved values when the grid was last given its areas */
+        this._ready = false;
+        /** @type {any} */
+        this._timer = null;
+        /** @type {{ rows: string[], columns: string[] } | null} the tracks the grid was last given */
+        this._tracks = null;
+        /** @type {Map<HTMLElement, { styles: Record<string, string>, animation: Animation | null }>} cards held at their open size while a track moves */
+        this._held = new Map();
+    }
+
+    /** True when the layout has an area that can close. */
+    get active() {
+        return this._specs.length > 0;
+    }
+
+    /** True while the grid still shows an area closed (the host applies once more after the areas stop following). */
+    get pending() {
+        return !!this._applied?.size;
+    }
+
+    /**
+     * Read the layout's areas and follow what they read. Call after each config change
+     * and on connect; `live` is false while editing (every area open, nothing followed).
+     * @param {any} layout
+     * @param {string | null | undefined} consoleId
+     * @param {boolean} live
+     */
+    sync(layout, consoleId, live) {
+        const specs = live ? areaVisibleSpecs(layout, consoleId) : [];
+        const signature = JSON.stringify(specs);
+        if (signature === this._signature && (this._offs.length || !specs.some((s) => s.console))) return;
+        this._unfollow();
+        this._specs = specs;
+        this._signature = signature;
+        const service = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+        /** @type {Map<string, Set<string>>} */
+        const byConsole = new Map();
+        for (const s of specs) {
+            if (!s.console || !s.when) continue;
+            if (!byConsole.has(s.console)) byConsole.set(s.console, new Set());
+            byConsole.get(s.console)?.add(s.when.key);
+        }
+        if (service) this._offs = [...byConsole].map(([id, keys]) => service.subscribe(id, [...keys], () => this._onChange()));
+        this._entityStates = this._readEntityStates();
+    }
+
+    /** @param {any} hass - an entity a `when` reads changed: the host writes its tracks again */
+    setHass(hass) {
+        this._hass = hass;
+        if (!this._specs.some((s) => s.when && !s.console)) return;
+        const now = this._readEntityStates();
+        if (now.join('\n') === this._entityStates.join('\n')) return;
+        this._entityStates = now;
+        this._onChange();
+    }
+
+    /** @returns {string[]} @private */
+    _readEntityStates() {
+        return this._specs.filter((s) => s.when && !s.console && typeof s.when.entity === 'string')
+            .map((s) => { const e = this._hass?.states?.[/** @type {any} */ (s.when).entity]; return e ? `${e.state}|${e.last_updated ?? ''}` : ''; });
+    }
+
+    /** @returns {Set<string>} the areas closed now */
+    closed() {
+        if (!this._specs.length) return new Set();
+        const service = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+        return closedAreas(this._specs, {
+            keyValue: (id, key) => service?.get(id, key),
+            stateOf: (id) => this._hass?.states?.[id]
+        });
+    }
+
+    /**
+     * Draw or hide what sits in the areas, for the tracks the host is about to write.
+     * A change glides: an opening area is drawn at once, a closing one stays drawn
+     * until the tracks have closed (then the host is called back and applies again).
+     * @param {HTMLElement} grid
+     * @param {{ el: HTMLElement | null | undefined, area: string | null | undefined }[]} items - the grid items of the cards
+     * @param {Set<string>} closed
+     * @param {{ rows: string[], columns: string[], areas: string[][] }} tracks - the tracks the host writes next
+     */
+    apply(grid, items, closed, tracks) {
+        const was = this._tracks;
+        this._tracks = { rows: [...tracks.rows], columns: [...tracks.columns] };
+        if (!this._specs.length && !this._applied?.size) return;
+        const service = /** @type {any} */ (window).lcards?.core?.consoleStateService;
+        const ready = this._specs.every((s) => !s.console || !service || service.isLoaded(s.console));
+        const before = this._applied;
+        const changed = !!before && (before.size !== closed.size || [...closed].some((a) => !before.has(a)));
+        // entering or leaving edit mode (nothing followed) changes at once
+        const glide = changed && this._ready && ready && this._specs.length > 0 && !prefersReducedMotion();
+        this._applied = new Set(closed);
+        this._ready = ready;
+
+        const all = [
+            ...items,
+            ...[...grid.querySelectorAll(':scope > .area-surface')].map((el) => ({ el: /** @type {HTMLElement} */ (el), area: /** @type {HTMLElement} */ (el).dataset.area }))
+        ];
+        const waiting = glide || this._timer !== null;
+        for (const { el, area } of all) {
+            if (!el) continue;
+            if (!area || !closed.has(area)) el.removeAttribute(CLOSED);
+            // a closing area's cards stay until its track has closed
+            else if (!waiting) el.setAttribute(CLOSED, '');
+        }
+        if (!glide) return;
+        grid.setAttribute(MOVING, '');
+        clearTimeout(this._timer);
+        this._release();
+        const ms = (parseFloat(getComputedStyle(grid).transitionDuration) || 0) * 1000;
+        if (was && ms > 0) {
+            for (const area of new Set([...closed, .../** @type {Set<string>} */ (before)])) {
+                if (closed.has(area) === /** @type {Set<string>} */ (before).has(area)) continue;
+                const wipe = areaWipe(area, tracks.areas, was, tracks);
+                if (wipe) for (const item of all) if (item.el && item.area === area) this._hold(item.el, wipe, ms);
+            }
+        }
+        this._timer = setTimeout(() => {
+            this._timer = null;
+            grid.removeAttribute(MOVING);
+            this._release();
+            this._onChange();
+        }, ms + 30);
+    }
+
+    /**
+     * Hold a card at its open size on its edge while its track moves, and cover or uncover
+     * it with the track (a clip that runs with the grid's own transition).
+     * @param {HTMLElement} el
+     * @param {NonNullable<ReturnType<typeof areaWipe>>} wipe
+     * @param {number} ms
+     * @private
+     */
+    _hold(el, wipe, ms) {
+        const rect = el.getBoundingClientRect();
+        const size = wipe.opening ? wipe.size : wipe.axis === 'x' ? rect.width : rect.height;
+        if (!size) return;
+        const [length, self] = wipe.axis === 'x' ? ['width', 'justify-self'] : ['height', 'align-self'];
+        const styles = { [length]: el.style.getPropertyValue(length), [self]: el.style.getPropertyValue(self) };
+        el.style.setProperty(length, `${size}px`);
+        el.style.setProperty(self, wipe.anchor);
+        // the side the moving edge is on
+        const inset = (/** @type {number} */ n) => {
+            const sides = [0, 0, 0, 0];
+            sides[wipe.axis === 'x' ? (wipe.anchor === 'start' ? 1 : 3) : (wipe.anchor === 'start' ? 2 : 0)] = n;
+            return `inset(${sides.map((v) => `${v}px`).join(' ')})`;
+        };
+        const frames = wipe.opening ? [inset(size), inset(0)] : [inset(0), inset(size)];
+        const animation = typeof el.animate === 'function'
+            ? el.animate(frames.map((clipPath) => ({ clipPath })), { duration: ms, easing: 'ease-in-out', fill: 'forwards' })
+            : null;
+        this._held.set(el, { styles, animation });
+    }
+
+    /** Give the held cards their own sizes back. @private */
+    _release() {
+        for (const [el, { styles, animation }] of this._held) {
+            animation?.cancel();
+            for (const [name, value] of Object.entries(styles)) {
+                if (value) el.style.setProperty(name, value);
+                else el.style.removeProperty(name);
+            }
+        }
+        this._held.clear();
+    }
+
+    /** @private */
+    _unfollow() {
+        this._offs.forEach((off) => off());
+        this._offs = [];
+    }
+
+    /** Stop following (disconnect). The areas stay as they are until the next sync. */
+    clear() {
+        this._unfollow();
+        this._signature = '';
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._release();
+    }
+}
