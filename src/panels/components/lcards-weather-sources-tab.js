@@ -622,13 +622,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
     _renderDetail(t, admin) {
         const id = t.id, layer = t.layer;
         const status = this._status?.layers?.[id] ?? {};
-        const entry = this._settings?.layers?.[id] ?? {};
-        const sources = layer.sources ?? [];
         const feed = feedOf(layer);
         const source = this._catalogue?.sources?.[layer.source] ?? {};
         const sourceName = (/** @type {string} */ sid) => this._catalogue?.sources?.[sid]?.name ?? sid;
-        const history = entry.history ?? feed.history;
-        const choices = [[feed.history, `${durationText(feed.history)} (default)`], ...HISTORY_CHOICES.filter(([value]) => value !== feed.history)];
         const chart = admin && this._stats && t.on ? layerChart(this._stats, `${id}|${layer.source}`, this._chartTheme()) : null;
         const legend = this._pictures.get(`legend|${id}`);
         const links = [['Source', source.url], ['Terms', source.terms_url], ['Licence', source.licence_url]].filter(([, url]) => url);
@@ -646,30 +642,19 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 </div>
                 <div class="facts"><code>${id}</code> · ${layerLine(t)}</div>
                 ${t.status?.tone === 'idle' ? html`<div class="hint" data-status-hint>${t.status.hint}</div>` : nothing}
-                ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Your own layers.`}></lcards-message>`
-                    : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Settings and credits.`}></lcards-message>`}
+                ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Sources.`}></lcards-message>`
+                    : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Sources.`}></lcards-message>`}
                 ${status.error ? html`<lcards-message type="warning" .message=${`Last fetch failed (${whenText(status.error_at)}): ${status.error}`}></lcards-message>` : nothing}
                 <div class="fact-grid">
                     ${layerFacts(t, status, admin ? this._stats : null, whenText).map((f) => html`
                         <div class="fact"><span class="fact-label">${f.label}</span><span class="fact-value">${f.value}</span></div>`)}
                 </div>
-                ${layer.enabled || sources.length > 1 ? html`
-                    <div class="controls">
-                        ${sources.length > 1 ? html`
-                            <ha-selector .hass=${this.hass} .label=${'Source'} .value=${layer.source} .required=${false} ?disabled=${!admin}
-                                .selector=${{ select: { mode: 'dropdown', options: sources.map((/** @type {any} */ f) => ({ value: f.source, label: `${sourceName(f.source)}${f.opt_in ? ' (optional)' : ''}` })) } }}
-                                @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== layer.source) this._set({ layers: { [id]: { source: e.detail.value } } }); }}>
-                            </ha-selector>` : nothing}
-                        ${layer.enabled && feed.time?.mode !== 'forecast' ? html`
-                            <ha-selector .hass=${this.hass} .label=${'History kept'} .value=${history} .required=${false} ?disabled=${!admin}
-                                .selector=${{ select: { mode: 'dropdown', options: choices.map(([value, label]) => ({ value, label })) } }}
-                                @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== history) this._set({ layers: { [id]: { history: e.detail.value === feed.history ? null : e.detail.value } } }); }}>
-                            </ha-selector>` : nothing}
-                        ${layer.enabled && admin ? html`
-                            <div class="actions">
-                                <ha-button appearance="plain" data-action="refresh-layer" ?loading=${this._busy === `refresh:${id}`} @click=${() => this._run('refresh', id)}>Refresh</ha-button>
-                                <ha-button appearance="plain" data-action="clear-layer" ?loading=${this._busy === `clear:${id}`} ?disabled=${!status.frames} @click=${() => this._clearLayer(t)}>Clear</ha-button>
-                            </div>` : nothing}
+                ${this._renderLayerSource(t, admin)}
+                ${this._renderOnTimeline(t, admin)}
+                ${layer.enabled && admin ? html`
+                    <div class="actions">
+                        <ha-button appearance="plain" data-action="refresh-layer" ?loading=${this._busy === `refresh:${id}`} @click=${() => this._run('refresh', id)}>Refresh</ha-button>
+                        <ha-button appearance="plain" data-action="clear-layer" ?loading=${this._busy === `clear:${id}`} ?disabled=${!status.frames} @click=${() => this._clearLayer(t)}>Clear</ha-button>
                     </div>` : nothing}
                 ${chart ? html`
                     <div class="facts">What it was sent, 48 hours</div>
@@ -678,6 +663,94 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     ${typeof feed.credit === 'string' ? feed.credit : source.credit ?? ''}
                     ${links.map(([word, url]) => html` · <a href=${url} target="_blank" rel="noopener noreferrer">${word}</a>`)}
                 </div>
+                </div>
+            </div>`;
+    }
+
+    /**
+     * A layer's source, always as a list one can see: every source that can feed it (built in, or
+     * the user's own), the one in use marked; a pick switches the layer to it. A source of the
+     * user's own has Edit, and an administrator can add one for this layer.
+     * @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin
+     */
+    _renderLayerSource(t, admin) {
+        const id = t.id, layer = t.layer;
+        const sources = /** @type {any[]} */ (layer.sources ?? []);
+        const mine = this._settings?.user?.layers ?? {};
+        const nameOf = (/** @type {string} */ sid) => this._catalogue?.sources?.[sid]?.name ?? mine[sid]?.name ?? sid;
+        const open = (/** @type {any} */ draft) => { this._tried = false; this._trial = null; this._draft = draft; this._subTab = 'sources'; };
+        if (!sources.length) return nothing;
+        return html`
+            <div class="panel" data-layer-source=${id}>
+                <div class="panel-head">Source</div>
+                ${sources.map((f) => {
+                    const here = f.source === layer.source;
+                    const own = !!mine[f.source] || !!layer.user;
+                    const step = durationText(f.time?.step);
+                    const credit = typeof f.credit_short === 'string' ? f.credit_short : this._catalogue?.sources?.[f.source]?.credit_short ?? '';
+                    const line = [step === '-' ? '' : `Every ${step}`, Array.isArray(f.coverage) ? 'covers a region' : 'covers the globe', credit].filter(Boolean).join(' · ');
+                    return html`
+                        <label class="choice-row" data-source-choice=${f.source} ?data-picked=${here}>
+                            <input type="radio" name=${`source-${id}`} .checked=${here} ?disabled=${!admin || sources.length < 2 || this._busy === `source:${id}`}
+                                @change=${() => { if (!here) this._set({ layers: { [id]: { source: f.source } } }, `source:${id}`); }}>
+                            <span class="feed-name">${nameOf(f.source)} <span class="tag">${own ? 'your own' : 'built in'}</span>${f.opt_in ? html` <span class="tag">optional</span>` : nothing}</span>
+                            <span class="facts">${line}</span>
+                            ${own && admin && mine[f.source] ? html`<ha-button appearance="plain" data-action="edit-source"
+                                @click=${(/** @type {Event} */ e) => { e.preventDefault(); open(draftFromLayer(f.source, mine[f.source], this._settings?.user?.sources?.[f.source])); }}>Edit</ha-button>` : nothing}
+                        </label>`;
+                })}
+                ${admin && !layer.user && this._settings?.allow_user_layers ? html`
+                    <div class="add-row">
+                        <ha-button appearance="outlined" data-action="add-source-for" @click=${() => open({ ...emptyDraft(), replaces: id })}>+ Add a source of your own for ${t.name}</ha-button>
+                        <span class="hint">Every display that shows ${t.name} follows the source picked here.</span>
+                    </div>` : nothing}
+            </div>`;
+    }
+
+    /**
+     * A layer's history in the timeline's own terms: a bar on the scale of the console's longest
+     * span (3 days back to 10 ahead) with what is kept, what the forecast reaches and now; the
+     * choice of how much to keep; and what it means on a console, in words.
+     * @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin
+     */
+    _renderOnTimeline(t, admin) {
+        const id = t.id, layer = t.layer;
+        if (!layer.enabled) return nothing;
+        const entry = this._settings?.layers?.[id] ?? {};
+        const feed = feedOf(layer);
+        const hours = (/** @type {any} */ iso) => { const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(typeof iso === 'string' ? iso : ''); return m ? (Number(m[1]) || 0) * 24 + (Number(m[2]) || 0) + (Number(m[3]) || 0) / 60 : 0; };
+        const forecast = feed.time?.mode === 'forecast';
+        const history = entry.history ?? feed.history;
+        const choices = [[feed.history, `${durationText(feed.history)} (default)`], ...HISTORY_CHOICES.filter(([value]) => value !== feed.history)];
+        const BACK = 72, AHEAD = 240, SPAN = BACK + AHEAD;
+        const kept = Math.min(BACK, hours(history));
+        const most = Math.min(BACK, Math.max(kept, ...choices.map(([value]) => hours(value))));
+        const ahead = forecast ? Math.min(AHEAD, hours(feed.time?.future)) : 0;
+        const pct = (/** @type {number} */ h) => `${(h / SPAN) * 100}%`;
+        const held = (this._stats?.cache ?? []).find((/** @type {any} */ c) => c.layer === id && c.source === layer.source);
+        const words = [
+            `The console's timeline can go back ${durationText(history)} for ${t.name}.`,
+            feed.time?.mode === 'latest' || !feed.time?.mode ? 'This source gives the newest picture only, so the past is what LCARdS fetched while the layer was on.' : '',
+            forecast ? `Its forecast reaches ${durationText(feed.time?.future)} ahead.` : 'No forecast.',
+            held?.needs_bytes ? `About ${sizeText(held.needs_bytes)} when full.` : ''
+        ].filter(Boolean).join(' ');
+        return html`
+            <div class="panel" data-on-timeline=${id}>
+                <div class="panel-head">On the timeline</div>
+                <div class="reach" role="img" aria-label=${`Kept ${durationText(history)} back${forecast ? `, forecast ${durationText(feed.time?.future)} ahead` : ''}`}>
+                    ${forecast ? nothing : html`<span class="could" style=${`left: ${pct(BACK - most)}; width: ${pct(most - kept)}`}></span>`}
+                    <span class="kept" style=${`left: ${pct(BACK - kept)}; width: ${pct(kept)}`}></span>
+                    ${ahead ? html`<span class="ahead" style=${`left: ${pct(BACK)}; width: ${pct(ahead)}`}></span>` : nothing}
+                    <span class="now" style=${`left: ${pct(BACK)}`}></span>
+                </div>
+                <div class="reach-ends"><span>3 days back</span><span class="reach-now" style=${`left: ${pct(BACK)}`}>now</span><span>10 days ahead</span></div>
+                <div class="reach-row">
+                    ${forecast ? nothing : html`
+                        <ha-selector .hass=${this.hass} .label=${'Keep'} .value=${history} .required=${false} ?disabled=${!admin} data-setting="history"
+                            .selector=${{ select: { mode: 'dropdown', options: choices.map(([value, label]) => ({ value, label })) } }}
+                            @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== history) this._set({ layers: { [id]: { history: e.detail.value === feed.history ? null : e.detail.value } } }); }}>
+                        </ha-selector>`}
+                    <span class="hint">${words}</span>
                 </div>
             </div>`;
     }
@@ -1349,6 +1422,24 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .feed-row .facts { grid-area: facts; }
         .feed-row ha-switch, .feed-row ha-button { grid-area: act; }
         .feed-row:not(:has(.thumb)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name act' 'facts act'; }
+        .choice-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'radio name act' 'radio facts act'; column-gap: var(--ha-space-3); align-items: center; padding: var(--ha-space-2) 0; cursor: pointer; }
+        .choice-row + .choice-row { border-top: var(--ha-border-width-sm) solid var(--divider-color); }
+        .choice-row input { grid-area: radio; accent-color: var(--primary-color); width: 18px; height: 18px; margin: 0; }
+        .choice-row .feed-name { grid-area: name; }
+        .choice-row .facts { grid-area: facts; }
+        .choice-row ha-button { grid-area: act; }
+        .tag { font-size: var(--ha-font-size-xs); padding: 0 var(--ha-space-2); border-radius: var(--ha-border-radius-sm); color: var(--secondary-text-color); border: var(--ha-border-width-sm) solid var(--divider-color); }
+        .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-3); padding-top: var(--ha-space-2); }
+        .reach { position: relative; height: 10px; border-radius: var(--ha-border-radius-sm); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); margin-top: var(--ha-space-3); }
+        .reach > span { position: absolute; top: 0; bottom: 0; }
+        .reach .kept { background: var(--primary-color); }
+        .reach .could { background: repeating-linear-gradient(135deg, var(--secondary-text-color) 0 4px, transparent 4px 8px); opacity: 0.6; }
+        .reach .ahead { background: repeating-linear-gradient(135deg, var(--primary-color) 0 4px, transparent 4px 8px); }
+        .reach .now { width: 2px; top: -6px; bottom: -4px; background: var(--primary-text-color); }
+        .reach-ends { position: relative; display: flex; justify-content: space-between; font-size: var(--ha-font-size-xs); color: var(--secondary-text-color); }
+        .reach-ends .reach-now { position: absolute; transform: translateX(-50%); }
+        .reach-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr); gap: var(--ha-space-3); align-items: start; }
+        .reach-row > .hint:only-child { grid-column: 1 / -1; }
         .meter { height: 6px; border-radius: var(--ha-border-radius-pill); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); overflow: hidden; }
         .meter > span { display: block; height: 100%; background: var(--primary-color); }
         .fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ha-space-3); margin: var(--ha-space-2) 0; }
