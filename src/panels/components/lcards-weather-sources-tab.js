@@ -97,6 +97,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _search: { type: String, state: true },
             _filter: { type: String, state: true },
             _picked: { type: String, state: true },
+            _pickedSource: { type: String, state: true },
             _wide: { type: Boolean, state: true },
             _pictures: { type: Object, state: true }
         };
@@ -137,7 +138,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._useMetric = 'bytes';
         this._useHost = '';
         /** The open sub-tab: layers, areas, own, use or settings (`?tab=weather&sub=use` opens on one) */
-        this._subTab = new URLSearchParams(window.location.search).get('sub') ?? 'layers';
+        // (older links: Your own layers and Settings and credits are Sources now, Use is Usage)
+        const sub = new URLSearchParams(window.location.search).get('sub') ?? 'layers';
+        this._subTab = /** @type {Record<string, string>} */ ({ own: 'sources', settings: 'sources', use: 'usage' })[sub] ?? sub;
+        /** The tile picked in the Sources gallery: a source id, `own:<layer id>`, or `new` (the form for a new one) */
+        this._pickedSource = '';
         /** The gallery's search text and filter chip */
         this._search = '';
         this._filter = 'all';
@@ -319,7 +324,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const { id, entry } = layerFromDraft(this._draft);
         // (a key typed in the form is saved with the layer, in the same change: it is never part of the layer)
         const key = this._draft.needsKey ? this._draft.key.trim() : '';
-        if (await this._set({ user_layers: { [id]: entry }, ...(key ? { keys: { [id]: key } } : {}) }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; }
+        // (saved: the form closes on the source it made, which stays the picked one)
+        if (await this._set({ user_layers: { [id]: entry }, ...(key ? { keys: { [id]: key } } : {}) }, 'user:save')) { this._draft = null; this._tried = false; this._trial = null; this._pickedSource = `own:${id}`; }
     }
 
     /** Test the layer as the form has it: the server fetches one picture and stores nothing. */
@@ -497,9 +503,9 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const tabs = [
             { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
             ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Area feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
-            ...(admin ? [{ id: 'own', icon: 'mdi:layers-plus', label: 'Your own layers' }] : []),
-            ...(admin && this._stats ? [{ id: 'use', icon: 'mdi:chart-box-outline', label: 'Use' }] : []),
-            { id: 'settings', icon: 'mdi:cog-outline', label: 'Settings and credits' },
+            // (every source: the built-in providers, and for an administrator the sources of their own)
+            { id: 'sources', icon: 'mdi:satellite-uplink', label: `Sources · ${new Set([...Object.keys(this._catalogue?.sources ?? {}), ...(admin ? Object.keys(this._settings?.user?.layers ?? {}) : [])]).size}` },
+            ...(admin && this._stats ? [{ id: 'usage', icon: 'mdi:chart-box-outline', label: 'Usage' }] : []),
         ];
         const tab = tabs.some((t) => t.id === this._subTab) ? this._subTab : 'layers';
         return html`
@@ -516,9 +522,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 </ha-tab-group>
                 <div class="tab-panel" data-panel=${tab}>
                     ${tab === 'areas' ? this._renderAreaFeeds(admin)
-                        : tab === 'own' ? this._renderUserLayers(layers, admin)
-                        : tab === 'use' ? this._renderUse(admin)
-                        : tab === 'settings' ? html`${this._renderCache(admin)}${this._renderSources(admin)}${this._renderCredits(layers)}`
+                        : tab === 'sources' ? this._renderSourcesTab(layers, admin)
+                        : tab === 'usage' ? this._renderUse(admin)
                         : this._renderGallery(tiles, admin)}
                 </div>
             </div></div>
@@ -677,23 +682,241 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             </div>`;
     }
 
-    /** @param {boolean} admin */
-    _renderSources(admin) {
-        const sources = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.sources ?? {}));
+    /**
+     * The Sources sub-tab: every source as a tile (the built-in providers, then the user's own with
+     * the two permissions and a tile that adds one), and the picked one beside them: what it feeds
+     * with a switch each, its credit, its key and its requests; for a source of the user's own, its form.
+     * @param {[string, any][]} layers @param {boolean} admin
+     */
+    _renderSourcesTab(layers, admin) {
+        // (the catalogue also lists the user's own layers as sources: those are the second group)
+        const ownIds = new Set(Object.keys(this._settings?.user?.layers ?? {}));
+        const sources = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.sources ?? {})).filter(([id, source]) => !ownIds.has(id) && !source.user);
+        const builtIn = layers.filter(([, l]) => !l.user);
+        const own = admin ? /** @type {[string, any][]} */ (Object.entries(this._settings?.user?.layers ?? {})) : [];
+        const allowed = !!this._settings?.allow_user_layers;
+        const local = !!this._settings?.allow_local_sources;
+        const areaFeeds = /** @type {any[]} */ (Object.values(this._areaFeeds ?? {}));
+        /** What a source feeds: the layers that can take it, the ones that are on and take it now, and its area feeds */
+        const feeds = (/** @type {string} */ sid) => {
+            const can = builtIn.filter(([, l]) => (l.sources ?? []).some((/** @type {any} */ f) => f.source === sid));
+            return { can, now: can.filter(([, l]) => l.enabled && l.source === sid), areas: areaFeeds.filter((f) => f.source === sid) };
+        };
+        const key = this._pickedSource;
+        // (a wide page always has a source in its pane; the form of a source being added or changed takes it over)
+        const pickedId = this._draft ? (this._draft.id ? `own:${this._draft.id}` : 'new')
+            : sources.some(([id]) => id === key) || own.some(([id]) => `own:${id}` === key) ? key
+            : this._wide ? sources[0]?.[0] ?? '' : '';
+        const pick = (/** @type {string} */ id) => {
+            if (this._draft) { this._draft = null; this._trial = null; this._tried = false; }
+            this._pickedSource = !this._wide && this._pickedSource === id ? '' : id;
+        };
+        const tile = (/** @type {string} */ id, /** @type {any} */ body) => html`
+            <div class="tile" role="button" tabindex="0" data-source-tile=${id} ?data-picked=${pickedId === id} aria-pressed=${pickedId === id ? 'true' : 'false'}
+                @click=${() => pick(id)}
+                @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(id); } }}>
+                ${body}
+            </div>`;
+        const detailOf = (/** @type {string} */ id) => (id === 'new' || id.startsWith('own:')
+            ? (this._draft ? this._renderUserForm(builtIn, local, own.map(([o]) => o)) : this._renderOwnSource(id.slice(4), builtIn))
+            : this._renderSourceDetail(id, feeds(id), admin));
+        const inGrid = (/** @type {string} */ id) => (!this._wide && pickedId === id ? html`<div class="detail in-grid">${detailOf(id)}</div>` : nothing);
         return html`
-            <lcards-form-section header="Sources" icon="mdi:satellite-uplink" data-section="sources"
-                description="The providers the layers come from. LCARdS asks each one only for the layers you enabled."
-                ?expanded=${true} ?outlined=${true}>
-                ${sources.map(([id, source]) => html`
-                    <div class="source" data-source=${id}>
-                        <span class="name">${source.name}</span>
-                        <span>${source.credit}</span>
-                        ${source.url ? html`<a href=${source.url} target="_blank" rel="noopener noreferrer">${source.url}</a>` : nothing}
-                        ${source.requires_key ? this._renderKey(id, admin, source.name) : nothing}
+            <div class="gallery" ?data-wide=${this._wide} data-section="sources">
+                <div class="gallery-main">
+                    <div class="group-head" data-group-head="built-in">Built in · ${sources.length}</div>
+                    <div class="tiles" data-group="built-in">
+                        ${sources.map(([id, source]) => {
+                            const f = feeds(id);
+                            const word = source.requires_key && !this._settings?.keys?.[id]?.has_key ? ['Needs a key', 'warn'] : f.now.length || f.areas.some((a) => a.enabled) ? ['In use', 'ok'] : ['Not used', 'idle'];
+                            return html`
+                                ${tile(id, html`
+                                    ${this._renderMosaic(f.can.map(([lid]) => lid))}
+                                    <span class="name">${source.name}</span>
+                                    <span class="facts">${[
+                                        f.can.length ? `Feeds ${f.can.length} ${f.can.length === 1 ? 'layer' : 'layers'}${f.can.length > 1 ? ` · ${f.now.length || 'none'} on` : ''}` : '',
+                                        f.areas.length ? `${f.areas.length} area ${f.areas.length === 1 ? 'feed' : 'feeds'}` : ''
+                                    ].filter(Boolean).join(' and ') || 'Feeds nothing yet'}</span>
+                                    <div class="tile-foot"><span class="chip" data-tone=${word[1]}>${word[0]}</span></div>`)}
+                                ${inGrid(id)}`;
+                        })}
                     </div>
-                `)}
-            </lcards-form-section>
+                    ${admin ? html`
+                        <div class="group-head own-head" data-group-head="own">
+                            <span>Your own · ${own.length}</span>
+                            <label class="permit">Allow your own sources
+                                <ha-switch data-setting="allow_user_layers" .checked=${allowed} ?disabled=${this._busy === 'user:allow'}
+                                    @change=${(/** @type {any} */ e) => { if (e.target.checked !== allowed) this._set({ allow_user_layers: !!e.target.checked }, 'user:allow'); }}></ha-switch>
+                            </label>
+                            ${allowed ? html`
+                                <label class="permit" title="For a tile or map server you run yourself. On, a source may use plain http and an address on your own network.">Allow local sources
+                                    <ha-switch data-setting="allow_local_sources" .checked=${local}
+                                        @change=${(/** @type {any} */ e) => { if (e.target.checked !== local) this._set({ allow_local_sources: !!e.target.checked }, 'user:local'); }}></ha-switch>
+                                </label>` : nothing}
+                        </div>
+                        ${allowed ? html`
+                            <div class="tiles" data-group="own">
+                                ${own.map(([id, layer]) => {
+                                    const target = layer.replaces ? builtIn.find(([b]) => b === layer.replaces)?.[1] : null;
+                                    const paused = !!this._settings?.paused?.[id];
+                                    const word = paused ? ['Paused', 'warn'] : !layer.replaces ? ['A layer of its own', 'ok'] : target?.source === id ? ['In use', 'ok'] : ['Not picked', 'warn'];
+                                    return html`
+                                        ${tile(`own:${id}`, html`
+                                            ${this._renderMosaic([layer.replaces || id])}
+                                            <span class="name">${layer.name}</span>
+                                            <span class="facts">${{ xyz: 'Map tiles', wms: 'WMS', image: 'Single picture' }[/** @type {string} */ (layer.fetch?.type)] ?? layer.fetch?.type}${target ? ` · feeds ${target.name}` : ''}</span>
+                                            <div class="tile-foot"><span class="chip" data-tone=${word[1]}>${word[0]}</span></div>`)}
+                                        ${inGrid(`own:${id}`)}`;
+                                })}
+                                <div class="tile add" role="button" tabindex="0" data-action="add-layer" ?data-picked=${pickedId === 'new'}
+                                    @click=${() => { this._tried = false; this._trial = null; this._draft = emptyDraft(); }}
+                                    @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._tried = false; this._trial = null; this._draft = emptyDraft(); } }}>
+                                    <span class="name">+ Add a source of your own</span>
+                                    <span class="facts">Map tiles, a WMS or a single picture</span>
+                                </div>
+                                ${inGrid('new')}
+                            </div>` : html`<div class="hint">Off, none of your own sources is fetched or offered to dashboards. You are responsible for what you point a source at.</div>`}` : nothing}
+                </div>
+                ${this._wide ? html`<div class="detail side">${pickedId ? detailOf(pickedId) : html`<div class="hint">Pick a source to see what it feeds.</div>`}</div>` : nothing}
+            </div>
         `;
+    }
+
+    /**
+     * What a source was asked in the last 24 hours: the requests of every layer fed from it and
+     * of its area feeds, from the server's counters.
+     * @param {string} id @returns {number}
+     */
+    _sourceRequests(id) {
+        const stats = this._stats;
+        if (!stats?.feeds) return 0;
+        const at = (stats.feed_fields ?? ['requests']).indexOf('requests');
+        let sum = 0;
+        for (const [key, entry] of /** @type {[string, any][]} */ (Object.entries(stats.feeds))) {
+            const [layer, source] = key.split('|');
+            const from = layer === 'areas' ? this._areaFeeds?.[source]?.source : source;
+            if (from === id) sum += Number(entry?.last_day?.[at] ?? 0) || 0;
+        }
+        return sum;
+    }
+
+    /** A tile's picture for a source: the sample pictures of up to four layers it feeds, side by side @param {string[]} ids */
+    _renderMosaic(ids) {
+        const shown = ids.filter((id) => SAMPLE_PICTURES.includes(id) || this._pictures.get(`${id}|512`)).slice(0, 4);
+        return html`
+            <div class="picture mosaic" data-count=${shown.length} style=${`background-image: url("${GROUND_PICTURE}")`}>
+                ${shown.length ? shown.map((id) => html`<img src=${this._pictures.get(`${id}|512`) ?? bundleUrl(`/lcards/images/weather-layers/${id}.webp`)} alt="">`)
+                    : html`<ha-icon icon="mdi:satellite-uplink"></ha-icon>`}
+            </div>`;
+    }
+
+    /**
+     * A built-in source: what it feeds (each layer with its switch; a layer that takes its pictures
+     * from another source says so and offers this one), its credit and links, its key, its requests.
+     * @param {string} id @param {{ can: [string, any][], now: [string, any][], areas: any[] }} feeds @param {boolean} admin
+     */
+    _renderSourceDetail(id, feeds, admin) {
+        const source = this._catalogue?.sources?.[id];
+        if (!source) return nothing;
+        const sourceName = (/** @type {string} */ sid) => this._catalogue?.sources?.[sid]?.name ?? this._settings?.user?.layers?.[sid]?.name ?? sid;
+        const links = [['Source', source.url], ['Terms', source.terms_url], ['Licence', source.licence_url]].filter(([, url]) => url);
+        const inUse = feeds.now.length || feeds.areas.some((a) => a.enabled);
+        // its requests in the last 24 hours against the limit, by the hosts it is asked at
+        const limit = this._stats?.limits?.requests_per_day ?? null;
+        const asked = this._sourceRequests(id);
+        return html`
+            <div class="detail-body" data-source-detail=${id}>
+                <div class="detail-pictures">${this._renderMosaic(feeds.can.map(([lid]) => lid))}</div>
+                <div class="detail-text">
+                    <div class="detail-head">
+                        <span class="detail-name">${source.name}</span>
+                        <span class="chip" data-tone=${inUse ? 'ok' : 'idle'}>${inUse ? 'In use' : 'Not used'}</span>
+                    </div>
+                    <div class="facts">Built in · ${source.requires_key ? 'needs a key of your own' : 'no key needed'}${source.url ? html` · <a href=${source.url} target="_blank" rel="noopener noreferrer">${String(source.url).replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>` : nothing}</div>
+                    ${source.requires_key ? this._renderKey(id, admin, source.name) : nothing}
+                    <div class="panel" data-source-feeds>
+                        <div class="panel-head">Feeds</div>
+                        ${feeds.can.length || feeds.areas.length ? nothing : html`<div class="hint">No layer takes its pictures from this source.</div>`}
+                        ${feeds.can.map(([lid, layer]) => {
+                            const here = layer.source === id;
+                            const optional = (layer.sources ?? []).find((/** @type {any} */ f) => f.source === id)?.opt_in;
+                            return html`
+                                <div class="feed-row" data-feeds-layer=${lid}>
+                                    <img class="thumb" src=${this._pictures.get(`${lid}|512`) ?? (SAMPLE_PICTURES.includes(lid) ? bundleUrl(`/lcards/images/weather-layers/${lid}.webp`) : GROUND_PICTURE)} alt="">
+                                    <span class="feed-name">${layer.name}</span>
+                                    <span class="facts">${layer.enabled ? 'On' : 'Off'}${here ? '' : ` · from ${sourceName(layer.source)}`}${optional ? ' · optional' : ''}</span>
+                                    ${here
+                                        ? html`<ha-switch aria-label=${`${layer.name}: on or off`} .checked=${!!layer.enabled} ?disabled=${!admin || this._busy === `enable:${lid}`} data-switch=${lid}
+                                            @change=${(/** @type {any} */ e) => this._toggleLayer(/** @type {any} */ ({ id: lid, name: layer.name, on: !!layer.enabled, layer }), e.target)}></ha-switch>`
+                                        : admin ? html`<ha-button appearance="plain" data-action="use-source" ?loading=${this._busy === `source:${lid}`}
+                                            @click=${() => this._set({ layers: { [lid]: { source: id } } }, `source:${lid}`)}>Use this source</ha-button>` : nothing}
+                                </div>`;
+                        })}
+                        ${feeds.areas.map((feed) => html`
+                            <div class="feed-row" data-feeds-area=${feed.id ?? ''}>
+                                <ha-icon class="thumb" icon="mdi:vector-polygon"></ha-icon>
+                                <span class="feed-name">${feed.name ?? feed.id}</span>
+                                <span class="facts">Area feed · ${feed.enabled ? 'on' : 'off'}</span>
+                            </div>`)}
+                    </div>
+                    <div class="panel" data-source-credit>
+                        <div class="panel-head">Credit</div>
+                        <div>${source.credit ?? ''}</div>
+                        <div class="facts">
+                            ${links.map(([word, url], i) => html`${i ? ' · ' : ''}<a href=${url} target="_blank" rel="noopener noreferrer">${word}</a>`)}
+                            ${links.length ? ' · ' : ''}Shown on a display's credit line while one of its layers shows.
+                        </div>
+                    </div>
+                    ${admin && this._stats ? html`
+                        <div class="panel" data-source-requests>
+                            <div class="panel-head">Requests</div>
+                            <div class="facts">${asked ? `${asked.toLocaleString()} in the last 24 hours` : 'None in the last 24 hours'}${limit ? ` (limit ${Number(limit).toLocaleString()})` : ''}
+                                · <a href="#" @click=${(/** @type {Event} */ e) => { e.preventDefault(); this._subTab = 'usage'; }}>Usage</a></div>
+                            ${limit ? html`<div class="meter"><span style=${`width: ${Math.min(100, (asked / Number(limit)) * 100)}%`}></span></div>` : nothing}
+                        </div>` : nothing}
+                </div>
+            </div>`;
+    }
+
+    /**
+     * A source of the user's own, while its form is closed: what it is and what it feeds, with
+     * Edit, Resume (when it was paused) and Delete.
+     * @param {string} id @param {[string, any][]} builtIn
+     */
+    _renderOwnSource(id, builtIn) {
+        const layer = this._settings?.user?.layers?.[id];
+        if (!layer) return nothing;
+        const paused = this._settings?.paused?.[id];
+        const target = layer.replaces ? builtIn.find(([b]) => b === layer.replaces)?.[1] : null;
+        const picked = !!target && target.source === id;
+        return html`
+            <div class="detail-body" data-user-layer=${id}>
+                <div class="detail-pictures">${this._renderMosaic([layer.replaces || id])}</div>
+                <div class="detail-text">
+                    <div class="detail-head">
+                        <span class="detail-name">${layer.name}</span>
+                        <span class="chip" data-tone=${paused || (target && !picked) ? 'warn' : 'ok'}>${paused ? 'Paused' : !target ? 'A layer of its own' : picked ? 'In use' : 'Not picked'}</span>
+                    </div>
+                    <div class="facts"><code>${id}</code> · your own · ${{ xyz: 'Map tiles', wms: 'WMS', image: 'Single picture' }[/** @type {string} */ (layer.fetch?.type)] ?? layer.fetch?.type}
+                        · checked every ${durationText(`PT${Math.round((layer.refresh ?? 600) / 60)}M`)}</div>
+                    ${paused ? html`<lcards-message type="warning" .message=${`This source failed for a day and was paused (${whenText(paused)}). Check its address, then resume it.`}></lcards-message>` : nothing}
+                    <div class="panel">
+                        <div class="panel-head">What it feeds</div>
+                        ${target ? html`
+                            <div class="feed-row" data-feeds-layer=${layer.replaces}>
+                                <span class="feed-name">${target.name}</span>
+                                <span class="facts">${picked ? 'Takes its pictures from this source' : `Takes its pictures from ${this._catalogue?.sources?.[target.source]?.name ?? target.source}`}</span>
+                                ${picked ? nothing : html`<ha-button appearance="plain" data-action="use-source" ?loading=${this._busy === `source:${layer.replaces}`}
+                                    @click=${() => this._set({ layers: { [layer.replaces]: { source: id } } }, `source:${layer.replaces}`)}>Use this source</ha-button>`}
+                            </div>` : html`<div class="facts">A layer of its own: it has a tile under Layers and the id <code>${id}</code> for your cards.</div>`}
+                    </div>
+                    <div class="actions">
+                        ${paused ? html`<ha-button appearance="plain" variant="brand" @click=${() => this._set({ resume: [id] }, `user:resume:${id}`)}>Resume</ha-button>` : nothing}
+                        <ha-button appearance="plain" data-action="edit-layer" @click=${() => { this._tried = false; this._trial = null; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
+                        <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Delete</ha-button>
+                    </div>
+                </div>
+            </div>`;
     }
 
     /** @param {string} id @param {boolean} admin @param {string} [name] - the source's */
@@ -716,55 +939,6 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                     @input=${(/** @type {any} */ e) => { this._keyDraft = { ...this._keyDraft, [id]: e.target.value }; }}></ha-input>
                 <ha-button variant="brand" ?disabled=${!(draft ?? '').trim()} @click=${save}>Save key</ha-button>
             </div>`;
-    }
-
-    /**
-     * The user's own layers: the two switches, the list, and the form.
-     * @param {[string, any][]} layers - the catalogue's @param {boolean} admin
-     */
-    _renderUserLayers(layers, admin) {
-        if (!admin) return nothing;
-        const allowed = !!this._settings?.allow_user_layers;
-        const local = !!this._settings?.allow_local_sources;
-        const own = /** @type {[string, any][]} */ (Object.entries(this._settings?.user?.layers ?? {}));
-        const paused = this._settings?.paused ?? {};
-        const builtIn = layers.filter(([, l]) => !l.user);
-        return html`
-            <lcards-form-section header="Your own layers" icon="mdi:layers-plus"
-                description="Add a weather layer from a source of your own: map tiles, a WMS or a single picture. Your Home Assistant server fetches it like a built-in layer. You are responsible for what you point it at."
-                ?expanded=${true} ?outlined=${true}>
-                <ha-selector .hass=${this.hass} .required=${false} .label=${'Allow your own layers'} .value=${allowed} data-setting="allow_user_layers"
-                    .helper=${'Off, none of your own layers is fetched or offered to dashboards.'}
-                    .selector=${{ boolean: {} }} ?disabled=${this._busy === 'user:allow'}
-                    @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== allowed) this._set({ allow_user_layers: !!e.detail.value }, 'user:allow'); }}>
-                </ha-selector>
-                ${allowed ? html`
-                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Allow local sources'} .value=${local} data-setting="allow_local_sources"
-                        .helper=${'For a tile or map server you run yourself. On, a layer may use plain http and an address on your own network. Leave it off otherwise.'}
-                        .selector=${{ boolean: {} }}
-                        @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== local) this._set({ allow_local_sources: !!e.detail.value }, 'user:local'); }}>
-                    </ha-selector>
-                    <div class="layers">
-                        ${own.map(([id, layer]) => html`
-                            <div class="layer" data-user-layer=${id}>
-                                <span class="name">${layer.name}</span>
-                                <div class="facts"><code>${id}</code> · ${{ xyz: 'Map tiles', wms: 'WMS', image: 'Single picture' }[/** @type {string} */ (layer.fetch?.type)] ?? layer.fetch?.type}
-                                    · checked every ${durationText(`PT${Math.round((layer.refresh ?? 600) / 60)}M`)}${layer.replaces ? ` · used for ${builtIn.find(([b]) => b === layer.replaces)?.[1]?.name ?? layer.replaces}` : ''}</div>
-                                ${paused[id] ? html`<lcards-message type="warning" .message=${`This layer failed for a day and was paused (${whenText(paused[id])}). Check its address, then resume it.`}></lcards-message>` : nothing}
-                                <div class="controls">
-                                    <div class="actions">
-                                        ${paused[id] ? html`<ha-button appearance="plain" variant="brand" @click=${() => this._set({ resume: [id] }, `user:resume:${id}`)}>Resume</ha-button>` : nothing}
-                                        <ha-button appearance="plain" @click=${() => { this._tried = false; this._trial = null; this._draft = draftFromLayer(id, layer, this._settings?.user?.sources?.[id]); }}>Edit</ha-button>
-                                        <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `user:remove:${id}`} @click=${() => this._removeUserLayer(id, layer.name)}>Delete</ha-button>
-                                    </div>
-                                </div>
-                            </div>`)}
-                    </div>
-                    ${this._draft ? this._renderUserForm(builtIn, local, own.map(([id]) => id))
-                        : html`<div class="actions start"><ha-button variant="brand" data-action="add-layer" @click=${() => { this._tried = false; this._trial = null; this._draft = emptyDraft(); }}>Add layer</ha-button></div>`}
-                ` : nothing}
-            </lcards-form-section>
-        `;
     }
 
     /**
@@ -931,9 +1105,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const held = cacheChart(stats, names, theme);
         const hostNow = hosts.find((h) => h.host === host);
         return html`
-            <lcards-form-section header="Use" icon="mdi:chart-box-outline" data-section="use"
+            <lcards-form-section header="Usage" icon="mdi:chart-box-outline" data-section="use"
                 description="What was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps. Counted on your Home Assistant server, kept for 30 days and shown live."
                 ?expanded=${true} ?outlined=${true}>
+                <div class="use-stack">
+                ${this._renderCache(admin)}
                 <div class="use-bar">
                     ${renderFilterChips({ options: SPANS.map(([value, label]) => ({ value, label })), selected: span, onSelect: (v) => { this._useSpan = /** @type {any} */ (v); }, className: 'use-span' })}
                     <span class="hint" data-use-now>Live · ${whenText(stats.now)}</span>
@@ -1001,6 +1177,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                 <ha-button appearance="plain" variant="danger" ?loading=${this._busy === `left:${folder.layer}|${folder.source}`} @click=${() => this._deleteLeftOver(folder)}>Delete</ha-button>
                             </div>`)}
                     </lcards-form-section>` : nothing}
+                </div>
             </lcards-form-section>
         `;
     }
@@ -1010,7 +1187,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const used = this._status?.bytes ?? 0;
         const cap = this._status?.cache_max_mb ?? 500;
         return html`
-            <lcards-form-section header="Cache" icon="mdi:database-outline"
+            <lcards-form-section header="Cache on disk" icon="mdi:database-outline" nested data-section="cache"
                 description="Weather pictures are kept in the Home Assistant cache folder, which backups leave out. When the cache is full the oldest pictures go first."
                 ?expanded=${true} ?outlined=${true}>
                 <div class="facts">${sizeText(used)} of ${cap} MB used.</div>
@@ -1105,45 +1282,6 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         `;
     }
 
-    /** @param {[string, any][]} layers */
-    _renderCredits(layers) {
-        const enabled = layers.filter(([, l]) => l.enabled);
-        // (a layer may carry a credit of its own: its provider asks for that layer's data source to be named)
-        const feedOf = (/** @type {any} */ l) => l.sources?.find((/** @type {any} */ f) => f.source === l.source) ?? {};
-        const own = enabled.filter(([, l]) => typeof feedOf(l).credit === 'string');
-        const ids = [...new Set(enabled.filter(([, l]) => typeof feedOf(l).credit !== 'string').map(([, l]) => l.source))];
-        return html`
-            <lcards-form-section header="Credits" icon="mdi:copyright"
-                description="What each provider asks you to show with its pictures. The source tags on a card carry the short line; this is the full text."
-                ?expanded=${true} ?outlined=${true}>
-                ${ids.length ? ids.map((id) => {
-                    const source = this._catalogue?.sources?.[id] ?? {};
-                    return html`
-                        <div class="source">
-                            <span class="name">${source.name}: ${enabled.filter(([, l]) => l.source === id && typeof feedOf(l).credit !== 'string').map(([, l]) => l.name).join(', ')}</span>
-                            <span>${source.credit}</span>
-                            ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
-                        </div>`;
-                }) : (own.length || Object.values(this._areaFeeds).some((f) => f.enabled) ? nothing : html`<div class="hint">No layer is enabled, so no credit is owed.</div>`)}
-                ${Object.values(this._areaFeeds).filter((f) => f.enabled && f.credit).map((f) => html`
-                    <div class="source">
-                        <span class="name">${f.credit.name}: ${f.name}</span>
-                        <span>${f.credit.credit}</span>
-                        ${[f.credit.url, f.credit.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
-                    </div>`)}
-                ${own.map(([, l]) => {
-                    const source = this._catalogue?.sources?.[l.source] ?? {};
-                    return html`
-                        <div class="source">
-                            <span class="name">${source.name}: ${l.name}</span>
-                            <span>${feedOf(l).credit}</span>
-                            ${[source.url, source.licence_url].filter(Boolean).map((url) => html`<a href=${url} target="_blank" rel="noopener noreferrer">${url}</a>`)}
-                        </div>`;
-                })}
-            </lcards-form-section>
-        `;
-    }
-
     static styles = [surfaceStyles, css`
         :host {
             flex: 1;
@@ -1194,6 +1332,25 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .detail-body .legend { align-self: flex-start; max-width: 100%; max-height: 96px; object-fit: contain; border-radius: var(--ha-border-radius-sm); }
         .detail-head { display: flex; align-items: center; gap: var(--ha-space-2); margin-top: var(--ha-space-1); }
         .detail-name { flex: 1 1 auto; min-width: 0; font-size: var(--ha-font-size-xl); font-weight: var(--ha-font-weight-medium); }
+        .use-stack { display: flex; flex-direction: column; gap: var(--ha-space-4); }
+        .picture.mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 0; }
+        .picture.mosaic[data-count='1'], .picture.mosaic[data-count='0'] { grid-template-columns: 1fr; }
+        .picture.mosaic img { position: static; width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+        .picture.mosaic[data-count='3'] img:first-child { grid-row: span 2; }
+        .tile.add { justify-content: center; align-items: center; text-align: center; border-style: dashed; color: var(--primary-color); min-height: 140px; padding: var(--ha-space-3); }
+        .own-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-4); }
+        .permit { display: inline-flex; align-items: center; gap: var(--ha-space-2); text-transform: none; letter-spacing: normal; color: var(--primary-text-color); }
+        .panel { border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); padding: var(--ha-space-3); margin-top: var(--ha-space-3); display: flex; flex-direction: column; gap: var(--ha-space-2); }
+        .panel-head { font-size: var(--ha-font-size-l); }
+        .feed-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: 'thumb name act' 'thumb facts act'; column-gap: var(--ha-space-3); align-items: center; padding: var(--ha-space-1) 0; }
+        .feed-row + .feed-row { border-top: var(--ha-border-width-sm) solid var(--divider-color); }
+        .feed-row .thumb { grid-area: thumb; width: 48px; height: 28px; object-fit: cover; border-radius: var(--ha-border-radius-sm); }
+        .feed-row .feed-name { grid-area: name; }
+        .feed-row .facts { grid-area: facts; }
+        .feed-row ha-switch, .feed-row ha-button { grid-area: act; }
+        .feed-row:not(:has(.thumb)) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name act' 'facts act'; }
+        .meter { height: 6px; border-radius: var(--ha-border-radius-pill); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); overflow: hidden; }
+        .meter > span { display: block; height: 100%; background: var(--primary-color); }
         .fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ha-space-3); margin: var(--ha-space-2) 0; }
         .fact { display: flex; flex-direction: column; min-width: 0; }
         .fact-label { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }

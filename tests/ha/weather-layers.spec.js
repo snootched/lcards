@@ -478,9 +478,9 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
         }));
     }, { token: TOKEN, hassUrl: HA_URL });
     await page.setViewportSize({ width: 1300, height: 1400 });
-    // Use is a sub-tab of the page: the address opens on it, and a real click on its tab does too
+    // Usage is a sub-tab of the page: the address opens on it, and a real click on its tab does too
     await page.goto(`${HA_URL}/lcards-config?tab=weather`);
-    const subTab = page.locator('lcards-weather-sources-tab ha-tab-group-tab[data-sub-tab="use"]');
+    const subTab = page.locator('lcards-weather-sources-tab ha-tab-group-tab[data-sub-tab="usage"]');
     await expect(subTab).toBeVisible({ timeout: 40_000 });
     await subTab.click();
     const use = page.locator('lcards-weather-sources-tab lcards-form-section[data-section="use"]');

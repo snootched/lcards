@@ -222,16 +222,17 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     }, { token: TOKEN, hassUrl: HA_URL });
     // an earlier test may leave them allowed: the page starts from off, with the section closed
     await settings({ allow_user_layers: false });
-    await page.goto('/lcards-config?tab=weather&sub=own');
+    await page.goto('/lcards-config?tab=weather&sub=sources');
     const tab = page.locator('lcards-weather-sources-tab');
-    const section = tab.locator('lcards-form-section[header="Your own layers"]');
+    // (your own sources are a group of the Sources sub-tab: its tiles, and the form in the detail beside them)
+    const section = tab.locator('[data-section="sources"]');
     await expect(section).toBeVisible({ timeout: 30_000 });
     // closed while they are not allowed: open it and allow them
-    const allow = section.locator('ha-selector[data-setting="allow_user_layers"] ha-switch');
+    const allow = section.locator('ha-switch[data-setting="allow_user_layers"]');
     await expect(allow).toBeVisible();
     await allow.click();
     await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).allow_user_layers, { timeout: 10_000 }).toBe(true);
-    const add = section.locator('ha-button[data-action="add-layer"]');
+    const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible();
     await add.click();
     const form = section.locator('lcards-form-section.user-form');
@@ -250,7 +251,9 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     await form.locator('ha-button[data-action="save-layer"]').click();
     await expect.poll(async () => (await admin.call({ type: 'lcards/weather/settings/get' })).user.layers.user_test_page_layer?.fetch, { timeout: 10_000 }).toEqual({ type: 'xyz', url: 'https://tiles.example.org/{z}/{x}/{y}.png', projection: 'web_mercator' });
     await expect(form).toBeHidden();
-    await expect(section.locator('[data-user-layer="user_test_page_layer"] .name')).toHaveText('Test page layer');
+    await expect(section.locator('[data-source-tile="own:user_test_page_layer"] .name')).toHaveText('Test page layer');
+    // (and it is the picked one: its detail says what it is and offers Edit)
+    await expect(section.locator('[data-user-layer="user_test_page_layer"] ha-button[data-action="edit-layer"]')).toBeVisible();
     // it is listed with the built-in layers, switched on
     // and it is a tile of the Layers sub-tab like a built-in layer, under the Your own filter
     await tab.locator('ha-tab-group-tab[data-sub-tab="layers"]').click();
@@ -274,9 +277,9 @@ test('the form: an example to start from, and Test fetches one picture and store
     test.skip(tried?.code === 'unknown_command', `this Home Assistant (${info.version}) runs the integration from before the test command: restart it`);
     await settings({ allow_user_layers: true });
     await settings({ allow_local_sources: true });
-    await page.goto('/lcards-config?tab=weather&sub=own');
-    const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
-    const add = section.locator('ha-button[data-action="add-layer"]');
+    await page.goto('/lcards-config?tab=weather&sub=sources');
+    const section = page.locator('lcards-weather-sources-tab [data-section="sources"]');
+    const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });
     await add.click();
     const form = section.locator('lcards-form-section.user-form');
@@ -332,9 +335,9 @@ test('no address of a user layer reaches a browser but the administrator\'s sett
     // a key in the address is refused
     expect(await refused({ user_layers: { user_test_box: tiles({ fetch: { type: 'xyz', url: `${BASE}/tiles/{z}/{x}/{y}.png?appid=SECRET`, projection: 'web_mercator', zoom: 1 } }) } })).toMatch(/fetch\.url: the address holds a key \("appid"\)/);
 
-    await page.goto('/lcards-config?tab=weather&sub=own');
-    const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
-    const add = section.locator('ha-button[data-action="add-layer"]');
+    await page.goto('/lcards-config?tab=weather&sub=sources');
+    const section = page.locator('lcards-weather-sources-tab [data-section="sources"]');
+    const add = section.locator('[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });
     await add.click();
     const form = section.locator('lcards-form-section.user-form');
