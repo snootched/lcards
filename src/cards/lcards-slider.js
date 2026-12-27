@@ -85,7 +85,6 @@
 
 
 import { html, css, nothing } from 'lit';
-import { hoursFromNowLabel, detentValue } from './slider-timeline.js';
 import { morphMarkup } from '../utils/morph-markup.js';
 import { LCARdSButton } from './lcards-button.js';
 import { lcardsLog } from '../utils/lcards-logging.js';
@@ -104,6 +103,7 @@ import { getSliderSchema } from './schemas/slider-schema.js';
 import { DEFAULT_CONTROL_ATTRIBUTE, controlSetter, controlServiceCall, controlValueFromEntity, controlRange } from './slider-control.js';
 import { createLiveSender } from './slider-live-update.js';
 import { sliderOptions, optionIndex, optionValue, optionLabel } from './slider-options.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross } from './slider-timeline.js';
 import { TEXT_POSITIONS } from './schemas/schema-options.js';
 import { attachGestures } from '../base/gestures.js';
 import { POINTER_TRIGGERS } from '../core/animation/TriggerManager.js';
@@ -383,6 +383,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._displayValue = 0;
         /** @type {(() => void) | null} the console key subscription (control.key) */
         this._keyUnsubscribe = null;
+        /** @type {(() => void) | null} the console keys the ranges read (_followRangeKeys) */
+        this._rangeKeysUnsubscribe = null;
         /** @type {import('./slider-options.js').SliderOption[]} control.options as used (empty: an ordinary slider) */
         this._options = [];
         /** @type {any} the timer of control.reset_after */
@@ -503,6 +505,7 @@ export class LCARdSSlider extends LCARdSButton {
             if (!this._valueTween) this._displayValue = this._sliderValue;
         }
         this._followKey();
+        this._followRangeKeys();
 
         // Load SVG component if specified
         if (config.component) {
@@ -1166,6 +1169,33 @@ export class LCARdSSlider extends LCARdSButton {
     }
 
     /**
+     * Follow the console keys the ranges' bounds and markers read (`min: '{console:alert.from_h}'`):
+     * a band or a marker on a key moves when the key changes. Called with `_followKey()`.
+     * @private
+     */
+    _followRangeKeys() {
+        this._rangeKeysUnsubscribe?.();
+        this._rangeKeysUnsubscribe = null;
+        const consoles = window.lcards?.core?.consoleStateService;
+        const id = this.config?.console;
+        if (!consoles || !this.isConnected || typeof id !== 'string' || !id) return;
+        /** @type {Set<string>} */
+        const keys = new Set();
+        for (const range of this.config?.style?.ranges ?? this._sliderStyle?.ranges ?? []) {
+            for (const v of [range?.min, range?.max, range?.value]) {
+                const m = typeof v === 'string' ? /^\{console:([a-z0-9_.-]{1,64})\}$/.exec(v.trim()) : null;
+                if (m) keys.add(m[1]);
+            }
+        }
+        if (!keys.size) return;
+        this._rangeKeysUnsubscribe = consoles.subscribe(id, [...keys], () => {
+            this._resolveMarkerValues();
+            this._invalidateMemoization();
+            this.requestUpdate();
+        });
+    }
+
+    /**
      * `control.default` as the key holds it (`value`) and as the slider shows it (`at`: with a
      * list of values, its place in the list); null without a default.
      * @returns {{ value: number | string, at: number } | null}
@@ -1416,6 +1446,16 @@ export class LCARdSSlider extends LCARdSButton {
         // Try parsing as a plain numeric string (fast path — no evaluator needed)
         const parsed = parseFloat(str);
         if (!isNaN(parsed) && str === String(parsed)) return parsed;
+
+        // A console key ({console:alert.from_h}): the number the card's console holds, nothing while
+        // the key has no value (a band on keys is not drawn until both its ends have one)
+        const keyed = /^\{console:([a-z0-9_.-]{1,64})\}$/.exec(str);
+        if (keyed) {
+            const id = this.config?.console;
+            const held = typeof id === 'string' && id ? window.lcards?.core?.consoleStateService?.get(id, keyed[1]) : undefined;
+            const n = typeof held === 'number' ? held : typeof held === 'string' && held.trim() !== '' ? Number(held) : NaN;
+            return Number.isFinite(n) ? n : null;
+        }
 
         if (!evaluator) return null; // hass not yet available; will re-resolve on next update
 
@@ -2831,13 +2871,22 @@ export class LCARdSSlider extends LCARdSButton {
         const ranges = skipRanges ? [] : (this._sliderStyle?.ranges || []);
         if (ranges.length > 0) {
             lcardsLog.debug(`[LCARdSSlider] Rendering ${ranges.length} range backgrounds in gauge track`);
+            // Lanes: a band with `lane` takes one of as many rows across the track as the highest lane
+            // used (a timeline's rows for what was observed, what is forecast, an alert), with a
+            // 1 px gap between them; a band without one fills the track
+            const lanes = bandLanes(ranges);
 
             ranges.forEach((rangeConfig, idx) => {
                 if ('value' in rangeConfig) return; // Marker ranges are handled separately
+                const across = bandAcross(rangeConfig.lane, lanes);
                 const bounds = this._resolvedRangeBounds?.[idx];
-                const rangeMin = bounds?.min ?? rangeConfig.min;
-                const rangeMax = bounds?.max ?? rangeConfig.max;
+                // (a bound that is a template with no result yet, a console key without a value, is no
+                // bound: the band is not drawn until it has both)
+                const bound = (/** @type {any} */ resolved, /** @type {any} */ raw) => resolved ?? (typeof raw === 'number' ? raw : null);
+                const rangeMin = bound(bounds?.min, rangeConfig.min);
+                const rangeMax = bound(bounds?.max, rangeConfig.max);
                 if (rangeMin === null || rangeMin === undefined || rangeMax === null || rangeMax === undefined) return;
+                if (!Number.isFinite(Number(rangeMin)) || !Number.isFinite(Number(rangeMax))) return;
                 const rangeColor = this._resolveRangeColor(rangeConfig.color);
                 const rangeOpacity = rangeConfig.opacity ?? 0.3;
 
@@ -2854,10 +2903,11 @@ export class LCARdSSlider extends LCARdSButton {
                     const yEnd = trackHeight * (1 - startPercent);
                     const rangeHeight = yEnd - yStart;
 
+                    // (an upright track: the first lane is at the left)
                     svg += `
-                        <rect class="range-bg"
-                              x="0" y="${yStart}"
-                              width="${trackWidth}" height="${rangeHeight}"
+                        <rect class="range-bg"${across.lane ? ` data-lane="${across.lane}"` : ''}
+                              x="${trackWidth * across.from + (across.lane > 1 ? 1 : 0)}" y="${yStart}"
+                              width="${Math.max(0, trackWidth * (across.to - across.from) - (across.lane > 1 ? 1 : 0))}" height="${rangeHeight}"
                               fill="${rangeColor}"
                               opacity="${rangeOpacity}" />
                     `;
@@ -2867,10 +2917,11 @@ export class LCARdSSlider extends LCARdSButton {
                     const xEnd = trackWidth * endPercent;
                     const rangeWidth = xEnd - xStart;
 
+                    // (a level track: the first lane is at the top)
                     svg += `
-                        <rect class="range-bg"
-                              x="${xStart}" y="0"
-                              width="${rangeWidth}" height="${trackHeight}"
+                        <rect class="range-bg"${across.lane ? ` data-lane="${across.lane}"` : ''}
+                              x="${xStart}" y="${trackHeight * across.from + (across.lane > 1 ? 1 : 0)}"
+                              width="${rangeWidth}" height="${Math.max(0, trackHeight * (across.to - across.from) - (across.lane > 1 ? 1 : 0))}"
                               fill="${rangeColor}"
                               opacity="${rangeOpacity}" />
                     `;
@@ -4789,12 +4840,21 @@ export class LCARdSSlider extends LCARdSButton {
         if (displayRange <= 0) return '';
 
         let svg = '';
+        // Lanes: a band with `lane` takes one of as many rows across the zone as the highest lane used
+        // (slider-timeline.js); a band without one fills it
+        const lanes = bandLanes(ranges);
         ranges.forEach((rangeConfig, idx) => {
             if ('value' in rangeConfig) return; // Skip markers
             const bounds = this._resolvedRangeBounds?.[idx];
-            const rangeMin = bounds?.min ?? rangeConfig.min;
-            const rangeMax = bounds?.max ?? rangeConfig.max;
+            // (a bound that is a template with no result yet, a console key without a value, is no bound)
+            const bound = (/** @type {any} */ resolved, /** @type {any} */ raw) => resolved ?? (typeof raw === 'number' ? raw : null);
+            const rangeMin = bound(bounds?.min, rangeConfig.min);
+            const rangeMax = bound(bounds?.max, rangeConfig.max);
             if (rangeMin === null || rangeMin === undefined || rangeMax === null || rangeMax === undefined) return;
+            if (!Number.isFinite(Number(rangeMin)) || !Number.isFinite(Number(rangeMax))) return;
+            const across = bandAcross(rangeConfig.lane, lanes);
+            const laneGap = across.lane > 1 ? 1 : 0;
+            const laneMark = across.lane ? ` data-lane="${across.lane}"` : '';
             const rangeColor = this._resolveRangeColor(rangeConfig.color);
             const rangeOpacity = rangeConfig.opacity ?? 0.3;
             // with invert_fill the track runs the other way, as the fill and markers do (#411)
@@ -4821,11 +4881,13 @@ export class LCARdSSlider extends LCARdSButton {
             } else if (isVertical) {
                 const yStart = zoneHeight * (1 - endPercent);
                 const yEnd   = zoneHeight * (1 - startPercent);
-                svg += `<rect class="range-bg" x="0" y="${yStart}" width="${zoneWidth}" height="${yEnd - yStart}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
+                // (an upright track: the first lane is at the left)
+                svg += `<rect class="range-bg"${laneMark} x="${zoneWidth * across.from + laneGap}" y="${yStart}" width="${Math.max(0, zoneWidth * (across.to - across.from) - laneGap)}" height="${yEnd - yStart}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
             } else {
                 const xStart = zoneWidth * startPercent;
                 const xEnd   = zoneWidth * endPercent;
-                svg += `<rect class="range-bg" x="${xStart}" y="0" width="${xEnd - xStart}" height="${zoneHeight}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
+                // (a level track: the first lane is at the top)
+                svg += `<rect class="range-bg"${laneMark} x="${xStart}" y="${zoneHeight * across.from + laneGap}" width="${xEnd - xStart}" height="${Math.max(0, zoneHeight * (across.to - across.from) - laneGap)}" fill="${rangeColor}" opacity="${rangeOpacity}" />`;
             }
         });
         return svg;
@@ -6237,6 +6299,7 @@ export class LCARdSSlider extends LCARdSButton {
         super.connectedCallback();
         // a console key is followed only while the card is on the page
         if (this.config) this._followKey();
+        this._followRangeKeys();
     }
 
     /**
@@ -6248,6 +6311,8 @@ export class LCARdSSlider extends LCARdSButton {
         this._animationContainer = null;
         this._keyUnsubscribe?.();
         this._keyUnsubscribe = null;
+        this._rangeKeysUnsubscribe?.();
+        this._rangeKeysUnsubscribe = null;
         // A return that was due (control.reset_after) still happens when the slider leaves the page:
         // a timeline left in the past must not stay there because another view was opened
         const left = this._keyResetTimer ? this._keyTarget() : null;

@@ -1135,13 +1135,19 @@ export function getSliderSchema(options = {}) {
                             properties: {
                                 min: {
                                     type: ['number', 'string'],
-                                    description: 'Range start value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]]. (Synchronous only; no Jinja2.)',
+                                    description: 'Range start value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]], or a console key as the whole value ({console:alert.from_h}; the band is not drawn while the key has no value). (Synchronous only; no Jinja2.)',
                                     examples: [0, 18, 80, '{entity.attributes.min_temp}', '{states.input_number.low.state}', '{datasource:low_threshold}', '[[[return Number(entity.state) - 5]]]']
                                 },
                                 max: {
                                     type: ['number', 'string'],
-                                    description: 'Range end value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]]. (Synchronous only; no Jinja2.)',
+                                    description: 'Range end value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]], or a console key as the whole value ({console:alert.to_h}). (Synchronous only; no Jinja2.)',
                                     examples: [20, 24, 100, '{entity.attributes.max_temp}', '{states.input_number.high.state}', '{datasource:high_threshold}', '[[[return Number(entity.state) + 5]]]']
+                                },
+                                lane: {
+                                    type: 'integer',
+                                    minimum: 1,
+                                    description: 'A band only, in gauge mode: the row across the track the band lies in, 1 the first (the top of a level track, the left of an upright one). The track has as many rows as the highest lane used, so bands that overlap in value can each be seen: a timeline\'s rows for what was observed, what is forecast and an alert. Left out, the band fills the track.',
+                                    examples: [1, 2, 3]
                                 },
                                 color: stateColorSchema,
                                 opacity: {

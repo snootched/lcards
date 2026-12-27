@@ -102,7 +102,7 @@ console: docs_levels
 preset: gauge-basic
 control:
   key: view.level
-  default: 0
+  default: 1 # REGION until the key has a value
   options:
     - value: 0
       label: ORBIT

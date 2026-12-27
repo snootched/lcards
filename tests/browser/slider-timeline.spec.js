@@ -81,3 +81,45 @@ test('a PLAY button runs the timeline: the key steps, the handle follows, and a 
     expect(await key(page)).toBe(held);
     await expectNoErrors(page);
 });
+
+test('bands in lanes: each band lies in its own row across the track, and a bound from a console key moves with it', async ({ page }) => {
+    const card = await mountCase(page, 'slider-timeline', { width: '600', height: '90' });
+    await page.evaluate(() => window.__reconfigure({
+        type: 'custom:lcards-slider', console: 'time_test', preset: 'timeline',
+        control: { key: 'time.offset_h', min: -72, max: 168, step: 1, default: 0, detent: 0 },
+        style: {
+            ranges: [
+                { min: -72, max: 0, lane: 1, color: 'var(--lcards-blue-medium)' },
+                { min: 0, max: 48, lane: 2, color: 'var(--lcards-orange-medium)' },
+                { min: '{console:alert.from_h}', max: '{console:alert.to_h}', lane: 3, color: 'var(--lcards-orange-dark)' },
+                { min: 100, max: 120, color: 'var(--lcards-gray-medium)' },
+            ],
+        },
+    }));
+    const bands = () => card.evaluate((el) => [...el.shadowRoot.querySelectorAll('rect.range-bg')].map((r) => {
+        const b = r.getBoundingClientRect();
+        const track = r.ownerSVGElement?.getBoundingClientRect() ?? b;
+        return { lane: r.getAttribute('data-lane'), x: Math.round(b.x), w: Math.round(b.width), y: Math.round(b.y), h: Math.round(b.height), track: Math.round(track.height) };
+    }));
+    // the band on keys has no place until the keys have values: three bands
+    await expect.poll(async () => (await bands()).length).toBe(3);
+    const [observed, forecast, whole] = await bands();
+    expect([observed.lane, forecast.lane, whole.lane]).toEqual(['1', '2', null]);
+    // three lanes: each a third of the track high, one under the other; the band without a lane fills the track
+    expect(Math.abs(observed.h - whole.h / 3)).toBeLessThanOrEqual(2);
+    expect(Math.abs(forecast.h - whole.h / 3)).toBeLessThanOrEqual(2);
+    expect(forecast.y).toBeGreaterThanOrEqual(observed.y + observed.h);
+    expect(whole.y).toBe(observed.y);
+    // along the track: observed ends where the forecast starts (now)
+    expect(Math.abs(observed.x + observed.w - forecast.x)).toBeLessThanOrEqual(1);
+    // the alert's band appears in the third lane once its keys have values, and moves with them
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.from_h': 6, 'alert.to_h': 30 }));
+    await expect.poll(async () => (await bands()).find((b) => b.lane === '3')?.w ?? 0, { timeout: 5000 }).toBeGreaterThan(0);
+    const alert = (await bands()).find((b) => b.lane === '3');
+    expect(alert.y).toBeGreaterThanOrEqual(forecast.y + forecast.h);
+    expect(alert.x).toBeGreaterThan(forecast.x);
+    expect(alert.x + alert.w).toBeLessThan(forecast.x + forecast.w);
+    await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.set('time_test', { 'alert.to_h': 60 }));
+    await expect.poll(async () => (await bands()).find((b) => b.lane === '3')?.w ?? 0, { timeout: 5000 }).toBeGreaterThan(alert.w + 10);
+    await expectNoErrors(page);
+});

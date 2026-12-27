@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hoursFromNowLabel, detentValue } from '../../src/cards/slider-timeline.js';
+import { hoursFromNowLabel, detentValue, bandLanes, bandAcross } from '../../src/cards/slider-timeline.js';
 import { SLIDER_PRESETS } from '../../src/core/packs/style-presets/sliders/index.js';
 
 test('labels: NOW at zero, else the weekday and day the hour falls on', () => {
@@ -48,3 +48,19 @@ test('the timeline preset: a ruler with a tick a day, labelled as days', () => {
     assert.deepEqual([scale.tick_marks.major.interval, scale.tick_marks.minor.interval], [24, 6]);
     assert.deepEqual([scale.labels.format, scale.labels.show_unit], ['hours_from_now', false]);
 });
+
+test('lanes: as many rows as the highest lane a band names; a band without one fills the track', () => {
+    const ranges = [{ min: -24, max: 0, lane: 1 }, { min: 0, max: 48, lane: 2 }, { min: 3, max: 9, lane: 3 }, { min: -5, max: 5 }, { value: 0, lane: 9 }];
+    assert.equal(bandLanes(ranges), 3);
+    assert.equal(bandLanes([{ min: 0, max: 1 }]), 0);
+    assert.equal(bandLanes(undefined), 0);
+    assert.deepEqual(bandAcross(1, 3), { from: 0, to: 1 / 3, lane: 1 });
+    assert.deepEqual(bandAcross(3, 3), { from: 2 / 3, to: 1, lane: 3 });
+    assert.deepEqual(bandAcross(undefined, 3), { from: 0, to: 1, lane: 0 });
+    assert.deepEqual(bandAcross(2, 0), { from: 0, to: 1, lane: 0 });
+    // a lane past the last is the last; a part of a lane is its whole
+    assert.equal(bandAcross(7, 3).lane, 3);
+    assert.equal(bandAcross(2.6, 3).lane, 2);
+    assert.equal(bandAcross(0, 3).lane, 0);
+});
+

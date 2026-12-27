@@ -73,14 +73,58 @@ style:
 ::: details More about bands
 - **Templates:** `min` and `max` take only the quick template kinds: tokens such as `{entity.state}`, `{entity.attributes.x}`, `{states.domain.object_id.state}`, `{datasource:name}`, `{config.x}`, `{variables.x}`, and `[[[JavaScript]]]`. Jinja2 is not supported there, because positions are worked out again on every state change.
 - **Scale:** `min` and `max` are measured on the scale the track shows (`style.track.display`), not on the range the slider sets.
+- **A console key:** `min: "{console:alert.from_h}"` reads a number from a key of the card's [console](../../core/console-state), and the band moves when the key changes. A band is not drawn while one of its ends has no value.
 :::
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `min` | number / string | required | Where the band starts: a number or a quick [template](/core/templates/) |
 | `max` | number / string | required | Where the band ends, as `min` |
+| `lane` | number | - | Gauge only: the row across the track the band lies in. See [Lanes](#lanes) |
 | `color` | colour / object | - | Band colour; a [state map](/core/colours) works |
 | `opacity` | number | `0.3` on a gauge, `1` on a ring or shaped slider | Band opacity, 0 to 1. On pills it sets the pills' opacity inside the band; without it they keep their usual opacity |
+
+### Lanes
+
+**`lane` puts a band in a row of its own across a gauge's track, so bands that cover the same values can each be seen.** A timeline uses them: one row for what was recorded, one for what is forecast, one for an alert.
+
+- The track has as many rows as the highest `lane` used. Lane 1 is the top row of a level track and the left one of an upright track.
+- A band without `lane` fills the track as before, behind the rows.
+
+```yaml live
+# A timeline in hours from now: recorded data, the forecast, and a warning from 6 to 30 hours ahead
+type: custom:lcards-slider
+console: docs_timeline
+preset: timeline
+control:
+  key: time.offset_h
+  min: -24
+  max: 72
+  step: 1
+  default: 0
+  detent: 0
+style:
+  ranges:
+    - min: -24
+      max: 0
+      lane: 1
+      color: var(--lcards-blue)
+      opacity: 0.7
+    - min: 0
+      max: 48
+      lane: 2
+      color: var(--lcards-orange)
+      opacity: 0.7
+    - min: 6
+      max: 30
+      lane: 3
+      color: theme:colors.status.error
+      opacity: 0.7
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `lane` | number | - | The band's row, `1` the first. Left out, the band fills the track |
 
 ## Value marker fields
 
