@@ -374,7 +374,7 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     // a tile: its provider, how it runs, its switch
     await expect(tile('test_clouds').locator('.chip')).toHaveText('In use');
     // (a layer no display shows says so; one an earlier test showed counts as in use for a while yet)
-    await expect(tile('test_rain').locator('.chip')).toHaveText(/^(Not shown|In use)$/);
+    await expect(tile('test_rain').locator('.chip')).toHaveText(/^(Not in use|In use)$/);
     await expect(tile('test_air').locator('.chip')).toHaveCount(0);
     expect(await tile('test_clouds').locator('ha-switch').evaluate((el) => /** @type {any} */ (el).checked)).toBe(true);
     // its picture: the newest one the cache holds, where the integration can show it without counting a use

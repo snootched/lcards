@@ -42,21 +42,22 @@ export function feedOf(layer) {
  * @property {string} name @property {string} provider - its source's name
  * @property {'field' | 'overlay'} kind @property {boolean} forecast @property {boolean} own - a layer of the user's
  * @property {boolean} on
- * @property {{ word: string, tone: 'ok' | 'idle' | 'warn' } | null} status - null for a layer that is off and has nothing to say
+ * @property {{ word: string, tone: 'ok' | 'idle' | 'warn', hint: string } | null} status - null for a layer that is off and has nothing to say; hint: the word in a sentence
  */
 
 /**
  * A tile's status word. A layer that is off says nothing, unless it cannot be switched on as it is.
  * @param {any} layer - the catalogue's entry @param {any} [status] - `status.layers[id]`
- * @returns {{ word: string, tone: 'ok' | 'idle' | 'warn' } | null}
+ * @returns {{ word: string, tone: 'ok' | 'idle' | 'warn', hint: string } | null} hint: the word in a sentence (a tooltip, and under the layer's name in its detail)
  */
 export function layerStatus(layer, status = {}) {
-    if (layer.paused) return { word: 'Paused', tone: 'warn' };
-    if (!layer.available) return { word: 'Needs a key', tone: 'warn' };
+    if (layer.paused) return { word: 'Paused', tone: 'warn', hint: 'Its source failed for a day, so it is no longer asked.' };
+    if (!layer.available) return { word: 'Needs a key', tone: 'warn', hint: 'Its source needs a key of your own before it can be fetched.' };
     if (!layer.enabled) return null;
-    if (status.error) return { word: 'Fetch failed', tone: 'warn' };
-    if (status.in_use) return { word: 'In use', tone: 'ok' };
-    return { word: 'Not shown', tone: 'idle' };
+    if (status.error) return { word: 'Fetch failed', tone: 'warn', hint: 'The last fetch failed. It is tried again by itself.' };
+    if (status.in_use) return { word: 'In use', tone: 'ok', hint: 'A display shows this layer, so it is fetched on schedule.' };
+    // (on, and nothing to fetch for: an enabled layer costs its provider nothing until a card shows it)
+    return { word: 'Not in use', tone: 'idle', hint: 'The layer is on, but no display shows it, so nothing is fetched. It is fetched once a card shows it, or now with Refresh.' };
 }
 
 /**

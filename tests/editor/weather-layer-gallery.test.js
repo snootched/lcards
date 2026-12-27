@@ -47,11 +47,15 @@ test('tiles: the filter and the search (name, id or provider; every word)', () =
 });
 
 test('a tile\'s status word: what stops a layer first, then how it runs; a plain off layer says nothing', () => {
-    assert.deepEqual(layerStatus(catalogue.layers.clouds, status.layers.clouds), { word: 'In use', tone: 'ok' });
-    assert.deepEqual(layerStatus(catalogue.layers.radar, status.layers.radar), { word: 'Not shown', tone: 'idle' });
-    assert.deepEqual(layerStatus(catalogue.layers.sea, status.layers.sea), { word: 'Fetch failed', tone: 'warn' });
-    assert.deepEqual(layerStatus(catalogue.layers.keyed), { word: 'Needs a key', tone: 'warn' });
-    assert.deepEqual(layerStatus(catalogue.layers.user_box), { word: 'Paused', tone: 'warn' });
+    const said = (/** @type {any} */ s) => [s.word, s.tone];
+    assert.deepEqual(said(layerStatus(catalogue.layers.clouds, status.layers.clouds)), ['In use', 'ok']);
+    // on, with no display showing it: the word says it is not used, and its sentence that nothing is fetched and how to fetch it
+    const idle = layerStatus(catalogue.layers.radar, status.layers.radar);
+    assert.deepEqual(said(idle), ['Not in use', 'idle']);
+    assert.match(idle.hint, /no display shows it, so nothing is fetched.*Refresh/);
+    assert.deepEqual(said(layerStatus(catalogue.layers.sea, status.layers.sea)), ['Fetch failed', 'warn']);
+    assert.deepEqual(said(layerStatus(catalogue.layers.keyed)), ['Needs a key', 'warn']);
+    assert.deepEqual(said(layerStatus(catalogue.layers.user_box)), ['Paused', 'warn']);
     assert.equal(layerStatus(catalogue.layers.air), null);
 });
 

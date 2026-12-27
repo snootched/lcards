@@ -603,7 +603,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <span class="name">${t.name}</span>
                 <span class="facts">${t.provider}</span>
                 <div class="tile-foot">
-                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone}>${t.status.word}</span>` : html`<span></span>`}
+                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone} title=${t.status.hint}>${t.status.word}</span>` : html`<span></span>`}
                     ${this._renderSwitch(t, admin)}
                 </div>
             </div>`;
@@ -636,10 +636,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <div class="detail-text">
                 <div class="detail-head">
                     <span class="detail-name">${t.name}</span>
-                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone}>${t.status.word}</span>` : nothing}
+                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone} title=${t.status.hint}>${t.status.word}</span>` : nothing}
                     ${this._renderSwitch(t, admin)}
                 </div>
                 <div class="facts"><code>${id}</code> · ${layerLine(t)}</div>
+                ${t.status?.tone === 'idle' ? html`<div class="hint" data-status-hint>${t.status.hint}</div>` : nothing}
                 ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Your own layers.`}></lcards-message>`
                     : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Settings and credits.`}></lcards-message>`}
                 ${status.error ? html`<lcards-message type="warning" .message=${`Last fetch failed (${whenText(status.error_at)}): ${status.error}`}></lcards-message>` : nothing}
