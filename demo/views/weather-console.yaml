@@ -118,24 +118,11 @@ cards:
         preset: text-only
         min_height: 0
         text:
-          now:
-            content: NOW
+          shown:
+            content: '{console:time.offset_h:hours_from_now}'
+            show: true
             position: center-right
             font_size: 20
-            show:
-              when:
-                key: time.offset_h
-                state: 0
-                default: true
-          away:
-            content: '{console:time.offset_h} H FROM NOW'
-            position: center-right
-            font_size: 20
-            show:
-              when:
-                key: time.offset_h
-                not_state: 0
-                default: false
   - type: custom:lcards-layout-card
     id: weather_console_layers
     console: weather_console

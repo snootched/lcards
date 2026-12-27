@@ -150,6 +150,7 @@ tap_action:
 - It is a [token](templates/#token-templates), so it works wherever tokens do: the text of a button, elbow, slider, select menu and data grid.
 - A number or a text shows as it is. On and off show as `on` and `off`. A key with no value shows nothing.
 - The key is read from the card's `console`, so the card needs one.
+- `{console:key:hours_from_now}` reads a key that holds hours from now, as a [timeline](#a-slider-on-a-key) writes them, and shows the moment it stands for: `NOW` at 0 (or with no value), else the weekday, the day and the hour, such as `SUN 27 14:00`.
 
 ```yaml live
 # Tap to step the level. The label reads the same key.
@@ -176,6 +177,7 @@ hold_action:
 | Token | Shows |
 |-------|-------|
 | `{console:key}` | The value of `key` in the card's `console`; empty while the key has no value |
+| `{console:key:hours_from_now}` | The moment that many hours from now: `NOW`, or the weekday, day and hour |
 
 ## A Slider on a Key
 

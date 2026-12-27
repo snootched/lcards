@@ -2,7 +2,7 @@ import { lcardsLog } from '../../utils/lcards-logging.js';
 import { TemplateEvaluator } from './TemplateEvaluator.js';
 import { TemplateDetector } from './TemplateDetector.js';
 import { TemplateParser } from './TemplateParser.js';
-import { consoleTokenText } from './console-tokens.js';
+import { consoleTokenText, consoleTokenParts } from './console-tokens.js';
 import { HATemplateEvaluator } from './HATemplateEvaluator.js';
 import {
     haFormatState,
@@ -306,7 +306,9 @@ export class LCARdSCardTemplateEvaluator extends TemplateEvaluator {
     if (token.startsWith('console:')) {
       const consoleId = this.context.config?.console;
       if (typeof consoleId !== 'string' || !consoleId) return '';
-      return consoleTokenText(window.lcards?.core?.consoleStateService?.get?.(consoleId, token.slice('console:'.length).trim()));
+      // ({console:key:format}: the value in a format of its own, such as the moment that many hours from now)
+      const { key, format } = consoleTokenParts(token.slice('console:'.length));
+      return consoleTokenText(window.lcards?.core?.consoleStateService?.get?.(consoleId, key), format);
     }
 
     const parsed = TemplateParser.parseToken(token);

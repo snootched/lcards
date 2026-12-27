@@ -502,8 +502,8 @@ export default {
     } : null;
 
     // ── Header: the title, and what the map shows now (the place, the level, the time) ──
-    const now = { content: 'NOW', position: 'center-right', font_size: T.control, show: { when: { key: 'time.offset_h', state: 0, default: true } } };
-    const away = { content: '{console:time.offset_h} H FROM NOW', position: 'center-right', font_size: T.control, show: { when: { key: 'time.offset_h', not_state: 0, default: false } } };
+    // (the moment the timeline is at: NOW, or its day and hour)
+    const shown = { content: '{console:time.offset_h:hours_from_now}', show: true, position: 'center-right', font_size: T.control };
     const header = {
       type: 'custom:lcards-layout-card', id: `${id}_header`, ...place('header'),
       layout: { 'grid-gap': '8px', 'grid-template-columns': 'minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
@@ -517,7 +517,7 @@ export default {
             ...Object.fromEntries(levelNames.map((name, n) => [`level_${n}`, { content: name.toUpperCase(), position: 'center', font_size: T.control, show: { when: { key: 'view.level', above: n - 0.5, below: n + 0.5, default: n === 0 } } }]))
           }
         },
-        { type: 'custom:lcards-button', id: `${id}_when`, console: id, preset: 'text-only', min_height: 0, text: { now, away } }
+        { type: 'custom:lcards-button', id: `${id}_when`, console: id, preset: 'text-only', min_height: 0, text: { shown } }
       ]
     };
 

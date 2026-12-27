@@ -235,7 +235,8 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     const showing = cards.find((c) => c.id === 'wx_showing');
     assert.equal(showing.text.place.content, '{console:place.name}');
     const when = cards.find((c) => c.id === 'wx_when');
-    assert.deepEqual([when.text.now.content, when.text.now.show, when.text.away.content, when.text.away.show], ['NOW', { when: { key: 'time.offset_h', state: 0, default: true } }, '{console:time.offset_h} H FROM NOW', { when: { key: 'time.offset_h', not_state: 0, default: false } }]);
+    // (NOW, or the day and hour the timeline is at)
+    assert.equal(when.text.shown.content, '{console:time.offset_h:hours_from_now}');
     assert.deepEqual(issues({ views: [out.view] }), []);
 });
 
