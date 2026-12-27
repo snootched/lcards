@@ -112,10 +112,11 @@ test('the Weather sources page: the Area feeds section lists the feeds, and a fe
     await settings({ allow_local_sources: true });
     await login(page);
     await page.goto('/lcards-config?tab=weather&sub=areas');
-    const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Area feeds"]');
+    // (the feeds are a gallery: a tile each, "Add a feed of your own" as a tile, the picked one's detail beside them)
+    const section = page.locator('lcards-weather-sources-tab [data-section="areas"]');
     await expect(section).toBeVisible({ timeout: 30_000 });
     await expect(section.locator('[data-area-feed="alerts_canada"] .name')).toHaveText('Weather alerts, Canada');
-    await section.locator('ha-button[data-action="add-area-feed"]').click();
+    await section.locator('[data-action="add-area-feed"]').click();
     const form = section.locator('lcards-form-section.area-form');
     await expect(form).toBeVisible();
     await form.locator('ha-button[data-action="save-area-feed"]').click();
@@ -135,11 +136,13 @@ test('the Weather sources page: the Area feeds section lists the feeds, and a fe
     expect((await feeds()).user_test_page_feed.refresh).toBe(600);
     const often = section.locator('ha-selector[data-area-refresh="user_test_page_feed"]');
     await expect(often).toContainText('Every 10 minutes');
-    await expect(often).toContainText('A new alert can appear on a display up to about 10 minutes after the source publishes it.');
+    // (the feed just made is the picked one: its settings stand in its detail, with what the choice means)
+    const panel = section.locator('[data-area-settings="user_test_page_feed"]');
+    await expect(panel).toContainText('A new alert can appear on a display up to about 10 minutes after the source publishes it.');
     await often.locator('ha-picker-field').click();
     await often.locator('ha-dropdown-item').filter({ hasText: 'Every 30 minutes' }).first().click();
     await expect.poll(async () => (await feeds()).user_test_page_feed.refresh, { timeout: 10_000 }).toBe(1800);
-    await expect(often).toContainText('up to about 30 minutes after');
+    await expect(panel).toContainText('up to about 30 minutes after');
     await page.screenshot({ path: 'test-results/weather-area-feeds.png', fullPage: true });
     await settings({ user_areas: { user_test_page_feed: null } });
 });

@@ -31,7 +31,7 @@
  *
  * @element lcards-weather-sources-tab
  */
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, svg, css, nothing } from 'lit';
 import { lcardsLog } from '../../utils/lcards-logging.js';
 import { surfaceStyles } from '../../editor/base/surface-styles.js';
 import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
@@ -39,7 +39,7 @@ import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
 import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
 import { requestChart, downloadChart, cacheChart, layerChart, METRICS, SPANS } from './weather-use-charts.js';
-import { layerTiles, layerFacts, layerLine, feedOf, durationText, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
+import { layerTiles, layerFacts, layerLine, feedOf, durationText, areaPicture, LAYER_FILTERS, SAMPLE_PICTURES } from './weather-layer-gallery.js';
 import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
@@ -98,6 +98,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _filter: { type: String, state: true },
             _picked: { type: String, state: true },
             _pickedSource: { type: String, state: true },
+            _pickedArea: { type: String, state: true },
+            _areaPictures: { type: Object, state: true },
             _wide: { type: Boolean, state: true },
             _pictures: { type: Object, state: true }
         };
@@ -143,6 +145,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._subTab = /** @type {Record<string, string>} */ ({ own: 'sources', settings: 'sources', use: 'usage' })[sub] ?? sub;
         /** The tile picked in the Sources gallery: a source id, `own:<layer id>`, or `new` (the form for a new one) */
         this._pickedSource = '';
+        /** The feed picked in the Area feeds gallery (an id, or `new` while the form is open) */
+        this._pickedArea = '';
+        /** A picture for each feed that is on: its areas over its coverage (weather-layer-gallery.js areaPicture) */
+        this._areaPictures = {};
+        /** @type {Map<string, string>} what each feed's picture was drawn from (its tag) */
+        this._areaPictureOf = new Map();
         /** The gallery's search text and filter chip */
         this._search = '';
         this._filter = 'all';
@@ -282,6 +290,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._watchStats();
             this._loaded = true;
             this._loadPictures();
+            this._loadAreaPictures();
         } catch (error) {
             lcardsLog.warn('[WeatherSourcesTab] could not read the weather layers', error);
             this._error = `The weather layers could not be read: ${/** @type {any} */ (error)?.message ?? error}`;
@@ -416,6 +425,28 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 for (const k of [key, `${id}|1024`]) { const url = next.get(k); if (url) URL.revokeObjectURL(url); next.delete(k); this._pictureOf.delete(k); }
                 this._pictures = next;
             }
+        }
+    }
+
+    /**
+     * A picture for each feed that is on, from the areas the server holds. Only a look
+     * (`?peek=1`): it never counts as a display showing the feed, so nothing is fetched for it.
+     * An integration from before the look draws no pictures.
+     */
+    async _loadAreaPictures() {
+        const service = this._service;
+        if (!service?.canPeekAreas) return;
+        for (const [id, feed] of /** @type {[string, any][]} */ (Object.entries(this._areaFeeds ?? {}))) {
+            if (!feed.enabled) {
+                if (this._areaPictures[id]) { const { [id]: _gone, ...rest } = this._areaPictures; this._areaPictures = rest; this._areaPictureOf.delete(id); }
+                continue;
+            }
+            // (drawn once for a set of areas: the count and the time of the last read name the set)
+            const from = `${feed.count ?? 0}|${feed.fetched ?? ''}`;
+            if (this._areaPictureOf.get(id) === from) continue;
+            this._areaPictureOf.set(id, from);
+            const areas = await service.peekAreas(id);
+            if (areas) this._areaPictures = { ...this._areaPictures, [id]: areaPicture(areas, feed.coverage) };
         }
     }
 
@@ -1284,7 +1315,8 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         if (Object.keys(areaDraftProblems(d, { taken: Object.keys(this._areaFeeds), allowLocal: !!this._settings?.allow_local_sources })).length) return;
         const id = userLayerId(d.name);
         const entry = { name: d.name.trim(), url: d.url.trim(), credit: d.credit.trim(), credit_url: d.creditUrl.trim(), confirm_rights: d.rights };
-        if (await this._set({ user_areas: { [id]: entry } }, 'area:save')) { this._areaDraft = null; this._areaTried = false; }
+        // (saved: the form closes on the feed it made, which is the picked one)
+        if (await this._set({ user_areas: { [id]: entry } }, 'area:save')) { this._areaDraft = null; this._areaTried = false; this._pickedArea = id; }
     }
 
     /**
@@ -1303,55 +1335,132 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 @value-changed=${(/** @type {CustomEvent} */ e) => { this._areaDraft = { ...this._areaDraft, [key]: e.detail.value ?? (selector.number ? null : '') }; }}>
             </ha-selector>
             ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
-        return html`
-            <lcards-form-section header="Area feeds" icon="mdi:vector-polygon"
-                description="Outlined areas on a map or a globe, such as weather alert areas. An areas object on an astrometrics card draws a feed; it is fetched only while a display shows it."
-                ?expanded=${true} ?outlined=${true}>
-                <div class="layers">
-                    ${feeds.map(([id, feed]) => html`
-                        <div class="layer" data-area-feed=${id}>
-                            <ha-switch .checked=${!!feed.enabled} ?disabled=${!admin || this._busy === `area:${id}`}
-                                @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}>
-                                <span class="name">${feed.name}</span>
-                            </ha-switch>
-                            <div class="area-body">
-                                <div class="facts"><code>${id}</code> · ${[
-                                    feed.credit?.name ?? feed.source,
-                                    `checked every ${Math.round(feed.refresh / 60)} minutes`,
-                                    ...(feed.enabled ? [`${feed.count} ${feed.count === 1 ? 'area' : 'areas'}${feed.dropped ? ` (${feed.dropped} more left out)` : ''}`, `last fetched ${whenText(feed.fetched)}`] : []),
-                                ].join(' · ')}</div>
-                                ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
-                                ${admin && feed.enabled && (feed.languages ?? []).length > 1 ? html`
-                                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
-                                        .helper=${'The language of the alert texts. Auto follows Home Assistant\'s language.'}
-                                        .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
-                                        @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
-                                    </ha-selector>` : nothing}
-                                ${admin && feed.enabled ? html`
+        const picture = (/** @type {string} */ id) => {
+            const drawn = this._areaPictures[id];
+            // (the feed's areas over the ground it covers; a feed that is off, or not read yet, shows the whole ground and an icon)
+            if (!drawn) return html`<div class="picture" style=${`background-image: url("${GROUND_PICTURE}")`} data-picture="none"><ha-icon icon="mdi:vector-polygon"></ha-icon></div>`;
+            return html`
+                <div class="picture" style=${`background-image: url("${GROUND_PICTURE}"); background-size: ${drawn.size}; background-position: ${drawn.position}`} data-picture="areas">
+                    <svg class="areas-drawn" viewBox=${drawn.viewBox} preserveAspectRatio="none" aria-hidden="true">
+                        ${drawn.paths.map((/** @type {string} */ path, /** @type {number} */ step) => (path ? svg`<path d=${path} data-severity=${step}></path>` : nothing))}
+                    </svg>
+                </div>`;
+        };
+        const pickedId = d ? 'new' : feeds.some(([id]) => id === this._pickedArea) ? this._pickedArea : this._wide ? feeds[0]?.[0] ?? '' : '';
+        const pick = (/** @type {string} */ id) => {
+            if (this._areaDraft) { this._areaDraft = null; this._areaTried = false; }
+            this._pickedArea = !this._wide && this._pickedArea === id ? '' : id;
+        };
+        const sourceName = (/** @type {any} */ feed) => feed.credit?.name ?? this._catalogue?.sources?.[feed.source]?.name ?? feed.source ?? 'Your own';
+        const word = (/** @type {any} */ feed) => (!feed.enabled ? null : feed.error ? ['Fetch failed', 'warn'] : [`${feed.count ?? 0} ${feed.count === 1 ? 'area' : 'areas'}`, 'ok']);
+        const toggle = (/** @type {string} */ id, /** @type {any} */ feed) => html`
+            <ha-switch aria-label=${`${feed.name}: on or off`} .checked=${!!feed.enabled} ?disabled=${!admin || this._busy === `area:${id}`} data-area-switch=${id}
+                @click=${(/** @type {Event} */ e) => e.stopPropagation()}
+                @change=${(/** @type {any} */ e) => this._set({ areas: { [id]: { enabled: e.target.checked } } }, `area:${id}`)}></ha-switch>`;
+        const form = () => html`
+            <lcards-form-section header="New area feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
+                ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
+                ${field('url', 'Address', { text: {} }, 'The address of a GeoJSON feature collection with polygons, such as https://alerts.example.org/active.geojson. Never put a key in the address.')}
+                ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show.')}
+                ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
+                ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms.')}
+                <div class="actions start">
+                    <ha-button variant="brand" data-action="save-area-feed" ?loading=${this._busy === 'area:save'} @click=${this._saveAreaDraft}>Add feed</ha-button>
+                    <ha-button appearance="plain" @click=${() => { this._areaDraft = null; this._areaTried = false; }}>Cancel</ha-button>
+                </div>
+            </lcards-form-section>`;
+        /** The picked feed: its facts, its two settings side by side, its credit */
+        const detail = (/** @type {string} */ id) => {
+            if (id === 'new') return d ? form() : nothing;
+            const feed = this._areaFeeds[id];
+            if (!feed) return nothing;
+            const chip = word(feed);
+            const at = (this._stats?.feed_fields ?? ['requests']).indexOf('requests');
+            const checks = Number(this._stats?.feeds?.[`areas|${id}`]?.last_day?.[at] ?? 0) || 0;
+            const limit = this._stats?.limits?.alert_checks_per_day;
+            const minutes = Math.round((feed.refresh ?? 600) / 60);
+            // (an integration from before the look says nothing of a feed's use: those facts stay away)
+            const usage = feed.enabled && typeof feed.in_use === 'boolean';
+            const facts = [
+                ...(feed.enabled ? [['Areas now', String(feed.count ?? 0)], ['Last checked', whenText(feed.fetched)]] : []),
+                usage ? ['Next check', feed.in_use ? whenText(feed.next_fetch) : 'When a display shows it'] : ['Checked', `every ${minutes} minutes`],
+                ...(feed.enabled && feed.dropped ? [['Left out', `${feed.dropped} (no outline)`]] : []),
+                ...(usage ? [['Shown on', feed.displays ? `${feed.displays} ${feed.displays === 1 ? 'display' : 'displays'}` : 'No display']] : []),
+                ...(admin && this._stats ? [['Alert checks, 24 hours', limit ? `${checks.toLocaleString()} of ${Number(limit).toLocaleString()}` : checks.toLocaleString()]] : [])
+            ];
+            const links = [['Source', feed.credit?.url ?? this._catalogue?.sources?.[feed.source]?.url], ['Licence', feed.credit?.licence_url ?? this._catalogue?.sources?.[feed.source]?.licence_url]].filter(([, url]) => url);
+            return html`
+                <div class="detail-body" data-area-detail=${id}>
+                    <div class="detail-pictures">${picture(id)}</div>
+                    <div class="detail-text">
+                        <div class="detail-head">
+                            <span class="detail-name">${feed.name}</span>
+                            ${feed.enabled && feed.error ? html`<span class="chip" data-tone="warn">Fetch failed</span>` : usage ? html`<span class="chip" data-tone=${feed.in_use ? 'ok' : 'idle'}>${feed.in_use ? 'In use' : 'Not in use'}</span>` : chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : nothing}
+                            ${toggle(id, feed)}
+                        </div>
+                        <div class="facts"><code>${id}</code> · ${sourceName(feed)}${feed.user ? ' · your own' : ''}</div>
+                        ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
+                        <div class="fact-grid">${facts.map(([label, value]) => html`<div class="fact"><span class="fact-label">${label}</span><span class="fact-value">${value}</span></div>`)}</div>
+                        ${admin && feed.enabled ? html`
+                            <div class="panel" data-area-settings=${id}>
+                                <div class="panel-head">Settings</div>
+                                <div class="pair">
+                                    ${(feed.languages ?? []).length > 1 ? html`
+                                        <ha-selector .hass=${this.hass} .required=${false} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
+                                            .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
+                                            @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
+                                        </ha-selector>` : nothing}
                                     <ha-selector .hass=${this.hass} .required=${false} .label=${'Check for changes'} .value=${String(feed.refresh)} data-area-refresh=${id}
-                                        .helper=${`A new alert can appear on a display up to about ${Math.round(feed.refresh / 60)} minutes after the source publishes it. The feed is checked only while a display shows it.`}
                                         .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (v && v !== feed.refresh) this._set({ areas: { [id]: { refresh: v } } }); }}>
-                                    </ha-selector>` : nothing}
-                                ${admin && feed.user ? html`<div class="actions start"><ha-button appearance="plain" variant="danger" ?loading=${this._busy === `area:remove:${id}`} data-action="delete-area-feed" @click=${() => this._removeAreaFeed(id, feed.name)}>Delete</ha-button></div>` : nothing}
-                            </div>
-                        </div>`)}
-                </div>
-                ${admin && allowed ? (d ? html`
-                    <lcards-form-section header="New area feed" icon="mdi:vector-polygon-variant" ?expanded=${true} ?outlined=${true} class="user-form area-form">
-                        ${field('name', 'Name', { text: {} }, `Cards name it ${userLayerId(d.name) === 'user_' ? 'user_...' : userLayerId(d.name)}.`)}
-                        ${field('url', 'Address', { text: {} }, 'The address of a GeoJSON feature collection with polygons, such as https://alerts.example.org/active.geojson. Never put a key in the address.')}
-                        ${field('credit', 'Credit text', { text: {} }, 'The words the source asks you to show.')}
-                        ${field('creditUrl', 'Credit link', { text: {} }, 'The source\'s page or its terms.')}
-                        ${field('rights', 'I have the right to use this source this way', { boolean: {} }, 'LCARdS only fetches what you point it at. Read the source\'s terms.')}
-                        <div class="actions start">
-                            <ha-button variant="brand" data-action="save-area-feed" ?loading=${this._busy === 'area:save'} @click=${this._saveAreaDraft}>Add feed</ha-button>
-                            <ha-button appearance="plain" @click=${() => { this._areaDraft = null; this._areaTried = false; }}>Cancel</ha-button>
+                                    </ha-selector>
+                                </div>
+                                <span class="hint">A new alert can appear on a display up to about ${minutes} minutes after the source publishes it. The feed is checked only while a display shows it.${(feed.languages ?? []).length > 1 ? ' Auto follows Home Assistant\'s language.' : ''}</span>
+                            </div>` : nothing}
+                        ${admin && feed.user ? html`<div class="actions"><ha-button appearance="plain" variant="danger" ?loading=${this._busy === `area:remove:${id}`} data-action="delete-area-feed" @click=${() => this._removeAreaFeed(id, feed.name)}>Delete</ha-button></div>` : nothing}
+                        <div class="facts credit">
+                            ${feed.credit?.text ?? this._catalogue?.sources?.[feed.source]?.credit ?? (typeof feed.credit === 'string' ? feed.credit : '')}
+                            ${links.map(([w, url]) => html` · <a href=${url} target="_blank" rel="noopener noreferrer">${w}</a>`)}
                         </div>
-                    </lcards-form-section>`
-                    : html`<div class="actions start"><ha-button data-action="add-area-feed" @click=${() => { this._areaTried = false; this._areaDraft = emptyAreaDraft(); }}>Add a feed of your own</ha-button></div>`)
-                    : (admin ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own layers on the Your own layers tab.</div>` : nothing)}
-            </lcards-form-section>
+                    </div>
+                </div>`;
+        };
+        const on = feeds.filter(([, f]) => f.enabled), off = feeds.filter(([, f]) => !f.enabled);
+        const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {[string, any][]} */ list, /** @type {boolean} */ withAdd = false) => (list.length || withAdd ? html`
+            <div class="group-head" data-group-head=${key}>${name} · ${list.length}</div>
+            <div class="tiles" data-group=${key}>
+                ${list.map(([id, feed]) => {
+                    const chip = word(feed);
+                    return html`
+                        <div class="tile" role="button" tabindex="0" data-area-feed=${id} ?data-picked=${pickedId === id} aria-pressed=${pickedId === id ? 'true' : 'false'}
+                            @click=${() => pick(id)}
+                            @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(id); } }}>
+                            ${picture(id)}
+                            <span class="name">${feed.name}</span>
+                            <span class="facts">${sourceName(feed)}</span>
+                            <div class="tile-foot">${chip ? html`<span class="chip" data-tone=${chip[1]}>${chip[0]}</span>` : html`<span></span>`}${toggle(id, feed)}</div>
+                        </div>
+                        ${!this._wide && pickedId === id ? html`<div class="detail in-grid">${detail(id)}</div>` : nothing}`;
+                })}
+                ${withAdd && admin && allowed ? html`
+                    <div class="tile add" role="button" tabindex="0" data-action="add-area-feed" ?data-picked=${pickedId === 'new'}
+                        @click=${() => { this._areaTried = false; this._areaDraft = emptyAreaDraft(); }}
+                        @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._areaTried = false; this._areaDraft = emptyAreaDraft(); } }}>
+                        <span class="name">+ Add a feed of your own</span>
+                        <span class="facts">A GeoJSON address</span>
+                    </div>
+                    ${!this._wide && pickedId === 'new' ? html`<div class="detail in-grid">${detail('new')}</div>` : nothing}` : nothing}
+            </div>` : nothing);
+        return html`
+            <div class="hint" data-areas-intro>Outlined areas on a map or a globe, such as weather alert areas. An areas object on an astrometrics card draws a feed; it is checked only while a display shows it.</div>
+            <div class="gallery" ?data-wide=${this._wide} data-section="areas">
+                <div class="gallery-main">
+                    ${group('On', 'on', on, !off.length)}
+                    ${off.length ? group('Available', 'off', off, true) : nothing}
+                    ${admin && !allowed ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own sources on the Sources tab.</div>` : nothing}
+                </div>
+                ${this._wide ? html`<div class="detail side">${pickedId ? detail(pickedId) : html`<div class="hint">Pick a feed to see what it is.</div>`}</div>` : nothing}
+            </div>
         `;
     }
 
@@ -1410,7 +1519,12 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .picture.mosaic[data-count='1'], .picture.mosaic[data-count='0'] { grid-template-columns: 1fr; }
         .picture.mosaic img { position: static; width: 100%; height: 100%; object-fit: cover; min-height: 0; }
         .picture.mosaic[data-count='3'] img:first-child { grid-row: span 2; }
-        .tile.add { justify-content: center; align-items: center; text-align: center; border-style: dashed; color: var(--primary-color); min-height: 140px; padding: var(--ha-space-3); }
+        .picture .areas-drawn { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .areas-drawn path { fill: var(--primary-color); fill-opacity: 0.25; stroke: var(--primary-color); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+        .areas-drawn path[data-severity="1"] { fill: var(--lcars-yellow, var(--warning-color)); stroke: var(--lcars-yellow, var(--warning-color)); }
+        .areas-drawn path[data-severity="2"] { fill: var(--lcars-orange, var(--warning-color)); stroke: var(--lcars-orange, var(--warning-color)); }
+        .areas-drawn path[data-severity="3"] { fill: var(--lcars-red, var(--error-color)); stroke: var(--lcars-red, var(--error-color)); }
+        .tile.add { justify-content: center; align-items: center; text-align: center; border-style: dashed; border-color: color-mix(in srgb, var(--primary-color) 55%, transparent); color: var(--primary-color); min-height: 140px; padding: var(--ha-space-3); }
         .own-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-4); }
         .permit { display: inline-flex; align-items: center; gap: var(--ha-space-2); text-transform: none; letter-spacing: normal; color: var(--primary-text-color); }
         .panel { border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); padding: var(--ha-space-3); margin-top: var(--ha-space-3); display: flex; flex-direction: column; gap: var(--ha-space-2); }
@@ -1440,6 +1554,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         .reach-ends .reach-now { position: absolute; transform: translateX(-50%); }
         .reach-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr); gap: var(--ha-space-3); align-items: start; }
         .reach-row > .hint:only-child { grid-column: 1 / -1; }
+        .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--ha-space-3); }
         .meter { height: 6px; border-radius: var(--ha-border-radius-pill); background: color-mix(in srgb, var(--secondary-background-color) 50%, color-mix(in srgb, var(--primary-background-color) 25%, transparent)); overflow: hidden; }
         .meter > span { display: block; height: 100%; background: var(--primary-color); }
         .fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ha-space-3); margin: var(--ha-space-2) 0; }

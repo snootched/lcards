@@ -264,7 +264,7 @@ async def ws_lcards_info(
             # kiosk_palette: lcards/palette/get and the palette_changed event.
             # console_state: the lcards/console/* commands (console.py).
             # weather_layers: the layer endpoint and the lcards/weather/* commands (weather_layers/).
-            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY, weather_layers.CAPABILITY, weather_layers.PEEK_CAPABILITY],
+            "capabilities":      ["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", console_state.CAPABILITY, weather_layers.CAPABILITY, weather_layers.PEEK_CAPABILITY, weather_layers.AREAS_PEEK_CAPABILITY],
         },
     )
 

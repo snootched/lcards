@@ -295,14 +295,20 @@ class WeatherManager:
     def area_list(self, admin: bool = True) -> dict:
         """The feed list of the contract. Only an administrator reads why a feed of their own failed."""
         out = areas.public_feeds(self.feeds, self.settings["areas"], {sid: {k: v for k, v in source.items() if k != "auth"} for sid, source in self.catalogue["sources"].items()}, self._area_state)
-        if not admin:
-            for feed in out.values():
-                if feed["user"] and feed["error"]:
-                    feed["error"] = HIDDEN_ERROR
+        now = time.time()
+        for fid, feed in out.items():
+            if feed["user"] and feed["error"] and not admin:
+                feed["error"] = HIDDEN_ERROR
+            # (the same words as a layer's status: in use, and the next fetch while it is)
+            shown = int(self._area_subs.get(fid, 0))
+            using = feed["enabled"] and (shown > 0 or now - self._area_used.get(fid, 0.0) <= AREA_USE)
+            feed["displays"] = shown
+            feed["in_use"] = bool(using)
+            feed["next_fetch"] = policy.iso(max(self._ast(fid)["next"], now)) if using else None
         return out
 
-    def area_answer(self, fid: str, asked_language, admin: bool = True) -> tuple[str, dict | None, str | None]:
-        """("unknown" | "disabled" | "ok", the page's answer, its tag). Asking counts as use."""
+    def area_answer(self, fid: str, asked_language, admin: bool = True, peek: bool = False) -> tuple[str, dict | None, str | None]:
+        """("unknown" | "disabled" | "ok", the page's answer, its tag). Asking counts as use, a peek does not."""
         feed = self.feeds.get(fid)
         if feed is None:
             return "unknown", None, None
@@ -310,9 +316,10 @@ class WeatherManager:
             return "disabled", None, None
         now = time.time()
         state = self._ast(fid)
-        if not self._area_subs.get(fid) and now - self._area_used.get(fid, 0.0) > AREA_USE:
-            state["next"] = min(state["next"], now)  # it comes into use: looked at on the next tick
-        self._area_used[fid] = now
+        if not peek:
+            if not self._area_subs.get(fid) and now - self._area_used.get(fid, 0.0) > AREA_USE:
+                state["next"] = min(state["next"], now)  # it comes into use: looked at on the next tick
+            self._area_used[fid] = now
         setting = ((self.settings["areas"].get("feeds") or {}).get(fid) or {}).get("language", "auto")
         lang = areas.language(setting, asked_language, tuple(feed.get("languages") or ("en",)))
         # (what has ended since the fetch is left out without asking again)

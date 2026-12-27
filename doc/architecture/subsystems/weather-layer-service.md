@@ -41,6 +41,7 @@ weather_frame event (a new frame was stored)  →  the frame list is read again 
 | `watch(id, callback)` | Keeps the layer in use, loads its frame list, calls back on every change. Returns a function that stops it |
 | `listen(callback)` | Called on any change (the Weather sources tab). Returns a function that stops it |
 | `canPeek`, `peekFrame(id, width)` | Whether the integration answers `?peek=1`, and a layer's newest cached picture as a blob without marking the layer as used (null when there is none): the tab's tiles |
+| `canPeekAreas`, `peekAreas(feed)` | Whether the integration answers `?peek=1` on the areas endpoint, and the areas it holds for a feed without marking the feed as used (null when the feed is off or the integration cannot): the Area feeds tiles |
 | `watchAreas(feed, callback)`, `areas(feed)` | The same for an area feed: `{ status, areas, fetched, error, name, refresh, credit }`. When the integration cannot be reached the areas stay, with `status: 'error'` |
 | `restarted()` | The integration started again: hold and read everything the page shows again |
 | `loadFrame(id, time, width?, { fresh })` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source, extent }` (`extent`: the box the picture covers, null for the globe), `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest. `fresh` checks with the server past the browser's own copy (a newer model run at the same time) |

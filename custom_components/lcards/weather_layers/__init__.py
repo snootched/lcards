@@ -16,6 +16,9 @@ from __future__ import annotations
 CAPABILITY = "weather_layers"
 # The layer endpoint takes ?peek=1: the newest cached picture, without marking the layer as used.
 PEEK_CAPABILITY = "weather_peek"
+# The areas endpoint takes ?peek=1 too (the areas held, without marking the feed as used), and the
+# feed list says whether a feed is in use, on how many displays, and when it is checked next.
+AREAS_PEEK_CAPABILITY = "weather_areas_peek"
 
 
 def async_register(hass) -> None:

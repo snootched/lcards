@@ -340,6 +340,31 @@ export class WeatherLayerService extends BaseService {
         for (const callback of [...this._areaWatchers.get(feed) ?? []]) { try { callback(); } catch (error) { lcardsLog.warn('[WeatherLayerService] an area watcher threw', error); } }
     }
 
+    /** Whether the integration can show a feed's held areas without marking the feed as used (`?peek=1`), and says in the feed list whether a feed is in use */
+    get canPeekAreas() {
+        return !!this._integration()?.capabilities?.has?.('weather_areas_peek');
+    }
+
+    /**
+     * The areas the integration holds for a feed, for a page that lists feeds. Only a look:
+     * the feed is not marked as used, so nothing is fetched because of it.
+     * @param {string} feed
+     * @returns {Promise<any[] | null>} null when the feed is off, or the integration cannot peek
+     */
+    async peekAreas(feed) {
+        const hass = this._getHass();
+        if (!hass?.fetchWithAuth || !this.canPeekAreas) return null;
+        try {
+            const reply = await hass.fetchWithAuth(`${BASE}/areas/${encodeURIComponent(cleanLayerId(feed))}?lang=en&peek=1`);
+            if (reply.status !== 200) return null;
+            const body = await reply.json();
+            return Array.isArray(body.areas) ? body.areas : [];
+        } catch (error) {
+            lcardsLog.debug('[WeatherLayerService] could not peek at an area feed', { feed, error: /** @type {any} */ (error)?.message ?? error });
+            return null;
+        }
+    }
+
     /**
      * The area feeds the integration has: `{ id: { name, enabled, credit, language, count, ... } }`.
      * @returns {Promise<Record<string, any>>} empty without the integration

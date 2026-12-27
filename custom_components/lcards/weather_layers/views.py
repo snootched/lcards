@@ -6,7 +6,7 @@ change). Each looks the manager up per request, so they answer 503 while the
 integration is not set up.
 
 ``GET /api/lcards/weather/catalogue``         the catalogue with enabled and available
-``GET /api/lcards/weather/areas/{feed}``      an area feed's outlines (areas.py), thinned, in one language
+``GET /api/lcards/weather/areas/{feed}``      an area feed's outlines (areas.py), thinned, in one language (``?peek=1``: a look only)
 ``GET /api/lcards/weather/{layer}/frames``    what the source offers and what the cache holds
 ``GET /api/lcards/weather/{layer}/latest``    the newest cached frame
 ``GET /api/lcards/weather/{layer}/legend``    a field layer's legend picture
@@ -180,7 +180,8 @@ class WeatherAreasView(HomeAssistantView):
         if manager is None:
             return _unavailable()
         user = request.get("hass_user")
-        state, payload, tag = manager.area_answer(feed, request.query.get("lang"), bool(user and user.is_admin))
+        # (?peek=1: only the areas held, for a page that lists feeds; it never marks the feed as used)
+        state, payload, tag = manager.area_answer(feed, request.query.get("lang"), bool(user and user.is_admin), request.query.get("peek") == "1")
         if state == "unknown":
             return _message("Unknown area feed.", HTTPStatus.NOT_FOUND, {"X-LCARdS-Reason": "unknown"})
         if state == "disabled":

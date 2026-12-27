@@ -733,6 +733,23 @@ async def main():
         good = manager.area_answer("test_alerts", "en")
         check("the same areas received again: pages are told and the time moves", told() == 3 and manager._ast("test_alerts")["fetched"] > before and "error" not in good[1], str(told()))  # noqa: SLF001
         check("the answer has what a source tag needs: the name, the credit without the key's place, the refresh", good[1]["name"] == "Test alerts" and good[1]["credit"].get("credit_short") and "auth" not in good[1]["credit"] and good[1]["refresh"] == 300, json.dumps(good[1]["credit"]))
+        listed_now = manager.area_list()["test_alerts"]
+        check("the feed list says a held feed is in use, on how many displays, and when it is checked next", listed_now["in_use"] is True and listed_now["displays"] == 1 and str(listed_now["next_fetch"]).endswith("Z"), json.dumps({k: listed_now.get(k) for k in ("in_use", "displays", "next_fetch")}))
+        # A look only (?peek=1): the areas held, and the feed does not come into use.
+        held_subs = manager._area_subs.pop("test_alerts")  # noqa: SLF001
+        held_used = manager._area_used.pop("test_alerts", None)  # noqa: SLF001
+        held_next = manager._ast("test_alerts")["next"]  # noqa: SLF001
+        manager._ast("test_alerts")["next"] = time.time() + 500  # noqa: SLF001
+        peeked = manager.area_answer("test_alerts", "en", True, True)
+        idle = manager.area_list()["test_alerts"]
+        check("a look at a feed gives the areas held and does not bring it into use",
+              peeked[0] == "ok" and len(peeked[1]["areas"]) == len(good[1]["areas"]) and "test_alerts" not in manager._area_used  # noqa: SLF001
+              and manager._ast("test_alerts")["next"] > time.time() + 400 and idle["in_use"] is False and idle["displays"] == 0 and idle["next_fetch"] is None,  # noqa: SLF001
+              json.dumps({k: idle.get(k) for k in ("in_use", "displays", "next_fetch")}))
+        manager._area_subs["test_alerts"] = held_subs  # noqa: SLF001
+        if held_used is not None:
+            manager._area_used["test_alerts"] = held_used  # noqa: SLF001
+        manager._ast("test_alerts")["next"] = held_next  # noqa: SLF001
         # how often it is checked is a setting: a shorter one brings the next check forward
         state = manager._ast("test_alerts")  # noqa: SLF001
         error = await manager.async_set({"areas": {"test_alerts": {"refresh": 1800}}})

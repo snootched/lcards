@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layerTiles, layerStatus, layerFacts, layerLine, coverText, durationText, feedOf, LAYER_FILTERS } from '../../src/panels/components/weather-layer-gallery.js';
+import { layerTiles, layerStatus, layerFacts, layerLine, coverText, durationText, feedOf, areaPicture, LAYER_FILTERS } from '../../src/panels/components/weather-layer-gallery.js';
 import { layerChart } from '../../src/panels/components/weather-use-charts.js';
 
 const MB = 1024 * 1024;
@@ -106,4 +106,40 @@ test('a layer\'s own use chart: megabytes as bars, requests as a line; null when
     assert.equal(layerChart(stats, 'radar|eccc'), null);
     assert.equal(layerChart(stats, 'nothing|here'), null);
     assert.equal(layerChart(null, 'clouds|live'), null);
+});
+
+test('a feed\'s picture: its areas over the ground it covers, nothing stretched', () => {
+    const square = (/** @type {number} */ lon, /** @type {number} */ lat) => [[[[lon, lat], [lon + 2, lat], [lon + 2, lat + 1], [lon, lat + 1], [lon, lat]]]];
+    const areas = [{ severity: 3, shape: square(-80, 43) }, { severity: 1, shape: square(-123, 49) }, { shape: square(-60, 46) }, { severity: 9, shape: [[[[0, 0], [1, 1]]]] }];
+    const picture = areaPicture(areas, [-145.27, 37.3, -48.11, 87.61]);
+    const [west, south, east, north] = picture.box;
+    // the box holds the coverage (below the pole) and has the picture's shape
+    assert.ok(west <= -145.27 && east >= -48.11 && south <= 37.3 && north >= 85);
+    assert.ok(Math.abs((east - west) / (north - south) - 2) < 0.01);
+    assert.ok(west >= -180 && east <= 180 && south >= -90 && north <= 90);
+    // one path per severity; a ring too short to be an area is left out
+    assert.equal(picture.paths.length, 4);
+    assert.match(picture.paths[3], /^M-80 -43L-78 -43L-78 -44L-80 -44L-80 -43Z$/);
+    assert.match(picture.paths[1], /^M-123 -49/);
+    assert.match(picture.paths[0], /^M-60 -46/);
+    assert.equal(picture.paths[2], '');
+    // the ground picture (the whole world) is placed behind the same box
+    const [w, h] = picture.size.split(' ').map(parseFloat);
+    assert.ok(Math.abs(w - 360 / (east - west) * 100) < 0.1 && Math.abs(h - 180 / (north - south) * 100) < 0.1);
+    assert.match(picture.position, /^[\d.]+% [\d.]+%$/);
+});
+
+test('a feed\'s picture without a coverage box: the areas\' own bounds, then the world', () => {
+    const picture = areaPicture([{ severity: 2, shape: [[[[10, 50], [14, 50], [14, 53], [10, 53], [10, 50]]]] }], 'global');
+    const [west, south, east, north] = picture.box;
+    assert.ok(west <= 8 && east >= 16 && south <= 48 && north >= 55 && east - west < 40);
+    assert.deepEqual(areaPicture([], undefined).box, [-180, -90, 180, 90]);
+    assert.deepEqual(areaPicture(null, null).paths, ['', '', '', '']);
+});
+
+test('a feed\'s picture thins a very large feed', () => {
+    const ring = Array.from({ length: 3001 }, (_, i) => [-100 + Math.cos(i / 3000 * 2 * Math.PI) * 5, 50 + Math.sin(i / 3000 * 2 * Math.PI) * 5]);
+    const areas = Array.from({ length: 10 }, () => ({ severity: 1, shape: [[ring]] }));
+    const points = areaPicture(areas, [-145, 37, -48, 87]).paths[1].split('L').length;
+    assert.ok(points < 7000, `drawn points: ${points}`);
 });

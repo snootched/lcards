@@ -138,3 +138,61 @@ export function layerFacts(tile, status = {}, stats = null, when = (iso) => Stri
     }
     return facts;
 }
+
+/** The most points an area picture draws: a picture of a feed is a sketch, never the map */
+const AREA_PICTURE_POINTS = 6000;
+
+/**
+ * A feed's picture: its areas over the ground it covers, as SVG paths in degrees.
+ * The box is the feed's coverage (a feed without one: the areas' own bounds, then the world),
+ * widened or heightened to the picture's shape so nothing is stretched.
+ * @param {{ severity?: number, shape?: number[][][][] }[]} areas - each shape a list of polygons, each a list of rings of `[lon, lat]`
+ * @param {any} coverage - `[west, south, east, north]`, or anything else for none
+ * @param {number} [aspect] - the picture's width over its height
+ * @returns {{ box: number[], viewBox: string, size: string, position: string, paths: string[] }} `paths` one per severity (0 to 3); `size` and `position` place a whole-world ground picture behind them
+ */
+export function areaPicture(areas, coverage, aspect = 2) {
+    const list = Array.isArray(areas) ? areas : [];
+    let box = Array.isArray(coverage) && coverage.length === 4 && coverage.every((n) => Number.isFinite(n)) && coverage[2] > coverage[0] && coverage[3] > coverage[1] ? coverage.map(Number) : null;
+    if (!box) {
+        let w = 180, s = 90, e = -180, n = -90;
+        for (const a of list) for (const polygon of a.shape ?? []) for (const [lon, lat] of polygon[0] ?? []) { if (lon < w) w = lon; if (lon > e) e = lon; if (lat < s) s = lat; if (lat > n) n = lat; }
+        box = e > w && n > s ? [w - 2, s - 2, e + 2, n + 2] : [-180, -90, 180, 90];
+    }
+    // (the poles add nothing to a flat picture and squeeze the rest)
+    let [west, south, east, north] = [Math.max(-180, box[0]), Math.max(-85, box[1]), Math.min(180, box[2]), Math.min(85, box[3])];
+    let width = east - west, height = north - south;
+    if (width / height < aspect) { const more = Math.min(360, height * aspect) - width; west -= more / 2; east += more / 2; }
+    else { const more = Math.min(180, width / aspect) - height; south -= more / 2; north += more / 2; }
+    // (pushed back inside the world, keeping the size)
+    if (west < -180) { east += -180 - west; west = -180; }
+    if (east > 180) { west -= east - 180; east = 180; }
+    if (south < -90) { north += -90 - south; south = -90; }
+    if (north > 90) { south -= north - 90; north = 90; }
+    west = Math.max(-180, west); south = Math.max(-90, south);
+    width = east - west; height = north - south;
+
+    let points = 0;
+    for (const a of list) for (const polygon of a.shape ?? []) points += polygon[0]?.length ?? 0;
+    const every = Math.max(1, Math.ceil(points / AREA_PICTURE_POINTS));
+    const round = (/** @type {number} */ v) => Math.round(v * 100) / 100;
+    const paths = ['', '', '', ''];
+    for (const a of list) {
+        const step = Math.max(0, Math.min(3, Math.round(Number(a.severity ?? 0)) || 0));
+        for (const polygon of a.shape ?? []) {
+            // (the outer ring only: a hole is too small to see at this size)
+            const ring = polygon[0] ?? [];
+            const kept = ring.filter((_, i) => i % every === 0 || i === ring.length - 1);
+            if (kept.length < 3) continue;
+            paths[step] += `M${kept.map(([lon, lat]) => `${round(lon)} ${round(-lat)}`).join('L')}Z`;
+        }
+    }
+    const share = (/** @type {number} */ from, /** @type {number} */ span, /** @type {number} */ whole) => (whole - span > 1e-6 ? round(from / (whole - span) * 100) : 0);
+    return {
+        box: [west, south, east, north].map(round),
+        viewBox: `${round(west)} ${round(-north)} ${round(width)} ${round(height)}`,
+        size: `${round(360 / width * 100)}% ${round(180 / height * 100)}%`,
+        position: `${share(west + 180, width, 360)}% ${share(90 - north, height, 180)}%`,
+        paths
+    };
+}
