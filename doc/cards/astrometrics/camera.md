@@ -17,6 +17,7 @@ description: "Astrometrics card camera: named views to fly between, the view the
 - `target` is a point id or `[x, y, z]`. When the target is a point that moves, the camera [follows it](#following-a-point).
 - The view the card opens on faces north at a tilt of 35 when it leaves out `yaw` and `tilt`, and frames the whole scene when it leaves out `distance`. A view flown to later keeps the camera's current numbers for any key it leaves out.
 - With no views at all, the camera frames the whole scene from a bearing of 20 and a tilt of 35.
+- `over` names a point the camera stands over, in place of `yaw` and `tilt`: the camera is put on the line from the target through that point, so a place on a globe faces the camera.
 - `projection: orthographic` removes the perspective, for a flat map; `distance` then sets the zoom.
 
 ```yaml live
@@ -69,6 +70,7 @@ objects:
 ::: details More about views
 - **Wide cards:** on a card wider than 2:1 the field of view narrows, so the view is never wider than on a 2:1 card; a very wide angle would stretch planets near the sides out of shape. A wide, short card therefore shows the scene closer: move `distance` back to fit more in.
 - **Distances in a system:** a view's `distance` is in its target's units, so a view of a station inside a [star system](./scale#star-systems) in km is a few km away. A view with an `[x, y, z]` target is in scene units.
+- **The selected place:** a view whose `target` or `over` is a point that [stands where another point stands](./points#standing-where-another-point-stands) goes to it when another point is named: a map view pans there, a globe view turns to it, keeping its distance. This also holds after the viewer moved the camera by hand.
 - **A guided tour:** `camera.view` can follow an entity instead of naming a view, so a slider or a select flies the camera from stop to stop. See [Live data: a guided tour](./data#a-guided-tour).
 - **In the Studio:** a captured view writes the target as a point's id when the camera looks at a point (after flying to it), else as coordinates. Each view flies, renames (actions that fly to it follow the new name), reorders and becomes the start view with **Start here**.
 :::
@@ -80,6 +82,7 @@ objects:
 | `camera.views.<name>.target` | id / `[x, y, z]` | the scene's centre | What the camera looks at. A view flown to later keeps the current target when it leaves this out |
 | `camera.views.<name>.yaw` | number | `0` | The way the camera faces, degrees: `0` faces north, `90` east |
 | `camera.views.<name>.tilt` | number | `35` | The camera's height angle, degrees: `0` level with the target, `90` straight down. `-90` to `90` |
+| `camera.views.<name>.over` | id | - | A point the camera stands over: its side of the target faces the camera. In place of `yaw` and `tilt` |
 | `camera.views.<name>.distance` | number | frames the scene | Distance from the target, in the target's units. With `projection: orthographic`, the zoom |
 | `camera.views.<name>.fov` | number | `40` | Vertical field of view, degrees, perspective only. Held between `5` and `150` |
 | `camera.views.<name>.projection` | string | `perspective` | `perspective`: far things look smaller. `orthographic`: no perspective, a flat map |

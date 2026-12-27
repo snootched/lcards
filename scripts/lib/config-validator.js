@@ -862,6 +862,13 @@ export function astrometricsIssues(node) {
     hideIn(`${at}.hide_in_systems`, p.hide_in_systems);
     for (const f of ['xyz', 'polar', 'latlon', 'altaz']) {
       const b = p[f];
+      // (a point that stands where another stands: `latlon: { point }` or `{ point_key }`)
+      const standsIn = f === 'latlon' && b && typeof b === 'object' && !Array.isArray(b) && (typeof b.point === 'string' || typeof b.point_key === 'string');
+      if (standsIn) {
+        if (b.point !== undefined) pointRef(`${at}.latlon.point`, b.point);
+        if (b.point === p.id) err(`${at}.latlon.point`, `point "${p.id}" cannot stand where it stands itself`);
+        continue;
+      }
       if (b && typeof b === 'object' && !Array.isArray(b) && !b.entity && !p.entity) {
         err(`${at}.${f}`, `${f} reads an entity: give it entity:, or the point an entity`);
       }
@@ -1005,6 +1012,7 @@ export function astrometricsIssues(node) {
 
   for (const [name, v] of Object.entries(views)) {
     if (v?.target !== undefined) pointRef(`camera.views.${name}.target`, v.target);
+    if (v?.over !== undefined) pointRef(`camera.views.${name}.over`, v.over);
   }
   if (node.camera?.view !== undefined) viewRef('camera.view', node.camera.view);
   const warps = node.camera?.warp === true || Object.values(views).some((v) => v?.warp === true)

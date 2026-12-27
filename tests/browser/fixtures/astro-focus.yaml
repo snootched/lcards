@@ -1,0 +1,83 @@
+# The camera goes to what is selected (astro-focus.spec.js): a point that stands where the
+# selected alert is, else where the selected place is; the map view targets it (a pan) and the
+# globe view stands over it (the globe turns). The harness runs with ?weather=1 for the alerts.
+type: custom:lcards-astrometrics-card
+height: 460
+console: focus_test
+camera:
+  fly_duration: 500
+  view:
+    key: view.level
+    views: [orbit, region]
+  views:
+    orbit:
+      target: [0, 0, 0]
+      over: focus_earth
+      distance: 90
+    region:
+      target: focus
+      yaw: 0
+      tilt: 90
+      distance: 80
+points:
+  - id: toronto
+    latlon: [43.7, -79.4]
+    object: region
+    marker: reticle
+    label: TORONTO
+    overlap: true
+  - id: thunder_bay
+    latlon: [48.4, -89.2]
+    object: region
+    marker: reticle
+    label: THUNDER BAY
+    overlap: true
+  # the selected place
+  - id: focus_place
+    latlon:
+      point_key: place.point
+      point: toronto
+    object: region
+    marker: none
+  # the selected alert's middle while one is selected, else the selected place
+  - id: focus
+    latlon:
+      point_key: alert.point
+      point: focus_place
+    object: region
+    marker: none
+  # the same place on the globe
+  - id: focus_earth
+    latlon:
+      point: focus
+    object: earth
+    marker: none
+objects:
+  - type: sphere
+    id: earth
+    radius: 26
+    image: builtin:earth_blue_marble
+    opacity:
+      map_range:
+        key: view.level
+        input: [0, 1]
+        output: [1, 0]
+        default: 1
+  - type: map
+    id: region
+    latlon: [45, -84]
+    span: 1400
+    size: 60
+    endless: true
+    names: false
+    opacity:
+      map_range:
+        key: view.level
+        input: [0, 1]
+        output: [0, 1]
+        default: 0
+  - type: areas
+    id: alerts
+    object: region
+    feed: alerts_canada
+    select_key: alert

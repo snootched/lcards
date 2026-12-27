@@ -465,7 +465,10 @@ export class LCARdSAstroPointsEditor extends LitElement {
             .map(([v, f]) => ({ value: v, label: f.label })),
             (v) => v && v !== form && this._setForm(index, point, v))}
         </div>
-        ${bound ? html`<div class="full hint">Position from ${value.entity ?? 'the point\'s entity'} (edit the binding in YAML).</div>` : nothing}
+        ${bound ? html`<div class="full hint" data-bound-hint>${typeof value.point_key === 'string' || typeof value.point === 'string'
+          // (a point that stands in for another: `latlon: { point }` or `{ point_key }`)
+          ? `Stands where ${typeof value.point_key === 'string' ? `the point named by the console key ${value.point_key}` : `the point ${value.point}`} stands (edit it in YAML).`
+          : `Position from ${value.entity ?? 'the point\'s entity'} (edit the binding in YAML).`}</div>` : nothing}
         ${!bound && spec?.inputs ? html`
           <div class="full ${spec.inputs.length === 3 ? 'grid3' : 'grid'}">
             ${spec.inputs.map((label, i) => this._number(label, Array.isArray(value) ? value[i] : undefined, (v) => {

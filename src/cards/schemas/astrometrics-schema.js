@@ -303,6 +303,7 @@ const viewSchema = {
         yaw: number('The way the camera faces, degrees: 0 faces north (the default camera), 90 faces east. Default 0 when the card opens on the view; flown to, a view without yaw keeps the current one.'),
         tilt: number('Camera height angle, degrees: 0 level with the target, 90 straight down. Default 35.', { minimum: -90, maximum: 90 }),
         distance: number('Distance from the target, scene units.', { minimum: 0 }),
+        over: { type: 'string', minLength: 1, pointWords: [], description: 'A point id: the camera stands over it, on the line from the target through the point, so that place on a globe faces the camera. In place of yaw and tilt. When the point is one that stands where another stands (latlon: { point_key }), the view turns to it when another point is named.' },
         fov: number('Vertical field of view, degrees (perspective only). Default 40. On a card wider than 2:1 it narrows so the view is never wider than on a 2:1 card (no wide-angle stretching at the sides).', { minimum: 5, maximum: 150 }),
         projection: {
             type: 'string', enum: ['perspective', 'orthographic'], default: 'perspective',
@@ -595,7 +596,7 @@ const attributeName = (/** @type {string} */ description) => ({ type: 'string', 
  * @param {string} description
  * @param {Record<string, any>} binding - the binding's own keys
  */
-const bindable = (n, description, binding) => ({
+const bindable = (n, description, binding, more = []) => ({
     description,
     oneOf: [
         { type: 'array', items: { type: 'number' }, minItems: n, maxItems: n, description: 'The numbers.' },
@@ -603,9 +604,25 @@ const bindable = (n, description, binding) => ({
             type: 'object',
             description: 'Read the numbers from an entity\'s attributes (state for its state). The point moves when they change and is hidden while one is missing.',
             properties: { entity: bindingEntity, ...binding },
-            additionalProperties: false
-        }
+            additionalProperties: false,
+            // (told apart from the forms beside it by their own keys: the config checker reads these branches without additionalProperties)
+            ...(more.length ? { not: { anyOf: [{ required: ['point'] }, { required: ['point_key'] }] } } : {})
+        },
+        ...more
     ]
+});
+
+/** A point named by its id, or by a console key that holds a point's id: the words a map's centre uses */
+const namedPoint = (/** @type {string} */ description, /** @type {string} */ what) => ({
+    type: 'object',
+    additionalProperties: false,
+    anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
+    description,
+    properties: {
+        point: { type: 'string', minLength: 1, pointWords: [], description: `The id of the point ${what}. With point_key: the point used while the key has no value, or names a point that has no place.` },
+        point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: `A console key whose value is the id of the point ${what}.` },
+        console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
+    }
 });
 
 /** xyz / polar bindings: the attribute names in tuple order */
@@ -649,10 +666,10 @@ const pointSchema = {
         polar: bindable(2, 'Position on the scene plane as [distance, bearing]: distance in scene units, bearing in degrees, 0 north, clockwise seen from above; alt lifts it. With object: local to that object. Or { entity, attributes: [distance, bearing] }.', {
             attributes: attributeList(2, 'The attributes holding the distance and bearing. Default [distance, bearing].')
         }),
-        latlon: bindable(2, 'Latitude and longitude [lat, lon] in degrees on the sphere or map named in object. On a sphere longitude 0 faces the default camera, east to the right, and the point turns with the sphere\'s spin; on a map the point stands on that place, and is hidden when it is off the map\'s edge. Or { entity } for a person, device tracker or zone (its latitude and longitude attributes).', {
+        latlon: bindable(2, 'Latitude and longitude [lat, lon] in degrees on the sphere or map named in object. On a sphere longitude 0 faces the default camera, east to the right, and the point turns with the sphere\'s spin; on a map the point stands on that place, and is hidden when it is off the map\'s edge. Or { entity } for a person, device tracker or zone (its latitude and longitude attributes). Or { point } to stand where another point stands, { point_key } where the point a console key names stands (the selected place): a view that targets such a point flies to it when another point is named.', {
             latitude: attributeName('The attribute holding the latitude. Default latitude.'),
             longitude: attributeName('The attribute holding the longitude. Default longitude.')
-        }),
+        }, [namedPoint('Stand where another point stands, on this point\'s own object. That point needs a latlon of its own (typed, or from its entity).', 'to stand in for')]),
         altaz: bindable(2, 'Azimuth and altitude [azimuth, altitude] in degrees on the dome named in object: azimuth clockwise from north, altitude up from the horizon. Or { entity } (sun.sun: its azimuth and elevation attributes).', {
             azimuth: attributeName('The attribute holding the azimuth. Default azimuth.'),
             altitude: attributeName('The attribute holding the altitude. Default elevation.')
@@ -1306,7 +1323,7 @@ const mapObject = {
                     anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
                     description: 'Centre the map on a point.',
                     properties: {
-                        point: { type: 'string', pointWords: [], description: 'The id of the point to centre on. With point_key: the point used while the key has no value.' },
+                        point: { type: 'string', pointWords: [], description: 'The id of the point to centre on. With point_key: the point used while the key has no value, or names a point that has no place.' },
                         point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A console key whose value is the id of the point to centre on.' },
                         console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
                     }
@@ -1809,7 +1826,7 @@ const areasObject = {
                 red: color('Severity 3. Default the theme\'s red.')
             }
         },
-        select_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['alert'], description: 'Makes areas tappable: a tap selects the area under it (it brightens, the others dim) and writes its details to console keys under this name, so other cards can show them: <key>.title, <key>.area, <key>.kind, <key>.severity, <key>.text, <key>.until (in words), <key>.until_time, <key>.from_h and <key>.until_h (hours from now) and <key>.id. A tap on no area clears them. It also writes <key>.count: how many areas are in force, and <key>.index: the selected area\'s place among them (1 is the most severe). Another card that writes <key>.index selects the area at that place (a NEXT button: set-state with step 1; past either end it goes round). Where areas overlap the most severe is taken first, the next on a second tap. The first areas in force are also written as a list in that order: <key>.list.count and <key>.list.<n>.title, .where, .severity and .over. Removing <key>.index puts the selected area away.' },
+        select_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,48}$', examples: ['alert'], description: 'Makes areas tappable: a tap selects the area under it (it brightens, the others dim) and writes its details to console keys under this name, so other cards can show them: <key>.title, <key>.area, <key>.kind, <key>.severity, <key>.text, <key>.until (in words), <key>.until_time, <key>.from_h and <key>.until_h (hours from now), <key>.id and <key>.point (the id of a point at the middle of the selected area, <object id>.selected, for a view to go to). A tap on no area clears them. It also writes <key>.count: how many areas are in force, and <key>.index: the selected area\'s place among them (1 is the most severe). Another card that writes <key>.index selects the area at that place (a NEXT button: set-state with step 1; past either end it goes round). Where areas overlap the most severe is taken first, the next on a second tap. The first areas in force are also written as a list in that order: <key>.list.count and <key>.list.<n>.title, .where, .severity and .over. Removing <key>.index puts the selected area away.' },
         console: scoped({ key: 'select_key', set: true }, { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With select_key: the console the keys belong to. Default: the card\'s own console.' }),
         place: scoped({ key: 'select_key', set: true }, {
             type: 'object',
@@ -1817,7 +1834,7 @@ const areasObject = {
             anyOf: [{ required: ['point'] }, { required: ['point_key'] }],
             description: 'With select_key: a place to report on. The areas in force that cover it are written to the console as <key>.place.count, <key>.place.title (the most severe one) and <key>.place.severity, so a card can say whether a place has an alert. The place is a point with a latlon of its own: { point } names it, { point_key } a console key that holds its id (the selected place).',
             properties: {
-                point: { type: 'string', pointWords: [], description: 'The id of the point. With point_key: the point used while the key has no value.' },
+                point: { type: 'string', pointWords: [], description: 'The id of the point. With point_key: the point used while the key has no value, or names a point that has no place.' },
                 point_key: { type: 'string', pattern: '^[a-z0-9_.-]{1,64}$', description: 'A console key whose value is the id of the point.' },
                 console: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'With point_key: the console the key belongs to. Default: the card\'s own console.' }
             }

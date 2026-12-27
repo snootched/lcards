@@ -710,9 +710,13 @@ export function createAstroScene(host, config, options = {}) {
     return name ? views[name] : null;
   }
 
+  /** @type {string | null} the named view the camera was last sent to (the start view, then every fly-to by name) */
+  let viewNow = null;
+
   /** Initial camera from the config (the start view, else framing the bounds) */
   function initialView() {
     const view = startView();
+    viewNow = Object.keys(views).find((name) => views[name] === view) ?? null;
     // set in the start view's own frame, where its target is exact
     if (world && view) setFrame(refFrame(view.target), false);
     const b = world?.bounds;
@@ -769,7 +773,24 @@ export function createAstroScene(host, config, options = {}) {
   function viewKeys(view) {
     const k = viewToKeys(view, resolveRef);
     if (k.distance !== undefined) k.distance *= unitOf(refFrame(view?.target));
+    Object.assign(k, overKeys(view, k));
     return k;
+  }
+
+  /**
+   * A view's `over`: the yaw and the tilt that put the camera on the line from the target
+   * through that point, so a place on a globe faces the camera. Nothing while the point has no place.
+   * @param {any} view @param {Partial<import('./camera-rig.js').CameraKeys>} [k] - the view's keys so far (its target)
+   * @returns {{ yaw?: number, tilt?: number }}
+   */
+  function overKeys(view, k = {}) {
+    if (view?.over === undefined || view.over === null) return {};
+    const p = resolveRef(view.over);
+    if (!p) return {};
+    const dx = p.x - (k.tx ?? rig.keys.tx), dy = p.y - (k.ty ?? rig.keys.ty), dz = p.z - (k.tz ?? rig.keys.tz);
+    const length = Math.hypot(dx, dy, dz);
+    if (!(length > 1e-9)) return {};
+    return { yaw: (Math.atan2(dx, dz) * 180) / Math.PI, tilt: (Math.asin(Math.max(-1, Math.min(1, dy / length))) * 180) / Math.PI };
   }
 
   /**
@@ -1013,9 +1034,22 @@ export function createAstroScene(host, config, options = {}) {
   /** A point's config as the scene has it now @param {string} id */
   const pointConfig = (id) => world?.places.configs.get(id) ?? (Array.isArray(cfg.points) ? cfg.points.find((/** @type {any} */ p) => p && String(p.id) === id) : null) ?? null;
 
-  /** A point's latitude and longitude: typed, or its entity's (the card sends those) @param {string} id @returns {number[] | null} */
-  const pointLatLon = (id) => {
+  /**
+   * A point that stands where another point stands: `latlon: { point }`, or `{ point_key }` for the
+   * point a console key names (the selected place). The scene reads its place from that point.
+   * @param {any} def - a point config
+   */
+  const isStandIn = (def) => !!def?.latlon && typeof def.latlon === 'object' && !Array.isArray(def.latlon)
+    && ((typeof def.latlon.point === 'string' && def.latlon.point !== '') || (typeof def.latlon.point_key === 'string' && def.latlon.point_key !== ''));
+
+  /**
+   * A point's latitude and longitude: typed, its entity's (the card sends those), or the
+   * point's it stands in for (a few steps at the most: a ring of stand-ins has no place).
+   * @param {string} id @param {number} [depth] @returns {number[] | null}
+   */
+  const pointLatLon = (id, depth = 0) => {
     const def = pointConfig(id);
+    if (isStandIn(def)) return depth < 8 ? latlonOf(def.latlon, depth + 1) : null;
     const at = Array.isArray(def?.latlon) ? def.latlon : boundValues.get(id)?.latlon;
     return Array.isArray(at) && Number.isFinite(+at[0]) && Number.isFinite(+at[1]) ? [+at[0], +at[1]] : null;
   };
@@ -1024,17 +1058,68 @@ export function createAstroScene(host, config, options = {}) {
    * A map's centre: [lat, lon] as written, or the place of a point (`{ point }`, or
    * `{ point_key }` for a console key that holds the point's id, with `point` for when
    * the key has no value). null: not known (yet).
-   * @param {any} spec
+   * @param {any} spec @param {number} [depth]
    * @returns {number[] | null}
    */
-  function latlonOf(spec) {
+  function latlonOf(spec, depth = 0) {
     if (Array.isArray(spec)) return spec;
     if (!spec || typeof spec !== 'object') return null;
     // the point the key names; `point` when the key has no value (or there is no key)
     const named = typeof spec.point_key === 'string' && spec.point_key ? options.consoleValue?.(spec.point_key, typeof spec.console === 'string' ? spec.console : undefined) : null;
-    const id = typeof named === 'string' && named ? named : typeof spec.point === 'string' && spec.point ? spec.point : null;
-    return id ? pointLatLon(id) : null;
+    const beside = typeof spec.point === 'string' && spec.point ? spec.point : null;
+    // (a key that names a point with no place yet, such as an alert's before its areas are in, leaves the point beside it)
+    const at = typeof named === 'string' && named ? pointLatLon(named, depth) : null;
+    return at ?? (beside ? pointLatLon(beside, depth) : null);
   }
+
+  /** @type {Map<string, string>} where each stand-in point was last put (its latlon as text) */
+  const standInAt = new Map();
+
+  /**
+   * Put every stand-in point where the point it names stands now. When the one the camera's
+   * view targets moved (another place was selected), the camera flies to it: a pan across the
+   * map, wherever the camera was left. The first placing of a build is no move.
+   * @param {boolean} [first] - a new world: place them, fly nowhere
+   */
+  function refreshStandIns(first = false) {
+    if (!world) return;
+    if (first) standInAt.clear();
+    /** @type {string | null} */
+    let fly = null;
+    let turn = false;
+    for (const [id, def] of world.places.configs) {
+      if (!isStandIn(def)) continue;
+      const at = pointLatLon(id);
+      const key = JSON.stringify(at);
+      const was = standInAt.get(id);
+      if (was === key) continue;
+      standInAt.set(id, key);
+      world.places.setPosition(id, 'latlon', at);
+      if (first || was === undefined || was === 'null' || !at || !viewNow) continue;
+      if (views[viewNow]?.target === id) fly = id;
+      else if (views[viewNow]?.over === id) turn = true;
+    }
+    if (fly) flyTarget(fly);
+    else if (turn && ready) {
+      // (the globe turns to the new place: the angle changes, the target and the distance stay)
+      const v = views[/** @type {string} */ (viewNow)];
+      const keys = () => overKeys(v, v.target !== undefined ? viewToKeys({ target: v.target }, resolveRef) : {});
+      if (Object.keys(keys()).length) flyKeys(keys, { ref: v.target }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
+    }
+  }
+
+  /**
+   * Fly the camera's target to a point and follow it there, keeping the angle and the distance
+   * the camera has: what a view does when the point it targets is moved to another place.
+   * @param {string} id
+   */
+  function flyTarget(id) {
+    if (!ready || !resolveRef(id)) return;
+    flyKeys(() => { const p = resolveRef(id); return p ? { tx: p.x, ty: p.y, tz: p.z } : {}; }, { ref: id }, { duration: num(cfg.camera?.fly_duration, 1600), ease: cfg.camera?.ease });
+  }
+
+  /** fly(), by a name that the loops above can use beside their own `fly` @type {typeof fly} */
+  const flyKeys = (keys, target, opts) => fly(keys, target, opts);
 
   /** @type {Map<string, number>} a zone point's radius on the ground, metres (the card reads the entity) */
   const zoneRadii = new Map();
@@ -1068,6 +1153,8 @@ export function createAstroScene(host, config, options = {}) {
   function refreshCentres() {
     if (!world) return;
     const w = world;
+    // (first the points that stand in for another: a map may be centred on one)
+    refreshStandIns();
     for (const b of [...w.list]) {
       const seen = /** @type {any} */ (b).centreSeen;
       if (seen === undefined || Array.isArray(b.config?.latlon)) continue;
@@ -1105,9 +1192,10 @@ export function createAstroScene(host, config, options = {}) {
     for (const given of defs) {
       const def = { ...given, id: String(given.id) };
       w.places.replaceDef(def.id, def);
+      // (a point with nothing to show is the object's too: it goes when the object no longer gives it)
+      ids.push(def.id);
       const item = makeLabelItem(def, cfg.labels, cssColor);
       if (!item) continue;
-      ids.push(def.id);
       labels.upsertItem(item);
       if (item.marker !== 'none') drawMarker(item);
       // (the label layer may hold the world's own list: only add what is not there)
@@ -1117,6 +1205,8 @@ export function createAstroScene(host, config, options = {}) {
     for (const id of ids) pointMaker.set(id, objectId);
     objectPointIds.set(objectId, ids);
     w.places.invalidate();
+    // (a point that stands in for one of these, an alert's centre, moves with it)
+    refreshStandIns();
     requestFrame();
   }
 
@@ -1209,6 +1299,7 @@ export function createAstroScene(host, config, options = {}) {
     // What the card resolved before this build (templates, state colours, entity positions) stays
     for (const [id, v] of labelValues) labels.style(id, v);
     for (const [id, forms] of boundValues) for (const [form, value] of Object.entries(forms)) world.places.setPosition(id, /** @type {any} */ (form), value);
+    refreshStandIns(true);
     for (const b of world.list) for (const f of b.gridFaces) {
       const u = f.userData.uniforms;
       f.userData.baseWidths ??= [u.uWidthMinor.value, u.uWidthMajor.value];
@@ -2139,6 +2230,8 @@ export function createAstroScene(host, config, options = {}) {
       if (PLACE_KEYS.some((k) => JSON.stringify(old[k]) !== JSON.stringify(def[k]))) {
         w.places.replaceDef(id, def);
         for (const [form, value] of Object.entries(boundValues.get(id) ?? {})) w.places.setPosition(id, /** @type {any} */ (form), value);
+        // (a stand-in is placed again from the point it names; a first placing flies nowhere)
+        if (isStandIn(def)) { standInAt.delete(id); refreshStandIns(); }
       }
       if (LABEL_KEYS.some((k) => JSON.stringify(old[k]) !== JSON.stringify(def[k]))) {
         if (!PLACE_KEYS.some((k) => JSON.stringify(old[k]) !== JSON.stringify(def[k]))) w.places.configs.set(id, { ...def, id });
@@ -2481,6 +2574,7 @@ export function createAstroScene(host, config, options = {}) {
     if (typeof view === 'string') {
       if (views[view]) {
         const v = views[view];
+        viewNow = view;
         return fly(() => viewKeys(v), { ref: v.target }, { duration, ease: cfg.camera?.ease, projection: v.projection === 'orthographic' ? 'orthographic' : 'perspective', warp: opts.warp ?? warpFor(v) });
       }
       const p = world.places.get(view);

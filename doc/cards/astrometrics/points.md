@@ -55,6 +55,7 @@ objects:
 - `object` names the object the point stands on. `latlon`, `altaz`, `sky`, `satellite`, `cell` and `part` need it; with `xyz` or `polar` it is optional, and the point then moves and spins with that object.
 - A point can sit on a point that sits on an object that sits on a point: the planet orbits the star, the away team stands on the planet. A reference that loops back on itself is refused (and logged).
 - `xyz`, `polar`, `latlon` and `altaz` can also read their numbers from an entity: see [Positions from entities](./data#positions-from-entities).
+- `latlon` can also name another point to stand where that one stands: see [Standing where another point stands](#standing-where-another-point-stands).
 
 ```yaml live
 type: custom:lcards-astrometrics-card
@@ -117,7 +118,7 @@ objects:
 | `id` | string | required | Unique name of the point, used by `at`, `target`, `from`, `to`, `points` and views |
 | `xyz` | `[x, y, z]` | - | Scene coordinates; y is up. With `object`: local to that object (on a model, in the file's coordinates) |
 | `polar` | `[distance, bearing]` | - | On the scene plane: distance from the centre, scene units, and a bearing in degrees (0 north, clockwise seen from above) |
-| `latlon` | `[lat, lon]` | - | Latitude and longitude, degrees, on the sphere in `object` |
+| `latlon` | `[lat, lon]` / object | - | Latitude and longitude, degrees, on the sphere or map in `object`. An object reads them from an [entity](./data#positions-from-entities) or from [another point](#standing-where-another-point-stands) |
 | `altaz` | `[azimuth, altitude]` | - | On the sky dome in `object`: azimuth clockwise from north, altitude up from the horizon, degrees |
 | `sky` | string | - | `sun` or `moon`: that body on the dome in `object`, now or at the scene date |
 | `body` | string | - | A real Sun, planet, dwarf planet or moon (`mars`), at the scene date |
@@ -131,6 +132,75 @@ objects:
 | `alt` | number | `0` | Height above the surface (`latlon`, `altaz`, `sky`) or the plane (`polar`), scene units |
 | `zone_radius` | boolean | `false` | On a [map](./objects/surfaces#map): draw the radius of the point's zone as a ring on the ground (the `radius` attribute of its entity, metres) |
 | `offset` | `[x, y, z]` | - | Moves the point by these scene units from where its form puts it |
+
+### Standing where another point stands
+
+**A point with `latlon: { point_key: place.point }` stands where the point a console key names stands: one point for "the selected place", whichever place that is.** Use it as a view's `target` and the camera pans to each place you select, across a map that stays where it is.
+
+- `point` names the other point by its id. `point_key` names a [console](../../core/console-state) key whose value is a point's id; `point` beside it is the point used while the key has no value, or names a point that has no place yet.
+- The point takes the other's latitude and longitude and stands on its own `object`, so one place can have a stand-in on a globe and another on a map.
+- A view whose `target` is such a point flies to it when another point is named, keeping its angle and its distance, also after the viewer panned away. `camera.fly_duration` sets how long the flight takes.
+- A view whose `over` is such a point turns to it: on a globe the selected place comes to face the camera.
+- Stand-ins chain: one that follows `alert.point` with a second one beside it that follows `place.point` is "the alert being read, else the selected place". An [areas](./objects/surfaces#areas) object gives the selected area's middle as a point and writes its id to `<select_key>.point`.
+- The point named can be one placed by an entity (a person, a device tracker): the camera goes to where it is and follows it as it moves.
+- Give the stand-in `marker: none` and no label when it only carries the camera.
+
+This site has no Home Assistant behind it to serve map tiles, so the example is YAML only.
+
+```yaml
+type: custom:lcards-astrometrics-card
+console: demo
+height: 420
+camera:
+  view: region
+  views:
+    region:
+      # the view looks at the stand-in, wherever it stands
+      target: focus
+      yaw: 0
+      tilt: 60
+      distance: 80
+points:
+  - id: toronto
+    latlon: [43.65, -79.38]
+    object: region
+    marker: reticle
+    label: TORONTO
+    # a tap names this place
+    tap_action:
+      action: set-state
+      key: place.point
+      value: toronto
+  - id: ottawa
+    latlon: [45.42, -75.7]
+    object: region
+    marker: reticle
+    label: OTTAWA
+    tap_action:
+      action: set-state
+      key: place.point
+      value: ottawa
+  # the selected place: where the point the key names stands
+  - id: focus
+    latlon:
+      point_key: place.point
+      point: toronto
+    object: region
+    marker: none
+objects:
+  - type: map
+    id: region
+    latlon: [43.65, -79.38]
+    span: 1300
+    size: 60
+    endless: true
+```
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `latlon.point` | string | - | The id of the point to stand in for (it needs a `latlon` of its own, typed, from its entity or from a point it stands in for). With `point_key`: the point used while the key has no value or names a point without a place |
+| `latlon.point_key` | string | - | A console key whose value is the id of the point to stand in for |
+| `latlon.console` | string | the card's `console` | The console the key belongs to |
 
 ## Labels
 

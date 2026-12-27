@@ -102,23 +102,27 @@ test('another card steps through the areas: <select_key>.index selects by place 
     const write = (index) => page.evaluate((n) => /** @type {any} */ (window).lcards.core.consoleStateService.set('areas_test', { 'alert.index': n }), index);
     // the index is this display's own from the start, so a button's first step is not saved
     await expect.poll(async () => (await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).local, { timeout: 10_000 }).toContain('alert.index');
-    // 1: the most severe; its details are written as a tap's are, and the area is marked
+    // 1: the first of the list, which starts with the areas over the place the object watches (Toronto),
+    // then the most severe; its details are written as a tap's are, and the area is marked
     await write(1);
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
+    expect(await value('alert.title')).toBe('snow squall warning');
+    expect(await value('alert.severity')).toBe(1);
+    expect(await value('alert.text')).toBeTruthy();
+    expect((await info(page, 'alerts')).selected).toBe('tor.SSV');
+    // (the selected area's middle is a point of the card, and the key names it)
+    expect(await value('alert.point')).toBe('alerts.selected');
+    // the next ones: the most severe of the rest, then a different area again
+    await write(2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
     expect(await value('alert.title')).toBe('wind warning');
     expect(await value('alert.severity')).toBe(2);
-    expect(await value('alert.text')).toBeTruthy();
-    expect((await info(page, 'alerts')).selected).toBe('ont.WDW');
-    // the next ones, each a different area
-    await write(2);
-    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe('ont.WDW');
-    const second = await value('alert.id');
     await write(3);
-    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe(second);
-    expect(await value('alert.id')).not.toBe('ont.WDW');
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).not.toBe('ont.WDW');
+    expect(await value('alert.id')).not.toBe('tor.SSV');
     // past the end: round to the first, and the key says where it settled
     await write(4);
-    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('ont.WDW');
+    await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
     expect(await value('alert.index')).toBe(1);
     // back from the first (0): the last
     await write(0);
@@ -129,8 +133,7 @@ test('another card steps through the areas: <select_key>.index selects by place 
     const box = await name.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => value('alert.id'), { timeout: 10_000 }).toBe('tor.SSV');
-    const tapped = await value('alert.index');
-    expect([2, 3]).toContain(tapped);
+    expect(await value('alert.index')).toBe(1);
     // nothing of it waits to be saved
     expect((await page.evaluate(() => /** @type {any} */ (window).lcards.core.consoleStateService.snapshot('areas_test'))).pending).toEqual({});
     await expectNoErrors(page);

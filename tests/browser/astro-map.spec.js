@@ -203,6 +203,56 @@ test('the camera follows a console key: a level picks the view', async ({ page }
     await expectNoErrors(page);
 });
 
+test('a pan: the map keeps its centre and the camera flies to the place a key names, wherever it was left', async ({ page }) => {
+    await mountCase(page, 'astro-map-pan');
+    const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('pn', values), values);
+    await expect.poll(async () => (await info(page))?.known, { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => settled(page), { timeout: 30_000 }).toBe(true);
+    const at = (id) => scene(page, new Function('card', `const p = card._scene.debug().world.places.get(${JSON.stringify(id)}); return p ? [p.x, p.y, p.z] : null;`));
+    const target = () => scene(page, (card) => { const k = card._scene.debug().keys; return [k.tx, k.ty, k.tz, k.distance, k.tilt]; });
+    const off = async (id) => { const [p, t] = [await at(id), await target()]; return Math.hypot(p[0] - t[0], p[2] - t[2]); };
+    const builds = () => scene(page, (card) => card._scene.debug().objectBuilds ?? null);
+    // no place named yet: the stand-in is where the point beside the key is, and the view looks at it
+    expect(Math.hypot(...(await at('toronto')))).toBeLessThan(0.01);
+    expect(await off('focus')).toBeLessThan(0.01);
+    expect(await off('toronto')).toBeLessThan(0.01);
+    const built = await builds();
+    const far = Math.hypot(...(await at('ottawa')));
+    expect(far).toBeGreaterThan(10);
+    // another place is named: a flight, not a cut (just after, the camera has not arrived), with the distance and the angle kept
+    await set({ 'place.point': 'ottawa' });
+    await page.waitForTimeout(120);
+    const onTheWay = await off('ottawa');
+    expect(onTheWay).toBeGreaterThan(far * 0.2);
+    await expect.poll(() => off('ottawa'), { timeout: 15_000 }).toBeLessThan(0.01);
+    const landed = await target();
+    expect(landed[3]).toBeCloseTo(80, 3);
+    expect(landed[4]).toBeCloseTo(90, 3);
+    // the map was not built again: it is still centred where it was, and the first place is still on it
+    expect((await info(page)).centre[0]).toBeCloseTo(43.65, 2);
+    expect(await builds()).toBe(built);
+    expect(Math.hypot(...(await at('toronto')))).toBeLessThan(0.01);
+    // the viewer pans away by hand (the camera lets the point go); naming a place still brings the camera to it
+    await page.mouse.move(300, 200);
+    await page.keyboard.down('Shift');
+    await page.mouse.down();
+    await page.mouse.move(420, 260, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await expect.poll(() => off('ottawa'), { timeout: 5_000 }).toBeGreaterThan(1);
+    await set({ 'place.point': 'toronto' });
+    await expect.poll(() => off('toronto'), { timeout: 15_000 }).toBeLessThan(0.01);
+    // a point placed by an entity can be the one named: the camera goes to where it is, and follows it when it moves
+    await page.evaluate(() => /** @type {any} */ (window).__setState('device_tracker.test_shuttle', { state: 'not_home', attributes: { latitude: 44.2, longitude: -76.5, friendly_name: 'Shuttle' } }));
+    await set({ 'place.point': 'shuttle' });
+    await expect.poll(() => off('shuttle'), { timeout: 15_000 }).toBeLessThan(0.01);
+    await page.evaluate(() => /** @type {any} */ (window).__setState('device_tracker.test_shuttle', { state: 'not_home', attributes: { latitude: 44.6, longitude: -75.9 } }));
+    await expect.poll(() => off('shuttle'), { timeout: 15_000 }).toBeLessThan(0.01);
+    expect(await off('focus')).toBeLessThan(0.01);
+    await page.screenshot({ path: 'test-results/astro-map-pan.png' });
+    await expectNoErrors(page);
+});
+
 test('levels: the globe and the map trade places, the map centres on the selected place, a zone shows its radius', async ({ page }) => {
     await mountCase(page, 'astro-map-levels');
     const set = (values) => page.evaluate((values) => /** @type {any} */ (window).lcards.core.consoleStateService.set('lv', values), values);

@@ -1506,6 +1506,11 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
             const source = typeof follows?.point_key === 'string' ? this._runtime?.followSource({ key: follows.point_key, console: follows.console }, cardConsole) : null;
             if (source) { consoleSources.add(source); this._centreSources.push(source); }
         }
+        // (and a point that stands where the point a key names stands)
+        for (const p of this._flatConfig()?.points ?? []) {
+            const source = typeof p?.latlon?.point_key === 'string' ? this._runtime?.followSource({ key: p.latlon.point_key, console: p.latlon.console }, cardConsole) : null;
+            if (source && !this._centreSources.includes(source)) { consoleSources.add(source); this._centreSources.push(source); }
+        }
         // an areas object that selects follows `<select_key>.index`: another card steps through the areas
         this._areaSources = [];
         for (const o of this._flatConfig()?.objects ?? []) {
@@ -1797,6 +1802,8 @@ export class LCARdSAstrometricsCard extends LCARdSCard {
         consoles.set(consoleId, {
             [`${key}.id`]: a ? String(a.id) : null,
             [`${key}.index`]: a ? tap.index ?? null : null,
+            // (the id of the point at the selected area's middle: a stand-in point takes the camera there)
+            [`${key}.point`]: a && tap.object ? `${tap.object}.selected` : null,
             [`${key}.title`]: a?.title ?? a?.short ?? null,
             [`${key}.area`]: a?.area ?? null,
             [`${key}.kind`]: a?.kind ?? null,

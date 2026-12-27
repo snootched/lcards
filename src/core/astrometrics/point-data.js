@@ -29,6 +29,8 @@ export function bindingEntity(point) {
   if (isSatelliteFix(point)) return point.entity;
   const b = pointBinding(point);
   if (!b) return null;
+  // (a point that stands in for another, `latlon: { point }` or `{ point_key }`, is placed by the scene, not by an entity)
+  if (typeof b.binding.point === 'string' || typeof b.binding.point_key === 'string') return null;
   const id = b.binding.entity ?? point?.entity;
   return typeof id === 'string' && id ? id : null;
 }

@@ -916,3 +916,26 @@ test('a list of conditions: each one that reads a console key needs a console', 
     // one condition, as before
     assert.deepEqual(consoleKeyIssues({ type: 'custom:lcards-button', show_icon: { when: { key: 'place', state: 'a' } } }).map((i) => i.path), ['show_icon.when.key']);
 });
+
+test('astrometrics: a point that stands where another stands, and a view that stands over a point', () => {
+    const astro = (focus, view = { target: 'focus', distance: 80 }) => ({
+        type: 'custom:lcards-astrometrics-card', console: 'c',
+        camera: { view: 'v', views: { v: view } },
+        points: [{ id: 'toronto', latlon: [43.65, -79.38], object: 'region' }, { id: 'focus', latlon: focus, object: 'region', marker: 'none' }],
+        objects: [{ type: 'map', id: 'region', latlon: [43.65, -79.38], span: 1300 }]
+    });
+    // by id, by a console key, and both (the point beside the key is used while the key has no value)
+    assert.deepEqual(messages(check(astro({ point: 'toronto' }))), []);
+    assert.deepEqual(messages(check(astro({ point_key: 'place.point' }))), []);
+    assert.deepEqual(messages(check(astro({ point_key: 'place.point', point: 'toronto', console: 'other' }))), []);
+    // it is no entity binding: nothing asks for an entity
+    assert.ok(!messages(check(astro({ point_key: 'place.point', point: 'toronto' }))).some((m) => m.includes('reads an entity')));
+    // a point that is not there, and a point that names itself
+    assert.ok(messages(check(astro({ point: 'toronot' }))).some((m) => m.startsWith('error points[1].latlon.point: no point "toronot"')));
+    assert.ok(messages(check(astro({ point: 'focus' }))).some((m) => m.includes('cannot stand where it stands itself')));
+    // neither a point nor a key is no form at all
+    assert.ok(messages(check(astro({ console: 'other' }))).some((m) => m.startsWith('error points[1].latlon')));
+    // a view stands over a point, which has to exist
+    assert.deepEqual(messages(check(astro({ point: 'toronto' }, { target: [0, 0, 0], over: 'focus', distance: 90 }))), []);
+    assert.ok(messages(check(astro({ point: 'toronto' }, { target: [0, 0, 0], over: 'nowhere', distance: 90 }))).some((m) => m.startsWith('error camera.views.v.over: no point "nowhere"')));
+});

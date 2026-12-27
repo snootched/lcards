@@ -1,0 +1,49 @@
+# A regional map that keeps its centre while the camera pans to the place a console key names:
+# a point that stands in for the selected place (latlon: { point_key }), which the view targets
+# (astro-map.spec.js)
+type: custom:lcards-astrometrics-card
+console: pn
+height: 420
+camera:
+  fly_duration: 600
+  view: region
+  views:
+    region:
+      target: focus
+      yaw: 0
+      tilt: 90
+      distance: 80
+points:
+  - id: toronto
+    latlon: [43.65, -79.38]
+    object: region
+    marker: reticle
+    label: TORONTO
+    overlap: true
+  - id: ottawa
+    latlon: [45.42, -75.7]
+    object: region
+    marker: reticle
+    label: OTTAWA
+    overlap: true
+  - id: shuttle
+    entity: device_tracker.test_shuttle
+    latlon:
+      entity: device_tracker.test_shuttle
+    object: region
+    marker: dot
+    label: SHUTTLE
+    overlap: true
+  - id: focus
+    latlon:
+      point_key: place.point
+      point: toronto
+    object: region
+    marker: none
+objects:
+  - type: map
+    id: region
+    latlon: [43.65, -79.38]
+    span: 1300
+    size: 60
+    endless: true

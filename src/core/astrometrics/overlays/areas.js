@@ -256,17 +256,23 @@ export function buildAreas(cfg, ctx) {
       fills[s].geometry = new BufferGeometry();
       fills[s].geometry.setAttribute('position', new Float32BufferAttribute(fillPos[s], 3));
     }
-    if (labels) {
+    // The selected area's middle is a point of the card, `<id>.selected`, while one is selected: a point
+    // that stands in for it (`latlon: { point_key: <select_key>.point }`) takes the camera to the alert.
+    const chosen = selected !== null ? shown.find((x) => x.id === selected) : null;
+    const middle = chosen ? areaCentre(chosen) : null;
+    const selectedPoint = middle && typeof cfg.select_key === 'string' ? [{ id: `${id}.selected`, object: cfg.object, latlon: middle, marker: 'none', tap_action: { action: 'none' } }] : [];
+    if (labels || typeof cfg.select_key === 'string') {
       // the most severe first; an area's short name at the middle of its box.
       // Neighbours under the same alert share one name where theirs would touch; a different alert always shows
-      const defs = [...shown].reverse().slice(0, labels).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
+      const defs = [...shown].reverse().slice(0, labels || 0).map((area) => ({ area, at: areaCentre(area) })).filter((x) => x.at).map(({ area, at }) => ({
         id: `${id}.${String(area.id).replace(/[^A-Za-z0-9_.-]+/g, '_')}`, object: cfg.object, latlon: at, label: String(area.short ?? area.title ?? '').toUpperCase(),
         style: cfg.style ?? 'tiny', marker: 'none', priority: 20 + (area.severity ?? 0) * 5, tap_action: { action: 'none' },
         group: `${id}|${area.severity ?? 0}|${area.short ?? area.title ?? ''}`,
         color: written[Math.max(0, Math.min(3, area.severity ?? 0))] ?? DEFAULT_COLORS[Math.max(0, Math.min(3, area.severity ?? 0))]
       }));
-      const key = defs.map((d) => `${d.id}@${(d.latlon ?? []).join(',')}=${d.label}:${d.color}`).join('|');
-      if (key !== named) { named = key; ctx.objectPoints?.(id, defs); }
+      const all = [...defs, ...selectedPoint];
+      const key = all.map((/** @type {any} */ d) => `${d.id}@${(d.latlon ?? []).join(',')}=${d.label ?? ''}:${d.color ?? ''}`).join('|');
+      if (key !== named) { named = key; ctx.objectPoints?.(id, all); }
     }
   };
 
