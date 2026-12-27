@@ -191,13 +191,28 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     for (const p of reticles(globe)) assert.equal(p.hold_action, undefined);
     assert.deepEqual([out.declaration.keys.place, out.declaration.keys['place.weather'], out.declaration.keys['place.name']],
         [{ type: 'string', default: 'home' }, { type: 'string', default: 'weather.home' }, { type: 'string', default: 'HOME' }]);
-    // the deck: four readouts on the key; while the key has no value (a console pasted with no declaration)
-    // each stays on the first place's weather, which is the key's declared default too
+    // the deck: a readout for each reading asked for, on the key; while the key has no value (a console pasted with
+    // no declaration) each stays on the first place's weather, which is the key's declared default too
     const deck = out.view.cards.find((c) => c.id === 'wx_deck');
-    const readouts = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'text-only' && c.id !== 'wx_place_status');
-    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(4).fill(['place.weather', 'weather.home', 'wx']));
-    // their values in the size read at the console, their names in the fine print
-    for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.label.font_size], [32, 16]);
+    const readouts = flat(deck.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab');
+    assert.deepEqual(readouts.map((c) => c.id), ['wx_temperature', 'wx_precipitation', 'wx_wind', 'wx_humidity', 'wx_pressure', 'wx_cloud']);
+    assert.deepEqual(readouts.map((c) => [c.entity_key, c.entity, c.console]), Array(6).fill(['place.weather', 'weather.home', 'wx']));
+    // their values in the size read at the console (shrunk to the tile when long), their names in the fine print
+    for (const c of readouts) assert.deepEqual([c.text.value.font_size, c.text.value.fit, c.text.label.font_size, c.text.name], [32, true, 16, { show: false }]);
+    // each is a switch for its chart: a tap toggles its key, the line on top says on or off; three are on to begin with
+    assert.deepEqual(readouts.map((c) => [c.tap_action.key, c.tap_action.toggle, c.tap_action.default]), [
+        ['deck.temperature', true, true], ['deck.precipitation', true, true], ['deck.wind', true, true], ['deck.humidity', true, false], ['deck.pressure', true, false], ['deck.cloud', true, false]
+    ]);
+    assert.deepEqual(readouts[3].style.border.color, { map_range: { key: 'deck.humidity', active: 'theme:colors.card.buttonOn', inactive: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' } });
+    assert.deepEqual([out.declaration.keys['deck.wind'], out.declaration.keys['deck.cloud']], [{ type: 'boolean', default: true }, { type: 'boolean', default: false }]);
+    // (their block scrolls when they do not fit; the starter's `readings` picks them and their order)
+    assert.equal(deck.cards.find((c) => c.id === 'wx_readings').view_layout['overflow-y'], 'auto');
+    assert.deepEqual(flat(build({ console_id: 'wx', places: PLACES, readings: 'Wind, dew-point, nonsense, wind' }).view.cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').map((c) => c.id), ['wx_wind', 'wx_dew_point']);
+    // the strip of places over them: a tile each, lit while it is the selected place, a tap selects it as its reticle does
+    const strip = deck.cards.find((c) => c.id === 'wx_strip');
+    assert.equal(strip.view_layout['overflow-x'], 'auto');
+    assert.deepEqual(strip.cards.map((c) => [c.id, c.text.label.content, c.entity, c.tap_action]), reticles(globe).map((p, n) => [`wx_strip_${['home', 'the_cottage', 'jay'][n]}`, p.label, [`weather.home`, 'weather.cottage', undefined][n], p.tap_action]));
+    assert.deepEqual(strip.cards[1].style.card.color.background.map_range, { key: 'place', home: 'theme:colors.card.buttonOff', the_cottage: 'theme:colors.card.buttonOn', jay: 'theme:colors.card.buttonOff', default: 'theme:colors.card.buttonOff' });
     // a first place with no weather entity gives the cards none (NO WEATHER FOR THIS PLACE)
     const dryFirst = flat(build({ console_id: 'wx', places: [PLACES[2], PLACES[0]] }).view.cards).filter((c) => c.entity_key);
     assert.ok(dryFirst.length > 0 && dryFirst.every((c) => c.entity === undefined));
@@ -221,12 +236,24 @@ test('a reticle for each place: a tap selects it in one write, the selected one 
     // a place with no weather entity: its name alone
     assert.deepEqual(Object.keys(carriers[2].card.card.text), ['label']);
     assert.equal(out.view.cards.find((c) => c.id === 'wx_glance'), undefined, 'no glance in the map\'s corner');
-    // the chart follows the selected place too: a day as recorded and the forecast, on the timeline's own hours
-    const chart = cards.find((c) => c.type === 'custom:lcards-chart');
-    assert.deepEqual(chart.sources, [
-        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'Recorded' },
-        { entity: 'weather.home', entity_key: 'place.weather', forecast: { type: 'hourly' }, attribute: 'temperature', name: 'Forecast' }
+    // a chart for each reading, on the selected place too: what was recorded and the forecast, on the timeline's own
+    // hours, each in a row that is open while its reading is switched on
+    const panes = cards.filter((c) => c.type === 'custom:lcards-chart');
+    assert.deepEqual(panes.map((c) => [c.id, c.chart_type, c.sources.length]), [
+        ['wx_chart_temperature', 'line', 2], ['wx_chart_precipitation', 'column', 1], ['wx_chart_wind', 'line', 2], ['wx_chart_humidity', 'line', 2], ['wx_chart_pressure', 'line', 2], ['wx_chart_cloud', 'line', 2]
     ]);
+    const chart = panes[0];
+    assert.deepEqual(chart.sources, [
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', name: 'TEMPERATURE' },
+        { entity: 'weather.home', entity_key: 'place.weather', attribute: 'temperature', forecast: { type: 'hourly' }, name: 'FORECAST' }
+    ]);
+    // (Home Assistant keeps no record of precipitation: its chart is the forecast alone, as columns)
+    assert.deepEqual(panes[1].sources, [{ entity: 'weather.home', entity_key: 'place.weather', attribute: 'precipitation', forecast: { type: 'hourly' }, name: 'PRECIPITATION' }]);
+    assert.deepEqual(cards.find((c) => c.id === 'wx_charts').layout.areas.p_wind, { visible: { when: { key: 'deck.wind', state: true, default: true } } });
+    assert.deepEqual(cards.find((c) => c.id === 'wx_charts').layout.areas.p_cloud, { visible: { when: { key: 'deck.cloud', state: true, default: false } } });
+    // (its name is its legend; the hours are the timeline's, under the deck)
+    assert.deepEqual([chart.style.legend, chart.style.xaxis], [{ show: true, position: 'top', align: 'left' }, { labels: { show: false } }]);
+    for (const c of panes) assert.deepEqual([c.sync_group, c.graph_span, c.cursor], [chart.sync_group, chart.graph_span, chart.cursor]);
     // (a wide console has a span control: the chart's window follows the span's name, a time span for each)
     assert.equal(chart.console, 'wx');
     assert.deepEqual(chart.graph_span, { map_range: { key: 'time.span', '24h': '24h', '3d': '72h', '10d': '240h', default: '72h', smooth: 0 } });
@@ -365,7 +392,9 @@ test('one place: a reticle with nothing to choose; no place has weather: no read
     assert.equal(point.opacity, undefined);
     // (the one place is the selected one)
     assert.equal(point.selected, true);
-    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'text-only' && !/_status$/.test(c.id)).length, 4);
+    assert.equal(flat(one.view.cards.find((c) => c.id === 'weather_deck').cards).filter((c) => c.entity_key && c.preset === 'toggle-tab').length, 6);
+    // (one place: its tile in the strip has nothing to select)
+    assert.equal(flat(one.view.cards).find((c) => c.id === 'weather_strip_home').tap_action, undefined);
     const dry = build({ places: [{ latitude: 10, longitude: 20, name: 'Buoy' }] });
     assert.deepEqual(flat(dry.view.cards).filter((c) => c.entity_key).map((c) => c.id), ['weather_place_status']);
     assert.equal(flat(dry.view.cards).some((c) => c.type === 'custom:lcards-chart'), false);

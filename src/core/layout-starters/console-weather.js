@@ -49,6 +49,38 @@ export const SPANS = /** @type {const} */ ({
 });
 /** The span a console opens on */
 export const SPAN = '3d';
+/**
+ * The readings a wide console's place deck can offer, by name (the starter's `readings` picks some,
+ * in its own order): the weather entity's attribute, whether its chart is on to begin with, and how
+ * it is drawn. Each is a switch that shows its value at the timeline's time and puts its chart on
+ * the timeline's axis. `recorded: false`: Home Assistant keeps no record of it, only a forecast.
+ */
+export const READINGS = /** @type {const} */ ({
+  temperature: { label: 'Temperature', attribute: 'temperature', on: true },
+  precipitation: { label: 'Precipitation', attribute: 'precipitation', on: true, type: 'column', recorded: false },
+  wind: { label: 'Wind', attribute: 'wind_speed', on: true },
+  humidity: { label: 'Humidity', attribute: 'humidity' },
+  pressure: { label: 'Pressure', attribute: 'pressure' },
+  cloud: { label: 'Cloud', attribute: 'cloud_coverage' },
+  feels_like: { label: 'Feels like', attribute: 'apparent_temperature' },
+  uv: { label: 'UV index', attribute: 'uv_index' },
+  dew_point: { label: 'Dew point', attribute: 'dew_point' },
+  gusts: { label: 'Gusts', attribute: 'wind_gust_speed' }
+});
+/** The readings a deck has unless the starter is told otherwise */
+const READINGS_DEFAULT = 'temperature, precipitation, wind, humidity, pressure, cloud';
+
+/**
+ * The readings asked for, in their order: names of READINGS from a list or a comma list
+ * (hyphens and spaces read as underscores; unknown names are left out).
+ * @param {any} typed
+ * @returns {(keyof typeof READINGS)[]}
+ */
+export function consoleReadings(typed) {
+  const list = Array.isArray(typed) ? typed : String(typed ?? '').split(',');
+  const names = list.map((n) => String(n).trim().toLowerCase().replace(/[\s-]+/g, '_')).filter((n) => Object.prototype.hasOwnProperty.call(READINGS, n));
+  return /** @type {(keyof typeof READINGS)[]} */ ([...new Set(names)]);
+}
 
 /** A catalogue layer id as written: lowercase, hyphens as underscores @param {any} id @returns {string} */
 const clean = (id) => (typeof id === 'string' ? id.trim().toLowerCase().replace(/-/g, '_') : '');
@@ -174,7 +206,7 @@ export function feedCovering(feeds, latitude, longitude) {
  * @param {string} scope - device, user or shared
  * @param {ReturnType<typeof consolePlaces>} [places] - the first one is selected on a fresh display
  * @param {{ point: (place: any) => string } | null} [zoom] - with zoom levels: the level key
- * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[], span?: boolean, point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
+ * @param {{ alerts?: boolean, lightning?: boolean, drawers?: string[], span?: boolean, readings?: (keyof typeof READINGS)[], point?: (place: any) => string }} [extras] - point: the point of a place (the selected one's is a key); - an ALERTS and a LIGHTNING toggle (both start on); the drawers of the wide arrangement (all start closed)
  * @returns {{ scope: string, keys: Record<string, { type: string, default: any, saved?: boolean }> }}
  */
 export function consoleDeclaration(layers, scope, places = [], zoom = null, extras = {}) {
@@ -209,6 +241,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   keys['time.offset_h.loop'] = { type: 'boolean', default: false };
   // the timeline's span (a wide console's span buttons): never saved, a display opens on the default
   if (extras.span) keys['time.span'] = { type: 'string', default: SPAN, saved: false };
+  // which readings are on the deck's chart: kept, as the layers' switches are
+  for (const name of extras.readings ?? []) keys[`deck.${name}`] = { type: 'boolean', default: READINGS[name].on === true };
   return { scope: ['device', 'user', 'shared'].includes(scope) ? scope : 'device', keys };
 }
 
@@ -242,7 +276,7 @@ const wideGrid = (text, alert, deck) => {
   const across = (/** @type {string} */ name) => `"rail ${Array(alert ? 3 : 2).fill(name).join(' ')}"`;
   return {
     'grid-template-columns': `clamp(96px, 9%, 132px) clamp(190px, 19%, 300px) minmax(0, 1fr)${alert ? ' clamp(260px, 26%, 420px)' : ''}`,
-    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(190px, 34%, 360px)' : ''} clamp(104px, 15%, 132px)`,
+    'grid-template-rows': `${text.row + 8}px${alert ? ` ${text.row}px` : ''} minmax(0, 1fr)${deck ? ' clamp(240px, 42%, 430px)' : ''} clamp(104px, 15%, 132px)`,
     // (the deck is as wide as the timeline under it: its chart lies over the timeline's own hours)
     'grid-template-areas': [across('header'), ...(alert ? ['"rail layers band alert"'] : []), `"rail layers globe${alert ? ' alert' : ''}"`, ...(deck ? [across('deck')] : []), across('time')].join('\n')
   };
@@ -280,6 +314,7 @@ export default {
     { key: 'alerts', label: 'Alert areas', type: 'area_feed', default: '', helper: 'Outlines of weather alerts on the globe and the regional map, from an area feed, with an ALERTS button and a drawer for the one you tap. Choose a feed that covers your places. Enable it in LCARdS Config > Weather sources' },
     { key: 'lightning', label: 'Lightning and other events', type: 'text', default: '', helper: 'Dots for the geo_location entities of these sources, such as blitzortung (lightning) or usgs_earthquakes_feed: the source names of the integrations you have, comma separated. Empty: none. LCARdS only draws what your Home Assistant already has' },
     { key: 'layers', label: 'Weather layers', type: 'layers', default: 'clouds, precipitation, radar_north_america, air_temperature', helper: 'The layers the console gets a row and a globe layer for. Only layers that are enabled show a picture' },
+    { key: 'readings', label: 'Readings in the place deck', type: 'text', default: READINGS_DEFAULT, helper: `The readings the place deck lists, in this order: each shows its value and switches its chart on the timeline. Names, comma separated: ${Object.keys(READINGS).join(', ')}. A reading the place's weather entity does not report stays empty` },
     { key: 'arrangement', label: 'Arrangement', type: 'text', default: 'wide', options: [{ value: 'wide', label: 'Wide: the map with drawers for the layers, the place and an alert (tablets and desktops)' }, { value: 'phone', label: 'Phone: one column, everything open' }] },
     { key: 'text_size', label: 'Text size', type: 'text', default: 'standard', options: [{ value: 'standard', label: 'Standard: read from about two metres' }, { value: 'large', label: 'Large: read from further away, taller rows' }], helper: 'The sizes are written into the cards: change any of them afterwards' }
   ],
@@ -328,7 +363,7 @@ export default {
     const T = TEXT[params.text_size === 'large' ? 'large' : 'standard'];
     /** The drawers of the wide arrangement: each an area of the layout that follows `drawer.<name>` */
     const drawers = wide ? ['layers', ...(places.length ? ['place'] : []), ...(feed ? ['alert'] : [])] : [];
-    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers, span: wide, point: pointOf });
+    const declaration = consoleDeclaration(layers, String(params.scope ?? 'device'), places, levels ? { point: pointOf } : null, { alerts: !!feed, lightning: sources.length > 0, drawers, span: wide, readings: wide && places.some((p) => p.weather) ? consoleReadings(params.readings) : [], point: pointOf });
     const lon = Math.min(180, Math.max(-180, Number(params.longitude) || 0));
     const lat = Math.min(80, Math.max(-80, Number.isFinite(Number(params.latitude)) ? Number(params.latitude) : 25));
     const first = places[0] ?? null;
@@ -727,7 +762,100 @@ export default {
       reading('pressure', 'PRESSURE', '{entity.attributes.pressure}'),
       reading('wind', 'WIND', '{entity.attributes.wind_speed}')
     ] : [];
-    const deck = !places.length ? null : {
+    // The wide console's deck: a strip of the places (a tap selects one, at any level), the readings as
+    // switches that show their value at the timeline's time, and a chart for each reading that is on, all
+    // on the timeline's own hours: the cursor runs through the lanes and every chart.
+    const picked = wide && anyWeather ? consoleReadings(params.readings) : [];
+    const selectPlace = (/** @type {any} */ p) => ({ action: 'set-state', values: { place: p.id, 'place.weather': p.weather || NO_WEATHER, 'place.name': p.name.toUpperCase(), 'place.point': pointOf(p) } });
+    const strip = {
+      type: 'custom:lcards-layout-card', id: `${id}_strip`, console: id,
+      // (more places than fit: the strip scrolls sideways)
+      view_layout: { 'grid-area': 'strip', 'overflow-x': 'auto' },
+      layout: { 'grid-gap': '4px', 'grid-template-columns': places.map(() => 'clamp(170px, 22%, 260px)').join(' '), 'grid-template-rows': 'minmax(0, 1fr)' },
+      cards: places.map((p) => ({
+        type: 'custom:lcards-button', id: `${id}_strip_${p.id}`, console: id, ...(p.weather ? { entity: p.weather, forecast } : {}), preset: 'filled', min_height: 0,
+        text: {
+          // (the preset's own name field would write the weather entity's name)
+          name: { show: false },
+          label: { content: p.name.toUpperCase(), show: true, position: p.weather ? 'top-left' : 'center-left', font_size: T.control },
+          ...(p.weather ? {
+            sky: { content: '{entity.state}', show: true, position: 'bottom-left', font_size: T.fine - 2 },
+            value: { content: '{entity.attributes.temperature}', show: true, position: 'center-right', font_size: T.control }
+          } : {})
+        },
+        // lit while it is the selected place (the first on a fresh display)
+        style: { card: { color: { background: { map_range: { key: 'place', ...Object.fromEntries(places.map((o) => [o.id, o === p ? ON : OFF])), default: p === first ? ON : OFF } } } } },
+        ...(places.length > 1 ? { tap_action: selectPlace(p) } : {})
+      }))
+    };
+    const readingSwitch = (/** @type {keyof typeof READINGS} */ name) => {
+      const r = /** @type {any} */ (READINGS[name]);
+      return {
+        type: 'custom:lcards-button', id: `${id}_${name}`, console: id, ...own, entity_key: 'place.weather', forecast, preset: 'toggle-tab', min_height: 0, view_layout: { 'grid-area': `r_${name}` },
+        text: {
+          name: { show: false },
+          label: { content: r.label.toUpperCase(), show: true, position: 'top-left', font_size: T.fine },
+          // (a long value, a pressure with its unit, shrinks to the tile)
+          value: { content: `{entity.attributes.${r.attribute}}`, show: true, position: 'bottom-right', font_size: T.value, fit: true }
+        },
+        // (the line on top says whether its chart is on)
+        style: { border: { color: { map_range: { key: `deck.${name}`, active: ON, inactive: OFF, default: r.on ? ON : OFF } } } },
+        tap_action: { action: 'set-state', key: `deck.${name}`, toggle: true, default: r.on === true }
+      };
+    };
+    /** The readings in pairs: the rows of their block (an odd one out has the row to itself) */
+    const pairs = picked.reduce((/** @type {string[][]} */ rows, name, n) => { if (n % 2) rows[rows.length - 1].push(`r_${name}`); else rows.push([`r_${name}`]); return rows; }, []);
+    const readingBlock = {
+      type: 'custom:lcards-layout-card', id: `${id}_readings`, console: id,
+      // (more readings than fit: the block scrolls)
+      view_layout: { 'grid-area': 'readings', 'overflow-y': 'auto' },
+      layout: {
+        'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr) minmax(0, 1fr)',
+        'grid-template-rows': `${T.fine + 12}px${pairs.map(() => ` ${Math.round(T.row * 1.4)}px`).join('')}${pairs.length ? '' : ' minmax(0, 1fr)'}`,
+        'grid-template-areas': ['"status status"', ...pairs.map((row) => `"${row[0]} ${row[1] ?? row[0]}"`), ...(pairs.length ? [] : ['". ."'])].join('\n')
+      },
+      cards: [{ ...status, view_layout: { 'grid-area': 'status' } }, ...picked.map(readingSwitch)]
+    };
+    const window = { graph_span: bySpan((sp) => `${sp.to - sp.from}h`, `${to - from}h`), span: { offset: bySpan((sp) => `+${sp.to}h`, `+${to}h`) } };
+    const readingChart = (/** @type {keyof typeof READINGS} */ name) => {
+      const r = /** @type {any} */ (READINGS[name]);
+      const source = { ...own, entity_key: 'place.weather', attribute: r.attribute };
+      return {
+        // (every chart of the deck is in one sync_group: the same plot edges as the timeline's margins)
+        type: 'custom:lcards-chart', id: `${id}_chart_${name}`, console: id, height: '100%', sync_group: `${id}_time`, view_layout: { 'grid-area': `p_${name}` },
+        chart_type: r.type ?? 'line', ...window,
+        cursor: { offset: { map_range: { key: 'time.offset_h', default: 0 } } },
+        // its name is its legend; the hours are the timeline's own, under the deck
+        style: { typography: { font_size: T.fine }, yaxis: { labels: { width: CHART_AXIS } }, xaxis: { labels: { show: false } }, legend: { show: true, position: 'top', align: 'left' } },
+        sources: [
+          ...(r.recorded === false ? [] : [{ ...source, name: r.label.toUpperCase() }]),
+          { ...source, forecast: { type: 'hourly' }, name: r.recorded === false ? r.label.toUpperCase() : 'FORECAST' }
+        ]
+      };
+    };
+    const charts = {
+      type: 'custom:lcards-layout-card', id: `${id}_charts`, console: id, view_layout: { 'grid-area': 'charts' },
+      layout: {
+        'grid-gap': '4px', 'grid-template-columns': 'minmax(0, 1fr)',
+        'grid-template-rows': picked.map(() => 'minmax(0, 1fr)').join(' ') || 'minmax(0, 1fr)',
+        'grid-template-areas': (picked.length ? picked.map((name) => `"p_${name}"`) : ['"."']).join('\n'),
+        // a chart's row is open while its reading is switched on
+        areas: Object.fromEntries(picked.map((name) => [`p_${name}`, { visible: { when: { key: `deck.${name}`, state: true, default: /** @type {any} */ (READINGS[name]).on === true } } }]))
+      },
+      cards: picked.map(readingChart)
+    };
+    const wideDeck = !places.length || !wide ? null : {
+      type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
+      layout: {
+        'grid-gap': '8px',
+        // (the readings in the column the timeline's buttons stand in, the charts over the timeline itself)
+        'grid-template-columns': `${TIME_SIDE} minmax(0, 1fr)`,
+        'grid-template-rows': `${T.row}px minmax(0, 1fr)`,
+        'grid-template-areas': '"strip strip"\n"readings charts"'
+      },
+      cards: [strip, readingBlock, ...(picked.length ? [charts] : [])]
+    };
+    const deck = !places.length ? null : wideDeck ?? {
       type: 'custom:lcards-layout-card', id: `${id}_deck`, ...place('deck'),
       // the readings in the column the timeline's buttons stand in, the chart over the timeline itself
       layout: { 'grid-gap': '8px', 'grid-template-columns': anyWeather ? `${wide ? TIME_SIDE : 'minmax(0, 1fr)'} minmax(0, ${wide ? '1fr' : '2fr'})` : 'minmax(0, 1fr)', 'grid-template-rows': 'minmax(0, 1fr)' },
