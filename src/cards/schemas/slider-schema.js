@@ -258,7 +258,7 @@ export function getSliderSchema(options = {}) {
                     options: {
                         type: 'array',
                         minItems: 2,
-                        description: 'A list of values in place of a range: the slider moves between them, one position each and evenly spaced, and writes the value of the one it rests on (a console key, or a number entity). Each item is a value, or { value, label }. A gauge or ring scale shows one tick per option with its label. A select or input_select entity brings its own options: list them here only to choose, order or label them. min, max, step and detent do not apply.',
+                        description: 'A list of values in place of a range, one position each: the slider writes the one it rests on. A select entity brings its own.',
                         items: {
                             anyOf: [
                                 { type: ['number', 'string'] },
@@ -267,17 +267,16 @@ export function getSliderSchema(options = {}) {
                                     additionalProperties: false,
                                     required: ['value'],
                                     properties: {
-                                        value: { type: ['number', 'string'], description: 'The value written while the slider rests on this option.' },
-                                        label: { type: 'string', description: 'The text shown at its stop. Default: the value.' }
+                                        value: { type: ['number', 'string'], description: 'The value written.' },
+                                        label: { type: 'string', description: 'Text at its stop. Default: the value.' }
                                     }
                                 }
                             ]
                         },
-                        examples: [[{ value: 0, label: 'ORBIT' }, { value: 1, label: 'REGION' }, { value: 2, label: 'LOCAL' }]]
                     },
                     default: scoped({ key: 'key', set: true }, {
                         type: ['number', 'string'],
-                        description: 'With key: the value shown while the key has no value, and where reset_after returns to. A number; with options, one of their values.',
+                        description: 'With key: the value shown while the key has no value, and where reset_after returns to.',
                         'x-ui-hints': {
                             label: 'Default',
                             helper: 'Shown while the key has no value. Empty: the lowest value.',
@@ -287,7 +286,7 @@ export function getSliderSchema(options = {}) {
                     reset_after: scoped({ key: 'key', set: true }, {
                         type: 'number',
                         minimum: 1,
-                        description: 'With key and default: this many seconds after the key last changed (by this slider, a button, play or another display), it returns to default. Never while the key is being played.',
+                        description: 'With key and default: seconds after the key last changed before it returns to default.',
                         examples: [300],
                         'x-ui-hints': {
                             label: 'Return after',
@@ -1135,19 +1134,18 @@ export function getSliderSchema(options = {}) {
                             properties: {
                                 min: {
                                     type: ['number', 'string'],
-                                    description: 'Range start value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]], or a console key as the whole value ({console:alert.from_h}; the band is not drawn while the key has no value). (Synchronous only; no Jinja2.)',
+                                    description: 'Range start value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]], or {console:key}. (Synchronous only; no Jinja2.)',
                                     examples: [0, 18, 80, '{entity.attributes.min_temp}', '{states.input_number.low.state}', '{datasource:low_threshold}', '[[[return Number(entity.state) - 5]]]']
                                 },
                                 max: {
                                     type: ['number', 'string'],
-                                    description: 'Range end value (in display space). Supports static numbers or templates: {entity.state}, {entity.attributes.xxx}, {states.domain.object_id.state}, {datasource:name}, {config.x}, {variables.x}, [[[JS return expr]]], or a console key as the whole value ({console:alert.to_h}). (Synchronous only; no Jinja2.)',
-                                    examples: [20, 24, 100, '{entity.attributes.max_temp}', '{states.input_number.high.state}', '{datasource:high_threshold}', '[[[return Number(entity.state) + 5]]]']
+                                    description: 'Range end value (in display space): a number or a template, as min.',
+                                    examples: [20, 24, 100, '{entity.attributes.max_temp}']
                                 },
                                 lane: {
                                     type: 'integer',
                                     minimum: 1,
-                                    description: 'A band only, in gauge mode: the row across the track the band lies in, 1 the first (the top of a level track, the left of an upright one). The track has as many rows as the highest lane used, so bands that overlap in value can each be seen: a timeline\'s rows for what was observed, what is forecast and an alert. Left out, the band fills the track.',
-                                    examples: [1, 2, 3]
+                                    description: 'A gauge band\'s row across the track, 1 the first. Left out: the whole track.'
                                 },
                                 color: stateColorSchema,
                                 opacity: {
