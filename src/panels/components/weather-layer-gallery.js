@@ -20,7 +20,7 @@ export const SAMPLE_PICTURES = Object.freeze([
 ]);
 
 /** The filter chips of the gallery, in order */
-export const LAYER_FILTERS = /** @type {const} */ ([['all', 'All'], ['field', 'Fields'], ['overlay', 'Overlays'], ['forecast', 'Forecast'], ['own', 'Your own']]);
+export const LAYER_FILTERS = /** @type {const} */ ([['all', 'All'], ['used', 'In use'], ['idle', 'Not in use'], ['field', 'Fields'], ['overlay', 'Overlays'], ['forecast', 'Forecast'], ['own', 'Your own']]);
 
 /** `PT3H` as words: `3 hours` @param {string | undefined | null} iso @returns {string} */
 export function durationText(iso) {
@@ -80,7 +80,10 @@ export function layerTiles(catalogue, status, choice = {}) {
             on: !!l.enabled, status: layerStatus(l, status?.layers?.[id])
         };
     });
-    const inFilter = (/** @type {LayerTile} */ t, /** @type {string} */ f) => f === 'all' || (f === 'forecast' ? t.forecast : f === 'own' ? t.own : t.kind === f);
+    // (in use: a display shows it; not in use: it is on and none does)
+    const inFilter = (/** @type {LayerTile} */ t, /** @type {string} */ f) => f === 'all'
+        || (f === 'used' ? t.on && t.status?.word === 'In use' : f === 'idle' ? t.on && t.status?.word === 'Not in use'
+            : f === 'forecast' ? t.forecast : f === 'own' ? t.own : t.kind === f);
     const counts = Object.fromEntries(LAYER_FILTERS.map(([f]) => [f, all.filter((t) => inFilter(t, f)).length]));
     const shown = all.filter((t) => inFilter(t, filter) && words.every((w) => `${t.name} ${t.id} ${t.provider}`.toLowerCase().includes(w)));
     return { on: shown.filter((t) => t.on), off: shown.filter((t) => !t.on), counts, total: all.length, enabled: all.filter((t) => t.on).length };
@@ -115,9 +118,10 @@ export function layerLine(tile) {
  * @returns {{ label: string, value: string }[]}
  */
 export function layerFacts(tile, status = {}, stats = null, when = (iso) => String(iso ?? '-')) {
-    const facts = [{ label: 'Covers', value: coverText(tile.layer) }];
+    // (whose pictures they are, said whether the layer has one source or a choice of them)
+    const facts = [{ label: 'Source', value: tile.provider }, { label: 'Covers', value: coverText(tile.layer) }];
     if (!tile.on) return facts;
-    facts.unshift(
+    facts.splice(1, 0,
         { label: 'Last fetched', value: when(status.last_fetch) },
         { label: 'Next fetch', value: status.in_use ? when(status.next_fetch) : 'When a display shows it' }
     );

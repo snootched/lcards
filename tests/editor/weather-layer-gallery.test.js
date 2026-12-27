@@ -26,7 +26,7 @@ test('tiles: the layers that are on first, each group in the catalogue\'s order,
     assert.deepEqual(all.on.map((t) => t.id), ['clouds', 'radar', 'sea', 'user_box']);
     assert.deepEqual(all.off.map((t) => t.id), ['air', 'keyed']);
     assert.deepEqual([all.total, all.enabled], [6, 4]);
-    assert.deepEqual(all.counts, { all: 6, field: 2, overlay: 4, forecast: 1, own: 1 });
+    assert.deepEqual(all.counts, { all: 6, used: 1, idle: 1, field: 2, overlay: 4, forecast: 1, own: 1 });
     assert.deepEqual(Object.keys(all.counts), LAYER_FILTERS.map(([f]) => f));
     const radar = all.on[1];
     assert.deepEqual([radar.name, radar.provider, radar.kind, radar.forecast, radar.own], ['Radar, North America', 'Environment Canada', 'overlay', false, false]);
@@ -37,6 +37,9 @@ test('tiles: the filter and the search (name, id or provider; every word)', () =
     assert.deepEqual(ids({ filter: 'field' }), ['sea', 'air']);
     assert.deepEqual(ids({ filter: 'forecast' }), ['air']);
     assert.deepEqual(ids({ filter: 'own' }), ['user_box']);
+    // by how it runs: a display shows it, or it is on and none does (a failed or paused layer is neither)
+    assert.deepEqual(ids({ filter: 'used' }), ['clouds']);
+    assert.deepEqual(ids({ filter: 'idle' }), ['radar']);
     assert.deepEqual(ids({ search: 'TEMP' }), ['sea', 'air']);
     assert.deepEqual(ids({ search: 'canada' }), ['radar', 'air'], 'by provider');
     assert.deepEqual(ids({ search: 'canada radar' }), ['radar'], 'every word');
@@ -74,18 +77,18 @@ test('what a layer covers and the line under its name', () => {
 test('the picked layer\'s facts: a layer that is off says what it covers; one that is on, its times, its cache and its requests', () => {
     const tiles = layerTiles(catalogue, status);
     const when = (/** @type {any} */ iso) => `at ${iso ?? '-'}`;
-    assert.deepEqual(layerFacts(tiles.off[0], undefined, null, when), [{ label: 'Covers', value: 'The globe' }]);
+    assert.deepEqual(layerFacts(tiles.off[0], undefined, null, when), [{ label: 'Source', value: 'Environment Canada' }, { label: 'Covers', value: 'The globe' }]);
     const stats = {
         feed_fields: ['requests', 'bytes', 'stored', 'unchanged', 'failed'],
         feeds: { 'clouds|live': { last_day: [8, 3 * MB, 3, 5, 1] } },
         cache: [{ layer: 'clouds', source: 'live', frames: 2, bytes: 1.8 * MB, needs_frames: 9, needs_bytes: 8.1 * MB }],
     };
     assert.deepEqual(layerFacts(tiles.on[0], status.layers.clouds, stats, when), [
-        { label: 'Last fetched', value: 'at A' }, { label: 'Next fetch', value: 'at B' }, { label: 'Covers', value: 'The globe' },
+        { label: 'Source', value: 'Live cloud maps' }, { label: 'Last fetched', value: 'at A' }, { label: 'Next fetch', value: 'at B' }, { label: 'Covers', value: 'The globe' },
         { label: 'Pictures kept', value: '2 of 9' }, { label: 'Cache', value: '1.8 MB of about 8.1 MB' }, { label: 'Requests, 24 hours', value: '8 (1 failed)' },
     ]);
     // not shown by a display: nothing is due; without the counters (not an administrator) the status's own numbers
-    assert.deepEqual(layerFacts(tiles.on[1], status.layers.radar, null, when).map((f) => f.value), ['at -', 'When a display shows it', '17°N to 67°N, 170°W to 50°W', '0', '0 KB']);
+    assert.deepEqual(layerFacts(tiles.on[1], status.layers.radar, null, when).map((f) => f.value), ['Environment Canada', 'at -', 'When a display shows it', '17°N to 67°N, 170°W to 50°W', '0', '0 KB']);
 });
 
 test('a layer\'s own use chart: megabytes as bars, requests as a line; null when it asked for nothing', () => {

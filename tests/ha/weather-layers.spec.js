@@ -390,12 +390,13 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     await expect(tile('test_clouds')).toHaveAttribute('data-picked', '');
     await expect(detail.locator('.detail-name')).toHaveText('Test clouds');
     const facts = async () => Object.fromEntries(await detail.locator('.fact').evaluateAll((els) => els.map((el) => [el.querySelector('.fact-label').textContent, el.querySelector('.fact-value').textContent])));
-    expect(Object.keys(await facts())).toEqual(['Last fetched', 'Next fetch', 'Covers', 'Pictures kept', 'Cache', 'Requests, 24 hours']);
+    expect(Object.keys(await facts())).toEqual(['Source', 'Last fetched', 'Next fetch', 'Covers', 'Pictures kept', 'Cache', 'Requests, 24 hours']);
+    expect((await facts()).Source).toBeTruthy();
     expect((await facts())['Pictures kept']).toMatch(/^[1-9]/);
     expect((await facts()).Covers).toBe('The globe');
     // a layer that is off: what it covers, and nothing it does not have
     await tile('test_air').locator('.picture').click();
-    await expect(tab.locator('.detail.side [data-detail="test_air"] .fact')).toHaveCount(1);
+    await expect(tab.locator('.detail.side [data-detail="test_air"] .fact')).toHaveCount(2);
     await expect(tab.locator('.detail.side ha-button[data-action="clear-layer"]')).toHaveCount(0);
     await page.screenshot({ path: 'test-results/weather-layers-gallery.png', fullPage: true });
 
@@ -413,6 +414,10 @@ test('the Layers sub-tab: tiles with the layers that are on first; a pick shows 
     await tab.locator('.layer-filter ha-button', { hasText: 'Fields' }).click();
     await expect(tile('test_air')).toBeVisible();
     await expect(tile('test_clouds')).toHaveCount(0);
+    // by how a layer runs: the ones a display shows
+    await tab.locator('.layer-filter ha-button', { hasText: /^\s*In use/ }).click();
+    await expect(tile('test_clouds')).toBeVisible();
+    await expect(tile('test_air')).toHaveCount(0);
     await tab.locator('.layer-filter ha-button', { hasText: 'All' }).click();
 
     // Clear asks first: Cancel keeps the pictures, Clear deletes them
