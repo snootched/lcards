@@ -13,7 +13,7 @@ const ROWS = '60px minmax(0, 1fr) 200px';
 const COLUMNS = '240px minmax(0, 1fr) 300px';
 const NAMES = ['title', 'layers', 'map', 'alert', 'deck'];
 
-async function mount(page, kind) {
+async function mount(page, kind, columns = COLUMNS) {
     await page.setViewportSize({ width: 1000, height: 800 });
     await mountCase(page, 'button-lozenge'); // loads the bundle
     await page.evaluate(async ({ kind, AREAS, ROWS, COLUMNS, NAMES }) => {
@@ -53,7 +53,7 @@ async function mount(page, kind) {
         const grid = host.shadowRoot.querySelector('#grid-root');
         [...grid.children].filter((el) => el.tagName === 'DRAWER-CARD').forEach((el, i) => { el.id = NAMES[i]; });
         window.__host = host;
-    }, { kind, AREAS, ROWS, COLUMNS, NAMES });
+    }, { kind, AREAS, ROWS, COLUMNS: columns, NAMES });
 }
 
 const write = (page, values) => page.evaluate((v) => /** @type {any} */ (window).lcards.core.consoleStateService.set('drawers_test', v), values);
@@ -121,6 +121,25 @@ for (const kind of ['view', 'card']) {
         expect(opening.first).toBeGreaterThan(0);
         expect(opening.first).toBeLessThan(240);
         expect(opening.drawn).toBe(true);
+    });
+
+    test(`${kind}: a drawer in any unit (clamp, %) opens with its cards held at their open size, not squeezed`, async ({ page }) => {
+        await mount(page, kind, 'clamp(120px, 22%, 400px) minmax(0, 1fr) 30%');
+        await write(page, { 'drawer.layers': true });
+        await page.waitForTimeout(120);
+        const mid = await page.evaluate(() => {
+            const grid = window.__host.shadowRoot.querySelector('#grid-root');
+            return { track: parseFloat(getComputedStyle(grid).gridTemplateColumns), card: Math.round(grid.querySelector('#layers').getBoundingClientRect().width) };
+        });
+        // part way: the column is still opening, the card already has its whole width (22% of 1000)
+        expect(mid.track).toBeGreaterThan(0);
+        expect(mid.track).toBeLessThan(220);
+        expect(mid.card).toBe(220);
+        await settle(page);
+        const end = await measure(page);
+        expect(end.columns).toBe('220px 480px 300px');
+        // released: the card follows its column again
+        expect(await page.evaluate(() => window.__host.shadowRoot.querySelector('#grid-root #layers').style.width)).toBe('');
     });
 
     test(`${kind}: under reduced motion the tracks change at once`, async ({ page }) => {

@@ -82,12 +82,13 @@ export function closedAreas(specs, { keyValue, stateOf } = {}) {
 /**
  * How an area's cards hold still while its one row or column opens or closes: the axis
  * that moves, the edge they stay on (the grid's outer edge for a first or last track),
- * and their open size when the track says it in px.
+ * and the track's place in its list. The open size itself is measured (any unit: fr,
+ * %, clamp(), viewport units).
  * @param {string} area
  * @param {string[][]} areas - the area matrix
  * @param {{ rows: string[], columns: string[] }} before - the tracks as they were
  * @param {{ rows: string[], columns: string[] }} after - the tracks they glide to
- * @returns {{ axis: 'x' | 'y', anchor: 'start' | 'end', opening: boolean, size: number | null } | null} null
+ * @returns {{ axis: 'x' | 'y', anchor: 'start' | 'end', opening: boolean, index: number } | null} null
  *   when no single track of the area opens or closes
  */
 export function areaWipe(area, areas, before, after) {
@@ -99,9 +100,7 @@ export function areaWipe(area, areas, before, after) {
     const y = b.r2 - b.r1 === 1 && moves(before.rows, after.rows, b.r1);
     if (x === y) return null;
     const [was, now, i] = x ? [before.columns, after.columns, b.c1] : [before.rows, after.rows, b.r1];
-    const opening = was[i] === '0px';
-    const px = /^(\d+(?:\.\d+)?)px$/.exec(now[i].trim());
-    return { axis: x ? 'x' : 'y', anchor: i === now.length - 1 && i > 0 ? 'end' : 'start', opening, size: opening && px ? Number(px[1]) : null };
+    return { axis: x ? 'x' : 'y', anchor: i === now.length - 1 && i > 0 ? 'end' : 'start', opening: was[i] === '0px', index: i };
 }
 
 export class LayoutAreaVisible {
@@ -225,15 +224,25 @@ export class LayoutAreaVisible {
             else if (!waiting) el.setAttribute(CLOSED, '');
         }
         if (!glide) return;
-        grid.setAttribute(MOVING, '');
         clearTimeout(this._timer);
         this._release();
-        const ms = (parseFloat(getComputedStyle(grid).transitionDuration) || 0) * 1000;
-        if (was && ms > 0) {
+        /** @type {{ area: string, wipe: NonNullable<ReturnType<typeof areaWipe>> }[]} */
+        const wipes = [];
+        if (was) {
             for (const area of new Set([...closed, .../** @type {Set<string>} */ (before)])) {
                 if (closed.has(area) === /** @type {Set<string>} */ (before).has(area)) continue;
                 const wipe = areaWipe(area, tracks.areas, was, tracks);
-                if (wipe) for (const item of all) if (item.el && item.area === area) this._hold(item.el, wipe, ms);
+                if (wipe) wipes.push({ area, wipe });
+            }
+        }
+        // before the grid can glide: reading the tracks' sizes writes them for a moment
+        const open = wipes.some(({ wipe }) => wipe.opening) ? this._measure(grid, tracks) : null;
+        grid.setAttribute(MOVING, '');
+        const ms = (parseFloat(getComputedStyle(grid).transitionDuration) || 0) * 1000;
+        if (ms > 0) {
+            for (const { area, wipe } of wipes) {
+                const size = wipe.opening ? open?.[wipe.axis === 'x' ? 'columns' : 'rows'][wipe.index] : undefined;
+                for (const item of all) if (item.el && item.area === area) this._hold(item.el, wipe, ms, size);
             }
         }
         this._timer = setTimeout(() => {
@@ -250,12 +259,13 @@ export class LayoutAreaVisible {
      * @param {HTMLElement} el
      * @param {NonNullable<ReturnType<typeof areaWipe>>} wipe
      * @param {number} ms
+     * @param {number} [open] - an opening area's size, px (a closing one is measured as it stands)
      * @private
      */
-    _hold(el, wipe, ms) {
+    _hold(el, wipe, ms, open) {
         const rect = el.getBoundingClientRect();
-        const size = wipe.opening ? wipe.size : wipe.axis === 'x' ? rect.width : rect.height;
-        if (!size) return;
+        const size = wipe.opening ? open : wipe.axis === 'x' ? rect.width : rect.height;
+        if (!size || !Number.isFinite(size)) return;
         const [length, self] = wipe.axis === 'x' ? ['width', 'justify-self'] : ['height', 'align-self'];
         const styles = { [length]: el.style.getPropertyValue(length), [self]: el.style.getPropertyValue(self) };
         el.style.setProperty(length, `${size}px`);
@@ -271,6 +281,28 @@ export class LayoutAreaVisible {
             ? el.animate(frames.map((clipPath) => ({ clipPath })), { duration: ms, easing: 'ease-in-out', fill: 'forwards' })
             : null;
         this._held.set(el, { styles, animation });
+    }
+
+    /**
+     * The sizes the tracks are about to have, in px, as the browser lays them out: an
+     * opening area's cards are held at theirs. The tracks are written, read and put
+     * back in one step (the grid has no transition yet), so nothing is drawn of it.
+     * @param {HTMLElement} grid
+     * @param {{ rows: string[], columns: string[] }} tracks
+     * @returns {{ rows: number[], columns: number[] }}
+     * @private
+     */
+    _measure(grid, tracks) {
+        const keep = [grid.style.gridTemplateColumns, grid.style.gridTemplateRows];
+        grid.style.gridTemplateColumns = tracks.columns.join(' ');
+        grid.style.gridTemplateRows = tracks.rows.join(' ');
+        const computed = getComputedStyle(grid);
+        const sizes = (/** @type {string} */ list) => list.split(/\s+/).map(parseFloat);
+        const out = { columns: sizes(computed.gridTemplateColumns), rows: sizes(computed.gridTemplateRows) };
+        [grid.style.gridTemplateColumns, grid.style.gridTemplateRows] = keep;
+        // the glide starts from the tracks as they were
+        void grid.offsetWidth;
+        return out;
     }
 
     /** Give the held cards their own sizes back. @private */

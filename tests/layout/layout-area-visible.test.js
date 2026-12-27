@@ -46,13 +46,13 @@ test('a wipe: the track that moves, the edge the cards stay on and the open size
     const open = { rows: ['60px', 'minmax(0, 1fr)', '200px'], columns: ['240px', 'minmax(0, 1fr)', '300px'] };
     const shut = (rows, columns) => ({ rows: open.rows.map((t, i) => (rows.includes(i) ? '0px' : t)), columns: open.columns.map((t, i) => (columns.includes(i) ? '0px' : t)) });
     // the first column: the cards stay on the grid's left edge
-    assert.deepEqual(areaWipe('layers', areas, open, shut([], [0])), { axis: 'x', anchor: 'start', opening: false, size: null });
-    assert.deepEqual(areaWipe('layers', areas, shut([], [0]), open), { axis: 'x', anchor: 'start', opening: true, size: 240 });
+    assert.deepEqual(areaWipe('layers', areas, open, shut([], [0])), { axis: 'x', anchor: 'start', opening: false, index: 0 });
+    assert.deepEqual(areaWipe('layers', areas, shut([], [0]), open), { axis: 'x', anchor: 'start', opening: true, index: 0 });
     // the last column and the last row: on the right and bottom edges
-    assert.deepEqual(areaWipe('alert', areas, shut([], [2]), open), { axis: 'x', anchor: 'end', opening: true, size: 300 });
-    assert.deepEqual(areaWipe('deck', areas, open, shut([2], [])), { axis: 'y', anchor: 'end', opening: false, size: null });
-    // a track that is not a length has no size to open at: the caller measures a closing one only
-    assert.equal(areaWipe('map', areas, shut([], [1]), open)?.size, null);
+    assert.deepEqual(areaWipe('alert', areas, shut([], [2]), open), { axis: 'x', anchor: 'end', opening: true, index: 2 });
+    assert.deepEqual(areaWipe('deck', areas, open, shut([2], [])), { axis: 'y', anchor: 'end', opening: false, index: 2 });
+    // a track in any unit: the size is measured, not read from the track
+    assert.deepEqual(areaWipe('map', areas, shut([], [1]), open), { axis: 'x', anchor: 'start', opening: true, index: 1 });
     // nothing of the area's own moves, an area that spans the moving tracks, an unknown area
     assert.equal(areaWipe('layers', areas, open, shut([], [2])), null);
     assert.equal(areaWipe('title', areas, open, shut([], [0])), null);
