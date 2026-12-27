@@ -22,7 +22,8 @@ const starter = /** @type {any} */ (layoutStarterById('weather_console'));
 const build = (typed = {}, ctx = { catalogue }) => starter.build(layoutStarterParams(starter, typed), ctx);
 /** Every card in a layout, nested layout cards included */
 /** A globe's reticles: its points without the ones that only carry a place's card */
-const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card);
+// (a place's or a tracker's own marks: not a card's carrier, and not one of the points the camera looks at)
+const reticles = (globe) => (globe['points'] ?? []).filter((p) => !p.card && !/_focus_/.test(p.id));
 const flat = (cards) => cards.flatMap((c) => [c, ...(Array.isArray(c.cards) ? flat(c.cards) : [])]);
 
 test('the registry: every starter has what a gallery shows and a builder', () => {
@@ -343,9 +344,20 @@ test('zoom levels: a slider over the named levels with a step either side, a reg
     // the globe fades out as the regional map fades in; the street map takes over from that
     const [earth, region, streets] = globe.objects;
     assert.deepEqual(earth.opacity, { map_range: { key: 'view.level', input: [0, 1], output: [1, 0], default: 1 } });
-    assert.deepEqual([region.type, region.latlon, region.endless, region.detail], ['map', { point_key: 'place.point', point: 'wx_place_home' }, true, 'medium']);
+    // (the regional map keeps the first place as its centre: the camera flies across it to what is selected)
+    assert.deepEqual([region.type, region.latlon, region.endless, region.detail], ['map', { point: 'wx_place_home' }, true, 'medium']);
     assert.deepEqual(region.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } });
-    assert.deepEqual([streets.type, streets.render, streets.latlon], ['map', 'streets', { point_key: 'place.point', point: 'wx_place_home' }]);
+    // (the street map is of what the camera looks at, and stands at that spot of the regional map)
+    assert.deepEqual([streets.type, streets.render, streets.latlon, streets.at], ['map', 'streets', { point: 'wx_focus_place' }, 'wx_focus_place']);
+    // where the camera looks: a point that stands where the selected place stands, on the regional map and on the globe
+    const focus = globe.points.filter((p) => /_focus_/.test(p.id));
+    assert.deepEqual(focus.map((p) => [p.id, p.object, p.latlon, p.marker]), [
+        ['wx_focus_place', 'wx_region', { point_key: 'place.point', point: 'wx_place_home' }, 'none'],
+        ['wx_focus_earth', 'wx_earth', { point: 'wx_focus_place' }, 'none']
+    ]);
+    // the map views target it (a place change is a flight across the map); the globe views stand over it (the globe turns)
+    assert.deepEqual([globe.camera.views.region.target, globe.camera.views.local.target], ['wx_focus_place', 'wx_focus_place']);
+    assert.deepEqual([globe.camera.views.orbit.target, globe.camera.views.orbit.over, globe.camera.views.close.over], [[0, 0, 0], 'wx_focus_earth', 'wx_focus_earth']);
     assert.deepEqual(streets.opacity, { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } });
     // the weather is on the regional map too, on the same keys as the globe's (clouds are not lit there: a map has no night side)
     assert.deepEqual(region.layers.map((l) => [l.id, l.opacity, l.visible]), earth.layers.map((l) => [l.id, l.opacity, l.visible]));
@@ -711,13 +723,17 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.deepEqual([tab.preset, tab.text.label.content, tab.tap_action, tab.view_layout['grid-area']], ['toggle-tab', 'TRACKERS · 2', { action: 'set-state', key: 'trackers.on', toggle: true, default: true }, 'trackers']);
     // a dot with its name on each level's map (not a place's brackets), while TRACKERS is on; a tap selects it
     const dots = globe.points.filter((p) => /^wx_tracker_\d_anna$/.test(p.id));
-    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 13 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', key: 'tracker', value: 'anna' }]));
+    assert.deepEqual(dots.map((p) => [p.object, p.marker, p.label, p.latlon, p.tap_action]), ['wx_earth', 'wx_region', 'wx_streets'].map((object) => [object, { shape: 'dot', size: 13 }, 'ANNA', { entity: 'person.anna' }, { action: 'set-state', values: { tracker: 'anna', 'tracker.point': 'wx_tracker_0_anna' } }]));
     assert.deepEqual(dots[1].visible, { when: [{ key: 'trackers.on', state: true, default: true }, { key: 'view.level', above: 0.5, below: 1.5, default: false }] });
     assert.deepEqual(dots[1].selected, { when: { key: 'tracker', state: 'anna', default: false } });
     // its card, on a point of its own, while it is the selected one: who, where, how far and how old; a tap puts it away
     const pinned = globe.points.find((p) => p.id === 'wx_tcard_1_anna');
     assert.deepEqual(pinned.visible.when[0], { key: 'tracker', state: 'anna', default: false });
-    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', true, 'person.anna', { action: 'set-state', key: 'tracker', value: null }]);
+    assert.deepEqual([pinned.card.show, pinned.card.leader, pinned.card.card.entity, pinned.card.card.tap_action], ['always', true, 'person.anna', { action: 'set-state', values: { tracker: null, 'tracker.point': null } }]);
+    // the camera goes to it: its point is named in a key of this display's own, and a point stands where it stands,
+    // with the selected place's beside it for when no card is open
+    assert.deepEqual(out.declaration.keys['tracker.point'], { type: 'string', default: null, saved: false });
+    assert.deepEqual(globe.points.find((p) => p.id === 'wx_focus_tracker').latlon, { point_key: 'tracker.point', point: 'wx_focus_place' });
     assert.equal(pinned.card.card.text.label.content, '● {entity.attributes.friendly_name}');
     assert.match(pinned.card.card.text.value.content, /AWAY/);
     assert.match(pinned.card.card.text.more.content, /KM FROM HOME/);
@@ -726,7 +742,7 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     // the strip: the places, a gap, then a tile for each tracker
     const strip = cards.find((c) => c.id === 'wx_strip');
     assert.deepEqual(strip.cards.slice(-3).map((c) => c.id), ['wx_strip_gap', 'wx_strip_tracker_anna', 'wx_strip_tracker_car']);
-    assert.deepEqual(strip.cards.at(-1).tap_action, { action: 'set-state', key: 'tracker', value: 'car' });
+    assert.deepEqual(strip.cards.at(-1).tap_action, { action: 'set-state', values: { tracker: 'car', 'tracker.point': 'wx_tracker_0_car' } });
     assert.equal(strip.layout['grid-template-columns'].split(' ').filter((t) => t === '8px').length, 1);
     assert.deepEqual(issues({ views: [out.view] }), []);
     // none asked for: no switch, no key, no dots; the phone arrangement has none
@@ -734,6 +750,19 @@ test('people and devices: a switch on the rail, a dot on each level, a card on a
     assert.equal(flat(plain.view.cards).find((c) => c.id === 'wx_trackers'), undefined);
     assert.equal(plain.declaration.keys['trackers.on'], undefined);
     assert.equal(build({ console_id: 'wx', places: PLACES, trackers: 'person.anna', arrangement: 'phone' }).declaration.keys['trackers.on'], undefined);
+    // with alerts as well the camera looks at: the alert being read, else the tracker whose card is open, else the selected place
+    const all = flat(build({ console_id: 'wx', places: PLACES, trackers: 'person.anna', alerts: 'alerts_canada' }).view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.deepEqual(all.points.filter((p) => /_focus_/.test(p.id)).map((p) => [p.id, p.object, p.latlon]), [
+        ['wx_focus_place', 'wx_region', { point_key: 'place.point', point: 'wx_place_home' }],
+        ['wx_focus_tracker', 'wx_region', { point_key: 'tracker.point', point: 'wx_focus_place' }],
+        ['wx_focus_alert', 'wx_region', { point_key: 'alert.point', point: 'wx_focus_tracker' }],
+        ['wx_focus_earth', 'wx_earth', { point: 'wx_focus_alert' }]
+    ]);
+    assert.deepEqual([all.camera.views.region.target, all.camera.views.orbit.over, all.objects.find((o) => o.id === 'wx_streets').at], ['wx_focus_alert', 'wx_focus_earth', 'wx_focus_alert']);
+    // the globe alone (no zoom levels): the chain stands on the globe, and the globe view stands over its last point
+    const alone = flat(build({ console_id: 'wx', places: PLACES, alerts: 'alerts_canada', zoom: 'none' }).view.cards).find((c) => c.type === 'custom:lcards-astrometrics-card');
+    assert.deepEqual(alone.points.filter((p) => /_focus_/.test(p.id)).map((p) => [p.id, p.object]), [['wx_focus_place', 'wx_earth'], ['wx_focus_alert', 'wx_earth']]);
+    assert.equal(alone.camera.views.orbit.over, 'wx_focus_alert');
 });
 
 test('alert areas and lightning are asked for: none unless a feed covers home, or this Home Assistant has lightning', () => {

@@ -228,6 +228,15 @@ test('a pan: the map keeps its centre and the camera flies to the place a key na
     const landed = await target();
     expect(landed[3]).toBeCloseTo(80, 3);
     expect(landed[4]).toBeCloseTo(90, 3);
+    // a picture over the map reaches as far as the land under it: past the view by a margin, so no
+    // edge of it shows in a corner after a flight that ends just short of the next working out
+    const covered = await info(page);
+    expect(covered.pictures).toEqual(covered.land.rect);
+    const view = await scene(page, (card) => { const d = card._scene.debug(); const half = Math.tan((d.keys.fov / 2) * Math.PI / 180) * d.keys.distance; const el = card.renderRoot?.querySelector('canvas') ?? card.querySelector('canvas'); const aspect = el ? el.clientWidth / el.clientHeight : 2; return { x0: d.keys.tx - half * aspect, x1: d.keys.tx + half * aspect, z0: d.keys.tz - half, z1: d.keys.tz + half }; });
+    expect(covered.pictures.x0).toBeLessThan(view.x0);
+    expect(covered.pictures.x1).toBeGreaterThan(view.x1);
+    expect(covered.pictures.z0).toBeLessThan(view.z0);
+    expect(covered.pictures.z1).toBeGreaterThan(view.z1);
     // the map was not built again: it is still centred where it was, and the first place is still on it
     expect((await info(page)).centre[0]).toBeCloseTo(43.65, 2);
     expect(await builds()).toBe(built);

@@ -192,7 +192,10 @@ export function buildMap(cfg, ctx) {
     // Pictures over the map (`layers`, as on a sphere: weather from the catalogue, or files):
     // the sphere's own layer set, on a surface whose corners know their latitude and longitude
     const pictures = new BufferGeometry();
+    /** @type {import('./map-geometry.js').PlaneRect | null} what the pictures cover now */
+    let pictureRect = null;
     const coverPictures = (/** @type {import('./map-geometry.js').PlaneRect} */ rect) => {
+        pictureRect = rect;
         const surface = pictureSurface(frame, rect);
         pictures.setAttribute('position', new Float32BufferAttribute(surface.positions, 3));
         pictures.setAttribute('uv', new Float32BufferAttribute(surface.uvs, 2));
@@ -635,9 +638,11 @@ export function buildMap(cfg, ctx) {
                     // on a plane, a camera far enough to see all of it draws what the span asks for, no less
                     const z = zoomForView(frame, edge ? Math.min(w, width) : w, wantZ);
                     nameRect = rect;
-                    if (layered && !edge) coverPictures(rect);
-                    // (past the rectangle by a fifth of the view: the view moves a tenth before this runs again)
-                    if (land && !edge) coverLand(rectMeet({ x0: rect.x0 - w * 0.2, z0: rect.z0 - w * 0.2, x1: rect.x1 + w * 0.2, z1: rect.z1 + w * 0.2 }, world) ?? rect);
+                    // (past the rectangle by a fifth of the view: the view moves a tenth before this runs again.
+                    // The pictures too: a flight that ended just short of that left a picture's edge in a corner)
+                    const past = rectMeet({ x0: rect.x0 - w * 0.2, z0: rect.z0 - w * 0.2, x1: rect.x1 + w * 0.2, z1: rect.z1 + w * 0.2 }, world) ?? rect;
+                    if (layered && !edge) coverPictures(past);
+                    if (land && !edge) coverLand(past);
                     if (streets) streetShow(rect);
                     else show(tilesForRect(frame, rect, z, { limit: MAX_SHOWN, centre: edge ? undefined : centre }), z);
                 }
@@ -717,7 +722,7 @@ export function buildMap(cfg, ctx) {
         let drawn = 0, missing = 0, pieces = 0, triangles = 0;
         for (const key of want.keys()) { if (shown.has(key)) drawn++; else if (failed.has(key)) missing++; }
         for (const entry of shown.values()) if (entry.group.visible) { pieces += entry.pieces; triangles += entry.triangles; }
-        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), land: land ? { shown: land.visible, rect: landRect } : null, world: endless ? world : null, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
+        return { street: streets ? { state: streetWas || 'idle', shown: streetMesh.visible, want: streetWant } : null, rings: rings.children.length, known: !!known, credited: credited(), retries: [...failed.values()].reduce((n, f) => Math.max(n, f.tries), streetTries), pictures: layered ? pictureRect : null, land: land ? { shown: land.visible, rect: landRect } : null, world: endless ? world : null, tiles: want.size, drawn, missing, pieces, triangles, names: namesCount, zoom: wantZ, level, held: shown.size, keys: [...want.keys()], span: spanKm, centre: [lat, lon] };
     };
     out.dispose = () => { gone = true; landGeometry.dispose(); landMaterial?.dispose(); layered?.dispose(); pictures.dispose(); street?.release(); streetTexture?.dispose(); streetGeometry.dispose(); streetMaterial.dispose(); };
     return out;

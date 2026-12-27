@@ -816,20 +816,15 @@ cards:
             - 0
           yaw: -100
           tilt: 40
+          over: weather_console_focus_earth
           distance: 62
         region:
-          target:
-            - 0
-            - 0
-            - 0
+          target: weather_console_focus_alert
           yaw: 0
           tilt: 65
           distance: 72
         local:
-          target:
-            - 0
-            - 0
-            - 0
+          target: weather_console_focus_alert
           yaw: 0
           tilt: 60
           distance: 60
@@ -840,6 +835,7 @@ cards:
             - 0
           yaw: -100
           tilt: 40
+          over: weather_console_focus_earth
           distance: 38
     backdrop:
       stars:
@@ -1931,8 +1927,9 @@ cards:
               default: true
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_shuttle
+          values:
+            tracker: lcards_demo_shuttle
+            tracker.point: weather_console_tracker_0_lcards_demo_shuttle
       - id: weather_console_tcard_0_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -2014,8 +2011,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -2048,8 +2046,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_shuttle
+          values:
+            tracker: lcards_demo_shuttle
+            tracker.point: weather_console_tracker_0_lcards_demo_shuttle
       - id: weather_console_tcard_1_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -2131,8 +2130,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -2164,8 +2164,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_shuttle
+          values:
+            tracker: lcards_demo_shuttle
+            tracker.point: weather_console_tracker_0_lcards_demo_shuttle
       - id: weather_console_tcard_2_lcards_demo_shuttle
         entity: device_tracker.lcards_demo_shuttle
         latlon:
@@ -2246,8 +2247,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2280,8 +2282,9 @@ cards:
               default: true
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_away_team
+          values:
+            tracker: lcards_demo_away_team
+            tracker.point: weather_console_tracker_0_lcards_demo_away_team
       - id: weather_console_tcard_0_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2363,8 +2366,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2397,8 +2401,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_away_team
+          values:
+            tracker: lcards_demo_away_team
+            tracker.point: weather_console_tracker_0_lcards_demo_away_team
       - id: weather_console_tcard_1_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2480,8 +2485,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2513,8 +2519,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_away_team
+          values:
+            tracker: lcards_demo_away_team
+            tracker.point: weather_console_tracker_0_lcards_demo_away_team
       - id: weather_console_tcard_2_lcards_demo_away_team
         entity: device_tracker.lcards_demo_away_team
         latlon:
@@ -2595,8 +2602,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2629,8 +2637,9 @@ cards:
               default: true
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_runabout
+          values:
+            tracker: lcards_demo_runabout
+            tracker.point: weather_console_tracker_0_lcards_demo_runabout
       - id: weather_console_tcard_0_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2712,8 +2721,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2746,8 +2756,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_runabout
+          values:
+            tracker: lcards_demo_runabout
+            tracker.point: weather_console_tracker_0_lcards_demo_runabout
       - id: weather_console_tcard_1_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2829,8 +2840,9 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
       - id: weather_console_tracker_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2862,8 +2874,9 @@ cards:
               default: false
         tap_action:
           action: set-state
-          key: tracker
-          value: lcards_demo_runabout
+          values:
+            tracker: lcards_demo_runabout
+            tracker.point: weather_console_tracker_0_lcards_demo_runabout
       - id: weather_console_tcard_2_lcards_demo_runabout
         entity: device_tracker.lcards_demo_runabout
         latlon:
@@ -2944,8 +2957,32 @@ cards:
                 color: theme:colors.card.buttonOn
             tap_action:
               action: set-state
-              key: tracker
-              value: null
+              values:
+                tracker: null
+                tracker.point: null
+      - id: weather_console_focus_place
+        latlon:
+          point_key: place.point
+          point: weather_console_place_toronto
+        object: weather_console_region
+        marker: none
+      - id: weather_console_focus_tracker
+        latlon:
+          point_key: tracker.point
+          point: weather_console_focus_place
+        object: weather_console_region
+        marker: none
+      - id: weather_console_focus_alert
+        latlon:
+          point_key: alert.point
+          point: weather_console_focus_tracker
+        object: weather_console_region
+        marker: none
+      - id: weather_console_focus_earth
+        latlon:
+          point: weather_console_focus_alert
+        object: weather_console_earth
+        marker: none
     objects:
       - type: sphere
         id: weather_console_earth
@@ -3062,7 +3099,6 @@ cards:
       - type: map
         id: weather_console_region
         latlon:
-          point_key: place.point
           point: weather_console_place_toronto
         span: 1500
         size: 60
@@ -3173,9 +3209,9 @@ cards:
       - type: map
         id: weather_console_streets
         render: streets
+        at: weather_console_focus_alert
         latlon:
-          point_key: place.point
-          point: weather_console_place_toronto
+          point: weather_console_focus_alert
         span: 8
         size: 60
         endless: true
@@ -3901,8 +3937,9 @@ cards:
                     default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
-              key: tracker
-              value: lcards_demo_shuttle
+              values:
+                tracker: lcards_demo_shuttle
+                tracker.point: weather_console_tracker_0_lcards_demo_shuttle
           - type: custom:lcards-button
             id: weather_console_strip_tracker_lcards_demo_away_team
             console: weather_console
@@ -3947,8 +3984,9 @@ cards:
                     default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
-              key: tracker
-              value: lcards_demo_away_team
+              values:
+                tracker: lcards_demo_away_team
+                tracker.point: weather_console_tracker_0_lcards_demo_away_team
           - type: custom:lcards-button
             id: weather_console_strip_tracker_lcards_demo_runabout
             console: weather_console
@@ -3993,8 +4031,9 @@ cards:
                     default: theme:colors.card.buttonOff
             tap_action:
               action: set-state
-              key: tracker
-              value: lcards_demo_runabout
+              values:
+                tracker: lcards_demo_runabout
+                tracker.point: weather_console_tracker_0_lcards_demo_runabout
       - type: custom:lcards-layout-card
         id: weather_console_readings
         console: weather_console

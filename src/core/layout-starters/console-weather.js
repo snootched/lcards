@@ -269,6 +269,8 @@ export function consoleDeclaration(layers, scope, places = [], zoom = null, extr
   if (extras.trackers) {
     keys['trackers.on'] = { type: 'boolean', default: true };
     keys.tracker = { type: 'string', default: null, saved: false };
+    // (the point of the one whose card is open: the camera goes to it)
+    keys['tracker.point'] = { type: 'string', default: null, saved: false };
   }
   // the drawers are never saved: a display opens at rest, the map alone
   for (const drawer of extras.drawers ?? []) keys[`drawer.${drawer}`] = { type: 'boolean', default: false, saved: false };
@@ -618,7 +620,8 @@ export default {
           color: { default: 'theme:colors.ui.secondary', selected: 'theme:colors.ui.tertiary' },
           selected: { when: { key: 'tracker', state: t.id, default: false } },
           visible: { when: [trackersShown, ...(levels ? [trackerLevels[level]] : [])] },
-          tap_action: { action: 'set-state', key: 'tracker', value: t.id }
+          // (and its point, which the camera goes to)
+          tap_action: { action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}` } }
         },
         {
           id: `${id}_tcard_${level}_${t.id}`, ...at, object, ...extra, marker: 'none', overlap: true, color: 'theme:colors.ui.tertiary',
@@ -636,13 +639,33 @@ export default {
                 more: { content: FAR, show: true, position: 'bottom-left', font_size: T.fine, color: OFF }
               },
               style: { card: { color: { background: 'var(--primary-background-color)' } }, border: { color: ON } },
-              tap_action: { action: 'set-state', key: 'tracker', value: null }
+              tap_action: { action: 'set-state', values: { tracker: null, 'tracker.point': null } }
             }
           }
         }
       ];
       return [...on(0, `${id}_earth`, { alt: 0.3 }), ...(levels && places.length ? on(1, `${id}_region`) : []), ...(levels > 1 && places.length ? on(2, `${id}_streets`) : [])];
     });
+
+    // ── Where the camera looks: the alert being read, else the tracker whose card is open, else the
+    // selected place. One point stands where that one stands (a chain of stand-ins, each with the next
+    // beside it for when its key is empty); the map views target it, so selecting anything pans the
+    // map to it, and the globe view stands over it, so the globe turns to it. The regional map keeps
+    // its centre: a place change is a flight across it, not a new map. ──
+    const focusOn = hasRegion ? `${id}_region` : `${id}_earth`;
+    const focusChain = places.length ? [
+      { id: `${id}_focus_place`, latlon: { point_key: 'place.point', point: pointOf(places[0]) } },
+      ...(trackers.length ? [{ id: `${id}_focus_tracker`, latlon: { point_key: 'tracker.point', point: `${id}_focus_place` } }] : []),
+      ...(feed ? [{ id: `${id}_focus_alert`, latlon: { point_key: 'alert.point', point: trackers.length ? `${id}_focus_tracker` : `${id}_focus_place` } }] : [])
+    ] : [];
+    /** The last of the chain: what the camera looks at */
+    const focusId = focusChain.length ? focusChain[focusChain.length - 1].id : null;
+    const focusPoints = focusId ? [
+      ...focusChain.map((f) => ({ ...f, object: focusOn, marker: 'none' })),
+      // (the same place on the globe, for the globe view to stand over)
+      ...(hasRegion ? [{ id: `${id}_focus_earth`, latlon: { point: focusId }, object: `${id}_earth`, marker: 'none' }] : [])
+    ] : [];
+    const overId = focusId ? (hasRegion ? `${id}_focus_earth` : focusId) : null;
 
     // ── The globe ──
     const globe = {
@@ -653,11 +676,12 @@ export default {
         // with zoom levels the view follows the level the buttons write
         view: levels ? { key: 'view.level', views: ['orbit', 'region', ...(levels > 1 ? ['local'] : [])] } : 'orbit',
         views: {
-          orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, distance: Math.round(R * 3.1) },
+          // (over the selected place, and home's angle until that place is known)
+          orbit: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 3.1) },
           // (the maps lie flat where the globe is, north away from the camera)
-          ...(levels ? { region: { target: [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6) } } : {}),
-          ...(levels > 1 ? { local: { target: [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3) } } : {}),
-          close: { target: [0, 0, 0], yaw: lon, tilt: lat, distance: Math.round(R * 1.9) }
+          ...(levels ? { region: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 65, distance: Math.round(R * 3.6) } } : {}),
+          ...(levels > 1 ? { local: { target: hasRegion && focusId ? focusId : [0, 0, 0], yaw: 0, tilt: 60, distance: Math.round(R * 3) } } : {}),
+          close: { target: [0, 0, 0], yaw: lon, tilt: lat, ...(overId ? { over: overId } : {}), distance: Math.round(R * 1.9) }
         }
       },
       backdrop: { stars: { count: 1000 } },
@@ -729,7 +753,7 @@ export default {
             ...(levels ? cardOn(1, `${id}_region`) : []),
             ...(levels > 1 ? cardOn(2, `${id}_streets`) : [])
           ];
-        }), ...trackerPoints]
+        }), ...trackerPoints, ...focusPoints]
       } : {}),
       objects: [{
         type: 'sphere', id: `${id}_earth`, radius: R, line_width: 0,
@@ -744,17 +768,19 @@ export default {
         layers: weatherLayers(true)
       },
       ...overEarth,
-      // REGION: a map of the selected place where the globe was, with the same weather layers on
-      // the same keys. It fades in as the level goes from 0 to 1 (and out again toward 2).
+      // REGION: a map round the first place where the globe was, with the same weather layers on
+      // the same keys. It keeps that centre: the camera flies across it to whatever is selected. It
+      // fades in as the level goes from 0 to 1 (and out again toward 2).
       ...(levels && places.length ? [{
-        type: 'map', id: `${id}_region`, latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: regionWidth, size: R * 3, endless: true, detail,
+        type: 'map', id: `${id}_region`, latlon: { point: pointOf(places[0]) }, span: regionWidth, size: R * 3, endless: true, detail,
         opacity: { map_range: levels > 1 ? { key: 'view.level', input: [1, 2], output: [1, 0], zero: 0, default: 0 } : { key: 'view.level', input: [0, 1], output: [0, 1], default: 0 } },
         ...(layers.length ? { layers: weatherLayers(false) } : {})
       }] : []),
       ...overRegion,
-      // LOCAL: a street map of a few kilometres round it. It starts the first time it shows.
+      // LOCAL: a street map of a few kilometres round what the camera looks at, standing at that spot of
+      // the regional map, so the level changes on one target. It starts the first time it shows.
       ...(levels > 1 && places.length ? [{
-        type: 'map', id: `${id}_streets`, render: 'streets', latlon: { point_key: 'place.point', point: pointOf(places[0]) }, span: 8, size: R * 3, endless: true,
+        type: 'map', id: `${id}_streets`, render: 'streets', at: /** @type {string} */ (focusId), latlon: { point: /** @type {string} */ (focusId) }, span: 8, size: R * 3, endless: true,
         opacity: { map_range: { key: 'view.level', input: [1, 2], output: [0, 1], default: 0 } }
       }] : [])]
     };
@@ -1022,7 +1048,7 @@ export default {
             where: { content: WHERE, show: true, position: 'bottom-left', font_size: T.fine - 2, color: OFF }
           },
           style: { card: { color: { background: bySelected(TINT, 'var(--primary-background-color)') } }, border: { color: bySelected(ON, OFF) } },
-          tap_action: { action: 'set-state', key: 'tracker', value: t.id }
+          tap_action: { action: 'set-state', values: { tracker: t.id, 'tracker.point': `${id}_tracker_0_${t.id}` } }
         };
       })]
     };

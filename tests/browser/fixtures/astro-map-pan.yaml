@@ -47,3 +47,8 @@ objects:
     span: 1300
     size: 60
     endless: true
+    # a picture over the map (a built-in Earth map stands in for a weather picture)
+    layers:
+      - id: picture
+        src: builtin:earth_blue_marble
+        opacity: 0.5
