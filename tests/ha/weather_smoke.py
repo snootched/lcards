@@ -190,6 +190,11 @@ def dev_catalogue(base):
                          "fetch": {**wms, "version": "1.3.0", "params": {"LAYERS": "air", "TIME": "{time}", "DIM_REFERENCE_TIME": "{run}"}},
                          "time": {"mode": "forecast", "basis": "valid", "step": "PT1H", "run_step": "PT12H", "discover": "capabilities", "future": "P2D", "max_gap": "PT3H"},
                          "refresh": 60, "history": "P1D", "size": [64, 32], "coverage": "global"},
+            # (a picture a day that fills in through the day: renew)
+            "test_fires": {"name": "Test fires", "kind": "overlay", "source": "test_source",
+                           "fetch": {**wms, "version": "1.1.1", "params": {"LAYERS": "fires", "TIME": "{time}"}},
+                           "time": {"mode": "dated", "basis": "observed", "step": "P1D", "lag": "PT0S", "renew": "PT0S", "past": "P3D", "max_gap": "P1D"},
+                           "refresh": 60, "history": "P1D", "size": [64, 32], "coverage": "global"},
         },
     }
 
@@ -421,14 +426,52 @@ async def main():
         await cycle(manager, "test_rain")
         check("a transparent frame for a recent time is not stored", not any(f["time"] == newest_rain for f in index["frames"]) and source.count("wms", layers="rain") == before + 1)
 
+        # A day's picture fills in: a frame taken during its day is fetched again each refresh, in turns with the history.
+        error = await manager.async_set({"layers": {"test_fires": {"enabled": True}}})
+        release_fires = manager.hold(["test_fires"])
+        # (this script has asked its one host for more in a minute than a host's budget allows)
+        manager._budget.clear()  # noqa: SLF001
+        asked_fires = lambda: source.count("wms", layers="fires")  # noqa: E731
+        await cycle(manager, "test_fires")
+        fires = manager._index("test_fires", manager.feed("test_fires"))  # noqa: SLF001
+        today = policy.floor_to(time.time(), 86400.0)
+        check("a daily layer with no lag fetches today's picture first", error is None and [f["time"] for f in fires["frames"]] == [today] and asked_fires() == 1, str([policy.iso(f["time"]) for f in fires["frames"]]))
+        await cycle(manager, "test_fires")
+        check("then yesterday's: a picture just taken is not renewed yet", sorted(f["time"] for f in fires["frames"]) == [today - 86400, today] and asked_fires() == 2, str(asked_fires()))
+        await cycle(manager, "test_fires")
+        check("with the history full and nothing due, nothing is asked", asked_fires() == 2, str(asked_fires()))
+        taken = time.time() - 58
+        next(f for f in fires["frames"] if f["time"] == today)["fetched"] = taken
+        stored = sum(1 for e in events if e.get("action") == "weather_frame" and e.get("layer") == "test_fires")
+        await cycle(manager, "test_fires")
+        again = next(f for f in fires["frames"] if f["time"] == today)
+        check("a refresh later today's picture is fetched again, and keeps its time", asked_fires() == 3 and again["fetched"] > taken + 30 and len(fires["frames"]) == 2, f"{asked_fires()} {again['fetched'] - taken}")
+        check("the renewed picture is announced like any stored frame", sum(1 for e in events if e.get("action") == "weather_frame" and e.get("layer") == "test_fires") == stored + 1)
+        next(f for f in fires["frames"] if f["time"] == today - 86400)["fetched"] = time.time() - 3600
+        await cycle(manager, "test_fires")
+        check("yesterday's picture, taken after its day ended, stands", asked_fires() == 3, str(asked_fires()))
+        release_fires()
+        await manager.async_set({"layers": {"test_fires": {"enabled": False}}})
+
         # Settings: a key never comes back; the size cap evicts; a disabled layer loses its frames.
         check("the status never holds a key", "SECRET" not in json.dumps(manager.status()))
         folder = cache.feed_dir(manager.root, "test_rain", "test_source")
         check("frames are files named by their time", any(policy.parse_frame_file(n) for n in os.listdir(folder)), str(os.listdir(folder)))
         scaled = await manager.async_frame("test_rain", None, 256)
         check("a size above the native width serves the frame as it is", scaled[0] == "frame")
+        # A look only (?peek=1): the cached picture, with no fetch and no use counted.
+        rain_index = manager._index("test_rain", manager.feed("test_rain"))  # noqa: SLF001
+        used, asked_rain = rain_index.get("last_used"), source.count("wms", layers="rain")
+        look = await manager.async_frame("test_rain", time.time() + 86400, 256, True)
+        await settle(manager, 1.0)
+        check("a look returns the picture the cache holds, whatever time is asked", look[0] == "frame" and len(look[2]) > 0 and look[3] == "test_source", str(look[0]))
+        check("a look counts no use and fetches nothing", rain_index.get("last_used") == used and source.count("wms", layers="rain") == asked_rain)
         await manager.async_clear("test_radar")
         check("clear deletes one layer's frames", not manager.frames("test_radar")["frames"] and manager.frames("test_rain")["frames"])
+        asked_radar = source.count("wms", layers="radar")
+        look = await manager.async_frame("test_radar", None, None, True)
+        await settle(manager, 1.0)
+        check("a look at a layer with no pictures finds none, and starts no fetch", look[0] == "none" and source.count("wms", layers="radar") == asked_radar, str(look[0]))
         error = await manager.async_set({"layers": {"test_rain": {"enabled": False}}})
         left = [n for n in os.listdir(folder) if policy.parse_frame_file(n)]
         check("a layer switched off loses its frames", error is None and not left, str(left))

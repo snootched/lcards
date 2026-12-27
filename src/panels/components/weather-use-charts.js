@@ -153,6 +153,36 @@ export function downloadChart(stats, metric, span, names = {}, theme = {}) {
 }
 
 /**
+ * One layer's own use over 48 hours: the megabytes it was sent each hour as bars, and its
+ * requests as a line on a scale of their own.
+ * @param {any} stats @param {string} key - the feed's counter key, `layer|source` @param {ChartTheme} [theme]
+ * @returns {Record<string, any> | null} null when the layer asked for nothing in that time
+ */
+export function layerChart(stats, key, theme = {}) {
+    const fields = stats?.feed_fields ?? [];
+    const bytesAt = fields.indexOf('bytes'), requestsAt = fields.indexOf('requests');
+    const entry = stats?.feeds?.[key];
+    if (!entry || bytesAt < 0 || requestsAt < 0) return null;
+    const colors = theme.colors ?? PREVIEW_COLORS;
+    const list = slots('hours', stats.now), rows = bySlot(entry, 'hours');
+    const requests = list.map((s) => rows.get(s)?.[requestsAt] ?? 0);
+    if (!requests.some(Boolean)) return null;
+    const megabytes = list.map((s) => Math.round(((rows.get(s)?.[bytesAt] ?? 0) / MB) * 100) / 100);
+    const { _axis, ...base } = frame(theme, list.map((s) => slotLabel(s, theme.timeZone)), ['Megabytes', 'Requests']);
+    return {
+        ...base, color: [colors[1], colors[0]],
+        yAxis: [
+            _axis({ minInterval: 0, axisLabel: { color: base.textStyle.color, formatter: '{value} MB' } }),
+            _axis({ position: 'right', splitLine: { show: false } })
+        ],
+        series: [
+            { id: 'bytes', name: 'Megabytes', type: 'bar', barMaxWidth: 14, data: megabytes, itemStyle: { color: colors[1] }, tooltip: { valueFormatter: (/** @type {any} */ v) => `${v} MB` } },
+            { id: 'requests', name: 'Requests', type: 'line', yAxisIndex: 1, showSymbol: false, data: requests, lineStyle: { color: colors[0], width: 2 }, itemStyle: { color: colors[0] } }
+        ]
+    };
+}
+
+/**
  * The cache: what each layer holds now and about what it holds when full, and all of them
  * together against the cache's size.
  * @param {any} stats @param {{ catalogue?: any }} [names] @param {ChartTheme} [theme]

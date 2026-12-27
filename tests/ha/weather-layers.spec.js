@@ -313,6 +313,144 @@ test('Use: what a feed asked for and holds is counted, with the limits; administ
     await expect(admin.call({ type: 'lcards/weather/cache/delete_left_over', layer: 'test_clouds', source: 'test_source' })).rejects.toThrow(/Not a left-over folder/);
 });
 
+test('a look at a layer (?peek=1): the picture the cache holds, with no fetch and no use counted', async () => {
+    const info = await admin.call({ type: 'lcards/info' });
+    test.skip(!info.capabilities.includes('weather_peek'), 'this Home Assistant runs the integration from before ?peek=1: restart it');
+    await reset();
+    await settings({ layers: { test_rain: { enabled: true } } });
+    // nothing cached: 404, and nothing is asked of the provider for it (a plain request would start a fetch)
+    const asked = () => provider.requests.filter((r) => r.kind === 'wms' && Object.entries(r.query).some(([k, v]) => k.toLowerCase() === 'layers' && v === 'rain')).length;
+    const before = asked();
+    expect((await get('test_rain/latest?peek=1')).status).toBe(404);
+    expect((await get('test_rain/2026-12-24T12:00Z?peek=1')).status).toBe(404);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(asked()).toBe(before);
+    // once the cache holds a picture, a look returns it, small
+    await admin.callService('lcards', 'weather_refresh', { layer: 'test_rain' });
+    await expect.poll(async () => (await frames('test_rain')).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    const after = asked();
+    const reply = await get('test_rain/latest?peek=1&size=256');
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('content-type')).toBe('image/png');
+    expect(reply.headers.get('x-lcards-data-time')).toBe((await frames('test_rain')).at(-1).time);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(asked()).toBe(after);
+    // a layer that is off is refused, as for any request
+    await settings({ layers: { test_rain: { enabled: false } } });
+    expect((await get('test_rain/latest?peek=1')).status).toBe(409);
+});
+
+test('the Layers sub-tab: tiles with the layers that are on first; a pick shows its detail; search and filter; switching off and Clear ask first', async ({ page }) => {
+    test.setTimeout(150_000);
+    await reset();
+    await settings({ layers: { test_clouds: { enabled: true }, test_rain: { enabled: true } } });
+    await hold(['test_clouds']);
+    await admin.callService('lcards', 'weather_refresh', { layer: 'test_clouds' });
+    await expect.poll(async () => (await frames('test_clouds')).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    /** @type {string[]} */
+    const errors = [];
+    page.on('pageerror', (e) => { if (/lcards/i.test(`${e.message}\n${e.stack}`)) errors.push(e.message); });
+    await page.addInitScript(({ token, hassUrl }) => {
+        localStorage.setItem('hassTokens', JSON.stringify({
+            access_token: token, token_type: 'Bearer', expires_in: 1e9, hassUrl,
+            clientId: `${hassUrl}/`, expires: Date.now() + 1e12, refresh_token: '',
+        }));
+    }, { token: TOKEN, hassUrl: HA_URL });
+    await page.setViewportSize({ width: 1700, height: 1300 });
+    await page.goto(`${HA_URL}/lcards-config?tab=weather`);
+    const tab = page.locator('lcards-weather-sources-tab');
+    const tile = (id) => tab.locator(`.tile[data-layer="${id}"]`);
+    await expect(tile('test_clouds')).toBeVisible({ timeout: 40_000 });
+    // the sub-tab says how many are on; the ones that are on stand first, the rest under Available
+    const enabled = Object.values((await admin.call({ type: 'lcards/weather/catalogue' })).layers).filter((l) => l.enabled).length;
+    await expect(tab.locator('ha-tab-group-tab[data-sub-tab="layers"]')).toContainText(`Layers · ${enabled} on`);
+    await expect(tab.locator('.tiles[data-group="on"] .tile')).toHaveCount(enabled);
+    await expect(tab.locator('.tiles[data-group="on"] .tile[data-layer="test_clouds"]')).toHaveCount(1);
+    await expect(tab.locator('.tiles[data-group="off"] .tile[data-layer="test_air"]')).toHaveCount(1);
+    await expect(tab.locator('[data-group-head="on"]')).toHaveText(`On · ${enabled}`);
+    // a tile: its provider, how it runs, its switch
+    await expect(tile('test_clouds').locator('.chip')).toHaveText('In use');
+    // (a layer no display shows says so; one an earlier test showed counts as in use for a while yet)
+    await expect(tile('test_rain').locator('.chip')).toHaveText(/^(Not shown|In use)$/);
+    await expect(tile('test_air').locator('.chip')).toHaveCount(0);
+    expect(await tile('test_clouds').locator('ha-switch').evaluate((el) => /** @type {any} */ (el).checked)).toBe(true);
+    // its picture: the newest one the cache holds, where the integration can show it without counting a use
+    const peeks = (await admin.call({ type: 'lcards/info' })).capabilities.includes('weather_peek');
+    if (peeks) await expect(tile('test_clouds').locator('.picture[data-picture="live"] img')).toBeVisible({ timeout: 15_000 });
+    else await expect(tile('test_clouds').locator('.picture')).toHaveAttribute('data-picture', 'none');
+    await expect(tile('test_air').locator('.picture')).toHaveAttribute('data-picture', 'none');
+
+    // a wide page: the detail stands beside the gallery; a real click on a tile fills it
+    await tile('test_clouds').locator('.picture').click();
+    const detail = tab.locator('.detail.side [data-detail="test_clouds"]');
+    await expect(detail).toBeVisible();
+    await expect(tile('test_clouds')).toHaveAttribute('data-picked', '');
+    await expect(detail.locator('.detail-name')).toHaveText('Test clouds');
+    const facts = async () => Object.fromEntries(await detail.locator('.fact').evaluateAll((els) => els.map((el) => [el.querySelector('.fact-label').textContent, el.querySelector('.fact-value').textContent])));
+    expect(Object.keys(await facts())).toEqual(['Last fetched', 'Next fetch', 'Covers', 'Pictures kept', 'Cache', 'Requests, 24 hours']);
+    expect((await facts())['Pictures kept']).toMatch(/^[1-9]/);
+    expect((await facts()).Covers).toBe('The globe');
+    // a layer that is off: what it covers, and nothing it does not have
+    await tile('test_air').locator('.picture').click();
+    await expect(tab.locator('.detail.side [data-detail="test_air"] .fact')).toHaveCount(1);
+    await expect(tab.locator('.detail.side ha-button[data-action="clear-layer"]')).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/weather-layers-gallery.png', fullPage: true });
+
+    // search, by typing; then a filter chip
+    await tab.locator('ha-input.search input').first().click();
+    await page.keyboard.type('test rain');
+    await expect(tab.locator('.tile')).toHaveCount(1);
+    await expect(tile('test_rain')).toBeVisible();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('nothing has this name');
+    await expect(tab.locator('[data-no-layers]')).toBeVisible();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Delete');
+    await expect(tile('test_clouds')).toBeVisible();
+    await tab.locator('.layer-filter ha-button', { hasText: 'Fields' }).click();
+    await expect(tile('test_air')).toBeVisible();
+    await expect(tile('test_clouds')).toHaveCount(0);
+    await tab.locator('.layer-filter ha-button', { hasText: 'All' }).click();
+
+    // Clear asks first: Cancel keeps the pictures, Clear deletes them
+    await tile('test_clouds').locator('.picture').click();
+    await detail.locator('ha-button[data-action="clear-layer"]').click();
+    const ask = page.locator('ha-dialog:has-text("Clear Test clouds?")');
+    await ask.locator('ha-button:has-text("Cancel")').click();
+    await expect(ask).toHaveCount(0);
+    expect((await frames('test_clouds')).length).toBeGreaterThan(0);
+    // switching off asks too, since the pictures go with it: Cancel leaves the layer on, and its switch
+    await tile('test_clouds').locator('ha-switch').click();
+    const off = page.locator('ha-dialog:has-text("Switch off Test clouds?")');
+    await expect(off).toContainText(/cached pictures? (is|are) deleted/);
+    await off.locator('ha-button:has-text("Cancel")').click();
+    await expect(off).toHaveCount(0);
+    expect((await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_clouds.enabled).toBe(true);
+    expect(await tile('test_clouds').locator('ha-switch').evaluate((el) => /** @type {any} */ (el).checked)).toBe(true);
+    // confirmed: the layer is off, its pictures are gone, and its tile moves under Available
+    await tile('test_clouds').locator('ha-switch').click();
+    await page.locator('ha-dialog:has-text("Switch off Test clouds?") ha-button:has-text("Switch off")').click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_clouds.enabled, { timeout: 15_000 }).toBe(false);
+    await expect(tab.locator('.tiles[data-group="off"] .tile[data-layer="test_clouds"]')).toHaveCount(1, { timeout: 15_000 });
+    expect((await frames('test_clouds')).length).toBe(0);
+    // a layer with no pictures is switched off without a question (and on again with none)
+    await tile('test_clouds').locator('ha-switch').click();
+    await expect.poll(async () => (await admin.call({ type: 'lcards/weather/catalogue' })).layers.test_clouds.enabled, { timeout: 15_000 }).toBe(true);
+    expect(errors).toEqual([]);
+
+    // a narrow page: the detail opens under the picked tile's row, and a second pick closes it
+    await page.setViewportSize({ width: 1000, height: 1300 });
+    await expect(tab.locator('.detail.side')).toHaveCount(0);
+    await tile('test_rain').locator('.picture').click();
+    const under = tab.locator('.detail.in-grid [data-detail="test_rain"]');
+    await expect(under).toBeVisible();
+    const [tileBox, underBox, gridBox] = await Promise.all([tile('test_rain').boundingBox(), tab.locator('.detail.in-grid').boundingBox(), tab.locator('.tiles[data-group="on"]').boundingBox()]);
+    expect(underBox.y).toBeGreaterThanOrEqual(tileBox.y + tileBox.height - 1);
+    expect(Math.abs(underBox.width - gridBox.width)).toBeLessThan(2);
+    await tile('test_rain').locator('.picture').click();
+    await expect(tab.locator('.detail.in-grid')).toHaveCount(0);
+});
+
 test('the Use section: charts with the limits as lines, drawn from the counters and kept up to date without a reload', async ({ page }) => {
     test.setTimeout(150_000);
     const probe = await admin.call({ type: 'lcards/weather/stats' }).catch((e) => e);
@@ -332,11 +470,13 @@ test('the Use section: charts with the limits as lines, drawn from the counters 
         }));
     }, { token: TOKEN, hassUrl: HA_URL });
     await page.setViewportSize({ width: 1300, height: 1400 });
+    // Use is a sub-tab of the page: the address opens on it, and a real click on its tab does too
     await page.goto(`${HA_URL}/lcards-config?tab=weather`);
+    const subTab = page.locator('lcards-weather-sources-tab ha-tab-group-tab[data-sub-tab="use"]');
+    await expect(subTab).toBeVisible({ timeout: 40_000 });
+    await subTab.click();
     const use = page.locator('lcards-weather-sources-tab lcards-form-section[data-section="use"]');
     await expect(use).toBeVisible({ timeout: 40_000 });
-    // closed, the section has loaded no chart; a click on its header opens it
-    await use.getByText('Use', { exact: true }).first().click();
     const drawn = (name) => use.locator(`lcards-weather-use-chart[data-chart="${name}"]`).evaluate((el) => {
         const o = /** @type {any} */ (el).drawn;
         return o ? { series: o.series.map((s) => ({ name: s.name, type: s.type, last: s.data.at(-1), mark: s.markLine?.data?.[0] ?? null, label: s.markLine?.label?.formatter ?? null })), slots: (o.xAxis?.data ?? o.yAxis?.data ?? []).length } : null;

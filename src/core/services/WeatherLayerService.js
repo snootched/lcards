@@ -151,6 +151,30 @@ export class WeatherLayerService extends BaseService {
         return !!this._integration()?.capabilities?.has?.('weather_layers');
     }
 
+    /** Whether the integration can show a layer's newest cached picture without marking the layer as used (`?peek=1`) */
+    get canPeek() {
+        return !!this._integration()?.capabilities?.has?.('weather_peek');
+    }
+
+    /**
+     * The newest picture the integration's cache holds for a layer, small, for a page that lists
+     * layers. Only a look: the layer is not marked as used and nothing is fetched.
+     * @param {string} written - a layer id or alias @param {number} [width] - 256, 512 or 1024
+     * @returns {Promise<Blob | null>} null when there is none, or the integration cannot peek
+     */
+    async peekFrame(written, width = 512) {
+        const id = this.resolve(written) ?? cleanLayerId(written);
+        const hass = this._getHass();
+        if (!hass?.fetchWithAuth || !this.canPeek) return null;
+        try {
+            const reply = await hass.fetchWithAuth(`${BASE}/${encodeURIComponent(id)}/latest?size=${SIZES.includes(width) ? width : 512}&peek=1`);
+            return reply.status === 200 ? await reply.blob() : null;
+        } catch (error) {
+            lcardsLog.debug('[WeatherLayerService] could not peek at a layer', { id, error: /** @type {any} */ (error)?.message ?? error });
+            return null;
+        }
+    }
+
     /** The catalogue as last read, or null */
     get catalogueNow() {
         return this._catalogue;

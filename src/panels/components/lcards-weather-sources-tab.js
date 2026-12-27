@@ -5,20 +5,25 @@
  * layer is off on a new installation, and nothing is ever fetched for a layer
  * that is not enabled.
  *
- * - Layers: one row per catalogue layer with its switch, the source in use (a
- *   picker where a layer has several; opt-in sources are marked), how much
- *   history is kept, when it was last and will next be fetched, what the cache
- *   holds, its last error, and Refresh and Clear.
- * - Sources: one card per provider with its credit; a key field where the
- *   source needs the user's own key. A key is never sent back to a browser:
- *   the page only knows that one is stored.
- * - Cache: the size cap and what is used; Clear all.
+ * Sub-tabs, as the Connectivity tab has them:
+ *
+ * - Layers: a gallery of picture tiles (weather-layer-gallery.js), the layers
+ *   that are on first, with a search and filter chips. A tile has the layer's
+ *   picture (the newest one the cache holds, else a committed sample, else an
+ *   icon), its provider, a status word and its switch. Picking a tile fills the
+ *   detail pane (beside the gallery on a wide page, under the tile's row on a
+ *   narrow one): a larger picture with the legend, labelled facts, the source in
+ *   use (a picker where a layer has several), how much history is kept, Refresh
+ *   and Clear, the layer's own use over 48 hours, and its credit.
+ * - Area feeds: outlines on a map (alert areas), each with its switch.
  * - Your own layers: off until an administrator allows them. A layer the user
  *   adds is fetched by the integration like a built-in one, under more guards
  *   (weather_layers/policy.py); the form's draft is turned into a catalogue
  *   entry by weather-user-layer-form.js.
- * - Credits: the full credit of every enabled source, which the source tags on
- *   a card point to.
+ * - Use: what was asked of each provider and what the cache holds, live.
+ * - Settings and credits: a key field where a source needs the user's own key
+ *   (never sent back to a browser: the page only knows that one is stored), the
+ *   cache's size with Clear all, and the full credit of every enabled source.
  *
  * It reads `lcards/weather/catalogue`, `status` and (administrators)
  * `settings/get`, and reads again when the integration says a frame was stored
@@ -33,7 +38,9 @@ import { showConfirmDeleteDialog } from '../../views/layout-edit-dialogs.js';
 import '../../editor/components/shared/lcards-form-section.js';
 import '../../editor/components/shared/lcards-message.js';
 import { useRows, hostRows, limitLines, sizeText } from './weather-use-view.js';
-import { requestChart, downloadChart, cacheChart, METRICS, SPANS } from './weather-use-charts.js';
+import { requestChart, downloadChart, cacheChart, layerChart, METRICS, SPANS } from './weather-use-charts.js';
+import { layerTiles, layerFacts, layerLine, feedOf, durationText, LAYER_FILTERS } from './weather-layer-gallery.js';
+import { bundleUrl } from '../../utils/bundle-url.js';
 import { PREVIEW_COLORS } from '../../core/data-sources/processor-preview-chart.js';
 import { renderFilterChips } from '../../editor/components/shared/filter-chips.js';
 import './lcards-weather-use-chart.js';
@@ -49,13 +56,14 @@ const LOG_LINK = '/config/logs?integration=lcards';
 /** The charts' series colours, from the theme's palette */
 const USE_COLOR_VARS = ['--lcars-orange', '--lcars-blue', '--lcars-yellow', '--lcars-violet', '--lcars-green', '--lcars-red', '--lcars-lilac', '--lcars-african-violet'];
 
-/** `PT3H` as words @param {string | undefined} iso @returns {string} */
-function durationText(iso) {
-    const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(iso ?? '');
-    if (!m) return iso ?? '-';
-    const parts = [[m[1], 'day'], [m[2], 'hour'], [m[3], 'minute']].filter(([n]) => n).map(([n, word]) => `${n} ${word}${n === '1' ? '' : 's'}`);
-    return parts.join(' ') || '-';
-}
+/** The ground under a layer's picture: the committed night map (a layer is mostly see-through) */
+const GROUND_PICTURE = bundleUrl('/lcards/images/nasa-black-marble-earth-night-2048.webp');
+/** Layers with a committed sample picture (src/assets/images/weather-layers/<id>.webp), shown while the cache holds none */
+const SAMPLE_PICTURES = new Set(/** @type {string[]} */ ([]));
+/** The page is wide enough for the detail pane beside the gallery, px */
+const WIDE_FROM = 1100;
+/** The fields of the forms that must be filled in (the rest show no asterisk) */
+const REQUIRED_FIELDS = new Set(['name', 'url', 'wmsLayers', 'credit', 'creditUrl', 'keyName', 'refresh']);
 
 
 /** A time as the page shows it: today's as a clock time, older with its date @param {string | null | undefined} iso */
@@ -86,7 +94,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             _stats: { type: Object, state: true },
             _useSpan: { type: String, state: true },
             _useMetric: { type: String, state: true },
-            _useHost: { type: String, state: true }
+            _useHost: { type: String, state: true },
+            _subTab: { type: String, state: true },
+            _search: { type: String, state: true },
+            _filter: { type: String, state: true },
+            _picked: { type: String, state: true },
+            _wide: { type: Boolean, state: true },
+            _pictures: { type: Object, state: true }
         };
     }
 
@@ -124,6 +138,20 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         /** @type {'bytes' | 'requests' | 'stored' | 'failed'} */
         this._useMetric = 'bytes';
         this._useHost = '';
+        /** The open sub-tab: layers, areas, own, use or settings (`?tab=weather&sub=use` opens on one) */
+        this._subTab = new URLSearchParams(window.location.search).get('sub') ?? 'layers';
+        /** The gallery's search text and filter chip */
+        this._search = '';
+        this._filter = 'all';
+        /** The layer whose detail shows ('' on a narrow page: none; on a wide one: the first) */
+        this._picked = '';
+        this._wide = false;
+        /** Pictures as object URLs: a layer's newest cached one by `<id>|<width>`, a legend by `legend|<id>` @type {Map<string, string>} */
+        this._pictures = new Map();
+        /** What each picture was loaded for (the layer's newest frame then), so a newer one is loaded again @type {Map<string, string>} */
+        this._pictureOf = new Map();
+        /** @type {ResizeObserver | null} */
+        this._sizeWatch = null;
         /** @type {(() => void) | null} the open subscription to the counters */
         this._statsStop = null;
         this._statsAsking = false;
@@ -135,6 +163,10 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         this._stop = null;
         this._reading = false;
         this._again = false;
+        /** Tries while the integration has not answered yet (the page opened on this tab) */
+        this._waited = 0;
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        this._waitTimer = undefined;
     }
 
     /** The connection came back: everything is read again, a few times (the integration loads after the socket) */
@@ -151,12 +183,24 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         super.connectedCallback();
         this._stop = this._service?.listen(() => this._read()) ?? null;
         this._read();
+        // the detail pane stands beside the gallery on a wide page, under the picked tile's row on a narrow one
+        this._sizeWatch = new ResizeObserver((entries) => {
+            const wide = (entries[0]?.contentRect.width ?? 0) >= WIDE_FROM;
+            if (wide !== this._wide) this._wide = wide;
+        });
+        this._sizeWatch.observe(this);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         this._stop?.();
         this._stop = null;
+        clearTimeout(this._waitTimer);
+        this._sizeWatch?.disconnect();
+        this._sizeWatch = null;
+        for (const [key, url] of this._pictures) if (!key.startsWith('legend|')) URL.revokeObjectURL(url);
+        this._pictures = new Map();
+        this._pictureOf.clear();
         this._unwatchStats();
         this._watched?.removeEventListener?.('ready', this._onReconnect);
         this._watched = null;
@@ -209,7 +253,16 @@ export class LCARdSWeatherSourcesTab extends LitElement {
 
     /** Read the catalogue, the status and (administrators) the settings. One read at a time; a change meanwhile reads once more. */
     async _read() {
-        if (!this.hass?.connection || !this._service?.available) return;
+        if (!this.hass?.connection || !this._service?.available) {
+            // (the page was opened on this tab: the integration's answer may come a moment after it, and
+            // nothing else changes here to render again)
+            if (!this._loaded && this.isConnected && this._waited < 15) {
+                this._waited++;
+                clearTimeout(this._waitTimer);
+                this._waitTimer = setTimeout(() => this._read(), 1000);
+            }
+            return;
+        }
         if (this._reading) { this._again = true; return; }
         this._reading = true;
         try {
@@ -225,6 +278,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             this._areaFeeds = await this._send({ type: 'lcards/weather/areas' }).then((/** @type {any} */ r) => r?.feeds ?? {}, () => ({}));
             this._watchStats();
             this._loaded = true;
+            this._loadPictures();
         } catch (error) {
             lcardsLog.warn('[WeatherSourcesTab] could not read the weather layers', error);
             this._error = `The weather layers could not be read: ${/** @type {any} */ (error)?.message ?? error}`;
@@ -326,6 +380,102 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         await this._read();
     }
 
+    /**
+     * A layer's newest cached picture, as the integration hands it out to a page that only looks
+     * (`?peek=1`: the layer is not marked as used and nothing is fetched). Loaded once per frame.
+     * @param {string} id @param {number} width @param {string} frame - what the cache holds now (its newest frame's time)
+     */
+    async _loadPicture(id, width, frame) {
+        const key = `${id}|${width}`;
+        if (this._pictureOf.get(key) === frame) return;
+        this._pictureOf.set(key, frame);
+        const blob = await this._service?.peekFrame(id, width);
+        if (!this.isConnected || this._pictureOf.get(key) !== frame) return;
+        const next = new Map(this._pictures);
+        const old = next.get(key);
+        if (old) URL.revokeObjectURL(old);
+        if (blob) next.set(key, URL.createObjectURL(blob)); else next.delete(key);
+        this._pictures = next;
+    }
+
+    /** The pictures the page shows now: a small one for each layer that holds frames, a larger one and the legend for the picked layer. */
+    _loadPictures() {
+        const service = this._service;
+        if (!service?.canPeek) return;
+        for (const [id, layer] of /** @type {[string, any][]} */ (Object.entries(this._catalogue?.layers ?? {}))) {
+            const status = this._status?.layers?.[id] ?? {};
+            const key = `${id}|512`;
+            if (layer.enabled && status.frames) this._loadPicture(id, 512, String(status.newest ?? status.last_fetch ?? ''));
+            else if (this._pictures.has(key)) {
+                // (switched off, or cleared: its picture goes with its frames)
+                const next = new Map(this._pictures);
+                for (const k of [key, `${id}|1024`]) { const url = next.get(k); if (url) URL.revokeObjectURL(url); next.delete(k); this._pictureOf.delete(k); }
+                this._pictures = next;
+            }
+        }
+    }
+
+    /** The picked layer's larger picture and, for a field, its legend. @param {string} id */
+    _loadDetailPictures(id) {
+        const layer = this._catalogue?.layers?.[id];
+        const status = this._status?.layers?.[id] ?? {};
+        const service = this._service;
+        if (!layer?.enabled || !service) return;
+        if (service.canPeek && status.frames) this._loadPicture(id, 1024, String(status.newest ?? status.last_fetch ?? ''));
+        const key = `legend|${id}`;
+        if (layer.legend?.image && !this._pictureOf.has(key)) {
+            this._pictureOf.set(key, 'asked');
+            Promise.resolve(service.catalogue()).then(() => service.loadLegend(id)).then((/** @type {string | null} */ url) => {
+                if (url && this.isConnected) this._pictures = new Map(this._pictures).set(key, url);
+            }, () => {});
+        }
+    }
+
+    /**
+     * Switch a layer on or off. Off deletes its pictures at once, so that is asked first.
+     * @param {import('./weather-layer-gallery.js').LayerTile} tile @param {any} control - the switch
+     */
+    async _toggleLayer(tile, control) {
+        const on = !!control.checked;
+        const status = this._status?.layers?.[tile.id] ?? {};
+        if (!on && status.frames) {
+            const ok = await showConfirmDeleteDialog({
+                title: `Switch off ${tile.name}?`,
+                message: `Its ${status.frames === 1 ? 'cached picture is' : `${status.frames} cached pictures are`} deleted (${sizeText(status.bytes ?? 0)}). Dashboards that show the layer show nothing there until it is on again.`,
+                confirmText: 'Switch off'
+            });
+            if (!ok) { control.checked = true; return; }
+        }
+        this._set({ layers: { [tile.id]: { enabled: on } } }, `enable:${tile.id}`);
+    }
+
+    /** Delete a layer's cached pictures, after asking. @param {import('./weather-layer-gallery.js').LayerTile} tile */
+    async _clearLayer(tile) {
+        const status = this._status?.layers?.[tile.id] ?? {};
+        const ok = await showConfirmDeleteDialog({
+            title: `Clear ${tile.name}?`,
+            message: `Its ${status.frames === 1 ? 'cached picture is' : `${status.frames ?? 0} cached pictures are`} deleted (${sizeText(status.bytes ?? 0)}). They are fetched again while a display shows the layer; one that only offers its newest picture starts its history again.`,
+            confirmText: 'Clear'
+        });
+        if (ok) this._run('clear', tile.id);
+    }
+
+    /** Delete a source's stored key, after asking. @param {string} id @param {string} name */
+    async _deleteKey(id, name) {
+        const ok = await showConfirmDeleteDialog({
+            title: `Delete the key of ${name}?`,
+            message: 'The stored key is deleted. Layers from this source stop until a key is entered again.',
+            confirmText: 'Delete'
+        });
+        if (ok) this._set({ keys: { [id]: null } });
+    }
+
+    /** @param {Event} e */
+    _onSubTab(e) {
+        const value = /** @type {any} */ (e.target)?.activeTab?.getAttribute('value');
+        if (value) this._subTab = value;
+    }
+
     async _clearAll() {
         const ok = await showConfirmDeleteDialog({
             title: 'Clear every weather picture?',
@@ -344,109 +494,211 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         if (!this._loaded) return html`<div class="studio-layout"><div class="scrollable-body"><ha-spinner size="small" aria-label="Loading weather sources"></ha-spinner></div></div>`;
         const admin = this._admin;
         const layers = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.layers ?? {}));
-        const anyEnabled = layers.some(([, l]) => l.enabled);
+        const tiles = layerTiles(this._catalogue, this._status, { search: this._search, filter: this._filter });
+        const feeds = Object.values(this._areaFeeds);
+        const tabs = [
+            { id: 'layers', icon: 'mdi:layers-outline', label: `Layers · ${tiles.enabled} on` },
+            ...(feeds.length ? [{ id: 'areas', icon: 'mdi:vector-polygon', label: `Area feeds · ${feeds.filter((f) => f.enabled).length} on` }] : []),
+            ...(admin ? [{ id: 'own', icon: 'mdi:layers-plus', label: 'Your own layers' }] : []),
+            ...(admin && this._stats ? [{ id: 'use', icon: 'mdi:chart-box-outline', label: 'Use' }] : []),
+            { id: 'settings', icon: 'mdi:cog-outline', label: 'Settings and credits' },
+        ];
+        const tab = tabs.some((t) => t.id === this._subTab) ? this._subTab : 'layers';
         return html`
             <div class="studio-layout"><div class="scrollable-body">
                 <lcards-message type="warning" data-disclaimer message="For display only. Weather data is shown as received and can be late, incomplete or wrong. LCARdS is for interest and entertainment, not a safety device: follow your official weather service."></lcards-message>
                 ${admin ? nothing : html`<lcards-message type="info" message="Only an administrator can change weather sources."></lcards-message>`}
                 ${this._error ? html`<lcards-message type="error" .message=${this._error}></lcards-message>` : nothing}
-                ${anyEnabled ? nothing : html`<lcards-message type="info" message="No weather layer is enabled yet. Switch on the layers your dashboards use; nothing is fetched for a layer that is off."></lcards-message>`}
-                ${this._renderLayers(layers, admin)}
-                ${this._renderSources(admin)}
-                ${this._renderAreaFeeds(admin)}
-                ${this._renderUserLayers(layers, admin)}
-                ${this._renderUse(admin)}
-                ${this._renderCache(admin)}
-                ${this._renderCredits(layers)}
+                <ha-tab-group @wa-tab-show=${this._onSubTab}>
+                    ${tabs.map((t) => html`
+                        <ha-tab-group-tab value=${t.id} data-sub-tab=${t.id} ?active=${tab === t.id}>
+                            <ha-icon icon=${t.icon}></ha-icon>
+                            ${t.label}
+                        </ha-tab-group-tab>`)}
+                </ha-tab-group>
+                <div class="tab-panel" data-panel=${tab}>
+                    ${tab === 'areas' ? this._renderAreaFeeds(admin)
+                        : tab === 'own' ? this._renderUserLayers(layers, admin)
+                        : tab === 'use' ? this._renderUse(admin)
+                        : tab === 'settings' ? html`${this._renderCache(admin)}${this._renderSources(admin)}${this._renderCredits(layers)}`
+                        : this._renderGallery(tiles, admin)}
+                </div>
             </div></div>
         `;
     }
 
-    /** @param {[string, any][]} layers @param {boolean} admin */
-    _renderLayers(layers, admin) {
+    /**
+     * The Layers sub-tab: search and filter, the tiles in two groups, and the picked layer's detail.
+     * @param {ReturnType<typeof layerTiles>} tiles @param {boolean} admin
+     */
+    _renderGallery(tiles, admin) {
+        const all = [...tiles.on, ...tiles.off];
+        // (a wide page always has a layer in its pane; a narrow one opens the detail only for a tile that was picked)
+        const picked = all.find((t) => t.id === this._picked) ?? (this._wide ? all[0] ?? null : null);
+        if (picked) this._loadDetailPictures(picked.id);
+        const group = (/** @type {string} */ name, /** @type {string} */ key, /** @type {import('./weather-layer-gallery.js').LayerTile[]} */ list) => (list.length ? html`
+            <div class="group-head" data-group-head=${key}>${name} · ${list.length}</div>
+            <div class="tiles" data-group=${key}>
+                ${list.map((t) => html`
+                    ${this._renderTile(t, admin, picked?.id === t.id)}
+                    ${!this._wide && picked?.id === t.id ? html`<div class="detail in-grid">${this._renderDetail(t, admin)}</div>` : nothing}`)}
+            </div>` : nothing);
         return html`
-            <lcards-form-section header="Layers" icon="mdi:layers-outline"
-                description="Each layer is fetched on your Home Assistant server while a display shows it, and shared by every display from there."
-                ?expanded=${true} ?outlined=${true}>
-                <div class="layers">
-                    ${layers.map(([id, layer]) => this._renderLayer(id, layer, admin))}
+            ${tiles.enabled ? nothing : html`<lcards-message type="info" message="No weather layer is enabled yet. Switch on the layers your dashboards use; nothing is fetched for a layer that is off."></lcards-message>`}
+            <div class="gallery" ?data-wide=${this._wide}>
+                <div class="gallery-main">
+                    <div class="gallery-bar">
+                        <ha-input class="search" type="search" label="Search layers" autocomplete="off" .value=${this._search} data-action="search-layers"
+                            @input=${(/** @type {any} */ e) => { this._search = e.target.value ?? ''; }}></ha-input>
+                        ${renderFilterChips({
+                            options: LAYER_FILTERS.filter(([value]) => value === 'all' || tiles.counts[value]).map(([value, label]) => ({ value, label: `${label} ${tiles.counts[value]}` })),
+                            selected: this._filter, onSelect: (v) => { this._filter = v; }, className: 'layer-filter'
+                        })}
+                    </div>
+                    ${group('On', 'on', tiles.on)}
+                    ${group('Available', 'off', tiles.off)}
+                    ${all.length ? nothing : html`<div class="hint" data-no-layers>No layer matches.</div>`}
                 </div>
-            </lcards-form-section>
+                ${this._wide ? html`<div class="detail side">${picked ? this._renderDetail(picked, admin) : html`<div class="hint">Pick a layer to see what it is and what it costs.</div>`}</div>` : nothing}
+            </div>
         `;
     }
 
-    /** @param {string} id @param {any} layer @param {boolean} admin */
-    _renderLayer(id, layer, admin) {
+    /**
+     * A layer's picture over the ground map: the newest one the cache holds, else a committed
+     * sample, else an icon by kind. A layer that covers a box stands on its box.
+     * @param {import('./weather-layer-gallery.js').LayerTile} tile @param {number} width - 512 (a tile) or 1024 (the detail)
+     */
+    _renderPicture(tile, width) {
+        const live = this._pictures.get(`${tile.id}|${width}`) ?? this._pictures.get(`${tile.id}|512`);
+        const sample = SAMPLE_PICTURES.has(tile.id) ? bundleUrl(`/lcards/images/weather-layers/${tile.id}.webp`) : null;
+        const box = feedOf(tile.layer).coverage;
+        // (a picture of a box: placed on the ground map where the box is, by its edges in degrees)
+        const place = live && Array.isArray(box) && box.length === 4
+            ? `left: ${((box[0] + 180) / 360) * 100}%; width: ${((box[2] - box[0]) / 360) * 100}%; top: ${((90 - box[3]) / 180) * 100}%; height: ${((box[3] - box[1]) / 180) * 100}%;`
+            : '';
+        return html`
+            <div class="picture" style=${`background-image: url("${GROUND_PICTURE}")`} data-picture=${live ? 'live' : sample ? 'sample' : 'none'}>
+                ${live ? html`<img src=${live} alt="" style=${place}>`
+                    : sample ? html`<img src=${sample} alt=""><span class="sample">Sample</span>`
+                    : html`<ha-icon icon=${tile.kind === 'field' ? 'mdi:gradient-horizontal' : 'mdi:weather-partly-cloudy'}></ha-icon>`}
+            </div>`;
+    }
+
+    /** @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin */
+    _renderSwitch(t, admin) {
+        return html`
+            <ha-switch aria-label=${`${t.name}: on or off`} .checked=${t.on} ?disabled=${!admin || this._busy === `enable:${t.id}`} data-switch=${t.id}
+                @click=${(/** @type {Event} */ e) => e.stopPropagation()}
+                @change=${(/** @type {any} */ e) => this._toggleLayer(t, e.target)}></ha-switch>`;
+    }
+
+    /** @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin @param {boolean} picked */
+    _renderTile(t, admin, picked) {
+        // (on a narrow page a second pick of the same tile closes its detail)
+        const pick = () => { this._picked = !this._wide && this._picked === t.id ? '' : t.id; };
+        return html`
+            <div class="tile" role="button" tabindex="0" data-layer=${t.id} ?data-picked=${picked} aria-pressed=${picked ? 'true' : 'false'}
+                @click=${pick}
+                @keydown=${(/** @type {KeyboardEvent} */ e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(); } }}>
+                ${this._renderPicture(t, 512)}
+                <span class="name">${t.name}</span>
+                <span class="facts">${t.provider}</span>
+                <div class="tile-foot">
+                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone}>${t.status.word}</span>` : html`<span></span>`}
+                    ${this._renderSwitch(t, admin)}
+                </div>
+            </div>`;
+    }
+
+    /**
+     * The picked layer: its picture and legend, what it is, labelled facts, its choices, its own
+     * use and its credit.
+     * @param {import('./weather-layer-gallery.js').LayerTile} t @param {boolean} admin
+     */
+    _renderDetail(t, admin) {
+        const id = t.id, layer = t.layer;
         const status = this._status?.layers?.[id] ?? {};
         const entry = this._settings?.layers?.[id] ?? {};
         const sources = layer.sources ?? [];
-        const feed = sources.find((/** @type {any} */ f) => f.source === layer.source) ?? sources[0] ?? {};
+        const feed = feedOf(layer);
+        const source = this._catalogue?.sources?.[layer.source] ?? {};
         const sourceName = (/** @type {string} */ sid) => this._catalogue?.sources?.[sid]?.name ?? sid;
         const history = entry.history ?? feed.history;
         const choices = [[feed.history, `${durationText(feed.history)} (default)`], ...HISTORY_CHOICES.filter(([value]) => value !== feed.history)];
-        const facts = [
-            layer.kind === 'field' ? 'Field' : 'Overlay',
-            `every ${durationText(feed.time?.step)}`,
-            ...(layer.enabled ? [
-                status.in_use ? 'in use' : 'not shown by any display',
-                `last fetched ${whenText(status.last_fetch)}`,
-                ...(status.in_use ? [`next ${whenText(status.next_fetch)}`] : []),
-                `${status.frames ?? 0} pictures, ${sizeText(status.bytes ?? 0)}`,
-            ] : []),
-        ];
+        const chart = admin && this._stats && t.on ? layerChart(this._stats, `${id}|${layer.source}`, this._chartTheme()) : null;
+        const legend = this._pictures.get(`legend|${id}`);
+        const links = [['Source', source.url], ['Terms', source.terms_url], ['Licence', source.licence_url]].filter(([, url]) => url);
         return html`
-            <div class="layer" data-layer=${id}>
-                <ha-switch .checked=${!!layer.enabled} ?disabled=${!admin || this._busy === `enable:${id}`}
-                    @change=${(/** @type {any} */ e) => this._set({ layers: { [id]: { enabled: e.target.checked } } }, `enable:${id}`)}>
-                    <span class="name">${layer.name}</span>
-                </ha-switch>
-                <div class="facts"><code>${id}</code> · ${facts.join(' · ')}</div>
-                ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Your own layers below.`}></lcards-message>`
-                    : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Sources below.`}></lcards-message>`}
+            <div class="detail-body" data-detail=${id}>
+                <div class="detail-pictures">
+                    ${this._renderPicture(t, 1024)}
+                    ${legend ? html`<img class="legend" src=${legend} alt=${`Colour scale of ${t.name}${layer.unit ? `, ${layer.unit}` : ''}`}>` : nothing}
+                </div>
+                <div class="detail-text">
+                <div class="detail-head">
+                    <span class="detail-name">${t.name}</span>
+                    ${t.status ? html`<span class="chip" data-tone=${t.status.tone}>${t.status.word}</span>` : nothing}
+                    ${this._renderSwitch(t, admin)}
+                </div>
+                <div class="facts"><code>${id}</code> · ${layerLine(t)}</div>
+                ${layer.paused ? html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} failed for a day and is paused. Resume it under Your own layers.`}></lcards-message>`
+                    : layer.available ? nothing : html`<lcards-message type="warning" .message=${`${sourceName(layer.source)} needs a key. Add it under Settings and credits.`}></lcards-message>`}
                 ${status.error ? html`<lcards-message type="warning" .message=${`Last fetch failed (${whenText(status.error_at)}): ${status.error}`}></lcards-message>` : nothing}
+                <div class="fact-grid">
+                    ${layerFacts(t, status, admin ? this._stats : null, whenText).map((f) => html`
+                        <div class="fact"><span class="fact-label">${f.label}</span><span class="fact-value">${f.value}</span></div>`)}
+                </div>
                 ${layer.enabled || sources.length > 1 ? html`
                     <div class="controls">
                         ${sources.length > 1 ? html`
-                            <ha-selector .hass=${this.hass} .label=${'Source'} .value=${layer.source} ?disabled=${!admin}
+                            <ha-selector .hass=${this.hass} .label=${'Source'} .value=${layer.source} .required=${false} ?disabled=${!admin}
                                 .selector=${{ select: { mode: 'dropdown', options: sources.map((/** @type {any} */ f) => ({ value: f.source, label: `${sourceName(f.source)}${f.opt_in ? ' (optional)' : ''}` })) } }}
                                 @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== layer.source) this._set({ layers: { [id]: { source: e.detail.value } } }); }}>
                             </ha-selector>` : nothing}
                         ${layer.enabled && feed.time?.mode !== 'forecast' ? html`
-                            <ha-selector .hass=${this.hass} .label=${'History kept'} .value=${history} ?disabled=${!admin}
+                            <ha-selector .hass=${this.hass} .label=${'History kept'} .value=${history} .required=${false} ?disabled=${!admin}
                                 .selector=${{ select: { mode: 'dropdown', options: choices.map(([value, label]) => ({ value, label })) } }}
                                 @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== history) this._set({ layers: { [id]: { history: e.detail.value === feed.history ? null : e.detail.value } } }); }}>
                             </ha-selector>` : nothing}
                         ${layer.enabled && admin ? html`
                             <div class="actions">
-                                <ha-button appearance="plain" ?loading=${this._busy === `refresh:${id}`} @click=${() => this._run('refresh', id)}>Refresh</ha-button>
-                                <ha-button appearance="plain" ?loading=${this._busy === `clear:${id}`} ?disabled=${!status.frames} @click=${() => this._run('clear', id)}>Clear</ha-button>
+                                <ha-button appearance="plain" data-action="refresh-layer" ?loading=${this._busy === `refresh:${id}`} @click=${() => this._run('refresh', id)}>Refresh</ha-button>
+                                <ha-button appearance="plain" data-action="clear-layer" ?loading=${this._busy === `clear:${id}`} ?disabled=${!status.frames} @click=${() => this._clearLayer(t)}>Clear</ha-button>
                             </div>` : nothing}
                     </div>` : nothing}
-            </div>
-        `;
+                ${chart ? html`
+                    <div class="facts">What it was sent, 48 hours</div>
+                    <lcards-weather-use-chart data-chart="layer" .hass=${this.hass} .option=${chart} .fontFamily=${this._chartTheme().fontFamily} .height=${200}></lcards-weather-use-chart>` : nothing}
+                <div class="facts credit">
+                    ${typeof feed.credit === 'string' ? feed.credit : source.credit ?? ''}
+                    ${links.map(([word, url]) => html` · <a href=${url} target="_blank" rel="noopener noreferrer">${word}</a>`)}
+                </div>
+                </div>
+            </div>`;
     }
 
     /** @param {boolean} admin */
     _renderSources(admin) {
         const sources = /** @type {[string, any][]} */ (Object.entries(this._catalogue?.sources ?? {}));
         return html`
-            <lcards-form-section header="Sources" icon="mdi:satellite-uplink"
+            <lcards-form-section header="Sources" icon="mdi:satellite-uplink" data-section="sources"
                 description="The providers the layers come from. LCARdS asks each one only for the layers you enabled."
-                ?expanded=${false} ?outlined=${true}>
+                ?expanded=${true} ?outlined=${true}>
                 ${sources.map(([id, source]) => html`
                     <div class="source" data-source=${id}>
                         <span class="name">${source.name}</span>
                         <span>${source.credit}</span>
                         ${source.url ? html`<a href=${source.url} target="_blank" rel="noopener noreferrer">${source.url}</a>` : nothing}
-                        ${source.requires_key ? this._renderKey(id, admin) : nothing}
+                        ${source.requires_key ? this._renderKey(id, admin, source.name) : nothing}
                     </div>
                 `)}
             </lcards-form-section>
         `;
     }
 
-    /** @param {string} id @param {boolean} admin */
-    _renderKey(id, admin) {
+    /** @param {string} id @param {boolean} admin @param {string} [name] - the source's */
+    _renderKey(id, admin, name = id) {
         const has = !!this._settings?.keys?.[id]?.has_key;
         if (!admin) return html`<span class="hint">${has ? 'A key is stored.' : 'No key is stored.'}</span>`;
         const draft = this._keyDraft[id];
@@ -455,7 +707,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                 <div class="key-row">
                     <span>A key is stored. It is never shown again.</span>
                     <ha-button appearance="plain" @click=${() => { this._keyDraft = { ...this._keyDraft, [id]: '' }; }}>Replace</ha-button>
-                    <ha-button appearance="plain" variant="danger" @click=${() => this._set({ keys: { [id]: null } })}>Delete</ha-button>
+                    <ha-button appearance="plain" variant="danger" data-action="delete-key" @click=${() => this._deleteKey(id, name)}>Delete</ha-button>
                 </div>`;
         }
         const save = () => { const key = (this._keyDraft[id] ?? '').trim(); if (!key) return; const next = { ...this._keyDraft }; delete next[id]; this._keyDraft = next; this._set({ keys: { [id]: key } }); };
@@ -481,14 +733,14 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         return html`
             <lcards-form-section header="Your own layers" icon="mdi:layers-plus"
                 description="Add a weather layer from a source of your own: map tiles, a WMS or a single picture. Your Home Assistant server fetches it like a built-in layer. You are responsible for what you point it at."
-                ?expanded=${allowed} ?outlined=${true}>
-                <ha-selector .hass=${this.hass} .label=${'Allow your own layers'} .value=${allowed} data-setting="allow_user_layers"
+                ?expanded=${true} ?outlined=${true}>
+                <ha-selector .hass=${this.hass} .required=${false} .label=${'Allow your own layers'} .value=${allowed} data-setting="allow_user_layers"
                     .helper=${'Off, none of your own layers is fetched or offered to dashboards.'}
                     .selector=${{ boolean: {} }} ?disabled=${this._busy === 'user:allow'}
                     @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== allowed) this._set({ allow_user_layers: !!e.detail.value }, 'user:allow'); }}>
                 </ha-selector>
                 ${allowed ? html`
-                    <ha-selector .hass=${this.hass} .label=${'Allow local sources'} .value=${local} data-setting="allow_local_sources"
+                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Allow local sources'} .value=${local} data-setting="allow_local_sources"
                         .helper=${'For a tile or map server you run yourself. On, a layer may use plain http and an address on your own network. Leave it off otherwise.'}
                         .selector=${{ boolean: {} }}
                         @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value !== local) this._set({ allow_local_sources: !!e.detail.value }, 'user:local'); }}>
@@ -542,7 +794,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const problems = this._tried ? draftProblems(d, { taken, allowLocal: local }) : {};
         /** One field: a Home Assistant selector on a key of the draft, with what it lacks under it */
         const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper = '') => html`
-            <ha-selector .hass=${this.hass} .label=${label} .value=${/** @type {any} */ (d)[key] ?? undefined} .helper=${helper} .selector=${selector} data-field=${key}
+            <ha-selector .hass=${this.hass} .label=${label} .value=${/** @type {any} */ (d)[key] ?? undefined} .helper=${helper} .selector=${selector} .required=${REQUIRED_FIELDS.has(key)} data-field=${key}
                 @value-changed=${(/** @type {CustomEvent} */ e) => this._edit({ [key]: e.detail.value ?? (selector.number ? null : '') })}>
             </ha-selector>
             ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
@@ -668,7 +920,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         return html`
             <lcards-form-section header="Use" icon="mdi:chart-box-outline" data-section="use"
                 description="What was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps. Counted on your Home Assistant server, kept for 30 days and shown live."
-                ?expanded=${false} ?outlined=${true}>
+                ?expanded=${true} ?outlined=${true}>
                 <div class="use-bar">
                     ${renderFilterChips({ options: SPANS.map(([value, label]) => ({ value, label })), selected: span, onSelect: (v) => { this._useSpan = /** @type {any} */ (v); }, className: 'use-span' })}
                     <span class="hint" data-use-now>Live · ${whenText(stats.now)}</span>
@@ -747,11 +999,11 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         return html`
             <lcards-form-section header="Cache" icon="mdi:database-outline"
                 description="Weather pictures are kept in the Home Assistant cache folder, which backups leave out. When the cache is full the oldest pictures go first."
-                ?expanded=${false} ?outlined=${true}>
+                ?expanded=${true} ?outlined=${true}>
                 <div class="facts">${sizeText(used)} of ${cap} MB used.</div>
                 ${used > cap * MB * 0.9 ? html`<lcards-message type="warning" message="The cache is nearly full, so layers may keep less history than they are set to. Raise the size, or keep less history."></lcards-message>` : nothing}
                 <div class="controls">
-                    <ha-selector .hass=${this.hass} .label=${'Largest size (MB)'} .value=${cap} ?disabled=${!admin}
+                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Largest size (MB)'} .value=${cap} ?disabled=${!admin}
                         .selector=${{ number: { min: 10, max: 10000, step: 10, mode: 'box' } }}
                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (Number.isFinite(v) && v >= 10 && v !== cap) this._set({ cache_max_mb: v }); }}>
                     </ha-selector>
@@ -784,14 +1036,14 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         const d = this._areaDraft;
         const problems = d && this._areaTried ? areaDraftProblems(d, { taken: feeds.map(([id]) => id), allowLocal: !!this._settings?.allow_local_sources }) : {};
         const field = (/** @type {string} */ key, /** @type {string} */ label, /** @type {any} */ selector, /** @type {string} */ helper = '') => html`
-            <ha-selector .hass=${this.hass} .label=${label} .value=${d[key] ?? undefined} .helper=${helper} .selector=${selector} data-area-field=${key}
+            <ha-selector .hass=${this.hass} .label=${label} .value=${d[key] ?? undefined} .helper=${helper} .selector=${selector} .required=${REQUIRED_FIELDS.has(key)} data-area-field=${key}
                 @value-changed=${(/** @type {CustomEvent} */ e) => { this._areaDraft = { ...this._areaDraft, [key]: e.detail.value ?? (selector.number ? null : '') }; }}>
             </ha-selector>
             ${problems[key] ? html`<lcards-message type="error" .message=${problems[key]}></lcards-message>` : nothing}`;
         return html`
             <lcards-form-section header="Area feeds" icon="mdi:vector-polygon"
                 description="Outlined areas on a map or a globe, such as weather alert areas. An areas object on an astrometrics card draws a feed; it is fetched only while a display shows it."
-                ?expanded=${feeds.some(([, f]) => f.enabled)} ?outlined=${true}>
+                ?expanded=${true} ?outlined=${true}>
                 <div class="layers">
                     ${feeds.map(([id, feed]) => html`
                         <div class="layer" data-area-feed=${id}>
@@ -807,13 +1059,13 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                                 ].join(' · ')}</div>
                                 ${feed.enabled && feed.error ? html`<lcards-message type="warning" .message=${`The last fetch failed: ${feed.error}`}></lcards-message>` : nothing}
                                 ${admin && feed.enabled && (feed.languages ?? []).length > 1 ? html`
-                                    <ha-selector .hass=${this.hass} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
+                                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Language'} .value=${feed.language ?? 'auto'} data-area-language=${id}
                                         .helper=${'The language of the alert texts. Auto follows Home Assistant\'s language.'}
                                         .selector=${{ select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Auto' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'French' }].filter((o) => o.value === 'auto' || feed.languages.includes(o.value)) } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { if (e.detail.value && e.detail.value !== (feed.language ?? 'auto')) this._set({ areas: { [id]: { language: e.detail.value } } }); }}>
                                     </ha-selector>` : nothing}
                                 ${admin && feed.enabled ? html`
-                                    <ha-selector .hass=${this.hass} .label=${'Check for changes'} .value=${String(feed.refresh)} data-area-refresh=${id}
+                                    <ha-selector .hass=${this.hass} .required=${false} .label=${'Check for changes'} .value=${String(feed.refresh)} data-area-refresh=${id}
                                         .helper=${`A new alert can appear on a display up to about ${Math.round(feed.refresh / 60)} minutes after the source publishes it. The feed is checked only while a display shows it.`}
                                         .selector=${{ select: { mode: 'dropdown', options: AREA_REFRESH_CHOICES } }}
                                         @value-changed=${(/** @type {CustomEvent} */ e) => { const v = Number(e.detail.value); if (v && v !== feed.refresh) this._set({ areas: { [id]: { refresh: v } } }); }}>
@@ -835,7 +1087,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
                         </div>
                     </lcards-form-section>`
                     : html`<div class="actions start"><ha-button data-action="add-area-feed" @click=${() => { this._areaTried = false; this._areaDraft = emptyAreaDraft(); }}>Add a feed of your own</ha-button></div>`)
-                    : (admin ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own layers below.</div>` : nothing)}
+                    : (admin ? html`<div class="hint">To add a feed of your own (a GeoJSON address), switch on Allow your own layers on the Your own layers tab.</div>` : nothing)}
             </lcards-form-section>
         `;
     }
@@ -850,7 +1102,7 @@ export class LCARdSWeatherSourcesTab extends LitElement {
         return html`
             <lcards-form-section header="Credits" icon="mdi:copyright"
                 description="What each provider asks you to show with its pictures. The source tags on a card carry the short line; this is the full text."
-                ?expanded=${false} ?outlined=${true}>
+                ?expanded=${true} ?outlined=${true}>
                 ${ids.length ? ids.map((id) => {
                     const source = this._catalogue?.sources?.[id] ?? {};
                     return html`
@@ -888,6 +1140,53 @@ export class LCARdSWeatherSourcesTab extends LitElement {
             overflow: hidden;
         }
         .scrollable-body > * + * { margin-top: var(--ha-space-3); }
+        ha-tab-group { display: block; }
+        ha-tab-group-tab ha-icon { --mdc-icon-size: 18px; margin-inline-end: var(--ha-space-1); }
+        .tab-panel > * + * { margin-top: var(--ha-space-3); }
+
+        /* The Layers sub-tab: the gallery, and on a wide page the picked layer's detail beside it */
+        .gallery { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ha-space-4); align-items: start; }
+        .gallery[data-wide] { grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr); }
+        .gallery-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ha-space-3); margin-bottom: var(--ha-space-3); }
+        .gallery-bar .search { flex: 1 1 220px; max-width: 320px; }
+        .group-head { margin: var(--ha-space-3) 0 var(--ha-space-2); color: var(--secondary-text-color); font-size: var(--ha-font-size-s); text-transform: uppercase; letter-spacing: 0.5px; }
+        /* (dense: the tiles after a picked one fill its row, so the detail stands under that row) */
+        .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-flow: row dense; gap: var(--ha-space-3); }
+        .tile {
+            display: flex; flex-direction: column; gap: var(--ha-space-1); min-width: 0; padding-bottom: var(--ha-space-2); overflow: hidden; cursor: pointer;
+            border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg));
+        }
+        .tile:hover, .tile:focus-visible { border-color: var(--primary-color); outline: none; }
+        .tile[data-picked] { border-color: var(--primary-color); box-shadow: 0 0 0 var(--ha-border-width-sm) var(--primary-color); }
+        .tile > .name, .tile > .facts { padding: 0 var(--ha-space-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tile-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--ha-space-2); padding: var(--ha-space-1) var(--ha-space-2) 0; min-height: var(--ha-space-8); }
+        .picture { position: relative; aspect-ratio: 2 / 1; overflow: hidden; display: flex; align-items: center; justify-content: center; background-color: black; background-size: 100% 100%; }
+        .picture img { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .picture ha-icon { --mdc-icon-size: 32px; color: var(--secondary-text-color); filter: drop-shadow(0 0 var(--ha-space-1) black); }
+        .picture .sample { position: absolute; inset-inline-end: var(--ha-space-1); bottom: var(--ha-space-1); padding: 0 var(--ha-space-1); font-size: var(--ha-font-size-xs); color: var(--secondary-text-color); background: var(--card-background-color); border-radius: var(--ha-border-radius-sm); }
+        .chip { padding: 0 var(--ha-space-2); font-size: var(--ha-font-size-s); line-height: 1.7; white-space: nowrap; border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-border-radius-pill); color: var(--secondary-text-color); }
+        .chip[data-tone='ok'] { color: var(--success-color); border-color: var(--success-color); }
+        .chip[data-tone='warn'] { color: var(--warning-color); border-color: var(--warning-color); }
+        .detail { min-width: 0; padding: var(--ha-space-3); border: var(--ha-border-width-sm) solid var(--divider-color); border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg)); }
+        /* (it stays in view while the tiles scroll, and scrolls itself when it is taller than the page) */
+        .detail.side { position: sticky; top: 0; max-height: calc(100vh - var(--ha-space-20) * 3); overflow-y: auto; }
+        .detail.in-grid { grid-column: 1 / -1; }
+        /* (beside the gallery the picture stands over the text; under a tile's row it stands beside it, while there is room) */
+        .detail-body { display: flex; flex-wrap: wrap; gap: var(--ha-space-3); }
+        .detail-pictures { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: var(--ha-space-2); }
+        .detail-text { flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--ha-space-2); }
+        .detail.side .detail-pictures, .detail.side .detail-text { flex-basis: 100%; }
+        .detail.in-grid .detail-pictures { max-width: 480px; }
+        .detail-pictures > .picture { border-radius: var(--ha-border-radius-md); }
+        .detail-body .legend { align-self: flex-start; max-width: 100%; max-height: 96px; object-fit: contain; border-radius: var(--ha-border-radius-sm); }
+        .detail-head { display: flex; align-items: center; gap: var(--ha-space-2); margin-top: var(--ha-space-1); }
+        .detail-name { flex: 1 1 auto; min-width: 0; font-size: var(--ha-font-size-xl); font-weight: var(--ha-font-weight-medium); }
+        .fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ha-space-3); margin: var(--ha-space-2) 0; }
+        .fact { display: flex; flex-direction: column; min-width: 0; }
+        .fact-label { color: var(--secondary-text-color); font-size: var(--ha-font-size-s); }
+        .fact-value { font-size: var(--ha-font-size-l); overflow-wrap: anywhere; }
+        .credit { margin-top: var(--ha-space-2); }
+
         lcards-form-section { display: block; min-width: 0; }
         .layers { display: grid; grid-template-columns: minmax(0, 1fr); }
         .layer, .source {

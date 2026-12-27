@@ -222,12 +222,11 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     }, { token: TOKEN, hassUrl: HA_URL });
     // an earlier test may leave them allowed: the page starts from off, with the section closed
     await settings({ allow_user_layers: false });
-    await page.goto('/lcards-config?tab=weather');
+    await page.goto('/lcards-config?tab=weather&sub=own');
     const tab = page.locator('lcards-weather-sources-tab');
     const section = tab.locator('lcards-form-section[header="Your own layers"]');
     await expect(section).toBeVisible({ timeout: 30_000 });
     // closed while they are not allowed: open it and allow them
-    await section.locator('.header, [role="button"]').first().click();
     const allow = section.locator('ha-selector[data-setting="allow_user_layers"] ha-switch');
     await expect(allow).toBeVisible();
     await allow.click();
@@ -253,7 +252,11 @@ test('the Weather sources page: allow your own layers, fill in the form, and the
     await expect(form).toBeHidden();
     await expect(section.locator('[data-user-layer="user_test_page_layer"] .name')).toHaveText('Test page layer');
     // it is listed with the built-in layers, switched on
-    await expect(tab.locator('.layer[data-layer="user_test_page_layer"] ha-switch')).toBeVisible();
+    // and it is a tile of the Layers sub-tab like a built-in layer, under the Your own filter
+    await tab.locator('ha-tab-group-tab[data-sub-tab="layers"]').click();
+    await expect(tab.locator('.tile[data-layer="user_test_page_layer"] ha-switch')).toBeVisible();
+    await tab.locator('.layer-filter ha-button', { hasText: 'Your own' }).click();
+    await expect(tab.locator('.tile')).toHaveCount(await tab.locator('.tile[data-layer^="user_"]').count());
     await page.screenshot({ path: 'test-results/weather-user-layers.png', fullPage: true });
     // nothing was ever asked of the example host: no display shows the layer
     await settings({ user_layers: { user_test_page_layer: null } });
@@ -271,7 +274,7 @@ test('the form: an example to start from, and Test fetches one picture and store
     test.skip(tried?.code === 'unknown_command', `this Home Assistant (${info.version}) runs the integration from before the test command: restart it`);
     await settings({ allow_user_layers: true });
     await settings({ allow_local_sources: true });
-    await page.goto('/lcards-config?tab=weather');
+    await page.goto('/lcards-config?tab=weather&sub=own');
     const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
     const add = section.locator('ha-button[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });
@@ -329,7 +332,7 @@ test('no address of a user layer reaches a browser but the administrator\'s sett
     // a key in the address is refused
     expect(await refused({ user_layers: { user_test_box: tiles({ fetch: { type: 'xyz', url: `${BASE}/tiles/{z}/{x}/{y}.png?appid=SECRET`, projection: 'web_mercator', zoom: 1 } }) } })).toMatch(/fetch\.url: the address holds a key \("appid"\)/);
 
-    await page.goto('/lcards-config?tab=weather');
+    await page.goto('/lcards-config?tab=weather&sub=own');
     const section = page.locator('lcards-weather-sources-tab lcards-form-section[header="Your own layers"]');
     const add = section.locator('ha-button[data-action="add-layer"]');
     await expect(add).toBeVisible({ timeout: 30_000 });

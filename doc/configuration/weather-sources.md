@@ -15,19 +15,37 @@ Weather data here comes from the feeds you switch on and is shown as received: i
 :::
 
 ::: tip Try it
-Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch on **Clouds**, then add `layer: clouds` to a sphere on an astrometrics card: [Sphere Layers](../cards/astrometrics/layers#weather-layers).
+Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch on the **Clouds** tile, then add `layer: clouds` to a sphere on an astrometrics card: [Sphere Layers](../cards/astrometrics/layers#weather-layers).
 :::
 
 ---
 
+## The Page
+
+**The page has a sub-tab for each thing you do there.** The first two say in their names how many layers and feeds are on.
+
+| Sub-tab | What it is for |
+|---|---|
+| [Layers](#layers) | Every weather layer as a picture tile with its switch, and the detail of the one you pick |
+| [Area feeds](#area-feeds) | Feeds of outlined areas, such as weather alert areas |
+| [Your own layers](#your-own-layers) | A layer from a source of your own (administrators) |
+| [Use](#use) | What was asked of each provider and what the cache holds (administrators) |
+| [Settings and credits](#settings-and-credits) | The cache's size, keys, and the credit of every layer you enabled |
+
+An address can open the page on a sub-tab: `/lcards-config?tab=weather&sub=use` (`layers`, `areas`, `own`, `use` or `settings`).
+
 ## Layers
 
-**One row per weather layer, with a switch that enables it.** Under an enabled layer the row says whether a display is using it, when it was last and will next be fetched, and how many pictures the cache holds.
+**Every weather layer is a tile with its picture, its provider and a switch that enables it.** The layers that are on stand first, under **On**; the rest are under **Available**. Pick a tile to see what the layer is and what it costs.
 
-- **Source:** a layer that can come from more than one provider has a picker. A source marked optional is never used unless you pick it.
+- **Finding a layer:** type in **Search layers** (a name, an id or a provider), or pick a filter: Fields, Overlays, Forecast, or Your own.
+- **A tile's word** says how an enabled layer runs: **In use** (a display shows it), **Not shown**, or **Fetch failed**. A layer that cannot run says why: **Needs a key** or **Paused**.
+- **The picture** is the newest one your server holds for the layer, over a night map of the Earth. A layer that holds none yet shows a symbol.
+- **The detail** of the picked layer has a larger picture (with the colour scale of a field), when it was last and will next be fetched, what it covers, how many pictures the cache holds and how many it holds when its history is full, and the requests of the last 24 hours. On a wide page it stands beside the tiles; on a narrow one it opens under the picked tile's row, and a second pick closes it.
+- **Source:** a layer that can come from more than one provider has a picker in its detail. A source marked optional is never used unless you pick it.
 - **History kept:** how far back pictures are kept, which is how far back a display can scroll in time. A forecast layer keeps its own past and has no setting.
-- **Refresh** fetches the layer now. **Clear** deletes its pictures; they are fetched again when a display next shows the layer.
-- A layer whose last fetch failed says why. LCARdS tries again by itself, waiting longer each time, up to an hour.
+- **Refresh** fetches the layer now. **Clear** deletes its pictures, after asking; they are fetched again when a display next shows the layer.
+- A layer whose last fetch failed says why in its detail. LCARdS tries again by itself, waiting longer each time, up to an hour.
 
 | Layer | Id | Source | Covers | Time |
 |---|---|---|---|---|
@@ -53,23 +71,18 @@ Open **LCARdS Config > Weather sources** (`/lcards-config?tab=weather`), switch 
 | Dust | `dust` | Cloudy Marble (a forecast model) | The globe | The newest picture, every 6 hours |
 
 ::: details More about layers
-- **Switching a layer off** deletes its pictures at once.
+- **Switching a layer off** deletes its pictures at once, so the page asks first when the layer holds any.
+- **What it was sent:** for administrators the detail of an enabled layer charts the megabytes and requests of the last 48 hours. The [Use](#use) sub-tab has all layers together.
+- **A layer of your own** is a tile like the others, under the **Your own** filter. Its address and its form are on the [Your own layers](#your-own-layers) sub-tab.
+- **The credit** of the layer's provider is at the foot of its detail, with links to the provider's page, its terms and its licence.
 - **A newest-only layer** (clouds) has no past at its provider: its history starts when you enable it and grows from there.
 - **Forecasts** are fetched for the current hour. A time further ahead is fetched when a display's timeline reaches it, and kept until a newer forecast replaces it.
 - **How often:** each layer is checked as often as its provider publishes, never faster, and LCARdS keeps well inside each provider's request limits.
 :::
 
-## Sources and Credits
-
-**The Sources section lists each provider with the credit it asks for, and the Credits section collects the credit of every layer you enabled.** The providers let you use their pictures on the condition that the credit is shown with them.
-
-- On a card, each visible layer shows its provider's short credit line as a [source tag](../cards/astrometrics/layers#source-tags). A tap on the tags opens the full text on the card.
-- If you hide the tags on a card, show the credits somewhere else on that dashboard.
-- A source that needs a key of your own has a key field here. The key is stored on the server and never shown again, to anyone.
-
 ## Area Feeds
 
-**The Area feeds section switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
+**The Area feeds sub-tab switches on feeds of outlined areas, such as weather alert areas, which an astrometrics card draws on a map or a globe.** A feed is fetched like a layer: on your Home Assistant server, and only while a display shows it.
 
 - **Weather alerts, Canada** (`alerts_canada`) is built in: the warnings, watches, advisories and statements of Environment and Climate Change Canada, with their outlines.
 - A feed is off until you switch it on. Under an enabled feed the row says how many areas it holds and when it was last fetched.
@@ -102,9 +115,9 @@ objects:
 
 ## Your Own Layers
 
-**The Your own layers section adds a weather layer from a source of your own: map tiles, a WMS or a single picture.** Use it for a radar of your country, a local model or your own map server. Your Home Assistant server fetches it like a built-in layer, and a dashboard names it like one.
+**The Your own layers sub-tab adds a weather layer from a source of your own: map tiles, a WMS or a single picture.** Use it for a radar of your country, a local model or your own map server. Your Home Assistant server fetches it like a built-in layer, and a dashboard names it like one.
 
-- Your own layers are off until an administrator switches on **Allow your own layers**. Only administrators see the section.
+- Your own layers are off until an administrator switches on **Allow your own layers**. Only administrators see the sub-tab.
 - **Add layer** opens a form: a name, the address, what the layer covers, how often it changes and the credit its source asks for.
 - **Fill in an example** puts a working source in the form (NASA's Earth at night, as map tiles), so you can see what each field takes.
 - **Test** fetches one picture from the source as the form has it and shows it under the buttons, with its size, how many requests it took and how long. Nothing is stored and no layer is added, so you can try an address before you keep it. A source that fails says why.
@@ -163,7 +176,7 @@ Because the server fetches these addresses on a schedule, it holds them to a few
 
 ## Use
 
-**The Use section charts what was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps.** It is for administrators, and it is where to look when the cache fills up or a provider is asked more than you expect. The numbers are live: they change on the page as your server fetches, with no reload.
+**The Use sub-tab charts what was asked of each provider, what each layer was sent and what the cache holds, against the limits LCARdS keeps.** It is for administrators, and it is where to look when the cache fills up or a provider is asked more than you expect. The numbers are live: they change on the page as your server fetches, with no reload.
 
 - **48 hours or 30 days** at the top sets the time the charts cover: by the hour, or by the day.
 - **Requests to providers:** the requests to one provider's server, all layers and feeds together. Over 48 hours a line shows the requests of the 24 hours up to each hour, which is what the limit is measured on, with the limit of 2,000 as a dashed line; the bars are each hour on its own. Alert checks have their own line and their own limit of 600. Over 30 days each day's bar stands against the day's limit.
@@ -183,13 +196,20 @@ Because the server fetches these addresses on a schedule, it holds them to a few
 - Testing a layer of your own counts for its provider, not for a layer.
 :::
 
-## Cache
+## Settings and Credits
 
-**The pictures are kept in the Home Assistant cache folder, up to a size you set.** The default is 500 MB: a forecast layer that is played through its ten days keeps a picture of about 2 MB for each step.
+**The Settings and credits sub-tab has the cache's size, the providers with their keys, and the credit of every layer you enabled.**
 
-- When the cache is full, the oldest pictures go first, across all layers. The newest picture of a layer in use always stays.
-- The cache folder is left out of Home Assistant backups and survives LCARdS updates. Anything in it is fetched again when it is missing.
-- **Clear all** deletes every picture.
+- **Cache:** the pictures are kept in the Home Assistant cache folder, up to a size you set. The default is 500 MB: a forecast layer that is played through its ten days keeps a picture of about 2 MB for each step. **Clear all** deletes every picture, after asking.
+- **Sources** lists each provider with the credit it asks for. A source that needs a key of your own has a key field there. The key is stored on the server and never shown again, to anyone; **Delete** removes it, after asking.
+- **Credits** collects the credit of every layer and feed you enabled. The providers let you use their pictures on the condition that the credit is shown with them.
+
+::: details More about the cache and the credits
+- **A full cache:** the oldest pictures go first, across all layers. The newest picture of a layer in use always stays.
+- **Backups:** the cache folder is left out of Home Assistant backups and survives LCARdS updates. Anything in it is fetched again when it is missing.
+- **On a card,** each visible layer shows its provider's short credit line as a [source tag](../cards/astrometrics/layers#source-tags). A tap on the tags opens the full text on the card.
+- **Hidden tags:** if you hide the tags on a card, show the credits somewhere else on that dashboard.
+:::
 
 ## From Automations
 

@@ -367,7 +367,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `version` | `DOMAIN_VERSION`, the full version with any `-dev.N` suffix |
 | `storage_key_count` | number of top-level keys in the store (scoped records included), or `null` before `async_setup_entry` |
 | `options` | the five options with defaults filled in, or `null` when there is no config entry |
-| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state", "weather_layers"]` |
+| `capabilities` | `["scoped_storage", "scoped_storage_replace", "own_user_reload", "storage_get_many", "kiosk_palette", "fonts", "fonts_native", "console_state", "weather_layers", "weather_peek"]` |
 
 | Capability | Meaning |
 |---|---|
@@ -379,6 +379,7 @@ The backend probe. `IntegrationService` sends it on the first HASS update with a
 | `fonts_native` | `lcards/fonts/native`, the font list for native apps |
 | `console_state` | The `lcards/console/*` commands |
 | `weather_layers` | The layer endpoint (`/api/lcards/weather/*`) and the `lcards/weather/*` commands |
+| `weather_peek` | The layer endpoint takes `?peek=1`: the picture the cache holds, without marking the layer as used or fetching (`manager.async_frame(..., peek=True)`); the Weather sources page's tiles |
 
 Capabilities let a newer frontend run against an older backend: the frontend checks for a capability before using the feature ([Integration Service: capabilities](subsystems/integration-service#capabilities)).
 

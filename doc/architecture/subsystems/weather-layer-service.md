@@ -40,6 +40,7 @@ weather_frame event (a new frame was stored)  →  the frame list is read again 
 | `frames(id)` | The layer's frame list as last read (`{ offered, frames }`), or null |
 | `watch(id, callback)` | Keeps the layer in use, loads its frame list, calls back on every change. Returns a function that stops it |
 | `listen(callback)` | Called on any change (the Weather sources tab). Returns a function that stops it |
+| `canPeek`, `peekFrame(id, width)` | Whether the integration answers `?peek=1`, and a layer's newest cached picture as a blob without marking the layer as used (null when there is none): the tab's tiles |
 | `watchAreas(feed, callback)`, `areas(feed)` | The same for an area feed: `{ status, areas, fetched, error, name, refresh, credit }`. When the integration cannot be reached the areas stay, with `status: 'error'` |
 | `restarted()` | The integration started again: hold and read everything the page shows again |
 | `loadFrame(id, time, width?, { fresh })` | One frame: `{ status: 'ok', blob, dataTime, basis, run, source, extent }` (`extent`: the box the picture covers, null for the globe), `{ status: 'fetching', retryAfter }` (503), `{ status: 'none', nearest }` (404), `{ status: 'disabled' }` (409) or `{ status: 'error' }`. A null `time` asks for the newest. `fresh` checks with the server past the browser's own copy (a newer model run at the same time) |
@@ -52,7 +53,7 @@ A frame comes back as a `Blob`, not a URL: the caller turns it into an object UR
 ## Who Uses It
 
 - **Sphere layers** (`src/core/astrometrics/layers/sphere-layers.js`): the scene gets the service as `options.weather` from the card and passes it to the layer set as `ctx.weather`. A layer watches only while it is visible, so a hidden layer is not in use.
-- **The Weather sources tab** (`src/panels/components/lcards-weather-sources-tab.js`): `listen()` and `available`; it sends the administrator's commands itself.
+- **The Weather sources tab** (`src/panels/components/lcards-weather-sources-tab.js`): `listen()`, `available`, `peekFrame()` and `loadLegend()`; it sends the administrator's commands itself. Its sub-tabs are Layers (a gallery of tiles and the picked layer's detail; what shows is worked out in `weather-layer-gallery.js`, pure), Area feeds, Your own layers, Use and Settings and credits; `?tab=weather&sub=<id>` opens one. The detail pane stands beside the gallery from 1100 px of page width (a `ResizeObserver` on the tab), else in the tile grid after the picked tile, spanning the row (`grid-auto-flow: row dense` lets the later tiles fill the picked tile's row).
 
 ## A Stand-In for Tests and the Docs
 

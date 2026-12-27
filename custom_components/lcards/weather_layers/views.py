@@ -84,7 +84,9 @@ async def _serve(hass: HomeAssistant, request: web.Request, layer: str, when: fl
             width = int(request.query["size"])
         except ValueError:
             return _message("size is a width in pixels: 256, 512, 1024 or the native width.", HTTPStatus.BAD_REQUEST)
-    result = await manager.async_frame(lid, when, width)
+    # (?peek=1: only what the cache holds, for a page that lists layers; it never marks the layer as used)
+    peek = request.query.get("peek") == "1"
+    result = await manager.async_frame(lid, None if peek else when, width, peek)
     if result[0] == "disabled":
         return _message("The layer is not enabled, or its source needs a key.", HTTPStatus.CONFLICT)
     if result[0] == "fetching":

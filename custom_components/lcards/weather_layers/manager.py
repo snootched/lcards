@@ -871,16 +871,30 @@ class WeatherManager:
             out["failing"] = True
         return out
 
-    async def async_frame(self, layer: str, when: float | None, width=None) -> tuple:
+    async def async_frame(self, layer: str, when: float | None, width=None, peek: bool = False) -> tuple:
         """What the endpoint answers for a time (None: the newest).
 
         ``("frame", frame, bytes, source)``, ``("fetching", seconds)``,
         ``("none", nearest frame or None)`` or ``("disabled",)``.
+
+        ``peek`` only looks: the newest picture the cache holds, or none. The
+        layer is not marked as used and nothing is fetched, so a page that
+        lists layers (the Weather sources page's tiles) never starts a fetch.
         """
         feed = self.feed(layer)
         if feed is None or not self._usable(layer):
             return ("disabled",)
         now = time.time()
+        if peek:
+            # (the picture for now: a forecast's newest one lies days ahead)
+            frames = self._index(layer, feed)["frames"]
+            frame = policy.choose_frame(frames, now, None) or policy.choose_frame(frames, None, None)
+            folder = self._folder(layer, feed)
+            if frame is None or folder is None:
+                return ("none", None)
+            scaled = width if width in policy.SIZES and width < feed["size"][0] else None
+            data = await self.hass.async_add_executor_job(cache.read_frame, folder, frame, scaled)
+            return ("none", None) if data is None else ("frame", frame, data, feed["source"])
         if not self._in_use(layer, feed, now):
             # A layer just come into use is looked at now. A request for a layer already in use
             # never moves its schedule: frames are asked for far more often than a source may be.

@@ -14,6 +14,8 @@ modules (policy.py, cache.py) can be loaded by node tests in ``python3``.
 from __future__ import annotations
 
 CAPABILITY = "weather_layers"
+# The layer endpoint takes ?peek=1: the newest cached picture, without marking the layer as used.
+PEEK_CAPABILITY = "weather_peek"
 
 
 def async_register(hass) -> None:
