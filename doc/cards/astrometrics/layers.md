@@ -84,7 +84,7 @@ objects:
 - A layer shows the picture for the [scene clock](./scale#the-scene-clock)'s date, so it follows the time slider: the past as far back as pictures were kept, and a forecast ahead. A new picture fades in when it arrives.
 - A picture that is not on the server yet (a forecast a few days ahead) is fetched when a display asks for it. Until it arrives the last picture stays up, dimmed, and the tag reads LOADING.
 - While a timeline is played, each layer gets its next picture ready before the date reaches it, so pictures follow one another without a pause, and the last few stay ready for stepping back. The first pass through a forecast still waits on the server for pictures it has never fetched.
-- Where a layer has nothing for the scene date, it hides and its tag reads NO DATA.
+- Where a layer has nothing for the scene date, its last picture is held: it stays up grey and dimmed, and its tag reads HELD after the time of that picture. A layer that never had a picture shows nothing and reads NO DATA.
 
 The pictures in the examples on this page are drawn by this site as stand-ins: the docs have no Home Assistant to ask.
 
@@ -164,7 +164,7 @@ objects:
 
 - A tap on the tags opens a panel on the card with each provider's full credit, its page and its licence. Nothing opens outside the dashboard unless you tap a link in the panel.
 - The time is in your own time zone. RECEIVED before it means the provider gives no time for its picture, so it is the time your server fetched it. A forecast adds its model run.
-- The end of a line tells you when something is off: STALE (the data is older than it should be), UPDATE FAILED (your server could not fetch the layer the last time it tried: the picture is the last good one, from the time in the line), LOADING, NO DATA, NOT ENABLED or NO SERVICE. An administrator reads why a fetch failed on the Weather sources page.
+- The end of a line tells you when something is off: STALE (the data is older than it should be), UPDATE FAILED (your server could not fetch the layer the last time it tried: the picture is the last good one, from the time in the line), LOADING, HELD (no data for the time shown: the picture is the last there was), NO DATA, NOT ENABLED or NO SERVICE. An administrator reads why a fetch failed on the Weather sources page.
 - An [area feed](./objects/surfaces#areas) has a line too, above the layers. It ends in UPDATE FAILED when your server could not fetch the feed: the areas you see are from the time in the line.
 
 ```yaml live

@@ -104,6 +104,8 @@ test('source tags: the contract\'s lines', () => {
     assert.equal(tagLine({ ...rain, state: 'loading' }, true), 'NASA GIBS · RAIN · 23 DEC 14:30 · LOADING');
     assert.equal(tagLine({ ...rain, state: 'loading', dataTime: null }, true), 'NASA GIBS · RAIN · LOADING');
     assert.equal(tagLine({ ...rain, state: 'nodata', dataTime: null }, true), 'NASA GIBS · RAIN · NO DATA');
+    // held: the last picture's own time, and HELD
+    assert.match(tagLine({ ...rain, state: 'held' }, true), /^NASA GIBS · RAIN · .+ · HELD$/);
     assert.equal(tagLine({ ...rain, state: 'noservice', credit: '' }, true), 'RAIN · NO SERVICE');
     assert.equal(tagLine({ ...rain, state: 'off' }, true), 'NASA GIBS · RAIN · NOT ENABLED');
     assert.equal(tagTime('nope'), '');

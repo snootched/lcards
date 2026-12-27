@@ -112,11 +112,20 @@ test('a time the cache lacks: LOADING until the frame arrives; outside what the 
     await expect.poll(async () => (await layers(page)).layers.air.shown, { timeout: 5000 }).toBe(now);
     expect((await calls(page)).length).toBe(asked);
 
-    // a year ahead: no frame, and the source offers none. The layer hides and says so
+    // a year ahead: no frame, and the source offers none. The last picture is held: still drawn, at four tenths
+    // of the layer's strength and grey, and its tag says HELD with the time of the picture it is
     await setClock(page, 24 * 365);
     await expect.poll(async () => (await layers(page)).layers.air.state, { timeout: 5000 }).toBe('nodata');
-    expect((await layers(page)).slots.some((s) => s.layer === 'air')).toBe(false);
-    await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE · NO DATA$/.test(t)), { timeout: 5000 }).toBe(true);
+    const heldSlot = (await layers(page)).slots.find((s) => s.layer === 'air');
+    expect(heldSlot.weight).toBeCloseTo(0.7 * 0.4, 6);
+    expect(await page.evaluate(() => {
+        const card = /** @type {any} */ (document.querySelector('#mount > *'));
+        const earth = [...card._scene.debug().world.objects.values()].find((o) => o.layers);
+        let held = null;
+        earth.node.traverse((n) => { if (n.isMesh && n.material?.uniforms?.uHeld) held = [...n.material.uniforms.uHeld.value]; });
+        return held?.filter((v) => v === 1).length;
+    })).toBe(1);
+    await expect.poll(async () => (await tags(page)).some((t) => /AIR TEMPERATURE · .+ · HELD$/.test(t)), { timeout: 5000 }).toBe(true);
     // (a field with no data still names itself; an overlay never has a legend)
     await write(page, { 'air.on': false });
     await expect(legend).toHaveCount(0);

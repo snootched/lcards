@@ -27,6 +27,8 @@ import { pickFrame, renewal, aheadWant, isStale, tagLine, PICK_REST, SPARE_FRAME
 /** Every layer picture on the page (all astrometrics cards share the layers chunk, so this one budget) */
 export const layerBudget = new TextureBudget();
 
+/** How strong a held picture is drawn, of its layer's own weight */
+const HELD_WEIGHT = 0.4;
 const loader = new ImageLoader();
 loader.setCrossOrigin('anonymous');
 
@@ -561,6 +563,9 @@ export function sphereLayers(cfg, ctx, o) {
     l.timer = setTimeout(() => { l.timer = undefined; if (!(weight(l) > 0)) release(l); }, RELEASE_AFTER);
   }
 
+  /** A feed layer with no data for the scene's date that still has its last picture: it is held (grey, dimmed, HELD on its tag) @param {any} l */
+  const isHeld = (l) => !!l.feed && l.feed.state === 'nodata' && !!l.textures[0] && !!l.feed.shown;
+
   /** The weights and pictures as they are now, onto the materials */
   function update() {
     if (disposed) return;
@@ -569,8 +574,9 @@ export function sphereLayers(cfg, ctx, o) {
       if (w > 0) want(l); else idle(l);
       // a loop plays once every picture is in; until then its first picture stands
       if (l.feed) {
-        // no data for the scene date hides the layer; while its frame is fetched the last one stays up, dimmed
-        const shown = l.feed.state === 'ok' ? w : l.feed.state === 'loading' ? w * 0.5 : 0;
+        // while its frame is fetched the last one stays up, dimmed; with no data for the scene date the last
+        // picture is held, grey and dimmer (isHeld: a layer that never had a picture shows nothing)
+        const shown = l.feed.state === 'ok' ? w : l.feed.state === 'loading' ? w * 0.5 : isHeld(l) ? w * HELD_WEIGHT : 0;
         const fading = !!l.textures[1];
         return { weight: l.textures[0] ? shown : 0, blend: l.def.blend, from: 0, to: fading ? 1 : 0, mix: fading ? l.feed.mix : 0 };
       }
@@ -589,6 +595,7 @@ export function sphereLayers(cfg, ctx, o) {
         u.uWeights.value[i] = s ? s.weight : 0;
         u.uBlends.value[i] = s ? s.blend : 0;
         u.uLit.value[i] = s && /** @type {any} */ (layers[s.layer]).def.lit ? 1 : 0;
+        u.uHeld.value[i] = s && isHeld(/** @type {any} */ (layers[s.layer])) ? 1 : 0;
       }
     });
   }
@@ -646,7 +653,8 @@ export function sphereLayers(cfg, ctx, o) {
         if (!f || !(weight(l) > 0)) continue;
         const info = weather?.layer(l.def.layer) ?? null;
         const key = f.next ?? f.shown;
-        const meta = key && (f.state === 'ok' || f.state === 'loading') ? f.meta.get(key) : undefined;
+        const held = isHeld(l);
+        const meta = key && (f.state === 'ok' || f.state === 'loading' || held) ? f.meta.get(key) : undefined;
         const want = l.def.time === 'clock' ? (ctx.date?.() ?? Date.now()) : l.def.time === 'latest' ? Date.now() : l.def.time;
         const stale = f.state === 'ok' && !!meta && isStale(info?.time, meta.dataTime, want);
         // the integration's last fetch of the layer failed: the picture on show is the last good one
@@ -654,7 +662,7 @@ export function sphereLayers(cfg, ctx, o) {
         /** @type {import('./frames.js').LayerTag} */
         const tag = {
           id: l.def.id, layer: info?.id ?? /** @type {string} */ (l.def.layer), name: info?.name ?? /** @type {string} */ (l.def.layer),
-          credit: info?.credit?.credit_short ?? '', state: failing ? 'failing' : f.state,
+          credit: info?.credit?.credit_short ?? '', state: failing ? 'failing' : held ? 'held' : f.state,
           dataTime: meta?.dataTime ?? null, basis: meta?.basis ?? null, run: meta?.run ?? null,
           stale, source: info?.credit ?? null,
           kind: info?.kind, unit: info?.unit, legend: !!info?.legend?.image

@@ -194,7 +194,7 @@ export function tagRun(iso) {
  * @property {string} id - the layer's id on its sphere
  * @property {string} layer - the catalogue id
  * @property {string} name @property {string} credit - the source's short credit line
- * @property {'ok' | 'loading' | 'nodata' | 'noservice' | 'off' | 'failing'} state - failing: a layer or an area feed whose last fetch failed (what it shows is the last it received)
+ * @property {'ok' | 'loading' | 'nodata' | 'held' | 'noservice' | 'off' | 'failing'} state - failing: a layer or an area feed whose last fetch failed (what it shows is the last it received); held: no data for the scene's date, the last picture stays, grey
  * @property {string | null} dataTime @property {string | null} basis @property {string | null} run
  * @property {boolean} stale
  * @property {any} source - the source's catalogue entry (the credits panel)
@@ -219,6 +219,8 @@ export function tagLine(tag, utc = false) {
   if (tag.state === 'noservice') parts.push('NO SERVICE');
   else if (tag.state === 'off') parts.push('NOT ENABLED');
   else if (tag.state === 'nodata') parts.push('NO DATA');
+  // (no data for the scene's date: the picture on show is the last there was, from the time in the line)
+  else if (tag.state === 'held') parts.push('HELD');
   else if (tag.state === 'loading') parts.push('LOADING');
   else if (tag.state === 'failing') parts.push('UPDATE FAILED');
   else if (tag.stale) parts.push('STALE');
