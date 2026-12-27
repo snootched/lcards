@@ -293,7 +293,9 @@ test('a source for a built-in layer: Save asks before the layer switches over, a
     await form.locator('[data-feeds-choice="builtin"] input[type="radio"]').check();
     const layer = form.locator('ha-selector[data-field="replaces"]');
     await layer.locator('ha-picker-field').click();
-    await layer.locator('ha-dropdown-item').filter({ hasText: 'Test rain' }).first().click();
+    // (the catalogue has more layers than a plain select takes, so this is Home Assistant's picker: a searched, virtual list)
+    await page.keyboard.type('Test rain');
+    await layer.locator('ha-combo-box-item').filter({ hasText: 'Test rain' }).first().click();
     await expect(form.locator('ha-selector[data-field="kind"]')).toHaveCount(0);
     await form.locator('ha-selector[data-field="rights"] ha-switch').click();
     await form.locator('ha-button[data-action="save-layer"]').click();
